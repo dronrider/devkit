@@ -110,6 +110,9 @@ func TestReopenCLI(t *testing.T) {
 		t.Fatal("отказ изменил данные")
 	}
 	run(true, "close", "XR-100", "--date", "2026-11-02")
+	if out := run(false, "reopen", "XR-100", "--reason", "флаги при новом формате", "--rank", "1+1+1+1+1"); !strings.Contains(out, "метаданные есть в архиве") {
+		t.Fatal(out)
+	}
 	run(true, "reopen", "XR-100", "--reason", "вторая доработка")
 	var stats map[string]int
 	if e := json.Unmarshal([]byte(run(true, "reopen", "stats", "--json")), &stats); e != nil {

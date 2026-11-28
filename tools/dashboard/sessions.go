@@ -1002,7 +1002,8 @@ type reply struct {
 	PickScreen string `json:"pickScreen,omitempty"`
 	// Shots это пути картинок, приложенных к реплике: агент читает их сам, а
 	// лента показывает миниатюры. Картинок в одной реплике бывает несколько.
-	Shots []string `json:"shots,omitempty"`
+	Shots     []string       `json:"shots,omitempty"`
+	Materials []chatMaterial `json:"materials,omitempty"`
 	// Frags это пути текстовых фрагментов, приложенных к реплике: длинная
 	// вставка едет файлом, а лента показывает её свёрнутым блоком с полным
 	// текстом по развороту.

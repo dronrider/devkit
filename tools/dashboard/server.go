@@ -397,6 +397,7 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("GET /api/projects/{p}/pulse", s.auth(s.handlePulse))
 	mux.HandleFunc("GET /api/projects/{p}/sessions", s.auth(s.handleSessions))
 	mux.HandleFunc("GET /api/projects/{p}/sessions/{sid}", s.auth(s.handleSession))
+	mux.HandleFunc("GET /api/projects/{p}/sessions/{sid}/material/{seq}/{index}", s.auth(s.handleChatMaterial))
 	mux.HandleFunc("POST /api/projects/{p}/sessions/{sid}/message", s.auth(s.handleSessionMessagePost))
 	mux.HandleFunc("POST /api/projects/{p}/sessions/{sid}/task", s.auth(s.handleSessionTaskPost))
 	mux.HandleFunc("GET /api/notifications", s.auth(s.handleNotifications))

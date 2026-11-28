@@ -167,6 +167,7 @@ type appFeedIndex struct {
 	info    os.FileInfo
 	offset  int64
 	pending []byte
+	lines   []int64
 	seen    map[string]bool
 }
 
@@ -210,7 +211,7 @@ func (idx *appFeedIndex) refresh(f *os.File) error {
 	}
 	if idx.info == nil || !os.SameFile(idx.info, info) || info.Size() < idx.offset ||
 		(info.Size() == idx.offset && !info.ModTime().Equal(idx.info.ModTime())) {
-		idx.offset, idx.pending, idx.seen = 0, nil, map[string]bool{}
+		idx.offset, idx.pending, idx.lines, idx.seen = 0, nil, nil, map[string]bool{}
 	}
 	if info.Size() > idx.offset {
 		data, err := io.ReadAll(io.NewSectionReader(f, idx.offset, info.Size()-idx.offset))
@@ -219,10 +220,13 @@ func (idx *appFeedIndex) refresh(f *os.File) error {
 		if err != nil {
 			return err
 		}
+		lineAt := idx.offset - int64(len(idx.pending))
 		idx.offset += int64(len(data))
 		data = append(idx.pending, data...)
 		lines := bytes.Split(data, []byte{'\n'})
 		for _, line := range lines[:len(lines)-1] {
+			idx.lines = append(idx.lines, lineAt)
+			lineAt += int64(len(line)) + 1
 			idx.remember(line)
 		}
 		idx.pending = bytes.Clone(lines[len(lines)-1])
@@ -232,6 +236,23 @@ func (idx *appFeedIndex) refresh(f *os.File) error {
 	}
 	idx.info = info
 	return nil
+}
+
+// lineOffset находит начало JSONL записи. После перезапуска индекс читает
+// прежние строки один раз, дальше подхватывает только дописанный хвост.
+func (idx *appFeedIndex) lineOffset(file *os.File, seq int) (int64, bool) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	if idx.refresh(file) != nil {
+		return 0, false
+	}
+	if seq < len(idx.lines) {
+		return idx.lines[seq], true
+	}
+	if seq == len(idx.lines) && len(idx.pending) > 0 {
+		return idx.offset - int64(len(idx.pending)), true
+	}
+	return 0, false
 }
 
 // appFeedDir это каталог лент дороги app-server, рядом с записями разговоров.
@@ -271,6 +292,7 @@ func (s *server) appFeedAppend(sid string, items []reply) error {
 		if _, err := f.Write([]byte{'\n'}); err != nil {
 			return err
 		}
+		idx.lines = append(idx.lines, idx.offset-int64(len(idx.pending)))
 		idx.offset++
 		idx.pending = nil
 	}
@@ -292,6 +314,7 @@ func (s *server) appFeedAppend(sid string, items []reply) error {
 		if n != len(line) {
 			return io.ErrShortWrite
 		}
+		idx.lines = append(idx.lines, idx.offset)
 		idx.offset += int64(n)
 		if id := it.App.identity(); id != "" {
 			idx.seen[id] = true
@@ -333,6 +356,9 @@ func appFeedParse(data []byte) []reply {
 }
 
 func appFeedDisplay(it *reply) bool {
+	if it.Role == "assistant" {
+		it.Text, it.Materials = appMaterials(it.Text)
+	}
 	if it.Role == "user" {
 		if it.Wire == "" {
 			it.Wire = it.Text

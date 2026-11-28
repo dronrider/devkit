@@ -8609,13 +8609,13 @@ function dotKind(item, out) {
   return out.fail ? "bad" : "ok";
 }
 
-function chatItem(item) {
+function chatItem(item, project, sid) {
   // Пустой ответ инструмента в ленту не идёт: он есть только затем, чтобы
   // сервер видел закрытый вызов.
   if (item.role === "toolout" && !item.text) return el("span", "");
   if (item.role === "note") return replyEl(item);
   if ((item.role === "user" || item.role === "assistant") && (item.text || item.selection || item.proposal ||
-    (item.shots || []).length || (item.frags || []).length || item.sel || item.pick)) {
+    (item.shots || []).length || (item.frags || []).length || (item.materials || []).length || item.sel || item.pick)) {
     // Реплика, пришедшая каналом живых сессий, подписана источником: «с
     // дашборда» это реплика самого человека, он её и написал, а дашборд только
     // донёс. Обёртку канала сервер уже снял, тут остаётся чистый текст.
@@ -8651,6 +8651,10 @@ function chatItem(item) {
       wrap.append(thumb);
     }
     for (const p of item.frags || []) wrap.append(fragFold(p));
+    for (const [index, material] of (item.materials || []).entries()) {
+      const url = sessionURL(project, sid) + "/material/" + item.seq + "/" + index;
+      wrap.append(chatMaterialNode(material, url));
+    }
     return wrap;
   }
   return replyEl(item);
@@ -8789,6 +8793,27 @@ function shotURL(path, project = chatShotProject) {
     "/shot?name=" + encodeURIComponent(name);
 }
 
+function chatMaterialNode(material, url) {
+  const row = el("div", "chat-material");
+  const missing = () => row.replaceChildren(el("span", "svcline", "Материал недоступен: " + material.title));
+  if (material.kind === "image") {
+    const thumb = shotThumb(url, material.title);
+    thumb.alt = material.title;
+    thumb.addEventListener("error", missing);
+    row.append(thumb);
+  } else {
+    const link = el("a", "", material.title);
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    row.append(link);
+    fetch(url, { method: "HEAD" }).then((response) => {
+      if (!response.ok) missing();
+    }).catch(missing);
+  }
+  return row;
+}
+
 function wireChatFeed(project, feed, sid, onItem, onFeed, keep, local, reading) {
   chatShotProject = project;
   chatShotSid = sid;
@@ -8803,7 +8828,7 @@ function wireChatFeed(project, feed, sid, onItem, onFeed, keep, local, reading) 
     list: "mlist",
     tail: CHAT_TAIL,
     days: true,
-    item: chatItem,
+    item: (item) => chatItem(item, project, sid),
     pair: toolPair,
     // Пустая лента остаётся пустой без приписки: пустой чат и так выглядит
     // пустым, а «в транскрипте нет ни одной реплики» читалось поломкой

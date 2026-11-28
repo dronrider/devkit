@@ -7695,6 +7695,8 @@ async function wireFeed(project, sid, opts) {
       if (opts.onItem) opts.onItem(item);
     }
     if (first.body.note) empty = first.body.note;
+  } else if (opts.readonly) {
+    empty = first.body.error || empty;
   }
   // Открытие хвостом: последние слова разговора видны сразу, листать вниз от
   // начала сессии не приходится. Место встаёт по памяти этого разговора
@@ -7708,6 +7710,7 @@ async function wireFeed(project, sid, opts) {
   else scroll.scrollTop = scroll.scrollHeight;
   updateStart();
   holdPlace(place && !place.bottom ? place.rest : null);
+  if (opts.readonly) return;
 
   // Пропущенное дочитывается запросом, а не потоком: поток шлёт только новое,
   // и всё, что случилось между обрывом и переподключением, до ленты не доедет
@@ -8776,7 +8779,7 @@ function shotURL(path, project = chatShotProject) {
     "/shot?name=" + encodeURIComponent(name);
 }
 
-function wireChatFeed(project, feed, sid, onItem, onFeed, keep, local) {
+function wireChatFeed(project, feed, sid, onItem, onFeed, keep, local, reading) {
   chatShotProject = project;
   chatShotSid = sid;
   chatFeedIn(project);
@@ -8798,6 +8801,7 @@ function wireChatFeed(project, feed, sid, onItem, onFeed, keep, local) {
     empty: "",
     live: chatLive,
     era: () => chatGen,
+    ...reading,
   });
 }
 
@@ -10730,6 +10734,12 @@ async function chatState(project, addr, board, works) {
   // обещания «сессия вот-вот назовётся». Память подъёма к этому времени уже
   // снята, и ждать панели больше нечего (DK-728).
   st.dead = st.sid ? null : chatDeadOf(project, st.addr || addr);
+  if (goalAddr && !goalRuns && !st.sid && !st.lift && !st.fresh) {
+    // Виток goal-run пишет в журнал свой ID сессии до первого сообщения.
+    // Ключи окон и незачатых чатов не адресуют архив витков.
+    st.archive = (st.main?.segments || []).filter((seg) =>
+      seg.source === "работа" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(seg.chat));
+  }
   if (!st.entry) st.entry = st.chats.find((c) => c.id === st.sid) || null;
   // Адрес склеенного захода ведёт на его строку (DK-723). Заходы одного окна
   // это один разговор, своей строки у склеенного захода больше нет, и старая
@@ -14852,12 +14862,75 @@ const ECHO_WAIT_MS = 60000;
 // снять её руками стало честнее, чем держать вечно (DK-1379, решение человека).
 const ECHO_STUCK_MS = 60000;
 
+// Архив меняет только читаемый отрезок. Адрес новой реплики остаётся
+// адресом цели, а лента витка читает транскрипт без живого потока.
+function goalChatArchive(project, wrap, segments, feed) {
+  const tabs = el("div", "chat-archive-tabs");
+  const history = el("button", "btn btn-sm", "История витков");
+  const compose = el("button", "btn btn-sm", "Новый разговор");
+  const select = el("select", "btn btn-sm");
+  select.setAttribute("aria-label", "Виток цели");
+  segments.forEach((seg, i) => {
+    const opt = el("option", "", (i + 1) + ". " + seg.since.replace("T", " "));
+    opt.value = String(i);
+    select.append(opt);
+  });
+  select.value = String(segments.length - 1);
+  const archive = el("div", "msgs chatfeed chat-archive-feed");
+  tabs.append(history, compose, select);
+  wrap.append(tabs, archive);
+  let reading = [];
+  let shown = true;
+  const stop = () => {
+    for (const fn of reading) fn();
+    reading = [];
+    if (chatFeedBox === archive) chatFeedBox = null;
+  };
+  const read = () => {
+    stop();
+    chatFeedBox = archive;
+    const seg = segments[Number(select.value)];
+    wireChatFeed(project, archive, seg.chat, null, null, false, null, {
+      live: reading,
+      readonly: true,
+      empty: "В этом витке пока нет реплик",
+    }).catch(console.error);
+  };
+  const show = (open) => {
+    shown = open;
+    history.setAttribute("aria-pressed", String(open));
+    compose.setAttribute("aria-pressed", String(!open));
+    select.hidden = !open || segments.length < 2;
+    archive.hidden = !open;
+    wrap.classList.toggle("chat-archive-open", open);
+  };
+  history.addEventListener("click", () => {
+    if (shown) return;
+    show(true);
+    read();
+  });
+  compose.addEventListener("click", () => {
+    if (!shown) return;
+    stop();
+    show(false);
+    chatFeedBox = feed;
+    wrap.querySelector("textarea")?.focus();
+  });
+  select.addEventListener("change", read);
+  show(true);
+  return () => {
+    chatLive.push(stop);
+    if (shown) read();
+  };
+}
+
 // Тело окна: лента, свои неотражённые реплики, подпись про доставку, индикатор
 // работы и поле ввода.
 function chatPanel(project, st) {
   const wrap = el("div", "chatwrap");
   const way = chatWay(st);
   const feed = el("div", "msgs chatfeed");
+  const armArchive = st.archive?.length ? goalChatArchive(project, wrap, st.archive, feed) : null;
   // Свои реплики, ещё не вернувшиеся из транскрипта, стоят в скролле ленты,
   // следом за транскриптом: они и есть её продолжение, просто эха у них пока
   // нет. Прежде контейнер стоял вне скролла, длинный разговор уносил пузырь из
@@ -15901,6 +15974,7 @@ function chatPanel(project, st) {
     chatLive.push(() => {
       if (chatFeedBox === feed) chatFeedBox = null;
     });
+    if (armArchive) armArchive();
     // Дожим неушедшего зовёт ту же отправку, что и кнопка. Очередь поднимается
     // заново: остановленная закрытием, она больше не дожимает и не принимает
     // реплик, и вернувшийся в разговор человек писал бы в мёртвую очередь.
@@ -15996,7 +16070,7 @@ function chatPanel(project, st) {
           // разом: у задачи имя стоит в заголовке, и ленте остаётся одно
           // короткое предложение про то, с чего начать.
           : st.task
-          ? "разговоров по задаче ещё не было, напишите первую реплику"
+          ? (armArchive ? "" : "разговоров по задаче ещё не было, напишите первую реплику")
           : (st.note || "чатов тут пока нет, заведите новый кнопкой «+»"), [pend]);
         echo.redraw();
       }

@@ -46,6 +46,9 @@ const chats = [
 const posts = [];
 const reads = [];
 let live = true;
+let history = [];
+const olderTurn = "adad1212-1212-4212-8212-121212121212";
+const latestTurn = "aeae1212-1212-4212-8212-121212121212";
 
 const { sandbox } = makeSandbox(app, (path, init) => {
   const p = String(path);
@@ -63,9 +66,18 @@ const { sandbox } = makeSandbox(app, (path, init) => {
     return { way: "socket", pid: 1, where: "живая сессия" };
   }
   reads.push(p);
+  if (p.endsWith("/tasks/XR-100/chat") && history.length) {
+    return { id: "XR-100", chat: latestTurn, segments: history };
+  }
   if (p.includes("/goals/")) return { id: "XR-100", pending: [], delivered: [], live };
   if (p.includes("/sessions/")) {
     const sid = p.slice(p.indexOf("/sessions/") + 10).split("?")[0];
+    if (sid === olderTurn || sid === latestTurn) {
+      const item = { seq: 1, role: "assistant",
+        time: sid === olderTurn ? "2026-09-23T11:00:00Z" : "2026-09-24T11:00:00Z",
+        text: sid === olderTurn ? "Прежний виток проверил первое решение" : "Последний виток закончил проверку" };
+      return { session: sid, items: [item], total: 1, start: true };
+    }
     return { session: sid, head: { id: sid }, items: [], total: 0 };
   }
   if (p.includes("/chats")) return { chats, models, days: 3, older: false };
@@ -204,5 +216,46 @@ got = sent(from);
 if (!got.some((p) => p.path.includes("/chats/cccc3333-0000-4000-8000-000000000003/say"))) {
   fail("реплика в чат человека о цели ушла не в его сессию: " + JSON.stringify(got));
 }
+
+// regcheck:test-begin
+// Два завершённых витка есть только в журнале назначений. Кнопка открывает
+// архив, а отправка после перехода в новый разговор адресует цель (DK-1214).
+chats.pop();
+sandbox.closeChatLive();
+history = [
+  { chat: olderTurn, source: "работа", since: "2026-09-23T10:00:00", until: "2026-09-24T10:00:00" },
+  { chat: latestTurn, source: "работа", since: "2026-09-24T10:00:00" },
+];
+from = posts.length;
+const historyReads = reads.length;
+st = await sandbox.chatState("demo", "XR-100", board, []);
+panel = sandbox.chatPanel("demo", st);
+await settle();
+if (text(panel).includes("разговоров по задаче ещё не было") ||
+    !text(panel).includes("Последний виток закончил проверку")) {
+  fail("кнопка цели с завершёнными витками не открыла последнее сообщение: " + text(panel));
+}
+if (st.sid || st.goal || posts.length !== from ||
+    reads.slice(historyReads).some((p) => p.includes("?stream=1") || p.includes("/chats/" + latestTurn))) {
+  fail("просмотр истории использовал живую ручку или адрес завершённого витка");
+}
+const select = tag(panel, "SELECT");
+select.value = "0";
+select.handlers.change();
+await settle();
+if (!text(panel).includes("Прежний виток проверил первое решение") ||
+    text(panel).includes("Последний виток закончил проверку")) {
+  fail("выбор предыдущего отрезка не сменил историю: " + text(panel));
+}
+deepBtn(panel, "Новый разговор").handlers.click();
+say(panel, "новая реплика после чтения архива");
+await settle();
+got = sent(from);
+if (got.length !== 1 || got[0].path !== "/api/projects/demo/chats" ||
+    got[0].body.id !== "XR-100" || got[0].body.text !== "новая реплика после чтения архива") {
+  fail("после архива реплика должна поднять новый чат цели: " + JSON.stringify(got));
+}
+console.log("DK-1214: история двух завершённых витков, новая реплика открыла отдельный чат цели");
+// regcheck:test-end
 
 console.log("poc_goalchat: ok");

@@ -55,6 +55,7 @@ const missingTurn = "baba1212-1212-4212-8212-121212121212";
 const missing = { raw: { status: 404, text: JSON.stringify({ error: "транскрипта нет" }) } };
 let delayedMissing = null;
 let recovered = false;
+let latestFailure = "";
 
 const { sandbox } = makeSandbox(app, (path, init) => {
   const p = String(path);
@@ -82,6 +83,12 @@ const { sandbox } = makeSandbox(app, (path, init) => {
     if (sid === rejectedTurn) {
       if (!recovered) return Promise.reject(new Error("сеть недоступна"));
       return { session: sid, items: [{ seq: 1, role: "assistant", text: "Сеть восстановилась" }], total: 1, start: true };
+    }
+    if (sid === latestTurn && latestFailure === "fetch") {
+      return Promise.reject(new Error("сеть недоступна"));
+    }
+    if (sid === latestTurn && latestFailure === "503") {
+      return { raw: { status: 503, text: "{}" } };
     }
     if (sid === emptyTurn) return { session: sid, items: [], total: 0, start: true };
     if (sid === olderTurn || sid === latestTurn) {
@@ -235,9 +242,9 @@ if (!got.some((p) => p.path.includes("/chats/cccc3333-0000-4000-8000-00000000000
 chats.pop();
 sandbox.closeChatLive();
 history = [
-  { chat: olderTurn, source: "работа", since: "2026-09-23T10:00:00", until: "2026-09-24T10:00:00" },
-  { chat: latestTurn, source: "работа", since: "2026-09-24T10:00:00", until: "2026-09-25T10:00:00" },
-  { chat: rejectedTurn, source: "работа", since: "2026-09-25T10:00:00", until: "2026-09-25T11:00:00" },
+  { chat: olderTurn, source: "работа", since: "2026-09-23T10:00:00", until: "2026-09-23T12:00:00" },
+  { chat: rejectedTurn, source: "работа", since: "2026-09-23T12:00:00", until: "2026-09-24T10:00:00" },
+  { chat: latestTurn, source: "работа", since: "2026-09-24T10:00:00", until: "2026-09-25T11:00:00" },
   { chat: emptyTurn, source: "работа", since: "2026-09-25T11:00:00", until: "2026-09-26T10:00:00" },
   { chat: missingTurn, source: "работа", since: "2026-09-26T10:00:00" },
 ];
@@ -258,7 +265,7 @@ if (st.sid || st.goal || posts.length !== from ||
   fail("просмотр истории использовал живую ручку или адрес завершённого витка");
 }
 const select = tag(panel, "SELECT");
-if (select.value !== "1") errors.push("выбрана дата сорванного витка: " + select.value);
+if (select.value !== "2") errors.push("выбрана дата сорванного витка: " + select.value);
 select.value = "0";
 select.handlers.change();
 await settle();
@@ -266,7 +273,7 @@ if (!text(panel).includes("Прежний виток проверил перво
     text(panel).includes("Последний виток закончил проверку")) {
   fail("выбор предыдущего отрезка не сменил историю: " + text(panel));
 }
-select.value = "2";
+select.value = "1";
 select.handlers.change();
 await settle();
 if (!text(panel).includes("Не удалось прочитать ленту") ||
@@ -279,6 +286,29 @@ deepBtn(panel, "История витков").handlers.click();
 await settle();
 if (!text(panel).includes("Сеть восстановилась")) {
   errors.push("повторное открытие истории не перечитало выбранный виток");
+}
+if (errors.length) fail(errors.join("\n"));
+
+// При первом входе 404 и пустой 200 допускают выбор предыдущего витка.
+// Временная ошибка читаемого витка оставляет его дату для повтора.
+for (const failure of ["fetch", "503"]) {
+  sandbox.closeChatLive();
+  latestFailure = failure;
+  const firstRead = reads.length;
+  panel = sandbox.chatPanel("demo", st);
+  await settle();
+  const date = tag(panel, "SELECT");
+  if (date.value !== "2" || !text(panel).includes("Не удалось прочитать ленту") ||
+      reads.slice(firstRead).some((p) => p.includes(rejectedTurn))) {
+    errors.push("временный сбой " + failure + " сменил дату или остался без объяснения");
+  }
+  latestFailure = "";
+  deepBtn(panel, "Новый разговор").handlers.click();
+  deepBtn(panel, "История витков").handlers.click();
+  await settle();
+  if (date.value !== "2" || !text(panel).includes("Последний виток закончил проверку")) {
+    errors.push("после " + failure + " архив не перечитал ту же дату");
+  }
 }
 if (errors.length) fail(errors.join("\n"));
 

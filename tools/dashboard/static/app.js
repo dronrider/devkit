@@ -7698,12 +7698,15 @@ async function wireFeed(project, sid, opts) {
       if (opts.onItem) opts.onItem(item);
     }
     if (first.body.note) empty = first.body.note;
-  } else if (opts.readonly) {
-    empty = first.body.error || empty;
   }
-  if (!talk.length && opts.onEmpty) {
-    opts.onEmpty();
-    return;
+  if (opts.readonly) {
+    const hasTranscript = first.ok && Array.isArray(first.body.items);
+    const confirmedEmpty = first.status === 404 || (hasTranscript && !first.body.items.length);
+    if (!hasTranscript) empty = first.body.error || "Не удалось прочитать ленту";
+    if (confirmedEmpty && opts.onEmpty) {
+      opts.onEmpty();
+      return;
+    }
   }
   // Открытие хвостом: последние слова разговора видны сразу, листать вниз от
   // начала сессии не приходится. Место встаёт по памяти этого разговора
@@ -10704,9 +10707,9 @@ async function chatState(project, addr, board, works) {
   // открывает новый чат с её привязкой.
   // Адрес цели выбирает только живой разговор: цель ведут и живым чатом
   // дашборда (DK-446), и реплика тогда идёт в него. Кончившийся чат задачи
-  // это чей-то груминг, реплика подняла бы его резюмом, и без живого
-  // разговора дверь открывает пустую панель: первая реплика поднимет цели
-  // свою сессию, как у задачи (DK-1009). Идущую оболочку цикла кнопка
+  // это чей-то груминг, реплика подняла бы его резюмом. У цели без живого
+  // разговора и без истории дверь открывает пустую панель. Первая реплика
+  // поднимет новую сессию цели (DK-1009). Идущую оболочку цикла кнопка
   // открывает по sid, резолв стоит выше, у чтения списка.
   if (!st.sid && !st.fresh && !st.unassigned) {
     const list = (st.task ? st.chats.filter((c) => (c.tasks || []).includes(st.task))

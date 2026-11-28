@@ -7675,7 +7675,10 @@ async function wireFeed(project, sid, opts) {
   scroll.addEventListener("scroll", onScroll);
   opts.live.push(() => scroll.removeEventListener("scroll", onScroll));
 
-  const first = await api(sessionURL(project, sid) + "?n=" + tail);
+  const first = await api(sessionURL(project, sid) + "?n=" + tail).catch((err) => {
+    if (!opts.readonly) throw err;
+    return { ok: false, body: { error: "Не удалось прочитать ленту" } };
+  });
   if (gone()) return;
   if (first.ok) {
     const items = first.body.items || [];
@@ -7697,6 +7700,10 @@ async function wireFeed(project, sid, opts) {
     if (first.body.note) empty = first.body.note;
   } else if (opts.readonly) {
     empty = first.body.error || empty;
+  }
+  if (!talk.length && opts.onEmpty) {
+    opts.onEmpty();
+    return;
   }
   // Открытие хвостом: последние слова разговора видны сразу, листать вниз от
   // начала сессии не приходится. Место встаёт по памяти этого разговора
@@ -14881,6 +14888,7 @@ function goalChatArchive(project, wrap, segments, feed) {
   wrap.append(tabs, archive);
   let reading = [];
   let shown = true;
+  let seekLatest = true;
   const stop = () => {
     for (const fn of reading) fn();
     reading = [];
@@ -14889,10 +14897,17 @@ function goalChatArchive(project, wrap, segments, feed) {
   const read = () => {
     stop();
     chatFeedBox = archive;
-    const seg = segments[Number(select.value)];
-    wireChatFeed(project, archive, seg.chat, null, null, false, null, {
+    const i = Number(select.value);
+    // Назначение появляется до транскрипта. При открытии выбираем последний
+    // отрезок с репликами, а выбранный человеком отрезок читаем по его дате.
+    const earlier = seekLatest && i > 0 ? () => {
+      select.value = String(i - 1);
+      read();
+    } : null;
+    wireChatFeed(project, archive, segments[i].chat, null, () => { seekLatest = false; }, false, null, {
       live: reading,
       readonly: true,
+      onEmpty: earlier,
       empty: "В этом витке пока нет реплик",
     }).catch(console.error);
   };
@@ -14916,7 +14931,10 @@ function goalChatArchive(project, wrap, segments, feed) {
     chatFeedBox = feed;
     wrap.querySelector("textarea")?.focus();
   });
-  select.addEventListener("change", read);
+  select.addEventListener("change", () => {
+    seekLatest = false;
+    read();
+  });
   show(true);
   return () => {
     chatLive.push(stop);

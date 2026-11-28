@@ -49,6 +49,12 @@ let live = true;
 let history = [];
 const olderTurn = "adad1212-1212-4212-8212-121212121212";
 const latestTurn = "aeae1212-1212-4212-8212-121212121212";
+const rejectedTurn = "acac1212-1212-4212-8212-121212121212";
+const emptyTurn = "afaf1212-1212-4212-8212-121212121212";
+const missingTurn = "baba1212-1212-4212-8212-121212121212";
+const missing = { raw: { status: 404, text: JSON.stringify({ error: "транскрипта нет" }) } };
+let delayedMissing = null;
+let recovered = false;
 
 const { sandbox } = makeSandbox(app, (path, init) => {
   const p = String(path);
@@ -67,11 +73,17 @@ const { sandbox } = makeSandbox(app, (path, init) => {
   }
   reads.push(p);
   if (p.endsWith("/tasks/XR-100/chat") && history.length) {
-    return { id: "XR-100", chat: latestTurn, segments: history };
+    return { id: "XR-100", chat: history.at(-1).chat, segments: history };
   }
   if (p.includes("/goals/")) return { id: "XR-100", pending: [], delivered: [], live };
   if (p.includes("/sessions/")) {
     const sid = p.slice(p.indexOf("/sessions/") + 10).split("?")[0];
+    if (sid === missingTurn) return delayedMissing || missing;
+    if (sid === rejectedTurn) {
+      if (!recovered) return Promise.reject(new Error("сеть недоступна"));
+      return { session: sid, items: [{ seq: 1, role: "assistant", text: "Сеть восстановилась" }], total: 1, start: true };
+    }
+    if (sid === emptyTurn) return { session: sid, items: [], total: 0, start: true };
     if (sid === olderTurn || sid === latestTurn) {
       const item = { seq: 1, role: "assistant",
         time: sid === olderTurn ? "2026-09-23T11:00:00Z" : "2026-09-24T11:00:00Z",
@@ -224,22 +236,29 @@ chats.pop();
 sandbox.closeChatLive();
 history = [
   { chat: olderTurn, source: "работа", since: "2026-09-23T10:00:00", until: "2026-09-24T10:00:00" },
-  { chat: latestTurn, source: "работа", since: "2026-09-24T10:00:00" },
+  { chat: latestTurn, source: "работа", since: "2026-09-24T10:00:00", until: "2026-09-25T10:00:00" },
+  { chat: rejectedTurn, source: "работа", since: "2026-09-25T10:00:00", until: "2026-09-25T11:00:00" },
+  { chat: emptyTurn, source: "работа", since: "2026-09-25T11:00:00", until: "2026-09-26T10:00:00" },
+  { chat: missingTurn, source: "работа", since: "2026-09-26T10:00:00" },
 ];
 from = posts.length;
 const historyReads = reads.length;
 st = await sandbox.chatState("demo", "XR-100", board, []);
 panel = sandbox.chatPanel("demo", st);
 await settle();
-if (text(panel).includes("разговоров по задаче ещё не было") ||
-    !text(panel).includes("Последний виток закончил проверку")) {
-  fail("кнопка цели с завершёнными витками не открыла последнее сообщение: " + text(panel));
+if (text(panel).includes("разговоров по задаче ещё не было")) {
+  fail("цель с завершёнными витками показала пустую плашку: " + text(panel));
+}
+const errors = [];
+if (!text(panel).includes("Последний виток закончил проверку")) {
+  errors.push("сорванный виток заслонил последний виток с репликами");
 }
 if (st.sid || st.goal || posts.length !== from ||
     reads.slice(historyReads).some((p) => p.includes("?stream=1") || p.includes("/chats/" + latestTurn))) {
   fail("просмотр истории использовал живую ручку или адрес завершённого витка");
 }
 const select = tag(panel, "SELECT");
+if (select.value !== "1") errors.push("выбрана дата сорванного витка: " + select.value);
 select.value = "0";
 select.handlers.change();
 await settle();
@@ -247,7 +266,54 @@ if (!text(panel).includes("Прежний виток проверил перво
     text(panel).includes("Последний виток закончил проверку")) {
   fail("выбор предыдущего отрезка не сменил историю: " + text(panel));
 }
+select.value = "2";
+select.handlers.change();
+await settle();
+if (!text(panel).includes("Не удалось прочитать ленту") ||
+    text(panel).includes("Последний виток закончил проверку")) {
+  errors.push("ошибка чтения выбранного витка осталась без объяснения");
+}
+recovered = true;
 deepBtn(panel, "Новый разговор").handlers.click();
+deepBtn(panel, "История витков").handlers.click();
+await settle();
+if (!text(panel).includes("Сеть восстановилась")) {
+  errors.push("повторное открытие истории не перечитало выбранный виток");
+}
+if (errors.length) fail(errors.join("\n"));
+
+// Ответ о сорванном витке приходит после выбора даты и после выбора ввода.
+// В обоих случаях он больше не может запустить поиск следующего сегмента.
+let releaseMissing;
+for (const action of ["дата", "новый разговор"]) {
+  sandbox.closeChatLive();
+  delayedMissing = new Promise((resolve) => { releaseMissing = resolve; });
+  const pending = reads.length;
+  panel = sandbox.chatPanel("demo", st);
+  if (!reads.slice(pending).some((url) => url.includes(missingTurn))) {
+    fail("стенд не задержал чтение сорванного витка");
+  }
+  const before = reads.length;
+  if (action === "дата") {
+    const date = tag(panel, "SELECT");
+    date.value = "0";
+    date.handlers.change();
+  } else {
+    deepBtn(panel, "Новый разговор").handlers.click();
+  }
+  releaseMissing(missing);
+  delayedMissing = null;
+  await settle();
+  if (reads.slice(before).some((url) => url.includes(emptyTurn))) {
+    fail("запоздавший ответ продолжил поиск по архиву после переключения на " + action);
+  }
+  if (action === "дата" && !text(panel).includes("Прежний виток проверил первое решение")) {
+    fail("запоздавший ответ заменил выбранную дату: " + text(panel));
+  }
+  if (action === "новый разговор" && panel.classList.contains("chat-archive-open")) {
+    fail("запоздавший ответ закрыл вкладку нового разговора");
+  }
+}
 say(panel, "новая реплика после чтения архива");
 await settle();
 got = sent(from);

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,7 +13,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -105,10 +108,7 @@ func scenarioBrowser(t *testing.T, script string, realQuestion bool) {
 	cmd.Dir = st.e.proj
 	cmd.Env = os.Environ()
 	cmd.Stdout, cmd.Stderr = log, log
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	startBrowserDashboard(t, cmd)
 	base := "http://" + address
 	ctx, stop := context.WithTimeout(context.Background(), 15*time.Second)
 	defer stop()
@@ -193,4 +193,60 @@ func scenarioBrowser(t *testing.T, script string, realQuestion bool) {
 		t.Fatalf("итог браузера: %s", out)
 	}
 	t.Logf("вшитый бинарь %s, CLI %s: %s", bin, st.bin, out)
+}
+
+func startBrowserDashboard(t *testing.T, cmd *exec.Cmd) {
+	t.Helper()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		// Незавершённый taskctl может создать файл посреди очистки TempDir.
+		group := -cmd.Process.Pid
+		if err := syscall.Kill(group, syscall.SIGKILL); err != nil && err != syscall.ESRCH {
+			t.Errorf("остановка группы dashboard: %v", err)
+		}
+		cmd.Wait()
+		var groupErr error
+		for range 100 {
+			groupErr = syscall.Kill(group, 0)
+			if groupErr == syscall.ESRCH {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Errorf("группа dashboard не исчезла: %v", groupErr)
+	})
+}
+
+func TestBrowserDashboardCleanup(t *testing.T) {
+	var child int
+	t.Cleanup(func() {
+		if child > 0 {
+			syscall.Kill(child, syscall.SIGKILL)
+		}
+	})
+	if !t.Run("stand", func(t *testing.T) {
+		cmd := exec.Command("sh", "-c", `sleep 30 & printf "%s\n" "$!"; wait`)
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		startBrowserDashboard(t, cmd)
+		ready, err := bufio.NewReader(out).ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		child, err = strconv.Atoi(strings.TrimSpace(ready))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}) {
+		return
+	}
+	if err := syscall.Kill(child, 0); err != syscall.ESRCH {
+		t.Fatalf("дочерний процесс пережил стенд: %v", err)
+	}
+	child = 0
 }

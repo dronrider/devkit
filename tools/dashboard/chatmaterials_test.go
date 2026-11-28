@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -20,7 +21,16 @@ import (
 const materialChatSID = "as112233aa-e542-4b53-9223-18cf47975637"
 const materialChatRoute = "/api/projects/demo/sessions/" + materialChatSID
 const materialPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK1cAAAAASUVORK5CYII="
-const materialHTML = "<button id=\"preview\">Макет готов</button><script>document.querySelector('button').onclick = () => { document.querySelector('button').textContent = 'Макет работает' }</script>"
+const materialHTML = `<form method="post" action="/__material/submit">
+  <button>Макет готов</button>
+</form>
+<script>
+  const form = document.querySelector("form");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    form.querySelector("button").textContent = "Макет работает";
+  });
+</script>`
 
 func testMaterial(t *testing.T, root, name, content string) string {
 	t.Helper()
@@ -53,7 +63,11 @@ func TestAppChatMaterialAccess(t *testing.T) {
 	}
 	imagePath := testMaterial(t, e.proj, ".devkit/shot.png", string(png))
 	previewPath := testMaterial(t, e.proj, "work/preview.html", materialHTML)
+	runGitAt(t, e.proj, "init", "-q")
+	runGitAt(t, e.proj, "add", "docs/TASKS.md")
+	runGitAt(t, e.proj, "commit", "-q", "-m", "стенд")
 	worktree := filepath.Join(filepath.Dir(e.proj), "demo-xr-002")
+	runGitAt(t, e.proj, "worktree", "add", "-q", "-b", "material", worktree)
 	treePreview := testMaterial(t, worktree, ".devkit/preview.html", materialHTML)
 	outside := testMaterial(t, other, ".devkit/private-preview.html", materialHTML)
 	repoPrivate := testMaterial(t, e.proj, "local-docs/preview.html", materialHTML)
@@ -114,7 +128,7 @@ func TestAppChatMaterialAccess(t *testing.T) {
 	for _, route := range []string{"/material/1/1", "/material/2/0"} {
 		result := check(browser, "GET", materialChatRoute+route, 200, materialHTML)
 		csp := result.Header.Get("Content-Security-Policy")
-		if result.Header.Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(csp, "sandbox allow-scripts;") ||
+		if result.Header.Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(csp, "sandbox allow-scripts allow-forms;") ||
 			!strings.Contains(csp, "default-src 'none'") || strings.Contains(csp, "allow-same-origin") {
 			t.Fatalf("заголовки превью: %v", result.Header)
 		}
@@ -128,6 +142,76 @@ func TestAppChatMaterialAccess(t *testing.T) {
 	} {
 		check(browser, "HEAD", materialChatRoute+route, 404, "")
 	}
+
+	// Имя и регистрация остаются, но соседний каталог теперь другое репо.
+	if err := os.Remove(filepath.Join(worktree, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	runGitAt(t, worktree, "init", "-q")
+	check(browser, "HEAD", materialChatRoute+"/material/2/0", 404, "")
+}
+
+func TestAppChatMaterialBurst(t *testing.T) {
+	e := newTestEnv(t)
+	testCodexChat(t, e, "")
+	client := e.loggedClient(t)
+	preview := testMaterial(t, e.proj, "work/burst.html", materialHTML)
+	if err := e.s.appFeedAppend(materialChatSID, []reply{{Role: "user", Text: "Подготовь макет"}}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
+	req, err := http.NewRequestWithContext(ctx, "GET", e.srv.URL+materialChatRoute+"?stream=1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("живая лента: %d", resp.StatusCode)
+	}
+
+	// Один append после открытия SSE даёт хвост длиннее окна потока.
+	// Физические строки tool проходят через нумерацию, а в ленту не уходят.
+	const toolLine = "{\"role\":\"tool\",\"tool\":\"userMessage\"}\n"
+	answer, err := json.Marshal(reply{Role: "assistant", Text: "Макет в конце серии.\n" + materialReference(preview, "Макет")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.OpenFile(e.s.appFeedFile(materialChatSID), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = file.WriteString(strings.Repeat(toolLine, tailMax) + string(answer) + "\n")
+	file.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	scanner := bufio.NewScanner(resp.Body)
+	for scanner.Scan() {
+		raw, ok := strings.CutPrefix(scanner.Text(), "data: ")
+		if !ok {
+			continue
+		}
+		var item reply
+		if json.Unmarshal([]byte(raw), &item) != nil || item.Role != "assistant" {
+			continue
+		}
+		if item.Seq != tailMax+1 || item.Key != fmt.Sprintf("app:%d", tailMax+1) {
+			t.Fatalf("номер записи SSE %d (%s), ожидали %d", item.Seq, item.Key, tailMax+1)
+		}
+		route := fmt.Sprintf("%s/material/%d/0", materialChatRoute, item.Seq)
+		opened := doReq(t, client, "GET", e.srv.URL+route, "")
+		if raw := body(t, opened); opened.StatusCode != http.StatusOK || raw != materialHTML {
+			t.Fatalf("открытие материала по номеру из SSE: %d %q", opened.StatusCode, raw)
+		}
+		return
+	}
+	t.Fatalf("ответ с материалом не доехал до SSE: %v", scanner.Err())
 }
 
 func TestAppChatMaterialsBrowser(t *testing.T) {

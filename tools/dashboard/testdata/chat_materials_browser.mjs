@@ -46,6 +46,9 @@ try {
       }
       return [self.origin, storageBlocked, window.opener === null];
     }), ["null", true, true]);
+    const blocked = preview.waitForEvent("console", (message) => message.text().includes("form-action 'none'"));
+    await preview.evaluate(() => document.querySelector("form").submit());
+    await blocked;
     await preview.close();
   };
 

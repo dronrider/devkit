@@ -1031,7 +1031,7 @@ func TestStaticChatFeedKeepsPlace(t *testing.T) {
 	text := readFile(t, filepath.Join("static", "app.js"))
 	body := funcBody(t, text, "function wireChatFeed(")
 	for _, want := range []string{"return wireFeed(project, sid, {", "scroll: feed",
-		"item: chatItem", "live: chatLive", "era: () => chatGen"} {
+		"item: (item) => chatItem(item, project, sid)", "live: chatLive", "era: () => chatGen"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("в ленте панели нет %q: лента поднимается не общим куском", want)
 		}
@@ -1060,9 +1060,9 @@ func TestStaticFeedIsOneCopy(t *testing.T) {
 	if n := strings.Count(text, `"?before=" + encodeURIComponent(firstKey)`); n != 1 {
 		t.Errorf("пагинация ленты написана %d раз, ожидал один", n)
 	}
-	if n := strings.Count(text, `sessionURL(project, sid) +`); n != 5 {
-		t.Errorf("адрес разговора собирается %d раз, ожидал пять "+
-			"(хвост, история, догон после обрыва, поток, ручка реплики)", n)
+	if n := strings.Count(text, `sessionURL(project, sid) +`); n != 6 {
+		t.Errorf("адрес разговора собирается %d раз, ожидал шесть "+
+			"(хвост, история, догон после обрыва, поток, ручка реплики, материалы)", n)
 	}
 	chat := funcBody(t, text, "function wireChatFeed(")
 	for _, gone := range []string{"EventSource", "?before=", "es.onmessage"} {

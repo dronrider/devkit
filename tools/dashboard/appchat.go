@@ -1308,7 +1308,8 @@ func (s *server) appFeedStream(w http.ResponseWriter, r *http.Request, file stri
 	// потока, и она уезжала в панель дважды под двумя ключами.
 	data, _ := os.ReadFile(file)
 	items := appFeedParse(data)
-	off := int64(len(data))
+	complete := lastComplete(data)
+	off := int64(len(complete))
 	if len(items) > repliesDefault {
 		items = items[len(items)-repliesDefault:]
 	}
@@ -1321,13 +1322,7 @@ func (s *server) appFeedStream(w http.ResponseWriter, r *http.Request, file stri
 	// Номер следующей записи файла: ключи потока продолжают нумерацию чтения,
 	// чтобы панель, сменившая поток окном, не увидела одну запись под двумя
 	// ключами.
-	line := 0
-	if len(data) > 0 {
-		line = strings.Count(string(data), "\n")
-		if !strings.HasSuffix(string(data), "\n") {
-			line++
-		}
-	}
+	line := bytes.Count(complete, []byte{'\n'})
 	t := time.NewTicker(tailPoll)
 	defer t.Stop()
 	for {
@@ -1335,11 +1330,22 @@ func (s *server) appFeedStream(w http.ResponseWriter, r *http.Request, file stri
 		case <-r.Context().Done():
 			return
 		case <-t.C:
-			lines, end := newLines(file, off)
+			tail, end := readNewLines(file, off)
+			if end < off || end == int64(len(tail)) {
+				line = 0
+			}
 			off = end
+			if len(tail) == 0 {
+				continue
+			}
+			lines := bytes.Split(tail[:len(tail)-1], []byte{'\n'})
+			if skipped := len(lines) - tailMax; skipped > 0 {
+				line += skipped
+				lines = lines[skipped:]
+			}
 			for _, ln := range lines {
 				var it reply
-				if json.Unmarshal([]byte(ln), &it) != nil {
+				if json.Unmarshal(ln, &it) != nil {
 					line++
 					continue
 				}

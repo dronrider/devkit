@@ -147,7 +147,7 @@ func (s *server) appMaterial(sid string, seq, index int) chatMaterial {
 	return materials[index]
 }
 
-func openChatMaterial(root, path string) (*os.File, error) {
+func openChatMaterial(root, path string, expected os.FileInfo) (*os.File, error) {
 	rel, err := filepath.Rel(root, path)
 	if err != nil || !filepath.IsLocal(rel) {
 		return nil, os.ErrNotExist
@@ -156,9 +156,11 @@ func openChatMaterial(root, path string) (*os.File, error) {
 	if !found || (dir != ".devkit" && dir != "work") {
 		return nil, os.ErrNotExist
 	}
-	treeInfo, err := os.Lstat(root)
-	if err != nil || !treeInfo.IsDir() {
-		return nil, os.ErrNotExist
+	if expected == nil {
+		expected, err = os.Lstat(root)
+		if err != nil || !expected.IsDir() {
+			return nil, os.ErrNotExist
+		}
 	}
 	tree, err := os.OpenRoot(root)
 	if err != nil {
@@ -166,7 +168,7 @@ func openChatMaterial(root, path string) (*os.File, error) {
 	}
 	defer tree.Close()
 	openedTreeInfo, err := tree.Stat(".")
-	if err != nil || !os.SameFile(treeInfo, openedTreeInfo) {
+	if err != nil || !os.SameFile(expected, openedTreeInfo) {
 		return nil, os.ErrNotExist
 	}
 	dirInfo, err := tree.Lstat(dir)
@@ -201,6 +203,62 @@ func openChatMaterial(root, path string) (*os.File, error) {
 	return file, nil
 }
 
+func sameMaterialFile(first, second string) bool {
+	if !filepath.IsAbs(first) || !filepath.IsAbs(second) {
+		return false
+	}
+	a, err := os.Stat(first)
+	if err != nil {
+		return false
+	}
+	b, err := os.Stat(second)
+	return err == nil && os.SameFile(a, b)
+}
+
+func materialWorktree(root, task, path string) (string, os.FileInfo) {
+	if !taskParamRe.MatchString(task) {
+		return "", nil
+	}
+	tree := chatTree(root, task)
+	if tree == root {
+		return "", nil
+	}
+	rel, err := filepath.Rel(tree, path)
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", nil
+	}
+	info, err := os.Lstat(tree)
+	if err != nil || !info.IsDir() {
+		return "", nil
+	}
+	scope, err := gitLine(tree, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir")
+	parts := strings.Split(scope, "\n")
+	if err != nil || len(parts) != 3 || !sameMaterialFile(tree, parts[0]) {
+		return "", nil
+	}
+	gitDir, commonDir := parts[1], parts[2]
+	if !sameMaterialFile(filepath.Dir(gitDir), filepath.Join(commonDir, "worktrees")) {
+		return "", nil
+	}
+	// Регистрация указывает обратно на .git именно этого дерева.
+	link, err := os.ReadFile(filepath.Join(gitDir, "gitdir"))
+	if err != nil {
+		return "", nil
+	}
+	target := strings.TrimSpace(string(link))
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(gitDir, target)
+	}
+	if !sameMaterialFile(filepath.Join(tree, ".git"), target) {
+		return "", nil
+	}
+	owner, err := gitLine(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil || !sameMaterialFile(owner, commonDir) {
+		return "", nil
+	}
+	return tree, info
+}
+
 func (s *server) handleChatMaterial(w http.ResponseWriter, r *http.Request) {
 	project := s.findProject(w, r, "материал разговора")
 	if project == nil {
@@ -217,7 +275,7 @@ func (s *server) handleChatMaterial(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st := s.chatStoreRead(sid)
-	if st.Protocol != "codex" || st.Project != project.Name {
+	if st.Protocol == "" || st.Project != project.Name {
 		missing()
 		return
 	}
@@ -226,11 +284,10 @@ func (s *server) handleChatMaterial(w http.ResponseWriter, r *http.Request) {
 		missing()
 		return
 	}
-	file, err := openChatMaterial(project.Path, material.path)
-	if err != nil && taskParamRe.MatchString(st.Task) {
-		tree := chatTree(project.Path, st.Task)
-		if tree != project.Path {
-			file, err = openChatMaterial(tree, material.path)
+	file, err := openChatMaterial(project.Path, material.path, nil)
+	if err != nil {
+		if tree, info := materialWorktree(project.Path, st.Task, material.path); info != nil {
+			file, err = openChatMaterial(tree, material.path, info)
 		}
 	}
 	if err != nil {
@@ -269,7 +326,7 @@ func (s *server) handleChatMaterial(w http.ResponseWriter, r *http.Request) {
 		headers.Set("Content-Type", "text/html; charset=utf-8")
 		// CSP действует и при открытии URL напрямую: скрипты макета работают
 		// в непрозрачном origin без доступа к сети, хранилищу и API дашборда.
-		headers.Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+		headers.Set("Content-Security-Policy", "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 		headers.Set("Referrer-Policy", "no-referrer")
 	}
 	headers.Set("Cache-Control", "no-store")

@@ -77,6 +77,16 @@ func lastComplete(data []byte) []byte {
 // меньше offset) начинает чтение заново: у журналов цикла это не штатный ход,
 // но вечно молчать после него нельзя.
 func newLines(path string, offset int64) ([]string, int64) {
+	buf, end := readNewLines(path, offset)
+	if len(buf) == 0 {
+		return nil, end
+	}
+	return tailLines(buf, tailMax), end
+}
+
+// readNewLines оставляет физические строки без фильтрации и обрезки хвоста.
+// Потоку чата это нужно для устойчивых номеров записей.
+func readNewLines(path string, offset int64) ([]byte, int64) {
 	fi, err := os.Stat(path)
 	if err != nil {
 		return nil, offset
@@ -103,7 +113,7 @@ func newLines(path string, offset int64) ([]string, int64) {
 	if len(buf) == 0 {
 		return nil, offset
 	}
-	return tailLines(buf, tailMax), offset + int64(len(buf))
+	return buf, offset + int64(len(buf))
 }
 
 // sseOpen переводит ответ в поток событий; без Flusher поток не живёт.

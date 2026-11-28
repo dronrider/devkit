@@ -11612,7 +11612,7 @@ function modelPick(project, st, draftAddr = () => st.addr) {
   const pickMenu = runPickBody(menu, {
     ladder: opts.filter((m) => !m.disabled),
     emptyNote: workProtocol ? "В исходной подписке нет доступных моделей" : "",
-    now: opts.find((m) => same(m, shown)) || null,
+    now: opts[chosen] || null,
     onModel: (m) => applyPick({ model: m.model, harness: m.harness || "" }),
     getEffort: () => chatEffortOf(project, armKey()),
     onEffort: (lv) => {

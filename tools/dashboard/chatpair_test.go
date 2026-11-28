@@ -52,6 +52,17 @@ exit 0`)
 	return e, c, tmuxLog
 }
 
+func TestChatBlankListKeepsNamedHarness(t *testing.T) {
+	e, c, _ := pairEnv(t)
+	id := blankMake(t, e, c, `{"model":"sonnet","harness":"третьяtest"}`)
+	for _, query := range []string{"", "?all=1"} {
+		row := blankRow(blankList(t, e, c, query), id)
+		if row == nil || row.Model != "sonnet" || row.PickHarness != "третьяtest" {
+			t.Errorf("список чатов (%q) не вернул пару модели и подписки: %+v", query, row)
+		}
+	}
+}
+
 // Первая реплика поднимает разговор квотой выбранной строки повтора: обёртка
 // agentctl exec называет подписку, чьими парами окружения платится клиент.
 // Выбор без подписки идёт подпиской по умолчанию, и она заворачивается в ту же

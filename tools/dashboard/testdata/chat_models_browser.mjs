@@ -29,6 +29,22 @@ try {
     const historic = modelPick("demo", { models, addr: "history", sid: "history",
       entry: { model: "gpt-6.1-sol", pickHarness: "codextest" } });
     document.body.append(fresh, historic);
+    const sharedModels = [...models, { model: "gpt-6.2-sol", harness: "second-codex", tier: "pro" }];
+    const openModelMenu = (entry) => {
+      const host = modelPick("demo", { models: sharedModels, addr: "new", entry });
+      document.body.append(host);
+      const select = host.querySelector("select");
+      select.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      const popup = host.querySelector(".menu");
+      const pair = (row) => ({ model: row.dataset.model, harness: row.dataset.harness });
+      return {
+        open: !popup.hidden,
+        field: pair(select.selectedOptions[0]),
+        marked: [...popup.querySelectorAll(".mrow.on")].map(pair),
+      };
+    };
+    const withoutHarness = openModelMenu({ model: "gpt-6.2-sol" });
+    const withSecondHarness = openModelMenu({ model: "gpt-6.2-sol", pickHarness: "second-codex" });
     const options = (host) => [...host.querySelectorAll("option")].map((o) => ({ model: o.value, disabled: o.disabled, selected: o.selected }));
     const menu = (host) => [...host.querySelectorAll(".menu [data-model]")].map((n) => n.dataset.model);
     const preferences = [];
@@ -55,7 +71,7 @@ try {
     const astraFresh = modelPick("demo", { models, addr: "new-astra" });
     await chatBlankMake("demo", "");
     window.fetch = oldFetch;
-    return { fresh: options(fresh), astraFresh: options(astraFresh), historic: options(historic), freshMenu: menu(fresh), historicMenu: menu(historic), blankOrder: solBlankOrder, astraBlankOrder: blankOrder, preferences };
+    return { fresh: options(fresh), astraFresh: options(astraFresh), historic: options(historic), freshMenu: menu(fresh), historicMenu: menu(historic), blankOrder: solBlankOrder, astraBlankOrder: blankOrder, preferences, withoutHarness, withSecondHarness };
   });
   assert.deepEqual(got.fresh.filter((o) => o.selected).map((o) => o.model), ["gpt-6.2-sol"]);
   assert.ok(got.fresh.every((o) => o.model !== "gpt-6.1-sol"), "прежнее предпочтение не возвращается в новый выбор");
@@ -63,6 +79,12 @@ try {
   for (const menu of [got.freshMenu, got.historicMenu]) {
     assert.ok(menu.includes("gpt-6.2-sol") && menu.includes("gpt-6.2-astra"), "меню предлагает обе актуальные модели");
     assert.ok(!menu.includes("gpt-6.1-sol"), "историческая подпись не становится действием меню");
+  }
+  for (const [selection, harness] of [[got.withoutHarness, "codextest"], [got.withSecondHarness, "second-codex"]]) {
+    const expected = { model: "gpt-6.2-sol", harness };
+    assert.equal(selection.open, true);
+    assert.deepEqual(selection.field, expected);
+    assert.deepEqual(selection.marked, [expected], "в меню отмечена ровно та пара, которая показана в поле");
   }
   assert.deepEqual(got.blankOrder, { id: "", model: "gpt-6.2-sol", harness: "codextest" });
   assert.deepEqual(got.astraBlankOrder, { id: "", model: "gpt-6.2-astra", harness: "codextest" });

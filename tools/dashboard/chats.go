@@ -1776,7 +1776,7 @@ func (s *server) chatBlankList(proj string) []chatEntry {
 		}
 		e := chatEntry{ID: id, Blank: true, State: chatNotStarted, Idle: true,
 			Grown: st.Grown, Draft: st.Draft, Files: st.Files, Tmux: st.Tmux,
-			Model: st.Model, Archived: st.Archived}
+			Model: st.Model, PickHarness: st.Harness, Archived: st.Archived}
 		if proj == "" {
 			e.Project = st.Project
 		}

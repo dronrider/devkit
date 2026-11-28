@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/mainchat"
 )
 
 // Браузерный стенд чата цели (DK-938). Сервер дашборда настоящий и стоит на
@@ -85,13 +87,71 @@ func TestBrowserGoalChatOpensLoop(t *testing.T) {
 	}
 }
 
+// regcheck:test-begin
+// TestBrowserGoalChatOpensArchive жмёт кнопку цели с кукой входа и настоящим
+// браузером. В синтетическом доме есть транскрипты и строки журнала
+// назначений, а живой сессии цели уже нет.
+func TestBrowserGoalChatOpensArchive(t *testing.T) {
+	chrome := findChrome()
+	if chrome == "" {
+		t.Skip("chrome не найден: браузерный стенд истории цели пропущен")
+	}
+	e, c, _ := runsEnv(t, "")
+	now := time.Now().Truncate(time.Second)
+	const older = "bcbc1212-1212-4212-8212-121212121212"
+	const lastText = "Последний виток закончил проверку"
+	const olderText = "Предыдущий виток запомнил решение"
+	for _, turn := range []struct {
+		sid, message string
+		when         time.Time
+	}{
+		{older, olderText, now.Add(-2 * time.Hour)},
+		{goalTurnSID, lastText, now.Add(-time.Hour)},
+	} {
+		writeSession(t, e.home, e.proj, "", turn.sid, saidLine(turn.message, turn.when), turn.when)
+		if err := e.s.chatStoreWrite(turn.sid, chatStore{Hidden: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeMainChat(t, e.home,
+		mainchat.Line(now.Add(-2*time.Hour-time.Minute), mainchat.Bind{
+			Record: "XR-100", Chat: older, Project: "demo", Source: mainchat.ByWork,
+		})+
+			mainchat.Line(now.Add(-time.Hour-time.Minute), mainchat.Bind{
+				Record: "XR-100", Chat: goalTurnSID, Project: "demo", Source: mainchat.ByWork,
+			}))
+	px := goalChatProxy(t, e, c)
+	for _, one := range []struct{ where, hash string }{
+		{"в строке доски", "#demo"},
+		{"на форме цели", "#demo/XR-100"},
+	} {
+		v := goalChatLook(t, chrome, px+"/?goalarchive=1"+one.hash)
+		if !strings.Contains(v.Feed, lastText) || strings.Contains(v.Feed, "разговоров по задаче ещё не было") {
+			t.Errorf("кнопка %s открыла вместо последнего витка %q", one.where, v.Feed)
+		}
+		if !strings.Contains(v.Older, olderText) || strings.Contains(v.Older, lastText) {
+			t.Errorf("кнопка %s: выбор старого витка показал %q", one.where, v.Older)
+		}
+		if v.Write || !v.Compose {
+			t.Errorf("кнопка %s: поле ввода должно быть только на вкладке нового разговора, %+v", one.where, v)
+		}
+		t.Logf("кнопка %s: два завершённых витка доступны для чтения", one.where)
+	}
+}
+
+// regcheck:test-end
+
 // goalChatView это то, что зонд снял с панели после кнопки чата.
 type goalChatView struct {
-	Title string `json:"title"`
-	Busy  bool   `json:"busy"`
-	Stop  bool   `json:"stop"`
-	Green bool   `json:"green"`
-	Note  string `json:"note"`
+	Title   string `json:"title"`
+	Busy    bool   `json:"busy"`
+	Stop    bool   `json:"stop"`
+	Green   bool   `json:"green"`
+	Note    string `json:"note"`
+	Feed    string `json:"feed"`
+	Older   string `json:"older"`
+	Write   bool   `json:"write"`
+	Compose bool   `json:"compose"`
 }
 
 // goalChatProxy поднимает прокси стенда: кука входа к каждому запросу, зонд

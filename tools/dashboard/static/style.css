@@ -1266,6 +1266,10 @@ button.chip{border:none;font:500 var(--chipfs) var(--sans)}
    переписки остаётся сверху */
 .chatfeed{max-height:52vh;overflow-y:auto}
 .chatfeed .mlist{margin-top:auto}
+.chat-archive-tabs{display:flex;gap:var(--sp2);align-items:center;flex-wrap:wrap;margin-bottom:var(--sp2)}
+.chat-archive-tabs [aria-pressed="true"]{color:var(--tx);border-color:var(--acc)}
+.chat-archive-open > :not(.chat-archive-tabs,.chat-archive-feed){display:none}
+.chat-archive-feed[hidden]{display:none}
 .mlist{display:flex;flex-direction:column}
 .day{display:flex;align-items:center;gap:12px;font:500 11px var(--sans);color:var(--tx3);margin-top:var(--feedgap)}
 .day i{flex:1;height:1px;background:var(--line)}

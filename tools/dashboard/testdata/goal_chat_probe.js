@@ -10,6 +10,7 @@
 // страницы, его и читает тест из --dump-dom.
 (function () {
   const want = "XR-100";
+  const archival = new URLSearchParams(location.search).has("goalarchive");
   const form = location.hash === "#demo/" + want;
   const out = { where: form ? "form" : "row", look: null, err: "" };
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -65,7 +66,27 @@
       if (form) await until(() => shown(document.querySelector(".tpen")), "формы цели");
       const b = await until(chatBtn, "кнопки чата");
       b.click();
-      out.look = await until(panel, "панели чата после кнопки");
+      if (archival) {
+        const wrap = await until(() => document.querySelector("#cpanel .chatwrap"), "панели чата цели");
+        const archive = wrap.querySelector(".chat-archive-feed");
+        const feed = archive || wrap.querySelector(".chatfeed");
+        const input = wrap.querySelector("textarea");
+        const line = "Последний виток закончил проверку";
+        const feedText = () => feed.textContent.trim();
+        out.look = { feed: feedText(), write: shown(input), older: "", compose: false };
+        if (archive) {
+          out.look.feed = await until(() => feedText().includes(line) && feedText(), "реплики последнего витка");
+          const select = wrap.querySelector("select");
+          select.value = "0";
+          select.dispatchEvent(new Event("change"));
+          out.look.older = await until(() =>
+            feedText().includes("Предыдущий виток запомнил решение") && feedText(), "реплики старого витка");
+          Array.from(wrap.querySelectorAll("button")).find((b) => b.textContent === "Новый разговор").click();
+          out.look.compose = shown(input) && !shown(archive);
+        }
+      } else {
+        out.look = await until(panel, "панели чата после кнопки");
+      }
     } catch (err) {
       out.err = String(err && err.message ? err.message : err) + " (видел: " + seen + ")";
     }

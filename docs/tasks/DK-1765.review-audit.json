@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1765",
   "base_sha": "a1291a9fc1884ba769c6ace1a52bec31c75b09aa",
-  "head_sha": "af7b798ac24db9a4e8b3e0ce330a0714e23ffee4",
-  "code_hash": "348466041f33d0a0336de48fb0eaa805a0127e70fa6c65edcf75129998da4e6b",
+  "head_sha": "6eb4a170b9877bc33b187f3d879e92397e19c47c",
+  "code_hash": "ee6d17926de13b00c383b8624450f0114837a7a8b55bf9150f4a4d750ed6b945",
   "task_hash": "d727f0bf8821d0d0a2b65e9547e645a661adf3d10bd3eb2533c966f8e5edc6bb",
   "sources": [
     {
@@ -50,7 +50,8 @@
       "tools/dashboard/chatmaterials.go:255. Связанное дерево проверяется по общему каталогу Git и обратному указателю, совпадения имени недостаточно.",
       "tools/dashboard/chatmaterials.go:189. os.Root закрепляет каталоги, имя с расширением проверяется у обычного файла. Ссылка на файл и чтение вне корня не проходят.",
       "tools/dashboard/chatmaterials.go:329. У HTML отдельная политика sandbox, непрозрачный origin и запрет отправки формы. Локальный обработчик submit разрешён.",
-      "tools/dashboard/testdata/chat_materials_browser.mjs:20. В Chromium проверяются завершённое событие Codex, PNG, popup, запрет формы, непрозрачный origin и повтор после F5."
+      "tools/dashboard/testdata/chat_materials_browser.mjs:20. В Chromium проверяются завершённое событие Codex, PNG, popup, запрет формы, непрозрачный origin и повтор после F5.",
+      "tools/dashboard/chatscenariobrowser_test.go:198. Два браузерных стенда останавливают отдельную группу сервера до удаления TempDir. Продуктовый тракт и протоколы предыдущего ревью не меняются."
     ]
   },
   "rules": [
@@ -97,6 +98,12 @@
           "location": "tools/dashboard/static/app.js:8796",
           "observation": "Миниатюра открывает снимок, HTML открывается отдельно с noopener. Ошибка изображения или HEAD даёт видимый статус.",
           "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+          "observation": "Общий помощник владеет запуском и очисткой процесса двух браузерных стендов.",
+          "result": "checked"
         }
       ]
     },
@@ -136,6 +143,12 @@
           "object": "ui",
           "location": "tools/dashboard/static/app.js:8796",
           "observation": "Миниатюра открывает снимок, HTML открывается отдельно с noopener. Ошибка изображения или HEAD даёт видимый статус.",
+          "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:111",
+          "observation": "Обе прежние точки входа передают полностью настроенный командный объект. Установленный и встроенный сервер сохраняют свои пути, среду и лог.",
           "result": "checked"
         }
       ]
@@ -609,6 +622,52 @@
             ]
           },
           "symbol": "chatMaterialNode"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:198",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+          "observation": "Общий помощник сохраняет одну реализацию остановки группы для двух браузерных стендов.",
+          "result": "checked",
+          "symbol": "startBrowserDashboard",
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+                "text": "Запуск и регистрация очистки.",
+                "quote": "func startBrowserDashboard(t *testing.T, cmd *exec.Cmd) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:111",
+                "text": "Сценарии проверки задач и чата."
+              },
+              {
+                "location": "tools/dashboard/chatproposalbrowser_test.go:116",
+                "text": "Сценарий предложений."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+                "text": "Тестирование запуска дашборда и его дочерних процессов.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:210",
+                "text": "Изменение ожидания дочерних процессов влияет на оба стенда через одну операцию."
+              }
+            ],
+            "placement": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+                "text": "Помощник принадлежит браузерным тестам дашборда.",
+                "value": "семья браузерных тестов"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -622,7 +681,8 @@
         "tools/dashboard/chatmaterials.go:218",
         "tools/dashboard/appchat.go:243",
         "tools/dashboard/journal.go:89",
-        "tools/dashboard/static/app.js:8796"
+        "tools/dashboard/static/app.js:8796",
+        "tools/dashboard/chatscenariobrowser_test.go:198"
       ]
     },
     {
@@ -939,6 +999,12 @@
           "location": "tools/dashboard/chatmaterials.go:189",
           "observation": "os.Root закрепляет каталоги, имя с расширением проверяется у обычного файла. Ссылка на файл и чтение вне корня не проходят.",
           "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+          "observation": "Отдельная группа задаётся до старта. Обработчик очистки регистрируется только после успешного старта.",
+          "result": "checked"
         }
       ]
     },
@@ -1041,6 +1107,12 @@
           "location": "tools/dashboard/testdata/chat_materials_browser.mjs:20",
           "observation": "В Chromium проверяются завершённое событие Codex, PNG, popup, запрет формы, непрозрачный origin и повтор после F5.",
           "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+          "observation": "Очистка посылает сигнал всей группе, ждёт лидера и проверяет исчезновение группы до завершения собственного Cleanup.",
+          "result": "checked"
         }
       ]
     },
@@ -1074,6 +1146,12 @@
           "object": "live",
           "location": "tools/dashboard/appchat.go:1343",
           "observation": "SSE учитывает полное число строк, включая отброшенные при ограничении хвоста, и даёт материалу тот же номер.",
+          "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:210",
+          "observation": "t.Cleanup идёт в обратном порядке регистрации. Живые потомки исчезают до раннее зарегистрированного TempDir cleanup стенда.",
           "result": "checked"
         }
       ]
@@ -1149,6 +1227,12 @@
           "location": "tools/dashboard/static/app.js:8796",
           "observation": "Миниатюра открывает снимок, HTML открывается отдельно с noopener. Ошибка изображения или HEAD даёт видимый статус.",
           "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:219",
+          "observation": "Неудачный Start даёт Fatal. Отказ сигнала или сохранение группы в течение заданного окна отмечает тест ошибкой.",
+          "result": "checked"
         }
       ]
     },
@@ -1182,6 +1266,12 @@
           "object": "http",
           "location": "tools/dashboard/chatmaterials_test.go:54",
           "observation": "HTTP-стенд проверяет вход, чужой проект, зарегистрированное дерево, подмену дерева, ссылки, тип, размер и отсутствие.",
+          "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:212",
+          "observation": "После Kill проверка существования группы ограничена ста попытками с паузой 50 мс, проверка не повторяет запуск сервера.",
           "result": "checked"
         }
       ]
@@ -1743,6 +1833,156 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:201",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+          "observation": "Ошибка запуска прерывает тест и не регистрирует cleanup.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+                "text": "Ошибка запуска прерывает тест и не регистрирует cleanup."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:47",
+                "text": "Ошибка исходного вызова видна пользователю стенда.",
+                "quote": "t.Fatal(err)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:47",
+                "text": "Тест отмечает наблюдаемый отказ.",
+                "quote": "t.Fatal(err)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:47",
+                "text": "Ошибка попадает в вывод теста.",
+                "value": "ошибка теста"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+                "text": "Исходный err или groupErr включается в сообщение.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:47",
+                "text": "Сообщение об этой фазе формируется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:207",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+          "observation": "Ошибка сигнала кроме ESRCH отмечается в тесте.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+                "text": "Ошибка сигнала кроме ESRCH отмечается в тесте."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:208",
+                "text": "Ошибка исходного вызова видна пользователю стенда.",
+                "quote": "t.Errorf(\"остановка группы dashboard: %v\", err)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:208",
+                "text": "Тест отмечает наблюдаемый отказ.",
+                "quote": "t.Errorf(\"остановка группы dashboard: %v\", err)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:208",
+                "text": "Ошибка попадает в вывод теста.",
+                "value": "ошибка теста"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+                "text": "Исходный err или groupErr включается в сообщение.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:208",
+                "text": "Сообщение об этой фазе формируется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:213",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:213",
+          "observation": "Любой оставшийся исход после предельного числа попыток отмечается в тесте.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:213",
+                "text": "Любой оставшийся исход после предельного числа попыток отмечается в тесте."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:219",
+                "text": "Ошибка исходного вызова видна пользователю стенда.",
+                "quote": "t.Errorf(\"группа dashboard не исчезла: %v\", groupErr)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:219",
+                "text": "Тест отмечает наблюдаемый отказ.",
+                "quote": "t.Errorf(\"группа dashboard не исчезла: %v\", groupErr)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:219",
+                "text": "Ошибка попадает в вывод теста.",
+                "value": "ошибка теста"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:213",
+                "text": "Исходный err или groupErr включается в сообщение.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:219",
+                "text": "Сообщение об этой фазе формируется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -1756,7 +1996,10 @@
         "tools/dashboard/chatmaterials.go:282",
         "tools/dashboard/chatmaterials.go:287",
         "tools/dashboard/chatmaterials.go:298",
-        "tools/dashboard/chatmaterials.go:307"
+        "tools/dashboard/chatmaterials.go:307",
+        "tools/dashboard/chatscenariobrowser_test.go:201",
+        "tools/dashboard/chatscenariobrowser_test.go:207",
+        "tools/dashboard/chatscenariobrowser_test.go:213"
       ]
     },
     {
@@ -1822,6 +2065,14 @@
         {
           "path": "tools/dashboard/chatmaterials_test.go",
           "reason": "В этом файле изменений нет обращений к драйверу БД."
+        },
+        {
+          "path": "tools/dashboard/chatproposalbrowser_test.go",
+          "reason": "Тестовый запуск и остановка процесса не обращаются к драйверу базы данных."
+        },
+        {
+          "path": "tools/dashboard/chatscenariobrowser_test.go",
+          "reason": "Тестовый запуск и остановка процесса не обращаются к драйверу базы данных."
         },
         {
           "path": "tools/dashboard/journal.go",
@@ -2007,6 +2258,20 @@
           ]
         },
         {
+          "path": "tools/dashboard/chatproposalbrowser_test.go",
+          "objects": [
+            "tools/dashboard/chatproposalbrowser_test.go:21#TestProposalBrowserRealProcesses"
+          ]
+        },
+        {
+          "path": "tools/dashboard/chatscenariobrowser_test.go",
+          "objects": [
+            "tools/dashboard/chatscenariobrowser_test.go:39#scenarioBrowser",
+            "tools/dashboard/chatscenariobrowser_test.go:198#startBrowserDashboard",
+            "tools/dashboard/chatscenariobrowser_test.go:223#TestBrowserDashboardCleanup"
+          ]
+        },
+        {
           "path": "tools/dashboard/journal.go",
           "objects": [
             "tools/dashboard/journal.go:79#newLines",
@@ -2148,6 +2413,26 @@
           "location": "tools/dashboard/chatmaterials_test.go:217"
         },
         {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:21#TestProposalBrowserRealProcesses",
+          "symbol": "TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:21"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:39#scenarioBrowser",
+          "symbol": "scenarioBrowser",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:39"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:198#startBrowserDashboard",
+          "symbol": "startBrowserDashboard",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:198"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:223#TestBrowserDashboardCleanup",
+          "symbol": "TestBrowserDashboardCleanup",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:223"
+        },
+        {
           "object": "tools/dashboard/journal.go:79#newLines",
           "symbol": "newLines",
           "location": "tools/dashboard/journal.go:79"
@@ -2200,7 +2485,11 @@
         "tools/dashboard/sessions_test.go:1030#TestStaticChatFeedKeepsPlace",
         "tools/dashboard/sessions_test.go:1055#TestStaticFeedIsOneCopy",
         "tools/dashboard/static/app.js:8612",
-        "tools/dashboard/static/app.js:8796"
+        "tools/dashboard/static/app.js:8796",
+        "tools/dashboard/chatproposalbrowser_test.go:21#TestProposalBrowserRealProcesses",
+        "tools/dashboard/chatscenariobrowser_test.go:39#scenarioBrowser",
+        "tools/dashboard/chatscenariobrowser_test.go:198#startBrowserDashboard",
+        "tools/dashboard/chatscenariobrowser_test.go:223#TestBrowserDashboardCleanup"
       ],
       "evidence": [
         {
@@ -3876,6 +4165,250 @@
           "observation": "Операция не записывает прикладные данные. Результат получается чтением, разбором либо утверждением теста.",
           "result": "not_applicable",
           "check": "writes"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:21#TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:21",
+          "observation": "Сценарий предложений проверяется с процессом реального дашборда и Node.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestProposalBrowserRealProcesses",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Сценарий предложений проверяется с процессом реального дашборда и Node.",
+              "fact": "Test сообщает результат через testing.T и сохраняет временные фикстуры сценария.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:116",
+              "result": "checked"
+            },
+            {
+              "word": "Proposal",
+              "meaning": "Сценарий предложений проверяется с процессом реального дашборда и Node.",
+              "fact": "Test сообщает результат через testing.T и сохраняет временные фикстуры сценария.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:116",
+              "result": "checked"
+            },
+            {
+              "word": "Browser",
+              "meaning": "Сценарий предложений проверяется с процессом реального дашборда и Node.",
+              "fact": "Test сообщает результат через testing.T и сохраняет временные фикстуры сценария.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:116",
+              "result": "checked"
+            },
+            {
+              "word": "Real",
+              "meaning": "Сценарий предложений проверяется с процессом реального дашборда и Node.",
+              "fact": "Test сообщает результат через testing.T и сохраняет временные фикстуры сценария.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:116",
+              "result": "checked"
+            },
+            {
+              "word": "Processes",
+              "meaning": "Сценарий предложений проверяется с процессом реального дашборда и Node.",
+              "fact": "Test сообщает результат через testing.T и сохраняет временные фикстуры сценария.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:116",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:21#TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:21",
+          "observation": "Функция не возвращает отдельное значение. Результат виден по процессу или testing.T.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:21#TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:21",
+          "observation": "Test сообщает результат через testing.T и сохраняет временные фикстуры сценария.",
+          "result": "checked",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Proposal",
+              "Browser",
+              "Real",
+              "Processes"
+            ],
+            "actual": "t",
+            "actual_at": "tools/dashboard/chatproposalbrowser_test.go:21",
+            "equivalent_at": "tools/dashboard/chatproposalbrowser_test.go:21"
+          },
+          "write_evidence": {
+            "word": "Processes",
+            "target": "t Test сообщает результат через testing.T и сохраняет временные фикстуры сценария.",
+            "value": "startBrowserDashboard(t, server)",
+            "write_at": "tools/dashboard/chatproposalbrowser_test.go:116"
+          }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:39#scenarioBrowser",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+          "observation": "Общая точка запуска сценария браузера с нужным скриптом и стендом.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "scenarioBrowser",
+          "word_checks": [
+            {
+              "word": "scenario",
+              "meaning": "Общая точка запуска сценария браузера с нужным скриптом и стендом.",
+              "fact": "Инициализирует временное окружение и запускает приготовленный сервер через общий помощник.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:111",
+              "result": "checked"
+            },
+            {
+              "word": "Browser",
+              "meaning": "Общая точка запуска сценария браузера с нужным скриптом и стендом.",
+              "fact": "Инициализирует временное окружение и запускает приготовленный сервер через общий помощник.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:111",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:39#scenarioBrowser",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+          "observation": "Функция не возвращает отдельное значение. Результат виден по процессу или testing.T.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:39#scenarioBrowser",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+          "observation": "Инициализирует временное окружение и запускает приготовленный сервер через общий помощник.",
+          "result": "checked",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "scenario",
+              "Browser"
+            ],
+            "actual": "t",
+            "actual_at": "tools/dashboard/chatscenariobrowser_test.go:39",
+            "equivalent_at": "tools/dashboard/chatscenariobrowser_test.go:39"
+          },
+          "write_evidence": {
+            "word": "Browser",
+            "target": "t Инициализирует временное окружение и запускает приготовленный сервер через общий помощник.",
+            "value": "startBrowserDashboard(t, cmd)",
+            "write_at": "tools/dashboard/chatscenariobrowser_test.go:111"
+          }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:198#startBrowserDashboard",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+          "observation": "Запускает процесс дашборда с настройками браузерного стенда.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "startBrowserDashboard",
+          "word_checks": [
+            {
+              "word": "start",
+              "meaning": "Запускает процесс дашборда с настройками браузерного стенда.",
+              "fact": "Назначает отдельную группу и запускает переданную команду, затем закрывает группу в Cleanup.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+              "result": "checked"
+            },
+            {
+              "word": "Browser",
+              "meaning": "Запускает процесс дашборда с настройками браузерного стенда.",
+              "fact": "Назначает отдельную группу и запускает переданную команду, затем закрывает группу в Cleanup.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+              "result": "checked"
+            },
+            {
+              "word": "Dashboard",
+              "meaning": "Запускает процесс дашборда с настройками браузерного стенда.",
+              "fact": "Назначает отдельную группу и запускает переданную команду, затем закрывает группу в Cleanup.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:198#startBrowserDashboard",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+          "observation": "Функция не возвращает отдельное значение. Результат виден по процессу или testing.T.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:198#startBrowserDashboard",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+          "observation": "Имя обещает запуск процесса. Helper не пишет прикладной объект. Временный параметр cmd.SysProcAttr передаётся cmd.Start, а регистрация Cleanup и сигналы проверены в STYLE-011.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:223#TestBrowserDashboardCleanup",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:223",
+          "observation": "Проверяет, что общий Cleanup браузерного стенда убирает дочерний процесс.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestBrowserDashboardCleanup",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Проверяет, что общий Cleanup браузерного стенда убирает дочерний процесс.",
+              "fact": "Создаёт временную команду, ждёт `t.Run` и сообщает об ошибке сохранения процесса.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+              "result": "checked"
+            },
+            {
+              "word": "Browser",
+              "meaning": "Проверяет, что общий Cleanup браузерного стенда убирает дочерний процесс.",
+              "fact": "Создаёт временную команду, ждёт `t.Run` и сообщает об ошибке сохранения процесса.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+              "result": "checked"
+            },
+            {
+              "word": "Dashboard",
+              "meaning": "Проверяет, что общий Cleanup браузерного стенда убирает дочерний процесс.",
+              "fact": "Создаёт временную команду, ждёт `t.Run` и сообщает об ошибке сохранения процесса.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+              "result": "checked"
+            },
+            {
+              "word": "Cleanup",
+              "meaning": "Проверяет, что общий Cleanup браузерного стенда убирает дочерний процесс.",
+              "fact": "Создаёт временную команду, ждёт `t.Run` и сообщает об ошибке сохранения процесса.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:223#TestBrowserDashboardCleanup",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:223",
+          "observation": "Функция не возвращает отдельное значение. Результат виден по процессу или testing.T.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:223#TestBrowserDashboardCleanup",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:223",
+          "observation": "Создаёт временную команду, ждёт `t.Run` и сообщает об ошибке сохранения процесса.",
+          "result": "checked",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Browser",
+              "Dashboard",
+              "Cleanup"
+            ],
+            "actual": "t",
+            "actual_at": "tools/dashboard/chatscenariobrowser_test.go:223",
+            "equivalent_at": "tools/dashboard/chatscenariobrowser_test.go:223"
+          },
+          "write_evidence": {
+            "word": "Cleanup",
+            "target": "t Создаёт временную команду, ждёт `t.Run` и сообщает об ошибке сохранения процесса.",
+            "value": "if err := syscall.Kill(child, 0); err != syscall.ESRCH {",
+            "write_at": "tools/dashboard/chatscenariobrowser_test.go:248"
+          }
         }
       ]
     },
@@ -3909,6 +4442,12 @@
           "object": "open",
           "location": "tools/dashboard/chatmaterials.go:189",
           "observation": "os.Root закрепляет каталоги, имя с расширением проверяется у обычного файла. Ссылка на файл и чтение вне корня не проходят.",
+          "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+          "observation": "startBrowserDashboard одновременно запускает переданный cmd и регистрирует очистку; тестовый сценарий использует оба эффекта.",
           "result": "checked"
         }
       ]
@@ -4122,6 +4661,12 @@
           "object": "ui",
           "location": "tools/dashboard/static/app.js:8796",
           "observation": "Миниатюра открывает снимок, HTML открывается отдельно с noopener. Ошибка изображения или HEAD даёт видимый статус.",
+          "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:111",
+          "observation": "Жизненный цикл группы вынесен из двух тестовых сценариев, каждому остаётся настройка своего cmd.",
           "result": "checked"
         }
       ]
@@ -4609,6 +5154,104 @@
               }
             ]
           }
+        },
+        {
+          "object": "очистка группы",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+          "observation": "Сверены успешная остановка и наблюдаемые отказы.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:198",
+                "text": "Родитель вызывает запуск на подготовленном cmd."
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+                "text": "Успешный Start включает последующую очистку."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+                "text": "Запускает подготовленный cmd.",
+                "failure": true
+              },
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+                "text": "Отправляет сигнал группе.",
+                "failure": true
+              },
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:210",
+                "text": "Освобождает ресурсы дочернего процесса Go.",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:213",
+                "text": "Проверяет наличие любого процесса группы.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:201",
+                "text": "нулевая ошибка допускает Cleanup; отказ прерывает тест",
+                "related": "tools/dashboard/chatscenariobrowser_test.go:201",
+                "value": "нулевая ошибка допускает Cleanup; отказ прерывает тест",
+                "verdict": "effect"
+              },
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+                "text": "дочерние процессы больше не обращаются к временным каталогам",
+                "related": "tools/dashboard/chatscenariobrowser_test.go:207",
+                "value": "дочерние процессы больше не обращаются к временным каталогам",
+                "verdict": "effect"
+              },
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:210",
+                "text": "Wait собирает завершившегося лидера",
+                "related": "tools/dashboard/chatscenariobrowser_test.go:210",
+                "value": "Wait собирает завершившегося лидера",
+                "verdict": "effect"
+              },
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:213",
+                "text": "ESRCH завершает очистку, прочий исход повторяет проверку",
+                "related": "tools/dashboard/chatscenariobrowser_test.go:213",
+                "value": "ESRCH завершает очистку, прочий исход повторяет проверку",
+                "verdict": "effect"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:213",
+                "text": "Законченная группа позволяет следующему Cleanup удалить каталоги."
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:212",
+                "text": "Ожидание имеет верхнюю границу."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:213",
+                "text": "Группа исчезла.",
+                "value": "ESRCH"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:219",
+                "text": "Причина видна в результате теста.",
+                "value": "t.Errorf или t.Fatal"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -4616,7 +5259,8 @@
         "preview GET or HEAD",
         "live",
         "history",
-        "UI"
+        "UI",
+        "очистка группы"
       ]
     },
     {
@@ -4712,6 +5356,12 @@
           "location": "tools/dashboard/chatmaterials_test.go:54",
           "observation": "HTTP-стенд проверяет вход, чужой проект, зарегистрированное дерево, подмену дерева, ссылки, тип, размер и отсутствие.",
           "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:219",
+          "observation": "Ошибки различают отказ сигнала и не исчезнувшую группу, при установленном ESRCH очистка завершена.",
+          "result": "checked"
         }
       ]
     },
@@ -4754,6 +5404,20 @@
             "tools/dashboard/chatmaterials_test.go:110",
             "tools/dashboard/chatmaterials_test.go:146",
             "tools/dashboard/chatmaterials_test.go:177"
+          ]
+        },
+        {
+          "path": "tools/dashboard/chatproposalbrowser_test.go",
+          "objects": [
+            "tools/dashboard/chatproposalbrowser_test.go:150"
+          ]
+        },
+        {
+          "path": "tools/dashboard/chatscenariobrowser_test.go",
+          "objects": [
+            "tools/dashboard/chatscenariobrowser_test.go:77",
+            "tools/dashboard/chatscenariobrowser_test.go:100",
+            "tools/dashboard/chatscenariobrowser_test.go:205"
           ]
         },
         {
@@ -4917,6 +5581,38 @@
           ]
         },
         {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:150",
+          "symbol": "TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:150",
+          "comment_fragments": [
+            "Применённый ответ снимает признак сам, к повтору сценария файла уже может не быть."
+          ]
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:77",
+          "symbol": "scenarioBrowser",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:77",
+          "comment_fragments": [
+            "Сервер ищет настоящий taskctl рядом со своим бинарем, поэтому общая сборка ложится в каталог стенда жёсткой ссылкой."
+          ]
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:100",
+          "symbol": "scenarioBrowser",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:100",
+          "comment_fragments": [
+            "И установленный сервер находит настоящий CLI, фикстуры прочих утилит остаются в PATH."
+          ]
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:205",
+          "symbol": "startBrowserDashboard",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:205",
+          "comment_fragments": [
+            "Незавершённый taskctl может создать файл посреди очистки TempDir."
+          ]
+        },
+        {
           "object": "tools/dashboard/journal.go:76",
           "symbol": "newLines",
           "location": "tools/dashboard/journal.go:76",
@@ -5007,7 +5703,11 @@
         "tools/dashboard/server.go:407",
         "tools/dashboard/server.go:416",
         "tools/dashboard/sessions_test.go:1027",
-        "tools/dashboard/sessions_test.go:1052"
+        "tools/dashboard/sessions_test.go:1052",
+        "tools/dashboard/chatproposalbrowser_test.go:150",
+        "tools/dashboard/chatscenariobrowser_test.go:77",
+        "tools/dashboard/chatscenariobrowser_test.go:100",
+        "tools/dashboard/chatscenariobrowser_test.go:205"
       ],
       "evidence": [
         {
@@ -5614,6 +6314,102 @@
             ]
           },
           "comment_quote": "Лента разговора написана один раз: стрим и пагинация лежат в общем куске, и второго их набора в статике нет."
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:150",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:152",
+          "observation": "При восстановлении отсутствие файла допустимо, если ответ уже был применён.",
+          "result": "checked",
+          "comment_quote": "Применённый ответ снимает признак сам, к повтору сценария файла уже может не быть.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/chatproposalbrowser_test.go:152",
+                "text": "При восстановлении отсутствие файла допустимо, если ответ уже был применён.",
+                "quote": "Применённый ответ снимает признак сам, к повтору сценария файла уже может не быть.",
+                "value": "os.IsNotExist",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/chatproposalbrowser_test.go:152",
+                "text": "Комментарий поясняет порядок действий, заметный при отказе."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:77",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:82",
+          "observation": "Встроенный бинарь кладётся рядом с CLI фикстуры.",
+          "result": "checked",
+          "comment_quote": "Сервер ищет настоящий taskctl рядом со своим бинарем, поэтому общая сборка ложится в каталог стенда жёсткой ссылкой.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:82",
+                "text": "Встроенный бинарь кладётся рядом с CLI фикстуры.",
+                "quote": "Сервер ищет настоящий taskctl рядом со своим бинарем, поэтому общая сборка ложится в каталог стенда жёсткой ссылкой.",
+                "value": "os.Link",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:82",
+                "text": "Комментарий поясняет порядок действий, заметный при отказе."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:100",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+          "observation": "В окружении стенда обёртка taskctl передаёт вызовы настоящему CLI, путь выписан явно.",
+          "result": "checked",
+          "comment_quote": "И установленный сервер находит настоящий CLI, фикстуры прочих утилит остаются в PATH.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+                "text": "В окружении стенда обёртка taskctl передаёт вызовы настоящему CLI, путь выписан явно.",
+                "quote": "И установленный сервер находит настоящий CLI, фикстуры прочих утилит остаются в PATH.",
+                "value": "writeScript",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+                "text": "Комментарий поясняет порядок действий, заметный при отказе."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:205",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+          "observation": "Перед дальнейшей очисткой каталогов сигнал получает вся группа, включая taskctl.",
+          "result": "checked",
+          "comment_quote": "Незавершённый taskctl может создать файл посреди очистки TempDir.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+                "text": "Перед дальнейшей очисткой каталогов сигнал получает вся группа, включая taskctl.",
+                "quote": "Незавершённый taskctl может создать файл посреди очистки TempDir.",
+                "value": "syscall.Kill",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:207",
+                "text": "Комментарий поясняет порядок действий, заметный при отказе."
+              }
+            ]
+          }
         }
       ]
     },
@@ -5684,6 +6480,12 @@
           "location": "tools/dashboard/testdata/chat_materials_browser.mjs:20",
           "observation": "В Chromium проверяются завершённое событие Codex, PNG, popup, запрет формы, непрозрачный origin и повтор после F5.",
           "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+          "observation": "Новый тест наблюдает готовность ребёнка и проверяет его отсутствие после возврата подтеста.",
+          "result": "checked"
         }
       ]
     },
@@ -5711,6 +6513,12 @@
           "object": "browser",
           "location": "tools/dashboard/testdata/chat_materials_browser.mjs:20",
           "observation": "В Chromium проверяются завершённое событие Codex, PNG, popup, запрет формы, непрозрачный origin и повтор после F5.",
+          "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+          "observation": "По прогону исполнителя тест красный с прежним Cleanup, десять запусков на исправлении зелёные и независимо подтверждены ревьювером.",
           "result": "checked"
         }
       ]
@@ -5846,12 +6654,45 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:223",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:223",
+          "observation": "Новый тест проверяет настоящие процессы и относится к интеграционным.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:223",
+                "text": "Запуск по имени из пакета дашборда."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:237",
+                "text": "Реальная оболочка и реальный дочерний процесс sleep."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:223",
+                "text": "Изолированный юнит-таргет пакета не менялся."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/README.md:146",
+                "text": "Пакет содержит стенды реальных процессов; новый тест выбран отдельно через -run."
+              }
+            ]
+          }
         }
       ],
       "objects": [
         "tools/dashboard/chatmaterials_test.go:54",
         "tools/dashboard/chatmaterials_test.go:154",
-        "tools/dashboard/chatmaterials_test.go:217"
+        "tools/dashboard/chatmaterials_test.go:217",
+        "tools/dashboard/chatscenariobrowser_test.go:223"
       ]
     },
     {
@@ -6045,12 +6886,73 @@
             ]
           },
           "kind": "single"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:223",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:223",
+          "observation": "Assert на отсутствие дочернего процесса различает старую и новую очистку.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+                "text": "Сигнал 0 должен получить ESRCH для PID из трубы.",
+                "quote": "if err := syscall.Kill(child, 0); err != syscall.ESRCH {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:237",
+                "text": "Строка PID доказывает создание потомка до очистки."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+                "text": "Если завершён только лидер, PID потомка остаётся видимым."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:223",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:223",
+          "observation": "Изолированное утверждение проверяет исчезновение ребёнка независимо от Chromium.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+                "text": "Непосредственное наблюдение состояния процесса.",
+                "quote": "if err := syscall.Kill(child, 0); err != syscall.ESRCH {",
+                "related": "tools/dashboard/chatscenariobrowser_test.go:223"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:223",
+                "text": "ОС, sh и sleep.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/chatscenariobrowser_test.go:31",
+                "text": "Браузерный тест проверяет сценарий приложения через стенд; он не проверяет состояние конкретного PID.",
+                "value": "system"
+              }
+            ]
+          }
         }
       ],
       "objects": [
         "tools/dashboard/chatmaterials_test.go:54",
         "tools/dashboard/chatmaterials_test.go:154",
-        "tools/dashboard/chatmaterials_test.go:217"
+        "tools/dashboard/chatmaterials_test.go:217",
+        "tools/dashboard/chatscenariobrowser_test.go:223"
       ]
     },
     {
@@ -6078,6 +6980,12 @@
           "location": "tools/dashboard/testdata/chat_materials_browser.mjs:20",
           "observation": "В Chromium проверяются завершённое событие Codex, PNG, popup, запрет формы, непрозрачный origin и повтор после F5.",
           "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:248",
+          "observation": "Возврат к остановке только Process.Kill оставляет ребёнка, тест это ловит проверкой ESRCH.",
+          "result": "checked"
         }
       ]
     },
@@ -6099,6 +7007,12 @@
           "object": "browser",
           "location": "tools/dashboard/testdata/chat_materials_browser.mjs:20",
           "observation": "В Chromium проверяются завершённое событие Codex, PNG, popup, запрет формы, непрозрачный origin и повтор после F5.",
+          "result": "checked"
+        },
+        {
+          "object": "завершение браузерного стенда",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:237",
+          "observation": "Строка PID синхронизирует момент запуска дочернего процесса; тест дожидается t.Run и его Cleanup. Фиксированная задержка задаёт лишь предел жизни фикстуры.",
           "result": "checked"
         }
       ]

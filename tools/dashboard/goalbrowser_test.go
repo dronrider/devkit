@@ -113,12 +113,21 @@ func TestBrowserGoalChatOpensArchive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	const empty = "afaf1212-1212-4212-8212-121212121212"
+	const missing = "baba1212-1212-4212-8212-121212121212"
+	writeSession(t, e.home, e.proj, "", empty, "", now.Add(-30*time.Minute))
 	writeMainChat(t, e.home,
 		mainchat.Line(now.Add(-2*time.Hour-time.Minute), mainchat.Bind{
 			Record: "XR-100", Chat: older, Project: "demo", Source: mainchat.ByWork,
 		})+
 			mainchat.Line(now.Add(-time.Hour-time.Minute), mainchat.Bind{
 				Record: "XR-100", Chat: goalTurnSID, Project: "demo", Source: mainchat.ByWork,
+			})+
+			mainchat.Line(now.Add(-30*time.Minute), mainchat.Bind{
+				Record: "XR-100", Chat: empty, Project: "demo", Source: mainchat.ByWork,
+			})+
+			mainchat.Line(now.Add(-time.Minute), mainchat.Bind{
+				Record: "XR-100", Chat: missing, Project: "demo", Source: mainchat.ByWork,
 			}))
 	px := goalChatProxy(t, e, c)
 	for _, one := range []struct{ where, hash string }{

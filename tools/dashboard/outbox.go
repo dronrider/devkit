@@ -387,6 +387,7 @@ type sayClaim struct {
 	at           time.Time
 	way          string
 	appMessageID string
+	unconfirmed  string
 }
 
 func sayClaimKey(sid, msg string) string { return sid + "/" + msg }
@@ -434,6 +435,15 @@ func (s *server) chatSayReceipt(sid, msg, way, appMessageID string) {
 	s.says[sayClaimKey(sid, msg)] = sayClaim{at: s.now(), way: way, appMessageID: appMessageID}
 }
 
+func (s *server) chatSayUnconfirmed(sid, msg, why string) {
+	if msg == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.says[sayClaimKey(sid, msg)] = sayClaim{at: s.now(), unconfirmed: why}
+}
+
 // chatSayRelease отпускает запись, чья попытка кончилась ничем: отказ доставки
 // это повод повторить, и держать ключ занятым после него значило бы хоронить
 // реплику молча.
@@ -444,7 +454,7 @@ func (s *server) chatSayRelease(sid, msg string) {
 	key := sayClaimKey(sid, msg)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if prev, ok := s.says[key]; ok && prev.way == "" {
+	if prev, ok := s.says[key]; ok && prev.way == "" && prev.unconfirmed == "" {
 		delete(s.says, key)
 	}
 }

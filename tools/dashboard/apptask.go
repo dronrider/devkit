@@ -488,7 +488,7 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	} else {
 		s.appSayRecord(a.sid, order)
 	}
-	turnID, err := s.appRequestTurn(c, start, params)
+	turnID, err := s.appRequestTurn(c, start, params, nil)
 	if err != nil {
 		var rejected *appError
 		if queued.ID != "" && errors.As(err, &rejected) && appTaskRecoveryPermanent(err) {

@@ -3442,6 +3442,10 @@ func (s *server) handleChatSay(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
+			if prev.unconfirmed != "" {
+				writeJSON(w, http.StatusBadGateway, map[string]string{"refused": prev.unconfirmed})
+				return
+			}
 			s.logf("повтор реплики чата %s отброшен: та же запись отправителя уже %s", sid, prevWord(prev))
 			receipt := map[string]string{"way": "dup", "was": prev.way,
 				"message": "эта реплика уже " + prevWord(prev) + ", повтор никуда не поехал"}

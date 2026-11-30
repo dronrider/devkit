@@ -52,18 +52,23 @@ type appChat struct {
 type appTurnStart struct {
 	previous string
 	plans    map[string]json.RawMessage
+	done     chan struct{}
 }
 
 func (c *appChat) beginTurn(at time.Time, task *appTaskTurn) (*appTurnStart, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.beginTurnLocked(at, task)
+}
+
+func (c *appChat) beginTurnLocked(at time.Time, task *appTaskTurn) (*appTurnStart, error) {
 	if c.busy || c.starting != nil {
 		return nil, errAppTurnBusy
 	}
 	if c.turn != "" {
 		c.previousTurn = c.turn
 	}
-	start := &appTurnStart{previous: c.previousTurn}
+	start := &appTurnStart{previous: c.previousTurn, done: make(chan struct{})}
 	c.starting = start
 	c.busy, c.turnAt, c.turn, c.taskTurn = true, at, "", task
 	return start, nil
@@ -74,6 +79,7 @@ func (c *appChat) finishTurnStart(start *appTurnStart) {
 	defer c.mu.Unlock()
 	if c.starting == start {
 		c.starting = nil
+		close(start.done)
 	}
 }
 
@@ -89,7 +95,7 @@ func appTurnResultID(raw json.RawMessage) string {
 	return result.Turn.ID
 }
 
-func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[string]any) (string, error) {
+func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[string]any, accepted func()) (string, error) {
 	defer c.finishTurnStart(start)
 	raw, err := c.proc.callResult("turn/start", params, func(raw json.RawMessage) {
 		if turn := appTurnResultID(raw); turn != "" {
@@ -101,11 +107,21 @@ func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[stri
 				start.plans = nil
 			}
 			c.mu.Unlock()
+			if accepted != nil {
+				accepted()
+			}
 			if plan != nil {
 				s.appPlanNote(c.sid, plan)
 			}
 		}
 	})
+	if err != nil {
+		c.mu.Lock()
+		if c.starting == start && c.taskTurn == nil {
+			c.busy = false
+		}
+		c.mu.Unlock()
+	}
 	return appTurnResultID(raw), err
 }
 
@@ -661,6 +677,11 @@ func (s *server) appTurn(c *appChat, text string, record bool) error {
 	if record {
 		s.appSayRecord(c.sid, text)
 	}
+	_, err = s.appRequestTurn(c, start, s.appConversationTurnParams(c, text), nil)
+	return err
+}
+
+func (s *server) appConversationTurnParams(c *appChat, text string) map[string]any {
 	params := s.appTurnParams(c, text, c.effortNow())
 	st := s.chatStoreRead(c.sid)
 	model := c.model
@@ -670,14 +691,130 @@ func (s *server) appTurn(c *appChat, text string, record bool) error {
 	if model != "" {
 		params["model"] = model
 	}
-	_, err = s.appRequestTurn(c, start, params)
-	if err != nil {
+	return params
+}
+
+type appSendUnconfirmed struct{ cause error }
+
+func (e *appSendUnconfirmed) Error() string {
+	return "Codex не подтвердил приём уточнения. Возможно, оно уже доставлено: " + e.cause.Error()
+}
+
+func (s *server) appSend(c *appChat, text string) error {
+	deadline := time.NewTimer(appCallCap)
+	defer deadline.Stop()
+	followUp := false
+	record := func() { s.appSayRecord(c.sid, text) }
+	for {
+		select {
+		case <-deadline.C:
+			return errAppTurnBusy
+		default:
+		}
 		c.mu.Lock()
-		c.busy = false
+		start, err := c.beginTurnLocked(s.now(), nil)
+		starting, turn, task := c.starting, c.turn, c.taskTurn
 		c.mu.Unlock()
+		if err == nil {
+			if !followUp {
+				record()
+				_, err := s.appRequestTurn(c, start, s.appConversationTurnParams(c, text), nil)
+				return err
+			}
+			id, err := s.appRequestTurn(c, start, s.appConversationTurnParams(c, text), record)
+			return appCheckSendAck(id != "", err)
+		}
+		if task != nil {
+			return errAppTurnBusy
+		}
+		if starting != nil {
+			select {
+			case <-starting.done:
+			case <-deadline.C:
+				return errAppTurnBusy
+			}
+			followUp = true
+			continue
+		}
+		if turn == "" {
+			return errAppTurnBusy
+		}
+		confirmed := func(raw json.RawMessage) bool {
+			var ack struct {
+				TurnID string `json:"turnId"`
+			}
+			return json.Unmarshal(raw, &ack) == nil && ack.TurnID == turn
+		}
+		raw, err := c.proc.callResult("turn/steer", map[string]any{
+			"threadId": c.thread, "expectedTurnId": turn,
+			"input": []map[string]string{{"type": "text", "text": text}},
+		}, func(raw json.RawMessage) {
+			if confirmed(raw) {
+				record()
+			}
+		})
+		var rejected *appError
+		// Codex так же отвечает, когда ход занят операцией без уточнений.
+		if errors.As(err, &rejected) && rejected.Code == float64(-32600) && rejected.Message == "no active turn to steer" && c.confirmTurnEnded(turn) {
+			followUp = true
+			continue
+		}
+		return appCheckSendAck(confirmed(raw), err)
+	}
+}
+
+func appCheckSendAck(confirmed bool, err error) error {
+	if err == nil && confirmed {
+		return nil
+	}
+	var rejected *appError
+	if errors.As(err, &rejected) {
 		return err
 	}
-	return nil
+	if err == nil {
+		err = errors.New("ответ не подтверждает ID хода")
+	}
+	return &appSendUnconfirmed{cause: err}
+}
+
+func (c *appChat) confirmTurnEnded(turn string) bool {
+	c.mu.Lock()
+	ended := !c.busy || c.turn != turn
+	c.mu.Unlock()
+	if ended {
+		return true
+	}
+	raw, err := c.proc.call("thread/read", map[string]any{"threadId": c.thread})
+	var got struct {
+		Thread struct {
+			ID     string `json:"id"`
+			Status struct {
+				Type string `json:"type"`
+			} `json:"status"`
+		} `json:"thread"`
+	}
+	idle := err == nil && json.Unmarshal(raw, &got) == nil && got.Thread.ID == c.thread && got.Thread.Status.Type == "idle"
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.busy || c.turn != turn {
+		return true
+	}
+	if idle && c.starting == nil && c.taskTurn == nil {
+		c.busy = false
+		return true
+	}
+	return false
+}
+
+func (c *appChat) completeTurn(turn string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.taskTurn != nil {
+		return
+	}
+	if turn == "" || turn == c.turn || c.turn == "" && turn != c.previousTurn {
+		c.busy = false
+	}
 }
 
 // appNote разбирает уведомления сервера: элементы хода ложатся в ленту, конец
@@ -704,6 +841,7 @@ func (s *server) appNote(sid, method string, params json.RawMessage) {
 		var p struct {
 			ThreadID string `json:"threadId"`
 			Turn     struct {
+				ID     string `json:"id"`
 				Status string `json:"status"`
 				Error  string `json:"error"`
 			} `json:"turn"`
@@ -711,11 +849,7 @@ func (s *server) appNote(sid, method string, params json.RawMessage) {
 		json.Unmarshal(params, &p)
 		s.appMu.Lock()
 		if c := s.appChats[sid]; c != nil && (p.ThreadID == "" || p.ThreadID == c.thread) {
-			c.mu.Lock()
-			if c.taskTurn == nil {
-				c.busy = false
-			}
-			c.mu.Unlock()
+			c.completeTurn(p.Turn.ID)
 		}
 		s.appMu.Unlock()
 		if p.Turn.Error != "" {
@@ -1022,13 +1156,19 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 			s.logf("настройки разговора %s не записались: %v", sid, err)
 		}
 	}
-	if err := s.appTurn(c, text, true); err != nil {
+	if err := s.appSend(c, text); err != nil {
 		if errors.Is(err, errAppTurnBusy) {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "stuck": "ход чужого протокола идёт, реплика не принята"})
 			return
 		}
 		msg := err.Error()
 		s.logf("реплика разговора %s не ушла в app-server: %s", sid, msg)
+		var unconfirmed *appSendUnconfirmed
+		if errors.As(err, &unconfirmed) {
+			s.chatSayUnconfirmed(sid, claim, msg)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"refused": msg})
+			return
+		}
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "реплика не ушла: " + msg})
 		return
 	}

@@ -77,11 +77,36 @@ func TestAppChatInstalledArtifact(t *testing.T) {
 	if got := readFile(t, e.s.appFeedFile(sid)); !strings.HasPrefix(got, feed) || strings.Count(got, `"role":"user"`) != 2 {
 		t.Fatalf("artifact потерял историю или реплику: %s", got)
 	}
+	for _, followUp := range []struct{ mode, text, claim string }{
+		{mode: "steer-live", text: "уточнение в ходе", claim: "artifact-steer-live"},
+		{mode: "steer-ended", text: "уточнение после завершения", claim: "artifact-steer-ended"},
+	} {
+		appMode(t, e, followUp.mode)
+		payload, err := json.Marshal(map[string]string{"text": followUp.text, "msg_id": followUp.claim})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r = doReq(t, client, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/say", string(payload))
+		if raw := body(t, r); r.StatusCode != http.StatusOK || !strings.Contains(raw, `"way":"appserver"`) {
+			t.Fatalf("artifact follow-up: %d %s", r.StatusCode, raw)
+		}
+		r = doReq(t, client, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/say", string(payload))
+		if raw := body(t, r); r.StatusCode != http.StatusOK || !strings.Contains(raw, `"way":"dup"`) {
+			t.Fatalf("artifact duplicate follow-up: %d %s", r.StatusCode, raw)
+		}
+	}
+	log = readFile(t, filepath.Join(e.proj, "fake-app-log"))
+	if strings.Count(log, "start ") != 0 || strings.Count(log, "turn ") != 2 || strings.Count(log, "resume th-1") != 2 || strings.Count(log, "steer ") != 2 {
+		t.Fatalf("artifact потерял нить или повторил уточнение: %s", log)
+	}
+	if got := readFile(t, e.s.appFeedFile(sid)); strings.Count(got, `"role":"user"`) != 4 {
+		t.Fatalf("artifact продублировал или потерял уточнение в ленте: %s", got)
+	}
 	r = doReq(t, client, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/stop", "{}")
 	if raw := body(t, r); r.StatusCode != http.StatusOK {
 		t.Fatalf("artifact final stop: %d %s", r.StatusCode, raw)
 	}
-	t.Log("artifact: HTTP writer conflict, refused, unchanged history/settings, same-thread retry and duplicate refusal passed")
+	t.Log("artifact: writer conflict, same-thread retry, active and completed turn follow-ups, and duplicate refusal passed")
 }
 
 func TestAppChatPolicyInstalledArtifact(t *testing.T) {

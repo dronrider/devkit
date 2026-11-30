@@ -145,16 +145,19 @@ for raw in sys.stdin:
         thread = thread_sample()
         thread["id"] = params.get("threadId")
         thread["turns"] = history()
+        if mode() == "steer-idle": thread["status"] = {"type": "idle"}
+        if mode() == "steer-active": thread["status"] = {"type": "active", "activeFlags": []}
         log("read " + params.get("threadId", ""))
         emit({"id": mid, "result": {"thread": thread}})
     elif m == "turn/start":
+        current_mode = mode()
         log("params " + json.dumps(params))
         log("turn " + str(params.get("effort", "")))
         log("input " + json.dumps(params.get("input")))
         text = ""
         for part in params.get("input") or []:
             text = text + " " + str(part.get("text", ""))
-        if mode() == "rejected-model":
+        if current_mode == "rejected-model":
             emit({"id": mid, "error": {"message": "unsupported model"}})
             continue
         if client_id := params.get("clientUserMessageId"):
@@ -165,41 +168,65 @@ for raw in sys.stdin:
             turns.append(turn)
             with open("fake-app-history", "w") as f:
                 json.dump(turns, f)
-        if mode() == "recover-die":
+        if current_mode == "recover-die":
             sys.exit(2)
-        if mode() == "early":
+        if current_mode == "steer-fallback-uncertain":
+            sys.exit(2)
+        if current_mode == "early":
             note("item/completed", {"item": {"type": "agentMessage",
                 "text": "ответ на реплику:" + text}})
             note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": "completed"}})
             emit({"id": mid, "result": {"turn": {"id": "turn-1"}}})
             continue
-        emit({"id": mid, "result": {"turn": {"id": "turn-1"}}})
-        if params.get("model") and mode() != "ack-only":
-            note("item/agentMessage/delta", {"threadId": "th-1", "turnId": "turn-1", "delta": "working"})
-        if mode() == "approval-denied":
+        if current_mode == "steer-start-barrier":
+            log("turn-start-barrier")
+            while not os.path.exists("fake-app-release"): time.sleep(0.01)
+        turn = "turn-2" if current_mode.startswith("steer-") else "turn-1"
+        emit({"id": mid, "result": {"turn": {"id": turn}}})
+        if params.get("model") and current_mode != "ack-only":
+            note("item/agentMessage/delta", {"threadId": "th-1", "turnId": turn, "delta": "working"})
+        if current_mode == "approval-denied":
             note("item/completed", {"item": {"type": "commandExecution", "command": "agentctl plan", "aggregatedOutput": "automatic approval review rejected: service access denied", "exitCode": 1}})
             note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": "completed"}})
             continue
-        if mode() == "task-child":
+        if current_mode == "task-child":
             note("turn/completed", {"threadId": "child-thread", "turn": {"id": "turn-1", "status": "completed"}})
             note("turn/completed", {"threadId": "th-1", "turn": {"id": "child-turn", "status": "completed"}})
             continue
-        if mode() == "reply-open":
+        if current_mode == "reply-open":
             with open(os.path.join(os.getcwd(), "task-state"), "w") as f: f.write("in-progress")
-        if mode() == "task-check":
+        if current_mode == "task-check":
             with open(os.path.join(os.getcwd(), "task-state"), "w") as f: f.write("check")
-        if mode() == "task-done":
+        if current_mode == "task-done":
             with open(os.path.join(os.getcwd(), "task-state"), "w") as f: f.write("архиве")
-        if mode() == "die":
+        if current_mode == "die":
             sys.stderr.write("токен кончился\n")
             sys.exit(3)
-        if mode() in ("mute", "deaf", "ack-only"):
+        if current_mode in ("mute", "deaf", "ack-only", "steer-start-barrier"):
+            continue
+        if current_mode == "steer-idle":
+            note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": "completed"}})
             continue
         note("item/completed", {"item": {"type": "commandExecution",
             "command": "ls -la", "aggregatedOutput": "итог команды", "exitCode": 0}})
         note("item/completed", {"item": {"type": "agentMessage",
             "text": "ответ на реплику:" + text}})
-        note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": "completed"}})
+        note("turn/completed", {"threadId": "th-1", "turn": {"id": turn, "status": "completed"}})
+    elif m == "turn/steer":
+        log("steer " + json.dumps(params, ensure_ascii=False))
+        turn = params.get("expectedTurnId")
+        if mode() in ("steer-ended", "steer-idle", "steer-active", "steer-fallback-uncertain"):
+            if mode() in ("steer-ended", "steer-fallback-uncertain"):
+                note("turn/completed", {"threadId": "th-1", "turn": {"id": turn, "status": "completed"}})
+            emit({"id": mid, "error": {"code": -32600, "message": "no active turn to steer"}})
+            continue
+        note("item/completed", {"threadId": "th-1", "turnId": turn, "item": {
+            "type": "userMessage", "id": "follow-up", "content": params.get("input")}})
+        if mode() == "steer-uncertain":
+            sys.exit(2)
+        if mode() == "steer-wrong-ack":
+            turn = "other-turn"
+        emit({"id": mid, "result": {"turnId": turn}})
     elif m == "test/finish":
         if not params.get("keepOpen"):
             with open(os.path.join(os.getcwd(), "task-state"), "w") as f: f.write("архиве")
@@ -487,23 +514,158 @@ func TestAppChatSayStopResume(t *testing.T) {
 	}
 }
 
-// Занятый ход не принимает вторую реплику: она снимала бы очередь и путала
-// человека, чей ответ какой.
-func TestAppChatSayBusyConflict(t *testing.T) {
-	e, c := appEnv(t)
-	sid := appStartChat(t, e, c, "первый вопрос")
-	appWaitFeed(t, e, sid, "ответ на реплику")
-	appMode(t, e, "mute")
-	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/say",
-		`{"text": "второй вопрос", "msg_id": "m-2"}`)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("реплика молчаливого хода не ушла: %d %s", resp.StatusCode, body(t, resp))
+func TestAppChatSaySteersActiveTurn(t *testing.T) {
+	for _, tc := range []struct {
+		mode      string
+		status    int
+		starts    int
+		reads     int
+		uncertain bool
+	}{
+		{mode: "steer-live", status: http.StatusOK, starts: 1},
+		{mode: "steer-ended", status: http.StatusOK, starts: 2},
+		{mode: "steer-idle", status: http.StatusOK, starts: 2, reads: 1},
+		{mode: "steer-active", status: http.StatusBadGateway, starts: 1, reads: 1},
+		{mode: "steer-uncertain", status: http.StatusBadGateway, starts: 1, uncertain: true},
+		{mode: "steer-wrong-ack", status: http.StatusBadGateway, starts: 1, uncertain: true},
+		{mode: "steer-fallback-uncertain", status: http.StatusBadGateway, starts: 2, uncertain: true},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			e, c := appEnv(t)
+			appMode(t, e, "mute")
+			sid := appStartChat(t, e, c, "первый вопрос")
+			appMode(t, e, tc.mode)
+			const text = "уточнение"
+			const shot = "/tmp/shot.png"
+			wire := "<screenshot file=\"" + shot + "\">\nвставлен снимок экрана\n</screenshot>\n" + text
+			data, err := json.Marshal(map[string]string{"text": wire, "msg_id": "m-2"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			url := e.srv.URL + "/api/projects/demo/chats/" + sid + "/say"
+			resp := doReq(t, c, "POST", url, string(data))
+			got := body(t, resp)
+			if resp.StatusCode != tc.status {
+				t.Fatalf("исход уточнения: %d %s", resp.StatusCode, got)
+			}
+			if tc.status == http.StatusOK || tc.uncertain {
+				repeat := doReq(t, c, "POST", url, string(data))
+				receipt := body(t, repeat)
+				if repeat.StatusCode != tc.status || tc.status == http.StatusOK && !strings.Contains(receipt, `"dup"`) ||
+					tc.uncertain && (receipt != got || !strings.Contains(receipt, `"refused"`)) {
+					t.Fatalf("повтор уточнения: %d %s", repeat.StatusCode, receipt)
+				}
+			}
+			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+			starts, steers, reads := 0, 0, 0
+			for _, line := range strings.Split(log, "\n") {
+				switch {
+				case strings.HasPrefix(line, "params "):
+					starts++
+					if starts == 2 {
+						assertAppFollowUp(t, strings.TrimPrefix(line, "params "), "", wire)
+					}
+				case strings.HasPrefix(line, "steer "):
+					steers++
+					assertAppFollowUp(t, strings.TrimPrefix(line, "steer "), "turn-1", wire)
+				case strings.HasPrefix(line, "read "):
+					reads++
+				}
+			}
+			if starts != tc.starts || steers != 1 || reads != tc.reads || strings.Count(log, "start ") != 1 || strings.Contains(log, "resume ") {
+				t.Fatalf("заказы клиента: %s", log)
+			}
+			messages := 0
+			for _, it := range e.s.appFeedRead(sid) {
+				if it.Role == "user" && it.Text == text {
+					messages++
+					if it.Wire != wire || len(it.Shots) != 1 || it.Shots[0] != shot {
+						t.Fatalf("вложение в ленте: %+v", it)
+					}
+				}
+			}
+			if (tc.status == http.StatusOK && messages != 1) || (tc.status != http.StatusOK && messages != 0) {
+				t.Fatalf("в ленте %d копий уточнения", messages)
+			}
+			if tc.mode == "steer-idle" {
+				live := e.s.appLive(sid)
+				// Ответ на следующий запрос служит барьером для старого завершения.
+				if _, err := live.proc.call("thread/read", map[string]any{"threadId": live.thread}); err != nil {
+					t.Fatal(err)
+				}
+				if !live.busyNow() {
+					t.Fatal("позднее завершение погасило новый ход")
+				}
+			}
+		})
 	}
-	appWaitBusy(t, e, c, sid, true)
-	resp = doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/say",
-		`{"text": "третий вопрос", "msg_id": "m-3"}`)
-	if resp.StatusCode != http.StatusConflict || !strings.Contains(body(t, resp), "ход уже идёт") {
-		t.Fatalf("занятый ход принял реплику: %d %s", resp.StatusCode, body(t, resp))
+}
+
+func assertAppFollowUp(t *testing.T, raw, turn, wire string) {
+	t.Helper()
+	var got struct {
+		Thread string `json:"threadId"`
+		Turn   string `json:"expectedTurnId"`
+		Input  []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"input"`
+	}
+	if err := json.Unmarshal([]byte(raw), &got); err != nil || got.Thread != "th-1" || got.Turn != turn ||
+		len(got.Input) != 1 || got.Input[0].Type != "text" || got.Input[0].Text != wire {
+		t.Fatalf("уточнение в запросе, ожидался ход %q: %s (%v)", turn, raw, err)
+	}
+}
+
+func TestAppChatSaySteersStartingTurn(t *testing.T) {
+	e, client := appEnv(t)
+	sid := appStartChat(t, e, client, "первый вопрос")
+	appWaitBusy(t, e, client, sid, false)
+	appMode(t, e, "steer-start-barrier")
+	url := e.srv.URL + "/api/projects/demo/chats/" + sid + "/say"
+	started := make(chan string, 1)
+	go func() {
+		resp := doReq(t, client, "POST", url, `{"text":"начни работу","msg_id":"m-2"}`)
+		started <- fmt.Sprintf("%d %s", resp.StatusCode, body(t, resp))
+	}()
+	release := filepath.Join(e.proj, "fake-app-release")
+	t.Cleanup(func() { _ = os.WriteFile(release, nil, 0644) })
+	appWaitBusy(t, e, client, sid, true)
+	followUp := make(chan string, 1)
+	go func() {
+		resp := doReq(t, client, "POST", url, `{"text":"уточнение при запуске","msg_id":"m-3","effort":"high"}`)
+		followUp <- fmt.Sprintf("%d %s", resp.StatusCode, body(t, resp))
+	}()
+	// Сохранение глубины подтверждает, что вторая ручка вошла в appSay,
+	// пока подменный клиент ещё ждёт разрешения ответить на turn/start.
+	deadline := time.Now().Add(8 * time.Second)
+	for e.s.chatStoreRead(sid).CxEffort != "high" {
+		if time.Now().After(deadline) {
+			t.Fatal("ручка уточнения не дошла до чата")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := os.WriteFile(release, nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, outcome := range []<-chan string{started, followUp} {
+		select {
+		case got := <-outcome:
+			if !strings.HasPrefix(got, "200 ") || !strings.Contains(got, `"way":"appserver"`) {
+				t.Fatalf("исход отправки: %s", got)
+			}
+		case <-time.After(8 * time.Second):
+			t.Fatal("ручка отправки не ответила после начала хода")
+		}
+	}
+	log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+	if strings.Count(log, "params ") != 2 || strings.Count(log, "steer ") != 1 {
+		t.Fatalf("заказы клиента: %s", log)
+	}
+	for _, line := range strings.Split(log, "\n") {
+		if raw, ok := strings.CutPrefix(line, "steer "); ok {
+			assertAppFollowUp(t, raw, "turn-2", "уточнение при запуске")
+		}
 	}
 }
 

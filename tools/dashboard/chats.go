@@ -3433,6 +3433,8 @@ func (s *server) handleChatSay(w http.ResponseWriter, r *http.Request) {
 	// дополнительно сверяет его со своими сохранёнными записями.
 	// Подтверждение доставки очищает текст в очереди, а ключ остаётся
 	// доступен для сверки последующих повторов.
+	// Если приём уточнения не подтверждён, повтор с тем же ключом получает
+	// причину неопределённости.
 	claim := body.MsgID
 	if claim != "" {
 		if prev, taken := s.chatSayStart(sid, claim); !taken {
@@ -3455,8 +3457,6 @@ func (s *server) handleChatSay(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, receipt)
 			return
 		}
-		// Незакрытая попытка ключ отпускает: отказ доставки это повод повторить,
-		// и держать запись занятой после него значило бы хоронить реплику.
 		defer s.chatSayRelease(sid, claim)
 	}
 	if body.Selection != nil {

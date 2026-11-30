@@ -381,8 +381,8 @@ const (
 	sayKeepMax = 512
 )
 
-// sayClaim это судьба записи отправителя. Пустая дорога значит, что попытка
-// ещё идёт: второй такой же отправке ехать некуда, первая сама всё расскажет.
+// sayClaim хранит дорогу принятой реплики или причину неизвестного исхода.
+// Пока оба поля пусты, отправка ещё идёт.
 type sayClaim struct {
 	at           time.Time
 	way          string
@@ -444,9 +444,8 @@ func (s *server) chatSayUnconfirmed(sid, msg, why string) {
 	s.says[sayClaimKey(sid, msg)] = sayClaim{at: s.now(), unconfirmed: why}
 }
 
-// chatSayRelease отпускает запись, чья попытка кончилась ничем: отказ доставки
-// это повод повторить, и держать ключ занятым после него значило бы хоронить
-// реплику молча.
+// chatSayRelease отпускает ключ после отказа. Неизвестный исход сохраняет
+// ключ, чтобы повторная отправка не продублировала принятую реплику.
 func (s *server) chatSayRelease(sid, msg string) {
 	if msg == "" {
 		return

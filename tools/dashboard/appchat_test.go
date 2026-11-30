@@ -9,13 +9,16 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/dronrider/devkit/internal/chat"
@@ -57,6 +60,7 @@ def log(line):
         f.write(line + "\n")
 
 writer = None
+active_turn = "turn-1"
 
 def thread_sample():
     path = os.path.join(os.path.dirname(__file__), "apptask_thread_read.json")
@@ -146,7 +150,6 @@ for raw in sys.stdin:
         thread["id"] = params.get("threadId")
         thread["turns"] = history()
         if mode() == "steer-idle": thread["status"] = {"type": "idle"}
-        if mode() == "steer-active": thread["status"] = {"type": "active", "activeFlags": []}
         log("read " + params.get("threadId", ""))
         emit({"id": mid, "result": {"thread": thread}})
     elif m == "turn/start":
@@ -172,6 +175,11 @@ for raw in sys.stdin:
             sys.exit(2)
         if current_mode == "steer-fallback-uncertain":
             sys.exit(2)
+        if current_mode == "steer-fallback-observed":
+            note("item/completed", {"threadId": "th-1", "turnId": "turn-2", "item": {
+                "type": "userMessage", "id": "follow-up", "clientId": params.get("clientUserMessageId"), "content": params.get("input")}})
+            emit({"id": mid, "result": {}})
+            continue
         if current_mode == "early":
             note("item/completed", {"item": {"type": "agentMessage",
                 "text": "ответ на реплику:" + text}})
@@ -182,6 +190,7 @@ for raw in sys.stdin:
             log("turn-start-barrier")
             while not os.path.exists("fake-app-release"): time.sleep(0.01)
         turn = "turn-2" if current_mode.startswith("steer-") else "turn-1"
+        active_turn = turn
         emit({"id": mid, "result": {"turn": {"id": turn}}})
         if params.get("model") and current_mode != "ack-only":
             note("item/agentMessage/delta", {"threadId": "th-1", "turnId": turn, "delta": "working"})
@@ -215,15 +224,23 @@ for raw in sys.stdin:
     elif m == "turn/steer":
         log("steer " + json.dumps(params, ensure_ascii=False))
         turn = params.get("expectedTurnId")
-        if mode() in ("steer-ended", "steer-idle", "steer-active", "steer-fallback-uncertain"):
-            if mode() in ("steer-ended", "steer-fallback-uncertain"):
+        if mode() in ("steer-ended", "steer-idle", "steer-fallback-uncertain", "steer-fallback-observed"):
+            if mode() in ("steer-ended", "steer-fallback-uncertain", "steer-fallback-observed"):
                 note("turn/completed", {"threadId": "th-1", "turn": {"id": turn, "status": "completed"}})
             emit({"id": mid, "error": {"code": -32600, "message": "no active turn to steer"}})
             continue
-        note("item/completed", {"threadId": "th-1", "turnId": turn, "item": {
-            "type": "userMessage", "id": "follow-up", "content": params.get("input")}})
+        client_id = params.get("clientUserMessageId")
+        if mode() in ("steer-uncertain", "steer-wrong-ack"):
+            client_id = "other-client-id"
+        user_item = {"threadId": "th-1", "turnId": turn, "item": {
+            "type": "userMessage", "id": "follow-up", "clientId": client_id, "content": params.get("input")}}
+        note("item/started", user_item)
         if mode() == "steer-uncertain":
             sys.exit(2)
+        if mode() == "steer-observed":
+            emit({"id": mid, "result": {}})
+            continue
+        note("item/completed", user_item)
         if mode() == "steer-wrong-ack":
             turn = "other-turn"
         emit({"id": mid, "result": {"turnId": turn}})
@@ -237,7 +254,7 @@ for raw in sys.stdin:
         if mode() == "deaf":
             continue
         emit({"id": mid, "result": {}})
-        note("turn/completed", {"turn": {"status": "interrupted"}})
+        note("turn/completed", {"threadId": "th-1", "turn": {"id": active_turn, "status": "interrupted"}})
 `
 
 // appEnv поднимает стенд с подменным клиентом чужого протокола: agentctl
@@ -525,7 +542,8 @@ func TestAppChatSaySteersActiveTurn(t *testing.T) {
 		{mode: "steer-live", status: http.StatusOK, starts: 1},
 		{mode: "steer-ended", status: http.StatusOK, starts: 2},
 		{mode: "steer-idle", status: http.StatusOK, starts: 2, reads: 1},
-		{mode: "steer-active", status: http.StatusBadGateway, starts: 1, reads: 1},
+		{mode: "steer-observed", status: http.StatusOK, starts: 1},
+		{mode: "steer-fallback-observed", status: http.StatusOK, starts: 2},
 		{mode: "steer-uncertain", status: http.StatusBadGateway, starts: 1, uncertain: true},
 		{mode: "steer-wrong-ack", status: http.StatusBadGateway, starts: 1, uncertain: true},
 		{mode: "steer-fallback-uncertain", status: http.StatusBadGateway, starts: 2, uncertain: true},
@@ -597,6 +615,15 @@ func TestAppChatSaySteersActiveTurn(t *testing.T) {
 					t.Fatal("позднее завершение погасило новый ход")
 				}
 			}
+			if tc.mode == "steer-fallback-observed" {
+				live := e.s.appLive(sid)
+				live.mu.Lock()
+				turn, busy := live.turn, live.busy
+				live.mu.Unlock()
+				if turn != "turn-2" || !busy {
+					t.Fatalf("уведомление не подтвердило новый ход: id=%q, занят=%v", turn, busy)
+				}
+			}
 		})
 	}
 }
@@ -604,14 +631,15 @@ func TestAppChatSaySteersActiveTurn(t *testing.T) {
 func assertAppFollowUp(t *testing.T, raw, turn, wire string) {
 	t.Helper()
 	var got struct {
-		Thread string `json:"threadId"`
-		Turn   string `json:"expectedTurnId"`
-		Input  []struct {
+		Thread   string `json:"threadId"`
+		Turn     string `json:"expectedTurnId"`
+		ClientID string `json:"clientUserMessageId"`
+		Input    []struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
 		} `json:"input"`
 	}
-	if err := json.Unmarshal([]byte(raw), &got); err != nil || got.Thread != "th-1" || got.Turn != turn ||
+	if err := json.Unmarshal([]byte(raw), &got); err != nil || got.Thread != "th-1" || got.Turn != turn || got.ClientID == "" ||
 		len(got.Input) != 1 || got.Input[0].Type != "text" || got.Input[0].Text != wire {
 		t.Fatalf("уточнение в запросе, ожидался ход %q: %s (%v)", turn, raw, err)
 	}
@@ -667,6 +695,163 @@ func TestAppChatSaySteersStartingTurn(t *testing.T) {
 			assertAppFollowUp(t, raw, "turn-2", "уточнение при запуске")
 		}
 	}
+}
+
+func TestAppChatSteersAcrossTurnBoundary(t *testing.T) {
+	e, _ := appEnv(t)
+	const sid = "as-stale"
+	st := chatStore{Project: "demo", Model: "модель-codex", Harness: "codextest", Protocol: "codex", Thread: "th-1", CxEffort: "medium"}
+	if err := e.s.chatStoreWrite(sid, st); err != nil {
+		t.Fatal(err)
+	}
+	h := e.s.chatHarnessOf(st.Model, st.Harness)
+	project := &Project{Name: "demo", Path: e.proj}
+	synctest.Test(t, func(t *testing.T) {
+		read, write := io.Pipe()
+		defer read.Close()
+		defer write.Close()
+		proc := &appServer{in: write, pending: map[int64]appRequest{}, dead: make(chan struct{})}
+		chat := &appChat{sid: sid, h: h, thread: st.Thread, proc: proc}
+		e.s.appMu.Lock()
+		e.s.appChats[chat.sid] = chat
+		e.s.appMu.Unlock()
+		defer func() {
+			e.s.appMu.Lock()
+			delete(e.s.appChats, chat.sid)
+			e.s.appMu.Unlock()
+		}()
+		start, err := chat.beginTurn(e.s.now(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chat.turn = "turn-1"
+		chat.finishTurnStart(start)
+
+		requests := make(chan appMsg, 4)
+		go func() {
+			dec := json.NewDecoder(read)
+			for {
+				var msg appMsg
+				if dec.Decode(&msg) != nil {
+					return
+				}
+				requests <- msg
+			}
+		}()
+		request := func(method string) appMsg {
+			t.Helper()
+			synctest.Wait()
+			select {
+			case msg := <-requests:
+				if msg.Method != method || msg.ID == nil {
+					t.Fatalf("заказ %s вместо %s: %+v", msg.Method, method, msg)
+				}
+				return msg
+			default:
+				t.Fatalf("клиент не получил %s", method)
+				return appMsg{}
+			}
+		}
+		say := func(text string, result chan<- error) {
+			w := httptest.NewRecorder()
+			e.s.appSay(w, project, sid, text, "", "")
+			if w.Code != http.StatusOK {
+				result <- fmt.Errorf("%d %s", w.Code, w.Body)
+				return
+			}
+			result <- nil
+		}
+		result := make(chan error, 1)
+		go say("уточнение", result)
+		steer := request("turn/steer")
+		assertAppFollowUp(t, string(steer.Params), "turn-1", "уточнение")
+		proc.resolve(*steer.ID, &appMsg{Error: &appError{Code: float64(-32600), Message: "no active turn to steer"}})
+		status := request("thread/read")
+		proc.resolve(*status.ID, &appMsg{Result: json.RawMessage(`{"thread":{"id":"th-1","status":{"type":"active"}}}`)})
+
+		e.s.appNote(chat.sid, "turn/completed", json.RawMessage(`{"threadId":"th-1","turn":{"id":"other","status":"completed"}}`))
+		synctest.Wait()
+		select {
+		case err := <-result:
+			t.Fatalf("отправка закончилась раньше нужного уведомления: %v", err)
+		case msg := <-requests:
+			t.Fatalf("клиент получил %s до завершения нужного хода", msg.Method)
+		default:
+		}
+		e.s.appNote(chat.sid, "turn/completed", json.RawMessage(`{"threadId":"th-1","turn":{"id":"turn-1","status":"completed"}}`))
+		next := request("turn/start")
+		assertAppFollowUp(t, string(next.Params), "", "уточнение")
+		proc.resolve(*next.ID, &appMsg{Result: json.RawMessage(`{"turn":{"id":"turn-2"}}`)})
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+		if feed := e.s.appFeedRead(chat.sid); len(feed) != 1 || feed[0].Role != "user" || feed[0].Text != "уточнение" {
+			t.Fatalf("лента после уточнения: %+v", feed)
+		}
+
+		go say("уточнение в гонке", result)
+		steer = request("turn/steer")
+		assertAppFollowUp(t, string(steer.Params), "turn-2", "уточнение в гонке")
+		e.s.appNote(chat.sid, "turn/completed", json.RawMessage(`{"threadId":"th-1","turn":{"id":"turn-2","status":"completed"}}`))
+		other := make(chan error, 1)
+		go say("начни новый ход", other)
+		next = request("turn/start")
+		proc.resolve(*next.ID, &appMsg{Result: json.RawMessage(`{"turn":{"id":"turn-3"}}`)})
+		if err := <-other; err != nil {
+			t.Fatal(err)
+		}
+		proc.resolve(*steer.ID, &appMsg{Error: &appError{Code: float64(-32600), Message: "expected active turn id `turn-2` but found `turn-3`"}})
+		steer = request("turn/steer")
+		assertAppFollowUp(t, string(steer.Params), "turn-3", "уточнение в гонке")
+		proc.resolve(*steer.ID, &appMsg{Result: json.RawMessage(`{"turnId":"turn-3"}`)})
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+		if feed := e.s.appFeedRead(chat.sid); len(feed) != 3 || feed[2].Role != "user" || feed[2].Text != "уточнение в гонке" {
+			t.Fatalf("лента после смены хода: %+v", feed)
+		}
+
+		go say("уточнение при занятой операции", result)
+		steer = request("turn/steer")
+		proc.resolve(*steer.ID, &appMsg{Error: &appError{Code: float64(-32600), Message: "no active turn to steer"}})
+		status = request("thread/read")
+		proc.resolve(*status.ID, &appMsg{Result: json.RawMessage(`{"thread":{"id":"th-1","status":{"type":"active"}}}`)})
+		time.Sleep(appCallCap)
+		if err := <-result; err == nil || !strings.Contains(err.Error(), "no active turn to steer") {
+			t.Fatalf("исход ожидания занятой операции: %v", err)
+		}
+		select {
+		case msg := <-requests:
+			t.Fatalf("клиент получил %s без завершения активного хода", msg.Method)
+		default:
+		}
+
+		go say("уточнение без ответа RPC", result)
+		steer = request("turn/steer")
+		var params struct {
+			ID string `json:"clientUserMessageId"`
+		}
+		if err := json.Unmarshal(steer.Params, &params); err != nil || params.ID == "" {
+			t.Fatalf("клиент не получил ключ уточнения: %s (%v)", steer.Params, err)
+		}
+		noteUser := func(thread, turn string) {
+			e.s.appNote(chat.sid, "item/started", json.RawMessage(fmt.Sprintf(
+				`{"threadId":%q,"turnId":%q,"item":{"id":"user","type":"userMessage","clientId":%q}}`, thread, turn, params.ID)))
+		}
+		noteUser("other-thread", "turn-3")
+		noteUser("th-1", "turn-2")
+		if feed := e.s.appFeedRead(chat.sid); len(feed) != 3 {
+			t.Fatalf("чужие события появились в ленте: %+v", feed)
+		}
+		noteUser("th-1", "turn-3")
+		proc.die("соединение оборвалось")
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+		if feed := e.s.appFeedRead(chat.sid); len(feed) != 4 || feed[3].Role != "user" || feed[3].Text != "уточнение без ответа RPC" {
+			t.Fatalf("лента после подтверждения уведомлением: %+v", feed)
+		}
+	})
 }
 
 // Смерть процесса посреди хода не оставляет разговор в вечном ожидании: обрыв

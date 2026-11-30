@@ -45,8 +45,10 @@ type appChat struct {
 	turn         string
 	previousTurn string
 	turnAt       time.Time
+	turnEnded    chan struct{}
 	taskTurn     *appTaskTurn
 	starting     *appTurnStart
+	deliveries   map[string]*appUserDelivery
 }
 
 type appTurnStart struct {
@@ -71,6 +73,9 @@ func (c *appChat) beginTurnLocked(at time.Time, task *appTaskTurn) (*appTurnStar
 	start := &appTurnStart{previous: c.previousTurn, done: make(chan struct{})}
 	c.starting = start
 	c.busy, c.turnAt, c.turn, c.taskTurn = true, at, "", task
+	if task == nil {
+		c.turnEnded = make(chan struct{})
+	}
 	return start, nil
 }
 
@@ -81,6 +86,16 @@ func (c *appChat) finishTurnStart(start *appTurnStart) {
 		c.starting = nil
 		close(start.done)
 	}
+}
+
+func (c *appChat) acceptTurnStartLocked(start *appTurnStart, turn string) json.RawMessage {
+	if start == nil || c.starting != start {
+		return nil
+	}
+	c.turn = turn
+	plan := start.plans[turn]
+	start.plans = nil
+	return plan
 }
 
 func appTurnResultID(raw json.RawMessage) string {
@@ -99,13 +114,8 @@ func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[stri
 	defer c.finishTurnStart(start)
 	raw, err := c.proc.callResult("turn/start", params, func(raw json.RawMessage) {
 		if turn := appTurnResultID(raw); turn != "" {
-			var plan json.RawMessage
 			c.mu.Lock()
-			if c.starting == start {
-				c.turn = turn
-				plan = start.plans[turn]
-				start.plans = nil
-			}
+			plan := c.acceptTurnStartLocked(start, turn)
 			c.mu.Unlock()
 			if accepted != nil {
 				accepted()
@@ -117,7 +127,7 @@ func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[stri
 	})
 	if err != nil {
 		c.mu.Lock()
-		if c.starting == start && c.taskTurn == nil {
+		if c.starting == start && c.taskTurn == nil && c.turn == "" {
 			c.busy = false
 		}
 		c.mu.Unlock()
@@ -700,16 +710,88 @@ func (e *appSendUnconfirmed) Error() string {
 	return "Codex не подтвердил приём уточнения. Возможно, оно уже доставлено: " + e.cause.Error()
 }
 
+type appUserDelivery struct {
+	id     string
+	turn   string
+	start  *appTurnStart
+	record func()
+	mu     sync.Mutex
+	seen   bool
+}
+
+func (d *appUserDelivery) confirm() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.seen {
+		d.record()
+		d.seen = true
+	}
+}
+
+func (d *appUserDelivery) confirmed() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.seen
+}
+
+func (c *appChat) trackUserDelivery(d *appUserDelivery, turn string, start *appTurnStart) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.deliveries == nil {
+		c.deliveries = map[string]*appUserDelivery{}
+	}
+	d.turn, d.start = turn, start
+	c.deliveries[d.id] = d
+}
+
+func (s *server) appUserMessageReceived(c *appChat, id, turn string) {
+	c.mu.Lock()
+	d := c.deliveries[id]
+	matched := d != nil && turn != "" && (d.turn == "" || d.turn == turn)
+	var plan json.RawMessage
+	if matched {
+		plan = c.acceptTurnStartLocked(d.start, turn)
+	}
+	c.mu.Unlock()
+	if matched {
+		d.confirm()
+	}
+	if plan != nil {
+		s.appPlanNote(c.sid, plan)
+	}
+}
+
 func (s *server) appSend(c *appChat, text string) error {
 	deadline := time.NewTimer(appCallCap)
 	defer deadline.Stop()
 	followUp := false
 	record := func() { s.appSayRecord(c.sid, text) }
+	var delivery *appUserDelivery
+	track := func(turn string, start *appTurnStart) *appUserDelivery {
+		if delivery == nil {
+			delivery = &appUserDelivery{id: msgID(), record: record}
+		}
+		c.trackUserDelivery(delivery, turn, start)
+		return delivery
+	}
+	defer func() {
+		if delivery != nil {
+			c.mu.Lock()
+			delete(c.deliveries, delivery.id)
+			c.mu.Unlock()
+		}
+	}()
 	for {
+		if delivery != nil && delivery.confirmed() {
+			return nil
+		}
 		select {
 		case <-deadline.C:
 			return errAppTurnBusy
 		default:
+		}
+		if followUp && c.proc.gone() {
+			return errors.New("Codex завершился до повторной отправки уточнения")
 		}
 		c.mu.Lock()
 		start, err := c.beginTurnLocked(s.now(), nil)
@@ -721,8 +803,11 @@ func (s *server) appSend(c *appChat, text string) error {
 				_, err := s.appRequestTurn(c, start, s.appConversationTurnParams(c, text), nil)
 				return err
 			}
-			id, err := s.appRequestTurn(c, start, s.appConversationTurnParams(c, text), record)
-			return appCheckSendAck(id != "", err)
+			d := track("", start)
+			params := s.appConversationTurnParams(c, text)
+			params["clientUserMessageId"] = d.id
+			_, err := s.appRequestTurn(c, start, params, d.confirm)
+			return d.result(err)
 		}
 		if task != nil {
 			return errAppTurnBusy
@@ -739,37 +824,42 @@ func (s *server) appSend(c *appChat, text string) error {
 		if turn == "" {
 			return errAppTurnBusy
 		}
-		confirmed := func(raw json.RawMessage) bool {
+		d := track(turn, nil)
+		_, err = c.proc.callResult("turn/steer", map[string]any{
+			"threadId":            c.thread,
+			"expectedTurnId":      turn,
+			"input":               []map[string]string{{"type": "text", "text": text}},
+			"clientUserMessageId": d.id,
+		}, func(raw json.RawMessage) {
 			var ack struct {
 				TurnID string `json:"turnId"`
 			}
-			return json.Unmarshal(raw, &ack) == nil && ack.TurnID == turn
-		}
-		raw, err := c.proc.callResult("turn/steer", map[string]any{
-			"threadId": c.thread, "expectedTurnId": turn,
-			"input": []map[string]string{{"type": "text", "text": text}},
-		}, func(raw json.RawMessage) {
-			if confirmed(raw) {
-				record()
+			if json.Unmarshal(raw, &ack) == nil && ack.TurnID == turn {
+				d.confirm()
 			}
 		})
+		if d.confirmed() {
+			return nil
+		}
 		var rejected *appError
-		// Codex так же отвечает, когда ход занят операцией без уточнений.
-		if errors.As(err, &rejected) && rejected.Code == float64(-32600) && rejected.Message == "no active turn to steer" && c.confirmTurnEnded(turn) {
+		if errors.As(err, &rejected) && rejected.Code == float64(-32600) && c.retryRejectedSteer(turn, rejected.Message, deadline.C) {
 			followUp = true
 			continue
 		}
-		return appCheckSendAck(confirmed(raw), err)
+		return d.result(err)
 	}
 }
 
-func appCheckSendAck(confirmed bool, err error) error {
-	if err == nil && confirmed {
+func (d *appUserDelivery) result(err error) error {
+	if d.confirmed() {
 		return nil
 	}
 	var rejected *appError
 	if errors.As(err, &rejected) {
-		return err
+		switch rejected.Code {
+		case float64(-32700), float64(-32600), float64(-32601), float64(-32602):
+			return err
+		}
 	}
 	if err == nil {
 		err = errors.New("ответ не подтверждает ID хода")
@@ -777,12 +867,18 @@ func appCheckSendAck(confirmed bool, err error) error {
 	return &appSendUnconfirmed{cause: err}
 }
 
-func (c *appChat) confirmTurnEnded(turn string) bool {
+func (c *appChat) retryRejectedSteer(turn, message string, deadline <-chan time.Time) bool {
+	// Codex так же отвечает, когда ход занят операцией без уточнений.
+	const noActiveTurn = "no active turn to steer"
+	mismatch := strings.HasPrefix(message, "expected active turn id `"+turn+"` but found `")
+	if message != noActiveTurn && !mismatch {
+		return false
+	}
 	c.mu.Lock()
 	ended := !c.busy || c.turn != turn
 	c.mu.Unlock()
-	if ended {
-		return true
+	if ended || mismatch {
+		return ended
 	}
 	raw, err := c.proc.call("thread/read", map[string]any{"threadId": c.thread})
 	var got struct {
@@ -793,27 +889,49 @@ func (c *appChat) confirmTurnEnded(turn string) bool {
 			} `json:"status"`
 		} `json:"thread"`
 	}
-	idle := err == nil && json.Unmarshal(raw, &got) == nil && got.Thread.ID == c.thread && got.Thread.Status.Type == "idle"
+	readOK := err == nil && json.Unmarshal(raw, &got) == nil && got.Thread.ID == c.thread
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if !c.busy || c.turn != turn {
+		c.mu.Unlock()
 		return true
 	}
-	if idle && c.starting == nil && c.taskTurn == nil {
-		c.busy = false
+	if readOK && got.Thread.Status.Type == "idle" && c.starting == nil && c.taskTurn == nil {
+		c.endTurnLocked()
+		c.mu.Unlock()
 		return true
 	}
-	return false
+	completion := c.turnEnded
+	c.mu.Unlock()
+	if !readOK || got.Thread.Status.Type != "active" {
+		return false
+	}
+	// Чтение состояния может опередить отдельный поток уведомлений Codex.
+	select {
+	case <-completion:
+		return true
+	case <-c.proc.dead:
+		return false
+	case <-deadline:
+		return false
+	}
+}
+
+func (c *appChat) endTurnLocked() {
+	c.busy = false
+	if c.turnEnded != nil {
+		close(c.turnEnded)
+		c.turnEnded = nil
+	}
 }
 
 func (c *appChat) completeTurn(turn string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.taskTurn != nil {
+	if c.taskTurn != nil || turn == "" {
 		return
 	}
-	if turn == "" || turn == c.turn || c.turn == "" && turn != c.previousTurn {
-		c.busy = false
+	if turn == c.turn || c.turn == "" && turn != c.previousTurn {
+		c.endTurnLocked()
 	}
 }
 
@@ -848,7 +966,7 @@ func (s *server) appNote(sid, method string, params json.RawMessage) {
 		}
 		json.Unmarshal(params, &p)
 		s.appMu.Lock()
-		if c := s.appChats[sid]; c != nil && (p.ThreadID == "" || p.ThreadID == c.thread) {
+		if c := s.appChats[sid]; c != nil && p.ThreadID == c.thread {
 			c.completeTurn(p.Turn.ID)
 		}
 		s.appMu.Unlock()
@@ -864,16 +982,24 @@ func (s *server) appNote(sid, method string, params json.RawMessage) {
 	}
 	event.Method = method
 	kind, _ := event.Item["type"].(string)
-	if method == "item/started" && kind != "commandExecution" && kind != "collabAgentToolCall" && kind != "subAgentActivity" {
+	if method == "item/started" && kind != "commandExecution" && kind != "collabAgentToolCall" && kind != "subAgentActivity" && kind != "userMessage" {
 		return
 	}
-	items := appItemReplies(event.Item, now)
 	s.appMu.Lock()
 	owner := ""
-	if c := s.appChats[sid]; c != nil {
+	c := s.appChats[sid]
+	if c != nil {
 		owner = c.thread
 	}
 	s.appMu.Unlock()
+	if kind == "userMessage" {
+		if c != nil && event.ThreadID == owner {
+			id, _ := event.Item["clientId"].(string)
+			s.appUserMessageReceived(c, id, event.TurnID)
+		}
+		return
+	}
+	items := appItemReplies(event.Item, now)
 	for i := range items {
 		items[i].App = &event
 		if event.ThreadID != "" && owner != "" && event.ThreadID != owner {

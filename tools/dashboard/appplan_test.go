@@ -130,7 +130,10 @@ func TestAppPlanWaitsForConfirmedTurn(t *testing.T) {
             note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-3", "status": "completed"}})
             continue
 `
-			anchor := `        if mode() == "rejected-model":`
+			anchor := `        if current_mode == "rejected-model":`
+			if !strings.Contains(appClientPy, anchor) {
+				t.Fatal("в подменном клиенте пропала точка вставки сценария плана")
+			}
 			script := strings.Replace(appClientPy, anchor, fixture+anchor, 1)
 			if err := os.WriteFile(filepath.Join(e.bin, "клиент-app.py"), []byte(script), 0o644); err != nil {
 				t.Fatal(err)

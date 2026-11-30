@@ -248,14 +248,13 @@ func TestClosableRefusesVerificationWithoutSession(t *testing.T) {
 }
 
 // debtWorker принимает заказ тика вместо платного клиентского процесса.
-type debtWorker struct{ orders []string }
+type debtWorker struct{}
 
 func (*debtWorker) Ready(string) (string, bool)  { return "", false }
 func (*debtWorker) Tier(string) (string, string) { return "base", "" }
 func (*debtWorker) Ladder() []checkrun.Step      { return []checkrun.Step{{Tier: "base", Model: "checker"}} }
-func (w *debtWorker) Raise(plan checkrun.Plan) checkrun.Report {
-	w.orders = append(w.orders, plan.Order)
-	return checkrun.Report{Raised: true}
+func (*debtWorker) Raise(plan checkrun.Plan) checkrun.Report {
+	return checkrun.Report{Raised: true, Line: plan.Order}
 }
 
 func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
@@ -288,7 +287,7 @@ func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
 	if err := os.WriteFile(path, append(data, []byte("\n## Ход работы\n\n"+verifySessionLine("opus", "ses-last-round")+"\n- Долг: жду разбора у диффа\n")...), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if rep := checkrun.Run(worker, root, rows, nil)[0]; !rep.Raised || len(worker.orders) != 1 || !strings.Contains(worker.orders[0], "попутно") {
+	if rep := checkrun.Run(worker, root, rows, nil)[0]; !rep.Raised || !strings.Contains(rep.Line, "попутно") {
 		t.Fatalf("первый тик пропустил разбор: %+v", rep)
 	}
 	out, err := cmdClosable(root)
@@ -305,9 +304,9 @@ func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
 	if _, err := cmdClose(root, CloseParams{ID: id, Date: "2026-11-30"}); err == nil || !strings.Contains(err.Error(), "независимой проверки") {
 		t.Fatalf("ручное закрытие до проверки: %v", err)
 	}
-	if rep := checkrun.Run(worker, root, rows, nil)[0]; !rep.Raised || len(worker.orders) != 2 ||
-		!strings.HasPrefix(worker.orders[1], checkrun.OrderHead) || strings.Contains(worker.orders[1], "debt-done") {
-		t.Fatalf("после перерыва нужен только прогон: %+v", worker.orders)
+	if rep := checkrun.Run(worker, root, rows, nil)[0]; !rep.Raised ||
+		!strings.HasPrefix(rep.Line, checkrun.OrderHead) || strings.Contains(rep.Line, "debt-done") {
+		t.Fatalf("после перерыва нужен только прогон: %+v", rep)
 	}
 	data, err = os.ReadFile(path)
 	if err != nil {
@@ -325,7 +324,7 @@ func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if rep := checkrun.Run(worker, root, rows, nil)[0]; rep.Raised || len(worker.orders) != 2 {
+	if rep := checkrun.Run(worker, root, rows, nil)[0]; rep.Raised {
 		t.Fatal("повторный тик поднял исполнителя после проверки")
 	}
 	out, err = cmdClosable(root)

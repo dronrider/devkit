@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1759",
   "base_sha": "1338b371cf4b85bc320bd9f340404b9f83d6d460",
-  "head_sha": "a2b640e96ffb1f1fdbd4757bdc5d3e86ac7f74be",
-  "code_hash": "b8e48118a427630b75a467ea3e1ca4fb3c7b5cf248c7da82ed6f2a54c8bcf895",
+  "head_sha": "f26a32039f66f36b1a073ed64fad23d74a94f79b",
+  "code_hash": "be47a6b0d55d588d90dc0ef7f0f4b72782282ccc48a157f59a734840c3d1f9dd",
   "task_hash": "2761c080d11d49086e8cdffe25440183263d7e28269fac685700315fb062594a",
   "sources": [
     {
@@ -50,7 +50,10 @@
       "internal/trace/check.go:328 Ручное и автоматическое закрытия вызывают общий рубеж.",
       "tools/shipctl/checkcodex_test.go:130 Существующий замок не пропускает второго владельца.",
       "tools/taskctl/closable_test.go:263 Одна временная доска хранит этап, развилку, архив и зависимую строку.",
-      "docs/concurrency-queue.md:236 При переносе сохранены проверенный текст №040 и ссылка main на существующий архив DK-1613."
+      "docs/concurrency-queue.md:236 При переносе сохранены проверенный текст №040 и ссылка main на существующий архив DK-1613.",
+      "tools/devkitctl/selfcheck.py:282 Общий помощник проверяет результат в корне временного выкаченного проекта, затем отмечает свой SID штатным agentctl stage.",
+      "tools/devkitctl/selfcheck.py:608 Круг проверяет поставку перед smoke, разбором долга и закрытием.",
+      "tools/devkitctl/waitcheck.py:520 Предпосылка проходит тот же рубеж и вызывает закрытие, которое будит ждущую строку."
     ]
   },
   "rules": [
@@ -139,10 +142,57 @@
             ]
           },
           "symbol": "VerifyCurrentRound"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:282",
+          "location": "tools/devkitctl/selfcheck.py:282",
+          "observation": "Два стенда используют один порядок проверки перед записью этапа.",
+          "result": "checked",
+          "symbol": "verify_fixture",
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:282",
+                "text": "Помощник получает запуск команды, временный проект и задачу.",
+                "quote": "def verify_fixture(cmd_run, proj, task):"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:608",
+                "text": "Проверка рабочего круга после выката."
+              },
+              {
+                "location": "tools/devkitctl/waitcheck.py:520",
+                "text": "Проверка предпосылки стенда ожиданий."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:284",
+                "text": "Файл выката, доска и исполняемая команда принадлежат синтетическому проекту.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "Успех прогона открывает запись отдельного стендового этапа."
+              }
+            ],
+            "placement": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:282",
+                "text": "Оба круга уже используют общие действия из selfcheck.",
+                "value": "tools/devkitctl/selfcheck.py"
+              }
+            ]
+          }
         }
       ],
       "objects": [
-        "internal/stage/stage.go:307"
+        "internal/stage/stage.go:307",
+        "tools/devkitctl/selfcheck.py:282"
       ]
     },
     {
@@ -317,6 +367,12 @@
           "location": "internal/taskform/debt.go:40",
           "observation": "Состояние сдачи задаёт последняя отметка карточки. Отбор и ворота читают тот же формат.",
           "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:291",
+          "location": "tools/devkitctl/selfcheck.py:291",
+          "observation": "У этапа собственный SID текущей синтетической задачи, он передаётся только дочерней команде.",
+          "result": "checked"
         }
       ]
     },
@@ -373,6 +429,12 @@
           "object": "tools/taskctl/closable_test.go:309",
           "location": "tools/taskctl/closable_test.go:309",
           "observation": "После прерванного прогона тик повторяет проверку, а запись разбора долга остаётся.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:522",
+          "location": "tools/devkitctl/waitcheck.py:522",
+          "observation": "Ошибку проверки предпосылки передают отчёту. Smoke, долг и закрытие не запускаются.",
           "result": "checked"
         }
       ]
@@ -800,6 +862,206 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:286",
+          "location": "tools/devkitctl/selfcheck.py:286",
+          "observation": "Причина отказа тестовой команды сохраняется, при пустом выводе даётся предметный текст.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:286",
+                "text": "Точка результата проверяющего."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:288",
+                "text": "Исход отделяет успешный прогон от отказа.",
+                "quote": "return rc, out or \"проверка выкаченной фикстуры не прошла\"",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:288",
+                "text": "Код и вывод переданы в штатный отчёт.",
+                "quote": "return rc, out or \"проверка выкаченной фикстуры не прошла\""
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:288",
+                "text": "Результат потребляет внешний круг.",
+                "value": "отказ и вывод шага"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:288",
+                "text": "Причина отказа тестовой команды сохраняется, при пустом выводе даётся предметный текст.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:288",
+                "text": "Отказ представлен одним шагом отчёта.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:289",
+          "location": "tools/devkitctl/selfcheck.py:289",
+          "observation": "Отказ записи этапа сохраняется в отчёте и завершает круг до smoke.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "Точка результата проверяющего."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "Исход отделяет успешный прогон от отказа.",
+                "quote": "return cmd_run([\"agentctl\", \"-C\", str(proj), \"stage\", task, \"проверка\",",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "Код и вывод переданы в штатный отчёт.",
+                "quote": "return cmd_run([\"agentctl\", \"-C\", str(proj), \"stage\", task, \"проверка\","
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Результат потребляет внешний круг.",
+                "value": "отказ и вывод шага"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Отказ записи этапа сохраняется в отчёте и завершает круг до smoke.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Отказ представлен одним шагом отчёта.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:608",
+          "location": "tools/devkitctl/selfcheck.py:608",
+          "observation": "Круг не продолжает после ошибки проверки выкаченного проекта.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:608",
+                "text": "Точка результата проверяющего."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Исход отделяет успешный прогон от отказа.",
+                "quote": "if rc != 0:",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Код и вывод переданы в штатный отчёт.",
+                "quote": "if rc != 0:"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Результат потребляет внешний круг.",
+                "value": "отказ и вывод шага"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Круг не продолжает после ошибки проверки выкаченного проекта.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Отказ представлен одним шагом отчёта.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:520",
+          "location": "tools/devkitctl/waitcheck.py:520",
+          "observation": "Стенд ожиданий отдаёт отказ проверки и не закрывает предпосылку.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:520",
+                "text": "Точка результата проверяющего."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:522",
+                "text": "Исход отделяет успешный прогон от отказа.",
+                "quote": "return step(\"проверка выкаченной предпосылки не прошла\", rc, verified)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:522",
+                "text": "Код и вывод переданы в штатный отчёт.",
+                "quote": "return step(\"проверка выкаченной предпосылки не прошла\", rc, verified)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:522",
+                "text": "Результат потребляет внешний круг.",
+                "value": "отказ и вывод шага"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:522",
+                "text": "Стенд ожиданий отдаёт отказ проверки и не закрывает предпосылку.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:522",
+                "text": "Отказ представлен одним шагом отчёта.",
+                "verdict": "once"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -810,7 +1072,11 @@
         "internal/trace/check.go:331",
         "internal/trace/check.go:333",
         "internal/checkrun/checkrun.go:417",
-        "internal/checkrun/checkrun.go:455"
+        "internal/checkrun/checkrun.go:455",
+        "tools/devkitctl/selfcheck.py:286",
+        "tools/devkitctl/selfcheck.py:289",
+        "tools/devkitctl/selfcheck.py:608",
+        "tools/devkitctl/waitcheck.py:520"
       ]
     },
     {
@@ -900,6 +1166,18 @@
         {
           "path": "kit/skills/board-task/task_run_test.py",
           "reason": "Дифф файла не содержит доступа к БД."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck.py",
+          "reason": "Дифф файла не обращается к БД."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck_test.py",
+          "reason": "Дифф файла не обращается к БД."
+        },
+        {
+          "path": "tools/devkitctl/waitcheck.py",
+          "reason": "Дифф файла не обращается к БД."
         },
         {
           "path": "tools/taskctl/README.md",
@@ -1099,6 +1377,18 @@
         {
           "path": "kit/skills/board-task/task_run_test.py",
           "reason": "Автоматический список Go-целей отсутствует. Изменённые символы Python перечислены в итоговой сверке сценариев."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck.py",
+          "reason": "Проверены verify_fixture и добавленный шаг circle, их контракт и ранние возвраты зафиксированы в итогах. Автоматических Go-целей в Python нет."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck_test.py",
+          "reason": "Проверены имя теста отсутствующей записи при отказе, локальный failed и новый проверяемый шаг живой фикстуры. Автоматических Go-целей в Python нет."
+        },
+        {
+          "path": "tools/devkitctl/waitcheck.py",
+          "reason": "Место event_wait и ранний отказ после выкаченной предпосылки проверены по использованию выведенных значений. Автоматических Go-целей в Python нет."
         },
         {
           "path": "tools/taskctl/README.md",
@@ -2972,6 +3262,12 @@
           "location": "internal/stage/stage.go:307",
           "observation": "VerifyCurrentRound читает переданные записи и возвращает отказ или nil, побочных изменений нет.",
           "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:282",
+          "location": "tools/devkitctl/selfcheck.py:282",
+          "observation": "Имя verify_fixture обозначает действие проверки. Докстрока явно сообщает запись этапа после успешного шага.",
+          "result": "checked"
         }
       ]
     },
@@ -2987,6 +3283,12 @@
           "object": "internal/trace/check.go:328",
           "location": "internal/trace/check.go:328",
           "observation": "Термин текущего независимого прогона общий в отборе и закрытии, вызывает одну реализацию.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:608",
+          "location": "tools/devkitctl/selfcheck.py:608",
+          "observation": "Единый verify_fixture обслуживает оба стендовых вызова.",
           "result": "checked"
         }
       ]
@@ -3044,6 +3346,12 @@
           "object": "internal/checkrun/checkrun.go:121",
           "location": "internal/checkrun/checkrun.go:121",
           "observation": "Ошибка VerifyCurrentRound задаёт повтор заказа. Trace передаёт ответ своему вызывающему, чтобы объяснить отказ.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:611",
+          "location": "tools/devkitctl/selfcheck.py:611",
+          "observation": "Код отказа определяет ранний выход, вывод остаётся в журнале шага.",
           "result": "checked"
         }
       ]
@@ -3531,13 +3839,214 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:282",
+          "location": "tools/devkitctl/selfcheck.py:282",
+          "observation": "Синтетическая запись этапа появляется после успешного сценария.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:282",
+                "text": "Штатный вход операции."
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:287",
+                "text": "Условие не даёт продолжить после отказа."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:286",
+                "text": "Проверяется временная выкаченная работа.",
+                "failure": true
+              },
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "Штатный stage вызывается с отдельным SID.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:288",
+                "text": "Потребитель шага.",
+                "related": "tools/devkitctl/selfcheck.py:286",
+                "value": "rc, out",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "Потребитель шага.",
+                "related": "tools/devkitctl/selfcheck.py:289",
+                "value": "rc, out",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "Штатное продолжение ошибки не содержит."
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:287",
+                "text": "Код возврата определяет переход к следующему шагу."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "Зелёный исход.",
+                "value": "успех проверки перед закрытием"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:288",
+                "text": "Отказ наблюдается отдельно.",
+                "value": "ненулевой код и причина"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:608",
+          "location": "tools/devkitctl/selfcheck.py:608",
+          "observation": "Синтетическая запись этапа появляется после успешного сценария.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:608",
+                "text": "Штатный вход операции."
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Условие не даёт продолжить после отказа."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:608",
+                "text": "Помощник проверяет проект и записывает проверяющего.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:609",
+                "text": "Потребитель шага.",
+                "related": "tools/devkitctl/selfcheck.py:608",
+                "value": "rc, out",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:617",
+                "text": "Штатное продолжение ошибки не содержит."
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:611",
+                "text": "Код возврата определяет переход к следующему шагу."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:617",
+                "text": "Зелёный исход.",
+                "value": "успех проверки перед закрытием"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:612",
+                "text": "Отказ наблюдается отдельно.",
+                "value": "ненулевой код и причина"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:520",
+          "location": "tools/devkitctl/waitcheck.py:520",
+          "observation": "Синтетическая запись этапа появляется после успешного сценария.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:520",
+                "text": "Штатный вход операции."
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:521",
+                "text": "Условие не даёт продолжить после отказа."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:520",
+                "text": "Проверка предпосылки предшествует всем закрывающим действиям.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:522",
+                "text": "Потребитель шага.",
+                "related": "tools/devkitctl/waitcheck.py:520",
+                "value": "rc, verified",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:527",
+                "text": "Штатное продолжение ошибки не содержит."
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:521",
+                "text": "Код возврата определяет переход к следующему шагу."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:527",
+                "text": "Зелёный исход.",
+                "value": "успех проверки перед закрытием"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:522",
+                "text": "Отказ наблюдается отдельно.",
+                "value": "ненулевой код и причина"
+              }
+            ]
+          }
         }
       ],
       "objects": [
         "internal/stage/stage.go:307",
         "internal/checkrun/checkrun.go:98",
         "internal/trace/check.go:328",
-        "internal/checkrun/checkrun.go:408"
+        "internal/checkrun/checkrun.go:408",
+        "tools/devkitctl/selfcheck.py:282",
+        "tools/devkitctl/selfcheck.py:608",
+        "tools/devkitctl/waitcheck.py:520"
       ]
     },
     {
@@ -3552,6 +4061,12 @@
           "object": "internal/checkrun/checkrun.go:448",
           "location": "internal/checkrun/checkrun.go:448",
           "observation": "Заказ сценария различает отказ принять результат и обнаруженную поломку прод-кода с taskctl fail.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:522",
+          "location": "tools/devkitctl/waitcheck.py:522",
+          "observation": "Отчёт называет проверку предпосылки и сохраняет причину запуска.",
           "result": "checked"
         }
       ]
@@ -3647,6 +4162,18 @@
         {
           "path": "kit/skills/board-task/task_run_test.py",
           "reason": "Автоматический список Go-целей отсутствует. Изменённые символы Python перечислены в итоговой сверке сценариев."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck.py",
+          "reason": "Проверены verify_fixture и добавленный шаг circle, их контракт и ранние возвраты зафиксированы в итогах. Автоматических Go-целей в Python нет."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck_test.py",
+          "reason": "Проверены имя теста отсутствующей записи при отказе, локальный failed и новый проверяемый шаг живой фикстуры. Автоматических Go-целей в Python нет."
+        },
+        {
+          "path": "tools/devkitctl/waitcheck.py",
+          "reason": "Место event_wait и ранний отказ после выкаченной предпосылки проверены по использованию выведенных значений. Автоматических Go-целей в Python нет."
         },
         {
           "path": "tools/taskctl/README.md",
@@ -4268,6 +4795,12 @@
           "location": "tools/taskctl/closable_test.go:260",
           "observation": "В диффе есть Go-тесты отбора и закрытия, а также Python-тест смешанной приёмки.",
           "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:28",
+          "location": "tools/devkitctl/selfcheck_test.py:28",
+          "observation": "Отрицательная проверка требует ровно один вызов прогона и тем самым отвергает запись этапа при отказе.",
+          "result": "checked"
         }
       ]
     },
@@ -4283,6 +4816,24 @@
           "object": "internal/checkrun/checkrun_test.go:441",
           "location": "internal/checkrun/checkrun_test.go:441",
           "observation": "Regcheck на базе 572b1eee6 перенёс тест отбора и тест закрытия. Новая ветка проходит оба.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:71",
+          "location": "tools/devkitctl/selfcheck_test.py:71",
+          "observation": "В отчёте полного прогона предыдущей версии обе живые фикстуры были красными на воротах независимости.",
+          "result": "checked"
+        },
+        {
+          "object": "Живой selfcheck и точка наблюдения pick",
+          "location": "tools/devkitctl/selfcheck_test.py:214",
+          "observation": "Полный selfcheck на 009c07494 прошёл 11 из 11. На f26a32039 изменённый тест о точном перехвате pick прошёл отдельно, обкатка прошла 4 из 4.",
+          "result": "checked"
+        },
+        {
+          "object": "Живой waitcheck",
+          "location": "tools/devkitctl/waitcheck_test.py:184",
+          "observation": "Полный waitcheck после добавления независимой записи прошёл 10 из 10 на том же коде рабочих сценариев.",
           "result": "checked"
         }
       ]
@@ -4406,12 +4957,144 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:19",
+          "location": "tools/devkitctl/selfcheck_test.py:19",
+          "observation": "Отказ тестовой команды не вызывает agentctl stage.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:19",
+                "text": "Сценарий в существующей сюите devkitctl."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:28",
+                "text": "Юнит заменяет cmd_run; живые круги используют временный Git и собранные инструменты."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:156",
+                "text": "Юнит выбирается по имени TestCase без запуска живых кругов."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:161",
+                "text": "Полный discover в devkitctl запускает типовые живые круги вместе с изолированными тестами."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:67",
+          "location": "tools/devkitctl/selfcheck_test.py:67",
+          "observation": "Отчёт живого круга показывает проверку выката и успешное закрытие.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:67",
+                "text": "Сценарий в существующей сюите devkitctl."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:82",
+                "text": "Юнит заменяет cmd_run; живые круги используют временный Git и собранные инструменты."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:156",
+                "text": "Юнит выбирается по имени TestCase без запуска живых кругов."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:161",
+                "text": "Полный discover в devkitctl запускает типовые живые круги вместе с изолированными тестами."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:195",
+          "location": "tools/devkitctl/selfcheck_test.py:195",
+          "observation": "Наблюдение подтверждает точный вызов pick, а следующий ассерт проверяет чистоту файла.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:195",
+                "text": "Сценарий в существующей сюите devkitctl."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:214",
+                "text": "Юнит заменяет cmd_run; живые круги используют временный Git и собранные инструменты."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:156",
+                "text": "Юнит выбирается по имени TestCase без запуска живых кругов."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:161",
+                "text": "Полный discover в devkitctl запускает типовые живые круги вместе с изолированными тестами."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:182",
+          "location": "tools/devkitctl/waitcheck_test.py:182",
+          "observation": "Стенд проходит исходы слияния и закрытия после независимой проверки предпосылки.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:182",
+                "text": "Сценарий в существующей сюите devkitctl."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:184",
+                "text": "Юнит заменяет cmd_run; живые круги используют временный Git и собранные инструменты."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:156",
+                "text": "Юнит выбирается по имени TestCase без запуска живых кругов."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:161",
+                "text": "Полный discover в devkitctl запускает типовые живые круги вместе с изолированными тестами."
+              }
+            ]
+          }
         }
       ],
       "objects": [
         "internal/checkrun/checkrun_test.go:441",
         "tools/taskctl/closable_test.go:260",
-        "kit/skills/board-task/task_run_test.py:962"
+        "kit/skills/board-task/task_run_test.py:962",
+        "tools/devkitctl/selfcheck_test.py:19",
+        "tools/devkitctl/selfcheck_test.py:67",
+        "tools/devkitctl/selfcheck_test.py:195",
+        "tools/devkitctl/waitcheck_test.py:182"
       ]
     },
     {
@@ -4545,11 +5228,255 @@
           },
           "check": "overlap",
           "kind": "single"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:28",
+          "location": "tools/devkitctl/selfcheck_test.py:28",
+          "observation": "Отказ тестовой команды не вызывает agentctl stage.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:28",
+                "text": "Отказ тестовой команды не вызывает agentctl stage.",
+                "quote": "self.assertEqual(calls, [[\"python3\", \"-I\", selfcheck.WAIT_TEST]])"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:19",
+                "text": "Наблюдается список команд или итог штатного круга."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:28",
+                "text": "Тест отвергает потерянный проверочный шаг или неверное продолжение после отказа."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:28",
+          "location": "tools/devkitctl/selfcheck_test.py:28",
+          "observation": "Отказ тестовой команды не вызывает agentctl stage.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:28",
+                "text": "Отказ тестовой команды не вызывает agentctl stage.",
+                "quote": "self.assertEqual(calls, [[\"python3\", \"-I\", selfcheck.WAIT_TEST]])",
+                "related": "tools/devkitctl/selfcheck_test.py:19"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:19",
+                "text": "Тест с подставной командой либо живой временный проект.",
+                "value": "unit"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:520",
+                "text": "Сравнены места проверки двух кругов. Утверждения о списке вызовов одной команды и итогах на разных временных досках защищают разные последствия.",
+                "value": "component"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:82",
+          "location": "tools/devkitctl/selfcheck_test.py:82",
+          "observation": "Отчёт живого круга показывает проверку выката и успешное закрытие.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:82",
+                "text": "Отчёт живого круга показывает проверку выката и успешное закрытие.",
+                "quote": "self.assertIn(\"%s: ок\" % step, out, \"шаг «%s» не назван в отчёте\" % step)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:67",
+                "text": "Наблюдается список команд или итог штатного круга."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:82",
+                "text": "Тест отвергает потерянный проверочный шаг или неверное продолжение после отказа."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:82",
+          "location": "tools/devkitctl/selfcheck_test.py:82",
+          "observation": "Отчёт живого круга показывает проверку выката и успешное закрытие.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:82",
+                "text": "Отчёт живого круга показывает проверку выката и успешное закрытие.",
+                "quote": "self.assertIn(\"%s: ок\" % step, out, \"шаг «%s» не назван в отчёте\" % step)",
+                "related": "tools/devkitctl/selfcheck_test.py:67"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:67",
+                "text": "Тест с подставной командой либо живой временный проект.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:520",
+                "text": "Сравнены места проверки двух кругов. Утверждения о списке вызовов одной команды и итогах на разных временных досках защищают разные последствия.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:214",
+          "location": "tools/devkitctl/selfcheck_test.py:214",
+          "observation": "Наблюдение подтверждает точный вызов pick, а следующий ассерт проверяет чистоту файла.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:214",
+                "text": "Наблюдение подтверждает точный вызов pick, а следующий ассерт проверяет чистоту файла.",
+                "quote": "self.assertIn(\"out\", dirty, \"назначение исполнителя не вызвано\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:195",
+                "text": "Наблюдается список команд или итог штатного круга."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:214",
+                "text": "Тест отвергает потерянный проверочный шаг или неверное продолжение после отказа."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:214",
+          "location": "tools/devkitctl/selfcheck_test.py:214",
+          "observation": "Наблюдение подтверждает точный вызов pick, а следующий ассерт проверяет чистоту файла.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:214",
+                "text": "Наблюдение подтверждает точный вызов pick, а следующий ассерт проверяет чистоту файла.",
+                "quote": "self.assertIn(\"out\", dirty, \"назначение исполнителя не вызвано\")",
+                "related": "tools/devkitctl/selfcheck_test.py:195"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:195",
+                "text": "Тест с подставной командой либо живой временный проект.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:520",
+                "text": "Сравнены места проверки двух кругов. Утверждения о списке вызовов одной команды и итогах на разных временных досках защищают разные последствия.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:184",
+          "location": "tools/devkitctl/waitcheck_test.py:184",
+          "observation": "Стенд проходит исходы слияния и закрытия после независимой проверки предпосылки.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:184",
+                "text": "Стенд проходит исходы слияния и закрытия после независимой проверки предпосылки.",
+                "quote": "self.assertEqual(rc, 0, \"три ожидания не прошли:\\n%s\" % out)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:182",
+                "text": "Наблюдается список команд или итог штатного круга."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:184",
+                "text": "Тест отвергает потерянный проверочный шаг или неверное продолжение после отказа."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:184",
+          "location": "tools/devkitctl/waitcheck_test.py:184",
+          "observation": "Стенд проходит исходы слияния и закрытия после независимой проверки предпосылки.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:184",
+                "text": "Стенд проходит исходы слияния и закрытия после независимой проверки предпосылки.",
+                "quote": "self.assertEqual(rc, 0, \"три ожидания не прошли:\\n%s\" % out)",
+                "related": "tools/devkitctl/waitcheck_test.py:182"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:182",
+                "text": "Тест с подставной командой либо живой временный проект.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:520",
+                "text": "Сравнены места проверки двух кругов. Утверждения о списке вызовов одной команды и итогах на разных временных досках защищают разные последствия.",
+                "value": "unit"
+              }
+            ]
+          }
         }
       ],
       "objects": [
         "tools/taskctl/closable_test.go:308",
-        "kit/skills/board-task/task_run_test.py:967"
+        "kit/skills/board-task/task_run_test.py:967",
+        "tools/devkitctl/selfcheck_test.py:28",
+        "tools/devkitctl/selfcheck_test.py:82",
+        "tools/devkitctl/selfcheck_test.py:214",
+        "tools/devkitctl/waitcheck_test.py:184"
       ]
     },
     {
@@ -4617,6 +5544,12 @@
           "object": "tools/taskctl/closable_test.go:260",
           "location": "tools/taskctl/closable_test.go:260",
           "observation": "Для чтения следов этапа временный HOME задаётся до построения доски. Пакет taskctl использует общий runsguard.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:651",
+          "location": "tools/devkitctl/selfcheck.py:651",
+          "observation": "Внешние команды используют собственный временный HOME, SID передаётся одной команде.",
           "result": "checked"
         }
       ]

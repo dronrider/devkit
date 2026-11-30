@@ -5,6 +5,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/dronrider/devkit/internal/sessions"
+	"github.com/dronrider/devkit/internal/stage"
 )
 
 // closeReady кладёт задаче файл без отметки обкатки: сценарий на месте, раздел
@@ -154,6 +158,10 @@ func TestCloseSmokeCoverPasses(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := cmdDebtDone(root, "XR-005", DebtDoneParams{Note: "пересечений нет"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(sessions.SessionEnv, "ses-check-smoke")
+	if err := stage.Open(stage.Home(), root, "XR-005", stage.Verify, stage.VerifyNote("opus"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := cmdClose(root, CloseParams{ID: "XR-005", Date: "2026-10-23"}); err != nil {

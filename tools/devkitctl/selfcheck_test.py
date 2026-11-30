@@ -202,7 +202,7 @@ class SelfcheckTest(SandboxCase):
         dirty = {}
 
         def watch_task_file(args, cwd):
-            if args[:2] == ["agentctl", "-C"]:
+            if args == ["agentctl", "-C", str(where / "proj"), "pick", selfcheck.TASK]:
                 rc, out = testenv.run(
                     ["git", "-C", str(where / "proj"), "status", "--porcelain",
                      "--", "docs/tasks/%s.md" % selfcheck.TASK],

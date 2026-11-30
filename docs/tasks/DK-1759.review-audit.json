@@ -1,9 +1,9 @@
 {
   "version": 1,
   "id": "DK-1759",
-  "base_sha": "200eb48a16ff113f0d479a68ff9db44be69fac8b",
-  "head_sha": "7955c0907e7b337350b398eba8afcf54ff6d6163",
-  "code_hash": "803d9bd54e6c7772d95b40c66be571c696c0913d9a558014d883e8b92ce316e1",
+  "base_sha": "1338b371cf4b85bc320bd9f340404b9f83d6d460",
+  "head_sha": "a2b640e96ffb1f1fdbd4757bdc5d3e86ac7f74be",
+  "code_hash": "b8e48118a427630b75a467ea3e1ca4fb3c7b5cf248c7da82ed6f2a54c8bcf895",
   "task_hash": "2761c080d11d49086e8cdffe25440183263d7e28269fac685700315fb062594a",
   "sources": [
     {
@@ -49,7 +49,8 @@
       "internal/stage/stage.go:307 Последний подходящий этап сверяется по сессии и границе текущего круга.",
       "internal/trace/check.go:328 Ручное и автоматическое закрытия вызывают общий рубеж.",
       "tools/shipctl/checkcodex_test.go:130 Существующий замок не пропускает второго владельца.",
-      "tools/taskctl/closable_test.go:263 Одна временная доска хранит этап, развилку, архив и зависимую строку."
+      "tools/taskctl/closable_test.go:263 Одна временная доска хранит этап, развилку, архив и зависимую строку.",
+      "docs/concurrency-queue.md:236 При переносе сохранены проверенный текст №040 и ссылка main на существующий архив DK-1613."
     ]
   },
   "rules": [

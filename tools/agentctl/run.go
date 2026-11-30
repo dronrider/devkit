@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/draftmeta"
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskhead"
 
@@ -557,7 +558,7 @@ func codexDelegateCheck(model *exec.Cmd, id, role, home string) error {
 	if err != nil {
 		return err
 	}
-	args := append(slices.Clone(model.Args[1:i]), "sandbox", "--", agentctl, "delegate-check", id)
+	args := append(slices.Clone(model.Args[1:i]), "sandbox", "--", agentctl, "delegate-check", id, role)
 	probe := exec.Command(model.Path, args...)
 	probe.Dir, probe.Env, probe.ExtraFiles = model.Dir, model.Env, model.ExtraFiles
 	if output, err := probe.CombinedOutput(); err != nil {
@@ -566,7 +567,7 @@ func codexDelegateCheck(model *exec.Cmd, id, role, home string) error {
 	return nil
 }
 
-func checkDelegateWrites(root, id string) error {
+func checkDelegateWrites(root, id, role string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -594,5 +595,38 @@ func checkDelegateWrites(root, id string) error {
 	if err := draftmeta.GuardRecord(root, id); err != nil {
 		return fmt.Errorf("taskctl guard %s: %w", id, err)
 	}
+	if role == "review" {
+		if err := checkDelegateReview(root, id); err != nil {
+			return fmt.Errorf("taskctl review %s: %w", id, err)
+		}
+	}
 	return nil
+}
+
+func checkDelegateReview(root, id string) error {
+	lock, err := drafttx.AcquireWorktree(root)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	dir := filepath.Join(root, "docs", "tasks")
+	for _, suffix := range []string{".md", ".review-audit.json"} {
+		file, err := os.OpenFile(filepath.Join(dir, id+suffix), os.O_WRONLY, 0)
+		if os.IsNotExist(err) && suffix == ".review-audit.json" {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := file.Close(); err != nil {
+			return err
+		}
+	}
+	// A new audit and an atomic replacement both require a directory entry.
+	tmp, err := os.CreateTemp(dir, ".review-check-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	return tmp.Close()
 }

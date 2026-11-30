@@ -521,6 +521,7 @@ func main() {
 	}
 	cliTxEnabled = cliNeedsDraftLock(args)
 	cliReadOnly = args[0] == "show" || args[0] == "elapsed"
+	cliReviewFiles = args[0] == "review"
 	logStart, logCmd = gdir, args[0]
 	if args[0] == "draft" && len(args) > 1 && draftSubs[args[1]] {
 		logCmd += " " + args[1]

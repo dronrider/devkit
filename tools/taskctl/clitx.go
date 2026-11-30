@@ -22,6 +22,7 @@ type deferredPublication struct {
 
 var cliTxEnabled bool
 var cliReadOnly bool
+var cliReviewFiles bool
 var cliSkipRunLog bool
 var cliTx *drafttx.Lock
 var cliWorktreeRoot string
@@ -168,6 +169,9 @@ func cliNeedsDraftLock(args []string) bool {
 func acquireCLILock(root string) (*drafttx.Lock, error) {
 	if cliReadOnly {
 		return drafttx.AcquireRead(root)
+	}
+	if cliReviewFiles && cliIsLinkedWorktree {
+		return drafttx.AcquireWorktree(root)
 	}
 	return drafttx.Acquire(root)
 }

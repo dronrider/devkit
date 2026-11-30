@@ -32,17 +32,23 @@ const DebtDoneNote = "Долг: разобран"
 // отпускает, отметок нет значит сдача старше отметок, и держать нечего. Читают
 // её ворота закрытия, а текст отказа собирает DebtGateNote.
 func DebtHeld(doc string) bool {
-	held := false
+	return LastDebtMark(doc) == DebtOpenNote
+}
+
+// LastDebtMark возвращает последнюю отметку сдачи. Старые карточки без
+// учёта долга распознаются по пустому результату.
+func LastDebtMark(doc string) string {
+	mark := ""
 	for _, ln := range sectionLines(doc, Stages) {
 		t := strings.TrimPrefix(strings.TrimSpace(ln), "- ")
 		switch {
 		case strings.HasPrefix(t, DebtOpenNote):
-			held = true
+			mark = DebtOpenNote
 		case strings.HasPrefix(t, DebtDoneNote):
-			held = false
+			mark = DebtDoneNote
 		}
 	}
-	return held
+	return mark
 }
 
 // DebtGateNote собирает отказ ворот закрытия: хвост долга не разобран, и

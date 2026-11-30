@@ -460,6 +460,11 @@ func TestResumeDebtAfterSmoke(t *testing.T) {
 	if strings.Contains(order, "shipctl smoke") {
 		t.Errorf("повторный smoke: %s", order)
 	}
+	mixed := &fake{tier: "base", ladder: ladder}
+	Run(mixed, root, map[string]Row{id: {ID: id, Sect: "check", Accept: AcceptMixed}}, nil)
+	if len(mixed.planned) != 1 || !strings.Contains(mixed.planned[0].Order, "пользовательской приёмки") || strings.Contains(mixed.planned[0].Order, "taskctl close") {
+		t.Fatalf("заказ смешанной приёмки: %+v", mixed.planned)
+	}
 	if err := os.WriteFile(DocPath(root, id), []byte(smoked+"- Долг: разобран, пересечений нет\n"), 0644); err != nil {
 		t.Fatal(err)
 	}

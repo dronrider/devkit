@@ -238,6 +238,7 @@ SMOKE_NONE = "без отметки smoke"
 # узнаёт собственную голову проверки: сдавать строку она никому не должна, это
 # её работа.
 CHECK_ORDER = "Прогони агентскую часть сценария проверки "
+DEBT_ORDER = "Продолжи разбор долга после smoke у "
 # Начало заказа головы, поднятой лежащей репликой (DK-1194). Заказ собирает
 # лестница, taskhead.ReplyOrder, а эта строка одна на двоих: сторож пары
 # TestReplyOrderIsOneForShellAndCallers в internal/taskhead читает её отсюда.
@@ -1021,7 +1022,7 @@ class Pipeline:
 
     def checker(self):
         """Поднята ли эта голова проверяющим: заказ называет прогон дословно."""
-        return (self.order or "").startswith(CHECK_ORDER)
+        return (self.order or "").startswith((CHECK_ORDER, DEBT_ORDER))
 
     def replying(self):
         """Поднята ли эта голова лежащей репликой: заказ начинается словами
@@ -2598,7 +2599,7 @@ class Pipeline:
     def pause(self):
         return self.secs(PAUSE_ENV, PASS_PAUSE)
 
-    def preflight(self):
+    def preflight(self, first=True):
         """Строка доски перед заказом прохода. Возврат это секция строки, а
         конец работы отсюда уходит стопом. Слепая оболочка не должна поднимать
         голову вслепую, а закрытой задаче голова не нужна вовсе."""
@@ -2623,6 +2624,9 @@ class Pipeline:
             # (DK-839).
             why, reason = "вопрос человеку ждёт ответа", "wait_human"
         elif self.waits_user(said, sect):
+            if (first and self.check_kind(said, sect) == MIXED_KIND
+                    and (self.order or "").startswith(DEBT_ORDER)):
+                return sect
             why, reason = "задача ждёт приёмки человеком", "task_check"
         if why:
             # Лежащая во входе реплика старше любого ожидания человека: ждёт он
@@ -2663,7 +2667,7 @@ class Pipeline:
         # съедает. Поэтому череда идёт while, а не for по числу проходов.
         idle, holds, n = 0, 0, 1
         while True:
-            sect = self.preflight()
+            sect = self.preflight(first=n == 1)
             code, spent = self.run_pass(self.initial_order() if n == 1 else self.again)
             told = self.show()
             after = self.status(told) or sect

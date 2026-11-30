@@ -5,7 +5,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/trace"
 )
@@ -68,12 +67,15 @@ func closable(root string, b *Board) ([]closableRow, error) {
 			out = append(out, closableRow{r.ID, "после сдачи в Check остался разбор долга по board-debt"})
 			continue
 		}
-		lines, pending, err := checkedStageSources(root, r.ID)
-		if err != nil {
+		var verifyErr error
+		if err := cliReadOutside(root, func() error {
+			verifyErr = trace.VerifyCloseRun(root, r.ID, acceptAgent, string(data))
+			return nil
+		}); err != nil {
 			return nil, err
 		}
-		if _, _, err := stage.VerifyIndependence(r.ID, lines, pending); err != nil {
-			out = append(out, closableRow{r.ID, strings.TrimPrefix(err.Error(), r.ID+": ")})
+		if verifyErr != nil {
+			out = append(out, closableRow{r.ID, strings.TrimPrefix(verifyErr.Error(), r.ID+": ")})
 			continue
 		}
 		// Этапы закрытия сверх встроенных троих держат автозакрытие тем же

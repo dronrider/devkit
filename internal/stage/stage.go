@@ -302,6 +302,29 @@ func LastVerifyStage(lines []string, pending []Stage) (Stage, bool) {
 	return Stage{}, false
 }
 
+// VerifiedCurrentRound требует запись прогона после последней разработки,
+// доработки, выката и сдачи в Check. Независимость от самих участников
+// проверяется по полному списку через VerifyIndependence.
+func VerifiedCurrentRound(lines []string, pending []Stage) bool {
+	from := 0
+	for i, ln := range lines {
+		kind := lineKindOf(ln)
+		if IsExec(kind) || kind == Deploy || strings.HasPrefix(strings.TrimSpace(ln), "- "+taskform.DebtOpenNote) {
+			from = i + 1
+		}
+	}
+	lines = lines[from:]
+	from = 0
+	for i, item := range pending {
+		if IsExec(item.Kind) || item.Kind == Deploy {
+			lines = nil
+			from = i + 1
+		}
+	}
+	_, found := LastVerifyStage(lines, pending[from:])
+	return found
+}
+
 // lineSessionRe ловит ID сессии в строке «Хода работы». Хвост сидит перед
 // датой, которую ставит Lines, и о дату же якорится: слово «сессия» в заметке
 // этапа за ID не сойдётся.

@@ -959,6 +959,14 @@ class TestPasses(unittest.TestCase):
         self.assertEqual(s.orders(), [])
         self.assertIn("приёмки человеком", r.stdout)
 
+    def test_mixed_debt_runs_once_before_human_acceptance(self):
+        s = self.stand(sect="check-mixed+smoke")
+        order = "Продолжи разбор долга после smoke у XR-1."
+        r = s.run("--order", order)
+        self.assertEqual(r.returncode, 0, s.why(r))
+        self.assertEqual(s.orders(), [order])
+        self.assertIn("приёмки человеком", r.stdout)
+
     def test_lying_reply_beats_the_acceptance_stop(self):
         # Предмет DK-1194: строка в check с приёмкой человека и отметкой smoke
         # ждёт человека, и голова на ней вставала стопом до первого хода. Реплика

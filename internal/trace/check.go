@@ -302,8 +302,8 @@ func Verify(c Ctx) error {
 // планской: раздел «Проверка» требуется только агентскому виду (у user и
 // mixed его может не быть, TestCloseNonAgentSkipsVerificationGate), сверка
 // smoke держит исключение docs-слияния (DK-1424), а запись прогона
-// необязательна: на этом держатся автозакрытие тиком (DK-516) и задачи,
-// закрытые до записи прогонявшего. Независимость прогона сверяет та же
+// требуется у агентской выкаченной задачи с итогом разбора долга. Для
+// прежних карточек сохраняется допуск закрытия без записи прогонявшего. Независимость прогона сверяет та же
 // stage.VerifyIndependence, что и планскую мерку (DK-1360): сессия прогона
 // не из круга разработки, имена моделей в сверке не участвуют. Порядок
 // проверок тот, что был у ворот close: раздел, выкат, прогонявший.
@@ -321,9 +321,18 @@ func verifyClose(c Ctx) error {
 				c.ID, c.ID, RepeatModel(c.Root, c.ID), c.ID)
 		}
 	}
-	lines, pending := StageSources(c.Root, c.ID)
-	if _, _, err := stage.VerifyIndependence(c.ID, lines, pending); err != nil {
+	return VerifyCloseRun(c.Root, c.ID, c.Accept, c.Doc)
+}
+
+// VerifyCloseRun проверяет происхождение прогона для ручного закрытия и тика.
+func VerifyCloseRun(root, id, accept, doc string) error {
+	lines, pending := StageSources(root, id)
+	_, found, err := stage.VerifyIndependence(id, lines, pending)
+	if err != nil {
 		return err
+	}
+	if accept == "agent" && taskform.SmokeCovers(doc) && taskform.LastDebtMark(doc) == taskform.DebtDoneNote && (!found || !stage.VerifiedCurrentRound(lines, pending)) {
+		return fmt.Errorf("%s: нет записи независимой проверки выкаченной задачи; прогнать сценарий и отметить agentctl stage %s проверка --by <модель>", id, id)
 	}
 	return nil
 }

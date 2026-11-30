@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/dronrider/devkit/internal/checkrun"
 )
 
 // closableIDRe повторяет разбор ответа на стороне тика (CLOSABLE_ID в
@@ -247,17 +249,49 @@ func TestClosableRefusesAuthorVerifyRun(t *testing.T) {
 	}
 }
 
+// debtWorker принимает заказ тика вместо платного клиентского процесса.
+type debtWorker struct{ orders []string }
+
+func (*debtWorker) Ready(string) (string, bool)  { return "", false }
+func (*debtWorker) Tier(string) (string, string) { return "base", "" }
+func (*debtWorker) Ladder() []checkrun.Step      { return []checkrun.Step{{Tier: "base", Model: "checker"}} }
+func (w *debtWorker) Raise(plan checkrun.Plan) checkrun.Report {
+	w.orders = append(w.orders, plan.Order)
+	return checkrun.Report{Raised: true}
+}
+
 func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
 	const id = "XR-010"
+	t.Setenv("HOME", t.TempDir())
 	root := closableBoard(t, checkRow(id, "Агентская задача"))
 	taskDoc(t, root, id, true, true)
+	writeDeploy(t, root, "autonomous = true\n")
+	if err := os.WriteFile(taskFilePath(root, "XR-002"), []byte("# XR-002\n"+fixtureTaskBody+fixtureScenario), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdDepAdd(root, DepParams{ID: "XR-002", DepID: id}); err != nil {
+		t.Fatal(err)
+	}
+	taskDoc(t, root, "XR-005", false, false)
+	if _, err := cmdDecide(root, DecideParams{ID: "XR-005", Ask: "попутно", Text: "Взять долг?", Hint: "Оставить в очереди."}); err != nil {
+		t.Fatal(err)
+	}
+	neighbor, err := os.ReadFile(taskFilePath(root, "XR-005"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := new(debtWorker)
+	rows := map[string]checkrun.Row{id: {ID: id, Sect: "check"}}
 	path := taskFilePath(root, id)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, append(data, []byte("\n## Ход работы\n\n- Долг: жду разбора у диффа\n")...), 0644); err != nil {
+	if err := os.WriteFile(path, append(data, []byte("\n## Ход работы\n\n"+verifySessionLine("opus", "ses-last-round")+"\n- Долг: жду разбора у диффа\n")...), 0644); err != nil {
 		t.Fatal(err)
+	}
+	if rep := checkrun.Run(worker, root, rows, nil)[0]; !rep.Raised || len(worker.orders) != 1 || !strings.Contains(worker.orders[0], "попутно") {
+		t.Fatalf("первый тик пропустил разбор: %+v", rep)
 	}
 	out, err := cmdClosable(root)
 	if err != nil || len(ready(out)) != 0 || !strings.Contains(out, "board-debt") {
@@ -267,11 +301,36 @@ func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err = cmdClosable(root)
+	if err != nil || len(ready(out)) != 0 || !strings.Contains(out, "нет записи независимой проверки") {
+		t.Fatalf("тик до независимой проверки: %s, %v", out, err)
+	}
+	if _, err := cmdClose(root, CloseParams{ID: id, Date: "2026-11-30"}); err == nil || !strings.Contains(err.Error(), "независимой проверки") {
+		t.Fatalf("ручное закрытие до проверки: %v", err)
+	}
+	data, err = os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = append(data, []byte("\n"+verifySessionLine("opus", "ses-check-2")+"\n")...)
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if rep := checkrun.Run(worker, root, rows, nil)[0]; rep.Raised || len(worker.orders) != 1 {
+		t.Fatal("второй тик повторил разбор")
+	}
+	out, err = cmdClosable(root)
 	if err != nil || len(ready(out)) != 1 || ready(out)[0] != id {
 		t.Fatalf("тик после разбора: %s, %v", out, err)
 	}
 	if _, err := cmdClose(root, CloseParams{ID: id, Date: "2026-11-30"}); err != nil {
 		t.Fatal(err)
+	}
+	after, err := os.ReadFile(taskFilePath(root, "XR-005"))
+	if err != nil || string(neighbor) != string(after) {
+		t.Fatalf("развилка соседней задачи изменилась: %v", err)
+	}
+	if _, err := cmdMove(root, "XR-002", SectInProgress, "", CommitOpts{}); err != nil {
+		t.Fatalf("предпосылка не освободилась: %v", err)
 	}
 	if onBoard(t, root, id) {
 		t.Fatal("строка осталась в Check")

@@ -57,6 +57,8 @@ const FallbackTier = "pro"
 // отметки, это уже поломка, и её оболочка называет вслух (DK-947).
 const OrderHead = "Прогони агентскую часть сценария проверки "
 
+const DebtOrderHead = "Продолжи разбор долга после smoke у "
+
 // Row это строка доски глазами отбора. Accept пуст у агентского вида: он
 // умолчание и суффикса в заголовке не носит.
 type Row struct {
@@ -109,7 +111,7 @@ func nextCheck(root string, row Row) (resumeDebt bool, why string) {
 		return false, "файла задачи нет: сценарий прогонять не по чему"
 	}
 	if taskform.SmokeCovers(string(doc)) {
-		if row.Accept != AcceptMixed && taskform.DebtHeld(string(doc)) {
+		if taskform.DebtHeld(string(doc)) {
 			return true, ""
 		}
 		return false, "отметка «" + taskform.SmokeNote + "» стоит: сценарий после выката прогнан"
@@ -415,12 +417,17 @@ func one(c Carrier, root string, rows map[string]Row, id string) Report {
 	p := Plan{Row: row, Dev: dev, DevKnown: known, Choice: ch, TierWhy: why,
 		Order: Order(id, dev, row.Accept), Again: Again(id)}
 	if resumeDebt {
-		p.Order = "Продолжи разбор долга после smoke у " + id +
+		p.Order = DebtOrderHead + id +
 			". Сверь вывод сценария и запись независимой проверки текущего круга. " +
 			"Если нет записи независимого прогона, выполни сценарий в отдельной сессии и отметь проверяющего. При отказе проверки сохрани причину в карточке и оставь строку в Check. " +
 			"Пройди board-debt по диффу сдачи. Учти уже взятый долг и существующую " +
 			"развилку «попутно» на соседней строке. Запиши фактический итог через taskctl debt-done " +
-			id + " и заверши строку штатной командой taskctl close " + id + "."
+			id + "."
+		if row.Accept == AcceptMixed {
+			p.Order += " После разбора оставь строку в Check для пользовательской приёмки."
+		} else {
+			p.Order += " Заверши строку штатной командой taskctl close " + id + "."
+		}
 		p.Again = p.Order
 	}
 	rep := c.Raise(p)

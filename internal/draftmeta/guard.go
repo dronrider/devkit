@@ -38,7 +38,7 @@ func GuardRecord(root, id string) error {
 	if id == "" || filepath.Base(id) != id || id == "." || id == ".." {
 		return fmt.Errorf("неверный ID записи %q", id)
 	}
-	lock, err := drafttx.Acquire(root)
+	lock, err := drafttx.AcquireRead(root)
 	if err != nil {
 		return err
 	}

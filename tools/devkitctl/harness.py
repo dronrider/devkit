@@ -29,7 +29,7 @@ PROFILE_SCHEMA = (
     ("detect", (("env", STR), ("value", STR), ("bin", STR))),
     ("rules", (("mode", STR), ("file", STR), ("import_line", STR), ("config", STR),
                ("dir", STR), ("global_file", STR))),
-    ("delegate", (("mode", STR), ("command", ARR), ("agents_dir", STR),
+    ("delegate", (("mode", STR), ("command", ARR), ("preflight", STR), ("agents_dir", STR),
                   ("agents_format", STR), ("map_mini", STR), ("map_base", STR),
                   ("map_pro", STR), ("map_max", STR),
                   ("effort_mini", ARR), ("effort_base", ARR),

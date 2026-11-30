@@ -21,6 +21,7 @@ type deferredPublication struct {
 }
 
 var cliTxEnabled bool
+var cliReadOnly bool
 var cliSkipRunLog bool
 var cliTx *drafttx.Lock
 var cliWorktreeRoot string
@@ -83,7 +84,7 @@ func draftReadOutside(root, main string, lock *drafttx.Lock, check func() error)
 	if err = check(); err != nil {
 		return nil, err
 	}
-	lock, err = drafttx.Acquire(root)
+	lock, err = acquireCLILock(root)
 	if err != nil {
 		return nil, err
 	}
@@ -163,6 +164,14 @@ func cliNeedsDraftLock(args []string) bool {
 	}
 	return false
 }
+
+func acquireCLILock(root string) (*drafttx.Lock, error) {
+	if cliReadOnly {
+		return drafttx.AcquireRead(root)
+	}
+	return drafttx.Acquire(root)
+}
+
 func cliTakeDraftLock(root string) error {
 	if !cliTxEnabled || cliTx != nil {
 		return nil
@@ -173,7 +182,7 @@ func cliTakeDraftLock(root string) error {
 	cliWorktreeRoot = root
 	cliIsLinkedWorktree = linkedWorktree(root)
 	cliMainRoot = stage.MainRoot(root)
-	l, err := drafttx.Acquire(root)
+	l, err := acquireCLILock(root)
 	if err != nil {
 		return err
 	}

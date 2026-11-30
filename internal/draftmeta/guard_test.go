@@ -140,3 +140,34 @@ func TestGuardErrorDoesNotExposeMalformedPrivateValue(t *testing.T) {
 		t.Fatalf("unsafe error: %v", err)
 	}
 }
+
+func TestGuardReadsExistingLockWithoutWriteAccess(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "docs", "tasks", "XR-1.md")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("# XR-1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := drafttx.Acquire(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lockfile := filepath.Join(lock.ServiceDir(), "lock")
+	if err := lock.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(lockfile, 0400); err != nil {
+		t.Fatal(err)
+	}
+	if err := GuardRecord(root, "XR-1"); err != nil {
+		t.Fatalf("подготовленный guard с правом чтения: %v", err)
+	}
+	if err := os.WriteFile(path, []byte("# XR-1\nзащита: locked\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := GuardRecord(root, "XR-1"); err == nil || !strings.Contains(err.Error(), "ждёт локальную модель") {
+		t.Fatalf("защищённый материал: %v", err)
+	}
+}

@@ -1,12 +1,14 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -422,6 +424,13 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 	} else {
 		fmt.Fprintf(errw, "ход работы в ленте не покажется: профиль %s не назвал %s в [delegate] command, и как зовут сессию подпроцесса, узнать нечем\n", prof.Path, sessionMark)
 	}
+	checkCodex := del.Str("preflight") == "codex-workspace"
+	if del.Str("preflight") != "" && !checkCodex {
+		return 0, fmt.Errorf("неизвестный предполёт в %s: %s", prof.Path, del.Str("preflight"))
+	}
+	if checkCodex {
+		vals["prompt"] += "\nПлан этого запуска уже адресован. Используй agentctl plan без --sid и --label."
+	}
 	argv := substituteCommand(tmpl, vals)
 	refreshExecutorQuota(hc.L, who, timeNow())
 	// Пары из env харнеса назначения: ими подпроцесс получает свой каталог
@@ -439,13 +448,6 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 	}
 	if side != nil {
 		fmt.Fprintf(out, "ход работы едет в ленту разговора %s, боковой журнал %s\n", os.Getenv(parentSessionEnv), side.path)
-	}
-	// Подпроцесс это работа, которую поднимает сам run, и этап под неё
-	// открывает он же: хука спавна на этой дороге нет. Без файла задачи этап
-	// не открыть, и об этом говорится вслух, а делегирование идёт.
-	kind, serr := openVerdictStage(root, id, role, p.Note, timeNow())
-	if serr != nil {
-		fmt.Fprintf(errw, "этап не отмечен: %v\n", serr)
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.ExtraFiles = cloudFiles(cloud)
@@ -466,6 +468,18 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 	}
 	if sid := os.Getenv(parentSessionEnv); sid != "" {
 		cmd.Env = append(cmd.Env, parentEnv+"="+sid)
+	}
+	if checkCodex {
+		if err := codexDelegateCheck(cmd, id, role, home); err != nil {
+			return 0, err
+		}
+	}
+	// Подпроцесс это работа, которую поднимает сам run, и этап под неё
+	// открывает он же: хука спавна на этой дороге нет. Без файла задачи этап
+	// не открыть, и об этом говорится вслух, а делегирование идёт.
+	kind, serr := openVerdictStage(root, id, role, p.Note, timeNow())
+	if serr != nil {
+		fmt.Fprintf(errw, "этап не отмечен: %v\n", serr)
 	}
 	cmd.Stdout, cmd.Stderr = out, errw
 	if side != nil {
@@ -505,4 +519,80 @@ func quoteEmpty(v string) string {
 		return "-"
 	}
 	return v
+}
+
+// codexDelegateCheck runs the service operations before any prompt reaches a model.
+// Profile options before "exec" are common to both Codex commands.
+func codexDelegateCheck(model *exec.Cmd, id, role, home string) error {
+	i := len(model.Args) - 2
+	if i < 1 || model.Args[i] != "exec" {
+		return fmt.Errorf("предполёт Codex: параметры профиля должны предшествовать exec {prompt}")
+	}
+	nonce, err := newSessionID()
+	if err != nil {
+		return err
+	}
+	sid := nonce
+	if parent, err := planResolve(home, "", "", os.Getenv); err == nil {
+		sid = parent.sid
+	}
+	label := strings.ToLower(id) + "-" + role + "-" + nonce[:8]
+	addr, err := planResolve(home, sid, label, os.Getenv)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(planDir(home), 0755); err != nil {
+		return fmt.Errorf("agentctl plan set в %s: %w", planDir(home), err)
+	}
+	// Both the atomic rename and its temporary file need a writable path.
+	// A directory grant would expose other concurrent sessions' plans.
+	roots, err := json.Marshal([]string{addr.file, addr.file + ".tmp"})
+	if err != nil {
+		return err
+	}
+	model.Args = slices.Insert(model.Args, i, "-c", "sandbox_workspace_write.writable_roots="+string(roots))
+	i += 2
+	model.Env = append(model.Env, delegatePlanSID+"="+sid, planEnvLabel+"="+label)
+	agentctl, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	args := append(slices.Clone(model.Args[1:i]), "sandbox", "--", agentctl, "delegate-check", id)
+	probe := exec.Command(model.Path, args...)
+	probe.Dir, probe.Env, probe.ExtraFiles = model.Dir, model.Env, model.ExtraFiles
+	if output, err := probe.CombinedOutput(); err != nil {
+		return fmt.Errorf("предполёт Codex в %s: %w: %s", model.Dir, err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+func checkDelegateWrites(root, id string) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	if os.Getenv(delegatePlanSID) == "" || os.Getenv(planEnvLabel) == "" {
+		return fmt.Errorf("не задан адрес пробного плана делегата")
+	}
+	addr, err := planResolve(home, "", "", os.Getenv)
+	if err != nil {
+		return err
+	}
+	file := addr.file
+	for _, path := range []string{file, file + ".tmp"} {
+		if _, err := os.Lstat(path); err == nil || !os.IsNotExist(err) {
+			return fmt.Errorf("agentctl plan set: пробный адрес %s занят или недоступен", path)
+		}
+	}
+	defer os.Remove(file + ".tmp")
+	if err := planWrite(file, planFile{}); err != nil {
+		return fmt.Errorf("agentctl plan set в %s: %w", planDir(home), err)
+	}
+	if err := os.Remove(file); err != nil {
+		return fmt.Errorf("удалить пробный план %s: %w", file, err)
+	}
+	if err := draftmeta.GuardRecord(root, id); err != nil {
+		return fmt.Errorf("taskctl guard %s: %w", id, err)
+	}
+	return nil
 }

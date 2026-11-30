@@ -72,6 +72,46 @@ func ServiceDir(root string) (string, error) {
 	return serviceDir(canonical), nil
 }
 
+// AcquireRead holds the shared transaction lock without writing to Git.
+// Recoveries and initial setup use the existing exclusive path.
+func AcquireRead(root string) (*Lock, error) {
+	canonical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, err
+	}
+	canonical, err = filepath.Abs(canonical)
+	if err != nil {
+		return nil, err
+	}
+	common := serviceDir(canonical)
+	digest := sha256.Sum256([]byte(canonical))
+	dir := filepath.Join(common, fmt.Sprintf("%x", digest))
+	f, err := os.Open(filepath.Join(common, "lock"))
+	if os.IsNotExist(err) {
+		return Acquire(canonical)
+	}
+	if err != nil {
+		return nil, serviceAccessError(common, err)
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_SH); err != nil {
+		f.Close()
+		return nil, serviceAccessError(common, err)
+	}
+	l := &Lock{file: f, dir: dir, common: common, root: canonical}
+	for _, path := range []string{filepath.Join(dir, "external.json"), filepath.Join(dir, "pending.json"), filepath.Join(common, "pending.json")} {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			if closeErr := l.Close(); closeErr != nil {
+				return nil, closeErr
+			}
+			if err != nil {
+				return nil, serviceAccessError(common, err)
+			}
+			return Acquire(canonical)
+		}
+	}
+	return l, nil
+}
+
 // Acquire takes the common exclusive lock and recovers a pending transaction.
 func Acquire(root string) (*Lock, error) {
 	return acquire(root, false)

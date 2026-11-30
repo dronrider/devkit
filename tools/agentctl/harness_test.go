@@ -234,8 +234,8 @@ func TestCodexDelegateCommand(t *testing.T) {
 	argv := substituteCommand(p.section("delegate").Arr("command"), map[string]string{
 		"model": "gpt-6.1-sol", "effort": "high", "prompt": "тело задачи",
 	})
-	want := []string{"codex", "exec", "--sandbox", "workspace-write", "--model", "gpt-6.1-sol",
-		"-c", `model_reasoning_effort="high"`, "тело задачи"}
+	want := []string{"codex", "-c", `sandbox_mode="workspace-write"`, "--model", "gpt-6.1-sol",
+		"-c", `model_reasoning_effort="high"`, "exec", "тело задачи"}
 	if !slices.Equal(argv, want) {
 		t.Fatalf("команда %q, жду %q", argv, want)
 	}

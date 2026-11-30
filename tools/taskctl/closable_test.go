@@ -224,7 +224,7 @@ func TestClosableEmptyBoard(t *testing.T) {
 
 // TestClosableRefusesAuthorVerifyRun: прогон сценария под исполнителем
 // разработки уводит строку в отказы (DK-642). Тик сторожка по отказу молчит,
-// а строка ждёт прогона другой моделью.
+// а причина указывает, какой записи не хватает для доказательства независимости.
 func TestClosableRefusesAuthorVerifyRun(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := closableBoard(t, checkRow("XR-010", "Агентская с прогоном автора"))
@@ -242,7 +242,38 @@ func TestClosableRefusesAuthorVerifyRun(t *testing.T) {
 	if got := ready(out); len(got) != 0 {
 		t.Fatalf("строка с прогоном автора названа готовой:\n%s", out)
 	}
-	if !strings.Contains(out, "нужен прогон другой моделью") {
+	if !strings.Contains(out, "запись прогона без сессии") {
 		t.Fatalf("в отказе нет причины про прогон:\n%s", out)
+	}
+}
+
+func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
+	const id = "XR-010"
+	root := closableBoard(t, checkRow(id, "Агентская задача"))
+	taskDoc(t, root, id, true, true)
+	path := taskFilePath(root, id)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(data, []byte("\n## Ход работы\n\n- Долг: жду разбора у диффа\n")...), 0644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmdClosable(root)
+	if err != nil || len(ready(out)) != 0 || !strings.Contains(out, "board-debt") {
+		t.Fatalf("тик до разбора: %s, %v", out, err)
+	}
+	if _, err := cmdDebtDone(root, id, DebtDoneParams{Note: "долг M уже имеет развилку попутно"}); err != nil {
+		t.Fatal(err)
+	}
+	out, err = cmdClosable(root)
+	if err != nil || len(ready(out)) != 1 || ready(out)[0] != id {
+		t.Fatalf("тик после разбора: %s, %v", out, err)
+	}
+	if _, err := cmdClose(root, CloseParams{ID: id, Date: "2026-11-30"}); err != nil {
+		t.Fatal(err)
+	}
+	if onBoard(t, root, id) {
+		t.Fatal("строка осталась в Check")
 	}
 }

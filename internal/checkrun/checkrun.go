@@ -85,27 +85,36 @@ func DocPath(root, id string) string {
 // Пустой ответ значит «прогон нужен», непустой это причина, по которой
 // поднимать нечего.
 func Need(root string, row Row) string {
+	_, why := nextCheck(root, row)
+	return why
+}
+
+// nextCheck выбирает незавершённый шаг по одной версии карточки.
+func nextCheck(root string, row Row) (resumeDebt bool, why string) {
 	if !deployconf.Autonomous(root) {
-		return "выкат за пользователем (autonomous = false в " + deployconf.Rel +
+		return false, "выкат за пользователем (autonomous = false в " + deployconf.Rel +
 			"): проверяющего поднимает человек"
 	}
 	if row.Sect != "check" {
-		return "строка не в Check (" + row.Section + ")"
+		return false, "строка не в Check (" + row.Section + ")"
 	}
 	if row.Accept == AcceptUser {
-		return "приёмка за человеком (вид user): агентской половины у сценария нет"
+		return false, "приёмка за человеком (вид user): агентской половины у сценария нет"
 	}
 	if row.Fail != "" {
-		return "непогашенный провал проверки: сначала чинится прод"
+		return false, "непогашенный провал проверки: сначала чинится прод"
 	}
 	doc, err := os.ReadFile(DocPath(root, row.ID))
 	if err != nil {
-		return "файла задачи нет: сценарий прогонять не по чему"
+		return false, "файла задачи нет: сценарий прогонять не по чему"
 	}
 	if taskform.SmokeCovers(string(doc)) {
-		return "отметка «" + taskform.SmokeNote + "» стоит: сценарий после выката прогнан"
+		if row.Accept != AcceptMixed && taskform.DebtHeld(string(doc)) {
+			return true, ""
+		}
+		return false, "отметка «" + taskform.SmokeNote + "» стоит: сценарий после выката прогнан"
 	}
-	return ""
+	return false, ""
 }
 
 // DevExecutor называет модель, которая вела разработку задачи: незакрытый
@@ -387,7 +396,8 @@ func one(c Carrier, root string, rows map[string]Row, id string) Report {
 	if !ok {
 		return Report{ID: id, Line: id + ": строки нет на доске проекта " + filepath.Base(root), Failed: true}
 	}
-	if why := Need(root, row); why != "" {
+	resumeDebt, why := nextCheck(root, row)
+	if why != "" {
 		return Report{ID: id, Line: id + ": " + NoNeed + ", " + why}
 	}
 	if line, failed := c.Ready(id); line != "" {
@@ -404,6 +414,15 @@ func one(c Carrier, root string, rows map[string]Row, id string) Report {
 	}
 	p := Plan{Row: row, Dev: dev, DevKnown: known, Choice: ch, TierWhy: why,
 		Order: Order(id, dev, row.Accept), Again: Again(id)}
+	if resumeDebt {
+		p.Order = "Продолжи разбор долга после smoke у " + id +
+			". Сверь вывод сценария и запись независимой проверки текущего круга. " +
+			"Если нет записи независимого прогона, выполни сценарий в отдельной сессии и отметь проверяющего. При отказе проверки сохрани причину в карточке и оставь строку в Check. " +
+			"Пройди board-debt по диффу сдачи. Учти уже взятый долг и существующую " +
+			"развилку «попутно» на соседней строке. Запиши фактический итог через taskctl debt-done " +
+			id + " и заверши строку штатной командой taskctl close " + id + "."
+		p.Again = p.Order
+	}
 	rep := c.Raise(p)
 	rep.ID = id
 	return rep

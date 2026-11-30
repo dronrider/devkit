@@ -436,3 +436,34 @@ func TestChooseAvailableSearchesIncompletePrimary(t *testing.T) {
 		t.Fatalf("пропущен доступный старший уровень: %+v", ch)
 	}
 }
+
+func TestResumeDebtAfterSmoke(t *testing.T) {
+	const id = "XR-3"
+	smoked := doc + "- smoke прогнан, 2026-09-11\n\n## Ход работы\n\n- Долг: жду разбора у диффа\n"
+	root := project(t, autonomous, map[string]string{id: smoked})
+	rows := map[string]Row{id: {ID: id, Sect: "check"}}
+	carrier := &fake{tier: "base", ladder: ladder, ready: "есть живая сессия"}
+	if report := Run(carrier, root, rows, nil)[0]; report.Raised || !strings.Contains(report.Line, carrier.ready) {
+		t.Fatalf("живой исполнитель: %+v", report)
+	}
+	carrier.ready = ""
+	Run(carrier, root, rows, nil)
+	if len(carrier.planned) != 1 {
+		t.Fatalf("ждали заказ разбора долга: %+v", carrier.planned)
+	}
+	order := carrier.planned[0].Order
+	for _, want := range []string{"board-debt", "попутно", "taskctl debt-done XR-3", "независимой проверки"} {
+		if !strings.Contains(order, want) {
+			t.Errorf("в заказе нет %q: %s", want, order)
+		}
+	}
+	if strings.Contains(order, "shipctl smoke") {
+		t.Errorf("повторный smoke: %s", order)
+	}
+	if err := os.WriteFile(DocPath(root, id), []byte(smoked+"- Долг: разобран, пересечений нет\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if rep := Run(carrier, root, rows, nil)[0]; rep.Raised || len(carrier.planned) != 1 {
+		t.Fatalf("повтор заказа после разбора: %+v", rep)
+	}
+}

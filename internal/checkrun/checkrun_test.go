@@ -190,6 +190,7 @@ func TestNeed(t *testing.T) {
 		{"выкат за пользователем", "deploy = true\nautonomous = false\n", doc, "autonomous = false", check},
 		{"не в Check", autonomous, doc, "не в Check", Row{ID: "XR-3", Sect: "in-progress", Section: "In progress"}},
 		{"вид user", autonomous, doc, "вид user", Row{ID: "XR-3", Sect: "check", Accept: AcceptUser}},
+		{"долг после smoke у user", autonomous, doc + "- smoke прогнан, 2026-09-11\n\n## Ход работы\n\n- Долг: жду разбора у диффа\n", "вид user", Row{ID: "XR-3", Sect: "check", Accept: AcceptUser}},
 		{"провал", autonomous, doc, "провал", Row{ID: "XR-3", Sect: "check", Fail: "лежит"}},
 		{"файла нет", autonomous, "", "файла задачи нет", check},
 		{"отметка стоит", autonomous, doc + "- smoke прогнан, 2026-09-11\n", "smoke прогнан", check},

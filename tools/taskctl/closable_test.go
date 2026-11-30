@@ -315,6 +315,14 @@ func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	invalid := append([]byte(nil), data...)
+	invalid = append(invalid, []byte("\n"+verifyStageLine("opus")+"\n")...)
+	if err := os.WriteFile(path, invalid, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if reason := checkrun.Need(root, rows[id]); reason != "" {
+		t.Fatalf("прогон без SID принят: %s", reason)
+	}
 	data = append(data, []byte("\n"+verifySessionLine("opus", "ses-check-2")+"\n")...)
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatal(err)

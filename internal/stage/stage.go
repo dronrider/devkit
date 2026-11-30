@@ -302,10 +302,12 @@ func LastVerifyStage(lines []string, pending []Stage) (Stage, bool) {
 	return Stage{}, false
 }
 
-// VerifiedCurrentRound требует запись прогона после последней разработки,
-// доработки, выката и сдачи в Check. Независимость от самих участников
-// проверяется по полному списку через VerifyIndependence.
-func VerifiedCurrentRound(lines []string, pending []Stage) bool {
+// VerifyCurrentRound требует запись прогона после последней разработки,
+// доработки, выката и сдачи в Check. Независимость проверяется по полному списку участников.
+func VerifyCurrentRound(id string, lines []string, pending []Stage) error {
+	if _, _, err := VerifyIndependence(id, lines, pending); err != nil {
+		return err
+	}
 	from := 0
 	for i, ln := range lines {
 		kind := lineKindOf(ln)
@@ -321,8 +323,10 @@ func VerifiedCurrentRound(lines []string, pending []Stage) bool {
 			from = i + 1
 		}
 	}
-	_, found := LastVerifyStage(lines, pending[from:])
-	return found
+	if _, found := LastVerifyStage(lines, pending[from:]); !found {
+		return fmt.Errorf("%s: нет записи независимой проверки выкаченной задачи; прогнать сценарий и отметить agentctl stage %s проверка --by <модель>", id, id)
+	}
+	return nil
 }
 
 // lineSessionRe ловит ID сессии в строке «Хода работы». Хвост сидит перед

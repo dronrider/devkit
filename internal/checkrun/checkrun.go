@@ -123,7 +123,7 @@ func nextCheck(root string, row Row) (checkWork, string) {
 		case taskform.DebtOpenNote:
 			return resumeDebt, ""
 		case taskform.DebtDoneNote:
-			if row.Accept != AcceptMixed && !stage.VerifiedCurrentRound(taskform.SectionLines(string(doc), taskform.Stages), pendingStages(root, row.ID)) {
+			if row.Accept != AcceptMixed && stage.VerifyCurrentRound(row.ID, taskform.SectionLines(string(doc), taskform.Stages), pendingStages(root, row.ID)) != nil {
 				return resumeVerify, ""
 			}
 		}
@@ -446,12 +446,15 @@ func one(c Carrier, root string, rows map[string]Row, id string) Report {
 		} else {
 			p.Order += " Заверши строку штатной командой taskctl close " + id + "."
 		}
-		p.Again = p.Order
 	case resumeVerify:
 		p.Order = OrderHead + id + " после завершённого разбора долга. Проверь выкаченный код в этой независимой сессии. " +
 			"Запиши вывод сценария в карточке. При успехе отметь agentctl stage " + id +
 			" проверка --by <модель> и закрой задачу через taskctl close " + id +
 			". При отказе оставь строку в Check и запиши причину."
+	}
+	if work != verifyDeploy {
+		p.Order += " Если сценарий обнаружил поломку выкаченного кода, вызови taskctl fail " + id +
+			" --reason с причиной и разбери отказ по board-ship."
 		p.Again = p.Order
 	}
 	rep := c.Raise(p)

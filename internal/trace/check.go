@@ -327,14 +327,11 @@ func verifyClose(c Ctx) error {
 // VerifyCloseRun проверяет происхождение прогона для ручного закрытия и тика.
 func VerifyCloseRun(root, id, accept, doc string) error {
 	lines, pending := StageSources(root, id)
-	_, found, err := stage.VerifyIndependence(id, lines, pending)
-	if err != nil {
-		return err
+	if accept == "agent" && taskform.SmokeCovers(doc) && taskform.LastDebtMark(doc) == taskform.DebtDoneNote {
+		return stage.VerifyCurrentRound(id, lines, pending)
 	}
-	if accept == "agent" && taskform.SmokeCovers(doc) && taskform.LastDebtMark(doc) == taskform.DebtDoneNote && (!found || !stage.VerifiedCurrentRound(lines, pending)) {
-		return fmt.Errorf("%s: нет записи независимой проверки выкаченной задачи; прогнать сценарий и отметить agentctl stage %s проверка --by <модель>", id, id)
-	}
-	return nil
+	_, _, err := stage.VerifyIndependence(id, lines, pending)
+	return err
 }
 
 // DeployUnchecked отвечает, стоит ли в файле задачи настоящий непроверенный

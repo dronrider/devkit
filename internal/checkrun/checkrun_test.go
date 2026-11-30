@@ -465,7 +465,7 @@ func TestResumeDebtAfterSmoke(t *testing.T) {
 	if len(mixed.planned) != 1 || !strings.Contains(mixed.planned[0].Order, "пользовательской приёмки") || strings.Contains(mixed.planned[0].Order, "taskctl close") {
 		t.Fatalf("заказ смешанной приёмки: %+v", mixed.planned)
 	}
-	if err := os.WriteFile(DocPath(root, id), []byte(smoked+"- Долг: разобран, пересечений нет\n"), 0644); err != nil {
+	if err := os.WriteFile(DocPath(root, id), []byte(smoked+"- Долг: разобран, пересечений нет\n- Проверка: сценарий прогнал sonnet, сессия check, 2026-09-11 18:00.\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if rep := Run(carrier, root, rows, nil)[0]; rep.Raised || len(carrier.planned) != 1 {

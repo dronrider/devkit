@@ -307,6 +307,10 @@ func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
 	if _, err := cmdClose(root, CloseParams{ID: id, Date: "2026-11-30"}); err == nil || !strings.Contains(err.Error(), "независимой проверки") {
 		t.Fatalf("ручное закрытие до проверки: %v", err)
 	}
+	if rep := checkrun.Run(worker, root, rows, nil)[0]; !rep.Raised || len(worker.orders) != 2 ||
+		!strings.HasPrefix(worker.orders[1], checkrun.OrderHead) || strings.Contains(worker.orders[1], "debt-done") {
+		t.Fatalf("после перерыва нужен только прогон: %+v", worker.orders)
+	}
 	data, err = os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -315,8 +319,8 @@ func TestClosableWaitsForDebtAfterSmoke(t *testing.T) {
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if rep := checkrun.Run(worker, root, rows, nil)[0]; rep.Raised || len(worker.orders) != 1 {
-		t.Fatal("второй тик повторил разбор")
+	if rep := checkrun.Run(worker, root, rows, nil)[0]; rep.Raised || len(worker.orders) != 2 {
+		t.Fatal("повторный тик поднял исполнителя после проверки")
 	}
 	out, err = cmdClosable(root)
 	if err != nil || len(ready(out)) != 1 || ready(out)[0] != id {

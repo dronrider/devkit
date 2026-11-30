@@ -91,32 +91,45 @@ func Need(root string, row Row) string {
 	return why
 }
 
+type checkWork int
+
+const (
+	verifyDeploy checkWork = iota
+	resumeDebt
+	resumeVerify
+)
+
 // nextCheck выбирает незавершённый шаг по одной версии карточки.
-func nextCheck(root string, row Row) (resumeDebt bool, why string) {
+func nextCheck(root string, row Row) (checkWork, string) {
 	if !deployconf.Autonomous(root) {
-		return false, "выкат за пользователем (autonomous = false в " + deployconf.Rel +
+		return verifyDeploy, "выкат за пользователем (autonomous = false в " + deployconf.Rel +
 			"): проверяющего поднимает человек"
 	}
 	if row.Sect != "check" {
-		return false, "строка не в Check (" + row.Section + ")"
+		return verifyDeploy, "строка не в Check (" + row.Section + ")"
 	}
 	if row.Accept == AcceptUser {
-		return false, "приёмка за человеком (вид user): агентской половины у сценария нет"
+		return verifyDeploy, "приёмка за человеком (вид user): агентской половины у сценария нет"
 	}
 	if row.Fail != "" {
-		return false, "непогашенный провал проверки: сначала чинится прод"
+		return verifyDeploy, "непогашенный провал проверки: сначала чинится прод"
 	}
 	doc, err := os.ReadFile(DocPath(root, row.ID))
 	if err != nil {
-		return false, "файла задачи нет: сценарий прогонять не по чему"
+		return verifyDeploy, "файла задачи нет: сценарий прогонять не по чему"
 	}
 	if taskform.SmokeCovers(string(doc)) {
-		if taskform.DebtHeld(string(doc)) {
-			return true, ""
+		switch taskform.LastDebtMark(string(doc)) {
+		case taskform.DebtOpenNote:
+			return resumeDebt, ""
+		case taskform.DebtDoneNote:
+			if row.Accept != AcceptMixed && !stage.VerifiedCurrentRound(taskform.SectionLines(string(doc), taskform.Stages), pendingStages(root, row.ID)) {
+				return resumeVerify, ""
+			}
 		}
-		return false, "отметка «" + taskform.SmokeNote + "» стоит: сценарий после выката прогнан"
+		return verifyDeploy, "отметка «" + taskform.SmokeNote + "» стоит: сценарий после выката прогнан"
 	}
-	return false, ""
+	return verifyDeploy, ""
 }
 
 // DevExecutor называет модель, которая вела разработку задачи: незакрытый
@@ -128,11 +141,15 @@ func DevExecutor(root, id string) (string, bool) {
 	if doc, err := os.ReadFile(DocPath(root, id)); err == nil {
 		lines = taskform.SectionLines(string(doc), taskform.Stages)
 	}
-	var pending []stage.Stage
-	if rec, err := stage.Load(stage.Path(stage.Home(), stage.MainRoot(root), id)); err == nil {
-		pending = rec.Stages
+	return stage.LastExecutor(lines, pendingStages(root, id))
+}
+
+func pendingStages(root, id string) []stage.Stage {
+	rec, err := stage.Load(stage.Path(stage.Home(), stage.MainRoot(root), id))
+	if err != nil {
+		return nil
 	}
-	return stage.LastExecutor(lines, pending)
+	return rec.Stages
 }
 
 // Order это заказ поднятой сессии: прогнать агентскую часть сценария на
@@ -398,7 +415,7 @@ func one(c Carrier, root string, rows map[string]Row, id string) Report {
 	if !ok {
 		return Report{ID: id, Line: id + ": строки нет на доске проекта " + filepath.Base(root), Failed: true}
 	}
-	resumeDebt, why := nextCheck(root, row)
+	work, why := nextCheck(root, row)
 	if why != "" {
 		return Report{ID: id, Line: id + ": " + NoNeed + ", " + why}
 	}
@@ -416,7 +433,8 @@ func one(c Carrier, root string, rows map[string]Row, id string) Report {
 	}
 	p := Plan{Row: row, Dev: dev, DevKnown: known, Choice: ch, TierWhy: why,
 		Order: Order(id, dev, row.Accept), Again: Again(id)}
-	if resumeDebt {
+	switch work {
+	case resumeDebt:
 		p.Order = DebtOrderHead + id +
 			". Сверь вывод сценария и запись независимой проверки текущего круга. " +
 			"Если нет записи независимого прогона, выполни сценарий в отдельной сессии и отметь проверяющего. При отказе проверки сохрани причину в карточке и оставь строку в Check. " +
@@ -428,6 +446,12 @@ func one(c Carrier, root string, rows map[string]Row, id string) Report {
 		} else {
 			p.Order += " Заверши строку штатной командой taskctl close " + id + "."
 		}
+		p.Again = p.Order
+	case resumeVerify:
+		p.Order = OrderHead + id + " после завершённого разбора долга. Проверь выкаченный код в этой независимой сессии. " +
+			"Запиши вывод сценария в карточке. При успехе отметь agentctl stage " + id +
+			" проверка --by <модель> и закрой задачу через taskctl close " + id +
+			". При отказе оставь строку в Check и запиши причину."
 		p.Again = p.Order
 	}
 	rep := c.Raise(p)

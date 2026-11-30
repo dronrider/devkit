@@ -224,12 +224,10 @@ func TestClosableEmptyBoard(t *testing.T) {
 	}
 }
 
-// TestClosableRefusesAuthorVerifyRun: прогон сценария под исполнителем
-// разработки уводит строку в отказы (DK-642). Тик сторожка по отказу молчит,
-// а причина указывает, какой записи не хватает для доказательства независимости.
-func TestClosableRefusesAuthorVerifyRun(t *testing.T) {
+// При отсутствии ID проверяющего автоматическое закрытие возвращает причину.
+func TestClosableRefusesVerificationWithoutSession(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	root := closableBoard(t, checkRow("XR-010", "Агентская с прогоном автора"))
+	root := closableBoard(t, checkRow("XR-010", "Агентская с прогоном без ID сессии"))
 	doc := "# XR-010\n\n## Ход работы\n\n" +
 		devStageLine("opus") + "\n" + verifyStageLine("opus") + "\n" +
 		fixtureScenario + "\n## Выкат\n\n- 2026-08-20 слито: a1b2c3d4\n- smoke прогнан, 2026-08-21\n" +
@@ -242,7 +240,7 @@ func TestClosableRefusesAuthorVerifyRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := ready(out); len(got) != 0 {
-		t.Fatalf("строка с прогоном автора названа готовой:\n%s", out)
+		t.Fatalf("строка с прогоном без ID сессии названа готовой:\n%s", out)
 	}
 	if !strings.Contains(out, "запись прогона без сессии") {
 		t.Fatalf("в отказе нет причины про прогон:\n%s", out)

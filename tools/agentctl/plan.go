@@ -52,9 +52,10 @@ type planFile struct {
 // различителя в окружении не осталось. Планы пачки держит теперь только
 // положительная метка, а требовать её умеет тот, кто субагента поднимает.
 const (
-	planEnvSession = "CLAUDE_CODE_SESSION_ID"
-	planEnvTmux    = "DEVKIT_TMUX"
-	planEnvLabel   = "DEVKIT_PLAN_LABEL"
+	planEnvSession  = "CLAUDE_CODE_SESSION_ID"
+	planEnvTmux     = "DEVKIT_TMUX"
+	planEnvLabel    = "DEVKIT_PLAN_LABEL"
+	delegatePlanSID = "DEVKIT_DELEGATE_PLAN_SID"
 )
 
 // planAddr это адрес файла плана: чей план и как называется файл.
@@ -96,6 +97,9 @@ func planResolve(home, sid, label string, env func(string) string) (planAddr, er
 	var a planAddr
 	a.sid = sid
 	if a.sid == "" {
+		a.sid = strings.TrimSpace(env(delegatePlanSID))
+	}
+	if a.sid == "" {
 		a.sid = strings.TrimSpace(env("DEVKIT_CHAT_SESSION_ID"))
 	}
 	if a.sid == "" {
@@ -111,6 +115,9 @@ func planResolve(home, sid, label string, env func(string) string) (planAddr, er
 	if a.sid == "" {
 		return a, fmt.Errorf("не видно, чей это план: пусты DEVKIT_CHAT_SESSION_ID, %s, CODEX_THREAD_ID и %s, назови сессию флагом --sid",
 			planEnvSession, planEnvTmux)
+	}
+	if strings.ContainsAny(a.sid, `/\`) || a.sid == "." || a.sid == ".." {
+		return a, fmt.Errorf("неверный адрес плана %q", a.sid)
 	}
 	a.label = label
 	if a.label == "" {

@@ -110,7 +110,7 @@ var profileSchema = []sectionSpec{
 	{"detect", []keySpec{{"env", subtoml.KindStr}, {"value", subtoml.KindStr}, {"bin", subtoml.KindStr}}},
 	{"rules", []keySpec{{"mode", subtoml.KindStr}, {"file", subtoml.KindStr}, {"import_line", subtoml.KindStr},
 		{"config", subtoml.KindStr}, {"dir", subtoml.KindStr}, {"global_file", subtoml.KindStr}}},
-	{"delegate", []keySpec{{"mode", subtoml.KindStr}, {"command", subtoml.KindArr}, {"agents_dir", subtoml.KindStr},
+	{"delegate", []keySpec{{"mode", subtoml.KindStr}, {"command", subtoml.KindArr}, {"preflight", subtoml.KindStr}, {"agents_dir", subtoml.KindStr},
 		{"agents_format", subtoml.KindStr}, {"map_mini", subtoml.KindStr}, {"map_base", subtoml.KindStr},
 		{"map_pro", subtoml.KindStr}, {"map_max", subtoml.KindStr},
 		{"effort_mini", subtoml.KindArr}, {"effort_base", subtoml.KindArr},

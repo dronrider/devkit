@@ -24,7 +24,8 @@ mode = "embed"
 # codex exec не принимает, поэтому {session} в команде нет, и run честно
 # говорит, что ход работы делегата в ленте раздавшего разговора не покажется.
 mode = "cli"
-command = ["codex", "exec", "--sandbox", "workspace-write", "--model", "{model}", "-c", "model_reasoning_effort=\"{effort}\"", "{prompt}"]
+preflight = "codex-workspace"
+command = ["codex", "-c", "sandbox_mode=\"workspace-write\"", "--model", "{model}", "-c", "model_reasoning_effort=\"{effort}\"", "exec", "{prompt}"]
 # Клиент Codex принимает четыре уровня low, medium, high, xhigh (DK-1570,
 # макет шкалы v4).
 effort_mini = ["low", "medium", "high", "xhigh"]

@@ -278,6 +278,9 @@ func main() {
 	var msg string
 	var err error
 	switch args[0] {
+	case "delegate-check":
+		needArgs(args[1:], 1, 1, "delegate-check <ID>")
+		err = checkDelegateWrites(gdir, args[1])
 	case "pick":
 		fs := flag.NewFlagSet("pick", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

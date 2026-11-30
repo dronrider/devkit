@@ -15,6 +15,19 @@ from testenv import SandboxCase, go_cache_env, run, write
 TOOLS = ("taskctl", "shipctl", "agentctl", "regcheck")
 
 
+class FixtureVerifierTest(unittest.TestCase):
+    def test_failed_scenario_keeps_verification_stage_unset(self):
+        calls = []
+
+        def failed(args, cwd=None, env=None):
+            calls.append(args)
+            return 1, "проверка не прошла"
+
+        self.assertEqual(selfcheck.verify_fixture(failed, Path("."), "WT-002"),
+                         (1, "проверка не прошла"))
+        self.assertEqual(calls, [["python3", "-I", selfcheck.WAIT_TEST]])
+
+
 class SelfcheckTest(SandboxCase):
     """Живой круг связки: временный проект, строка, вердикт, ветка, слияние."""
 
@@ -64,7 +77,7 @@ class SelfcheckTest(SandboxCase):
         for step in ("подключение", "строка на доске", "вердикт pick",
                      "ветка задачи", "сценарий задачи", "отчёт аудита ревью",
                      "обкатка сценария", "уровень ревью",
-                     "слияние с выкатом", "отметка smoke",
+                     "слияние с выкатом", "проверка выката", "отметка smoke",
                      "разбор долга", "закрытие задачи"):
             self.assertIn("%s: ок" % step, out, "шаг «%s» не назван в отчёте" % step)
         self.assertIn("связка жива", out, "отчёт не назвал итог")

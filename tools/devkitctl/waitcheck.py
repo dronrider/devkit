@@ -517,6 +517,9 @@ def event_wait(cmd_run, proj, home, mode_file, heads_log, devkit):
     why = woke(cmd_run, proj, home, heads_log, ARMED)
     if why:
         return step("%s не стартовала по слиянию %s: %s" % (ARMED, DEP, why), 1, merge_out)
+    rc, verified = selfcheck.verify_fixture(cmd_run, proj, DEP)
+    if rc != 0:
+        return step("проверка выкаченной предпосылки не прошла", rc, verified)
     # Слияние оставило выкат непроверенным, и отметку smoke в конвейере ставит
     # прогон проверяющего после выката (checkrun). Стенд зовёт тот же шаг сам,
     # как зовёт разбор долга: без отметки close отобьётся на непроверенном

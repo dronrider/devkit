@@ -279,6 +279,18 @@ def write_scenario(cmd_run, tree, task):
                     "docs(tasks): %s сценарий проверки" % task])
 
 
+def verify_fixture(cmd_run, proj, task):
+    """Проверить выкаченную фикстуру и записать сессию стендового проверяющего."""
+    check = (["python3", "-I", WAIT_TEST] if task == "WT-002"
+             else ["grep", "-Fq", task, "docs/TASKS.md"])
+    rc, out = cmd_run(check, proj)
+    if rc != 0:
+        return rc, out or "проверка выкаченной фикстуры не прошла"
+    return cmd_run(["agentctl", "-C", str(proj), "stage", task, "проверка",
+                    "--by", "fixture-checker"], proj,
+                   {"CLAUDE_CODE_SESSION_ID": "fixture-check-" + task})
+
+
 def rehearse_scenario(cmd_run, tree, task):
     """Обкатка сценария в дереве задачи и коммит её записи.
 
@@ -592,6 +604,11 @@ def circle(cmd_run, proj, log, standards=None):
         merged["rc"] = 1
         merged["out"] += "\nвыкат не оставил метку " + DEPLOY_MARKER
         log("  слияние с выкатом: не прошёл")
+        return steps
+    rc, out = verify_fixture(cmd_run, proj, TASK)
+    steps.append({"name": "проверка выката", "rc": rc, "out": out})
+    log("  проверка выката: %s" % ("ок" if rc == 0 else "не прошёл"))
+    if rc != 0:
         return steps
     # Слияние оставило выкат непроверенным, и отметку smoke в конвейере ставит
     # прогон проверяющего после выката (checkrun). Круг зовёт отметку сам, тем

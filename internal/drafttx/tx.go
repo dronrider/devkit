@@ -75,6 +75,16 @@ func ServiceDir(root string) (string, error) {
 // AcquireRead holds the shared transaction lock without writing to Git.
 // Recoveries and initial setup use the existing exclusive path.
 func AcquireRead(root string) (*Lock, error) {
+	return lockPrepared(root, syscall.LOCK_SH)
+}
+
+// AcquireWorktree serializes edits to task-local review files. The lock file
+// itself carries no data; taking its exclusive flock does not mutate Git.
+func AcquireWorktree(root string) (*Lock, error) {
+	return lockPrepared(root, syscall.LOCK_EX)
+}
+
+func lockPrepared(root string, mode int) (*Lock, error) {
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return nil, err
@@ -93,7 +103,7 @@ func AcquireRead(root string) (*Lock, error) {
 	if err != nil {
 		return nil, serviceAccessError(common, err)
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_SH); err != nil {
+	if err := syscall.Flock(int(f.Fd()), mode); err != nil {
 		f.Close()
 		return nil, serviceAccessError(common, err)
 	}

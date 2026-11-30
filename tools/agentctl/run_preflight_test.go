@@ -10,8 +10,12 @@ import (
 )
 
 func TestRunPreflightBeforeModel(t *testing.T) {
-	for _, refusal := range []string{"", "agentctl plan set", "taskctl guard"} {
-		t.Run(refusal, func(t *testing.T) {
+	for _, tc := range []struct{ role, refusal string }{
+		{roleExec, ""}, {roleExec, "agentctl plan set"}, {roleExec, "taskctl guard"},
+		{roleReview, ""}, {roleReview, "taskctl review"},
+	} {
+		refusal := tc.refusal
+		t.Run(tc.role+"/"+refusal, func(t *testing.T) {
 			kit := fakeKit(t)
 			root := writeBoard(t)
 			work := realPath(t, t.TempDir())
@@ -28,7 +32,7 @@ test "$4" = "sandbox_workspace_write.writable_roots=[\"$expected\",\"$expected.t
 shift 2
 case "$3" in
 sandbox)
-  test "$4" = "--" && test "$6" = "delegate-check" && test "$7" = "T-001" || exit 14
+  test "$4" = "--" && test "$6" = "delegate-check" && test "$7" = "T-001" && test "$8" = "$EXPECTED_ROLE" || exit 14
   if test -n "$REFUSAL"; then echo "$REFUSAL unavailable" >&2; exit 1; fi
   touch preflight-ran ;;
 exec)
@@ -40,11 +44,12 @@ esac
 				t.Fatal(err)
 			}
 			t.Setenv("EXPECTED_WORK", work)
+			t.Setenv("EXPECTED_ROLE", tc.role)
 			t.Setenv("REFUSAL", refusal)
 			writeProfile(t, kit, "echocli", fmt.Sprintf("[delegate]\nmode = \"cli\"\npreflight = \"codex-workspace\"\ncommand = [%q, \"-c\", \"sandbox_mode=\\\"workspace-write\\\"\", \"exec\", \"{prompt}\"]\n\n[hooks]\n\n[quota]\n", client))
 			writeMachine(t, kit, "enabled = [\"echocli\"]\ndefault = \"echocli\"\n\n[echocli]\nmini = \"cheap\"\nbase = \"cheap\"\npro = \"strong\"\nmax = \"strong\"\n")
 			var output bytes.Buffer
-			code, err := cmdRun(root, "T-001", roleExec, "", work, &output, &output)
+			code, err := cmdRun(root, "T-001", tc.role, "", work, &output, &output)
 			_, modelErr := os.Stat(filepath.Join(work, "model-ran"))
 			if refusal != "" {
 				if err == nil || !strings.Contains(err.Error(), refusal) || !os.IsNotExist(modelErr) {

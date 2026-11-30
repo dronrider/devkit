@@ -1547,8 +1547,7 @@ PY
 - `[detect] env = "CODEX_THREAD_ID"`. Её ставит клиент живой сессии, и она
   непуста, пока сессия идёт. `CODEX_HOME` детектом не годится. Она задаёт
   каталог настроек и про сессию не говорит ничего;
-- `[delegate] mode = "cli"`, команда `codex exec --sandbox workspace-write
-  --model {model} -c model_reasoning_effort="{effort}" {prompt}`. Спавна
+- `[delegate] mode = "cli"`, предполёт `codex-workspace` и команда `codex -c 'sandbox_mode="workspace-write"' --model {model} -c 'model_reasoning_effort="{effort}"' exec {prompt}`. Спавна
   субагента снаружи у клиента нет, уехавшая ступень поднимается командой.
   Имени сессии `codex exec` не принимает, поэтому `{session}` в команде нет.
   `run` предупреждает, что ход работы делегата в ленте раздавшего разговора не

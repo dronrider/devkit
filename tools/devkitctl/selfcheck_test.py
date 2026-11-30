@@ -211,9 +211,10 @@ class SelfcheckTest(SandboxCase):
 
         rc, out = self.run_selfcheck(where, sabotage=watch_task_file)
         self.assertEqual(rc, 0, "живой круг не прошёл:\n%s" % out)
-        self.assertEqual(dirty.get("out", ""), "",
+        self.assertIn("out", dirty, "назначение исполнителя не вызвано")
+        self.assertEqual(dirty["out"], "",
                          "файл задачи не закоммичен шагом доски: %s"
-                         % dirty.get("out", ""))
+                         % dirty["out"])
 
     def test_leftover_branch_reported(self):
         # Уборка судится веткам задачи в репозитории проекта, и смерть этой

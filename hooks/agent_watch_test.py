@@ -818,6 +818,32 @@ class Stages(unittest.TestCase):
                 self.assertEqual(watch.taskstate.read(self.home, self.root, task)["handoff"]["returned"], {})
                 self.assertNotIn("stage_pending", agents[work])
 
+    def test_stage_close_reports_busy_handoff_without_changing_records(self):
+        task = "DK-911"
+        root = os.path.realpath(self.root)
+        self.assertTrue(watch.taskstate.register_handoff(self.home, root, task, AID, stagerun.DEV, 1, "claude-code"))
+        stage_path = stagerun.put(self.home, root, task, stagerun.DEV, "Правка", SID, NOW, work=AID)
+        entry = {
+            "stage": {"root": root, "task": task, "kind": stagerun.DEV, "started": NOW, "handoff": True},
+            "done": NOW + 1,
+            "message": "Готово",
+            "stage_done_transcript": "",
+        }
+        stage_before = stagerun.load(stage_path)
+        state_before = watch.taskstate.read(self.home, root, task)
+        with watch.taskstate.locked(self.home, root, task):
+            self.assertIs(watch.stage_close(entry, SID, AID, self.env), False)
+            self.assertEqual(stagerun.load(stage_path), stage_before)
+            self.assertEqual(watch.taskstate.read(self.home, root, task), state_before)
+
+        self.assertIs(watch.stage_close(entry, SID, AID, self.env), True)
+        self.assertEqual(watch.taskstate.read(self.home, root, task),
+                         {**state_before, "handoff": {**state_before["handoff"], "returned": {}}})
+        stages = stagerun.load(stage_path)["stages"]
+        self.assertEqual(len(stages), 1)
+        self.assertEqual(stages[0]["work"], AID)
+        self.assertEqual(stages[0]["end"], stagerun.stamp(NOW + 1))
+
     def test_failed_handoff_return_is_retried_without_a_dispatcher_turn(self):
         docs = os.path.join(self.root, "docs")
         os.mkdir(docs)

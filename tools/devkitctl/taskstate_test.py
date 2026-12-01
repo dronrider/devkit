@@ -10,6 +10,11 @@ from datetime import datetime
 import taskstate
 
 
+def require_handoff_return(home, root, work, expected):
+    if taskstate.return_handoff(home, root, "DK-1", work) is not expected:
+        raise AssertionError(f"Неожиданный результат возврата работы {work}, ожидалось {expected}")
+
+
 class TaskStateTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -146,6 +151,19 @@ class TaskStateTest(unittest.TestCase):
         run = taskstate.app_runs(self.home, self.root, tasks)["DK-1"]
         self.assertIn("неверное время старта", run["appRecoveryError"])
         self.assertTrue(taskstate.app_handles_recovery(run))
+
+    def test_return_handoff_records_only_the_first_matching_return(self):
+        work = "work-one"
+        self.assertTrue(taskstate.register_handoff(self.home, self.root, "DK-1", work, "разработка", 1, "codex"))
+        pending = taskstate.read(self.home, self.root, "DK-1")
+        require_handoff_return(self.home, self.root, "other-work", False)
+        self.assertEqual(taskstate.read(self.home, self.root, "DK-1"), pending)
+
+        require_handoff_return(self.home, self.root, work, True)
+        returned = taskstate.read(self.home, self.root, "DK-1")
+        self.assertEqual(returned, {**pending, "handoff": {**pending["handoff"], "returned": {}}})
+        require_handoff_return(self.home, self.root, work, False)
+        self.assertEqual(taskstate.read(self.home, self.root, "DK-1"), returned)
 
     def test_owner_acknowledgment_preserves_identity(self):
         taskstate.acknowledge(self.home, self.root, "DK-1", "run-one", os.getpid())

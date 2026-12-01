@@ -2,9 +2,9 @@
   "version": 1,
   "id": "DK-1758",
   "base_sha": "edec7a2194dafdc9c54e1a31222acaae6108efd0",
-  "head_sha": "57d730948ff121dab025be1c0df500bd9c05d003",
-  "code_hash": "ee2e17e4c682492ac26dfb9ab02f73713440960b4cc7078881653aeb518656cf",
-  "task_hash": "cdd9be5ac67339a6b979f7916649283c243bf74a5ebee0cb5c66a2285f0944af",
+  "head_sha": "185246436bb0f60774a8ba02455daa53a36e21e2",
+  "code_hash": "dfa764fb305aef703a15456716da78431e302f846031b633f7f8ccf1422ca3ec",
+  "task_hash": "2ffdfa2c926ebcb45e666b91854f2d92953f3af06be56bab74db529976339ce5",
   "sources": [
     {
       "name": "common-architecture",
@@ -38,86 +38,367 @@
     }
   ],
   "architecture": {
-    "goal": "При открытии меню отметить доступную пару, которая показана в поле.",
-    "decision": "Список незапущенных чатов передаёт сохранённую подписку. Поле и меню при создании получают одну пару из opts[chosen].",
-    "boundaries": "API читает запись чата. modelPick хранит selected, а runPickBody хранит picked для отметки строки.",
-    "alternative": "Передавать в меню текущее подтверждённое значение при открытии либо синхронизировать его при смене поля.",
-    "justification": "Нативное поле поддерживает событие change и поиск с клавиатуры. Начальное значение не описывает выбор после изменения.",
-    "result": "violated",
+    "goal": "При открытии меню нового чата доступная отмеченная пара совпадает с полем, в том числе после выбора клавиатурой.",
+    "decision": "Сервер передаёт сохранённую подписку в существующем PickHarness. При создании оба вида используют выбранную строку opts[chosen]. При подтверждённом change modelPick обновляет поле и отметку runPickBody.",
+    "boundaries": "chatBlankList проецирует chatStore в уже существующий ответ. modelPick владеет подтверждённой парой, а runPickBody владеет UI-отметкой и ею не пишет сохранённую пару.",
+    "alternative": "При каждом открытии читать пару из текущей selected option. Изменение через один acceptPick также синхронизирует уже открытое меню после подтверждения.",
+    "justification": "До правки поле находило строку по имени, а меню использовало исходную пару. После клавиши z только нативное поле обновлялось. Повторный регрессионный прогон воспроизвёл ошибку на 68b2369d0 и прошёл на 185246436.",
+    "result": "checked",
     "evidence": [
       "tools/dashboard/chats.go:1779",
-      "tools/dashboard/static/app.js:11563",
-      "tools/dashboard/static/app.js:11623",
-      "tools/dashboard/testdata/chat_models_browser.mjs:32"
-    ],
-    "reason": "При вводе z поле меняет подписку на second, открытое меню сохраняет first.",
-    "heading": "Ревью"
+      "tools/dashboard/static/app.js:11516",
+      "tools/dashboard/static/app.js:11572",
+      "tools/dashboard/static/app.js:2162",
+      "tools/dashboard/testdata/chat_models_browser.mjs:34",
+      "tools/dashboard/testdata/chat_models_browser.mjs:106",
+      "tools/dashboard/chatpair_test.go:55"
+    ]
   },
   "rules": [
     {
       "id": "common-architecture:ARCH-001",
       "source": "common-architecture",
       "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Домен чатов собирает chatEntry из его chatStore. Нативное событие, браузерная отметка и принятие пары остаются в существующих компонентах чата.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:1779",
+          "location": "tools/dashboard/chats.go:1779",
+          "observation": "Домен чатов собирает chatEntry из его chatStore. Нативное событие, браузерная отметка и принятие пары остаются в существующих компонентах чата.",
+          "result": "checked",
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/dashboard/chats.go:1779",
+                "text": "Проекция только добавляет PickHarness к существующей строке."
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11572",
+                "text": "UI синхронизирует подтверждённую пару."
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-002",
       "source": "common-architecture",
       "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "modelPick вызывает метод setModel, не меняя CSS классы чужого компонента. Сам метод переиспользует pickRow и highlight.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:11572",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "modelPick вызывает метод setModel, не меняя CSS классы чужого компонента. Сам метод переиспользует pickRow и highlight.",
+          "result": "checked",
+          "facts": {
+            "caller": [
+              {
+                "location": "tools/dashboard/static/app.js:11575",
+                "text": "modelPick вызывает API меню."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/static/app.js:2162",
+                "text": "Обновляет локальное состояние меню."
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-003",
       "source": "common-architecture",
       "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Обе операции размещены рядом с владельцами обновляемого состояния.",
+      "evidence": [
+        {
+          "object": "setModel",
+          "location": "tools/dashboard/static/app.js:2162",
+          "observation": "Принимает подтверждённую пару и переиспользует pickRow и highlight.",
+          "result": "checked",
+          "symbol": "setModel",
+          "facts": {
+            "caller": [
+              {
+                "location": "tools/dashboard/static/app.js:11575",
+                "text": "Прямой вызов в существующем сценарии"
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/static/app.js:2162",
+                "text": "Принимает подтверждённую пару и переиспользует pickRow и highlight."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/static/app.js:2162",
+                "text": "Меню переиспользует существующие операции рисования. Принятие пары относится к чату.",
+                "verdict": "shared"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/static/app.js:2162",
+                "text": "Принимает подтверждённую пару и переиспользует pickRow и highlight.",
+                "quote": "setModel(pair) {"
+              }
+            ],
+            "placement": [
+              {
+                "location": "tools/dashboard/static/app.js:2162",
+                "text": "Операция остаётся в существующем компоненте.",
+                "value": "runPickBody"
+              }
+            ]
+          }
+        },
+        {
+          "object": "acceptPick",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "Синхронизирует selected, поле и меню чата из одной подтверждённой пары.",
+          "result": "checked",
+          "symbol": "acceptPick",
+          "facts": {
+            "caller": [
+              {
+                "location": "tools/dashboard/static/app.js:11585",
+                "text": "Прямой вызов в существующем сценарии"
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/static/app.js:11572",
+                "text": "Синхронизирует selected, поле и меню чата из одной подтверждённой пары."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/static/app.js:11572",
+                "text": "Меню переиспользует существующие операции рисования. Принятие пары относится к чату.",
+                "verdict": "domain"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/static/app.js:11572",
+                "text": "Синхронизирует selected, поле и меню чата из одной подтверждённой пары.",
+                "quote": "const acceptPick = (pick) => {"
+              }
+            ],
+            "placement": [
+              {
+                "location": "tools/dashboard/static/app.js:11572",
+                "text": "Операция остаётся в существующем компоненте.",
+                "value": "modelPick"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "setModel",
+        "acceptPick"
+      ]
     },
     {
       "id": "common-architecture:ARCH-004",
       "source": "common-architecture",
       "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Метод добавлен в существующий runPickBody, без нового слоя или зависимости. Использован уже установленный Playwright.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:2162",
+          "location": "tools/dashboard/static/app.js:2162",
+          "observation": "Метод добавлен в существующий runPickBody, без нового слоя или зависимости. Использован уже установленный Playwright.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-005",
       "source": "common-architecture",
       "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "API сохраняет optional строку. Проверены заполненная запись и совместимость пустого значения.",
       "checks": [
         "schema",
         "output",
         "consumer"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "pickHarness / Сохранённая подписка",
+          "location": "tools/dashboard/chats.go:1779",
+          "observation": "Сохранённая подписка даёт третьяtest",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/chats.go:250",
+                "text": "Существующая форма необязательной строки.",
+                "quote": "PickHarness string `json:\"pickHarness,omitempty\"`",
+                "case": "Сохранённая подписка",
+                "forms": [
+                  "string"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "pickHarness / Историческая запись без имени подписки",
+          "location": "tools/dashboard/chats.go:250",
+          "observation": "Историческая запись без имени подписки даёт поле отсутствует",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/chats.go:250",
+                "text": "Существующая форма необязательной строки.",
+                "quote": "PickHarness string `json:\"pickHarness,omitempty\"`",
+                "case": "Историческая запись без имени подписки",
+                "forms": [
+                  "absent"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "pickHarness / Сохранённая подписка",
+          "location": "tools/dashboard/chats.go:1779",
+          "observation": "Сохранённая подписка даёт третьяtest",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:57",
+                "text": "Сохранённая подписка",
+                "case": "Сохранённая подписка"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/chats.go:1779",
+                "text": "третьяtest",
+                "case": "Сохранённая подписка",
+                "forms": [
+                  "string"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "pickHarness / Историческая запись без имени подписки",
+          "location": "tools/dashboard/chats.go:250",
+          "observation": "Историческая запись без имени подписки даёт поле отсутствует",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/static/app.js:11479",
+                "text": "Историческая запись без имени подписки",
+                "case": "Историческая запись без имени подписки"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/chats.go:250",
+                "text": "поле отсутствует",
+                "case": "Историческая запись без имени подписки",
+                "forms": [
+                  "absent"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "pickHarness / Сохранённая подписка",
+          "location": "tools/dashboard/chats.go:1779",
+          "observation": "Сохранённая подписка даёт третьяtest",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:9",
+                "text": "Клиент принимает отсутствующую подписку через пустую строку, при наличии использует её в точной паре.",
+                "quote": "При открытии меню отмечена та же доступная модель с той же подпиской, которую показывает поле.",
+                "case": "Сохранённая подписка"
+              }
+            ]
+          }
+        },
+        {
+          "object": "pickHarness / Историческая запись без имени подписки",
+          "location": "tools/dashboard/chats.go:250",
+          "observation": "Историческая запись без имени подписки даёт поле отсутствует",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:9",
+                "text": "Клиент принимает отсутствующую подписку через пустую строку, при наличии использует её в точной паре.",
+                "quote": "При открытии меню отмечена та же доступная модель с той же подпиской, которую показывает поле.",
+                "case": "Историческая запись без имени подписки"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "pickHarness / Сохранённая подписка",
+        "pickHarness / Историческая запись без имени подписки"
+      ]
     },
     {
       "id": "common-architecture:ARCH-006",
       "source": "common-architecture",
       "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "Смена значения через нативный select обновляет selected, но отметка picked остаётся прежней.",
+      "result": "checked",
+      "reason": "Единый acceptPick обновляет selected, showOnSelect и pickMenu на обоих подтверждённых путях. Проверка физической клавишей z на 185246436 видит ровно zulu/second в поле и меню.",
       "evidence": [
         {
-          "object": "modelPick",
-          "location": "tools/dashboard/static/app.js:11623",
-          "observation": "Chromium, новый чат, модели same (first) и zulu (second). Нажатие z в поле устанавливает selectedIndex=1. После клика по полю menu.hidden=false, поле second, .mrow.on содержит только first.",
-          "result": "violated",
-          "heading": "Ревью"
+          "object": "tools/dashboard/static/app.js:11572",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "Единый acceptPick обновляет selected, showOnSelect и pickMenu на обоих подтверждённых путях. Проверка физической клавишей z на 185246436 видит ровно zulu/second в поле и меню.",
+          "result": "checked",
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/dashboard/static/app.js:11572",
+                "text": "Три проекции изменяются из одной пары."
+              }
+            ],
+            "test": [
+              {
+                "location": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+                "text": "Клавиша и открытие меню через select."
+              }
+            ]
+          }
         }
       ]
     },
@@ -125,81 +406,134 @@
       "id": "common-architecture:ARCH-007",
       "source": "common-architecture",
       "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Поле pickHarness уже имелось и остаётся optional благодаря omitempty. Старая запись без поля выбирает первую доступную строку по имени. Вторая подписка с тем же именем выбирается по точной паре.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:250",
+          "location": "tools/dashboard/chats.go:250",
+          "observation": "Поле pickHarness уже имелось и остаётся optional благодаря omitempty. Старая запись без поля выбирает первую доступную строку по имени. Вторая подписка с тем же именем выбирается по точной паре.",
+          "result": "checked",
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/dashboard/chats.go:250",
+                "text": "Совместимая форма существующего поля."
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11516",
+                "text": "Поиск точной пары и прежний поиск по имени."
+              }
+            ],
+            "test": [
+              {
+                "location": "tools/dashboard/testdata/chat_models_browser.mjs:104",
+                "text": "Проверки обеих записей."
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-008",
       "source": "common-architecture",
       "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Подтверждённый выбор хранит modelPick. Пара серверной строки берётся из chatStore, поле и меню синхронизируются через acceptPick.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:11572",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "Подтверждённый выбор хранит modelPick. Пара серверной строки берётся из chatStore, поле и меню синхронизируются через acceptPick.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-009",
       "source": "common-architecture",
       "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Правка не выделяет ресурсы. Слушатели нового метода не добавляются, используются существующие события select и меню.",
       "evidence": []
     },
     {
       "id": "common-architecture:ARCH-010",
       "source": "common-architecture",
       "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сохранение живого чата остаётся асинхронным. acceptPick срабатывает при successful saved и revision > accepted. Новый чат проходит синхронно до локального сохранения.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:11599",
+          "location": "tools/dashboard/static/app.js:11599",
+          "observation": "Сохранение живого чата остаётся асинхронным. acceptPick срабатывает при successful saved и revision > accepted. Новый чат проходит синхронно до локального сохранения.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-011",
       "source": "common-architecture",
       "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проекция берёт сохранённое имя подписки, не принимает разрешения. Серверная смена модели и проверка исходной подписки остались на прежних маршрутах. Отключённые записи отсекаются в ladder и обработчике change.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:1779",
+          "location": "tools/dashboard/chats.go:1779",
+          "observation": "Проекция берёт сохранённое имя подписки, не принимает разрешения. Серверная смена модели и проверка исходной подписки остались на прежних маршрутах. Отключённые записи отсекаются в ladder и обработчике change.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-012",
       "source": "common-architecture",
       "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "При отказе POST /model модель не подтверждается: modelSwitch выводит причину, обновляет панель, возвращает false. Код нового acceptPick вызывается только после успешного сохранения.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:11686",
+          "location": "tools/dashboard/static/app.js:11686",
+          "observation": "При отказе POST /model модель не подтверждается: modelSwitch выводит причину, обновляет панель, возвращает false. Код нового acceptPick вызывается только после успешного сохранения.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-013",
       "source": "common-architecture",
       "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Не меняются сетевые повторы, таймеры и параметры ожидания. acceptPick и setModel выполняются синхронно, существующий POST /model не повторяется.",
       "evidence": []
     },
     {
       "id": "common-architecture:ARCH-014",
       "source": "common-architecture",
       "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Не добавлен источник или классификация ошибки. Старые ответы modelSwitch и sayResult остаются без правок.",
       "evidence": []
     },
     {
       "id": "common-architecture:ARCH-015",
       "source": "common-architecture",
       "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Проекция читает уже загруженный chatStore, запросов к драйверу БД, сортировки запроса и join нет.",
       "checks": [
         "usage",
         "order"
@@ -210,9 +544,9 @@
       "id": "common-architecture:ARCH-016",
       "source": "common-architecture",
       "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Ни одно дополнительное чтение не введено: st.Harness берётся из того же st, что st.Model.",
       "checks": [
         "with_consumer",
         "without_consumer"
@@ -223,18 +557,18 @@
       "id": "common-architecture:ARCH-017",
       "source": "common-architecture",
       "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "UI-обновление синхронно, у серверной правки нет записей или новой транзакции.",
       "evidence": []
     },
     {
       "id": "common-architecture:ARCH-018",
       "source": "common-architecture",
       "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Не добавлена операция хранилища в обходе записей. chatBlankList получает подписку из уже прочитанной записи.",
       "checks": [
         "calls",
         "inputs",
@@ -242,16 +576,24 @@
       ],
       "files": [
         {
-          "path": "tools/dashboard/chatpair_test.go"
+          "path": "tools/dashboard/README.md",
+          "reason": "Документация не запускает операции хранилища."
         },
         {
-          "path": "tools/dashboard/chats.go"
+          "path": "tools/dashboard/chatpair_test.go",
+          "reason": "Тест делает синтетические HTTP-запросы и читает DTO, драйвера БД нет."
         },
         {
-          "path": "tools/dashboard/static/app.js"
+          "path": "tools/dashboard/chats.go",
+          "reason": "Изменена проекция st.Harness из уже прочитанной chatStore, новых обращений к хранилищу нет."
         },
         {
-          "path": "tools/dashboard/testdata/chat_models_browser.mjs"
+          "path": "tools/dashboard/static/app.js",
+          "reason": "Изменён код DOM, чтение БД отсутствует."
+        },
+        {
+          "path": "tools/dashboard/testdata/chat_models_browser.mjs",
+          "reason": "Клавиатурная браузерная фикстура не обращается к драйверу БД."
         }
       ],
       "evidence": []
@@ -260,9 +602,9 @@
       "id": "common-architecture:ARCH-019",
       "source": "common-architecture",
       "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нет драйвера БД, параметров запроса, нового места принятия решения о доступе.",
       "checks": [
         "boundaries",
         "parameters",
@@ -275,36 +617,58 @@
       "id": "common-architecture:ARCH-020",
       "source": "common-architecture",
       "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Исторические модели сохраняются в select как выключенная строка, если их нет в каталоге. Отметка меню ставится только у доступных вариантов. Браузерный тест сохраняет эту гарантию.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:11516",
+          "location": "tools/dashboard/static/app.js:11516",
+          "observation": "Исторические модели сохраняются в select как выключенная строка, если их нет в каталоге. Отметка меню ставится только у доступных вариантов. Браузерный тест сохраняет эту гарантию.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/testdata/chat_models_browser.mjs:99",
+                "text": "Историческая модель видна как disabled и отсутствует в меню."
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-021",
       "source": "common-architecture",
       "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Старая запись без PickHarness продолжает сериализоваться без поля. Лестница выбирает первую строку имени, а новый путь возвращает сохранённую подписку, если она была.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:250",
+          "location": "tools/dashboard/chats.go:250",
+          "observation": "Старая запись без PickHarness продолжает сериализоваться без поля. Лестница выбирает первую строку имени, а новый путь возвращает сохранённую подписку, если она была.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-022",
       "source": "common-architecture",
       "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пользовательский или машинный конфиг не меняется. Сохранённая пара чата и UI-событие не являются конфигурацией.",
       "evidence": []
     },
     {
       "id": "common-architecture:ARCH-023",
       "source": "common-architecture",
       "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нет нового или изменённого ключа настройки. PickHarness уже входит в chatEntry.",
       "checks": [
         "behavior",
         "basis"
@@ -315,60 +679,64 @@
       "id": "common-architecture:ARCH-024",
       "source": "common-architecture",
       "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нет смешения настроек окружения и данных: st.Harness относится к записи чата, уже выбранной пользователем.",
       "evidence": []
     },
     {
       "id": "common-architecture:ARCH-025",
       "source": "common-architecture",
       "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Конфигурация и её доставка не меняются. У JSON поля остаются существующие имя, тип и omitempty.",
       "evidence": []
     },
     {
       "id": "common-architecture:ARCH-026",
       "source": "common-architecture",
       "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Не добавлен источник, наследование или способ переопределения настройки. Остаётся существующий порядок допустимых opts.",
       "evidence": []
     },
     {
       "id": "common-architecture:ARCH-027",
       "source": "common-architecture",
       "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые значения конфигурации не вводятся. Запрещённый вариант модели по-прежнему обрабатывает существующий серверный контракт.",
       "evidence": []
     },
     {
       "id": "common-architecture:ARCH-028",
       "source": "common-architecture",
       "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нет конфигурируемой опции для нового поведения. Оба сценария включены постоянно в существующем picker.",
       "evidence": []
     },
     {
       "id": "common-style:STYLE-001",
       "source": "common-style",
       "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Имена Go и JS сопоставлены с указанными входами, назначением и наблюдаемым эффектом.",
       "checks": [
         "meaning",
         "result",
         "writes"
       ],
       "files": [
+        {
+          "path": "tools/dashboard/README.md",
+          "reason": "В документации нет объявления нового символа."
+        },
         {
           "path": "tools/dashboard/chatpair_test.go",
           "objects": [
@@ -382,10 +750,18 @@
           ]
         },
         {
-          "path": "tools/dashboard/static/app.js"
+          "path": "tools/dashboard/static/app.js",
+          "objects": [
+            "tools/dashboard/static/app.js:2162#setModel",
+            "tools/dashboard/static/app.js:11572#acceptPick"
+          ]
         },
         {
-          "path": "tools/dashboard/testdata/chat_models_browser.mjs"
+          "path": "tools/dashboard/testdata/chat_models_browser.mjs",
+          "objects": [
+            "tools/dashboard/testdata/chat_models_browser.mjs:32#keyboardPicker",
+            "tools/dashboard/testdata/chat_models_browser.mjs:33#keyboardSelect"
+          ]
         }
       ],
       "targets": [
@@ -402,137 +778,915 @@
       ],
       "objects": [
         "tools/dashboard/chatpair_test.go:55#TestChatBlankListKeepsNamedHarness",
-        "tools/dashboard/chats.go:1728#server.chatBlankList"
+        "tools/dashboard/chats.go:1728#server.chatBlankList",
+        "tools/dashboard/static/app.js:2162#setModel",
+        "tools/dashboard/static/app.js:11572#acceptPick",
+        "tools/dashboard/testdata/chat_models_browser.mjs:32#keyboardPicker",
+        "tools/dashboard/testdata/chat_models_browser.mjs:33#keyboardSelect"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "tools/dashboard/chatpair_test.go:55#TestChatBlankListKeepsNamedHarness",
+          "location": "tools/dashboard/chatpair_test.go:55",
+          "observation": "Тест списка незапущенных чатов проверяет сохранение названной подписки.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestChatBlankListKeepsNamedHarness",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "проверка",
+              "fact": "Тест списка незапущенных чатов проверяет сохранение названной подписки.",
+              "location": "tools/dashboard/chatpair_test.go:60",
+              "result": "checked"
+            },
+            {
+              "word": "Chat",
+              "meaning": "область чатов",
+              "fact": "Тест списка незапущенных чатов проверяет сохранение названной подписки.",
+              "location": "tools/dashboard/chatpair_test.go:60",
+              "result": "checked"
+            },
+            {
+              "word": "Blank",
+              "meaning": "незапущенный чат",
+              "fact": "Тест списка незапущенных чатов проверяет сохранение названной подписки.",
+              "location": "tools/dashboard/chatpair_test.go:60",
+              "result": "checked"
+            },
+            {
+              "word": "List",
+              "meaning": "список",
+              "fact": "Тест списка незапущенных чатов проверяет сохранение названной подписки.",
+              "location": "tools/dashboard/chatpair_test.go:60",
+              "result": "checked"
+            },
+            {
+              "word": "Keeps",
+              "meaning": "проверяет сохранение",
+              "fact": "Тест списка незапущенных чатов проверяет сохранение названной подписки.",
+              "location": "tools/dashboard/chatpair_test.go:60",
+              "result": "checked"
+            },
+            {
+              "word": "Named",
+              "meaning": "явно названная",
+              "fact": "Тест списка незапущенных чатов проверяет сохранение названной подписки.",
+              "location": "tools/dashboard/chatpair_test.go:60",
+              "result": "checked"
+            },
+            {
+              "word": "Harness",
+              "meaning": "подписка",
+              "fact": "Тест списка незапущенных чатов проверяет сохранение названной подписки.",
+              "location": "tools/dashboard/chatpair_test.go:60",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/chatpair_test.go:55#TestChatBlankListKeepsNamedHarness",
+          "location": "tools/dashboard/chatpair_test.go:55",
+          "observation": "Вызов не имеет возвращаемого значения.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/chatpair_test.go:55#TestChatBlankListKeepsNamedHarness",
+          "location": "tools/dashboard/server_test.go:96",
+          "observation": "Единственная затронутая тестом запись, создаваемая до чтения списка, относится к fixture клиента и синтетической записи. Тест не касается рабочего проекта.",
+          "result": "checked",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Chat",
+              "Blank",
+              "List",
+              "Keeps",
+              "Named",
+              "Harness"
+            ],
+            "actual": "filepath.Join(dir, scriptBody(name))",
+            "actual_at": "tools/dashboard/server_test.go:96",
+            "proof": {
+              "expression": "filepath.Join(dir, scriptBody(name))",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/server_test.go:96",
+                    "quote": "if err := os.WriteFile(filepath.Join(dir, scriptBody(name)), []byte(\"#!/bin/sh\\n\"+body+\"\\n\"), 0o644); err != nil {",
+                    "value": "filepath.Join(dir, scriptBody(name))",
+                    "text": "Создание исполняемой фикстуры теста во временном каталоге. Имя теста перечисляет наблюдаемые условия HTTP и не обещает записать этот служебный файл."
+                  }
+                },
+                {
+                  "word": "Chat",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/server_test.go:96",
+                    "quote": "if err := os.WriteFile(filepath.Join(dir, scriptBody(name)), []byte(\"#!/bin/sh\\n\"+body+\"\\n\"), 0o644); err != nil {",
+                    "value": "filepath.Join(dir, scriptBody(name))",
+                    "text": "Создание исполняемой фикстуры теста во временном каталоге. Имя теста перечисляет наблюдаемые условия HTTP и не обещает записать этот служебный файл."
+                  }
+                },
+                {
+                  "word": "Blank",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/server_test.go:96",
+                    "quote": "if err := os.WriteFile(filepath.Join(dir, scriptBody(name)), []byte(\"#!/bin/sh\\n\"+body+\"\\n\"), 0o644); err != nil {",
+                    "value": "filepath.Join(dir, scriptBody(name))",
+                    "text": "Создание исполняемой фикстуры теста во временном каталоге. Имя теста перечисляет наблюдаемые условия HTTP и не обещает записать этот служебный файл."
+                  }
+                },
+                {
+                  "word": "List",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/server_test.go:96",
+                    "quote": "if err := os.WriteFile(filepath.Join(dir, scriptBody(name)), []byte(\"#!/bin/sh\\n\"+body+\"\\n\"), 0o644); err != nil {",
+                    "value": "filepath.Join(dir, scriptBody(name))",
+                    "text": "Создание исполняемой фикстуры теста во временном каталоге. Имя теста перечисляет наблюдаемые условия HTTP и не обещает записать этот служебный файл."
+                  }
+                },
+                {
+                  "word": "Keeps",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/server_test.go:96",
+                    "quote": "if err := os.WriteFile(filepath.Join(dir, scriptBody(name)), []byte(\"#!/bin/sh\\n\"+body+\"\\n\"), 0o644); err != nil {",
+                    "value": "filepath.Join(dir, scriptBody(name))",
+                    "text": "Создание исполняемой фикстуры теста во временном каталоге. Имя теста перечисляет наблюдаемые условия HTTP и не обещает записать этот служебный файл."
+                  }
+                },
+                {
+                  "word": "Named",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/server_test.go:96",
+                    "quote": "if err := os.WriteFile(filepath.Join(dir, scriptBody(name)), []byte(\"#!/bin/sh\\n\"+body+\"\\n\"), 0o644); err != nil {",
+                    "value": "filepath.Join(dir, scriptBody(name))",
+                    "text": "Создание исполняемой фикстуры теста во временном каталоге. Имя теста перечисляет наблюдаемые условия HTTP и не обещает записать этот служебный файл."
+                  }
+                },
+                {
+                  "word": "Harness",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/server_test.go:96",
+                    "quote": "if err := os.WriteFile(filepath.Join(dir, scriptBody(name)), []byte(\"#!/bin/sh\\n\"+body+\"\\n\"), 0o644); err != nil {",
+                    "value": "filepath.Join(dir, scriptBody(name))",
+                    "text": "Создание исполняемой фикстуры теста во временном каталоге. Имя теста перечисляет наблюдаемые условия HTTP и не обещает записать этот служебный файл."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Test",
+            "target": "filepath.Join(dir, scriptBody(name))",
+            "value": "[]byte(\"#!/bin/sh\\n\"+body+\"\\n\")",
+            "write_at": "tools/dashboard/server_test.go:96",
+            "file": {
+              "path": "filepath.Join(dir, scriptBody(name))",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/chatpair_test.go:56",
+                "declaration": "tools/dashboard/chatpair_test.go:36",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  }
+                ]
+              },
+              {
+                "at": "tools/dashboard/chatpair_test.go:45",
+                "declaration": "tools/dashboard/server_test.go:94",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "dir",
+                    "argument": "e.bin"
+                  },
+                  {
+                    "parameter": "name",
+                    "argument": "\"tmux\""
+                  },
+                  {
+                    "parameter": "body",
+                    "argument": "`echo \"$@\" >> \"` + tmuxLog + `\"\ncase \"$1\" in\nls) ` + tmuxNoServer + `;;\nesac\nexit 0`"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/chats.go:1728#server.chatBlankList",
+          "location": "tools/dashboard/chats.go:1728",
+          "observation": "Формирует список незапущенных чатов в домене chat.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "chatBlankList",
+          "word_checks": [
+            {
+              "word": "chat",
+              "meaning": "область чатов",
+              "fact": "Формирует список незапущенных чатов в домене chat.",
+              "location": "tools/dashboard/chats.go:1743",
+              "result": "checked"
+            },
+            {
+              "word": "Blank",
+              "meaning": "незапущенный чат",
+              "fact": "Формирует список незапущенных чатов в домене chat.",
+              "location": "tools/dashboard/chats.go:1743",
+              "result": "checked"
+            },
+            {
+              "word": "List",
+              "meaning": "список",
+              "fact": "Формирует список незапущенных чатов в домене chat.",
+              "location": "tools/dashboard/chats.go:1743",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/chats.go:1728#server.chatBlankList",
+          "location": "tools/dashboard/chats.go:1799",
+          "observation": "Возвращает срез записей из chatStore, отфильтрованных по незапущенному состоянию и проекту.",
+          "result": "checked",
+          "check": "result",
+          "object_comparison": {
+            "expected": [
+              "chat",
+              "Blank",
+              "List"
+            ],
+            "actual": "out",
+            "actual_at": "tools/dashboard/chats.go:1799",
+            "proof": {
+              "expression": "out",
+              "type": "[]chatEntry",
+              "words": [
+                {
+                  "word": "chat",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/dashboard/chats.go:1777",
+                    "quote": "e := chatEntry{ID: id, Blank: true, State: chatNotStarted, Idle: true,",
+                    "value": "chatEntry",
+                    "text": "Литерал наполняет запись чата."
+                  }
+                },
+                {
+                  "word": "Blank",
+                  "role": "condition",
+                  "fact": {
+                    "location": "tools/dashboard/chats.go:1777",
+                    "quote": "e := chatEntry{ID: id, Blank: true, State: chatNotStarted, Idle: true,",
+                    "value": "e",
+                    "text": "Элементы помечены незапущенными, остальные уже исключены раньше."
+                  }
+                },
+                {
+                  "word": "List",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/dashboard/chats.go:1797",
+                    "quote": "out = append(out, e)",
+                    "value": "out",
+                    "text": "В список последовательно добавляются записи."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "List",
+            "returned": "out, срез []chatEntry",
+            "return_at": "tools/dashboard/chats.go:1799",
+            "consumer": "handleChatList добавляет blanks в list",
+            "consumer_at": "tools/dashboard/chats.go:1607",
+            "flow": {
+              "caller": "tools/dashboard/chats.go:1530",
+              "call_at": "tools/dashboard/chats.go:1606",
+              "value": "blanks",
+              "use_expression": "append(list, blanks...)"
+            }
+          }
+        },
+        {
+          "object": "tools/dashboard/chats.go:1728#server.chatBlankList",
+          "location": "tools/dashboard/chats.go:1884",
+          "observation": "Список сохраняет прежнюю задокументированную уборку просроченных вложений.",
+          "result": "checked",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "chat",
+              "Blank",
+              "List"
+            ],
+            "actual": "filepath.Join(s.shotDir(\"\"), name)",
+            "actual_at": "tools/dashboard/chats.go:1884",
+            "proof": {
+              "expression": "filepath.Join(s.shotDir(\"\"), name)",
+              "words": [
+                {
+                  "word": "chat",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chats.go:1884",
+                    "quote": "if err := os.RemoveAll(filepath.Join(s.shotDir(\"\"), name)); err != nil {",
+                    "value": "filepath.Join(s.shotDir(\"\"), name)",
+                    "text": "Существующая служебная уборка при получении списка. Имя описывает возврат списка, а путь уборки указан в комментарии к функции."
+                  }
+                },
+                {
+                  "word": "Blank",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chats.go:1884",
+                    "quote": "if err := os.RemoveAll(filepath.Join(s.shotDir(\"\"), name)); err != nil {",
+                    "value": "filepath.Join(s.shotDir(\"\"), name)",
+                    "text": "Существующая служебная уборка при получении списка. Имя описывает возврат списка, а путь уборки указан в комментарии к функции."
+                  }
+                },
+                {
+                  "word": "List",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chats.go:1884",
+                    "quote": "if err := os.RemoveAll(filepath.Join(s.shotDir(\"\"), name)); err != nil {",
+                    "value": "filepath.Join(s.shotDir(\"\"), name)",
+                    "text": "Существующая служебная уборка при получении списка. Имя описывает возврат списка, а путь уборки указан в комментарии к функции."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "List",
+            "target": "filepath.Join(s.shotDir(\"\"), name)",
+            "value": "os.RemoveAll(filepath.Join(s.shotDir(\"\"), name))",
+            "write_at": "tools/dashboard/chats.go:1884",
+            "file": {
+              "path": "filepath.Join(s.shotDir(\"\"), name)",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/chats.go:1729",
+                "declaration": "tools/dashboard/chats.go:1870",
+                "bindings": []
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:2162#setModel",
+          "location": "tools/dashboard/static/app.js:2162",
+          "observation": "Записывает выбранную модель и подписку в состояние меню.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "setModel",
+          "word_checks": [
+            {
+              "word": "set",
+              "meaning": "изменение",
+              "fact": "Записывает выбранную модель и подписку в состояние меню.",
+              "location": "tools/dashboard/static/app.js:2164",
+              "result": "checked"
+            },
+            {
+              "word": "Model",
+              "meaning": "модель и её строка",
+              "fact": "Записывает выбранную модель и подписку в состояние меню.",
+              "location": "tools/dashboard/static/app.js:2164",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/static/app.js:2162#setModel",
+          "location": "tools/dashboard/static/app.js:2162",
+          "observation": "Вызов не имеет возвращаемого значения.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/static/app.js:2162#setModel",
+          "location": "tools/dashboard/static/app.js:2167",
+          "observation": "Выбранная строка модели передаётся в pickRow, который пишет picked.",
+          "result": "checked",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Model"
+            ],
+            "actual": "m",
+            "actual_at": "tools/dashboard/static/app.js:2024",
+            "equivalent_at": "tools/dashboard/static/app.js:1939"
+          },
+          "write_evidence": {
+            "word": "Model",
+            "target": "picked получает m",
+            "value": "m",
+            "write_at": "tools/dashboard/static/app.js:2024"
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:11572#acceptPick",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "Применяет подтверждённый выбор к полю и меню.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "acceptPick",
+          "word_checks": [
+            {
+              "word": "accept",
+              "meaning": "подтверждённое применение",
+              "fact": "Применяет подтверждённый выбор к полю и меню.",
+              "location": "tools/dashboard/static/app.js:11575",
+              "result": "checked"
+            },
+            {
+              "word": "Pick",
+              "meaning": "выбранная пара",
+              "fact": "Применяет подтверждённый выбор к полю и меню.",
+              "location": "tools/dashboard/static/app.js:11575",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/static/app.js:11572#acceptPick",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "Вызов не имеет возвращаемого значения.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/static/app.js:11572#acceptPick",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "Имя не обещает отдельной предметной операции записи, проверяемая правка сохраняет прежние побочные эффекты.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:32#keyboardPicker",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:32",
+          "observation": "Находит составное поле модели для клавиатурного прогона.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "keyboardPicker",
+          "word_checks": [
+            {
+              "word": "keyboard",
+              "meaning": "ввод клавишей",
+              "fact": "Находит составное поле модели для клавиатурного прогона.",
+              "location": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+              "result": "checked"
+            },
+            {
+              "word": "Picker",
+              "meaning": "составное поле выбора",
+              "fact": "Находит составное поле модели для клавиатурного прогона.",
+              "location": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:32#keyboardPicker",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:32",
+          "observation": "Локальная переменная имеет тип локатора Playwright, а не контракт функции.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:32#keyboardPicker",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:32",
+          "observation": "Имя не обещает отдельной предметной операции записи, проверяемая правка сохраняет прежние побочные эффекты.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:33#keyboardSelect",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:33",
+          "observation": "Находит нативный select, на который посылается клавиша.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "keyboardSelect",
+          "word_checks": [
+            {
+              "word": "keyboard",
+              "meaning": "ввод клавишей",
+              "fact": "Находит нативный select, на который посылается клавиша.",
+              "location": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+              "result": "checked"
+            },
+            {
+              "word": "Select",
+              "meaning": "нативное поле",
+              "fact": "Находит нативный select, на который посылается клавиша.",
+              "location": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:33#keyboardSelect",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:33",
+          "observation": "Локальная переменная имеет тип локатора Playwright, а не контракт функции.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:33#keyboardSelect",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:33",
+          "observation": "Имя не обещает отдельной предметной операции записи, проверяемая правка сохраняет прежние побочные эффекты.",
+          "result": "not_applicable",
+          "check": "writes"
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-002",
       "source": "common-style",
       "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "setModel назначает пару меню, не запускает onModel и не повторяет POST. acceptPick принимает пару для обеих проекций; имена соответствуют месту записи.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:2162",
+          "location": "tools/dashboard/static/app.js:2162",
+          "observation": "setModel назначает пару меню, не запускает onModel и не повторяет POST. acceptPick принимает пару для обеих проекций; имена соответствуют месту записи.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-003",
       "source": "common-style",
       "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "В ответе пара состоит из Model и PickHarness. Она собирается из st.Model и st.Harness. В UI тот же model/harness используется для same, dataset и отметки.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:1779",
+          "location": "tools/dashboard/chats.go:1779",
+          "observation": "В ответе пара состоит из Model и PickHarness. Она собирается из st.Model и st.Harness. В UI тот же model/harness используется для same, dataset и отметки.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-004",
       "source": "common-style",
       "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Локальная revision сравнивается с accepted в той же шкале счётчика, новых единиц или внешнего формата числа нет.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:11599",
+          "location": "tools/dashboard/static/app.js:11599",
+          "observation": "Локальная revision сравнивается с accepted в той же шкале счётчика, новых единиц или внешнего формата числа нет.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-005",
       "source": "common-style",
       "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "pair, row и effort ограничены одним методом. acceptPick имеет имя для доменного подтверждения внутри modelPick.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:2162",
+          "location": "tools/dashboard/static/app.js:2162",
+          "observation": "pair, row и effort ограничены одним методом. acceptPick имеет имя для доменного подтверждения внутри modelPick.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-006",
       "source": "common-style",
       "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "pair используется для сравнения двух компонентов и поиска строки. false в pickRow подавляет лишнее уведомление.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:2162",
+          "location": "tools/dashboard/static/app.js:2162",
+          "observation": "pair используется для сравнения двух компонентов и поиска строки. false в pickRow подавляет лишнее уведомление.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-007",
       "source": "common-style",
       "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Возвращаемый []chatEntry добавляется в список действующим потребителем. У setModel нет лишнего результата.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:1606",
+          "location": "tools/dashboard/chats.go:1606",
+          "observation": "Возвращаемый []chatEntry добавляется в список действующим потребителем. У setModel нет лишнего результата.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-008",
       "source": "common-style",
       "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Параметры, поля и возвращаемые ошибки не удалены. DTO расширяется заполнением существующего необязательного поля.",
       "evidence": []
     },
     {
       "id": "common-style:STYLE-009",
       "source": "common-style",
       "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Выбор, запись в поле и UI меню объединены по одному подтверждённому действию. Перевыбор того же значения прекращается рано, серверный отказ не меняет подтверждённую пару.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:11572",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "Выбор, запись в поле и UI меню объединены по одному подтверждённому действию. Перевыбор того же значения прекращается рано, серверный отказ не меняет подтверждённую пару.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-010",
       "source": "common-style",
       "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые условные числа или флаги продукта отсутствуют, булев false передан в существующий известный параметр notify.",
       "evidence": []
     },
     {
       "id": "common-style:STYLE-011",
       "source": "common-style",
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверена сборка DOM и обработка смены в новом чате.",
+      "evidence": [
+        {
+          "object": "Начальная пара",
+          "location": "tools/dashboard/static/app.js:11516",
+          "observation": "Выбранная доступная пара",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/dashboard/static/app.js:11516",
+                "text": "Начальная пара"
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/dashboard/static/app.js:11516",
+                "text": "Точная пара имеет приоритет; старая запись без подписки подбирается по одному имени."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/dashboard/static/app.js:11516",
+                "text": "Ищет точную пару",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11518",
+                "text": "При отсутствии подписки ищет первую строку имени",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11623",
+                "text": "Начальная строка передаётся при сборке меню",
+                "failure": false
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/dashboard/static/app.js:11516",
+                "text": "Данные используются следующим действием",
+                "related": "tools/dashboard/static/app.js:11516",
+                "value": "индекс",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11518",
+                "text": "Данные используются следующим действием",
+                "related": "tools/dashboard/static/app.js:11518",
+                "value": "индекс",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11623",
+                "text": "Данные используются следующим действием",
+                "related": "tools/dashboard/static/app.js:11623",
+                "value": "selected option",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/dashboard/static/app.js:11516",
+                "text": "Выбранная доступная пара"
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/dashboard/static/app.js:11516",
+                "text": "Отказ на недоступной опции сохраняет текущее состояние."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/dashboard/static/app.js:11516",
+                "text": "Штатный результат наблюдаем через DOM.",
+                "value": "Выбранная доступная пара"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/dashboard/static/app.js:11516",
+                "text": "Нового исключения нет: недоступная опция не применяется.",
+                "value": "ранний выход"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Подтверждённый клавиатурный ввод",
+          "location": "tools/dashboard/static/app.js:11631",
+          "observation": "Одна отметка той же пары",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/dashboard/static/app.js:11631",
+                "text": "Подтверждённый клавиатурный ввод"
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/dashboard/static/app.js:11631",
+                "text": "Поле и опция разрешены, пара отличается от выбранной."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/dashboard/static/app.js:11631",
+                "text": "Читает dataset нативного поля",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11585",
+                "text": "Новый чат принимает пару локально",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11574",
+                "text": "Поле и меню получают одно значение",
+                "failure": false
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/dashboard/static/app.js:11631",
+                "text": "Данные используются следующим действием",
+                "related": "tools/dashboard/static/app.js:11631",
+                "value": "model и harness",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11585",
+                "text": "Данные используются следующим действием",
+                "related": "tools/dashboard/static/app.js:11585",
+                "value": "подтверждённая пара",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11574",
+                "text": "Данные используются следующим действием",
+                "related": "tools/dashboard/static/app.js:11574",
+                "value": "отметка, видимая в Chromium",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/dashboard/static/app.js:11631",
+                "text": "Одна отметка той же пары"
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/dashboard/static/app.js:11631",
+                "text": "Отказ на недоступной опции сохраняет текущее состояние."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/dashboard/static/app.js:11631",
+                "text": "Штатный результат наблюдаем через DOM.",
+                "value": "Одна отметка той же пары"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/dashboard/static/app.js:11631",
+                "text": "Нового исключения нет: недоступная опция не применяется.",
+                "value": "ранний выход"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "Начальная пара",
+        "Подтверждённый клавиатурный ввод"
+      ]
     },
     {
       "id": "common-style:STYLE-012",
       "source": "common-style",
       "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Обычная форма JS-метода, find и optional chaining используются в рамках существующего объекта меню. Проекция Go заполняет поле существующего литерала.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:2162",
+          "location": "tools/dashboard/static/app.js:2162",
+          "observation": "Обычная форма JS-метода, find и optional chaining используются в рамках существующего объекта меню. Проекция Go заполняет поле существующего литерала.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-013",
       "source": "common-style",
       "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нет новой ошибки или преобразования ошибок. Непринятые изменения по существующему пути идут в sayResult.",
       "evidence": []
     },
     {
       "id": "common-style:STYLE-014",
       "source": "common-style",
       "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Текст отказа и рекомендации не меняются.",
       "evidence": []
     },
     {
       "id": "common-style:STYLE-015",
       "source": "common-style",
       "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Все четыре блока комментариев в изменённой функции соотнесены с действующим кодом.",
       "files": [
         {
-          "path": "tools/dashboard/chatpair_test.go"
+          "path": "tools/dashboard/README.md",
+          "reason": "Новых блоков комментариев нет. Изменения в этом файле состоят из кода, теста или документации."
+        },
+        {
+          "path": "tools/dashboard/chatpair_test.go",
+          "reason": "Новых блоков комментариев нет. Изменения в этом файле состоят из кода, теста или документации."
         },
         {
           "path": "tools/dashboard/chats.go",
@@ -544,10 +1698,12 @@
           ]
         },
         {
-          "path": "tools/dashboard/static/app.js"
+          "path": "tools/dashboard/static/app.js",
+          "reason": "Новых блоков комментариев нет. Изменения в этом файле состоят из кода, теста или документации."
         },
         {
-          "path": "tools/dashboard/testdata/chat_models_browser.mjs"
+          "path": "tools/dashboard/testdata/chat_models_browser.mjs",
+          "reason": "Новых блоков комментариев нет. Изменения в этом файле состоят из кода, теста или документации."
         }
       ],
       "targets": [
@@ -593,497 +1749,1000 @@
         "tools/dashboard/chats.go:1754",
         "tools/dashboard/chats.go:1786"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:1723",
+          "location": "tools/dashboard/chats.go:1742",
+          "observation": "Старый комментарий остался верен: проекция добавила одно поле и не меняет условие списка, связь сессии или время сортировки.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/chats.go:1742",
+                "text": "В таблицу из файлов попадает запись из памяти диалогов, а условие Blank оставляет только незапущенные.",
+                "quote": "chatBlankList отдаёт строки незачатых разговоров: они приходят не из обхода транскриптов, а из памяти диалогов, потому что транскрипта у них нет вовсе.",
+                "verdict": "checked",
+                "value": "s.chatStoreRead(id)"
+              },
+              {
+                "location": "tools/dashboard/chats.go:1781",
+                "text": "Пустой параметр proj включает указание Project в DTO.",
+                "quote": "Пустое имя проекта значит общий список машины, где у строки назван её проект.",
+                "verdict": "checked",
+                "value": "e.Project = st.Project"
+              },
+              {
+                "location": "tools/dashboard/chats.go:1771",
+                "text": "При чтении списка существующий сборщик отбирает записи для уборки.",
+                "quote": "Заодно тут стоит уборка: список спрашивают постоянно, и отдельного сторожка для неё заводить незачем.",
+                "verdict": "checked",
+                "value": "s.chatBlankSweep(id, st)"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/chats.go:1728",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              },
+              {
+                "location": "tools/dashboard/chats.go:1730",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              },
+              {
+                "location": "tools/dashboard/chats.go:1773",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              }
+            ]
+          },
+          "comment_quote": "chatBlankList отдаёт строки незачатых разговоров: они приходят не из обхода транскриптов, а из памяти диалогов, потому что транскрипта у них нет вовсе."
+        },
+        {
+          "object": "tools/dashboard/chats.go:1746",
+          "location": "tools/dashboard/chats.go:1763",
+          "observation": "Старый комментарий остался верен: проекция добавила одно поле и не меняет условие списка, связь сессии или время сортировки.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/chats.go:1763",
+                "text": "Когда реестр дал другой owner, в записи появляется ID потомка, уже существующая панель читает e.Grown.",
+                "quote": "Пришивание поднявшейся сессии: имя tmux, которым её подняла первая реплика, реестр отдал родившемуся разговору, и с этой минуты запись знает своего наследника.",
+                "verdict": "checked",
+                "value": "st.Grown = owner"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:10613",
+                "text": "Клиент действительно переадресует текущий чат на ID из e.Grown через rec.grown.",
+                "quote": "Дальше по этому полю переезжает панель, стоящая на старом адресе, в том числе в соседней вкладке.",
+                "verdict": "checked",
+                "value": "rec.grown"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/chats.go:1750",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              },
+              {
+                "location": "tools/dashboard/chats.go:1760",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              },
+              {
+                "location": "tools/dashboard/static/app.js:11479",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              }
+            ]
+          },
+          "comment_quote": "Пришивание поднявшейся сессии: имя tmux, которым её подняла первая реплика, реестр отдал родившемуся разговору, и с этой минуты запись знает своего наследника."
+        },
+        {
+          "object": "tools/dashboard/chats.go:1754",
+          "location": "tools/dashboard/chats.go:1759",
+          "observation": "Старый комментарий остался верен: проекция добавила одно поле и не меняет условие списка, связь сессии или время сортировки.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/chats.go:1759",
+                "text": "Нулевая Lifted заменяется временем заведения перед проверкой относительно реестра.",
+                "quote": "Записи, заведённые до выката, момента подъёма не носят: порогом им служит момент заведения, он раньше подъёма, и записи прежнего жильца старше него отсекаются так же.",
+                "verdict": "checked",
+                "value": "lifted = st.Born"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/chats.go:1757",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              },
+              {
+                "location": "tools/dashboard/chats.go:1761",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              }
+            ]
+          },
+          "comment_quote": "Записи, заведённые до выката, момента подъёма не носят: порогом им служит момент заведения, он раньше подъёма, и записи прежнего жильца старше него отсекаются так же."
+        },
+        {
+          "object": "tools/dashboard/chats.go:1786",
+          "location": "tools/dashboard/chats.go:1792",
+          "observation": "Старый комментарий остался верен: проекция добавила одно поле и не меняет условие списка, связь сессии или время сортировки.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/chats.go:1792",
+                "text": "Если DraftAt позже Born, timestamp берётся из черновика и дальше попадает в e.Mtime.",
+                "quote": "Набор черновика двигает строку так же, как реплика двигает разговор: временем записи становится позднейший из момента заведения и момента последней буквы, и чат, в который человек сейчас пишет, не тонет под сегодняшними (DK-1547).",
+                "verdict": "checked",
+                "value": "fresh = st.DraftAt"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/chats.go:1789",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              },
+              {
+                "location": "tools/dashboard/chats.go:1794",
+                "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
+              }
+            ]
+          },
+          "comment_quote": "Набор черновика двигает строку так же, как реплика двигает разговор: временем записи становится позднейший из момента заведения и момента последней буквы, и чат, в который человек сейчас пишет, не тонет под сегодняшними (DK-1547)."
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-016",
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Описание UI сопоставлено с обеими точками изменения.",
+      "evidence": [
+        {
+          "object": "Выбор пары",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "Поле и отметка меню получают одну подтверждённую пару.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/dashboard/README.md:1094",
+                "text": "Поле и отметка меню получают одну подтверждённую пару.",
+                "quote": "Меню чата отмечает доступную пару модели и подписки, выбранную в поле."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/static/app.js:11572",
+                "text": "Поле и отметка меню получают одну подтверждённую пару.",
+                "quote": "const acceptPick = (pick) => {"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Клавиатурный выбор",
+          "location": "tools/dashboard/static/app.js:11631",
+          "observation": "Событие change забирает model/harness из выбранной опции и вызывает applyPick.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/dashboard/README.md:1095",
+                "text": "Событие change забирает model/harness из выбранной опции и вызывает applyPick.",
+                "quote": "Выбор в поле с клавиатуры обновляет отметку."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/static/app.js:11631",
+                "text": "Событие change забирает model/harness из выбранной опции и вызывает applyPick.",
+                "quote": "chatEffortSet(project, armKey(), lv);"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "Выбор пары",
+        "Клавиатурный выбор"
+      ]
     },
     {
       "id": "common-tests:TEST-001",
       "source": "common-tests",
       "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Клавиатурная поломка ловится browser regression, сохранение PickHarness проверяется запросом проектного и общего списка.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+          "observation": "Клавиатурная поломка ловится browser regression, сохранение PickHarness проверяется запросом проектного и общего списка.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-tests:TEST-002",
       "source": "common-tests",
       "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Независимый regcheck упал на 68b2369d0 и прошёл на 185246436. Клавиша z проверяет поле и единственную отметку пары.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+          "observation": "Независимый regcheck упал на 68b2369d0 и прошёл на 185246436. Клавиша z проверяет поле и единственную отметку пары.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-tests:TEST-003",
       "source": "common-tests",
       "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новой возможности и переноса тестов между уровнями нет. Исправление закрыто интеграционным API и браузерным регрессом.",
       "evidence": []
     },
     {
       "id": "common-tests:TEST-004",
       "source": "common-tests",
       "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Два интеграционных теста, один требует Chromium, второй проверяет HTTP API.",
+      "evidence": [
+        {
+          "object": "TestChatLegacyModelDisplayBrowser",
+          "location": "tools/dashboard/chatmodels_test.go:46",
+          "observation": "Интеграционная граница проверена через штатный прогон dashboard.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/chatmodels_test.go:46",
+                "text": "TestChatLegacyModelDisplayBrowser",
+                "quote": "func TestChatLegacyModelDisplayBrowser(t *testing.T) {"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/chatmodels_test.go:46",
+                "text": "HTTP-сервер из фикстуры и настоящий Chromium",
+                "verdict": "integration"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/chatmodels_test.go:46",
+                "text": "Тест в составе dashboard. Для браузерной части есть skip без установленных зависимостей."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/chatmodels_test.go:46",
+                "text": "devkitctl test tools/dashboard -run адресно выбирает этот тест; оба прошли без skip."
+              }
+            ]
+          }
+        },
+        {
+          "object": "TestChatBlankListKeepsNamedHarness",
+          "location": "tools/dashboard/chatpair_test.go:55",
+          "observation": "Интеграционная граница проверена через штатный прогон dashboard.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:55",
+                "text": "TestChatBlankListKeepsNamedHarness",
+                "quote": "func TestChatBlankListKeepsNamedHarness(t *testing.T) {"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:55",
+                "text": "HTTP API тестового дашборда и изолированная файловая запись",
+                "verdict": "integration"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:55",
+                "text": "Тест в составе dashboard. Для браузерной части есть skip без установленных зависимостей."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:55",
+                "text": "devkitctl test tools/dashboard -run адресно выбирает этот тест; оба прошли без skip."
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "TestChatLegacyModelDisplayBrowser",
+        "TestChatBlankListKeepsNamedHarness"
+      ]
     },
     {
       "id": "common-tests:TEST-005",
       "source": "common-tests",
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Браузерный и HTTP тесты ловят различные ошибки в едином пользовательском сценарии.",
       "checks": [
         "strength",
         "overlap"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "Клавиатурный выбор",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:39",
+          "observation": "Реальная клавиша z и отметка единственной пары в DOM.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/testdata/chat_models_browser.mjs:39",
+                "text": "Реальная клавиша z и отметка единственной пары в DOM.",
+                "quote": "), [[\"zulu\", \"second\"]], \"клавиатурный выбор меняет отметку модели и подписки\");"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/testdata/chat_models_browser.mjs:39",
+                "text": "Реальная клавиша z и отметка единственной пары в DOM.",
+                "value": "ответ потребителю"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/testdata/chat_models_browser.mjs:39",
+                "text": "После change поле показывает zulu, отметка остаётся у same."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Клавиатурный выбор",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:39",
+          "observation": "Не дублирует другую границу: HTTP-проекция и DOM-подсветка проверяют разные потери данных.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/chatmodels_test.go:61",
+                "text": "Обёртка теста проверяет код выхода всего Chromium-сценария, включая проверку пары после z.",
+                "quote": "if out, err := probe.CombinedOutput(); err != nil {",
+                "related": "tools/dashboard/chatmodels_test.go:46"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/chatmodels_test.go:46",
+                "text": "Штатный интеграционный запуск.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:60",
+                "text": "Сверил test API: там сравниваются поля JSON, нет клавиш и DOM.",
+                "value": "component"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Сохранение подписки в HTTP",
+          "location": "tools/dashboard/chatpair_test.go:60",
+          "observation": "Проектный и общий HTTP-списки возвращают sonnet вместе с выбранной третьей подпиской.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:60",
+                "text": "Проектный и общий HTTP-списки возвращают sonnet вместе с выбранной третьей подпиской.",
+                "quote": "if row == nil || row.Model != \"sonnet\" || row.PickHarness != \"третьяtest\" {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:60",
+                "text": "Проектный и общий HTTP-списки возвращают sonnet вместе с выбранной третьей подпиской.",
+                "value": "ответ потребителю"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:60",
+                "text": "DTO теряет PickHarness и оставляет только имя."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Сохранение подписки в HTTP",
+          "location": "tools/dashboard/chatpair_test.go:60",
+          "observation": "Не дублирует другую границу: HTTP-проекция и DOM-подсветка проверяют разные потери данных.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:60",
+                "text": "Проектный и общий HTTP-списки возвращают sonnet вместе с выбранной третьей подпиской.",
+                "quote": "if row == nil || row.Model != \"sonnet\" || row.PickHarness != \"третьяtest\" {",
+                "related": "tools/dashboard/chatpair_test.go:55"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/chatpair_test.go:55",
+                "text": "Штатный интеграционный запуск.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/testdata/chat_models_browser.mjs:37",
+                "text": "Проверка браузерной компоненты читает отметку DOM и использует тестовую запись, не исполняя HTTP-проекцию третьей подписки.",
+                "value": "system"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "Клавиатурный выбор",
+        "Сохранение подписки в HTTP"
+      ]
     },
     {
       "id": "common-tests:TEST-006",
       "source": "common-tests",
       "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проба с прежним кодом демонстрирует пропуск синхронизации, проверка равенства массива из одной пары ловит неверную подписку и лишнюю отметку.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:36",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:36",
+          "observation": "Проба с прежним кодом демонстрирует пропуск синхронизации, проверка равенства массива из одной пары ловит неверную подписку и лишнюю отметку.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "common-tests:TEST-007",
       "source": "common-tests",
       "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Добавленные проверки не зависят от часов и ожиданий сервиса. Chromium ждёт готовности функции, события управляются Playwright.",
       "evidence": []
     },
     {
       "id": "common-tests:TEST-008",
       "source": "common-tests",
       "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Тонкий UI проверяется доступным браузерным компонентным тестом, новый непроверяемый слой не добавлен.",
       "evidence": []
     },
     {
       "id": "common-tests:TEST-009",
       "source": "common-tests",
       "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Браузерный тест стартует сервер фикстуры и отдельный Chromium. API интеграция пользуется pairEnv, newTestEnv и изолированным каталогом.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chatmodels_test.go:46",
+          "location": "tools/dashboard/chatmodels_test.go:46",
+          "observation": "Браузерный тест стартует сервер фикстуры и отдельный Chromium. API интеграция пользуется pairEnv, newTestEnv и изолированным каталогом.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-architecture:block-0fc945667d2dd2f2",
       "source": "project-architecture",
       "text": "# Архитектура devkit",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок источника. Предписания этого раздела разобраны отдельно.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-0a6d5f937b6744cf",
       "source": "project-architecture",
       "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Вводная отсылка к общему стандарту. Общие и проектные требования проверены отдельными строками.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-927d754447cbe51a",
       "source": "project-architecture",
       "text": "## Границы",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок группы. Границы домена проверены по её правилам.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-bd4bce11068e7b08",
       "source": "project-architecture",
       "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Расположение каталогов, перенос файлов и выбор языка не меняются. Правка остаётся в существующих файлах дашборда.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-76ff3ff8f504faa3",
       "source": "project-architecture",
       "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md).",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сохранён существующий домен chats и точки входа. Новые междоменные связи не введены.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:1779",
+          "location": "tools/dashboard/chats.go:1779",
+          "observation": "Сохранён существующий домен chats и точки входа. Новые междоменные связи не введены.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-architecture:block-1086535d7c6e2d47",
       "source": "project-architecture",
       "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Существующий handler списка пользуется chatBlankList и передаёт данные через общий JSON-ответ. UI рисует пару по данным списка.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:1606",
+          "location": "tools/dashboard/chats.go:1606",
+          "observation": "Существующий handler списка пользуется chatBlankList и передаёт данные через общий JSON-ответ. UI рисует пару по данным списка.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-architecture:block-3795ec1243732caa",
       "source": "project-architecture",
       "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112).",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Код избирает модель чата, статусы и строки доски не записывает.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-21a8892967ce47cf",
       "source": "project-architecture",
       "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Дублирования внутренних пакетов нет. Изменены проекция одного поля и согласование двух UI-проекций.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-7257b758a71b0e0f",
       "source": "project-architecture",
       "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736).",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены сохранённые ID прежних моделей, каноническое предпочтение и отделённый исторический вариант. modelcatalog не меняется.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:114",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:114",
+          "observation": "Проверены сохранённые ID прежних моделей, каноническое предпочтение и отделённый исторический вариант. modelcatalog не меняется.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-architecture:block-feefa59680bc01df",
       "source": "project-architecture",
       "text": "## Инварианты",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок группы. Предписания проверяются отдельными строками.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-df103c9ebbc1dbc2",
       "source": "project-architecture",
       "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`).",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Список дополняется до общего writeJSON в существующем handler. Другие точки из правила не затронуты.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chats.go:1606",
+          "location": "tools/dashboard/chats.go:1606",
+          "observation": "Список дополняется до общего writeJSON в существующем handler. Другие точки из правила не затронуты.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-architecture:block-b9d12cba420d16a2",
       "source": "project-architecture",
       "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Парсинг ходов и транскриптов не меняется.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-746f66466c253955",
       "source": "project-architecture",
       "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484).",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Меняется отметка в существующем органе выбора модели. Новая панель или кнопка для задач не вводится.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/static/app.js:11572",
+          "location": "tools/dashboard/static/app.js:11572",
+          "observation": "Меняется отметка в существующем органе выбора модели. Новая панель или кнопка для задач не вводится.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-architecture:block-0dbd06239e17144d",
       "source": "project-architecture",
       "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Запросы согласия на груминг, PreparedQuestion и состояния вычисления не меняются.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-5de64d5a648b5902",
       "source": "project-architecture",
       "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Формы новых и подготовленных задач и их сохранение не меняются.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-0bf4f9875e4b3d7e",
       "source": "project-architecture",
       "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Разметка формы черновика и обработка мыслей не меняются.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-476dd1b8dd952be1",
       "source": "project-architecture",
       "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нового кеша процесса и доступа к общим структурам Go нет. picked и selected локальны в DOM-вызове.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-c8be7a833c89c0e8",
       "source": "project-architecture",
       "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Запуск чатов не меняется. Возвращается выбранная подписка для существующего механизма подъёма.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-26e0e04a23f2e549",
       "source": "project-architecture",
       "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "app-server, tmux и создание носителей не меняются.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-3380b0e14dbf5e5c",
       "source": "project-architecture",
       "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. После 30 минут без\n  событий текущего хода дашборд запрашивает состояние нити через\n  `thread/read`. Если Codex подтвердил завершение этого хода, дашборд\n  снимает занятость и принимает исход из ответа. Носитель включается внутри\n  дашборда для профиля `protocol=codex`; у прочих запусков остаётся `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Запуск задачи и taskhead.Raise не меняются.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-71784a34afa7d0ad",
       "source": "project-architecture",
       "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нет новых сетевых вызовов серверного дашборда. Сохранение по существующему API в браузере остаётся как было.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-9c814a6998496b37",
       "source": "project-architecture",
       "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых запусков процессов в продукте нет.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-3fe8e64fa2671774",
       "source": "project-architecture",
       "text": "## Куда кладётся новое",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок группы. Размещение файлов проверено отдельно.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-e81a11204b6858d1",
       "source": "project-architecture",
       "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых файлов продукта, каталогов и команд нет. Тесты и JS дополнены в текущих файлах.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-20ac10a7a0b37556",
       "source": "project-architecture",
       "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нового домена нет. Изменения входят в существующий домен чатов.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-ff0f6ffb10430dcc",
       "source": "project-architecture",
       "text": "## Восстановление исчезнувшего конвейера",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок группы. Восстановление здесь не изменяется.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-414cfee6ece27659",
       "source": "project-architecture",
       "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "taskhead.Raise, ID подъёма и машинное состояние остановки не меняются.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-2896dde8774e1968",
       "source": "project-architecture",
       "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "recovery.py, выбор владельца и бюджет восстановления не меняются.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-ead6f9839998fd97",
       "source": "project-architecture",
       "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Чтение старого журнала, сравнение времени и определение поколения не меняются.",
       "evidence": []
     },
     {
       "id": "project-architecture:block-2ec33a7fa97caf04",
       "source": "project-architecture",
       "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления).",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Подтверждение инцидента и повторная сверка состояния задачи не меняются.",
       "evidence": []
     },
     {
       "id": "project-style:block-8bfebc193cc45790",
       "source": "project-style",
       "text": "# Стиль devkit",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок проектного стиля. Предписания проверяются отдельными строками.",
       "evidence": []
     },
     {
       "id": "project-style:block-2f21840e1463a01e",
       "source": "project-style",
       "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Вводная отсылка к общему стилю. Общие и проектные правила проверены отдельными строками.",
       "evidence": []
     },
     {
       "id": "project-style:block-9c4dd47968139c01",
       "source": "project-style",
       "text": "## Ошибки и отказы",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок группы. Требования к утилитам и хукам проверены отдельно.",
       "evidence": []
     },
     {
       "id": "project-style:block-88e50c4f780c246c",
       "source": "project-style",
       "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Проверочная CLI-утилита не изменена.",
       "evidence": []
     },
     {
       "id": "project-style:block-2212761035e243fb",
       "source": "project-style",
       "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Хуки не изменены, новый рубеж в них не появился.",
       "evidence": []
     },
     {
       "id": "project-style:block-41b95475184c2aef",
       "source": "project-style",
       "text": "## Раскладка тестов",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок группы. Стенд проверен отдельными строками.",
       "evidence": []
     },
     {
       "id": "project-style:block-519646d7d9f951be",
       "source": "project-style",
       "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Go-тест в существующем chatpair_test.go, браузерный сценарий в связанной существующей фикстуре chat_models_browser.mjs.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chatpair_test.go:55",
+          "location": "tools/dashboard/chatpair_test.go:55",
+          "observation": "Go-тест в существующем chatpair_test.go, браузерный сценарий в связанной существующей фикстуре chat_models_browser.mjs.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-style:block-9573ef33db114342",
       "source": "project-style",
       "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "pairEnv использует newTestEnv, а браузерный сценарий получает URL тестового сервера. Рабочие данные не участвуют.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chatpair_test.go:55",
+          "location": "tools/dashboard/chatpair_test.go:55",
+          "observation": "pairEnv использует newTestEnv, а браузерный сценарий получает URL тестового сервера. Рабочие данные не участвуют.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-style:block-f4f0c16e8ec594dc",
       "source": "project-style",
       "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Независимый regcheck подтвердил красноту на 68b2369d0 и зелёный результат после исправления.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+          "location": "tools/dashboard/testdata/chat_models_browser.mjs:34",
+          "observation": "Независимый regcheck подтвердил красноту на 68b2369d0 и зелёный результат после исправления.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-style:block-7af95a66ad4ad21b",
       "source": "project-style",
       "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Оба теста сохранили существующий стенд пакета и его TestMain. Сценарий использует тестовый сервер, отдельный контекст Chromium и пару fixture профилей.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chatmodels_test.go:46",
+          "location": "tools/dashboard/chatmodels_test.go:46",
+          "observation": "Оба теста сохранили существующий стенд пакета и его TestMain. Сценарий использует тестовый сервер, отдельный контекст Chromium и пару fixture профилей.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-style:block-b03ef741121d44a0",
       "source": "project-style",
       "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Живой Chromium запускается лишь в test fixture, сервер и сессия тестовые. Повтор подтвердил, что не было skip.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chatmodels_test.go:46",
+          "location": "tools/dashboard/chatmodels_test.go:46",
+          "observation": "Живой Chromium запускается лишь в test fixture, сервер и сессия тестовые. Повтор подтвердил, что не было skip.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-style:block-a969903cd6ddc137",
       "source": "project-style",
       "text": "## Имена",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок группы. Имена проверены отдельными строками.",
       "evidence": []
     },
     {
       "id": "project-style:block-c785ad31965daade",
       "source": "project-style",
       "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Тест помещён в существующий доменный файл chatpair_test.go, имена маршрутов и хендлеров остались прежними.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/chatpair_test.go:55",
+          "location": "tools/dashboard/chatpair_test.go:55",
+          "observation": "Тест помещён в существующий доменный файл chatpair_test.go, имена маршрутов и хендлеров остались прежними.",
+          "result": "checked"
+        }
+      ]
     },
     {
       "id": "project-style:block-b3298c360a523f07",
       "source": "project-style",
       "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
-      "evidence": []
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Новые строки README описывают наблюдаемый выбор без лишней метафоры и совпадают с браузерной проверкой.",
+      "evidence": [
+        {
+          "object": "tools/dashboard/README.md:1094",
+          "location": "tools/dashboard/README.md:1094",
+          "observation": "Новые строки README описывают наблюдаемый выбор без лишней метафоры и совпадают с браузерной проверкой.",
+          "result": "checked"
+        }
+      ]
     }
   ]
 }

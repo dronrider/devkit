@@ -16,6 +16,28 @@ try {
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.goto(base + "/#demo");
   await page.waitForFunction(() => typeof modelPick === "function");
+  await page.evaluate(() => {
+    const keyboardPicker = modelPick("demo", {
+      addr: "keyboard",
+      blank: "keyboard-test",
+      entry: { model: "same", pickHarness: "first" },
+      models: [
+        { model: "same", harness: "first" },
+        { model: "zulu", harness: "second" },
+      ],
+    });
+    keyboardPicker.id = "keyboard-model-picker";
+    document.body.append(keyboardPicker);
+  });
+  const keyboardPicker = page.locator("#keyboard-model-picker");
+  const keyboardSelect = keyboardPicker.locator("select");
+  await keyboardSelect.press("z");
+  await keyboardSelect.click();
+  assert.equal(await keyboardSelect.inputValue(), "zulu");
+  assert.deepEqual(await keyboardPicker.locator(".menu .mrow.on").evaluateAll(
+    (rows) => rows.map(({ dataset }) => [dataset.model, dataset.harness]),
+  ), [["zulu", "second"]], "клавиатурный выбор меняет отметку модели и подписки");
+  await keyboardSelect.press("Escape");
   const got = await page.evaluate(async () => {
     const models = [
       { model: "glm-5.3", harness: "other-default", tier: "pro", default: true },

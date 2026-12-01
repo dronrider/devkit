@@ -2159,6 +2159,15 @@ function runPickBody(into, opts) {
       if (opts.onEffort) opts.onEffort("");
       return row;
     },
+    setModel(pair) {
+      if (picked && same(picked, pair)) return;
+      const row = ladder.find((m) => same(m, pair)) || null;
+      const effort = opts.getEffort?.();
+      if (row && effort) hand.set(keyOf(row), effort);
+      pickedByHand = true;
+      pickRow(row, false);
+      highlight();
+    },
     pair() { return autoPick; },
     reason() { return whyNote ? whyNote.textContent : ""; },
     // Выбор модели и глубины жил один запуск (DK-1570): пуск возвращает меню к
@@ -11605,6 +11614,11 @@ function modelPick(project, st, draftAddr = () => st.addr) {
       }
     }
   };
+  const acceptPick = (pick) => {
+    selected = pick;
+    showOnSelect(pick);
+    pickMenu.setModel(pick);
+  };
   const applyPick = (pick) => {
     if (same(pick, selected)) return;
     const revision = chatModelNextRevision();
@@ -11613,8 +11627,7 @@ function modelPick(project, st, draftAddr = () => st.addr) {
     // Карточка поверх экрана повторяла это третий раз (замечание
     // пользователя). Отказ карточкой остаётся: он ничем больше не виден.
     if (!st.sid) {
-      selected = pick;
-      showOnSelect(pick);
+      acceptPick(pick);
       chatModelSet(pick.model, pick.harness, revision);
       if (st.blank) {
         chatModelKeep(project, st.blank, pick.model, pick.harness);
@@ -11631,8 +11644,7 @@ function modelPick(project, st, draftAddr = () => st.addr) {
     modelSwitch(project, st, pick, isLive && !alien, revision).then((saved) => {
       if (saved && revision > accepted) {
         accepted = revision;
-        selected = pick;
-        showOnSelect(pick);
+        acceptPick(pick);
       }
     }).catch(console.error);
   };

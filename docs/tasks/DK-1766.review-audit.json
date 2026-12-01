@@ -1,9 +1,9 @@
 {
   "version": 1,
   "id": "DK-1766",
-  "base_sha": "1338b371cf4b85bc320bd9f340404b9f83d6d460",
-  "head_sha": "d2622964115e2fc33a3ea76399b293fa541dbdf3",
-  "code_hash": "6e15723c9088019c556635298d17272a6489839255b96171fc87a7d0c3e2b660",
+  "base_sha": "3d36db72332e3eb9c456e3ef85f738e60172876a",
+  "head_sha": "2ccb330575378bb4d630da8a6132a680a0577ae8",
+  "code_hash": "2df446252924a6c8388d47110b8e1bc6ab3844bba52c78496a758f343270ffc3",
   "task_hash": "3788e73dd68dc3891416c0099b8f2948a847e18c62247e45ee10d7b7ae266ca3",
   "sources": [
     {
@@ -28,7 +28,7 @@
       "name": "project-architecture",
       "path": "project:docs/ARCHITECTURE.md",
       "status": "present",
-      "hash": "9a1bdafe01c229b0b920d98169355470da239bafdb365039de60f48f69f26870"
+      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
     },
     {
       "name": "project-style",
@@ -52,7 +52,12 @@
       "Изолированный прогон checkDelegateReview принимает доступную карточку, удаляет временный файл и возвращает os.ErrPermission при режиме 0400.",
       "tools/agentctl/codexconfig.go:91: config/read разрешает стек конфигурации для cwd делегата.",
       "tools/agentctl/run.go:561: только два пути плана дополняют список; тест реального Codex подтвердил base, project и CLI, соседний план и перекрытый корень остаются закрытыми.",
-      "tools/agentctl/run.go:552: конфиг и проверка разделяют предел 15 секунд, группа останавливается, модель до успеха не запускается."
+      "tools/agentctl/run.go:552: конфиг и проверка разделяют предел 15 секунд, группа останавливается, модель до успеха не запускается.",
+      "Новая база 3d36db7233. git range-diff дал 14 пар со знаком =. Базовые и итоговые Git-блобы всех 16 файлов реализации, тестов и сопровождающей документации задачи совпали с прежними базой 1338b371c и проверенной вершиной d26229641 соответственно. Хеш постановки прежний.",
+      "На новой базе CLI делегирует без предполёта, base@tools/agentctl/run.go:445. На вершине для профилей без preflight сохраняется прямой запуск, tools/agentctl/run.go:430, tools/agentctl/run.go:475 и tools/agentctl/run.go:496. Для Codex ошибка прерывает работу перед открытием этапа и runChild.",
+      "Обновлённый проектный пункт docs/ARCHITECTURE.md:94 относится к обычному чату. tools/dashboard/appchat.go:828 отправляет turn/steer, tools/agentctl/codexconfig.go:91 выполняет только config/read в отдельном процессе.",
+      "Реальный стенд XQ-9002 ранее подтвердил запись плана, guard, READY и закрытие независимой сессией. На новой базе internal/trace/check.go:328 проверяет текущий круг для задач со smoke и отметкой завершённого долга. На 2ccb33057 TestClosableWaitsForDebtAfterSmoke проверил отказ для прежнего прогона и успешное закрытие после независимой отметки текущего круга. TestClosePassesForeignVerifyRun подтвердил сохранение записи в архиве.",
+      "На 2ccb33057 оба целевых прогона regcheck подтвердили зелёную вершину и красную базу 3d36db7233. Прошли пакеты draftmeta, drafttx, checkrun, trace и stage, целевые тесты taskctl, тесты шаблона и форм флага, а также Python CodexProfileTest. Наблюдения реального Codex и живой прогон модели перенесены из прежней обкатки неизменившегося маршрута."
     ]
   },
   "rules": [
@@ -130,7 +135,7 @@
       "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Открытые вопросы перечислены в итоговом Markdown.",
+      "reason": "Оба вызова захвата CLI используют acquireCLILock из clitx.go. Чтение конфигурации и предполёт используют codexProbeCommand для запуска с общим сроком и остановкой группы.",
       "evidence": [
         {
           "object": "выбор режима замка",
@@ -281,7 +286,7 @@
               {
                 "location": "kit/skills/board-ship/SKILL.md:63",
                 "text": "код 0 и след ревью в рабочем дереве",
-                "quote": "`agentctl run <ID> [--role review] --workdir <дерево>`",
+                "quote": "`agentctl run \u003cID\u003e [--role review] --workdir \u003cдерево\u003e`",
                 "case": "review из worktree, lock 0400",
                 "forms": [
                   "код 0 и след ревью в рабочем дереве"
@@ -501,12 +506,12 @@
       "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Чтение старого массива и нового planFile сохранено. Адресный суффикс остаётся вида -sub-<метка>.",
+      "reason": "Чтение старого массива и нового planFile сохранено. Адресный суффикс остаётся вида -sub-\u003cметка\u003e.",
       "evidence": [
         {
           "object": "формат плана",
           "location": "tools/agentctl/plan.go:140",
-          "observation": "Чтение старого массива и нового planFile сохранено. Адресный суффикс остаётся вида -sub-<метка>.",
+          "observation": "Чтение старого массива и нового planFile сохранено. Адресный суффикс остаётся вида -sub-\u003cметка\u003e.",
           "result": "checked"
         },
         {
@@ -2176,7 +2181,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/drafttx/tx.go:110",
-                    "quote": "l := &Lock{file: f, dir: dir, common: common, root: canonical}",
+                    "quote": "l := \u0026Lock{file: f, dir: dir, common: common, root: canonical}",
                     "value": "l",
                     "text": "Объект хранит захваченный файловый дескриптор и идентичность дерева."
                   }
@@ -4248,7 +4253,7 @@
       "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Открытые вопросы перечислены в итоговом Markdown.",
+      "reason": "Контракт AcquireRead описывает исключительный режим для восстановления и начальной подготовки. checkDelegateWrites использует временный адрес и удаляет пробу до передачи управления модели.",
       "evidence": [
         {
           "object": "AcquireRead",
@@ -4293,12 +4298,24 @@
       "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "SID, label и path разделены в planAddr; единицы измерения и преобразования времени не добавлены.",
+      "reason": "Адрес плана хранится раздельно, единица срока задана типом time.Duration.",
       "evidence": [
         {
-          "object": "адрес",
+          "object": "Адрес плана",
           "location": "tools/agentctl/run.go:544",
-          "observation": "SID, label и path разделены в planAddr; единицы измерения и преобразования времени не добавлены.",
+          "observation": "planResolve получает SID и label и возвращает адрес с отдельным полем file.",
+          "result": "checked"
+        },
+        {
+          "object": "Срок предполёта",
+          "location": "tools/agentctl/run.go:527",
+          "observation": "codexDelegateProbeTimeout задан как 15 * time.Second. context.WithTimeout на строке 552 получает это значение без преобразования единиц.",
+          "result": "checked"
+        },
+        {
+          "object": "Срок ожидания труб процесса",
+          "location": "tools/agentctl/run.go:600",
+          "observation": "WaitDelay задан через time.Second и относится к освобождению труб дочерней команды.",
           "result": "checked"
         }
       ]
@@ -4453,7 +4470,7 @@
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Открытые вопросы перечислены в итоговом Markdown.",
+      "reason": "Отказ предполёта выходит до отметки этапа и запуска модели. Перед восстановлением транзакции подготовленный замок освобождается.",
       "evidence": [
         {
           "object": "предполёт",
@@ -5699,7 +5716,7 @@
                 "location": "internal/taskhead/lock.go:210",
                 "text": "Внутри живой головы сохраняется существующий замок владельца.",
                 "quote": "Run из живой головы замок не трогает: токен владельца при нём, и задача уже занята своей головой.",
-                "value": "Owner(path) == pid && Alive(pid)",
+                "value": "Owner(path) == pid \u0026\u0026 Alive(pid)",
                 "verdict": "checked"
               }
             ],
@@ -6294,24 +6311,30 @@
       "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Добавлен тест трёх вариантов доставки. Зелёный на вершине и красный на базе.",
+      "reason": "Регрессии делегирования и guard краснеют на main. Тесты сборки профиля и форм флага прошли на вершине.",
       "evidence": [
         {
-          "object": "родительское делегирование",
+          "object": "CLI-делегирование",
           "location": "tools/agentctl/run_preflight_test.go:14",
-          "observation": "Добавлен тест трёх вариантов доставки. Зелёный на вершине и красный на базе.",
+          "observation": "Обе роли, отказ плана, guard, записи ревью, чтения конфигурации и профиля, а также тайм-аут входят в прогон regcheck на новой базе.",
           "result": "checked"
         },
         {
-          "object": "общий lock guard",
+          "object": "Подготовленный замок guard",
           "location": "internal/draftmeta/guard_test.go:144",
-          "observation": "Добавлен тест режима 0400 и locked. Зелёный на вершине и красный на базе.",
+          "observation": "Регрессия проверяет доступ при lock 0400 и прежний отказ для locked.",
           "result": "checked"
         },
         {
-          "object": "операции review",
-          "location": "tools/agentctl/run_preflight_test.go:17",
-          "observation": "Добавлены успех и отказ роли review в тесте имитатора. Прямой прогон проверил реальную пробу и команды CLI.",
+          "object": "Профиль Codex",
+          "location": "tools/agentctl/harness_test.go:229",
+          "observation": "TestCodexDelegateCommand сверяет штатную команду. Python CodexProfileTest подтверждает чтение встроенного профиля.",
+          "result": "checked"
+        },
+        {
+          "object": "Именованный профиль",
+          "location": "tools/agentctl/codexconfig_test.go:5",
+          "observation": "TestCodexProfileOption проверяет короткую и длинную формы и входы без флага профиля.",
           "result": "checked"
         }
       ]
@@ -6319,21 +6342,21 @@
     {
       "id": "common-tests:TEST-002",
       "source": "common-tests",
-      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "regcheck с явной базой 1338b371cf подтвердил красный и зелёный прогон.",
+      "reason": "Оба целевых прогона regcheck прошли на 2ccb33057 и упали как тесты на 3d36db7233.",
       "evidence": [
         {
           "object": "регрессия последовательности",
           "location": "tools/agentctl/run_preflight_test.go:14",
-          "observation": "regcheck с явной базой 1338b371cf подтвердил красный и зелёный прогон.",
+          "observation": "regcheck с run_preflight_test.go перенёс TestRunPreflightBeforeModel на 3d36db7233. Тест красный на базе, зелёный на 2ccb33057.",
           "result": "checked"
         },
         {
           "object": "регрессия guard",
           "location": "internal/draftmeta/guard_test.go:144",
-          "observation": "regcheck с явной базой 1338b371cf подтвердил красный и зелёный прогон.",
+          "observation": "regcheck с guard_test.go перенёс TestGuardReadsExistingLockWithoutWriteAccess на 3d36db7233. Тест красный на базе, зелёный на 2ccb33057.",
           "result": "checked"
         },
         {
@@ -6971,18 +6994,24 @@
       "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Новые сценарии используют состояние lock и маркеры работы, без ожидания sleep.",
+      "reason": "Граница наблюдения задаётся режимом файла и маркерами дочернего процесса. Ветка тайм-аута создаёт блокировку дольше штатного срока и проверяет исход после ожидания команды.",
       "evidence": [
         {
-          "object": "регрессии",
-          "location": "internal/draftmeta/guard_test.go:144",
-          "observation": "Новые сценарии используют состояние lock и маркеры работы, без ожидания sleep.",
+          "object": "Доступ к guard",
+          "location": "internal/draftmeta/guard_test.go:161",
+          "observation": "Режим 0400 задаётся синхронно до обращения к guard.",
           "result": "checked"
         },
         {
-          "object": "порядок вызовов",
+          "object": "Порядок вызовов",
           "location": "tools/agentctl/run_preflight_test.go:59",
-          "observation": "Имитатор пишет маркер перед завершением команды, результат Go проверяется после синхронного ожидания.",
+          "observation": "Маркеры предполёта и модели проверяются после синхронного завершения cmdRun.",
+          "result": "checked"
+        },
+        {
+          "object": "Тайм-аут и повтор",
+          "location": "tools/agentctl/run_preflight_test.go:53",
+          "observation": "Метка probe-waiting подтверждает начало ветки. sleep 20 имитирует заблокированную дочернюю команду для 15-секундного контекста. Проверки на строках 82-94 наблюдают DeadlineExceeded, отсутствие модели и успешный повтор.",
           "result": "checked"
         }
       ]
@@ -7188,7 +7217,7 @@
     {
       "id": "project-architecture:block-df103c9ebbc1dbc2",
       "source": "project-architecture",
-      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`).",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -\u003e runProc (`tools/dashboard/tasks.go`).",
       "applicability": "not_applicable",
       "result": "checked",
       "reason": "Нет изменения API, транскрипта или вызовов из дашборда.",
@@ -7314,17 +7343,23 @@
       ]
     },
     {
-      "id": "project-architecture:block-26e0e04a23f2e549",
+      "id": "project-architecture:block-5498fb31c267de6c",
       "source": "project-architecture",
-      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
       "applicability": "not_applicable",
       "result": "checked",
-      "reason": "Маршрут app-server для протокола чатов не менялся.",
+      "reason": "Пункт регулирует обычный чат дашборда. В DK-1766 app-server читает эффективную конфигурацию CLI-делегата и завершает работу до запуска модели.",
       "evidence": [
         {
-          "object": "дифф",
-          "location": "docs/ARCHITECTURE.md:3",
-          "observation": "Маршрут app-server для протокола чатов не менялся.",
+          "object": "Уточнение обычного чата",
+          "location": "tools/dashboard/appchat.go:828",
+          "observation": "turn/steer получает ID нити и текущего хода. После отказа повтор в следующем ходе зависит от подтверждения завершения в retryRejectedSteer на строках 844 и 870. Эта цепочка пришла из main с DK-1767.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "Локальное чтение конфигурации делегата",
+          "location": "tools/agentctl/codexconfig.go:18",
+          "observation": "Проба запускает собственный app-server через stdio, выполняет initialize и config/read и завершает процесс. Она не создаёт ход чата и не отправляет turn/steer.",
           "result": "not_applicable"
         }
       ]
@@ -7399,12 +7434,24 @@
       "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Единственный новый файл в диффе, run_preflight_test.go, лежит рядом с Go-кодом agentctl.",
+      "reason": "Три новых Go-файла относятся к агентской утилите и её тестам по раскладке README.md:323.",
       "evidence": [
         {
-          "object": "предмет правила",
+          "object": "Чтение конфигурации Codex",
+          "location": "tools/agentctl/codexconfig.go:1",
+          "observation": "Вход app-server использует типы пакета main агентской утилиты. Файл находится в tools/agentctl.",
+          "result": "checked"
+        },
+        {
+          "object": "Формы флага профиля",
+          "location": "tools/agentctl/codexconfig_test.go:5",
+          "observation": "Тест предиката лежит рядом с реализацией в том же Go-пакете.",
+          "result": "checked"
+        },
+        {
+          "object": "Предполёт делегирования",
           "location": "tools/agentctl/run_preflight_test.go:14",
-          "observation": "Единственный новый файл в диффе, run_preflight_test.go, лежит рядом с Go-кодом agentctl.",
+          "observation": "Компонентный тест находится рядом со штатным cmdRun в tools/agentctl.",
           "result": "checked"
         }
       ]
@@ -7412,7 +7459,7 @@
     {
       "id": "project-architecture:block-20ac10a7a0b37556",
       "source": "project-architecture",
-      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
       "applicability": "not_applicable",
       "result": "checked",
       "reason": "Новый домен дашборда отсутствует.",
@@ -7604,7 +7651,7 @@
     {
       "id": "project-style:block-519646d7d9f951be",
       "source": "project-style",
-      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
+      "text": "- Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
       "applicability": "applicable",
       "result": "checked",
       "reason": "Добавленный тест run_preflight_test.go расположен в пакете agentctl. Guard-тест добавлен в guard_test.go.",
@@ -7639,12 +7686,18 @@
       "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Обе новые регрессии проверены regcheck с явной базой.",
+      "reason": "Оба целевых теста прошли regcheck на новой базе.",
       "evidence": [
         {
-          "object": "предмет правила",
+          "object": "Предполёт CLI",
           "location": "tools/agentctl/run_preflight_test.go:14",
-          "observation": "Обе новые регрессии проверены regcheck с явной базой.",
+          "observation": "TestRunPreflightBeforeModel зелёный на 2ccb33057 и красный на 3d36db7233.",
+          "result": "checked"
+        },
+        {
+          "object": "Подготовленный lock",
+          "location": "internal/draftmeta/guard_test.go:144",
+          "observation": "TestGuardReadsExistingLockWithoutWriteAccess зелёный на 2ccb33057 и красный на 3d36db7233.",
           "result": "checked"
         }
       ]

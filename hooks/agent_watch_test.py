@@ -19,6 +19,7 @@ import tempfile
 from threading import Event
 import time
 import unittest
+from datetime import datetime
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -789,7 +790,7 @@ class Stages(unittest.TestCase):
             job.result()
 
         wrote, attach = Event(), Event()
-        original = watch.stage_mark
+        original = watch.stage_write
 
         def write_stage(*args):
             mark = original(*args)
@@ -797,7 +798,7 @@ class Stages(unittest.TestCase):
             self.assertTrue(attach.wait(10), "не получен сигнал привязки этапа")
             return mark
 
-        with patch.object(watch, "stage_mark", side_effect=write_stage), ThreadPoolExecutor(1) as pool:
+        with patch.object(watch, "stage_write", side_effect=write_stage), ThreadPoolExecutor(1) as pool:
             job = pool.submit(self.spawn, "exec-high", "Правка DK-912", "work-b")
             self.assertTrue(wrote.wait(10), "вторая запись не дошла до привязки")
             registry_lock = watch.take_lock(registry)
@@ -816,6 +817,31 @@ class Stages(unittest.TestCase):
                 self.assertTrue(stages[0]["end"])
                 self.assertEqual(watch.taskstate.read(self.home, self.root, task)["handoff"]["returned"], {})
                 self.assertNotIn("stage_pending", agents[work])
+
+    def test_failed_handoff_return_is_retried_without_a_dispatcher_turn(self):
+        docs = os.path.join(self.root, "docs")
+        os.mkdir(docs)
+        with open(os.path.join(docs, "TASKS.md"), "w", encoding="utf-8") as stream:
+            stream.write("## In progress\n| DK-911 | работа |\n")
+        self.spawn("exec-high", "Правка DK-911", cwd=self.tree)
+        done = event(hookio.SUBAGENT_DONE, agent_id=AID, message="Готово")
+        with patch.object(watch.taskstate, "return_handoff", side_effect=OSError("сбой записи")):
+            self.handle(done, now=NOW + 1)
+        registry = watch.registry_path(SID, self.env)
+        self.assertIn("stage_done_transcript", watch.load_registry(registry)[AID])
+        self.assertFalse(self.stages()[0]["end"])
+        machine = importlib.import_module("watch")
+        with (patch.dict(os.environ, self.env),
+              patch.object(machine, "quota_snap", return_value=("", "")),
+              patch.object(machine, "signal_app_task_tick"),
+              patch.object(machine, "resume_failed", return_value=[]),
+              patch.object(machine, "run_roots", return_value=[])):
+            for now in (NOW + 10, NOW + 11):
+                machine.run(now=datetime.fromtimestamp(now), home=self.home, out=io.StringIO())
+        self.assertEqual(len(self.stages()), 1)
+        self.assertTrue(self.stages()[0]["end"])
+        self.assertEqual(watch.taskstate.read(self.home, self.root, "DK-911")["handoff"]["returned"], {})
+        self.assertNotIn("stage_done_transcript", watch.load_registry(registry)[AID])
 
     def test_background_handoff_keeps_first_return_after_duplicate(self):
         docs = os.path.join(self.root, "docs")

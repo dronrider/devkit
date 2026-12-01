@@ -242,8 +242,8 @@ def save(home, root, task, data):
             pass
 
 
-def register_handoff(home, root, task, work, kind, stage_round, harness):
-    with locked(home, root, task, create=True) as data:
+def register_handoff(home, root, task, work, kind, stage_round, harness, timeout=30):
+    with locked(home, root, task, timeout=timeout, create=True) as data:
         if data["stopped"]:
             return False
         if (data.get("handoff") or {}).get("work") != work:
@@ -253,8 +253,8 @@ def register_handoff(home, root, task, work, kind, stage_round, harness):
         return True
 
 
-def return_handoff(home, root, task, work):
-    with locked(home, root, task) as data:
+def return_handoff(home, root, task, work, timeout=30):
+    with locked(home, root, task, timeout=timeout) as data:
         h = data.get("handoff") or {}
         if h.get("work") != work or "returned" in h:
             return False

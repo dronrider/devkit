@@ -106,7 +106,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..
 import taskstate
 
 HOME_DIR = os.path.join(os.path.expanduser("~"), ".devkit")
-REGISTRY_DIR = os.path.join(HOME_DIR, "agents")
 LOG = os.path.join(HOME_DIR, "agents.log")
 
 OFF_ENV = "DEVKIT_AGENT_WATCH_OFF"
@@ -159,7 +158,7 @@ def grace(env=None):
 
 def registry_dir(env=None):
     env = os.environ if env is None else env
-    return (env.get(DIR_ENV) or "").strip() or REGISTRY_DIR
+    return (env.get(DIR_ENV) or "").strip() or os.path.join(stagerun.home_dir(env), ".devkit", "agents")
 
 
 def log_path(env=None):
@@ -167,7 +166,7 @@ def log_path(env=None):
     должен дописывать машинный файл, по которому разбирают живые жалобы."""
     env = os.environ if env is None else env
     own = (env.get(DIR_ENV) or "").strip()
-    return os.path.join(own, "agents.log") if own else LOG
+    return os.path.join(own or os.path.join(stagerun.home_dir(env), ".devkit"), "agents.log")
 
 
 def registry_path(session, env=None):
@@ -422,7 +421,7 @@ def stage_mark(event, env, now):
         return None
 
 
-def stage_write(event, env, now, task):
+def stage_write(event, env, now, task, lock_timeout=30):
     home = stagerun.home_dir(env)
     root = stagerun.main_root(hookio.tree_root(event.cwd) or event.cwd)
     section = board_section(root, task)
@@ -453,7 +452,7 @@ def stage_write(event, env, now, task):
         round = 1 + sum(s["kind"] == kind for s in stages)
         harness = (env.get("DEVKIT_HARNESS") or "claude-code").strip()
         mark["handoff"] = taskstate.register_handoff(home, root, task, event.agent_id,
-                                                      kind, round, harness)
+                                                      kind, round, harness, timeout=lock_timeout)
         if mark["handoff"]:
             log(event.session, event.agent_id, "передача",
                 "%s %s, круг %d" % (task, kind, round), env)
@@ -470,31 +469,26 @@ def stage_write(event, env, now, task):
     return mark
 
 
-def stage_close(entry, event, env, now):
-    """Конец фонового субагента закрывает его этап: конец и хвост «ходов N,
-    минут M» по отчёту и длительности, его читает taskctl review stats. Модель
-    из транскрипта субагента вписывается в запись, где спавн её не назвал.
-    Провал записи, как и у открытия, уходит строкой в журнал."""
-    mark = entry.get("stage") if isinstance(entry, dict) else None
-    if not isinstance(mark, dict):
-        return
-    seconds = max(0.0, now - float(mark.get("started") or now))
-    early = entry.get("stage_done_transcript")
-    message = entry["message"] if early is not None else event.message
-    transcript = early if early is not None else event.agent_transcript
-    extra = stagerun.work_note(message, seconds)
-    model = short_model(transcript_model(transcript))
+def stage_close(entry, session, work, env):
+    """Сохраняет возврат и закрывает этап. Уже записанный конец годится для повтора."""
+    mark = entry["stage"]
+    home = stagerun.home_dir(env)
+    root, task, kind = mark["root"], mark["task"], mark["kind"]
+    done = entry["done"]
+    seconds = max(0.0, done - float(mark.get("started") or done))
+    extra = stagerun.work_note(entry.get("stage_done_report", entry["message"]), seconds)
+    model = short_model(transcript_model(entry["stage_done_transcript"]))
     try:
-        home = stagerun.home_dir(env)
-        if mark.get("handoff") and taskstate.return_handoff(home, mark["root"], mark["task"], event.agent_id):
-            log(event.session, event.agent_id, "передача", "%s вернулась" % mark["task"], env)
-        closed = stagerun.close(home, mark["root"], mark["task"], mark["kind"], now, extra,
-                                event.agent_id, model=model)
+        if mark.get("handoff") and taskstate.return_handoff(home, root, task, work, timeout=0):
+            log(session, work, "передача", "%s вернулась" % task, env)
+        if stagerun.close(home, root, task, kind, done, extra, work, model=model):
+            log(session, work, "этап", "%s %s закрыт, %s" % (kind, task, extra), env)
+            return True
+        return any(s["end"] and s["kind"] == kind and s["work"] == work
+                   for s in stagerun.load(stagerun.path(home, root, task))["stages"])
     except (OSError, ValueError) as e:
-        log(event.session, event.agent_id, "этап", "%s %s не закрыт: %s" % (mark["kind"], mark["task"], e), env)
-        return
-    if closed:
-        log(event.session, event.agent_id, "этап", "%s %s закрыт, %s" % (mark["kind"], mark["task"], extra), env)
+        log(session, work, "этап", "%s %s не закрыт: %s" % (kind, task, e), env)
+        return False
 
 
 def launched(agents, event, now):
@@ -529,11 +523,15 @@ def finished(agents, event, now):
     entry = agents.get(event.agent_id)
     if not isinstance(entry, dict):
         return None
+    if entry.get("state") == DONE:
+        return entry
     entry["state"] = DONE
     entry["done"] = now
     entry["message"] = short(event.message)
-    if entry.get("stage_pending"):
+    if entry.get("stage_pending") or entry.get("stage"):
         entry["stage_done_transcript"] = event.agent_transcript
+        turns = stagerun.TURNS_RE.search(event.message or "")
+        entry["stage_done_report"] = turns.group(0) if turns else ""
     return entry
 
 
@@ -579,6 +577,8 @@ def resumed(agents, event, now):
     entry["warned"] = False
     # Этап того спавна закрыт первым концом, второй раз его закрывать нечем.
     entry.pop("stage", None)
+    entry.pop("stage_done_transcript", None)
+    entry.pop("stage_done_report", None)
     return job_id, entry
 
 
@@ -804,6 +804,11 @@ def handover_lines(agents, event, delivered, env, now):
 
 def register_launch(path, event, env, now, sleep):
     subagent = event.job == SUBAGENT_JOB
+    pending = None
+    if subagent:
+        keys = ("DEVKIT_HARNESS", "DEVKIT_TASK_LOCK_FROM", "DEVKIT_GROOM_SOURCE")
+        pending = {"cwd": event.cwd, "model": event.model, "task": task_of(event, env),
+                   "context": {key: env.get(key, "") for key in keys}}
 
     def add(agents):
         entry = agents.get(event.agent_id)
@@ -812,55 +817,124 @@ def register_launch(path, event, env, now, sleep):
         launched(agents, event, now)
         entry = agents[event.agent_id]
         if subagent:
-            entry["stage_pending"] = {"cwd": event.cwd, "model": event.model}
+            entry["stage_pending"] = pending
         return entry
 
     entry = update(path, event.session, add, now, sleep)
     if entry is not None:
-        attach_launch_stage(path, event, entry, env, now, sleep)
+        attach_launch_stage(path, event.session, event.agent_id, entry, env, now, sleep)
     return entry is not None
 
 
-def attach_launch_stage(path, event, entry, env, now, sleep, tries=LOCK_TRIES):
+def take_stage_lock(path, home, root, task, tries, sleep):
+    stage_file = os.path.basename(stagerun.path(home, root, task))
+    return take_lock(os.path.join(os.path.dirname(path), stage_file), tries=tries, sleep=sleep)
+
+
+def attach_launch_stage(path, session, work, entry, env, now, sleep, tries=LOCK_TRIES):
     pending = entry.get("stage_pending")
     if not isinstance(pending, dict):
         return
-    launch = event._replace(kind=hookio.AGENT_LAUNCHED, cwd=pending["cwd"], model=pending["model"],
-                            agent_type=entry["type"], description=entry["description"])
-    task = task_of(launch, env)
+    launch = hookio.Agent(hookio.AGENT_LAUNCHED, session, pending["cwd"], "", work, "",
+                          SUBAGENT_JOB, entry["type"], entry["description"], "", "", "", (), False,
+                          model=pending["model"])
+    task = pending.get("task")
+    if task is None:
+        task = task_of(launch, env)
+    launch_env = dict(env, **pending.get("context", {}))
     stage_lock = None
     if task:
         home = stagerun.home_dir(env)
         root = stagerun.main_root(hookio.tree_root(launch.cwd) or launch.cwd)
-        stage_file = os.path.basename(stagerun.path(home, root, task))
-        stage_lock = take_lock(os.path.join(os.path.dirname(path), stage_file), tries=tries, sleep=sleep)
+        stage_lock = take_stage_lock(path, home, root, task, tries, sleep)
         if stage_lock is None:
             return
     try:
-        current = load_registry(path).get(event.agent_id)
+        current = load_registry(path).get(work)
         if not isinstance(current, dict) or current.get("stage_pending") != pending:
             return
-        mark = stage_mark(launch, env, current["started"])
+        try:
+            mark = None
+            if task:
+                lock_timeout = 0 if tries == 1 else 30
+                mark = stage_write(launch, launch_env, current["started"], task, lock_timeout)
+            else:
+                log(session, work, "этап", "задача не названа, этап не ставится", env)
+        except (OSError, ValueError) as e:
+            log(session, work, "этап", "%s не записан: %s" % (task, e), env)
+            return
 
         def attach(agents):
-            entry = agents.get(event.agent_id)
+            entry = agents.get(work)
             if not isinstance(entry, dict) or entry.get("stage_pending") != pending:
                 return None
             entry.pop("stage_pending")
-            completed = None
             if mark:
                 entry["stage"] = mark
-                if "stage_done_transcript" in entry:
-                    completed = dict(entry)
-            entry.pop("stage_done_transcript", None)
-            return completed
+            else:
+                entry.pop("stage_done_transcript", None)
+                entry.pop("stage_done_report", None)
+            return entry
 
-        completed = update(path, event.session, attach, now, sleep)
-        if completed:
-            stage_close(completed, event, env, completed["done"])
+        attached = update(path, session, attach, now, sleep)
     finally:
         if stage_lock is not None:
             drop_lock(stage_lock)
+    if attached and "stage_done_transcript" in attached:
+        finish_attached_stage(path, session, work, attached, env, now, sleep)
+
+
+def finish_attached_stage(path, session, work, entry, env, now, sleep):
+    mark = entry.get("stage")
+    if not isinstance(mark, dict):
+        return
+    lock = take_stage_lock(path, stagerun.home_dir(env), mark["root"], mark["task"], 1, sleep)
+    if lock is None:
+        return
+    try:
+        current = load_registry(path).get(work)
+        if (not current or current.get("state") != DONE or current.get("stage") != mark
+                or "stage_done_transcript" not in current):
+            return
+        if not stage_close(current, session, work, env):
+            return
+
+        def forget(agents):
+            entry = agents.get(work)
+            if entry and entry.get("state") == DONE and entry.get("done") == current["done"]:
+                entry.pop("stage_done_transcript", None)
+                entry.pop("stage_done_report", None)
+
+        update(path, session, forget, now, sleep)
+    finally:
+        drop_lock(lock)
+
+
+def recover_stages(path, session, agents, env, now, sleep):
+    for work, entry in agents.items():
+        if entry.get("state") != DONE:
+            continue
+        if entry.get("stage_pending"):
+            attach_launch_stage(path, session, work, entry, env, now, sleep, tries=1)
+        elif "stage_done_transcript" in entry:
+            finish_attached_stage(path, session, work, entry, env, now, sleep)
+
+
+def recover_tick(home, now):
+    """Повторяет незаписанный возврат по тику, даже если диспетчер закрыл чат."""
+    if off():
+        return
+    env = dict(os.environ, HOME=os.fspath(home))
+    directory = registry_dir(env)
+    try:
+        names = os.listdir(directory)
+    except FileNotFoundError:
+        return
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(directory, name)
+        recover_stages(path, name[:-5], sweep(load_registry(path), now), env, now, time.sleep)
 
 
 def handle(event, env=None, now=None, sleep=time.sleep, stream=None):
@@ -887,10 +961,7 @@ def handle(event, env=None, now=None, sleep=time.sleep, stream=None):
         entry = update(path, event.session, lambda a: finished(a, event, now), now, sleep)
         if entry is not None:
             log(event.session, event.agent_id, "конец", entry["message"], env)
-            if entry.get("stage_pending"):
-                attach_launch_stage(path, event, entry, env, now, sleep, tries=1)
-            else:
-                stage_close(entry, event, env, now)
+            recover_stages(path, event.session, {event.agent_id: entry}, env, now, sleep)
         return 0
     if event.kind == hookio.MESSAGE_SENT:
         back = update(path, event.session, lambda a: resumed(a, event, now), now, sleep)
@@ -904,9 +975,7 @@ def handle(event, env=None, now=None, sleep=time.sleep, stream=None):
         return 0
     stored = load_registry(path)
     agents = sweep(stored, now)
-    for job_id, entry in agents.items():
-        if entry.get("state") == DONE and entry.get("stage_pending"):
-            attach_launch_stage(path, event._replace(agent_id=job_id), entry, env, now, sleep, tries=1)
+    recover_stages(path, event.session, agents, env, now, sleep)
     fresh = [j for j in event.jobs if j.kind == SHELL_JOB and j.status == JOB_RUNNING
              and j.id not in agents]
     if not agents and not fresh:

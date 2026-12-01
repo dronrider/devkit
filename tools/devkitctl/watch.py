@@ -548,10 +548,15 @@ def chat_hook():
     у разговора задачи читается тем же разбором, каким его читает подхват, иначе
     вторая копия формата разъехалась бы с первой на первой же правке. Дефис в
     имени файла не годится для import, поэтому модуль грузится по пути."""
+    return hook_module("chat-in")
+
+
+def hook_module(name):
+    search_path = sys.path[:]
     sys.path.insert(0, str(DEVKIT / "hooks"))
     try:
         spec = importlib.util.spec_from_file_location(
-            "devkit_chat_in", str(DEVKIT / "hooks" / "chat-in.py"))
+            "devkit_" + name.replace("-", "_"), str(DEVKIT / "hooks" / (name + ".py")))
         if spec is None or spec.loader is None:
             return None
         mod = importlib.util.module_from_spec(spec)
@@ -560,7 +565,7 @@ def chat_hook():
     except (OSError, ImportError, SyntaxError):
         return None
     finally:
-        sys.path.pop(0)
+        sys.path[:] = search_path
 
 
 def task_tree(root, task_id):
@@ -2444,6 +2449,12 @@ def run(now=None, idle=None, home=None, out=None, call=None, taskctl=None, shipc
         line = "дашборду не передан тик восстановления чатов Codex: %s" % error
         out.write(line + "\n")
         log_line(line, home)
+    try:
+        agent_watch = hook_module("agent-watch")
+        if agent_watch is not None:
+            agent_watch.recover_tick(home, now.timestamp())
+    except OSError as error:
+        log_line("не повторена запись возврата фоновой работы: %s" % error, home)
     import budgetwake
     import lift
     import taskstate

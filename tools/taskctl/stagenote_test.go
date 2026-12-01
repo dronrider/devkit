@@ -598,11 +598,11 @@ func TestLastEndedPrefersLatestEnd(t *testing.T) {
 		t.Fatalf("последний закрытый %v, жду разработку", last)
 	}
 	rec = stage.Record{Stages: []stage.Stage{
-		{Kind: stage.Merge, Start: stageNow, End: stageNow},
-		{Kind: stage.Merge, Start: stageNow, End: stageNow},
+		{Kind: stage.Merge, Start: stageNow, End: stageNow, Note: "первая запись"},
+		{Kind: stage.Merge, Start: stageNow, End: stageNow, Note: "вторая запись"},
 		{Kind: stage.Review, Start: stageNow.Add(-time.Hour)},
 	}}
-	if last, ok := rec.LastEndedWork(); !ok || last.Kind != stage.Merge {
+	if last, ok := rec.LastEndedWork(); !ok || last.Note != "вторая запись" {
 		t.Fatalf("при равных концах взят %v", last)
 	}
 	if _, ok := (stage.Record{Stages: []stage.Stage{{Kind: stage.Dev, Start: stageNow}}}).LastEndedWork(); ok {

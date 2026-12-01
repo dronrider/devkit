@@ -16,7 +16,9 @@ import (
 	"github.com/dronrider/devkit/internal/trace"
 )
 
-// HandoffBaseline запоминает версию ветки и карточку ревью после отказа делегата.
+// HandoffBaseline вычисляет отпечаток готовности из вершины ветки, разделов
+// ревью и времени последнего зелёного regcheck. Вызывающий сохраняет его
+// после отказа делегата и сравнивает при повторном подъёме.
 func HandoffBaseline(root, tree, id string) (string, error) {
 	if tree == "" {
 		tree = root

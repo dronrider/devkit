@@ -524,7 +524,7 @@ func quoteEmpty(v string) string {
 	return v
 }
 
-var codexDelegateProbeTimeout = 15 * time.Second
+const codexDelegateProbeTimeout = 15 * time.Second
 
 // codexDelegateCheck runs the service operations before any prompt reaches a model.
 // Profile options before "exec" are common to both Codex commands.

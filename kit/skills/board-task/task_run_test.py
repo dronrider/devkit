@@ -3450,6 +3450,33 @@ class TestRecoveryOwnership(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertGreater(json.loads(self.path.read_text())["run"]["pid"], 0)
 
+    def test_handoff_first_client_exec_failure_keeps_retryable_launch(self):
+        owner = os.getpid()
+        self.data["run"].update(pid=owner, handoff="work-one", handoffPending=True)
+        self.data["handoff"] = {"work": "work-one", "kind": "разработка", "round": 1,
+                                "harness": "glm-code-2", "returned": {}, "run": "owned-run"}
+        self.save()
+        devhome = os.path.join(self.stand.root, ".devkit")
+        lock = os.path.join(devhome, "task-DK-1.lock")
+        os.makedirs(lock)
+        with open(os.path.join(lock, "pid"), "w", encoding="utf-8") as stream:
+            stream.write(str(owner))
+        with unittest.mock.patch.dict(os.environ, {"HOME": self.stand.root,
+                "DEVKIT_TASK_RUN_ID": "owned-run"}), unittest.mock.patch.object(task_run, "HOME_DIR", devhome):
+            pipe = task_run.Pipeline(task_run.parse_args(
+                ["DK-1", "-C", self.stand.root, "--order", "Работай", "--", "claude"]))
+            pipe.lock = lock
+            pipe.handoff_pass = True
+            env = dict(os.environ)
+            missing = os.path.join(self.stand.root, "removed-client")
+            with self.assertRaises(FileNotFoundError):
+                process = pipe.launch_client([missing], env)
+                process.wait(timeout=5)
+            self.assertTrue(json.loads(self.path.read_text())["run"]["handoffPending"])
+            process = pipe.launch_client([sys.executable, "-c", "pass"], env)
+            self.assertEqual(process.wait(timeout=5), 0)
+            self.assertNotIn("handoffPending", json.loads(self.path.read_text())["run"])
+
     def test_stopped_or_wrong_run_does_not_start_client(self):
         for stopped, ident in ((True,"owned-run"), (False,"different-run")):
             self.data["stopped"] = stopped

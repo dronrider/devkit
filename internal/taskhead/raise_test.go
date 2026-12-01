@@ -1201,7 +1201,7 @@ func TestHandoffWaitsForChangedBranchAndDoesNotRelaunch(t *testing.T) {
 	}
 	runID := state.State.Run.ID
 	state.Close()
-	ack := exec.Command("python3", "-c", "import sys, taskstate; args = (*sys.argv[1:5], int(sys.argv[5])); taskstate.acknowledge(*args); taskstate.admit_handoff_pass(*args, lambda: True)",
+	ack := exec.Command("python3", "-c", "import sys, taskstate; args = (*sys.argv[1:5], int(sys.argv[5])); taskstate.acknowledge(*args)\nwith taskstate.handoff_launch(*args, lambda: True): pass",
 		s.home, root, q.ID, runID, strconv.Itoa(launched.PID))
 	if out, err := ack.CombinedOutput(); err != nil {
 		t.Fatalf("квитанция не записалась: %v %s", err, out)

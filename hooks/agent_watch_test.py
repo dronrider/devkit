@@ -703,6 +703,35 @@ class Stages(unittest.TestCase):
         self.assertEqual(transfer["round"], 1)
         self.assertEqual(transfer["returned"], {})
 
+    def test_slow_stage_keeps_other_launch_and_completion_events(self):
+        docs = os.path.join(self.root, "docs")
+        os.mkdir(docs)
+        with open(os.path.join(docs, "TASKS.md"), "w", encoding="utf-8") as stream:
+            stream.write("## In progress\n| DK-911 | A |\n| DK-912 | B |\n| DK-913 | C |\n")
+        self.spawn("exec-high", "Правка DK-912", agent_id="work-b")
+        started, release_first = Event(), Event()
+        original = stagerun.put
+
+        def write_stage(home, root, task, *args, **kwargs):
+            if task == "DK-911":
+                started.set()
+                self.assertTrue(release_first.wait(10), "первая задача не получила сигнал")
+            return original(home, root, task, *args, **kwargs)
+
+        with patch.object(stagerun, "put", side_effect=write_stage), ThreadPoolExecutor(1) as pool:
+            first = pool.submit(self.spawn, "exec-high", "Правка DK-911", "work-a")
+            try:
+                self.assertTrue(started.wait(10), "первая задача не дошла до записи этапа")
+                self.handle(event(hookio.SUBAGENT_DONE, agent_id="work-b", message="Готово"), now=NOW + 1)
+                self.spawn("exec-high", "Правка DK-913", agent_id="work-c", now=NOW + 2)
+                self.assertTrue(self.stages("DK-912")[0]["end"])
+                self.assertEqual([stage["work"] for stage in self.stages("DK-913")], ["work-c"])
+                state = watch.taskstate.read(self.home, self.root, "DK-912")
+                self.assertEqual(state["handoff"]["returned"], {})
+            finally:
+                release_first.set()
+            first.result()
+
     def test_background_handoff_keeps_first_return_after_duplicate(self):
         docs = os.path.join(self.root, "docs")
         os.mkdir(docs)

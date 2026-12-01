@@ -281,7 +281,9 @@ def acknowledge(home, root, task, run_id, pid):
         return run.get("handoffPending") is True
 
 
-def admit_handoff_pass(home, root, task, run_id, owner, owns_lock):
+@contextlib.contextmanager
+def handoff_launch(home, root, task, run_id, owner, owns_lock):
+    """Подтвердить первый проход после успешного запуска клиента."""
     with locked(home, root, task) as data:
         run = data.get("run") or {}
         handoff = data.get("handoff") or {}
@@ -290,6 +292,7 @@ def admit_handoff_pass(home, root, task, run_id, owner, owns_lock):
                 or not run.get("handoff") or run["handoff"] != handoff.get("work")
                 or not owns_lock()):
             raise ValueError("владелец передачи изменился до запуска клиента")
+        yield
         if run.pop("handoffPending", False):
             save(home, root, task, data)
 

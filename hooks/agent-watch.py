@@ -788,6 +788,36 @@ def handover_lines(agents, event, delivered, env, now):
     return lines
 
 
+def register_launch(path, event, env, now, sleep):
+    subagent = event.job == SUBAGENT_JOB
+    task = task_of(event, env) if subagent else ""
+    stage_lock = None
+    if task:
+        home = stagerun.home_dir(env)
+        root = stagerun.main_root(hookio.tree_root(event.cwd) or event.cwd)
+        stage_file = os.path.basename(stagerun.path(home, root, task))
+        stage_lock = take_lock(os.path.join(os.path.dirname(path), stage_file), sleep=sleep)
+        if stage_lock is None:
+            log(event.session, event.agent_id, "этап", "%s: замок этапа занят" % task, env)
+            return False
+    try:
+        duplicate = subagent and event.agent_id in load_registry(path)
+        mark = stage_mark(event, env, now) if subagent and not duplicate else None
+
+        def add(agents):
+            if event.agent_id in agents and subagent:
+                return agents
+            launched(agents, event, now)
+            if mark:
+                agents[event.agent_id]["stage"] = mark
+            return agents
+
+        return update(path, event.session, add, now, sleep) is not None
+    finally:
+        if stage_lock is not None:
+            drop_lock(stage_lock)
+
+
 def handle(event, env=None, now=None, sleep=time.sleep, stream=None):
     """Одно событие: реестр обновлён, сдача напечатана, если было что сдавать."""
     env = os.environ if env is None else env
@@ -801,15 +831,7 @@ def handle(event, env=None, now=None, sleep=time.sleep, stream=None):
         if not event.agent_id:
             return 0
 
-        def add(agents):
-            if event.agent_id in agents and event.job == SUBAGENT_JOB:
-                return agents
-            mark = stage_mark(event, env, now) if event.job == SUBAGENT_JOB else None
-            launched(agents, event, now)
-            if mark:
-                agents[event.agent_id]["stage"] = mark
-            return agents
-        if update(path, event.session, add, now, sleep) is not None:
+        if register_launch(path, event, env, now, sleep):
             what = event.command or event.description
             if event.owner:
                 what = "%s, запущено субагентом %s" % (what, event.owner)

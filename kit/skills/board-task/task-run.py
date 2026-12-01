@@ -1528,10 +1528,25 @@ class Pipeline:
                                       (p.stderr or p.stdout or "материал не проверен").strip()))
 
     def launch_client(self, cmd, env):
-        if self.handoff_pass:
-            cmd = [sys.executable, os.path.abspath(__file__), "--handoff-pass",
-                   self.proj, self.id, self.run_id, str(os.getpid()), *cmd]
-        return subprocess.Popen(cmd, cwd=self.proj, env=env)
+        if not self.handoff_pass:
+            return subprocess.Popen(cmd, cwd=self.proj, env=env)
+        owner = os.getpid()
+        def owns_lock():
+            return self.lock and lock_owner(os.path.join(self.lock, "pid")) == str(owner)
+        process = None
+        try:
+            with recovery_state().handoff_launch(os.path.expanduser("~"), self.proj,
+                                                self.id, self.run_id, owner, owns_lock):
+                process = subprocess.Popen(cmd, cwd=self.proj, env=env)
+        except (ValueError, ImportError) as error:
+            raise OSError("клиент по передаче не поднялся: %s" % error) from error
+        except OSError:
+            if process is not None:
+                process.kill()
+                process.wait()
+            raise
+        self.handoff_pass = False
+        return process
 
     def raise_head(self, order):
         """Подъём живой головы в своей же панели. Клиент забирает терминал
@@ -2758,26 +2773,7 @@ def app_turn_client(argv):
     return int(answer.get("code", 2))
 
 
-def handoff_pass(argv):
-    if len(argv) < 5 or not argv[3].isdigit():
-        die("запуск передачи ждёт корень, задачу, ID, владельца и команду")
-    root, task, run_id, pid, *cmd = argv
-    owner = int(pid)
-    pidfile = os.path.join(HOME_DIR, "task-%s.lock" % task, "pid")
-
-    def owns_lock():
-        return os.getppid() == owner and lock_owner(pidfile) == pid and pid_alive(pid)
-
-    try:
-        recovery_state().admit_handoff_pass(os.path.expanduser("~"), root, task, run_id, owner, owns_lock)
-        os.execvp(cmd[0], cmd)
-    except (OSError, ValueError, ImportError) as error:
-        die("клиент по передаче не поднялся: %s" % error)
-
-
 def main(argv):
-    if argv and argv[0] == "--handoff-pass":
-        return handoff_pass(argv[1:])
     if argv and argv[0] == "--app-turn-client":
         return app_turn_client(argv[1:])
     if not argv or argv[0] in ("-h", "--help"):

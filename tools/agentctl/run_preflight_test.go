@@ -15,7 +15,7 @@ func TestRunPreflightBeforeModel(t *testing.T) {
 	for _, tc := range []struct{ role, refusal string }{
 		{roleExec, ""}, {roleExec, "agentctl plan set"}, {roleExec, "taskctl guard"},
 		{roleReview, ""}, {roleReview, "taskctl review"}, {roleExec, "timeout"},
-		{roleExec, "config/read"},
+		{roleExec, "config/read"}, {roleExec, "--profile"},
 	} {
 		refusal := tc.refusal
 		t.Run(tc.role+"/"+refusal, func(t *testing.T) {
@@ -29,6 +29,7 @@ func TestRunPreflightBeforeModel(t *testing.T) {
 			source := `#!/bin/sh
 test "$1" = "-c" && test "$2" = 'sandbox_mode="workspace-write"' || exit 12
 test "$PWD" = "$EXPECTED_WORK" && test "$DEVKIT_TASK" = "T-001" || exit 13
+if test "$3" = "-p" && test "$5" = "app-server"; then exit 1; fi
 if test "$3" = "app-server"; then
   IFS= read -r request || exit 18
   case "$request" in *'"method":"initialize"'*) ;; *) exit 19 ;; esac
@@ -69,7 +70,11 @@ esac
 			t.Setenv("EXPECTED_WORK", work)
 			t.Setenv("EXPECTED_ROLE", tc.role)
 			t.Setenv("REFUSAL", refusal)
-			writeProfile(t, kit, "echocli", fmt.Sprintf("[delegate]\nmode = \"cli\"\npreflight = \"codex-workspace\"\ncommand = [%q, \"-c\", \"sandbox_mode=\\\"workspace-write\\\"\", \"exec\", \"{prompt}\"]\n\n[hooks]\n\n[quota]\n", client))
+			options := ""
+			if refusal == "--profile" {
+				options = `"-p", "work-profile", `
+			}
+			writeProfile(t, kit, "echocli", fmt.Sprintf("[delegate]\nmode = \"cli\"\npreflight = \"codex-workspace\"\ncommand = [%q, \"-c\", \"sandbox_mode=\\\"workspace-write\\\"\", %s\"exec\", \"{prompt}\"]\n\n[hooks]\n\n[quota]\n", client, options))
 			writeMachine(t, kit, "enabled = [\"echocli\"]\ndefault = \"echocli\"\n\n[echocli]\nmini = \"cheap\"\nbase = \"cheap\"\npro = \"strong\"\nmax = \"strong\"\n")
 			var output bytes.Buffer
 			code, err := cmdRun(root, "T-001", tc.role, "", work, &output, &output)

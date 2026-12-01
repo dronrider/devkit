@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // codexConfiguredRoots asks Codex to resolve its own configuration stack for
@@ -71,6 +73,9 @@ func codexConfiguredRoots(ctx context.Context, model *exec.Cmd, options []string
 	if err := call(1, "initialize", map[string]any{
 		"clientInfo": map[string]string{"name": "devkit-agentctl", "version": "0"},
 	}, nil); err != nil {
+		if errors.Is(err, io.EOF) && slices.ContainsFunc(options, codexProfileOption) {
+			return nil, fmt.Errorf("Codex app-server завершился до initialize с выбранным --profile (-p): %w", err)
+		}
 		return nil, fmt.Errorf("initialize: %w", err)
 	}
 	if err := encoder.Encode(map[string]string{"jsonrpc": "2.0", "method": "initialized"}); err != nil {
@@ -90,4 +95,8 @@ func codexConfiguredRoots(ctx context.Context, model *exec.Cmd, options []string
 		return nil, fmt.Errorf("Codex не вернул эффективную конфигурацию")
 	}
 	return result.Config.Workspace.WritableRoots, nil
+}
+
+func codexProfileOption(option string) bool {
+	return option == "--profile" || strings.HasPrefix(option, "--profile=") || strings.HasPrefix(option, "-p")
 }

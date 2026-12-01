@@ -3476,6 +3476,14 @@ class TestRecoveryOwnership(unittest.TestCase):
             process = pipe.launch_client([sys.executable, "-c", "pass"], env)
             self.assertEqual(process.wait(timeout=5), 0)
             self.assertNotIn("handoffPending", json.loads(self.path.read_text())["run"])
+            self.save()
+            pipe.handoff_pass = True
+            state = task_run.recovery_state()
+            with unittest.mock.patch.object(task_run, "recovery_state", return_value=state), \
+                    unittest.mock.patch.object(state, "_sync_directory", side_effect=OSError("отказ синхронизации")):
+                process = pipe.launch_client([sys.executable, "-c", "pass"], env)
+            self.assertEqual(process.wait(timeout=5), 0)
+            self.assertNotIn("handoffPending", json.loads(self.path.read_text())["run"])
 
     def test_stopped_or_wrong_run_does_not_start_client(self):
         for stopped, ident in ((True,"owned-run"), (False,"different-run")):

@@ -1540,11 +1540,11 @@ class Pipeline:
                 process = subprocess.Popen(cmd, cwd=self.proj, env=env)
         except (ValueError, ImportError) as error:
             raise OSError("клиент по передаче не поднялся: %s" % error) from error
-        except OSError:
-            if process is not None:
-                process.kill()
-                process.wait()
-            raise
+        except OSError as error:
+            if process is None:
+                raise
+            self.say("клиент запущен, подтверждение передачи не сохранилось: %s" % error)
+            return process
         self.handoff_pass = False
         return process
 

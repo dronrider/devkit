@@ -439,8 +439,17 @@ def stage_write(event, env, now, task):
             and section.startswith("In progress") and not env.get("DEVKIT_TASK_LOCK_FROM")
             and not env.get("DEVKIT_GROOM_SOURCE")):
         stages = stagerun.load(stagerun.path(home, root, task))["stages"]
-        if any(s["work"] == event.agent_id for s in stages):
-            return None
+        existing = next((s for s in stages if s["work"] == event.agent_id), None)
+        if existing:
+            if event.kind != hookio.AGENT_LAUNCHED:
+                return None
+            mark["kind"] = existing["kind"]
+            try:
+                value = taskstate.read(home, root, task)
+            except FileNotFoundError:
+                value = {}
+            mark["handoff"] = (value.get("handoff") or {}).get("work") == event.agent_id
+            return mark
         round = 1 + sum(s["kind"] == kind for s in stages)
         harness = (env.get("DEVKIT_HARNESS") or "claude-code").strip()
         mark["handoff"] = taskstate.register_handoff(home, root, task, event.agent_id,
@@ -470,8 +479,11 @@ def stage_close(entry, event, env, now):
     if not isinstance(mark, dict):
         return
     seconds = max(0.0, now - float(mark.get("started") or now))
-    extra = stagerun.work_note(event.message, seconds)
-    model = short_model(transcript_model(event.agent_transcript))
+    early = entry.get("stage_done_transcript")
+    message = entry["message"] if early is not None else event.message
+    transcript = early if early is not None else event.agent_transcript
+    extra = stagerun.work_note(message, seconds)
+    model = short_model(transcript_model(transcript))
     try:
         home = stagerun.home_dir(env)
         if mark.get("handoff") and taskstate.return_handoff(home, mark["root"], mark["task"], event.agent_id):
@@ -520,6 +532,8 @@ def finished(agents, event, now):
     entry["state"] = DONE
     entry["done"] = now
     entry["message"] = short(event.message)
+    if entry.get("stage_pending"):
+        entry["stage_done_transcript"] = event.agent_transcript
     return entry
 
 
@@ -801,18 +815,38 @@ def register_launch(path, event, env, now, sleep):
             log(event.session, event.agent_id, "этап", "%s: замок этапа занят" % task, env)
             return False
     try:
-        duplicate = subagent and event.agent_id in load_registry(path)
-        mark = stage_mark(event, env, now) if subagent and not duplicate else None
-
         def add(agents):
-            if event.agent_id in agents and subagent:
-                return agents
+            entry = agents.get(event.agent_id)
+            if subagent and isinstance(entry, dict):
+                return bool(entry.get("stage_pending"))
             launched(agents, event, now)
-            if mark:
-                agents[event.agent_id]["stage"] = mark
-            return agents
+            if subagent:
+                agents[event.agent_id]["stage_pending"] = True
+            return subagent
 
-        return update(path, event.session, add, now, sleep) is not None
+        pending = update(path, event.session, add, now, sleep)
+        if not pending:
+            return pending is not None
+        mark = stage_mark(event, env, now)
+
+        def attach(agents):
+            entry = agents.get(event.agent_id)
+            if not isinstance(entry, dict) or not entry.get("stage_pending"):
+                return None
+            entry.pop("stage_pending")
+            completed = None
+            if mark:
+                mark["started"] = entry["started"]
+                entry["stage"] = mark
+                if "stage_done_transcript" in entry:
+                    completed = dict(entry)
+            entry.pop("stage_done_transcript", None)
+            return completed
+
+        completed = update(path, event.session, attach, now, sleep)
+        if completed:
+            stage_close(completed, event, env, completed["done"])
+        return True
     finally:
         if stage_lock is not None:
             drop_lock(stage_lock)

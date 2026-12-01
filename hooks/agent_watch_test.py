@@ -732,6 +732,34 @@ class Stages(unittest.TestCase):
                 release_first.set()
             first.result()
 
+    def test_completion_arriving_during_background_stage_is_applied_after_write(self):
+        docs = os.path.join(self.root, "docs")
+        os.mkdir(docs)
+        with open(os.path.join(docs, "TASKS.md"), "w", encoding="utf-8") as stream:
+            stream.write("## In progress\n| DK-911 | работа |\n")
+        stage_started, release_stage = Event(), Event()
+        original = stagerun.put
+
+        def write_stage(*args, **kwargs):
+            stage_started.set()
+            self.assertTrue(release_stage.wait(10), "конец работы не был доставлен")
+            return original(*args, **kwargs)
+
+        with patch.object(stagerun, "put", side_effect=write_stage), ThreadPoolExecutor(1) as pool:
+            launch = pool.submit(self.spawn, "exec-high", "Правка DK-911")
+            try:
+                self.assertTrue(stage_started.wait(10), "запуск не дошёл до записи этапа")
+                self.handle(event(hookio.SUBAGENT_DONE, agent_id=AID, message="Готово"), now=NOW + 1)
+            finally:
+                release_stage.set()
+            launch.result()
+
+        self.assertTrue(self.stages()[0]["end"])
+        state = watch.taskstate.read(self.home, self.root, "DK-911")
+        self.assertEqual(state["handoff"]["returned"], {})
+        entry = watch.load_registry(watch.registry_path(SID, self.env))[AID]
+        self.assertEqual(entry["state"], watch.DONE)
+
     def test_background_handoff_keeps_first_return_after_duplicate(self):
         docs = os.path.join(self.root, "docs")
         os.mkdir(docs)

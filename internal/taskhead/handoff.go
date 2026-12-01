@@ -13,6 +13,7 @@ import (
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/taskstate"
+	"github.com/dronrider/devkit/internal/trace"
 )
 
 // HandoffBaseline запоминает версию ветки и карточку ревью после отказа делегата.
@@ -37,7 +38,8 @@ func HandoffBaseline(root, tree, id string) (string, error) {
 		review.Write([]byte(strings.Join(taskform.SectionLines(string(card), taskform.Review), "\n")))
 		review.Write([]byte{0})
 	}
-	return fmt.Sprintf("%s %x", strings.TrimSpace(head), review.Sum(nil)), nil
+	green, _ := trace.LastGreenRegcheck(filepath.Join(tree, trace.RunLogPath))
+	return fmt.Sprintf("%s %x %d", strings.TrimSpace(head), review.Sum(nil), green.Unix()), nil
 }
 
 func (q Request) handoffReady(h *taskstate.Handoff) error {
@@ -64,7 +66,7 @@ func (q Request) handoffReady(h *taskstate.Handoff) error {
 			return err
 		}
 		if baseline == h.Returned.Baseline {
-			return fmt.Errorf("работа %s вернулась с кодом %d, ждём изменения ветки или карточки ревью", h.Work, *code)
+			return fmt.Errorf("работа %s вернулась с кодом %d, ждём изменения ветки, карточки ревью или зелёного regcheck", h.Work, *code)
 		}
 	}
 	if q.HandoffGuard != nil {

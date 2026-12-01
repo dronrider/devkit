@@ -1118,6 +1118,31 @@ func TestRaiseLegacyCodexPassHoldsAutomaticContinuation(t *testing.T) {
 	}
 }
 
+func TestHandoffBaselineChangesAfterGreenRegcheck(t *testing.T) {
+	root := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "seed"}} {
+		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	before, err := HandoffBaseline(root, root, "DK-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(root, ".devkit/log")
+	put(t, name, "2026-11-01T10:00:00\tregcheck\trun\t1\tошибка\n", 0o644)
+	failed, err := HandoffBaseline(root, root, "DK-1")
+	if err != nil || before != failed {
+		t.Fatalf("красный regcheck не подтверждает готовность: %q %q, %v", before, failed, err)
+	}
+	put(t, name, "2026-11-01T10:01:00\tregcheck\trun\t0\tok\n", 0o644)
+	green, err := HandoffBaseline(root, root, "DK-1")
+	if err != nil || before == green {
+		t.Fatalf("зелёный regcheck должен изменить готовность: %q %q, %v", before, green, err)
+	}
+}
+
 func TestHandoffWaitsForChangedBranchAndDoesNotRelaunch(t *testing.T) {
 	git, err := exec.LookPath("git")
 	if err != nil {

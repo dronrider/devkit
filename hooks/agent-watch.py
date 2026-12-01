@@ -575,8 +575,9 @@ def resumed(agents, event, now):
     # а конец возобновлённой работы ей ещё скажут.
     entry["told"] = False
     entry["warned"] = False
-    # Этап того спавна закрыт первым концом, второй раз его закрывать нечем.
-    entry.pop("stage", None)
+    # Если первый конец ещё не записан, этап остаётся за следующим возвратом.
+    if "stage_done_transcript" not in entry:
+        entry.pop("stage", None)
     entry.pop("stage_done_transcript", None)
     entry.pop("stage_done_report", None)
     return job_id, entry

@@ -843,6 +843,28 @@ class Stages(unittest.TestCase):
         self.assertEqual(watch.taskstate.read(self.home, self.root, "DK-911")["handoff"]["returned"], {})
         self.assertNotIn("stage_done_transcript", watch.load_registry(registry)[AID])
 
+    def test_resumed_work_keeps_stage_when_first_return_failed(self):
+        docs = os.path.join(self.root, "docs")
+        os.mkdir(docs)
+        with open(os.path.join(docs, "TASKS.md"), "w", encoding="utf-8") as stream:
+            stream.write("## In progress\n| DK-911 | работа |\n")
+        self.spawn("exec-high", "Правка DK-911", cwd=self.tree)
+        first = event(hookio.SUBAGENT_DONE, agent_id=AID, message="Ходов было много, ходов 3")
+        with patch.object(watch.taskstate, "return_handoff", side_effect=OSError("сбой записи")):
+            self.handle(first, now=NOW + 1)
+        self.handle(event(hookio.MESSAGE_SENT, agent_id=AID, description="Доработай"), now=NOW + 2)
+        with patch.dict(os.environ, self.env):
+            watch.recover_tick(self.home, NOW + 3)
+        self.assertFalse(self.stages()[0]["end"])
+        self.assertNotIn("returned", watch.taskstate.read(self.home, self.root, "DK-911")["handoff"])
+        last = event(hookio.SUBAGENT_DONE, agent_id=AID, message="Готово, ходов 5")
+        self.handle(last, now=NOW + 4)
+        stages = self.stages()
+        self.assertEqual(len(stages), 1)
+        self.assertEqual(stages[0]["end"], stagerun.stamp(NOW + 4))
+        self.assertTrue(stages[0]["note"].endswith("ходов 5, минут 0"), stages[0])
+        self.assertEqual(watch.taskstate.read(self.home, self.root, "DK-911")["handoff"]["returned"], {})
+
     def test_background_handoff_keeps_first_return_after_duplicate(self):
         docs = os.path.join(self.root, "docs")
         os.mkdir(docs)

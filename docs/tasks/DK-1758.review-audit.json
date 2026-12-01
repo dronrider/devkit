@@ -1,9 +1,9 @@
 {
   "version": 1,
   "id": "DK-1758",
-  "base_sha": "edec7a2194dafdc9c54e1a31222acaae6108efd0",
-  "head_sha": "185246436bb0f60774a8ba02455daa53a36e21e2",
-  "code_hash": "dfa764fb305aef703a15456716da78431e302f846031b633f7f8ccf1422ca3ec",
+  "base_sha": "14ade20d9ee6c982cfe1e7bef18985387ad4e5b7",
+  "head_sha": "b9db3fdd3ac22c785560ef30a79106916254e1f5",
+  "code_hash": "0da7025a75eb012bdfb3448230cb16501151e16690004cc7b9fcd6ae24d46a50",
   "task_hash": "2ffdfa2c926ebcb45e666b91854f2d92953f3af06be56bab74db529976339ce5",
   "sources": [
     {
@@ -28,7 +28,7 @@
       "name": "project-architecture",
       "path": "project:docs/ARCHITECTURE.md",
       "status": "present",
-      "hash": "9a1bdafe01c229b0b920d98169355470da239bafdb365039de60f48f69f26870"
+      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
     },
     {
       "name": "project-style",
@@ -46,8 +46,8 @@
     "result": "checked",
     "evidence": [
       "tools/dashboard/chats.go:1779",
-      "tools/dashboard/static/app.js:11516",
-      "tools/dashboard/static/app.js:11572",
+      "tools/dashboard/static/app.js:11561",
+      "tools/dashboard/static/app.js:11617",
       "tools/dashboard/static/app.js:2162",
       "tools/dashboard/testdata/chat_models_browser.mjs:34",
       "tools/dashboard/testdata/chat_models_browser.mjs:106",
@@ -75,7 +75,7 @@
                 "text": "Проекция только добавляет PickHarness к существующей строке."
               },
               {
-                "location": "tools/dashboard/static/app.js:11572",
+                "location": "tools/dashboard/static/app.js:11617",
                 "text": "UI синхронизирует подтверждённую пару."
               }
             ]
@@ -92,14 +92,14 @@
       "reason": "modelPick вызывает метод setModel, не меняя CSS классы чужого компонента. Сам метод переиспользует pickRow и highlight.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:11572",
-          "location": "tools/dashboard/static/app.js:11572",
+          "object": "tools/dashboard/static/app.js:11617",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "modelPick вызывает метод setModel, не меняя CSS классы чужого компонента. Сам метод переиспользует pickRow и highlight.",
           "result": "checked",
           "facts": {
             "caller": [
               {
-                "location": "tools/dashboard/static/app.js:11575",
+                "location": "tools/dashboard/static/app.js:11620",
                 "text": "modelPick вызывает API меню."
               }
             ],
@@ -130,7 +130,7 @@
           "facts": {
             "caller": [
               {
-                "location": "tools/dashboard/static/app.js:11575",
+                "location": "tools/dashboard/static/app.js:11620",
                 "text": "Прямой вызов в существующем сценарии"
               }
             ],
@@ -165,40 +165,40 @@
         },
         {
           "object": "acceptPick",
-          "location": "tools/dashboard/static/app.js:11572",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "Синхронизирует selected, поле и меню чата из одной подтверждённой пары.",
           "result": "checked",
           "symbol": "acceptPick",
           "facts": {
             "caller": [
               {
-                "location": "tools/dashboard/static/app.js:11585",
+                "location": "tools/dashboard/static/app.js:11630",
                 "text": "Прямой вызов в существующем сценарии"
               }
             ],
             "change": [
               {
-                "location": "tools/dashboard/static/app.js:11572",
+                "location": "tools/dashboard/static/app.js:11617",
                 "text": "Синхронизирует selected, поле и меню чата из одной подтверждённой пары."
               }
             ],
             "dependency": [
               {
-                "location": "tools/dashboard/static/app.js:11572",
+                "location": "tools/dashboard/static/app.js:11617",
                 "text": "Меню переиспользует существующие операции рисования. Принятие пары относится к чату.",
                 "verdict": "domain"
               }
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/static/app.js:11572",
+                "location": "tools/dashboard/static/app.js:11617",
                 "text": "Синхронизирует selected, поле и меню чата из одной подтверждённой пары.",
                 "quote": "const acceptPick = (pick) => {"
               }
             ],
             "placement": [
               {
-                "location": "tools/dashboard/static/app.js:11572",
+                "location": "tools/dashboard/static/app.js:11617",
                 "text": "Операция остаётся в существующем компоненте.",
                 "value": "modelPick"
               }
@@ -315,7 +315,7 @@
           "facts": {
             "input": [
               {
-                "location": "tools/dashboard/static/app.js:11479",
+                "location": "tools/dashboard/static/app.js:11524",
                 "text": "Историческая запись без имени подписки",
                 "case": "Историческая запись без имени подписки"
               }
@@ -381,14 +381,14 @@
       "reason": "Единый acceptPick обновляет selected, showOnSelect и pickMenu на обоих подтверждённых путях. Проверка физической клавишей z на 185246436 видит ровно zulu/second в поле и меню.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:11572",
-          "location": "tools/dashboard/static/app.js:11572",
+          "object": "tools/dashboard/static/app.js:11617",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "Единый acceptPick обновляет selected, showOnSelect и pickMenu на обоих подтверждённых путях. Проверка физической клавишей z на 185246436 видит ровно zulu/second в поле и меню.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "tools/dashboard/static/app.js:11572",
+                "location": "tools/dashboard/static/app.js:11617",
                 "text": "Три проекции изменяются из одной пары."
               }
             ],
@@ -422,7 +422,7 @@
                 "text": "Совместимая форма существующего поля."
               },
               {
-                "location": "tools/dashboard/static/app.js:11516",
+                "location": "tools/dashboard/static/app.js:11561",
                 "text": "Поиск точной пары и прежний поиск по имени."
               }
             ],
@@ -445,8 +445,8 @@
       "reason": "Подтверждённый выбор хранит modelPick. Пара серверной строки берётся из chatStore, поле и меню синхронизируются через acceptPick.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:11572",
-          "location": "tools/dashboard/static/app.js:11572",
+          "object": "tools/dashboard/static/app.js:11617",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "Подтверждённый выбор хранит modelPick. Пара серверной строки берётся из chatStore, поле и меню синхронизируются через acceptPick.",
           "result": "checked"
         }
@@ -470,8 +470,8 @@
       "reason": "Сохранение живого чата остаётся асинхронным. acceptPick срабатывает при successful saved и revision > accepted. Новый чат проходит синхронно до локального сохранения.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:11599",
-          "location": "tools/dashboard/static/app.js:11599",
+          "object": "tools/dashboard/static/app.js:11644",
+          "location": "tools/dashboard/static/app.js:11644",
           "observation": "Сохранение живого чата остаётся асинхронным. acceptPick срабатывает при successful saved и revision > accepted. Новый чат проходит синхронно до локального сохранения.",
           "result": "checked"
         }
@@ -502,8 +502,8 @@
       "reason": "При отказе POST /model модель не подтверждается: modelSwitch выводит причину, обновляет панель, возвращает false. Код нового acceptPick вызывается только после успешного сохранения.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:11686",
-          "location": "tools/dashboard/static/app.js:11686",
+          "object": "tools/dashboard/static/app.js:11731",
+          "location": "tools/dashboard/static/app.js:11731",
           "observation": "При отказе POST /model модель не подтверждается: modelSwitch выводит причину, обновляет панель, возвращает false. Код нового acceptPick вызывается только после успешного сохранения.",
           "result": "checked"
         }
@@ -622,8 +622,8 @@
       "reason": "Исторические модели сохраняются в select как выключенная строка, если их нет в каталоге. Отметка меню ставится только у доступных вариантов. Браузерный тест сохраняет эту гарантию.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:11516",
-          "location": "tools/dashboard/static/app.js:11516",
+          "object": "tools/dashboard/static/app.js:11561",
+          "location": "tools/dashboard/static/app.js:11561",
           "observation": "Исторические модели сохраняются в select как выключенная строка, если их нет в каталоге. Отметка меню ставится только у доступных вариантов. Браузерный тест сохраняет эту гарантию.",
           "result": "checked",
           "facts": {
@@ -753,7 +753,7 @@
           "path": "tools/dashboard/static/app.js",
           "objects": [
             "tools/dashboard/static/app.js:2162#setModel",
-            "tools/dashboard/static/app.js:11572#acceptPick"
+            "tools/dashboard/static/app.js:11617#acceptPick"
           ]
         },
         {
@@ -780,7 +780,7 @@
         "tools/dashboard/chatpair_test.go:55#TestChatBlankListKeepsNamedHarness",
         "tools/dashboard/chats.go:1728#server.chatBlankList",
         "tools/dashboard/static/app.js:2162#setModel",
-        "tools/dashboard/static/app.js:11572#acceptPick",
+        "tools/dashboard/static/app.js:11617#acceptPick",
         "tools/dashboard/testdata/chat_models_browser.mjs:32#keyboardPicker",
         "tools/dashboard/testdata/chat_models_browser.mjs:33#keyboardSelect"
       ],
@@ -1207,8 +1207,8 @@
           }
         },
         {
-          "object": "tools/dashboard/static/app.js:11572#acceptPick",
-          "location": "tools/dashboard/static/app.js:11572",
+          "object": "tools/dashboard/static/app.js:11617#acceptPick",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "Применяет подтверждённый выбор к полю и меню.",
           "result": "checked",
           "check": "meaning",
@@ -1218,28 +1218,28 @@
               "word": "accept",
               "meaning": "подтверждённое применение",
               "fact": "Применяет подтверждённый выбор к полю и меню.",
-              "location": "tools/dashboard/static/app.js:11575",
+              "location": "tools/dashboard/static/app.js:11620",
               "result": "checked"
             },
             {
               "word": "Pick",
               "meaning": "выбранная пара",
               "fact": "Применяет подтверждённый выбор к полю и меню.",
-              "location": "tools/dashboard/static/app.js:11575",
+              "location": "tools/dashboard/static/app.js:11620",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/dashboard/static/app.js:11572#acceptPick",
-          "location": "tools/dashboard/static/app.js:11572",
+          "object": "tools/dashboard/static/app.js:11617#acceptPick",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "Вызов не имеет возвращаемого значения.",
           "result": "not_applicable",
           "check": "result"
         },
         {
-          "object": "tools/dashboard/static/app.js:11572#acceptPick",
-          "location": "tools/dashboard/static/app.js:11572",
+          "object": "tools/dashboard/static/app.js:11617#acceptPick",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "Имя не обещает отдельной предметной операции записи, проверяемая правка сохраняет прежние побочные эффекты.",
           "result": "not_applicable",
           "check": "writes"
@@ -1363,8 +1363,8 @@
       "reason": "Локальная revision сравнивается с accepted в той же шкале счётчика, новых единиц или внешнего формата числа нет.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:11599",
-          "location": "tools/dashboard/static/app.js:11599",
+          "object": "tools/dashboard/static/app.js:11644",
+          "location": "tools/dashboard/static/app.js:11644",
           "observation": "Локальная revision сравнивается с accepted в той же шкале счётчика, новых единиц или внешнего формата числа нет.",
           "result": "checked"
         }
@@ -1436,8 +1436,8 @@
       "reason": "Выбор, запись в поле и UI меню объединены по одному подтверждённому действию. Перевыбор того же значения прекращается рано, серверный отказ не меняет подтверждённую пару.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:11572",
-          "location": "tools/dashboard/static/app.js:11572",
+          "object": "tools/dashboard/static/app.js:11617",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "Выбор, запись в поле и UI меню объединены по одному подтверждённому действию. Перевыбор того же значения прекращается рано, серверный отказ не меняет подтверждённую пару.",
           "result": "checked"
         }
@@ -1462,84 +1462,84 @@
       "evidence": [
         {
           "object": "Начальная пара",
-          "location": "tools/dashboard/static/app.js:11516",
+          "location": "tools/dashboard/static/app.js:11561",
           "observation": "Выбранная доступная пара",
           "result": "checked",
           "facts": {
             "entry": [
               {
-                "location": "tools/dashboard/static/app.js:11516",
+                "location": "tools/dashboard/static/app.js:11561",
                 "text": "Начальная пара"
               }
             ],
             "condition": [
               {
-                "location": "tools/dashboard/static/app.js:11516",
+                "location": "tools/dashboard/static/app.js:11561",
                 "text": "Точная пара имеет приоритет; старая запись без подписки подбирается по одному имени."
               }
             ],
             "step": [
               {
-                "location": "tools/dashboard/static/app.js:11516",
+                "location": "tools/dashboard/static/app.js:11561",
                 "text": "Ищет точную пару",
                 "failure": false
               },
               {
-                "location": "tools/dashboard/static/app.js:11518",
+                "location": "tools/dashboard/static/app.js:11563",
                 "text": "При отсутствии подписки ищет первую строку имени",
                 "failure": false
               },
               {
-                "location": "tools/dashboard/static/app.js:11623",
+                "location": "tools/dashboard/static/app.js:11668",
                 "text": "Начальная строка передаётся при сборке меню",
                 "failure": false
               }
             ],
             "use": [
               {
-                "location": "tools/dashboard/static/app.js:11516",
+                "location": "tools/dashboard/static/app.js:11561",
                 "text": "Данные используются следующим действием",
-                "related": "tools/dashboard/static/app.js:11516",
+                "related": "tools/dashboard/static/app.js:11561",
                 "value": "индекс",
                 "verdict": "used"
               },
               {
-                "location": "tools/dashboard/static/app.js:11518",
+                "location": "tools/dashboard/static/app.js:11563",
                 "text": "Данные используются следующим действием",
-                "related": "tools/dashboard/static/app.js:11518",
+                "related": "tools/dashboard/static/app.js:11563",
                 "value": "индекс",
                 "verdict": "used"
               },
               {
-                "location": "tools/dashboard/static/app.js:11623",
+                "location": "tools/dashboard/static/app.js:11668",
                 "text": "Данные используются следующим действием",
-                "related": "tools/dashboard/static/app.js:11623",
+                "related": "tools/dashboard/static/app.js:11668",
                 "value": "selected option",
                 "verdict": "used"
               }
             ],
             "outcome": [
               {
-                "location": "tools/dashboard/static/app.js:11516",
+                "location": "tools/dashboard/static/app.js:11561",
                 "text": "Выбранная доступная пара"
               }
             ],
             "control": [
               {
-                "location": "tools/dashboard/static/app.js:11516",
+                "location": "tools/dashboard/static/app.js:11561",
                 "text": "Отказ на недоступной опции сохраняет текущее состояние."
               }
             ],
             "return_value": [
               {
-                "location": "tools/dashboard/static/app.js:11516",
+                "location": "tools/dashboard/static/app.js:11561",
                 "text": "Штатный результат наблюдаем через DOM.",
                 "value": "Выбранная доступная пара"
               }
             ],
             "return_error": [
               {
-                "location": "tools/dashboard/static/app.js:11516",
+                "location": "tools/dashboard/static/app.js:11561",
                 "text": "Нового исключения нет: недоступная опция не применяется.",
                 "value": "ранний выход"
               }
@@ -1548,84 +1548,84 @@
         },
         {
           "object": "Подтверждённый клавиатурный ввод",
-          "location": "tools/dashboard/static/app.js:11631",
+          "location": "tools/dashboard/static/app.js:11676",
           "observation": "Одна отметка той же пары",
           "result": "checked",
           "facts": {
             "entry": [
               {
-                "location": "tools/dashboard/static/app.js:11631",
+                "location": "tools/dashboard/static/app.js:11676",
                 "text": "Подтверждённый клавиатурный ввод"
               }
             ],
             "condition": [
               {
-                "location": "tools/dashboard/static/app.js:11631",
+                "location": "tools/dashboard/static/app.js:11676",
                 "text": "Поле и опция разрешены, пара отличается от выбранной."
               }
             ],
             "step": [
               {
-                "location": "tools/dashboard/static/app.js:11631",
+                "location": "tools/dashboard/static/app.js:11676",
                 "text": "Читает dataset нативного поля",
                 "failure": false
               },
               {
-                "location": "tools/dashboard/static/app.js:11585",
+                "location": "tools/dashboard/static/app.js:11630",
                 "text": "Новый чат принимает пару локально",
                 "failure": false
               },
               {
-                "location": "tools/dashboard/static/app.js:11574",
+                "location": "tools/dashboard/static/app.js:11619",
                 "text": "Поле и меню получают одно значение",
                 "failure": false
               }
             ],
             "use": [
               {
-                "location": "tools/dashboard/static/app.js:11631",
+                "location": "tools/dashboard/static/app.js:11676",
                 "text": "Данные используются следующим действием",
-                "related": "tools/dashboard/static/app.js:11631",
+                "related": "tools/dashboard/static/app.js:11676",
                 "value": "model и harness",
                 "verdict": "used"
               },
               {
-                "location": "tools/dashboard/static/app.js:11585",
+                "location": "tools/dashboard/static/app.js:11630",
                 "text": "Данные используются следующим действием",
-                "related": "tools/dashboard/static/app.js:11585",
+                "related": "tools/dashboard/static/app.js:11630",
                 "value": "подтверждённая пара",
                 "verdict": "used"
               },
               {
-                "location": "tools/dashboard/static/app.js:11574",
+                "location": "tools/dashboard/static/app.js:11619",
                 "text": "Данные используются следующим действием",
-                "related": "tools/dashboard/static/app.js:11574",
+                "related": "tools/dashboard/static/app.js:11619",
                 "value": "отметка, видимая в Chromium",
                 "verdict": "used"
               }
             ],
             "outcome": [
               {
-                "location": "tools/dashboard/static/app.js:11631",
+                "location": "tools/dashboard/static/app.js:11676",
                 "text": "Одна отметка той же пары"
               }
             ],
             "control": [
               {
-                "location": "tools/dashboard/static/app.js:11631",
+                "location": "tools/dashboard/static/app.js:11676",
                 "text": "Отказ на недоступной опции сохраняет текущее состояние."
               }
             ],
             "return_value": [
               {
-                "location": "tools/dashboard/static/app.js:11631",
+                "location": "tools/dashboard/static/app.js:11676",
                 "text": "Штатный результат наблюдаем через DOM.",
                 "value": "Одна отметка той же пары"
               }
             ],
             "return_error": [
               {
-                "location": "tools/dashboard/static/app.js:11631",
+                "location": "tools/dashboard/static/app.js:11676",
                 "text": "Нового исключения нет: недоступная опция не применяется.",
                 "value": "ранний выход"
               }
@@ -1811,7 +1811,7 @@
                 "value": "st.Grown = owner"
               },
               {
-                "location": "tools/dashboard/static/app.js:10613",
+                "location": "tools/dashboard/static/app.js:10652",
                 "text": "Клиент действительно переадресует текущий чат на ID из e.Grown через rec.grown.",
                 "quote": "Дальше по этому полю переезжает панель, стоящая на старом адресе, в том числе в соседней вкладке.",
                 "verdict": "checked",
@@ -1828,7 +1828,7 @@
                 "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
               },
               {
-                "location": "tools/dashboard/static/app.js:11479",
+                "location": "tools/dashboard/static/app.js:11524",
                 "text": "Поясняет причину существующей проекции или условия отбора, которые не изменились при добавлении PickHarness."
               }
             ]
@@ -1903,20 +1903,20 @@
       "evidence": [
         {
           "object": "Выбор пары",
-          "location": "tools/dashboard/static/app.js:11572",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "Поле и отметка меню получают одну подтверждённую пару.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/dashboard/README.md:1094",
+                "location": "tools/dashboard/README.md:1117",
                 "text": "Поле и отметка меню получают одну подтверждённую пару.",
                 "quote": "Меню чата отмечает доступную пару модели и подписки, выбранную в поле."
               }
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/static/app.js:11572",
+                "location": "tools/dashboard/static/app.js:11617",
                 "text": "Поле и отметка меню получают одну подтверждённую пару.",
                 "quote": "const acceptPick = (pick) => {"
               }
@@ -1925,20 +1925,20 @@
         },
         {
           "object": "Клавиатурный выбор",
-          "location": "tools/dashboard/static/app.js:11631",
+          "location": "tools/dashboard/static/app.js:11676",
           "observation": "Событие change забирает model/harness из выбранной опции и вызывает applyPick.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/dashboard/README.md:1095",
+                "location": "tools/dashboard/README.md:1118",
                 "text": "Событие change забирает model/harness из выбранной опции и вызывает applyPick.",
                 "quote": "Выбор в поле с клавиатуры обновляет отметку."
               }
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/static/app.js:11631",
+                "location": "tools/dashboard/static/app.js:11676",
                 "text": "Событие change забирает model/harness из выбранной опции и вызывает applyPick.",
                 "quote": "chatEffortSet(project, armKey(), lv);"
               }
@@ -2409,8 +2409,8 @@
       "reason": "Меняется отметка в существующем органе выбора модели. Новая панель или кнопка для задач не вводится.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:11572",
-          "location": "tools/dashboard/static/app.js:11572",
+          "object": "tools/dashboard/static/app.js:11617",
+          "location": "tools/dashboard/static/app.js:11617",
           "observation": "Меняется отметка в существующем органе выбора модели. Новая панель или кнопка для задач не вводится.",
           "result": "checked"
         }
@@ -2462,12 +2462,12 @@
       "evidence": []
     },
     {
-      "id": "project-architecture:block-26e0e04a23f2e549",
+      "id": "project-architecture:block-5498fb31c267de6c",
       "source": "project-architecture",
-      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
       "applicability": "not_applicable",
       "result": "checked",
-      "reason": "app-server, tmux и создание носителей не меняются.",
+      "reason": "Изменения ограничены списком записей и локальным выбором модели. Маршруты app-server, отправка уточнений через turn/steer и жизнь носителей не изменены.",
       "evidence": []
     },
     {
@@ -2737,8 +2737,8 @@
       "reason": "Новые строки README описывают наблюдаемый выбор без лишней метафоры и совпадают с браузерной проверкой.",
       "evidence": [
         {
-          "object": "tools/dashboard/README.md:1094",
-          "location": "tools/dashboard/README.md:1094",
+          "object": "tools/dashboard/README.md:1117",
+          "location": "tools/dashboard/README.md:1117",
           "observation": "Новые строки README описывают наблюдаемый выбор без лишней метафоры и совпадают с браузерной проверкой.",
           "result": "checked"
         }

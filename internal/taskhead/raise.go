@@ -232,6 +232,7 @@ func Raise(q Request) (Result, error) {
 	if q.Handoff != "" {
 		acknowledged := h != nil && h.Run != ""
 		retryBeforePass = acknowledged && q.AppServer == nil && old != nil &&
+			old.AppChat == "" && old.Harness == h.Harness &&
 			old.ID == h.Run && old.Handoff == h.Work && old.HandoffPending
 		if h == nil || h.Work != q.Handoff || acknowledged && !q.HandoffRetry && !retryBeforePass || h.Returned == nil || h.Cancelled ||
 			h.Harness != q.Harness || h.App != (q.AppServer != nil) {
@@ -272,7 +273,7 @@ func Raise(q Request) (Result, error) {
 		reason := ""
 		if old.AppChat != "" && (old.AppRecovery || old.AppRecoveryTerminal || dutyOrder) {
 			reason = "запуск закреплён за рабочим разговором Codex"
-		} else if old.AppChat == "" && old.PID > 0 {
+		} else if old.AppChat == "" && old.PID > 0 && !retryBeforePass {
 			status, err := ReadLegacyAppPassStatus(q.Devkit, q.Home, q.ID, old.Started)
 			if err != nil {
 				reason = err.Error()

@@ -232,16 +232,16 @@ var ErrBadRecord = errors.New("назначение без записи")
 // заменяет. Откат это обратные строки: журнал при откате не переписывается,
 // новая переписка, заведённая после назначения, не удаляется.
 func Put(home string, b Bind) error {
-	_, err := put(home, b, false)
+	_, err := storeBinding(home, b, false)
 	return err
 }
 
 // PutIfUnassigned восстанавливает отсутствующее назначение под замком журнала.
 func PutIfUnassigned(home string, b Bind) (bool, error) {
-	return put(home, b, true)
+	return storeBinding(home, b, true)
 }
 
-func put(home string, b Bind, onlyUnassigned bool) (bool, error) {
+func storeBinding(home string, b Bind, onlyUnassigned bool) (bool, error) {
 	b.Record = strings.ToUpper(strings.TrimSpace(b.Record))
 	if b.Record == "" {
 		return false, ErrBadRecord

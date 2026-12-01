@@ -80,7 +80,7 @@ func TestFoldTailWins(t *testing.T) {
 	if got := off["DK-1"]; got.Chat != "" || got.Record != "DK-1" {
 		t.Fatalf("снятие не прочиталось пустым разговором: %+v", got)
 	}
-	if _, hit := Parse([]byte(stamp(3)+" назначение DK-3 разговор - источник снято"))["DK-3"]; !hit {
+	if _, hit := Parse([]byte(stamp(3) + " назначение DK-3 разговор - источник снято"))["DK-3"]; !hit {
 		t.Fatal("снятая запись пропала из свёртки целиком, а читателю надо отличать её от неназначавшейся")
 	}
 }
@@ -184,6 +184,26 @@ func TestPutReplacesRecordsCarrier(t *testing.T) {
 	// У записи без ID назначения не бывает.
 	if err := put(t, home, Bind{Chat: "chat-c", Source: ByHand}); err != ErrBadRecord {
 		t.Fatalf("запись без ID прошла: %v", err)
+	}
+}
+
+func TestPutIfUnassignedKeepsManualAssignment(t *testing.T) {
+	home := t.TempDir()
+	recovered := Bind{Record: "DK-1", Chat: "chat-a", Project: "devkit", Source: ByWork}
+	if ok, err := PutIfUnassigned(home, recovered); err != nil || !ok {
+		t.Fatalf("первое назначение: %v, %v", ok, err)
+	}
+	if ok, err := PutIfUnassigned(home, recovered); err != nil || !ok {
+		t.Fatalf("повтор назначения: %v, %v", ok, err)
+	}
+	if err := Put(home, Bind{Record: "DK-1", Chat: "chat-b", Project: "devkit", Source: ByHand}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := PutIfUnassigned(home, recovered); err != nil || ok {
+		t.Fatalf("восстановление поверх ручного назначения: %v, %v", ok, err)
+	}
+	if got := Load(home)["DK-1"]; got.Chat != "chat-b" || got.Source != ByHand {
+		t.Fatalf("ручное назначение изменилось: %+v", got)
 	}
 }
 

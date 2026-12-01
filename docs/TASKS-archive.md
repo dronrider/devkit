@@ -851,3 +851,4 @@ Append-only журнал закрытых задач, растёт свобод�
 | DK-1765 | Чат дашборда показывает разметку вместо материалов Codex | bug | P2 | 2026-11-29 | [tasks/archive/2026/DK-1765.md](tasks/archive/2026/DK-1765.md) |
 | DK-1759 | После smoke агентская задача застревает в Check на разборе долга | bug | P1 | 2026-12-01 | [tasks/archive/2026/DK-1759.md](tasks/archive/2026/DK-1759.md) |
 | DK-1767 | Чат Codex отклоняет сообщения во время хода | bug | P1 | 2026-12-01 | [tasks/archive/2026/DK-1767.md](tasks/archive/2026/DK-1767.md) |
+| DK-1766 | Делегирование Codex из worktree прерывается до разработки | bug | P1 | 2026-12-01 | [tasks/archive/2026/DK-1766.md](tasks/archive/2026/DK-1766.md) |

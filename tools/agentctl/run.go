@@ -549,9 +549,16 @@ func codexDelegateCheck(model *exec.Cmd, id, role, home string) error {
 	if err := os.MkdirAll(planDir(home), 0755); err != nil {
 		return fmt.Errorf("agentctl plan set в %s: %w", planDir(home), err)
 	}
-	// Both the atomic rename and its temporary file need a writable path.
-	// A directory grant would expose other concurrent sessions' plans.
-	roots, err := json.Marshal([]string{addr.file, addr.file + ".tmp"})
+	ctx, cancel := context.WithTimeout(context.Background(), codexDelegateProbeTimeout)
+	defer cancel()
+	options := model.Args[1:i]
+	configuredRoots, err := codexConfiguredRoots(ctx, model, options)
+	if err != nil {
+		return fmt.Errorf("предполёт Codex в %s, config/read: %w", model.Dir, err)
+	}
+	// The CLI override replaces the list. Preserve the resolved profile roots
+	// and add only the two paths needed for atomic writes to this plan.
+	roots, err := json.Marshal(append(configuredRoots, addr.file, addr.file+".tmp"))
 	if err != nil {
 		return err
 	}
@@ -563,10 +570,22 @@ func codexDelegateCheck(model *exec.Cmd, id, role, home string) error {
 		return err
 	}
 	args := append(slices.Clone(model.Args[1:i]), "sandbox", "--", agentctl, "delegate-check", id, role)
-	ctx, cancel := context.WithTimeout(context.Background(), codexDelegateProbeTimeout)
-	defer cancel()
+	probe := codexProbeCommand(ctx, model, args...)
+	probe.ExtraFiles = model.ExtraFiles
+	if output, err := probe.CombinedOutput(); err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return fmt.Errorf("предполёт Codex в %s: проверка служебных операций не завершилась за %s: %w", model.Dir, codexDelegateProbeTimeout, ctx.Err())
+		}
+		return fmt.Errorf("предполёт Codex в %s: %w: %s", model.Dir, err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+// codexProbeCommand uses the same local Codex executable, environment and tree
+// as the delegate. The deadline covers its children and output pipes.
+func codexProbeCommand(ctx context.Context, model *exec.Cmd, args ...string) *exec.Cmd {
 	probe := exec.CommandContext(ctx, model.Path, args...)
-	probe.Dir, probe.Env, probe.ExtraFiles = model.Dir, model.Env, model.ExtraFiles
+	probe.Dir, probe.Env = model.Dir, model.Env
 	// The sandbox runs the probe as a child. Stop the group so a blocked
 	// child cannot survive the deadline while holding a service lock.
 	probe.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -579,13 +598,7 @@ func codexDelegateCheck(model *exec.Cmd, id, role, home string) error {
 	}
 	// An escaped descendant may still hold the output pipes open.
 	probe.WaitDelay = time.Second
-	if output, err := probe.CombinedOutput(); err != nil {
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return fmt.Errorf("предполёт Codex в %s: проверка служебных операций не завершилась за %s: %w", model.Dir, codexDelegateProbeTimeout, ctx.Err())
-		}
-		return fmt.Errorf("предполёт Codex в %s: %w: %s", model.Dir, err, strings.TrimSpace(string(output)))
-	}
-	return nil
+	return probe
 }
 
 func checkDelegateWrites(root, id, role string) error {

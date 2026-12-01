@@ -44,7 +44,7 @@ func HandoffBaseline(root, tree, id string) (string, error) {
 	return fmt.Sprintf("%s %x %d", strings.TrimSpace(head), review.Sum(nil), green.Unix()), nil
 }
 
-func (q Request) handoffReady(h *taskstate.Handoff) error {
+func (q Request) prepareHandoff(h *taskstate.Handoff) error {
 	root := stage.MainRoot(q.Root)
 	rec, err := stage.Load(stage.Path(q.Home, root, q.ID))
 	if err != nil {

@@ -318,7 +318,7 @@ func Raise(q Request) (Result, error) {
 	}
 
 	if q.Handoff != "" {
-		if err := q.handoffReady(h); err != nil {
+		if err := q.prepareHandoff(h); err != nil {
 			res.Code, res.Rung = CodeBusy, RungLock
 			res.say("%s: %v", q.ID, err)
 			return res, nil

@@ -1,10 +1,10 @@
 {
   "version": 1,
   "id": "DK-027",
-  "base_sha": "8497afdd3cf616001055b7ad1790be5f6748c15f",
-  "head_sha": "2c35cce9a09262d57808d1ff01c47505b42dd824",
-  "code_hash": "6db4cbb261358478df3ae34ca76668d587867625f92c42215ff81fba8a0f92c7",
-  "task_hash": "4cecec9e8ba83cdb0663da45c7bf1c7e3545236b18f206a87e6c686b8c26f2a8",
+  "base_sha": "a037f34b34edd9297b5f8fb83a12723de8e4cfc8",
+  "head_sha": "1656223180cdf6e324d59c9e43e89d6b1b7a962b",
+  "code_hash": "ca3efd18d82ea19bfa9c668476e9bf0137699fcaa63c5259609b4912708a9174",
+  "task_hash": "014a0d605d4b21ea9db3bd3d5fbf2965082007f7ba0280c0483faf8a59cdac70",
   "sources": [
     {
       "name": "common-architecture",
@@ -28,7 +28,7 @@
       "name": "project-architecture",
       "path": "project:docs/ARCHITECTURE.md",
       "status": "present",
-      "hash": "9a1bdafe01c229b0b920d98169355470da239bafdb365039de60f48f69f26870"
+      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
     },
     {
       "name": "project-style",
@@ -1768,12 +1768,12 @@
       "evidence": []
     },
     {
-      "id": "project-architecture:block-26e0e04a23f2e549",
+      "id": "project-architecture:block-5498fb31c267de6c",
       "source": "project-architecture",
-      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
       "applicability": "not_applicable",
       "result": "checked",
-      "reason": "Предмет раздела не затронут. Дифф меняет только диагностику для fixture devkitctl, без путей dashboard, taskhead, чата, транзакций и доставки. Проверена граница нового файла.",
+      "reason": "Дифф меняет два Python-теста диагностики devkitctl. Уточнения в обычном чате, маршрутизация app-server и состояние нити не затронуты.",
       "evidence": []
     },
     {

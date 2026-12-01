@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestRunPreflightBeforeModel(t *testing.T) {
@@ -37,7 +36,7 @@ case "$3" in
 sandbox)
   if test "$REFUSAL" = "timeout"; then
     touch probe-waiting
-    sleep 4
+    sleep 20
   fi
   test "$4" = "--" && test "$6" = "delegate-check" && test "$7" = "T-001" && test "$8" = "$EXPECTED_ROLE" || exit 14
   if test -n "$REFUSAL"; then echo "$REFUSAL unavailable" >&2; exit 1; fi
@@ -55,11 +54,6 @@ esac
 			t.Setenv("REFUSAL", refusal)
 			writeProfile(t, kit, "echocli", fmt.Sprintf("[delegate]\nmode = \"cli\"\npreflight = \"codex-workspace\"\ncommand = [%q, \"-c\", \"sandbox_mode=\\\"workspace-write\\\"\", \"exec\", \"{prompt}\"]\n\n[hooks]\n\n[quota]\n", client))
 			writeMachine(t, kit, "enabled = [\"echocli\"]\ndefault = \"echocli\"\n\n[echocli]\nmini = \"cheap\"\nbase = \"cheap\"\npro = \"strong\"\nmax = \"strong\"\n")
-			if refusal == "timeout" {
-				previous := codexDelegateProbeTimeout
-				codexDelegateProbeTimeout = 2 * time.Second
-				t.Cleanup(func() { codexDelegateProbeTimeout = previous })
-			}
 			var output bytes.Buffer
 			code, err := cmdRun(root, "T-001", tc.role, "", work, &output, &output)
 			_, modelErr := os.Stat(filepath.Join(work, "model-ran"))

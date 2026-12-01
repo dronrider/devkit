@@ -17,6 +17,7 @@ import (
 )
 
 type Run struct {
+	Handoff             string `json:"handoff,omitempty"`
 	ID                  string `json:"id"`
 	Harness             string `json:"harness"`
 	Model               string `json:"model"`
@@ -32,11 +33,12 @@ type Run struct {
 }
 
 type State struct {
-	Version int    `json:"version"`
-	Root    string `json:"root"`
-	Task    string `json:"task"`
-	Stopped bool   `json:"stopped"`
-	Run     *Run   `json:"run,omitempty"`
+	Version int      `json:"version"`
+	Root    string   `json:"root"`
+	Task    string   `json:"task"`
+	Stopped bool     `json:"stopped"`
+	Run     *Run     `json:"run,omitempty"`
+	Handoff *Handoff `json:"handoff,omitempty"`
 }
 
 type Guard struct {
@@ -100,43 +102,51 @@ func acquire(home, root, task string, wait time.Duration) (*Guard, error) {
 	}
 
 	g := &Guard{path: path, lock: lock, State: State{Version: 1, Root: canonical, Task: strings.ToUpper(strings.TrimSpace(task))}}
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	state, err := read(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return g, nil
+	}
+	if err == nil && (state.Root != canonical || state.Task != g.State.Task) {
+		err = fmt.Errorf("чужое состояние задачи")
 	}
 	if err != nil {
 		g.Close()
 		return nil, err
 	}
+	g.State = state
+	return g, nil
+}
+
+func read(path string) (State, error) {
+	var state State
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return state, err
+	}
 	defer f.Close()
 	raw, err := io.ReadAll(io.LimitReader(f, 65537))
 	if err != nil || len(raw) > 65536 {
-		g.Close()
-		return nil, fmt.Errorf("состояние не прочитано либо слишком велико")
+		return state, fmt.Errorf("состояние не прочитано либо слишком велико")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	var state State
 	if err = dec.Decode(&state); err == nil {
 		var extra any
 		if dec.Decode(&extra) != io.EOF {
 			err = fmt.Errorf("лишние данные состояния")
 		}
 	}
-	if err == nil && (state.Version != 1 || state.Root != canonical || state.Task != g.State.Task) {
-		err = fmt.Errorf("чужое либо неизвестное состояние задачи")
+	if err == nil && state.Version != 1 {
+		err = fmt.Errorf("неизвестное состояние задачи")
 	}
 	if err != nil {
-		g.Close()
-		return nil, fmt.Errorf("состояние задачи не прочитано: %w", err)
+		return state, fmt.Errorf("состояние задачи не прочитано: %w", err)
 	}
 	var required map[string]json.RawMessage
 	if err = json.Unmarshal(raw, &required); err != nil || len(required["stopped"]) == 0 || string(required["stopped"]) == "null" {
-		g.Close()
-		return nil, fmt.Errorf("нет явного признака остановки")
+		return state, fmt.Errorf("нет явного признака остановки")
 	}
-	g.State = state
-	return g, nil
+	return state, nil
 }
 
 func (g *Guard) Close() error {
@@ -194,6 +204,9 @@ func SetStopped(home, root, task string, stopped bool) error {
 		g.State.Run = nil
 	}
 	g.State.Stopped = stopped
+	if stopped && g.State.Handoff != nil {
+		g.State.Handoff.Cancelled = true
+	}
 	return g.Save()
 }
 

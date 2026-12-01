@@ -545,6 +545,10 @@ func verdictNote(v verdict, c correction, cp goalCap, qf quotaFacts, tm tierMode
 // записи. Возвращает открытый вид, по нему run закрывает этап на выходе
 // подпроцесса.
 func openVerdictStage(root, id, role, note string, now time.Time) (string, error) {
+	return openVerdictStageWork(root, id, role, note, "", now)
+}
+
+func openVerdictStageWork(root, id, role, note, work string, now time.Time) (string, error) {
 	if _, err := os.Stat(filepath.Join(root, "docs", "tasks", id+".md")); err != nil {
 		if os.IsNotExist(err) {
 			return "", fmt.Errorf("файла задачи нет, завести: taskctl file %s", id)
@@ -558,7 +562,7 @@ func openVerdictStage(root, id, role, note string, now time.Time) (string, error
 	} else if rec, err := stage.Load(stage.Path(home, main, id)); err == nil && afterReview(rec) {
 		kind = stage.Rework
 	}
-	return kind, stage.Open(home, main, id, kind, note, now)
+	return kind, stage.OpenWork(home, main, id, kind, note, work, now)
 }
 
 // afterReview отвечает, стоит ли последним этапом работы записи ревью либо

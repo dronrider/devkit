@@ -17,6 +17,7 @@ import unittest.mock
 from pathlib import Path
 
 import lift
+import taskstate
 
 
 def board(rows, key="in-progress", backlog=None):
@@ -380,6 +381,48 @@ class LiftRowsCase(unittest.TestCase):
         self.assertRegex(doc, r"(?m)^- \d{4}-\d{2}-\d{2} \d{2}:\d{2} "
                               r"строка поднята тиком, задание: продолжать строку$")
         self.assertIn("- 2026-10-09 строка поднята тиком\n", doc)
+
+
+class HandoffCase(unittest.TestCase):
+    def test_returned_work_survives_interrupted_tick_without_second_launch(self):
+        with tempfile.TemporaryDirectory() as base:
+            home = Path(base) / "home"
+            root = Path(base) / "proj"
+            root.mkdir()
+            devhome = home / ".devkit"
+            name = taskstate.path(home, root, "DK-7")
+            name.parent.mkdir(parents=True)
+            state = {
+                "version": 1, "root": str(root.resolve()), "task": "DK-7",
+                "stopped": False,
+                "handoff": {
+                    "work": "job-1768", "kind": "разработка", "round": 1,
+                    "harness": "stub", "returned": {"code": 0},
+                },
+            }
+            name.write_text(json.dumps(state), encoding="utf-8")
+            closed = dict(row("DK-7", "разработка", ""), stage_state="закрыт",
+                          stage_round=1, stage_head="голова жива")
+            launches = []
+
+            def call(argv, **kwargs):
+                if argv[3:5] == ["run", "DK-7"]:
+                    self.assertIn("--handoff", argv)
+                    self.assertIn("job-1768", argv)
+                    launches.append(argv)
+                    state["handoff"]["run"] = "run-1768"
+                    name.write_text(json.dumps(state), encoding="utf-8")
+                    raise RuntimeError("тик прерван после подтверждения запуска")
+                return subprocess.CompletedProcess(argv, 0, board([closed]), "")
+
+            with self.assertRaisesRegex(RuntimeError, "тик прерван"):
+                lift.lift_root(str(root), call=call, taskctl="taskctl",
+                               agentctl="agentctl", home=str(devhome))
+            closed["stage_head"] = "головы нет"
+            _, raised = lift.lift_root(str(root), call=call, taskctl="taskctl",
+                                       agentctl="agentctl", home=str(devhome))
+            self.assertEqual(raised, 0)
+            self.assertEqual(len(launches), 1)
 
 
 class CapacityCase(unittest.TestCase):

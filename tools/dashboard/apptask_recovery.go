@@ -223,7 +223,7 @@ func (s *server) appTaskRecoveryTick(stop <-chan struct{}) error {
 			s.logf("восстановление Codex %s: %v", sid, err)
 		}
 	}
-	return failures
+	return errors.Join(failures, s.appTaskHandoffTick(stop))
 }
 
 func (s *server) appTaskRecoveryWaiting(p *Project, sid string, st chatStore) (bool, error) {

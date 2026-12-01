@@ -180,10 +180,30 @@ def terminal_app_roots(home):
     return roots
 
 
+def _sync_directory(name):
+    fd = os.open(name, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _mkdir_durable(name):
+    if name.is_dir():
+        return
+    _mkdir_durable(name.parent)
+    name.mkdir(mode=0o700, exist_ok=True)
+    _sync_directory(name.parent)
+
+
 @contextlib.contextmanager
-def locked(home, root, task, timeout=30):
+def locked(home, root, task, timeout=30, create=False):
     name = path(home, root, task)
-    fd = os.open(str(name) + ".lock", os.O_RDWR | os.O_NOFOLLOW)
+    flags = os.O_RDWR | os.O_NOFOLLOW
+    if create:
+        _mkdir_durable(name.parent)
+        flags |= os.O_CREAT
+    fd = os.open(str(name) + ".lock", flags, 0o600)
     with os.fdopen(fd, "r+") as lock:
         deadline = time.monotonic() + max(0, timeout)
         while True:
@@ -194,7 +214,14 @@ def locked(home, root, task, timeout=30):
                 if time.monotonic() >= deadline:
                     raise TimeoutError("замок состояния задачи занят")
                 time.sleep(min(0.01, max(0, deadline - time.monotonic())))
-        yield read(home, root, task)
+        try:
+            data = read(home, root, task)
+        except FileNotFoundError:
+            if not create:
+                raise
+            data = {"version": 1, "root": os.path.realpath(root),
+                    "task": task.upper(), "stopped": False}
+        yield data
 
 
 def save(home, root, task, data):
@@ -207,16 +234,33 @@ def save(home, root, task, data):
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(tmp, name)
-        directory = os.open(name.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        _sync_directory(name.parent)
     finally:
         try:
             os.unlink(tmp)
         except FileNotFoundError:
             pass
+
+
+def register_handoff(home, root, task, work, kind, stage_round, harness):
+    with locked(home, root, task, create=True) as data:
+        if data["stopped"]:
+            return False
+        if (data.get("handoff") or {}).get("work") != work:
+            data["handoff"] = {"work": work, "kind": kind,
+                               "round": stage_round, "harness": harness}
+            save(home, root, task, data)
+        return True
+
+
+def return_handoff(home, root, task, work):
+    with locked(home, root, task) as data:
+        h = data.get("handoff") or {}
+        if h.get("work") != work or "returned" in h:
+            return False
+        h["returned"] = {}
+        save(home, root, task, data)
+        return True
 
 
 def acknowledge(home, root, task, run_id, pid):
@@ -226,6 +270,13 @@ def acknowledge(home, root, task, run_id, pid):
             raise ValueError("остановка либо другой исходный запуск")
         run["pid"] = pid
         run["group"] = os.getpgid(pid)
+        if run.get("handoff"):
+            handoff = data.get("handoff") or {}
+            if (handoff.get("work") != run["handoff"] or
+                    not isinstance(handoff.get("returned"), dict) or
+                    handoff.get("run") not in (None, run_id)):
+                raise ValueError("передача либо подтверждённый запуск изменились")
+            handoff["run"] = run_id
         save(home, root, task, data)
 
 

@@ -102,6 +102,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hookio
 import stagerun
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "tools", "devkitctl"))
+import taskstate
+
 HOME_DIR = os.path.join(os.path.expanduser("~"), ".devkit")
 REGISTRY_DIR = os.path.join(HOME_DIR, "agents")
 LOG = os.path.join(HOME_DIR, "agents.log")
@@ -422,8 +425,8 @@ def stage_mark(event, env, now):
 def stage_write(event, env, now, task):
     home = stagerun.home_dir(env)
     root = stagerun.main_root(hookio.tree_root(event.cwd) or event.cwd)
-    kind = stage_kind(event.agent_type, stagerun.last_work(home, root, task),
-                      board_section(root, task))
+    section = board_section(root, task)
+    kind = stage_kind(event.agent_type, stagerun.last_work(home, root, task), section)
     if not kind:
         return None
     model = stage_model(event)
@@ -431,15 +434,31 @@ def stage_write(event, env, now, task):
         log(event.session, event.agent_id, "этап",
             "%s %s: модель не названа параметром спавна, исполнитель в запись не лёг" % (kind, task), env)
     note = stage_note(event, model)
+    mark = {"task": task, "root": root, "kind": kind, "started": now}
+    if (kind in (stagerun.DEV, stagerun.REWORK, stagerun.REVIEW)
+            and section.startswith("In progress") and not env.get("DEVKIT_TASK_LOCK_FROM")
+            and not env.get("DEVKIT_GROOM_SOURCE")):
+        stages = stagerun.load(stagerun.path(home, root, task))["stages"]
+        if any(s["work"] == event.agent_id for s in stages):
+            return None
+        round = 1 + sum(s["kind"] == kind for s in stages)
+        harness = (env.get("DEVKIT_HARNESS") or "claude-code").strip()
+        mark["handoff"] = taskstate.register_handoff(home, root, task, event.agent_id,
+                                                      kind, round, harness)
+        if mark["handoff"]:
+            log(event.session, event.agent_id, "передача",
+                "%s %s, круг %d" % (task, kind, round), env)
     if event.kind == hookio.AGENT_RETURNED:
         start = now - max(0.0, event.duration)
+        if mark.get("handoff"):
+            taskstate.return_handoff(home, root, task, event.agent_id)
         stagerun.put(home, root, task, kind, note + ", " + stagerun.work_note(event.report, event.duration),
                      event.session, start, end=now, work=event.agent_id)
         log(event.session, event.agent_id, "этап", "%s %s, закрыт концом синхронного субагента" % (kind, task), env)
         return None
     stagerun.put(home, root, task, kind, note, event.session, now, work=event.agent_id)
     log(event.session, event.agent_id, "этап", "%s %s" % (kind, task), env)
-    return {"task": task, "root": root, "kind": kind, "started": now}
+    return mark
 
 
 def stage_close(entry, event, env, now):
@@ -454,7 +473,10 @@ def stage_close(entry, event, env, now):
     extra = stagerun.work_note(event.message, seconds)
     model = short_model(transcript_model(event.agent_transcript))
     try:
-        closed = stagerun.close(stagerun.home_dir(env), mark["root"], mark["task"], mark["kind"], now, extra,
+        home = stagerun.home_dir(env)
+        if mark.get("handoff") and taskstate.return_handoff(home, mark["root"], mark["task"], event.agent_id):
+            log(event.session, event.agent_id, "передача", "%s вернулась" % mark["task"], env)
+        closed = stagerun.close(home, mark["root"], mark["task"], mark["kind"], now, extra,
                                 event.agent_id, model=model)
     except (OSError, ValueError) as e:
         log(event.session, event.agent_id, "этап", "%s %s не закрыт: %s" % (mark["kind"], mark["task"], e), env)
@@ -781,6 +803,8 @@ def handle(event, env=None, now=None, sleep=time.sleep, stream=None):
         mark = stage_mark(event, env, now) if event.job == SUBAGENT_JOB else None
 
         def add(agents):
+            if event.agent_id in agents and event.job == SUBAGENT_JOB:
+                return agents
             launched(agents, event, now)
             if mark:
                 agents[event.agent_id]["stage"] = mark

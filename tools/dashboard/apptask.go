@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -545,6 +546,8 @@ func (s *server) startAppTask(w http.ResponseWriter, p *Project, id string, h *H
 type appTaskStartOptions struct {
 	replyOnce bool
 	recover   bool
+	handoff   string
+	retryRun  string
 }
 
 func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st chatStore, h *Harness, tier, order string, options appTaskStartOptions, message appTaskMessage) error {
@@ -565,7 +568,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		}
 	}
 	fail := func(err error) error {
-		if !recover {
+		if !recover && options.handoff == "" {
 			if !taskhead.Working(taskhead.LockPath(realHomeFn(), id)) {
 				s.mainChatAssign(id, sid, p.Name, "работа")
 			}
@@ -581,7 +584,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		respond(status, body)
 		return err
 	}
-	if !replyOnce && !recover {
+	if !replyOnce && !recover && options.handoff == "" {
 		if err := s.chatStoreWrite(sid, st); err != nil {
 			return fail(err)
 		}
@@ -612,6 +615,22 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 	q.AppServer = &taskhead.AppServerCarrier{ReplyOnce: replyOnce, Chat: sid, Recover: recover, Command: []string{"python3", taskRunPath(s.cfg.Roots), "--app-turn-client", socket, a.token}}
 	if recover {
 		q.AppServer.BeforeStart = func() error { return s.appTaskRecoveryGuard(p, sid, st) }
+	}
+	if options.handoff != "" {
+		q.Handoff = options.handoff
+		q.HandoffRetry = options.retryRun != ""
+		q.ExpectedRun = options.retryRun
+		q.HandoffGuard = func() error { return s.guardAppTaskHandoff(p, st) }
+		q.AppServer.BeforeStart = func() error {
+			current, err := s.appTaskRecoveryStore(sid)
+			if err != nil {
+				return err
+			}
+			if current.Thread != "" {
+				return errors.New("у передачи уже есть нить рабочего разговора")
+			}
+			return s.chatStoreWrite(sid, st)
+		}
 	}
 
 	s.appMu.Lock()
@@ -665,7 +684,11 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 	if err != nil || res.Code != taskhead.CodeRaised {
 		s.appTaskClose(a)
 		if err == nil && res.Code == taskhead.CodeBusy {
-			why := errors.New(runBusy(id, "общий замок головы занят"))
+			where := "общий замок головы занят"
+			if options.handoff != "" && len(res.Lines) > 0 {
+				where = strings.TrimPrefix(res.Lines[len(res.Lines)-1], id+": ")
+			}
+			why := errors.New(runBusy(id, where))
 			respond(http.StatusConflict, map[string]string{"error": why.Error()})
 			return why
 		}
@@ -676,6 +699,9 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 	}
 	if !recover {
 		s.mainChatAssign(id, sid, p.Name, "работа")
+	}
+	if options.handoff != "" {
+		s.logf("передача %s для %s в %s: %s", options.handoff, id, p.Name, strings.Join(res.Lines, ", "))
 	}
 	s.appWorkers.Go(func() {
 		tick := time.NewTicker(100 * time.Millisecond)

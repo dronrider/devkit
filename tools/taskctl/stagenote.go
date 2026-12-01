@@ -109,43 +109,6 @@ func readProgressRecord(main, id string) *stage.Record {
 	return rec
 }
 
-// lastEnded это этап работы записи, кончившийся позже прочих: он и стоит
-// под строкой, когда открытого нет. Берётся по концу, а не по месту в записи:
-// синхронная вычитка ложится поверх идущей разработки и в записи стоит
-// последней, а кончается раньше неё. При равных концах побеждает тот, что
-// записан позже. Закрытые ожидания не в счёт: ожидание это остановка на
-// этапе, а не этап (DK-1119), и кончившаяся остановка ничего не говорит о
-// том, где задача встала. Строка после снятой парковки про ожидание не
-// говорит (DK-1193), и запись из одних закрытых ожиданий строки не даёт.
-func lastEnded(rec stage.Record) (stage.Stage, bool) {
-	at := -1
-	for i, s := range rec.Stages {
-		if !s.Ended() || !stage.IsWork(s.Kind) {
-			continue
-		}
-		if at < 0 || !s.End.Before(rec.Stages[at].End) {
-			at = i
-		}
-	}
-	if at < 0 {
-		return stage.Stage{}, false
-	}
-	return rec.Stages[at], true
-}
-
-// stageRound это круг этапа: сколько этапов того же вида накопил пакет
-// записи, сам этап включая. Отдельного поля круга в записи нет, и заводить его
-// значило бы править всех писателей этапов (предмет DK-911).
-func stageRound(rec stage.Record, kind string) int {
-	n := 0
-	for _, s := range rec.Stages {
-		if s.Kind == kind {
-			n++
-		}
-	}
-	return n
-}
-
 // taskSessions называет сессии, ведущие задачу: все рабочие сессии из реестра
 // чатов (LLD DK-430, решение 8: у строки бывает и чат поверх работы конвейера)
 // плюс сессия, открывшая этап. Запись этапа хранит только последнюю, а реестр
@@ -177,6 +140,7 @@ type jsonStage struct {
 	State   string `json:"stage_state"`
 	Since   int64  `json:"stage_since"`
 	End     int64  `json:"stage_end,omitempty"`
+	Work    string `json:"stage_work,omitempty"`
 	Round   int    `json:"stage_round"`
 	Age     string `json:"stage_age"`
 	Session string `json:"stage_session,omitempty"`
@@ -204,7 +168,7 @@ func (v *stageView) mark(id string) *jsonStage {
 	if !ok {
 		return v.markClosed(id, rec)
 	}
-	m := &jsonStage{Kind: live.Kind, State: stageOpen, Since: live.Start.Unix(), Round: stageRound(rec, live.Kind), Age: ageSince(live.Start, v.now)}
+	m := &jsonStage{Kind: live.Kind, State: stageOpen, Since: live.Start.Unix(), Work: live.Work, Round: rec.Round(live.Kind), Age: ageSince(live.Start, v.now)}
 	// Хвост о сессии стоит там, где этап требует живой сессии (решение
 	// человека по DK-910, развилка «секции»). Отвечает на это словарь этапов,
 	// stage.NeedsSession, своего списка у списка нет: словарь DK-911 меняет
@@ -223,11 +187,11 @@ func (v *stageView) mark(id string) *jsonStage {
 // а вот сессия, которая поднимет следующий, либо есть, либо нет, и это
 // второе видно только здесь: дальше конвейер молчит (DK-1205).
 func (v *stageView) markClosed(id string, rec stage.Record) *jsonStage {
-	last, ok := lastEnded(rec)
+	last, ok := rec.LastEndedWork()
 	if !ok {
 		return nil
 	}
-	m := &jsonStage{Kind: last.Kind, State: stageClosed, Since: last.Start.Unix(), End: last.End.Unix(), Round: stageRound(rec, last.Kind), Age: ageSince(last.End, v.now)}
+	m := &jsonStage{Kind: last.Kind, State: stageClosed, Since: last.Start.Unix(), End: last.End.Unix(), Work: last.Work, Round: rec.Round(last.Kind), Age: ageSince(last.End, v.now)}
 	m.Head = headWords(peers.Judge(v.peers, v.taskSessions(id, last), v.now), v.now)
 	return m
 }

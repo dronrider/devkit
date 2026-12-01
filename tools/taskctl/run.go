@@ -23,6 +23,7 @@ type runOpts struct {
 	continueStopped              bool
 	recoveryAttempt, previousRun string
 	diagnosticRun                string
+	handoff                      string
 	// reply это заказ головы по лежащей в чате задачи реплике (DK-1194): текст
 	// заказа собирает taskhead.ReplyOrder, и зовущему его переписывать нечем.
 	reply bool
@@ -46,6 +47,9 @@ func runRequest(root, home, id string, o runOpts) (taskhead.Request, error) {
 		return taskhead.Request{}, err
 	}
 	order := o.order
+	if o.handoff != "" && o.reply {
+		return taskhead.Request{}, fmt.Errorf("передача несовместима с заказом ответа человеку")
+	}
 	if o.reply {
 		if order != "" {
 			return taskhead.Request{}, fmt.Errorf("--reply и --order вместе не идут: заказ по реплике собирается сам")
@@ -58,7 +62,7 @@ func runRequest(root, home, id string, o runOpts) (taskhead.Request, error) {
 		Harness: harness, Model: o.model, ContinueStopped: o.continueStopped,
 		RecoveryAttempt: o.recoveryAttempt, PreviousRun: o.previousRun, DiagnosticRun: o.diagnosticRun,
 		Order: order, Again: o.again, Hidden: o.hidden, Wanted: true,
-		Adopt: adopt}, nil
+		Adopt: adopt, Handoff: o.handoff}, nil
 }
 
 // runPickWait ограничивает вопрос вердикту: подъём не должен висеть на agentctl.
@@ -120,6 +124,28 @@ func taskGoal(root, id string) string {
 	return filepath.Join("docs", "tasks", key+".md")
 }
 
+func guardHandoff(root, id string) error {
+	b, err := LoadBoard(boardPath(root))
+	if err != nil {
+		return err
+	}
+	row := b.find(id)
+	if row == nil || (row.Sect != "in-progress" && row.Sect != "check") || goalRow(row.Title) {
+		return fmt.Errorf("строка %s больше не доступна конвейеру", id)
+	}
+	if row.Sect == "check" && acceptOf(row.Title) != acceptAgent {
+		return fmt.Errorf("%s ждёт приёмки человеком", id)
+	}
+	arch, err := LoadArchive(archivePath(root))
+	if err != nil {
+		return err
+	}
+	if held := newEdges(root, b, arch).heldIDs(row); len(held) != 0 {
+		return fmt.Errorf("%s держат %s", id, strings.Join(held, ", "))
+	}
+	return nil
+}
+
 // cmdRun исполняет заказ подъёма и отдаёт отчёт со ступенью и кодом выхода.
 // При ошибке команда возвращает taskhead.CodeSetup.
 func cmdRun(root, id string, o runOpts) (string, int, error) {
@@ -133,6 +159,9 @@ func cmdRun(root, id string, o runOpts) (string, int, error) {
 	}
 	// Подбор модели нужен только при запуске нового клиента.
 	id, harness := q.ID, q.Harness
+	if q.Handoff != "" {
+		q.HandoffGuard = func() error { return guardHandoff(root, id) }
+	}
 	q.Pick = func() (string, error) { return runPick(root, id, harness) }
 	res, err := taskhead.Raise(q)
 	if err != nil {

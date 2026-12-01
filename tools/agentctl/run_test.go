@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskhead"
+	"github.com/dronrider/devkit/internal/taskstate"
 )
 
 // Контур делегирования собирается синтетический: живого клиента чужого
@@ -348,6 +350,24 @@ func TestRunCLIExitCode(t *testing.T) {
 	if code != 7 {
 		t.Fatalf("код возврата %d, жду 7: %s", code, out)
 	}
+	state, err := taskstate.Acquire(kit, stage.MainRoot(root), "T-001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	h := state.State.Handoff
+	if h == nil || h.Work == "" || h.Round != 1 || h.Returned == nil || h.Returned.Code == nil || *h.Returned.Code != 7 {
+		t.Fatalf("исход делегирования не сохранён: %+v", h)
+	}
+	rec, err := stage.Load(stage.Path(kit, stage.MainRoot(root), "T-001"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended, ok := rec.LastEndedWork()
+	if !ok || ended.Work != h.Work {
+		t.Fatalf("этап не связан с передачей: %+v", ended)
+	}
+
 }
 
 // TestRunCLISignal: подпроцесс, убитый сигналом, кода выхода не имеет, и наружу

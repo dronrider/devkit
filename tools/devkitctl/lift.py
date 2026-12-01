@@ -204,7 +204,7 @@ ORPHAN_PATTERNS = (
 # реплики. У находки по реплике заказ пуст: его собирает лестница по флагу.
 # Признак нужен отчёту, зову и флагу: молчание в ответ человеку и осиротевшая
 # работа это разные события, а очередь подъёма у них одна.
-Find = collections.namedtuple("Find", "id order why reply")
+Find = collections.namedtuple("Find", "id order why reply handoff", defaults=(None,))
 
 
 def log_path(home=None):
@@ -732,6 +732,25 @@ def app_terminal_root(root, call=None, taskctl=None, home=None):
     return report_app_terminal_incidents(root, rows, runs, home=home)
 
 
+def handoff_rows(root, rows, home=None):
+    import taskstate
+    userhome = user_home(home) or Path.home()
+    current = {}
+    for row in rows:
+        tid = row.get("id") or ""
+        try:
+            state = taskstate.read(userhome, root, tid)
+        except (OSError, ValueError):
+            continue
+        h = state.get("handoff")
+        if (isinstance(h, dict) and isinstance(h.get("work"), str) and h["work"]
+                and h.get("kind") == row.get("stage")
+                and h.get("round") == row.get("stage_round")
+                and (not row.get("stage_work") or h["work"] == row["stage_work"])):
+            current[tid] = dict(h, stopped=state["stopped"])
+    return current
+
+
 def lift_root(root, call=None, taskctl=None, agentctl=None, act=True, home=None,
               left=None):
     """Подъём строк одного корня, осиротевших и с лежащей репликой человека.
@@ -749,6 +768,7 @@ def lift_root(root, call=None, taskctl=None, agentctl=None, act=True, home=None,
     app_runs = taskstate.app_runs(userhome, root, (r.get("id") or "" for r in rows))
     owned = {task: run for task, run in app_runs.items() if taskstate.app_handles_recovery(run)}
     other_rows = [r for r in rows if r.get("id") not in owned]
+    handoffs = handoff_rows(root, other_rows, home)
     incident_words, halted = incident_rows(other_rows, root=root, home=home, act=act)
     incident_words += report_app_terminal_incidents(root, rows, app_runs, home=userhome, act=act)
     replied, stale = split_reply_rows(root, other_rows, home=home)
@@ -786,9 +806,27 @@ def lift_root(root, call=None, taskctl=None, agentctl=None, act=True, home=None,
              for r in replied]
     said = {f.id for f in found}
     kept = []
+    for row in other_rows:
+        tid = row.get("id") or ""
+        h = handoffs.get(tid)
+        if (not h or h["stopped"] or h.get("cancelled") or h.get("run")
+                or not isinstance(h.get("returned"), dict) or (row.get("title") or "").startswith(GOAL_TITLE)
+                or row.get("stage_state") not in ("открыт", "закрыт")
+                or tid in said or tid in halted or row.get("held_by") or head_up(tid, home)
+                or (row.get("_section") == "check" and (row.get("accept") or "agent") != "agent")):
+            continue
+        if h.get("app"):
+            incident_words.append("задача %s в %s: работу %s продолжает рабочий чат Codex"
+                                  % (tid, root, h["work"]))
+            continue
+        goal = cycle_alive(root, tid)
+        if goal:
+            led.setdefault(tid, goal)
+            continue
+        kept.append(Find(tid, ORDER % tid, "возврат работы " + h["work"], False, h))
     for f in [Find(r.get("id") or "", ORDER % (r.get("id") or ""), row_why(r), False)
               for r in orphan_rows(other_rows)
-              if (r.get("id") or "") not in said and not r.get("held_by")
+              if (r.get("id") or "") not in said and r.get("id") not in handoffs and not r.get("held_by")
               and r.get("id") not in diagnosed
               and str(r.get("id") or "").upper() not in halted]:
         goal = cycle_alive(root, f.id)
@@ -799,9 +837,9 @@ def lift_root(root, call=None, taskctl=None, agentctl=None, act=True, home=None,
     found += kept
     fresh = recent(home)
     tried = marks(home)
-    held = [f for f in found if root + "\t" + f.id in fresh]
-    found = [f for f in found if root + "\t" + f.id not in fresh]
-    spent = [f for f in found if tried.get(root + "\t" + f.id, (0, 0))[1] >= LIFT_TRIES]
+    held = [f for f in found if not f.handoff and root + "\t" + f.id in fresh]
+    found = [f for f in found if f not in held]
+    spent = [f for f in found if not f.handoff and tried.get(root + "\t" + f.id, (0, 0))[1] >= LIFT_TRIES]
     found = [f for f in found if f not in spent]
     spent_words = incident_words + [
         "задача %s в %s: работу ведёт цикл цели %s, второе окно не поднимается"
@@ -839,7 +877,9 @@ def lift_root(root, call=None, taskctl=None, agentctl=None, act=True, home=None,
             return ["корень %s: строки %s подняты недавно, сессия ещё заводится"
                     % (root, ", ".join(f.id or "?" for f in held))], 0
         return ["корень %s: строк в работе без сессии и реплик без адресата нет" % root], 0
-    free, why = capacity(root, rows, call=call, agentctl=agentctl)
+    candidates = {f.id for f in found if f.handoff}
+    free, why = capacity(root, [r for r in rows if r.get("id") not in candidates],
+                         call=call, agentctl=agentctl)
     if left is not None:
         free = min(free, left)
         why += ", остаток потолка машины %d" % left
@@ -865,7 +905,13 @@ def lift_root(root, call=None, taskctl=None, agentctl=None, act=True, home=None,
             # узнаёт, что строку сняли и что с ней делать, а не только
             # продолжает старую работу (DK-1322).
             order += ". Поручение: " + task
-        code, words = run_order(root, f.id, order, call=call, taskctl=taskctl, reply=f.reply)
+        code, words = run_order(root, f.id, order, call=call, taskctl=taskctl,
+                                reply=f.reply, handoff=f.handoff)
+        if f.handoff:
+            lines.append("задача %s в %s: %s, подъём завершился кодом %d: %s"
+                         % (f.id, root, f.why, code, words))
+            raised += code == 0
+            continue
         if code == 0:
             raised += 1
             mark_lifted(root, f.id, home)
@@ -926,7 +972,7 @@ def user_home(home=None):
     return os.path.dirname(os.path.abspath(str(home))) or None
 
 
-def run_order(root, tid, order, call=None, taskctl=None, reply=False):
+def run_order(root, tid, order, call=None, taskctl=None, reply=False, handoff=None):
     """Заказ головы задачи с названной репликой либо, с признаком reply, заказом
     по лежащей реплике, который лестница собирает сама. Лестница носителей,
     предполёт и замок живут в `taskctl run`, второй копии тут не заводится."""
@@ -935,6 +981,8 @@ def run_order(root, tid, order, call=None, taskctl=None, reply=False):
     if not bin:
         return 1, "бинаря taskctl нет ни в PATH, ни в каталогах релиза"
     argv = [bin, "-C", root, "run", tid] + (["--reply"] if reply else ["--order", order])
+    if handoff:
+        argv += ["--handoff", handoff["work"], "--harness", handoff["harness"], "--hidden"]
     try:
         p = call(argv,
                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

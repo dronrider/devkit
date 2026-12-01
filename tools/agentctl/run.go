@@ -19,6 +19,7 @@ import (
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskhead"
+	"github.com/dronrider/devkit/internal/taskstate"
 
 	"github.com/dronrider/devkit/internal/subtoml"
 )
@@ -480,9 +481,31 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 	// Подпроцесс это работа, которую поднимает сам run, и этап под неё
 	// открывает он же: хука спавна на этой дороге нет. Без файла задачи этап
 	// не открыть, и об этом говорится вслух, а делегирование идёт.
-	kind, serr := openVerdictStage(root, id, role, p.Note, timeNow())
+	main := stage.MainRoot(root)
+	work := ""
+	if hold != nil && os.Getenv("DEVKIT_GROOM_SOURCE") == "" {
+		work, err = newSessionID()
+		if err != nil {
+			return 0, err
+		}
+	}
+	kind, serr := openVerdictStageWork(root, id, role, p.Note, work, timeNow())
 	if serr != nil {
 		fmt.Fprintf(errw, "этап не отмечен: %v\n", serr)
+		work = ""
+	}
+	if work != "" {
+		rec, err := stage.Load(stage.Path(home, main, id))
+		if err != nil {
+			return 0, err
+		}
+		h := taskstate.Handoff{Work: work, Kind: kind, Round: rec.Round(kind), Tree: workdir,
+			Harness: who, App: prof.section("hooks").Str("protocol") == taskhead.CodexAppProtocol}
+		if err := taskstate.RegisterHandoff(home, main, id, h); err != nil {
+			_, _ = stage.CloseWork(home, main, id, kind, work, timeNow(), "")
+			return 0, fmt.Errorf("передача %s не записана: %w", work, err)
+		}
+		fmt.Fprintf(out, "передача %s сохранена для задачи %s, этап %s, круг %d\n", work, id, kind, h.Round)
 	}
 	cmd.Stdout, cmd.Stderr = out, errw
 	if side != nil {
@@ -494,8 +517,28 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 		}()
 	}
 	code, err := runChild(cmd, errw, "команду объявляет [delegate] command профиля "+prof.Path)
+	if work != "" {
+		resultCode := code
+		if err != nil {
+			resultCode = 1
+		}
+		result := taskstate.HandoffReturn{Code: &resultCode}
+		if resultCode != 0 {
+			var baselineErr error
+			result.Baseline, baselineErr = taskhead.HandoffBaseline(main, workdir, id)
+			if baselineErr != nil {
+				fmt.Fprintf(errw, "состояние ветки работы %s не прочитано: %v\n", work, baselineErr)
+			}
+		}
+		if saveErr := taskstate.ReturnHandoff(home, main, id, work, result); saveErr != nil {
+			return code, errors.Join(err, fmt.Errorf("возврат работы %s не записан: %w", work, saveErr))
+		}
+		fmt.Fprintf(out, "возврат работы %s записан, код %d\n", work, resultCode)
+	}
 	if kind != "" {
-		stage.Close(stage.Home(), stage.MainRoot(root), id, kind, timeNow(), "")
+		if _, closeErr := stage.CloseWork(home, main, id, kind, work, timeNow(), ""); closeErr != nil {
+			fmt.Fprintf(errw, "этап не закрыт: %v\n", closeErr)
+		}
 	}
 	if err != nil {
 		return 0, err

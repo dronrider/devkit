@@ -527,6 +527,26 @@ func (r Record) Live() (Stage, bool) {
 	return Stage{}, false
 }
 
+func (r Record) Round(kind string) int {
+	n := 0
+	for _, s := range r.Stages {
+		if s.Kind == kind {
+			n++
+		}
+	}
+	return n
+}
+
+func (r Record) LastEndedWork() (Stage, bool) {
+	var last Stage
+	for _, s := range r.Stages {
+		if s.Ended() && IsWork(s.Kind) && !s.End.Before(last.End) {
+			last = s
+		}
+	}
+	return last, last.Ended()
+}
+
 // lastOpen это индекс последнего незакрытого этапа, -1 без такого.
 func (r Record) lastOpen() int {
 	for i := len(r.Stages) - 1; i >= 0; i-- {
@@ -634,8 +654,12 @@ func MainRoot(root string) string {
 // не роняет вызывающую команду, как и провал журнала запусков: без отметки
 // конвейер работает, просто молча.
 func Open(home, root, id, kind, note string, now time.Time) error {
+	return OpenWork(home, root, id, kind, note, "", now)
+}
+
+func OpenWork(home, root, id, kind, note, work string, now time.Time) error {
 	closeLiveWait(home, root, id, now)
-	return Put(home, root, id, Stage{Kind: kind, Start: now, Note: note})
+	return Put(home, root, id, Stage{Kind: kind, Start: now, Note: note, Work: work})
 }
 
 // closeLiveWait закрывает живой этап записи, если это ожидание: открытие
@@ -699,6 +723,10 @@ func Put(home, root, id string, s Stage) error {
 // закрывать его за слияние нельзя. Второе значение говорит, был ли этап
 // закрыт.
 func Close(home, root, id, kind string, now time.Time, extra string) (bool, error) {
+	return CloseWork(home, root, id, kind, "", now, extra)
+}
+
+func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (bool, error) {
 	if home == "" {
 		return false, nil
 	}
@@ -709,7 +737,8 @@ func Close(home, root, id, kind string, now time.Time, extra string) (bool, erro
 	}
 	at := -1
 	for i := len(rec.Stages) - 1; i >= 0 && at < 0; i-- {
-		if !rec.Stages[i].Ended() && rec.Stages[i].Kind == kind {
+		s := rec.Stages[i]
+		if !s.Ended() && s.Kind == kind && (work == "" || s.Work == work) {
 			at = i
 		}
 	}

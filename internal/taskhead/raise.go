@@ -98,6 +98,9 @@ var shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "fish": true
 
 // Request это заказ подъёма.
 type Request struct {
+	Handoff         string
+	HandoffGuard    func() error
+	HandoffRetry    bool
 	RecoveryAttempt string
 	PreviousRun     string
 	ExpectedRun     string
@@ -211,6 +214,9 @@ func Raise(q Request) (Result, error) {
 	if q.ExpectedRun != "" && (state.State.Run == nil || state.State.Run.ID != q.ExpectedRun) {
 		return res, fmt.Errorf("исходный запуск продолжения изменился")
 	}
+	if q.Handoff != "" && (q.ContinueStopped || q.RecoveryAttempt != "" || q.DiagnosticRun != "") {
+		return res, fmt.Errorf("передача несовместима с повтором другого запуска")
+	}
 	if q.ContinueStopped && q.DiagnosticRun != "" {
 		return res, fmt.Errorf("диагностика инцидента несовместима с явным продолжением")
 	}
@@ -221,7 +227,23 @@ func Raise(q Request) (Result, error) {
 			return res, err
 		}
 	}
-	old := state.State.Run
+	h, old := state.State.Handoff, state.State.Run
+	if q.Handoff != "" {
+		acknowledged := h != nil && h.Run != ""
+		if h == nil || h.Work != q.Handoff || acknowledged && !q.HandoffRetry || h.Returned == nil || h.Cancelled ||
+			h.Harness != q.Harness || h.App != (q.AppServer != nil) {
+			res.Code, res.Rung = CodeBusy, RungLock
+			res.say("%s: передача %s уже принята либо сменилась", q.ID, q.Handoff)
+			return res, nil
+		}
+		if q.HandoffRetry && (!acknowledged || q.AppServer == nil || old == nil || h.Run != old.ID ||
+			q.ExpectedRun != old.ID || old.AppChat != q.AppServer.Chat || old.AppRecoveryTerminal ||
+			Alive(old.PID) || old.Group > 0 && !errors.Is(syscall.Kill(-old.Group, 0), syscall.ESRCH)) {
+			res.Code, res.Rung = CodeBusy, RungAppChat
+			res.say("%s: прежний запуск передачи сменился либо ещё работает", q.ID)
+			return res, nil
+		}
+	}
 	dutyOrder := q.AppServer == nil && strings.HasPrefix(q.Order, "Разбери неизвестный отказ конвейера ")
 	diagnostic := dutyOrder && old != nil && old.AppChat != "" && old.AppRecoveryTerminal
 	if q.DiagnosticRun != "" && (!diagnostic || old.ID != q.DiagnosticRun || state.State.Stopped) {
@@ -286,6 +308,14 @@ func Raise(q Request) (Result, error) {
 		return res, err
 	}
 
+	if q.Handoff != "" {
+		if err := q.handoffReady(h); err != nil {
+			res.Code, res.Rung = CodeBusy, RungLock
+			res.say("%s: %v", q.ID, err)
+			return res, nil
+		}
+	}
+
 	if q.AppServer != nil && q.AppServer.BeforeStart != nil {
 		if err := q.AppServer.BeforeStart(); err != nil {
 			return res, err
@@ -298,7 +328,7 @@ func Raise(q Request) (Result, error) {
 	}
 	if tmux == "" {
 		res.say("tmux не нашёлся в PATH: живого и нового окна не будет, лестница начинается с headless")
-	} else if q.replyLive(tmux, &res) {
+	} else if q.Handoff == "" && q.replyLive(tmux, &res) {
 		res.Code, res.Rung = CodeRaised, RungLive
 		if q.RecoveryAttempt != "" {
 			res.Code = CodeBusy
@@ -321,14 +351,18 @@ func Raise(q Request) (Result, error) {
 	default:
 		q.pickModel(&res)
 		if !diagnostic {
-			q.runID = newSessionID()
+			if q.HandoffRetry {
+				q.runID = old.ID
+			} else {
+				q.runID = newSessionID()
+			}
 			if q.runID == "" {
 				return res, fmt.Errorf("не удалось создать ID запуска")
 			}
 			if q.ContinueStopped {
 				state.State.Stopped = false
 			}
-			run := taskstate.Run{ID: q.runID, Harness: q.Harness, Model: q.Model, Attempt: q.RecoveryAttempt}
+			run := taskstate.Run{ID: q.runID, Harness: q.Harness, Model: q.Model, Attempt: q.RecoveryAttempt, Handoff: q.Handoff}
 			if q.AppServer != nil {
 				run.AppChat, run.AppRecovery = q.AppServer.Chat, !q.AppServer.ReplyOnce
 				if q.AppServer.Recover {
@@ -341,6 +375,9 @@ func Raise(q Request) (Result, error) {
 			}
 			if err = state.StartRun(run); err != nil {
 				return res, err
+			}
+			if q.Handoff != "" {
+				res.say("передача %s заказала запуск %s", q.Handoff, q.runID)
 			}
 		}
 
@@ -362,13 +399,17 @@ func Raise(q Request) (Result, error) {
 			return res, nil
 		}
 	}
+	if q.Handoff != "" {
+		res.Code, res.Rung = CodeSetup, RungLock
+		return res, nil
+	}
 	res.Code, res.Rung = CodeCalled, RungCall
 	q.callHuman(head, &res)
 	return res, nil
 }
 
 func (q Request) automaticContinuation() bool {
-	return q.AutomaticContinuation || q.RecoveryAttempt != "" || q.Order == "" || q.Order == "продолжай" ||
+	return q.AutomaticContinuation || q.Handoff != "" || q.RecoveryAttempt != "" || q.Order == "" || q.Order == "продолжай" ||
 		strings.HasPrefix(q.Order, ReplyOrderPrefix) || strings.HasPrefix(q.Order, "продолжай "+q.ID+", эту строку ты уже вёл.")
 }
 

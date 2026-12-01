@@ -655,6 +655,26 @@ class Stages(unittest.TestCase):
         with open(watch.log_path(self.env), encoding="utf-8") as f:
             self.assertIn("задача не названа", f.read())
 
+    def test_background_handoff_keeps_first_return_after_duplicate(self):
+        docs = os.path.join(self.root, "docs")
+        os.mkdir(docs)
+        with open(os.path.join(docs, "TASKS.md"), "w", encoding="utf-8") as stream:
+            stream.write("## In progress\n| DK-911 | работа |\n")
+        self.spawn("exec-high", "Правка DK-911", cwd=self.tree)
+        state = watch.taskstate.read(self.home, self.root, "DK-911")
+        self.assertEqual(state["handoff"]["work"], AID)
+        self.assertEqual(state["handoff"]["round"], 1)
+        self.assertNotIn("returned", state["handoff"])
+        done = event(hookio.SUBAGENT_DONE, agent_id=AID, message="Правка готова")
+        self.handle(done, now=NOW + 40)
+        result = watch.taskstate.read(self.home, self.root, "DK-911")["handoff"]
+        self.assertEqual(result["returned"], {})
+        first_closed_stage = self.stages()
+        self.spawn("exec-high", "Правка DK-911", cwd=self.tree, now=NOW + 45)
+        self.handle(done, now=NOW + 50)
+        self.assertEqual(watch.taskstate.read(self.home, self.root, "DK-911")["handoff"], result)
+        self.assertEqual(self.stages(), first_closed_stage)
+
     def test_subagent_stop_closes_the_stage_with_work_note(self):
         self.spawn("review-high", "Ревью DK-911")
         self.handle(event(hookio.SUBAGENT_DONE, agent_id=AID, message="Итог: ходов 21, замечаний два"),

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/drafttx"
+	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskstate"
 )
 
@@ -1114,5 +1115,79 @@ func TestRaiseLegacyCodexPassHoldsAutomaticContinuation(t *testing.T) {
 				t.Fatalf("завершённый проход удержал подъём: %+v", res)
 			}
 		})
+	}
+}
+
+func TestHandoffWaitsForChangedBranchAndDoesNotRelaunch(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory, err := filepath.Abs("../../tools/devkitctl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PYTHONPATH", directory)
+	s := newStand(t, false, true)
+	if err := os.Symlink(git, filepath.Join(s.bin, "git")); err != nil {
+		t.Fatal(err)
+	}
+	doGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command(git, append([]string{"-C", s.root}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	doGit("init", "-q")
+	doGit("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+		"commit", "--allow-empty", "-qm", "первая версия")
+	q := s.req()
+	q.Wanted, q.Handoff = true, "job-test"
+	root := stage.MainRoot(s.root)
+	if err := stage.OpenWork(s.home, root, q.ID, stage.Dev, "", q.Handoff, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	h := taskstate.Handoff{Work: q.Handoff, Kind: stage.Dev, Round: 1, Tree: root, Harness: q.Harness}
+	if err := taskstate.RegisterHandoff(s.home, root, q.ID, h); err != nil {
+		t.Fatal(err)
+	}
+	code := 42
+	baseline, err := HandoffBaseline(root, root, q.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := taskstate.ReturnHandoff(s.home, root, q.ID, h.Work, taskstate.HandoffReturn{Code: &code, Baseline: baseline}); err != nil {
+		t.Fatal(err)
+	}
+	blocked, err := Raise(q)
+	if err != nil || blocked.Code != CodeBusy || !strings.Contains(strings.Join(blocked.Lines, " "), "кодом 42") || s.read("runner.log") != "" {
+		t.Fatalf("исход отказа без новой версии: %+v, %v", blocked, err)
+	}
+	doGit("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+		"commit", "--allow-empty", "-qm", "исправление")
+	launched, err := Raise(q)
+	if err != nil || launched.Code != CodeRaised || launched.PID <= 0 {
+		t.Fatalf("исход после изменения ветки: %+v, %v", launched, err)
+	}
+	state, err := taskstate.Acquire(s.home, root, q.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := state.State.Run.ID
+	state.Close()
+	ack := exec.Command("python3", "-c", "import sys, taskstate; taskstate.acknowledge(*sys.argv[1:5], int(sys.argv[5]))",
+		s.home, root, q.ID, runID, strconv.Itoa(launched.PID))
+	if out, err := ack.CombinedOutput(); err != nil {
+		t.Fatalf("квитанция не записалась: %v %s", err, out)
+	}
+	if err := syscall.Kill(launched.PID, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	Release(LockPath(s.home, q.ID), launched.PID)
+	replayed, err := Raise(q)
+	if err != nil || replayed.Code != CodeBusy || !strings.Contains(strings.Join(replayed.Lines, " "), "уже принята") ||
+		len(s.lines("runner.log")) != 2 {
+		t.Fatalf("повтор после квитанции: %+v, %v, вызовы %q", replayed, err, s.lines("runner.log"))
 	}
 }

@@ -335,10 +335,10 @@ func TestAgeSinceWords(t *testing.T) {
 
 func TestStageRoundCountsSameKind(t *testing.T) {
 	rec := stage.Record{Stages: []stage.Stage{{Kind: stage.Dev}, {Kind: stage.Review}, {Kind: stage.Dev}, {Kind: stage.Review}}}
-	if got := stageRound(rec, stage.Dev); got != 2 {
+	if got := rec.Round(stage.Dev); got != 2 {
 		t.Fatalf("круг %d, жду 2", got)
 	}
-	if got := stageRound(stage.Record{}, stage.Dev); got != 0 {
+	if got := (stage.Record{}).Round(stage.Dev); got != 0 {
 		t.Fatalf("круг пустой записи %d", got)
 	}
 }
@@ -594,7 +594,7 @@ func TestLastEndedPrefersLatestEnd(t *testing.T) {
 		{Kind: stage.Dev, Start: stageNow.Add(-time.Hour), End: stageNow},
 		{Kind: stage.Proof, Start: stageNow.Add(-30 * time.Minute), End: stageNow.Add(-20 * time.Minute)},
 	}}
-	if last, ok := lastEnded(rec); !ok || last.Kind != stage.Dev {
+	if last, ok := rec.LastEndedWork(); !ok || last.Kind != stage.Dev {
 		t.Fatalf("последний закрытый %v, жду разработку", last)
 	}
 	rec = stage.Record{Stages: []stage.Stage{
@@ -602,20 +602,20 @@ func TestLastEndedPrefersLatestEnd(t *testing.T) {
 		{Kind: stage.Merge, Start: stageNow, End: stageNow},
 		{Kind: stage.Review, Start: stageNow.Add(-time.Hour)},
 	}}
-	if last, ok := lastEnded(rec); !ok || last.Kind != stage.Merge {
+	if last, ok := rec.LastEndedWork(); !ok || last.Kind != stage.Merge {
 		t.Fatalf("при равных концах взят %v", last)
 	}
-	if _, ok := lastEnded(stage.Record{Stages: []stage.Stage{{Kind: stage.Dev, Start: stageNow}}}); ok {
+	if _, ok := (stage.Record{Stages: []stage.Stage{{Kind: stage.Dev, Start: stageNow}}}).LastEndedWork(); ok {
 		t.Fatal("у записи без закрытых этапов нашёлся последний закрытый")
 	}
 	rec = stage.Record{Stages: []stage.Stage{
 		{Kind: stage.Review, Start: stageNow.Add(-2 * time.Hour), End: stageNow.Add(-time.Hour)},
 		{Kind: stage.WaitHuman, Start: stageNow.Add(-time.Hour), End: stageNow},
 	}}
-	if last, ok := lastEnded(rec); !ok || last.Kind != stage.Review {
+	if last, ok := rec.LastEndedWork(); !ok || last.Kind != stage.Review {
 		t.Fatalf("закрытое ожидание перекрыло этап работы: %v", last)
 	}
-	if _, ok := lastEnded(stage.Record{Stages: []stage.Stage{{Kind: stage.WaitEvent, Start: stageNow.Add(-time.Hour), End: stageNow}}}); ok {
+	if _, ok := (stage.Record{Stages: []stage.Stage{{Kind: stage.WaitEvent, Start: stageNow.Add(-time.Hour), End: stageNow}}}).LastEndedWork(); ok {
 		t.Fatal("запись из одного закрытого ожидания дала строку")
 	}
 }

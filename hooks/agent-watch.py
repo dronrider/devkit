@@ -804,39 +804,51 @@ def handover_lines(agents, event, delivered, env, now):
 
 def register_launch(path, event, env, now, sleep):
     subagent = event.job == SUBAGENT_JOB
-    task = task_of(event, env) if subagent else ""
+
+    def add(agents):
+        entry = agents.get(event.agent_id)
+        if subagent and isinstance(entry, dict):
+            return entry
+        launched(agents, event, now)
+        entry = agents[event.agent_id]
+        if subagent:
+            entry["stage_pending"] = {"cwd": event.cwd, "model": event.model}
+        return entry
+
+    entry = update(path, event.session, add, now, sleep)
+    if entry is not None:
+        attach_launch_stage(path, event, entry, env, now, sleep)
+    return entry is not None
+
+
+def attach_launch_stage(path, event, entry, env, now, sleep, tries=LOCK_TRIES):
+    pending = entry.get("stage_pending")
+    if not isinstance(pending, dict):
+        return
+    launch = event._replace(kind=hookio.AGENT_LAUNCHED, cwd=pending["cwd"], model=pending["model"],
+                            agent_type=entry["type"], description=entry["description"])
+    task = task_of(launch, env)
     stage_lock = None
     if task:
         home = stagerun.home_dir(env)
-        root = stagerun.main_root(hookio.tree_root(event.cwd) or event.cwd)
+        root = stagerun.main_root(hookio.tree_root(launch.cwd) or launch.cwd)
         stage_file = os.path.basename(stagerun.path(home, root, task))
-        stage_lock = take_lock(os.path.join(os.path.dirname(path), stage_file), sleep=sleep)
+        stage_lock = take_lock(os.path.join(os.path.dirname(path), stage_file), tries=tries, sleep=sleep)
         if stage_lock is None:
-            log(event.session, event.agent_id, "этап", "%s: замок этапа занят" % task, env)
-            return False
+            return
     try:
-        def add(agents):
-            entry = agents.get(event.agent_id)
-            if subagent and isinstance(entry, dict):
-                return bool(entry.get("stage_pending"))
-            launched(agents, event, now)
-            if subagent:
-                agents[event.agent_id]["stage_pending"] = True
-            return subagent
-
-        pending = update(path, event.session, add, now, sleep)
-        if not pending:
-            return pending is not None
-        mark = stage_mark(event, env, now)
+        current = load_registry(path).get(event.agent_id)
+        if not isinstance(current, dict) or current.get("stage_pending") != pending:
+            return
+        mark = stage_mark(launch, env, current["started"])
 
         def attach(agents):
             entry = agents.get(event.agent_id)
-            if not isinstance(entry, dict) or not entry.get("stage_pending"):
+            if not isinstance(entry, dict) or entry.get("stage_pending") != pending:
                 return None
             entry.pop("stage_pending")
             completed = None
             if mark:
-                mark["started"] = entry["started"]
                 entry["stage"] = mark
                 if "stage_done_transcript" in entry:
                     completed = dict(entry)
@@ -846,7 +858,6 @@ def register_launch(path, event, env, now, sleep):
         completed = update(path, event.session, attach, now, sleep)
         if completed:
             stage_close(completed, event, env, completed["done"])
-        return True
     finally:
         if stage_lock is not None:
             drop_lock(stage_lock)
@@ -876,7 +887,10 @@ def handle(event, env=None, now=None, sleep=time.sleep, stream=None):
         entry = update(path, event.session, lambda a: finished(a, event, now), now, sleep)
         if entry is not None:
             log(event.session, event.agent_id, "конец", entry["message"], env)
-            stage_close(entry, event, env, now)
+            if entry.get("stage_pending"):
+                attach_launch_stage(path, event, entry, env, now, sleep, tries=1)
+            else:
+                stage_close(entry, event, env, now)
         return 0
     if event.kind == hookio.MESSAGE_SENT:
         back = update(path, event.session, lambda a: resumed(a, event, now), now, sleep)
@@ -890,6 +904,9 @@ def handle(event, env=None, now=None, sleep=time.sleep, stream=None):
         return 0
     stored = load_registry(path)
     agents = sweep(stored, now)
+    for job_id, entry in agents.items():
+        if entry.get("state") == DONE and entry.get("stage_pending"):
+            attach_launch_stage(path, event._replace(agent_id=job_id), entry, env, now, sleep, tries=1)
     fresh = [j for j in event.jobs if j.kind == SHELL_JOB and j.status == JOB_RUNNING
              and j.id not in agents]
     if not agents and not fresh:

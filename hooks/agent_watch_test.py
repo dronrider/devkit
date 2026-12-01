@@ -760,6 +760,63 @@ class Stages(unittest.TestCase):
         entry = watch.load_registry(watch.registry_path(SID, self.env))[AID]
         self.assertEqual(entry["state"], watch.DONE)
 
+    def test_early_completion_survives_stage_lock_and_registry_attachment_refusal(self):
+        docs = os.path.join(self.root, "docs")
+        os.mkdir(docs)
+        with open(os.path.join(docs, "TASKS.md"), "w", encoding="utf-8") as stream:
+            stream.write("## In progress\n| DK-911 | A |\n| DK-912 | B |\n")
+        registry = watch.registry_path(SID, self.env)
+        waited, release = Event(), Event()
+        root = stagerun.main_root(hookio.tree_root(self.root) or self.root)
+        stage_file = os.path.basename(stagerun.path(self.home, root, "DK-911"))
+        stage_lock = watch.take_lock(os.path.join(os.path.dirname(registry), stage_file))
+        self.assertIsNotNone(stage_lock)
+
+        def wait_for_stage(_pause):
+            waited.set()
+            self.assertTrue(release.wait(10), "замок этапа не освобождён")
+
+        launched = event(hookio.AGENT_LAUNCHED, agent_id="work-a", agent_type="exec-high",
+                         description="Правка DK-911", model="opus", cwd=self.root)
+        with ThreadPoolExecutor(1) as pool:
+            job = pool.submit(watch.handle, launched, self.env, NOW, wait_for_stage)
+            try:
+                self.assertTrue(waited.wait(10), "первая запись не дошла до замка этапа")
+                self.handle(event(hookio.SUBAGENT_DONE, agent_id="work-a", message="Готово"), now=NOW + 1)
+            finally:
+                watch.drop_lock(stage_lock)
+                release.set()
+            job.result()
+
+        wrote, attach = Event(), Event()
+        original = watch.stage_mark
+
+        def write_stage(*args):
+            mark = original(*args)
+            wrote.set()
+            self.assertTrue(attach.wait(10), "не получен сигнал привязки этапа")
+            return mark
+
+        with patch.object(watch, "stage_mark", side_effect=write_stage), ThreadPoolExecutor(1) as pool:
+            job = pool.submit(self.spawn, "exec-high", "Правка DK-912", "work-b")
+            self.assertTrue(wrote.wait(10), "вторая запись не дошла до привязки")
+            registry_lock = watch.take_lock(registry)
+            try:
+                attach.set()
+                job.result()
+            finally:
+                watch.drop_lock(registry_lock)
+        self.handle(event(hookio.SUBAGENT_DONE, agent_id="work-b", message="Готово"), now=NOW + 1)
+
+        agents = watch.load_registry(registry)
+        for task, work in (("DK-911", "work-a"), ("DK-912", "work-b")):
+            with self.subTest(task=task):
+                stages = self.stages(task)
+                self.assertEqual([stage["work"] for stage in stages], [work])
+                self.assertTrue(stages[0]["end"])
+                self.assertEqual(watch.taskstate.read(self.home, self.root, task)["handoff"]["returned"], {})
+                self.assertNotIn("stage_pending", agents[work])
+
     def test_background_handoff_keeps_first_return_after_duplicate(self):
         docs = os.path.join(self.root, "docs")
         os.mkdir(docs)

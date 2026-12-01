@@ -15,6 +15,7 @@ func TestRunPreflightBeforeModel(t *testing.T) {
 	for _, tc := range []struct{ role, refusal string }{
 		{roleExec, ""}, {roleExec, "agentctl plan set"}, {roleExec, "taskctl guard"},
 		{roleReview, ""}, {roleReview, "taskctl review"}, {roleExec, "timeout"},
+		{roleExec, "config/read"},
 	} {
 		refusal := tc.refusal
 		t.Run(tc.role+"/"+refusal, func(t *testing.T) {
@@ -28,9 +29,24 @@ func TestRunPreflightBeforeModel(t *testing.T) {
 			source := `#!/bin/sh
 test "$1" = "-c" && test "$2" = 'sandbox_mode="workspace-write"' || exit 12
 test "$PWD" = "$EXPECTED_WORK" && test "$DEVKIT_TASK" = "T-001" || exit 13
+if test "$3" = "app-server"; then
+  IFS= read -r request || exit 18
+  case "$request" in *'"method":"initialize"'*) ;; *) exit 19 ;; esac
+  printf '%s\n' '{"id":1,"result":{}}'
+  IFS= read -r request || exit 20
+  case "$request" in *'"method":"initialized"'*) ;; *) exit 21 ;; esac
+  IFS= read -r request || exit 22
+  case "$request" in *'"method":"config/read"'*"$EXPECTED_WORK"*) ;; *) exit 23 ;; esac
+  if test "$REFUSAL" = "config/read"; then
+    printf '%s\n' '{"id":2,"error":{"code":-1,"message":"fixture refusal"}}'
+    exit 0
+  fi
+  printf '{"id":2,"result":{"config":{"sandbox_workspace_write":{"writable_roots":["%s"]}}}}\n' "$ALLOWED_ROOT"
+  exit 0
+fi
 test "$3" = "-c" || exit 16
 expected="$HOME/.devkit/plans/$DEVKIT_DELEGATE_PLAN_SID-sub-$DEVKIT_PLAN_LABEL.json"
-test "$4" = "sandbox_workspace_write.writable_roots=[\"$expected\",\"$expected.tmp\"]" || exit 17
+test "$4" = "sandbox_workspace_write.writable_roots=[\"$ALLOWED_ROOT\",\"$expected\",\"$expected.tmp\"]" || exit 17
 shift 2
 case "$3" in
 sandbox)
@@ -49,6 +65,7 @@ esac
 			if err := os.WriteFile(client, []byte(source), 0755); err != nil {
 				t.Fatal(err)
 			}
+			t.Setenv("ALLOWED_ROOT", realPath(t, t.TempDir()))
 			t.Setenv("EXPECTED_WORK", work)
 			t.Setenv("EXPECTED_ROLE", tc.role)
 			t.Setenv("REFUSAL", refusal)

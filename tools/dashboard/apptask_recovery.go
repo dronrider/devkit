@@ -190,7 +190,7 @@ func (s *server) appTaskRecoveryStore(sid string) (chatStore, error) {
 func (s *server) appTaskRecoveryTick(stop <-chan struct{}) error {
 	dir := chatStoreDir(s.cfg.Home)
 	entries, err := os.ReadDir(dir)
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("не прочитан каталог чатов: %w", err)
 	}
 	var failures error
@@ -279,6 +279,9 @@ func (s *server) appTaskRecover(p *Project, sid string) error {
 		return nil
 	}
 	ownerErr := s.appTaskRecoveryOwner(p, sid, st.Task)
+	if errors.Is(ownerErr, errAppTaskRecoveryOwner) {
+		ownerErr = s.restoreAppTaskHandoffOwner(p, sid, st, state.State)
+	}
 	if ownerErr != nil && !errors.Is(ownerErr, errAppTaskRecoveryOwner) {
 		state.Close()
 		s.appTaskRecoveryNote(sid, "Восстановление конвейера Codex ждёт: "+ownerErr.Error(), true, "owner-read-"+run.ID)

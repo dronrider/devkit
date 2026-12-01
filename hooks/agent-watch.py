@@ -800,11 +800,11 @@ def handle(event, env=None, now=None, sleep=time.sleep, stream=None):
     if event.kind == hookio.AGENT_LAUNCHED:
         if not event.agent_id:
             return 0
-        mark = stage_mark(event, env, now) if event.job == SUBAGENT_JOB else None
 
         def add(agents):
             if event.agent_id in agents and event.job == SUBAGENT_JOB:
                 return agents
+            mark = stage_mark(event, env, now) if event.job == SUBAGENT_JOB else None
             launched(agents, event, now)
             if mark:
                 agents[event.agent_id]["stage"] = mark

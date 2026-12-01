@@ -232,24 +232,42 @@ var ErrBadRecord = errors.New("назначение без записи")
 // заменяет. Откат это обратные строки: журнал при откате не переписывается,
 // новая переписка, заведённая после назначения, не удаляется.
 func Put(home string, b Bind) error {
+	_, err := put(home, b, false)
+	return err
+}
+
+// PutIfUnassigned восстанавливает отсутствующее назначение под замком журнала.
+func PutIfUnassigned(home string, b Bind) (bool, error) {
+	return put(home, b, true)
+}
+
+func put(home string, b Bind, onlyUnassigned bool) (bool, error) {
 	b.Record = strings.ToUpper(strings.TrimSpace(b.Record))
 	if b.Record == "" {
-		return ErrBadRecord
+		return false, ErrBadRecord
 	}
 	lock, err := chat.Lock(Path(home) + chat.LockSuffix)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer lock.Close()
-	data, _ := os.ReadFile(Path(home))
+	data, err := os.ReadFile(Path(home))
+	if onlyUnassigned && err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	binds := Parse(data)
+	if cur, found := binds[b.Record]; onlyUnassigned && found {
+		return cur.Chat == b.Chat && cur.Project == b.Project && cur.Source == b.Source, nil
+	}
 	if b.Chat != "" {
-		for rec, cur := range Parse(data) {
+		for rec, cur := range binds {
 			if cur.Chat == b.Chat && rec != b.Record {
-				return &HeldError{Chat: b.Chat, Record: rec}
+				return false, &HeldError{Chat: b.Chat, Record: rec}
 			}
 		}
 	}
-	return appendLine(Path(home), Line(time.Now(), b))
+	err = appendLine(Path(home), Line(time.Now(), b))
+	return err == nil, err
 }
 
 // appendLine дописывает строку в журнал, обрезав разросшийся файл берегами
@@ -274,6 +292,8 @@ func appendLine(path, line string) error {
 		return err
 	}
 	defer f.Close()
-	_, err = f.WriteString(line)
-	return err
+	if _, err = f.WriteString(line); err != nil {
+		return err
+	}
+	return f.Sync()
 }

@@ -1201,7 +1201,7 @@ func TestHandoffWaitsForChangedBranchAndDoesNotRelaunch(t *testing.T) {
 	}
 	runID := state.State.Run.ID
 	state.Close()
-	ack := exec.Command("python3", "-c", "import sys, taskstate; taskstate.acknowledge(*sys.argv[1:5], int(sys.argv[5]))",
+	ack := exec.Command("python3", "-c", "import sys, taskstate; args = (*sys.argv[1:5], int(sys.argv[5])); taskstate.acknowledge(*args); taskstate.admit_handoff_pass(*args, lambda: True)",
 		s.home, root, q.ID, runID, strconv.Itoa(launched.PID))
 	if out, err := ack.CombinedOutput(); err != nil {
 		t.Fatalf("квитанция не записалась: %v %s", err, out)
@@ -1214,5 +1214,66 @@ func TestHandoffWaitsForChangedBranchAndDoesNotRelaunch(t *testing.T) {
 	if err != nil || replayed.Code != CodeBusy || !strings.Contains(strings.Join(replayed.Lines, " "), "уже принята") ||
 		len(s.lines("runner.log")) != 2 {
 		t.Fatalf("повтор после квитанции: %+v, %v, вызовы %q", replayed, err, s.lines("runner.log"))
+	}
+}
+
+func TestHandoffRestartsAfterDeathBeforeFirstPass(t *testing.T) {
+	directory, err := filepath.Abs("../../tools/devkitctl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PYTHONPATH", directory)
+	s := newStand(t, false, true)
+	q := s.req()
+	q.Wanted, q.Handoff = true, "job-died"
+	if err := stage.OpenWork(s.home, q.Root, q.ID, stage.Dev, "", q.Handoff, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	h := taskstate.Handoff{Work: q.Handoff, Kind: stage.Dev, Round: 1, Harness: q.Harness}
+	if err := taskstate.RegisterHandoff(s.home, q.Root, q.ID, h); err != nil {
+		t.Fatal(err)
+	}
+	if err := taskstate.ReturnHandoff(s.home, q.Root, q.ID, h.Work, taskstate.HandoffReturn{}); err != nil {
+		t.Fatal(err)
+	}
+	first, err := Raise(q)
+	if err != nil || first.Code != CodeRaised || first.PID <= 0 {
+		t.Fatalf("первый запуск: %+v, %v", first, err)
+	}
+	state, err := taskstate.Acquire(s.home, q.Root, q.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstID := state.State.Run.ID
+	state.Close()
+	ack := exec.Command("python3", "-c", "import sys, taskstate; taskstate.acknowledge(*sys.argv[1:5], int(sys.argv[5]))",
+		s.home, q.Root, q.ID, firstID, strconv.Itoa(first.PID))
+	if out, err := ack.CombinedOutput(); err != nil {
+		t.Fatalf("квитанция не записалась: %v %s", err, out)
+	}
+	if active, err := Raise(q); err != nil || active.Code != CodeBusy {
+		t.Fatalf("поднят дубль живой оболочки: %+v, %v", active, err)
+	}
+	if err := syscall.Kill(first.PID, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for Alive(first.PID) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if Alive(first.PID) {
+		t.Fatal("первая оболочка осталась жива")
+	}
+	second, err := Raise(q)
+	if err != nil || second.Code != CodeRaised || second.PID <= 0 || second.PID == first.PID {
+		t.Fatalf("возврат после смерти оболочки до первого прохода: %+v, %v", second, err)
+	}
+	state, err = taskstate.Acquire(s.home, q.Root, q.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	if state.State.Run.ID == firstID || len(s.lines("runner.log")) != 4 {
+		t.Fatalf("ожидался новый запуск под тем же ID работы: %+v, вызовы %q", state.State.Run, s.lines("runner.log"))
 	}
 }

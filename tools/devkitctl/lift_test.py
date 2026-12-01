@@ -384,6 +384,33 @@ class LiftRowsCase(unittest.TestCase):
 
 
 class HandoffCase(unittest.TestCase):
+    def test_reopens_acknowledged_handoff_when_first_pass_has_not_started(self):
+        with tempfile.TemporaryDirectory() as base:
+            home = Path(base) / "home"
+            root = Path(base) / "proj"
+            root.mkdir()
+            name = taskstate.path(home, root, "DK-7")
+            name.parent.mkdir(parents=True)
+            state = {
+                "version": 1, "root": str(root.resolve()), "task": "DK-7",
+                "stopped": False,
+                "run": {"id": "died-run", "pid": 0, "handoff": "pending-job",
+                        "handoffPending": True},
+                "handoff": {"work": "pending-job", "kind": "разработка", "round": 1,
+                            "harness": "stub", "returned": {}, "run": "died-run"},
+            }
+            name.write_text(json.dumps(state), encoding="utf-8")
+            closed = dict(row("DK-7", "разработка", ""), stage_state="закрыт",
+                          stage_round=1, stage_head="голова жива", stage_work="pending-job")
+            call = Fake(board([closed]))
+            _, raised = lift.lift_root(str(root), call=call, taskctl="taskctl",
+                                       agentctl="agentctl", home=str(home / ".devkit"))
+            self.assertEqual(raised, 1)
+            launches = [argv for argv in call.calls if "run" in argv]
+            self.assertEqual(len(launches), 1)
+            self.assertIn("--handoff", launches[0])
+            self.assertIn("pending-job", launches[0])
+
     def test_returned_work_survives_interrupted_tick_without_second_launch(self):
         with tempfile.TemporaryDirectory() as base:
             home = Path(base) / "home"

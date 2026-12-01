@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/dronrider/devkit/internal/mainchat"
 	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/taskstate"
 )
@@ -95,4 +96,45 @@ func (s *server) startAppTaskHandoff(p *Project, state taskstate.State) error {
 	}
 	return s.raiseAppTask(nil, p, sid, st, h, tier, runPrompt("in-progress", state.Task),
 		appTaskStartOptions{handoff: handoff.Work, retryRun: handoff.Run}, appTaskMessage{})
+}
+
+func (s *server) assignAppTaskHandoff(p *Project, id, sid string, onlyUnassigned bool) error {
+	bind := mainchat.Bind{Record: id, Chat: sid, Project: p.Name, Source: mainchat.ByWork}
+	if !onlyUnassigned {
+		return mainchat.Put(s.cfg.Home, bind)
+	}
+	data, err := s.readMainChatData()
+	if err != nil {
+		return err
+	}
+	if cur, exists := mainchat.Parse(data)[id]; exists {
+		if cur.Chat == sid && cur.Project == p.Name && cur.Source == mainchat.ByWork {
+			return nil
+		}
+		return errAppTaskRecoveryOwner
+	}
+	ok, err := mainchat.PutIfUnassigned(s.cfg.Home, bind)
+	if err == nil && !ok {
+		return errAppTaskRecoveryOwner
+	}
+	return err
+}
+
+func (s *server) restoreAppTaskHandoffOwner(p *Project, sid string, st chatStore, state taskstate.State) error {
+	h, run := state.Handoff, state.Run
+	if h == nil || !h.App || h.Cancelled || h.Run == "" || h.Returned == nil || run == nil ||
+		run.ID != h.Run || run.Handoff != h.Work || !run.AppRecovery || run.AppRecoveryTerminal ||
+		run.AppChat != sid || st.TaskRunID != run.ID || st.TaskRunPID != run.PID ||
+		st.TaskRunRoot != state.Root || st.TaskRunSession != sid || st.Thread == "" ||
+		appTaskHandoffChatID(state) != sid || appTaskRecoveryRunAlive(realHomeFn(), st.Task, run) {
+		return errAppTaskRecoveryOwner
+	}
+	ok, err := s.appTaskRecoveryEligible(p, st)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errAppTaskRecoveryOwner
+	}
+	return s.assignAppTaskHandoff(p, st.Task, sid, true)
 }

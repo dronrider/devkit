@@ -228,12 +228,20 @@ func Raise(q Request) (Result, error) {
 		}
 	}
 	h, old := state.State.Handoff, state.State.Run
+	retryBeforePass := false
 	if q.Handoff != "" {
 		acknowledged := h != nil && h.Run != ""
-		if h == nil || h.Work != q.Handoff || acknowledged && !q.HandoffRetry || h.Returned == nil || h.Cancelled ||
+		retryBeforePass = acknowledged && q.AppServer == nil && old != nil &&
+			old.ID == h.Run && old.Handoff == h.Work && old.HandoffPending
+		if h == nil || h.Work != q.Handoff || acknowledged && !q.HandoffRetry && !retryBeforePass || h.Returned == nil || h.Cancelled ||
 			h.Harness != q.Harness || h.App != (q.AppServer != nil) {
 			res.Code, res.Rung = CodeBusy, RungLock
 			res.say("%s: передача %s уже принята либо сменилась", q.ID, q.Handoff)
+			return res, nil
+		}
+		if retryBeforePass && (Alive(old.PID) || old.Group > 0 && !errors.Is(syscall.Kill(-old.Group, 0), syscall.ESRCH)) {
+			res.Code, res.Rung = CodeBusy, RungLock
+			res.say("%s: прежняя оболочка передачи ещё работает", q.ID)
 			return res, nil
 		}
 		if q.HandoffRetry && (!acknowledged || q.AppServer == nil || old == nil || h.Run != old.ID ||
@@ -362,7 +370,11 @@ func Raise(q Request) (Result, error) {
 			if q.ContinueStopped {
 				state.State.Stopped = false
 			}
-			run := taskstate.Run{ID: q.runID, Harness: q.Harness, Model: q.Model, Attempt: q.RecoveryAttempt, Handoff: q.Handoff}
+			run := taskstate.Run{ID: q.runID, Harness: q.Harness, Model: q.Model, Attempt: q.RecoveryAttempt,
+				Handoff: q.Handoff, HandoffPending: q.Handoff != "" && q.AppServer == nil}
+			if retryBeforePass {
+				h.Run = ""
+			}
 			if q.AppServer != nil {
 				run.AppChat, run.AppRecovery = q.AppServer.Chat, !q.AppServer.ReplyOnce
 				if q.AppServer.Recover {

@@ -660,7 +660,6 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		}
 		s.appDrop(sid, "возобновление рабочего запуска задачи")
 	}
-	s.appWorkers.Go(func() { s.appTaskServe(a, p) })
 	res, err := taskhead.Raise(q)
 	a.pid = res.PID
 	st.TaskRunPID = res.PID
@@ -670,12 +669,18 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		if err == nil {
 			if state.State.Run == nil {
 				err = errors.New("состояние запуска задачи не подтверждено")
+			} else if options.handoff != "" && (state.State.Stopped ||
+				state.State.Run.Handoff != options.handoff || state.State.Run.AppChat != sid) {
+				err = errors.New("владелец передачи сменился перед первым проходом")
 			} else {
 				st.TaskRun, st.TaskRunRoot, st.TaskRunID, st.TaskRunSession = true, state.State.Root, state.State.Run.ID, sid
 				err = s.chatStoreUpdate(sid, func(current chatStore) chatStore {
 					current.TaskRun, current.TaskRunRoot, current.TaskRunID, current.TaskRunSession, current.TaskRunPID = st.TaskRun, st.TaskRunRoot, st.TaskRunID, st.TaskRunSession, st.TaskRunPID
 					return current
 				})
+				if err == nil && options.handoff != "" {
+					err = s.assignAppTaskHandoff(p, id, sid, options.retryRun != "")
+				}
 			}
 			state.Close()
 		}
@@ -697,9 +702,10 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		}
 		return fail(err)
 	}
-	if !recover {
+	if !recover && options.handoff == "" {
 		s.mainChatAssign(id, sid, p.Name, "работа")
 	}
+	s.appWorkers.Go(func() { s.appTaskServe(a, p) })
 	if options.handoff != "" {
 		s.logf("передача %s для %s в %s: %s", options.handoff, id, p.Name, strings.Join(res.Lines, ", "))
 	}

@@ -747,7 +747,10 @@ def handoff_rows(root, rows, home=None):
                 and h.get("kind") == row.get("stage")
                 and h.get("round") == row.get("stage_round")
                 and (not row.get("stage_work") or h["work"] == row["stage_work"])):
-            current[tid] = dict(h, stopped=state["stopped"])
+            run = state.get("run") or {}
+            pending_pass = (not h.get("app") and h.get("run") and run.get("id") == h["run"]
+                            and run.get("handoff") == h["work"] and run.get("handoffPending") is True)
+            current[tid] = dict(h, stopped=state["stopped"], pending_pass=pending_pass)
     return current
 
 
@@ -809,7 +812,7 @@ def lift_root(root, call=None, taskctl=None, agentctl=None, act=True, home=None,
     for row in other_rows:
         tid = row.get("id") or ""
         h = handoffs.get(tid)
-        if (not h or h["stopped"] or h.get("cancelled") or h.get("run")
+        if (not h or h["stopped"] or h.get("cancelled") or (h.get("run") and not h["pending_pass"])
                 or not isinstance(h.get("returned"), dict) or (row.get("title") or "").startswith(GOAL_TITLE)
                 or row.get("stage_state") not in ("открыт", "закрыт")
                 or tid in said or tid in halted or row.get("held_by") or head_up(tid, home)

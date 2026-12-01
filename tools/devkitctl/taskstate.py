@@ -278,6 +278,20 @@ def acknowledge(home, root, task, run_id, pid):
                 raise ValueError("передача либо подтверждённый запуск изменились")
             handoff["run"] = run_id
         save(home, root, task, data)
+        return run.get("handoffPending") is True
+
+
+def admit_handoff_pass(home, root, task, run_id, owner, owns_lock):
+    with locked(home, root, task) as data:
+        run = data.get("run") or {}
+        handoff = data.get("handoff") or {}
+        if (data["stopped"] or handoff.get("cancelled") or run.get("id") != run_id
+                or handoff.get("run") != run_id or run.get("pid") != owner
+                or not run.get("handoff") or run["handoff"] != handoff.get("work")
+                or not owns_lock()):
+            raise ValueError("владелец передачи изменился до запуска клиента")
+        if run.pop("handoffPending", False):
+            save(home, root, task, data)
 
 
 def identity(home, root, task, pid):

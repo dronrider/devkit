@@ -8,6 +8,7 @@
 функция считает, но и что команда из settings.json печатает решение и уходит
 нулём.
 """
+from concurrent.futures import ThreadPoolExecutor
 import importlib
 import io
 import json
@@ -15,8 +16,10 @@ import os
 import subprocess
 import sys
 import tempfile
+from threading import Event
 import time
 import unittest
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOOK = os.path.join(HERE, "agent-watch.py")
@@ -654,6 +657,51 @@ class Stages(unittest.TestCase):
         self.assertFalse(os.listdir(stagerun.runs_dir(self.home)) if os.path.isdir(stagerun.runs_dir(self.home)) else [])
         with open(watch.log_path(self.env), encoding="utf-8") as f:
             self.assertIn("задача не названа", f.read())
+
+    def test_concurrent_duplicate_background_launch_keeps_one_handoff_round(self):
+        docs = os.path.join(self.root, "docs")
+        os.mkdir(docs)
+        with open(os.path.join(docs, "TASKS.md"), "w", encoding="utf-8") as stream:
+            stream.write("## In progress\n| DK-911 | работа |\n")
+        first_at_write, release_first, first_done = Event(), Event(), Event()
+        original = stagerun.put
+        launch = event(hookio.AGENT_LAUNCHED, agent_id=AID, agent_type="exec-high",
+                       description="Правка DK-911", model="opus", cwd=self.tree)
+
+        def write_stage(*args, **kwargs):
+            if first_at_write.is_set():
+                result = original(*args, **kwargs)
+                release_first.set()
+                return result
+            first_at_write.set()
+            self.assertTrue(release_first.wait(10), "второй запуск не дошёл до записи или замка")
+            return original(*args, **kwargs)
+
+        def first_launch():
+            try:
+                self.handle(launch)
+            finally:
+                first_done.set()
+
+        def wait_for_registry(_pause):
+            release_first.set()
+            self.assertTrue(first_done.wait(10), "первый запуск не освободил реестр")
+
+        with patch.object(stagerun, "put", side_effect=write_stage), ThreadPoolExecutor(2) as pool:
+            first = pool.submit(first_launch)
+            self.assertTrue(first_at_write.wait(10), "первый запуск не дошёл до записи этапа")
+            second = pool.submit(watch.handle, launch, self.env, NOW + 1, wait_for_registry, io.StringIO())
+            first.result()
+            second.result()
+
+        self.handle(event(hookio.SUBAGENT_DONE, agent_id=AID, message="Правка готова"), now=NOW + 2)
+        stages = self.stages()
+        self.assertEqual([stage["work"] for stage in stages], [AID])
+        self.assertTrue(stages[0]["end"])
+        transfer = watch.taskstate.read(self.home, self.root, "DK-911")["handoff"]
+        self.assertEqual(transfer["work"], AID)
+        self.assertEqual(transfer["round"], 1)
+        self.assertEqual(transfer["returned"], {})
 
     def test_background_handoff_keeps_first_return_after_duplicate(self):
         docs = os.path.join(self.root, "docs")

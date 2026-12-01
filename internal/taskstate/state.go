@@ -18,6 +18,7 @@ import (
 
 type Run struct {
 	Handoff             string `json:"handoff,omitempty"`
+	HandoffPending      bool   `json:"handoffPending,omitempty"`
 	ID                  string `json:"id"`
 	Harness             string `json:"harness"`
 	Model               string `json:"model"`

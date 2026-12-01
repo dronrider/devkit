@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/dronrider/devkit/internal/draftmeta"
@@ -522,6 +524,8 @@ func quoteEmpty(v string) string {
 	return v
 }
 
+var codexDelegateProbeTimeout = 15 * time.Second
+
 // codexDelegateCheck runs the service operations before any prompt reaches a model.
 // Profile options before "exec" are common to both Codex commands.
 func codexDelegateCheck(model *exec.Cmd, id, role, home string) error {
@@ -559,9 +563,26 @@ func codexDelegateCheck(model *exec.Cmd, id, role, home string) error {
 		return err
 	}
 	args := append(slices.Clone(model.Args[1:i]), "sandbox", "--", agentctl, "delegate-check", id, role)
-	probe := exec.Command(model.Path, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), codexDelegateProbeTimeout)
+	defer cancel()
+	probe := exec.CommandContext(ctx, model.Path, args...)
 	probe.Dir, probe.Env, probe.ExtraFiles = model.Dir, model.Env, model.ExtraFiles
+	// The sandbox runs the probe as a child. Stop the group so a blocked
+	// child cannot survive the deadline while holding a service lock.
+	probe.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	probe.Cancel = func() error {
+		err := syscall.Kill(-probe.Process.Pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+		return err
+	}
+	// An escaped descendant may still hold the output pipes open.
+	probe.WaitDelay = time.Second
 	if output, err := probe.CombinedOutput(); err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return fmt.Errorf("предполёт Codex в %s: проверка служебных операций не завершилась за %s: %w", model.Dir, codexDelegateProbeTimeout, ctx.Err())
+		}
 		return fmt.Errorf("предполёт Codex в %s: %w: %s", model.Dir, err, strings.TrimSpace(string(output)))
 	}
 	return nil

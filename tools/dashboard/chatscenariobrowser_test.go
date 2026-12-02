@@ -185,7 +185,7 @@ func scenarioBrowser(t *testing.T, script string, realQuestion bool) {
 	})
 	px := httptest.NewServer(mux)
 	defer px.Close()
-	probe := exec.Command(node, script, px.URL, chrome, st.e.cfg.Token)
+	probe := exec.Command(node, script, px.URL, chrome, st.e.cfg.Token, strconv.FormatBool(realQuestion))
 	probe.Dir = "."
 	probe.Env = os.Environ()
 	out, err := probe.CombinedOutput()

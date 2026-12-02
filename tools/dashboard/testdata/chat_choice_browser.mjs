@@ -1,7 +1,9 @@
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 const { chromium } = createRequire(import.meta.url)("playwright");
-const [base, executablePath, token] = process.argv.slice(2);
+const [base, executablePath, token, questionInTranscript] = process.argv.slice(2);
+assert.ok(["true", "false"].includes(questionInTranscript), "стенд должен указать, есть ли вопрос в транскрипте");
+const realQuestion = questionInTranscript === "true";
 const browser = await chromium.launch({ executablePath, headless: true });
 const context = await browser.newContext();
 await context.addInitScript(() => {
@@ -17,11 +19,14 @@ try {
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/say")) sent.push(r.postDataJSON()); });
   await page.goto(base + "/#demo/chat/aa144600-1111-4111-8111-111111111111");
-  const active = page.locator(".caskpick:not(:disabled)");
-  const readonly = page.locator(".caskpick:disabled");
+  const feed = page.locator(".chatfeed");
+  const active = feed.locator(".caskpick:not(:disabled)");
+  const readonly = feed.locator(".msg:not(.askfb) .caskpick:disabled");
+  const fallback = feed.locator(".askfb");
   const ta = page.locator("textarea.csay");
   const send = page.locator(".csend");
-  await page.locator(".caskpick").first().waitFor();
+  const initialQuestion = realQuestion ? feed.locator(".msg:not(.askfb)") : fallback;
+  await initialQuestion.locator(".caskpick:not(:disabled)").first().waitFor();
   assert.equal(await page.locator("input.caskpick[type=checkbox]").count(), 3, "галочки должны быть видимыми native checkbox");
   for (let i = 0; i < 3; i++) assert.equal(await active.nth(i).isChecked(), i !== 1, "отмечен только рекомендованный поднабор");
   const noPin = async () => assert.equal(await page.locator(".attach-selection,.selection-preview,.selection-attachment").count(), 0, "служебного выбора нет в composer и ленте");
@@ -57,17 +62,28 @@ try {
       return button && !button.disabled;
     });
   };
+  const checkClosedScenario = async (selected) => {
+    await feed.locator(".mlist").getByText("работа идёт", { exact: true }).waitFor();
+    await active.first().waitFor({ state: "detached" });
+    if (realQuestion) await readonly.nth(selected.length - 1).waitFor();
+    assert.equal(await fallback.count(), 0, "отвеченный временный блок исчезает");
+    assert.equal(await readonly.count(), realQuestion ? selected.length : 0);
+    if (realQuestion) {
+      for (const [i, checked] of selected.entries()) {
+        assert.equal(await readonly.nth(i).isChecked(), checked, "выбор сохранён у исходной реплики");
+      }
+    }
+  };
+  const recommended = [true, false, true];
+  const declined = [...recommended, false, false, false];
   await submit("По рекомендации");
   assert.equal(sent.at(-1).text, "");
   assert.deepEqual(sent.at(-1).selection.questions[0].ids, ["СЦ-1", "СЦ-3"]);
   await page.locator(".chatfeed .msg.me .bb .md p", { hasText: "По рекомендации" }).first().waitFor();
   assert.equal(await page.locator(".chatfeed .msg.me .bb .md").filter({ hasText: /^\s*$/ }).count(), 0, "пустых пузырей ответа нет");
-  await readonly.first().waitFor();
-  assert.equal(await active.count(), 0);
+  await checkClosedScenario(recommended);
   await page.reload();
-  await readonly.first().waitFor();
-  assert.equal(await readonly.count(), 3);
-  assert.equal(await readonly.nth(1).isChecked(), false);
+  await checkClosedScenario(recommended);
   await page.locator(".chatfeed .msg.me .bb .md p", { hasText: "По рекомендации" }).first().waitFor();
   await noPin();
   await context.request.get(base + "/__scenario?do=fresh");
@@ -77,9 +93,7 @@ try {
   assert.deepEqual(sent.at(-1).selection.questions[0].ids, []);
   await page.locator(".chatfeed .msg.me .bb .md p", { hasText: "ничего" }).first().waitFor();
   await page.reload();
-  await readonly.first().waitFor();
-  assert.ok(await readonly.count() >= 3);
-  assert.ok(await page.locator(".caskpick:disabled:not(:checked)").count() >= 3);
+  await checkClosedScenario(declined);
   await page.locator(".chatfeed .msg.me .bb .md p", { hasText: "ничего" }).first().waitFor();
   await context.request.get(base + "/__scenario?do=fresh");
   await active.first().waitFor();
@@ -101,7 +115,7 @@ try {
   await page.reload();
   assert.equal((await retried).status(), 200);
   assert.deepEqual(sent.at(-1), attempted);
-  await readonly.first().waitFor();
+  await checkClosedScenario([...declined, true, false, false]);
   await page.locator(".chatfeed .msg.me .bb .md p", { hasText: "пояснение" }).first().waitFor();
   await noPin();
   await context.request.get(base + "/__scenario?do=next-real");
@@ -222,5 +236,5 @@ try {
   assert.match(state.doc, /решено человеком [\d-]+: полный: нужен/);
   await noPin();
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ sent: sent.length, native: true, emptyChoice: true, bubbleWords: true, retry: true, readonlyReload: true, mobile: true, noPin: true }));
+  console.log(JSON.stringify({ sent: sent.length, native: true, emptyChoice: true, bubbleWords: true, retry: true, readonlyReload: realQuestion, fallbackCleanup: !realQuestion, mobile: true, noPin: true }));
 } finally { await context.close(); await browser.close(); }

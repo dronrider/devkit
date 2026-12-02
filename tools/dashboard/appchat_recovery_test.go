@@ -1,0 +1,207 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+const recoveryInterruptedHistory = `[{"id":"turn-1","status":"interrupted","itemsView":"full","items":[]}]`
+
+func TestAppConversationRecoveryOnlyInterruptedLatestTurn(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		history string
+		resume  bool
+	}{
+		{"interrupted", recoveryInterruptedHistory, true},
+		{"in progress in idle thread", `[{"id":"turn-1","status":"inProgress","items":[]}]`, true},
+		{"completed", `[{"id":"turn-1","status":"completed","items":[]}]`, false},
+		{"failed", `[{"id":"turn-1","status":"failed","items":[]}]`, false},
+		{"final answer", `[{"id":"turn-1","status":"interrupted","items":[{"type":"agentMessage","phase":"final_answer"}]}]`, false},
+		{"superseded", `[{"id":"turn-1","status":"interrupted","items":[]},{"id":"later","status":"completed","items":[]}]`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, client := appEnv(t)
+			appMode(t, e, "mute")
+			sid := appStartChat(t, e, client, "Исходное поручение")
+			e.s.appDrop(sid, "тест перезапуска")
+			putDoc(t, e.proj, "fake-app-history", tc.history)
+			appMode(t, e, "")
+			if tc.name == "interrupted" {
+				putDoc(t, e.s.appActiveDir(), "00-old.json", `{"id":"old","thread":"old","attempts":-2}`)
+			}
+			err := e.s.appConversationRecoveryTick(nil)
+			if (err != nil) != (tc.name == "interrupted") {
+				t.Fatalf("ошибка отдельной записи не изолирована: %v", err)
+			}
+			wantedTurns := 1
+			if tc.resume {
+				wantedTurns++
+				appWaitFeed(t, e, sid, "Продолжи работу по предыдущему поручению")
+				appWaitBusy(t, e, client, sid, false)
+			}
+			e.s.appConversationRecoveryTick(nil)
+			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+			if strings.Count(log, "start модель-codex") != 1 || strings.Count(log, "resume th-1") != 1 {
+				t.Fatalf("проверка ушла в чужую нить либо повторилась:\n%s", log)
+			}
+			if got := strings.Count(log, "\nturn "); got != wantedTurns {
+				t.Fatalf("подачи хода для %s: %d\n%s", tc.name, got, log)
+			}
+			feed := readFile(t, e.s.appFeedFile(sid))
+			if strings.Count(feed, `"role":"user"`) != 1 || e.s.appConversationActive(sid) {
+				t.Fatalf("исходная реплика продублирована либо завершённый ход ещё активен:\n%s", feed)
+			}
+		})
+	}
+}
+
+func TestAppConversationRecoveryWaitAndExplicitStop(t *testing.T) {
+	for _, waiting := range []bool{false, true} {
+		name := "стоп"
+		if waiting {
+			name = "вопрос"
+		}
+		t.Run(name, func(t *testing.T) {
+			e, client := appEnv(t)
+			appMode(t, e, "mute")
+			sid := appStartChat(t, e, client, "Исходный ход")
+			if !e.s.appConversationActive(sid) {
+				t.Fatal("принятый ход не отмечен на диске")
+			}
+			if waiting {
+				e.s.appNote(sid, "thread/status/changed", json.RawMessage(`{"threadId":"th-1","status":{"type":"active","activeFlags":["waitingOnApproval"]}}`))
+				if !e.s.appConversationActive(sid) {
+					t.Fatal("автоматическая проверка принята за паузу человека")
+				}
+				if _, err := e.s.appLive(sid).proc.call("test/ask", nil); err != nil {
+					t.Fatal(err)
+				}
+				if e.s.appConversationActive(sid) || !e.s.appChatNeedsUser(sid) {
+					t.Fatal("вопрос человека не остановил автовосстановление")
+				}
+				e.s.appNote(sid, "thread/status/changed", json.RawMessage(`{"threadId":"th-1","status":{"type":"active","activeFlags":[]}}`))
+				if !e.s.appConversationActive(sid) {
+					t.Fatal("принятый ответ не вернул право восстановления тому же ходу")
+				}
+				e.s.appNote(sid, "item/tool/requestUserInput", json.RawMessage(`{"threadId":"th-1","turnId":"turn-1","isBlocking":true}`))
+			} else {
+				r := doReq(t, client, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/stop", "{}")
+				if raw := body(t, r); r.StatusCode != http.StatusOK || !strings.Contains(raw, `"way":"stopped"`) {
+					t.Fatalf("ID хода не дошёл до RPC прерывания: %d %s", r.StatusCode, raw)
+				}
+			}
+			e.s.appDrop(sid, "тест перезапуска")
+			putDoc(t, e.proj, "fake-app-history", recoveryInterruptedHistory)
+			e.s.appConversationRecoveryTick(nil)
+			if log := readFile(t, filepath.Join(e.proj, "fake-app-log")); strings.Count(log, "\nturn ") != 1 || strings.Contains(log, "resume th-1") {
+				t.Fatalf("остановленный или ждущий человека ход поднялся сам:\n%s", log)
+			}
+		})
+	}
+}
+
+func TestAppConversationRecoveryRetriesFailedRead(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "Исходный ход")
+	e.s.appDrop(sid, "тест перезапуска")
+	putDoc(t, e.proj, "fake-app-history", `{"wrong":"history"}`)
+	var now atomic.Int64
+	now.Store(e.s.now().Unix())
+	e.s.now = func() time.Time { return time.Unix(now.Load(), 0) }
+	e.s.appConversationRecoveryTick(nil)
+	marker, err := e.s.appActiveRead(sid)
+	if err != nil || marker.Attempts != 1 || marker.Failure == "" || e.s.appLive(sid) != nil {
+		t.Fatalf("ошибка сверки оставила загруженного клиента или потерялась: %+v, %v", marker, err)
+	}
+	putDoc(t, e.proj, "fake-app-history", recoveryInterruptedHistory)
+	appMode(t, e, "")
+	e.s.appConversationRecoveryTick(nil)
+	logPath := filepath.Join(e.proj, "fake-app-log")
+	if got := strings.Count(readFile(t, logPath), "resume th-1"); got != 1 {
+		t.Fatalf("повтор раньше срока: %d", got)
+	}
+	now.Store(marker.RetryAt)
+	e.s.appConversationRecoveryTick(nil)
+	appWaitFeed(t, e, sid, "Продолжи работу по предыдущему поручению")
+	appWaitBusy(t, e, client, sid, false)
+	if got := strings.Count(readFile(t, logPath), "resume th-1"); got != 2 {
+		t.Fatalf("повтор после срока: %d", got)
+	}
+}
+
+func TestAppConversationRecoveryRetriesUnacceptedTurn(t *testing.T) {
+	for _, mode := range []string{"rejected-model", "ordinary-crash-before-accept"} {
+		t.Run(mode, func(t *testing.T) {
+			e, client := appEnv(t)
+			appMode(t, e, "mute")
+			sid := appStartChat(t, e, client, "Исходный ход")
+			e.s.appDrop(sid, "тест перезапуска")
+			putDoc(t, e.proj, "fake-app-history", recoveryInterruptedHistory)
+			var now atomic.Int64
+			now.Store(e.s.now().Unix())
+			e.s.now = func() time.Time { return time.Unix(now.Load(), 0) }
+			appMode(t, e, mode)
+			e.s.appConversationRecoveryTick(nil)
+			marker, err := e.s.appActiveRead(sid)
+			if err != nil || marker.ID == "" || marker.Attempts != 1 || marker.Turn != "turn-1" && marker.Parent != "turn-1" {
+				t.Fatalf("прерванный ход потерялся после отказа turn/start: %+v, %v", marker, err)
+			}
+			appMode(t, e, "")
+			now.Store(marker.RetryAt)
+			e.s.appConversationRecoveryTick(nil)
+			appWaitFeed(t, e, sid, "Продолжи работу по предыдущему поручению")
+			appWaitBusy(t, e, client, sid, false)
+		})
+	}
+}
+
+func TestAppConversationRecoveryExhaustionIsVisibleAndTerminal(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "Исходный ход")
+	e.s.appDrop(sid, "тест перезапуска")
+	marker, err := e.s.appActiveRead(sid)
+	if err != nil || marker.ID == "" {
+		t.Fatalf("квитанция не прочиталась: %+v, %v", marker, err)
+	}
+	marker.Attempts, marker.Failure = appConversationRecoveryLimit, "исходная нить не прочиталась"
+	if _, err := e.s.appActiveUpdate(sid, marker.ID, &marker); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		e.s.appConversationRecoveryTick(nil)
+	}
+	feed := readFile(t, e.s.appFeedFile(sid))
+	const message = "Не удалось восстановить ход Codex: исходная нить не прочиталась"
+	if strings.Count(feed, message) != 1 || e.s.appLive(sid) != nil {
+		t.Fatalf("постоянный отказ скрыт от человека либо вызвал новый подъём:\n%s", feed)
+	}
+}
+
+func TestAppConversationRecoveryAdoptsActiveTurn(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "Исходный ход")
+	e.s.appDrop(sid, "тест перезапуска")
+	putDoc(t, e.proj, "fake-app-history", `[{"id":"turn-1","status":"inProgress","items":[]}]`)
+	appMode(t, e, "ordinary-history-active")
+	e.s.appConversationRecoveryTick(nil)
+	appWaitBusy(t, e, client, sid, true)
+	if _, err := e.s.appLive(sid).proc.call("test/finish", map[string]any{"keepOpen": true}); err != nil {
+		t.Fatal(err)
+	}
+	appWaitBusy(t, e, client, sid, false)
+	if e.s.appConversationActive(sid) {
+		t.Fatal("завершение уже идущего хода не сняло квитанцию")
+	}
+	if log := readFile(t, filepath.Join(e.proj, "fake-app-log")); strings.Count(log, "\nturn ") != 1 {
+		t.Fatalf("продолжение подано поверх уже идущего хода:\n%s", log)
+	}
+}

@@ -111,10 +111,16 @@ func (p *appServer) readOut(r io.Reader) {
 	for {
 		line, err := br.ReadString('\n')
 		if line != "" {
-			var msg appMsg
+			var msg struct {
+				ID json.RawMessage `json:"id"`
+				appMsg
+			}
 			if json.Unmarshal([]byte(line), &msg) == nil {
 				if msg.ID != nil && (msg.Result != nil || msg.Error != nil) {
-					p.resolve(*msg.ID, &msg)
+					var id int64
+					if json.Unmarshal(msg.ID, &id) == nil && id != 0 {
+						p.resolve(id, &msg.appMsg)
+					}
 				} else if msg.Method != "" && p.note != nil {
 					p.note(msg.Method, msg.Params)
 				}
@@ -228,6 +234,10 @@ func (p *appServer) call(method string, params any) (json.RawMessage, error) {
 }
 
 func (p *appServer) callResult(method string, params any, result func(json.RawMessage)) (json.RawMessage, error) {
+	return p.callResultWithin(method, params, result, appCallCap)
+}
+
+func (p *appServer) callResultWithin(method string, params any, result func(json.RawMessage), limit time.Duration) (json.RawMessage, error) {
 	p.mu.Lock()
 	if p.closed {
 		p.mu.Unlock()
@@ -262,14 +272,13 @@ func (p *appServer) callResult(method string, params any, result func(json.RawMe
 			return nil, fmt.Errorf("%s: %w", method, msg.Error)
 		}
 		return msg.Result, nil
-	case <-time.After(appCallCap):
+	case <-time.After(limit):
 		p.resolve(id, nil)
-		return nil, fmt.Errorf("%s не ответил за %s", method, appCallCap)
+		return nil, fmt.Errorf("%s не ответил за %s", method, limit)
 	}
 }
 
-// notify шлёт уведомление без ответа: им останавливают ход, и отказ записи
-// значит, что процесс уже мёртв.
+// notify шлёт уведомление без ответа.
 func (p *appServer) notify(method string, params any) error {
 	body, err := json.Marshal(struct {
 		Method string `json:"method"`

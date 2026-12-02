@@ -331,15 +331,22 @@ func cmdServe(home, staticDir string) error {
 	keeperStop := make(chan struct{})
 	go srv.quotaKeeper(keeperStop)
 	go srv.runStartReceiptKeeper(keeperStop)
+	go srv.appChatWaitKeeper(keeperStop)
 	recoveryDone := make(chan struct{})
 	go func() {
 		defer close(recoveryDone)
 		srv.appTaskRecoveryKeeper(keeperStop)
 	}()
+	conversationRecoveryDone := make(chan struct{})
+	go func() {
+		defer close(conversationRecoveryDone)
+		srv.appConversationRecoveryKeeper(keeperStop)
+	}()
 	defer func() {
 		close(keeperStop)
 		srv.appTasksClose()
 		<-recoveryDone
+		<-conversationRecoveryDone
 		srv.appTasksClose()
 	}()
 	go srv.loginKeeper(keeperStop)

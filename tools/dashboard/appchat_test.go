@@ -150,6 +150,7 @@ for raw in sys.stdin:
         thread["id"] = params.get("threadId")
         thread["turns"] = history()
         if mode() == "steer-idle": thread["status"] = {"type": "idle"}
+        if mode() == "ordinary-history-active": thread["status"] = {"type": "active", "activeFlags": []}
         log("read " + params.get("threadId", ""))
         emit({"id": mid, "result": {"thread": thread}})
     elif m == "turn/start":
@@ -163,6 +164,8 @@ for raw in sys.stdin:
         if current_mode == "rejected-model":
             emit({"id": mid, "error": {"message": "unsupported model"}})
             continue
+        if current_mode == "ordinary-crash-before-accept":
+            sys.exit(2)
         if client_id := params.get("clientUserMessageId"):
             turns = history()
             turn = thread_sample()["turns"][0]
@@ -194,6 +197,11 @@ for raw in sys.stdin:
         emit({"id": mid, "result": {"turn": {"id": turn}}})
         if params.get("model") and current_mode != "ack-only":
             note("item/agentMessage/delta", {"threadId": "th-1", "turnId": turn, "delta": "working"})
+        if current_mode == "wait-before-final":
+            note("item/started", {"threadId": "th-1", "turnId": turn, "item": {
+                "type": "commandExecution", "id": "test-job", "processId": "51943", "status": "inProgress"}})
+            while not os.path.exists("fake-app-release"):
+                time.sleep(0.01)
         if current_mode == "approval-denied":
             note("item/completed", {"item": {"type": "commandExecution", "command": "agentctl plan", "aggregatedOutput": "automatic approval review rejected: service access denied", "exitCode": 1}})
             note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": "completed"}})
@@ -221,6 +229,10 @@ for raw in sys.stdin:
         note("item/completed", {"item": {"type": "agentMessage",
             "text": "ответ на реплику:" + text}})
         note("turn/completed", {"threadId": "th-1", "turn": {"id": turn, "status": "completed"}})
+        if current_mode == "wait-before-final":
+            note("item/completed", {"threadId": "th-1", "turnId": turn, "item": {
+                "type": "commandExecution", "id": "test-job", "processId": "51943",
+                "status": "failed", "exitCode": 1, "aggregatedOutput": "проверка завершилась ошибкой"}})
     elif m == "turn/steer":
         log("steer " + json.dumps(params, ensure_ascii=False))
         turn = params.get("expectedTurnId")
@@ -249,8 +261,16 @@ for raw in sys.stdin:
             with open(os.path.join(os.getcwd(), "task-state"), "w") as f: f.write("архиве")
         note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": params.get("status", "completed")}})
         emit({"id": mid, "result": {}})
+    elif m == "test/ask":
+        emit({"id": "question", "method": "item/tool/requestUserInput", "params": {
+            "threadId": "th-1", "turnId": active_turn, "isBlocking": True}})
+        emit({"id": mid, "result": {}})
     elif m == "turn/interrupt":
         log("interrupt")
+        if mid is None or params.get("threadId") != "th-1" or params.get("turnId") != active_turn:
+            if mid is not None:
+                emit({"id": mid, "error": {"code": -32602, "message": "interrupt requires threadId and turnId"}})
+            continue
         if mode() == "deaf":
             continue
         emit({"id": mid, "result": {}})
@@ -490,6 +510,18 @@ func TestAppChatTurnEndBeforeReply(t *testing.T) {
 	sid := appStartChat(t, e, c, "быстрый ход")
 	appWaitFeed(t, e, sid, "ответ на реплику")
 	appWaitBusy(t, e, c, sid, false)
+}
+
+func TestAppChatInterruptedTurnPersistsRecovery(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "Исходное поручение")
+	e.s.appDrop(sid, "тест перезапуска")
+	path := filepath.Join(chatStoreDir(e.home), "app-active", sid+".json")
+	marker := readFile(t, path)
+	if !strings.Contains(marker, `"thread":"th-1"`) || !strings.Contains(marker, `"turn":"turn-1"`) {
+		t.Fatalf("оборвался ход без сохранённого адреса восстановления: %s", marker)
+	}
 }
 
 // Реплика в живой разговор, стоп прерыванием и продолжение резюмом нити: одна
@@ -1143,9 +1175,9 @@ func TestAppChatApprovalPolicy(t *testing.T) {
 					t.Fatal(err)
 				}
 				config, ok := p["config"].(map[string]any)
-				count := 2
+				count := 3
 				if grooming {
-					count = 5
+					count = 6
 				}
 				if !ok || len(config) != count+1 || config["tools.update_plan.enabled"] != true {
 					t.Fatalf("не узкая конфигурация окружения: %v", p)
@@ -1270,7 +1302,7 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 					}
 				}
 			}
-			if len(effective) != 5 || effective["DEVKIT_CHAT_SESSION_ID"] != sid || effective["DEVKIT_HARNESS"] != "codextest" || effective["DEVKIT_TASK"] != "XR-77" || effective["DEVKIT_GROOM_SOURCE"] != "XR-77" || effective["DEVKIT_GROOM_MODE"] != "run" {
+			if len(effective) != 6 || effective["DEVKIT_CHAT_SESSION_ID"] != sid || effective["DEVKIT_HARNESS"] != "codextest" || effective["DEVKIT_TASK"] != "XR-77" || effective["DEVKIT_GROOM_SOURCE"] != "XR-77" || effective["DEVKIT_GROOM_MODE"] != "run" {
 				t.Fatalf("effective command env: %v", effective)
 			}
 			bin := buildTaskctl(t)
@@ -1612,7 +1644,7 @@ func appContextValues(t *testing.T, dir string) []string {
 		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "params ")), &params); err != nil {
 			t.Fatal(err)
 		}
-		if len(params.Context) != 1 || params.Context["devkit-autonomous"].Kind != "application" {
+		if params.Context["devkit-autonomous"].Kind != "application" {
 			t.Fatalf("контекст хода: %s", line)
 		}
 		values = append(values, params.Context["devkit-autonomous"].Value)
@@ -1773,7 +1805,7 @@ func TestAppNonAutonomousChatKeepsClientInstructions(t *testing.T) {
 				t.Fatalf("инструкции клиента заменены: %s", log)
 			}
 			if binding == "" {
-				if strings.Contains(log, "additionalContext") {
+				if strings.Contains(log, "devkit-autonomous") {
 					t.Fatalf("свободный чат получил правила задачи: %s", log)
 				}
 			} else if got := appContextValues(t, e.proj); fmt.Sprint(got) != "[autonomous = false]" {

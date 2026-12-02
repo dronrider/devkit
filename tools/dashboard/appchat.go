@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/chat"
+	"github.com/dronrider/devkit/internal/chatwait"
 	"github.com/dronrider/devkit/internal/deployconf"
 	"github.com/dronrider/devkit/internal/obey"
 )
@@ -39,22 +40,29 @@ type appChat struct {
 	thread    string
 	project   string
 	automatic bool
+	wait      chatwait.Local
 
-	mu           sync.Mutex
-	busy         bool
-	turn         string
-	previousTurn string
-	turnAt       time.Time
-	turnEnded    chan struct{}
-	taskTurn     *appTaskTurn
-	starting     *appTurnStart
-	deliveries   map[string]*appUserDelivery
+	mu             sync.Mutex
+	busy           bool
+	turn           string
+	previousTurn   string
+	turnAt         time.Time
+	turnEnded      chan struct{}
+	taskTurn       *appTaskTurn
+	starting       *appTurnStart
+	deliveries     map[string]*appUserDelivery
+	active         appActiveTurn
+	waitingForUser bool
+	stopWait       bool
+	retired        bool
 }
 
 type appTurnStart struct {
-	previous string
-	plans    map[string]json.RawMessage
-	done     chan struct{}
+	previous    string
+	plans       map[string]json.RawMessage
+	done        chan struct{}
+	recoverFrom appActiveTurn
+	cancelled   bool
 }
 
 func (c *appChat) beginTurn(at time.Time, task *appTaskTurn) (*appTurnStart, error) {
@@ -64,6 +72,9 @@ func (c *appChat) beginTurn(at time.Time, task *appTaskTurn) (*appTurnStart, err
 }
 
 func (c *appChat) beginTurnLocked(at time.Time, task *appTaskTurn) (*appTurnStart, error) {
+	if c.retired {
+		return nil, errAppStarting
+	}
 	if c.busy || c.starting != nil {
 		return nil, errAppTurnBusy
 	}
@@ -73,6 +84,7 @@ func (c *appChat) beginTurnLocked(at time.Time, task *appTaskTurn) (*appTurnStar
 	start := &appTurnStart{previous: c.previousTurn, done: make(chan struct{})}
 	c.starting = start
 	c.busy, c.turnAt, c.turn, c.taskTurn = true, at, "", task
+	c.waitingForUser = false
 	if task == nil {
 		c.turnEnded = make(chan struct{})
 	}
@@ -112,11 +124,21 @@ func appTurnResultID(raw json.RawMessage) string {
 
 func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[string]any, accepted func()) (string, error) {
 	defer c.finishTurnStart(start)
+	if err := s.appArmConversation(c, start, params); err != nil {
+		c.mu.Lock()
+		if c.starting == start {
+			c.endTurnLocked()
+		}
+		c.mu.Unlock()
+		return "", err
+	}
 	raw, err := c.proc.callResult("turn/start", params, func(raw json.RawMessage) {
 		if turn := appTurnResultID(raw); turn != "" {
 			c.mu.Lock()
 			plan := c.acceptTurnStartLocked(start, turn)
+			s.appRememberTurnLocked(c, turn)
 			c.mu.Unlock()
+			s.appChatWaitOpen(c, turn)
 			if accepted != nil {
 				accepted()
 			}
@@ -128,7 +150,11 @@ func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[stri
 	if err != nil {
 		c.mu.Lock()
 		if c.starting == start && c.taskTurn == nil && c.turn == "" {
-			c.busy = false
+			var rejected *appError
+			if errors.As(err, &rejected) {
+				s.appRejectConversationLocked(c, start)
+			}
+			c.endTurnLocked()
 		}
 		c.mu.Unlock()
 	}
@@ -563,12 +589,16 @@ func (s *server) appSpawn(sid string, h *Harness, model, dir, project, thread st
 		toolEnv["DEVKIT_TASK"], toolEnv["DEVKIT_GROOM_SOURCE"], toolEnv["DEVKIT_GROOM_MODE"] = st.GroomSource, st.GroomSource, st.GroomMode
 	}
 	s.appTaskToolEnv(sid, st, toolEnv)
+	c.wait = s.appChatWaitLocal(sid, h, toolEnv)
+	if c.wait.Root != "" {
+		toolEnv[chatwait.Env] = c.wait.Value()
+	}
 	var env []string
 	for key, value := range toolEnv {
 		env = append(env, key+"="+value)
 	}
 	proc, err := s.appServerStart(h, dir, binPath(agentctlBin), func(method string, params json.RawMessage) {
-		s.appNote(sid, method, params)
+		s.appNote(sid, method, params, c)
 	}, env...)
 	if err != nil {
 		return nil, err
@@ -648,7 +678,7 @@ func (s *server) appSpawn(sid string, h *Harness, model, dir, project, thread st
 	if json.Unmarshal(configured, &actual) != nil || actual.ApprovalPolicy != "on-request" || actual.Reviewer != "auto_review" || actual.Sandbox.Type != "workspaceWrite" {
 		return fail(fmt.Errorf("клиент не подтвердил workspace-write и автоматическую проверку эскалаций; обновите Codex"))
 	}
-	if thread != "" && c.automatic && actual.Thread.ID != thread {
+	if thread != "" && actual.Thread.ID != thread {
 		return fail(errors.New("клиент не подтвердил ID исходной нити Codex"))
 	}
 	s.appMu.Lock()
@@ -693,6 +723,7 @@ func (s *server) appTurn(c *appChat, text string, record bool) error {
 
 func (s *server) appConversationTurnParams(c *appChat, text string) map[string]any {
 	params := s.appTurnParams(c, text, c.effortNow())
+	appChatWaitContext(c, params)
 	st := s.chatStoreRead(c.sid)
 	model := c.model
 	if st.Harness == "" || st.Harness == c.h.Name {
@@ -796,8 +827,12 @@ func (s *server) appSend(c *appChat, text string) error {
 		c.mu.Lock()
 		start, err := c.beginTurnLocked(s.now(), nil)
 		starting, turn, task := c.starting, c.turn, c.taskTurn
+		if err == nil {
+			c.stopWait = false
+		}
 		c.mu.Unlock()
 		if err == nil {
+			s.appChatWaitSupersede(c)
 			if !followUp {
 				record()
 				_, err := s.appRequestTurn(c, start, s.appConversationTurnParams(c, text), nil)
@@ -811,6 +846,9 @@ func (s *server) appSend(c *appChat, text string) error {
 		}
 		if task != nil {
 			return errAppTurnBusy
+		}
+		if !errors.Is(err, errAppTurnBusy) {
+			return err
 		}
 		if starting != nil {
 			select {
@@ -842,7 +880,7 @@ func (s *server) appSend(c *appChat, text string) error {
 			return nil
 		}
 		var rejected *appError
-		if errors.As(err, &rejected) && rejected.Code == float64(-32600) && c.retryRejectedSteer(turn, rejected.Message, deadline.C) {
+		if errors.As(err, &rejected) && rejected.Code == float64(-32600) && s.appRetryRejectedSteer(c, turn, rejected.Message, deadline.C) {
 			followUp = true
 			continue
 		}
@@ -867,7 +905,7 @@ func (d *appUserDelivery) result(err error) error {
 	return &appSendUnconfirmed{cause: err}
 }
 
-func (c *appChat) retryRejectedSteer(turn, message string, deadline <-chan time.Time) bool {
+func (s *server) appRetryRejectedSteer(c *appChat, turn, message string, deadline <-chan time.Time) bool {
 	// Codex так же отвечает, когда ход занят операцией без уточнений.
 	const noActiveTurn = "no active turn to steer"
 	mismatch := strings.HasPrefix(message, "expected active turn id `"+turn+"` but found `")
@@ -896,6 +934,7 @@ func (c *appChat) retryRejectedSteer(turn, message string, deadline <-chan time.
 		return true
 	}
 	if readOK && got.Thread.Status.Type == "idle" && c.starting == nil && c.taskTurn == nil {
+		s.appClearActiveLocked(c)
 		c.endTurnLocked()
 		c.mu.Unlock()
 		return true
@@ -924,29 +963,38 @@ func (c *appChat) endTurnLocked() {
 	}
 }
 
-func (c *appChat) completeTurn(turn string) {
+func (s *server) appCompleteTurn(c *appChat, turn string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.taskTurn != nil || turn == "" {
 		return
 	}
 	if turn == c.turn || c.turn == "" && turn != c.previousTurn {
+		s.appClearActiveLocked(c)
 		c.endTurnLocked()
 	}
 }
 
 // appNote разбирает уведомления сервера: элементы хода ложатся в ленту, конец
 // хода гасит занятость, а ошибка хода приходит словами в тот же хвост ленты.
-func (s *server) appNote(sid, method string, params json.RawMessage) {
+func (s *server) appNote(sid, method string, params json.RawMessage, source ...*appChat) {
 	s.appMu.Lock()
-	if c := s.appChats[sid]; c != nil {
+	observed := s.appChats[sid]
+	if len(source) > 0 && source[0] != observed {
+		s.appMu.Unlock()
+		return
+	}
+	if c := observed; c != nil {
 		c.mu.Lock()
 		if c.taskTurn != nil {
 			c.taskTurn.note(method, params, time.Now())
+		} else {
+			s.appConversationProgressLocked(c, method, params)
 		}
 		c.mu.Unlock()
 	}
 	s.appMu.Unlock()
+	s.appConversationNotice(sid, method, params)
 	if method == "turn/plan/updated" {
 		s.appPlanNote(sid, params)
 		return
@@ -966,10 +1014,14 @@ func (s *server) appNote(sid, method string, params json.RawMessage) {
 		}
 		json.Unmarshal(params, &p)
 		s.appMu.Lock()
-		if c := s.appChats[sid]; c != nil && p.ThreadID == c.thread {
-			c.completeTurn(p.Turn.ID)
+		c := s.appChats[sid]
+		if c != nil && c == observed && p.ThreadID == c.thread {
+			s.appCompleteTurn(c, p.Turn.ID)
 		}
 		s.appMu.Unlock()
+		if observed != nil && p.ThreadID == observed.thread {
+			s.appChatWaitEnd(observed, p.Turn.ID)
+		}
 		if p.Turn.Error != "" {
 			s.appFeedAppend(sid, []reply{{Role: "assistant", Fail: true,
 				Text: "ход кончился отказом клиента: " + p.Turn.Error, Time: now}})
@@ -1011,6 +1063,7 @@ func (s *server) appNote(sid, method string, params json.RawMessage) {
 			s.logf("событие %s разговора %s не записалось: %v", method, sid, err)
 		}
 	}
+	s.appChatWaitItem(observed, event)
 }
 
 func appItemReplies(item map[string]any, now string) []reply {
@@ -1392,14 +1445,39 @@ func (s *server) appStop(w http.ResponseWriter, sid string) {
 			"message": "ход не идёт: останавливать нечего"})
 		return
 	}
-	err := c.proc.notify("turn/interrupt", map[string]any{"threadId": c.thread})
-	for i := 0; i < 20 && err == nil; i++ {
-		if !c.busyNow() {
-			writeJSON(w, http.StatusOK, map[string]any{"way": "stopped",
-				"message": "ход остановлен: реплика клиента оборвана"})
-			return
+	c.mu.Lock()
+	starting := c.starting
+	c.mu.Unlock()
+	const interruptCap = 3 * time.Second
+	var err error
+	if starting != nil {
+		select {
+		case <-starting.done:
+		case <-time.After(interruptCap):
+			err = errors.New("клиент не подтвердил запуск хода")
 		}
-		time.Sleep(150 * time.Millisecond)
+	}
+	c.mu.Lock()
+	turn, done, busy := c.turn, c.turnEnded, c.busy
+	c.mu.Unlock()
+	if err == nil && busy {
+		if turn == "" {
+			err = errors.New("клиент не подтвердил ID хода")
+		} else {
+			_, err = c.proc.callResultWithin("turn/interrupt", map[string]any{"threadId": c.thread, "turnId": turn}, nil, interruptCap)
+		}
+	}
+	if err == nil && busy {
+		select {
+		case <-done:
+		case <-c.proc.dead:
+		case <-time.After(interruptCap):
+		}
+	}
+	if !c.busyNow() {
+		writeJSON(w, http.StatusOK, map[string]any{"way": "stopped",
+			"message": "ход остановлен: реплика клиента оборвана"})
+		return
 	}
 	c.proc.kill()
 	s.appMu.Lock()

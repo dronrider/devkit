@@ -3150,6 +3150,10 @@ func (s *server) handleChatStop(w http.ResponseWriter, r *http.Request) {
 	// Разговор чужого протокола останавливается своей дорогой: прерывание хода
 	// это уведомление клиенту, а снятие под перезапуск это снятие процесса.
 	if st := s.chatStoreRead(sid); st.Protocol != "" {
+		if err := s.appConversationDisarm(sid); err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "остановка хода не записалась: " + err.Error()})
+			return
+		}
 		if st.TaskRunID != "" && st.Task != "" && st.Project == found.Name && !s.appTaskStopOrphan(w, found.Path, sid, st) {
 			return
 		}
@@ -4477,6 +4481,9 @@ func (s *server) chatArchive(sid string, on bool) (archDone, error) {
 	// Разговор чужого протокола окна в tmux не держит: уборка снимает его
 	// процесс, а лента и нить клиента остаются лежать до возврата из архива.
 	if st.Protocol != "" {
+		if err := s.appConversationDisarm(sid); err != nil {
+			return archDone{}, err
+		}
 		s.appDrop(sid, "уборка в архив")
 		s.logf("чат %s убран в архив, процесс клиента снят", sid)
 		return archDone{message: "разговор убран в архив, процесс клиента снят: лента сохранится"}, nil

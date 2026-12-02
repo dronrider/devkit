@@ -484,7 +484,20 @@ def call_name(node):
     return ""
 
 
-def without_stage_log(statements, available):
+def stage_log_message(message, fields):
+    if isinstance(message, ast.Constant):
+        return isinstance(message.value, str)
+    if not (isinstance(message, ast.BinOp) and isinstance(message.op, ast.Mod)
+            and isinstance(message.left, ast.Constant) and isinstance(message.left.value, str)):
+        return False
+    operands = message.right.elts if isinstance(message.right, ast.Tuple) else [message.right]
+    if any(not isinstance(node, ast.Name) for node in operands) or tuple(node.id for node in operands) != fields:
+        return False
+    format_string = message.left.value.replace("%%", "")
+    return format_string.count("%s") == len(operands) and "%" not in format_string.replace("%s", "")
+
+
+def without_stage_log(statements, *fields):
     if not statements or not isinstance(statements[0], ast.Expr):
         return statements
     call = statements[0].value
@@ -494,12 +507,7 @@ def without_stage_log(statements, available):
         return statements
     if [shape(call.args[i]) for i in (0, 1, 4)] != [shape(expression(name)) for name in ("session", "work", "env")]:
         return statements
-    for node in ast.walk(call.args[3]):
-        if isinstance(node, ast.Name):
-            if node.id not in available:
-                return statements
-        elif not isinstance(node, (ast.Load, ast.Constant, ast.Tuple, ast.Subscript, ast.BinOp, ast.Mod)):
-            return statements
+    require(stage_log_message(call.args[3], fields), "не подтверждён формат журнала закрытия этапа")
     return statements[1:]
 
 
@@ -549,20 +557,19 @@ done = entry["done"]
     require(not block.orelse and not block.finalbody and len(block.handlers) == 1, diagnostic)
     failure = block.handlers[0]
     require(shape(failure.type) == shape(expression("(OSError, ValueError)")), diagnostic)
-    available = {"kind", "task", "extra", "root", "work", "done", "session"}
-    require_parts(without_stage_log(failure.body, available | {failure.name}), "return False", diagnostic)
+    require_parts(without_stage_log(failure.body, "kind", "task", failure.name), "return False", diagnostic)
     success = list(block.body)
     if len(success) == 3:
         handoff = success.pop(0)
         require(isinstance(handoff, ast.If) and not handoff.orelse and
-                not without_stage_log(handoff.body, available) and shape(handoff.test) == shape(expression(
+                not without_stage_log(handoff.body, "task") and shape(handoff.test) == shape(expression(
                     'mark.get("handoff") and taskstate.return_handoff(home, root, task, work, timeout=0)')),
                 diagnostic)
     require(len(success) == 2 and isinstance(success[0], ast.If), diagnostic)
     close = success[0]
     require(not close.orelse and shape(close.test) == shape(expression(
         alias + ".close(home, root, task, kind, done, extra, work, model=model)")), diagnostic)
-    require_parts(without_stage_log(close.body, available), "return True", diagnostic)
+    require_parts(without_stage_log(close.body, "kind", "task", "extra"), "return True", diagnostic)
     require_parts(success[1:], """
 return any(s["end"] and s["kind"] == kind and s["work"] == work
            for s in MODULE.load(MODULE.path(home, root, task))["stages"])

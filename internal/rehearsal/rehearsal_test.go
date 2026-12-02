@@ -84,6 +84,15 @@ func repo(t *testing.T) string {
 	return dir
 }
 
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v %s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
 // commit кладёт файл и коммитит его, отдавая новый HEAD.
 func commit(t *testing.T, dir, rel, body string) string {
 	t.Helper()
@@ -94,16 +103,9 @@ func commit(t *testing.T, dir, rel, body string) string {
 	if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"add", "."}, {"commit", "-qm", "правка " + rel}} {
-		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v %s", args, err, out)
-		}
-	}
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return strings.TrimSpace(string(out))
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-qm", "правка "+rel)
+	return git(t, dir, "rev-parse", "HEAD")
 }
 
 // TestFreshSurvivesNeighbourTaskDoc: запись обкатки соседней задачи отметку не
@@ -184,5 +186,143 @@ func TestFreshCatchesScriptNextToTaskDoc(t *testing.T) {
 	commit(t, dir, "docs/tasks/XR-001-check.sh", "echo шаг\n")
 	if err := Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err == nil {
 		t.Fatal("правка сценарного скрипта ворот не отбила")
+	}
+}
+
+// TestFreshRejectsChangesAfterRebase перебазирует обкатанный код на запись
+// соседа и проверяет, что изменение дерева или сценария отменяет допуск.
+func TestFreshRejectsChangesAfterRebase(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(*testing.T, string, string, string) string
+		reason string
+	}{
+		{
+			name: "source",
+			change: func(t *testing.T, dir, d, mark string) string {
+				commit(t, dir, "run.sh", "echo другой шаг\n")
+				return d + stamp(d, mark)
+			},
+		},
+		{
+			name: "mode",
+			change: func(t *testing.T, dir, d, mark string) string {
+				git(t, dir, "update-index", "--chmod=+x", "run.sh")
+				git(t, dir, "commit", "-qm", "исполняемый режим")
+				return d + stamp(d, mark)
+			},
+		},
+		{
+			name: "board file mode",
+			change: func(t *testing.T, dir, d, mark string) string {
+				git(t, dir, "update-index", "--chmod=+x", "docs/TASKS.md")
+				git(t, dir, "commit", "-qm", "исполняемый режим доски")
+				return d + stamp(d, mark)
+			},
+		},
+		{
+			name: "other task audit",
+			change: func(t *testing.T, dir, d, mark string) string {
+				commit(t, dir, "docs/tasks/XR-002.review-audit.json", "{}\n")
+				return d + stamp(d, mark)
+			},
+		},
+		{
+			name: "non-board doc",
+			change: func(t *testing.T, dir, d, mark string) string {
+				commit(t, dir, "docs/fixture guide.md", "инструкция сценария\n")
+				return d + stamp(d, mark)
+			},
+		},
+		{
+			name: "scenario",
+			change: func(t *testing.T, dir, d, mark string) string {
+				swapped := strings.Replace(d, "Запустить.", "Запустить другое.", 1)
+				commit(t, dir, "docs/tasks/XR-001.md", swapped)
+				return swapped + stamp(d, mark)
+			},
+			reason: "сценарий менялся после обкатки",
+		},
+		{
+			name: "missing mark",
+			change: func(t *testing.T, dir, d, mark string) string {
+				return d + stamp(d, strings.Repeat("0", len(mark)))
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := repo(t)
+			commit(t, dir, "docs/TASKS.md", "| XR-001 |\n")
+			git(t, dir, "checkout", "-qb", "xr-001")
+			mark := commit(t, dir, "run.sh", "echo шаг\n")
+			git(t, dir, "checkout", "-q", "main")
+			commit(t, dir, "docs/tasks/XR-002.md", "запись соседа\n")
+			git(t, dir, "rebase", "main", "xr-001")
+			d := tt.change(t, dir, doc(""), mark)
+			reason := tt.reason
+			if reason == "" {
+				reason = "отметка обкатки стоит на коммите"
+			}
+			if err := Fresh(dir, "XR-001", d, "слияние"); err == nil || !strings.Contains(err.Error(), reason) {
+				t.Fatalf("ожидался отказ %q, получено %v", reason, err)
+			}
+		})
+	}
+}
+
+// При сравнении разошедшихся веток учитываются и удалённые файлы.
+// В HEAD после пропуска коммита обкатанный код отсутствует.
+func TestFreshRejectsOmittedCode(t *testing.T) {
+	dir := repo(t)
+	commit(t, dir, "docs/TASKS.md", "| XR-001 |\n")
+	git(t, dir, "checkout", "-qb", "xr-001")
+	mark := commit(t, dir, "run.sh", "echo шаг\n")
+	git(t, dir, "checkout", "-q", "main")
+	commit(t, dir, "docs/tasks/XR-002.md", "запись соседа\n")
+	d := doc("")
+	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
+		t.Fatal("потеря обкатанного кода не погасила отметку")
+	}
+}
+
+func TestFreshRejectsUnrelatedHistory(t *testing.T) {
+	dir := repo(t)
+	mark := commit(t, dir, "run.sh", "echo шаг\n")
+	tree := git(t, dir, "rev-parse", "HEAD^{tree}")
+	unrelated := git(t, dir, "commit-tree", tree, "-m", "другая история")
+	git(t, dir, "reset", "--hard", unrelated)
+	d := doc("")
+	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
+		t.Fatal("отметка из другой истории открыла ворота")
+	}
+}
+
+func TestFreshRejectsRevertedCodeChange(t *testing.T) {
+	dir := repo(t)
+	mark := commit(t, dir, "run.sh", "echo шаг\n")
+	commit(t, dir, "run.sh", "echo другой шаг\n")
+	git(t, dir, "revert", "--no-edit", "HEAD")
+	d := doc("")
+	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
+		t.Fatal("изменение кода в потомке отметки погасилось откатом")
+	}
+}
+
+func TestFreshRejectsEarlierHead(t *testing.T) {
+	dir := repo(t)
+	base := commit(t, dir, "run.sh", "echo шаг\n")
+	mark := commit(t, dir, "docs/TASKS.md", "| XR-001 |\n")
+	git(t, dir, "checkout", "--detach", base)
+	d := doc("")
+	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
+		t.Fatal("старый HEAD открыл ворота с отметкой из более позднего коммита")
+	}
+}
+
+func TestFreshRejectsUnbornHead(t *testing.T) {
+	d := doc("")
+	if err := Fresh(repo(t), "XR-001", d+stamp(d, "1a2b3c4d5e6f"), "слияние"); err == nil {
+		t.Fatal("репозиторий без коммита HEAD открыл ворота без сверки")
 	}
 }

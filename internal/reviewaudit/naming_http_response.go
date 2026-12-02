@@ -347,7 +347,10 @@ func (g *queryGoSource) nameHTTPResponseUses(fn queryFunc, files map[queryFunc]*
 		}
 		switch {
 		case g.namePackageSelector(fn, call.Fun, "net/http", "Error"):
-			return len(call.Args) == 3 && g.nameHTTPErrorStatus(fn, call.Args[2]) && nameHTTPResponseTerminal(fn, call, parents)
+			if len(call.Args) != 3 || !g.nameHTTPErrorStatus(fn, call.Args[2]) {
+				return false
+			}
+			return nameHTTPResponseTerminal(fn, call, parents)
 		case g.namePackageSelector(fn, call.Fun, "net/http", "NotFound"):
 			return nameHTTPResponseTerminal(fn, call, parents)
 		case g.namePackageSelector(fn, call.Fun, "net/http", "SetCookie"):

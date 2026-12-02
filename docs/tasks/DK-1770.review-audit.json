@@ -1,4 +1,42 @@
 {
+  "version": 1,
+  "id": "DK-1770",
+  "base_sha": "e47290e429731adc18517f40ca7aef7660039a49",
+  "head_sha": "231bdbcff0ea4ff8bf75377340195aa10aa5e2db",
+  "code_hash": "1f2cfd37fc5ae36bfc2282b7cf5db1a7e820614e5b74f76263477202591cb136",
+  "task_hash": "2e6541e153644df218c9f3b14a2cca482845fc97c53e43dad35bbc0c6644a0cf",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
   "architecture": {
     "goal": "Подтвердить три файловых записи Python без доверенного ключа в штатной проверке STYLE-001.",
     "decision": "Варианты write_evidence.python направляют запись в отдельный разбор фиксированных цепочек Python AST. Тот же Go-валидатор сверяет ревизию, координаты и связь имён с подтверждёнными строками.",
@@ -13,10 +51,6 @@
       "internal/reviewaudit/naming_python_state_test.go:199 проверяет два класса вложенных эффектов и диагностический отказ. В отдельном дереве audit-record принял все три записи из 75efb258f."
     ]
   },
-  "base_sha": "d9a2381bbdb451d924dac324acca7cc9a3d83722",
-  "code_hash": "09e2b90c4eba3cc21173ba8e245dd320027853af6ee901b179b1fddce0e60021",
-  "head_sha": "a2b2ee7532fe373ed626fb5d5cb3dffc84de2dc2",
-  "id": "DK-1770",
   "rules": [
     {
       "applicability": "applicable",
@@ -516,6 +550,18 @@
       ],
       "evidence": [],
       "files": [
+        {
+          "path": "docs/concurrency-plan.md",
+          "reason": "В Markdown описаны инциденты, статусы и порядок работ. Изменений запросов и драйверов БД нет."
+        },
+        {
+          "path": "docs/concurrency-queue.md",
+          "reason": "В Markdown описаны инциденты, статусы и порядок работ. Изменений запросов и драйверов БД нет."
+        },
+        {
+          "path": "docs/concurrency.md",
+          "reason": "В Markdown описаны инциденты, статусы и порядок работ. Изменений запросов и драйверов БД нет."
+        },
         {
           "path": "internal/reviewaudit/naming.go",
           "reason": "В файле нет добавленного запроса или вызова драйвера БД."
@@ -1783,6 +1829,18 @@
       ],
       "files": [
         {
+          "path": "docs/concurrency-plan.md",
+          "reason": "В Markdown обновлены ссылки, статусы и шаги очереди. Исполняемых объявлений нет."
+        },
+        {
+          "path": "docs/concurrency-queue.md",
+          "reason": "В Markdown обновлены ссылки, статусы и шаги очереди. Исполняемых объявлений нет."
+        },
+        {
+          "path": "docs/concurrency.md",
+          "reason": "В Markdown обновлены ссылки, статусы и шаги очереди. Исполняемых объявлений нет."
+        },
+        {
           "path": "internal/reviewaudit/naming.go",
           "objects": [
             "internal/reviewaudit/naming.go:174#checkNameEntry"
@@ -2191,6 +2249,18 @@
       "applicability": "not_applicable",
       "evidence": [],
       "files": [
+        {
+          "path": "docs/concurrency-plan.md",
+          "reason": "Изменения содержат пользовательскую документацию. Комментарии исходников отсутствуют."
+        },
+        {
+          "path": "docs/concurrency-queue.md",
+          "reason": "Изменения содержат пользовательскую документацию. Комментарии исходников отсутствуют."
+        },
+        {
+          "path": "docs/concurrency.md",
+          "reason": "Изменения содержат пользовательскую документацию. Комментарии исходников отсутствуют."
+        },
         {
           "path": "internal/reviewaudit/naming.go",
           "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
@@ -3136,39 +3206,5 @@
       "source": "project-style",
       "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
     }
-  ],
-  "sources": [
-    {
-      "name": "common-architecture",
-      "path": "common:RULES.architecture.md",
-      "status": "present",
-      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
-    },
-    {
-      "name": "common-style",
-      "path": "common:RULES.style.md",
-      "status": "present",
-      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
-    },
-    {
-      "name": "common-tests",
-      "path": "common:RULES.md",
-      "status": "present",
-      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
-    },
-    {
-      "name": "project-architecture",
-      "path": "project:docs/ARCHITECTURE.md",
-      "status": "present",
-      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
-    },
-    {
-      "name": "project-style",
-      "path": "project:docs/STYLEGUIDE.md",
-      "status": "present",
-      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
-    }
-  ],
-  "task_hash": "2e6541e153644df218c9f3b14a2cca482845fc97c53e43dad35bbc0c6644a0cf",
-  "version": 1
+  ]
 }

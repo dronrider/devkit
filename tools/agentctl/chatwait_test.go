@@ -9,13 +9,14 @@ import (
 )
 
 func TestChatWaitCLI(t *testing.T) {
-	root := chatwait.Root(t.TempDir())
+	home := t.TempDir()
+	root := chatwait.Root(home)
 	local := chatwait.New(root, "asowner")
 	if err := local.Open("own-thread", "turn"); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Unix(500, 0)
-	env := map[string]string{chatwait.Env: local.Value(), "CODEX_THREAD_ID": "own-thread"}
+	env := map[string]string{"HOME": home, chatwait.Env: local.Value(), "CODEX_THREAD_ID": "own-thread"}
 	getenv := func(name string) string { return env[name] }
 	ticket, err := chatWaitRun([]string{"arm", "42s", "--command", "12345"}, getenv, now)
 	if err != nil || !strings.HasPrefix(ticket, "asowner.") {
@@ -29,7 +30,8 @@ func TestChatWaitCLI(t *testing.T) {
 	if _, err := chatWaitRun([]string{"clear"}, getenv, now); err == nil {
 		t.Fatal("субагент подменил нить-владельца")
 	}
-	env[chatwait.Env] = chatwait.New(root, "asneighbor").Value()
+	delete(env, chatwait.Env)
+	delete(env, "CODEX_THREAD_ID")
 	if _, err := chatWaitRun([]string{"signal", ticket, "чужой текст"}, getenv, now); err == nil {
 		t.Fatal("signal принял произвольный текст")
 	}

@@ -17,6 +17,19 @@ func chatWaitRun(args []string, env func(string) string, now time.Time) (string,
 	if len(args) == 0 {
 		return "", usage
 	}
+	if args[0] == "signal" {
+		if len(args) != 2 {
+			return "", usage
+		}
+		home := env("HOME")
+		if home == "" {
+			return "", errors.New("для доставки сигнала нужен домашний каталог пользователя")
+		}
+		if err := chatwait.Signal(chatwait.Root(home), args[1]); err != nil {
+			return "", err
+		}
+		return "сигнал проверки принят", nil
+	}
 	local, err := chatwait.Parse(env(chatwait.Env))
 	if err != nil {
 		return "", err
@@ -43,14 +56,6 @@ func chatWaitRun(args []string, env func(string) string, now time.Time) (string,
 			return "", usage
 		}
 		return local.Arm(thread, process, ticket, now, span)
-	case "signal":
-		if len(args) != 2 {
-			return "", usage
-		}
-		if err := chatwait.Signal(local.Root, args[1]); err != nil {
-			return "", err
-		}
-		return "сигнал проверки принят", nil
 	case "clear":
 		if len(args) != 1 {
 			return "", usage

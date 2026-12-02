@@ -41,7 +41,7 @@ try {
   await route.fulfill({response,json:body});
  });
  await page.reload();
- await page.getByText('работа идёт',{exact:true}).waitFor();
+ await page.locator('.chatfeed .mlist').getByText('работа идёт',{exact:true}).waitFor();
  assert.equal(await page.locator('.askfb,.caskpick').count(),0,'отвеченный вопрос не дописывается к неполной ленте');
  await page.unroute(transcriptRoute);
  await page.reload();

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/taskform"
 )
 
@@ -84,15 +85,6 @@ func repo(t *testing.T) string {
 	return dir
 }
 
-func git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v %s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
-
 // commit кладёт файл и коммитит его, отдавая новый HEAD.
 func commit(t *testing.T, dir, rel, body string) string {
 	t.Helper()
@@ -103,9 +95,16 @@ func commit(t *testing.T, dir, rel, body string) string {
 	if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	git(t, dir, "add", ".")
-	git(t, dir, "commit", "-qm", "правка "+rel)
-	return git(t, dir, "rev-parse", "HEAD")
+	for _, args := range [][]string{{"add", "."}, {"commit", "-qm", "правка " + rel}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(out))
 }
 
 // TestFreshSurvivesNeighbourTaskDoc: запись обкатки соседней задачи отметку не
@@ -207,16 +206,24 @@ func TestFreshRejectsChangesAfterRebase(t *testing.T) {
 		{
 			name: "mode",
 			change: func(t *testing.T, dir, d, mark string) string {
-				git(t, dir, "update-index", "--chmod=+x", "run.sh")
-				git(t, dir, "commit", "-qm", "исполняемый режим")
+				if out, err := gitrun.Run(dir, []string{"update-index", "--chmod=+x", "run.sh"}, 0); err != nil {
+					t.Fatalf("git: %v %s", err, out)
+				}
+				if out, err := gitrun.Run(dir, []string{"commit", "-qm", "исполняемый режим"}, 0); err != nil {
+					t.Fatalf("git: %v %s", err, out)
+				}
 				return d + stamp(d, mark)
 			},
 		},
 		{
 			name: "board file mode",
 			change: func(t *testing.T, dir, d, mark string) string {
-				git(t, dir, "update-index", "--chmod=+x", "docs/TASKS.md")
-				git(t, dir, "commit", "-qm", "исполняемый режим доски")
+				if out, err := gitrun.Run(dir, []string{"update-index", "--chmod=+x", "docs/TASKS.md"}, 0); err != nil {
+					t.Fatalf("git: %v %s", err, out)
+				}
+				if out, err := gitrun.Run(dir, []string{"commit", "-qm", "исполняемый режим доски"}, 0); err != nil {
+					t.Fatalf("git: %v %s", err, out)
+				}
 				return d + stamp(d, mark)
 			},
 		},
@@ -254,11 +261,17 @@ func TestFreshRejectsChangesAfterRebase(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := repo(t)
 			commit(t, dir, "docs/TASKS.md", "| XR-001 |\n")
-			git(t, dir, "checkout", "-qb", "xr-001")
+			if out, err := gitrun.Run(dir, []string{"checkout", "-qb", "xr-001"}, 0); err != nil {
+				t.Fatalf("git: %v %s", err, out)
+			}
 			mark := commit(t, dir, "run.sh", "echo шаг\n")
-			git(t, dir, "checkout", "-q", "main")
+			if out, err := gitrun.Run(dir, []string{"checkout", "-q", "main"}, 0); err != nil {
+				t.Fatalf("git: %v %s", err, out)
+			}
 			commit(t, dir, "docs/tasks/XR-002.md", "запись соседа\n")
-			git(t, dir, "rebase", "main", "xr-001")
+			if out, err := gitrun.Run(dir, []string{"rebase", "main", "xr-001"}, 0); err != nil {
+				t.Fatalf("git: %v %s", err, out)
+			}
 			d := tt.change(t, dir, doc(""), mark)
 			reason := tt.reason
 			if reason == "" {
@@ -276,9 +289,13 @@ func TestFreshRejectsChangesAfterRebase(t *testing.T) {
 func TestFreshRejectsOmittedCode(t *testing.T) {
 	dir := repo(t)
 	commit(t, dir, "docs/TASKS.md", "| XR-001 |\n")
-	git(t, dir, "checkout", "-qb", "xr-001")
+	if out, err := gitrun.Run(dir, []string{"checkout", "-qb", "xr-001"}, 0); err != nil {
+		t.Fatalf("git: %v %s", err, out)
+	}
 	mark := commit(t, dir, "run.sh", "echo шаг\n")
-	git(t, dir, "checkout", "-q", "main")
+	if out, err := gitrun.Run(dir, []string{"checkout", "-q", "main"}, 0); err != nil {
+		t.Fatalf("git: %v %s", err, out)
+	}
 	commit(t, dir, "docs/tasks/XR-002.md", "запись соседа\n")
 	d := doc("")
 	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
@@ -289,9 +306,17 @@ func TestFreshRejectsOmittedCode(t *testing.T) {
 func TestFreshRejectsUnrelatedHistory(t *testing.T) {
 	dir := repo(t)
 	mark := commit(t, dir, "run.sh", "echo шаг\n")
-	tree := git(t, dir, "rev-parse", "HEAD^{tree}")
-	unrelated := git(t, dir, "commit-tree", tree, "-m", "другая история")
-	git(t, dir, "reset", "--hard", unrelated)
+	tree, err := gitrun.Run(dir, []string{"rev-parse", "HEAD^{tree}"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unrelated, err := gitrun.Run(dir, []string{"commit-tree", tree, "-m", "другая история"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := gitrun.Run(dir, []string{"reset", "--hard", unrelated}, 0); err != nil {
+		t.Fatalf("git: %v %s", err, out)
+	}
 	d := doc("")
 	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
 		t.Fatal("отметка из другой истории открыла ворота")
@@ -302,7 +327,9 @@ func TestFreshRejectsRevertedCodeChange(t *testing.T) {
 	dir := repo(t)
 	mark := commit(t, dir, "run.sh", "echo шаг\n")
 	commit(t, dir, "run.sh", "echo другой шаг\n")
-	git(t, dir, "revert", "--no-edit", "HEAD")
+	if out, err := gitrun.Run(dir, []string{"revert", "--no-edit", "HEAD"}, 0); err != nil {
+		t.Fatalf("git: %v %s", err, out)
+	}
 	d := doc("")
 	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
 		t.Fatal("изменение кода в потомке отметки погасилось откатом")
@@ -313,7 +340,9 @@ func TestFreshRejectsEarlierHead(t *testing.T) {
 	dir := repo(t)
 	base := commit(t, dir, "run.sh", "echo шаг\n")
 	mark := commit(t, dir, "docs/TASKS.md", "| XR-001 |\n")
-	git(t, dir, "checkout", "--detach", base)
+	if out, err := gitrun.Run(dir, []string{"checkout", "--detach", base}, 0); err != nil {
+		t.Fatalf("git: %v %s", err, out)
+	}
 	d := doc("")
 	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
 		t.Fatal("старый HEAD открыл ворота с отметкой из более позднего коммита")
@@ -321,8 +350,25 @@ func TestFreshRejectsEarlierHead(t *testing.T) {
 }
 
 func TestFreshRejectsUnbornHead(t *testing.T) {
+	dir := repo(t)
+	taskDir := filepath.Join(dir, "docs", "tasks")
+	if err := os.MkdirAll(taskDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	d := doc("")
-	if err := Fresh(repo(t), "XR-001", d+stamp(d, "1a2b3c4d5e6f"), "слияние"); err == nil {
-		t.Fatal("репозиторий без коммита HEAD открыл ворота без сверки")
+	taskPath := filepath.Join(taskDir, "XR-001.md")
+	want := d + stamp(d, "1a2b3c4d5e6f")
+	if err := os.WriteFile(taskPath, []byte(want), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(taskPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(saved) != want {
+		t.Fatalf("сохранённая отметка изменилась: %q", saved)
+	}
+	if err := Fresh(dir, "XR-001", string(saved), "слияние"); err == nil || !strings.Contains(err.Error(), "не удалось найти коммит HEAD") {
+		t.Fatalf("ожидался отказ из-за недоступного HEAD, получено %v", err)
 	}
 }

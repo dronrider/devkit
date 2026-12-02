@@ -120,19 +120,6 @@ func read[T any](path string) (T, error) {
 	return out, err
 }
 
-func write(path string, data any) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".write-")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	err = json.NewEncoder(f).Encode(data)
-	if err = errors.Join(err, f.Close()); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
-}
-
 func remove(path string) error {
 	err := os.Remove(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -152,7 +139,7 @@ func (l Local) Open(thread, turn string) error {
 		return err
 	}
 	defer guard.Close()
-	return write(ownerPath(l.Root, l.Chat), owner{Key: hash(l.Key), Thread: thread, Turn: turn})
+	return chat.WriteJSON(ownerPath(l.Root, l.Chat), owner{Key: hash(l.Key), Thread: thread, Turn: turn})
 }
 
 // End снимает право прошедшего хода взводить таймер. Таймер продолжает жить,
@@ -215,7 +202,7 @@ func (l Local) Arm(thread, process, ticket string, now time.Time, span time.Dura
 		(old.Signal == "neighbor" || old.Process == next.Process) {
 		next.Signal, next.ExitCode = old.Signal, old.ExitCode
 	}
-	return ticket, write(path, next)
+	return ticket, chat.WriteJSON(path, next)
 }
 
 func (l Local) Clear(thread string) error {
@@ -288,7 +275,7 @@ func updateSignal(root, sid, signal string, exitCode *int, match func(Mark) bool
 		return nil
 	}
 	mark.Signal, mark.ExitCode = signal, exitCode
-	return write(path, mark)
+	return chat.WriteJSON(path, mark)
 }
 
 func Pending(root string) ([]string, error) {
@@ -333,7 +320,7 @@ func Attempt(root, sid string, mark Mark, retryAt time.Time) (bool, error) {
 		return false, err
 	}
 	current.RetryAt, current.Attempts = retryAt, current.Attempts+1
-	return true, write(path, current)
+	return true, chat.WriteJSON(path, current)
 }
 
 // Consume снимает только отправленную проверку. Если модель успела повторно

@@ -83,22 +83,7 @@ func (s *server) appActiveUpdate(sid, previous string, next *appActiveTurn) (boo
 		}
 		return err == nil, err
 	}
-	data, err := json.Marshal(next)
-	if err != nil {
-		return false, err
-	}
-	file, err := os.CreateTemp(dir, ".turn-*")
-	if err != nil {
-		return false, err
-	}
-	defer os.Remove(file.Name())
-	_, err = file.Write(data)
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(file.Name(), path)
-	}
+	err = chat.WriteJSON(path, next)
 	return err == nil, err
 }
 

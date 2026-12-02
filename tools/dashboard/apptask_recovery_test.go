@@ -678,6 +678,7 @@ func TestAppTaskRecoveryBudgetWaitsForWork(t *testing.T) {
 
 	// Retain a carrier after the lock is free, as happens while the shell exits.
 	carrier := exec.Command("/bin/cat")
+	carrier.Dir = e.proj
 	carrier.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	input, err := carrier.StdinPipe()
 	if err != nil {

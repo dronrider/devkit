@@ -7,7 +7,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/runsguard"
 )
+
+func TestMain(m *testing.M) {
+	os.Exit(runsguard.Guard(m))
+}
 
 func TestEndPreservesOnlyRegisteredWait(t *testing.T) {
 	root := Root(t.TempDir())

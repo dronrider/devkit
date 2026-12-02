@@ -59,11 +59,23 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 	if kinds != 1 {
 		return errors.Join(conclusion, fmt.Errorf("writes: выберите proof.assignment, proof.api, proof.cli, proof.sql, proof.setting, proof.effect или proof.reference по фактической операции"))
 	}
+	if effect := p.Effect; effect != nil {
+		if effect.Status != "" && effect.Kind != "http_redirect" {
+			return errors.Join(conclusion, fmt.Errorf("proof.effect.status: поле применяется для http_redirect"))
+		}
+		if (effect.Kind == "http_html" || effect.Kind == "http_redirect") && (effect.OpenAt != "" || effect.Path != "") {
+			return errors.Join(conclusion, fmt.Errorf("proof.effect: open_at и path относятся к файловому замку"))
+		}
+	}
 	switch {
 	case p.Assignment != nil:
 		err = g.checkNameAssignment(e, original, fn)
 	case p.Effect != nil && p.Effect.Kind == "http_json":
 		err = g.checkNameHTTPJSONWrite(e, original, fn)
+	case p.Effect != nil && p.Effect.Kind == "http_html":
+		err = g.checkNameHTTPHTMLWrite(e, original, fn)
+	case p.Effect != nil && p.Effect.Kind == "http_redirect":
+		err = g.checkNameHTTPRedirectWrite(e, fn)
 	case p.Effect != nil:
 		err = g.checkNameSystemWrite(e, fn)
 	case p.Setting != nil:

@@ -1907,6 +1907,42 @@ Taskctl сверяет подпись, снимок исходников и то
 помощнику. Вызов завершает функцию либо идёт перед `return`
 в конце ветки.
 
+Для записи HTML и перенаправления получите заготовку по ключу объекта из
+аудита. Подставьте путь, строку объявления и имя обработчика.
+
+```sh
+taskctl review audit-template STYLE-001 --check writes --kind http_html --object 'web.go:20#showPage'
+taskctl review audit-template STYLE-001 --check writes --kind http_redirect --object 'web.go:30#submitAnswer'
+```
+
+Для `http_html` заполните `actual` именем шаблона без кавычек, например
+`express.html`, а `actual_at` строкой `s.render(w, "express.html", data)`.
+В `write_evidence.calls` свяжите вызов с объявлением метода и укажите
+все его аргументы. В `write_at` укажите строку исполнения шаблона,
+а в `proof.expression` полный вызов `s.tpl.ExecuteTemplate(w, name, data)`.
+В `target` и `value` запишите имена параметров метода, которые получает
+`ExecuteTemplate`, например `w` и `data`. Метод исполняет шаблон из поля
+`*template.Template` пакета `html/template` и передаёт те же имя, данные
+и `ResponseWriter`. Для метода и типа получателя требуется по одному
+объявлению в снимке пакета Go, включая варианты для разных платформ.
+До рендеринга метод может выставлять заголовки. Если задан `Content-Type`,
+его тип должен быть `text/html`. Своя длина, кодирование тела и трейлеры
+требуют другой формы доказательства.
+
+Для `http_redirect` запишите `Location` в `actual` и строку прямого вызова
+`http.Redirect` в оба поля `actual_at` и `write_at`. Перенесите из исходника
+полный вызов в `proof.expression`, получатель в `target`, выражение адреса
+в `value` и код перенаправления в `proof.effect.status`. Например, для
+`http.Redirect(w, r, "/express/"+id, http.StatusSeeOther)` адресом будет
+`"/express/"+id`, а статусом `http.StatusSeeOther`. Вызов использует
+исходные `ResponseWriter` и `*http.Request` обработчика.
+
+Успешный вызов завершает обработчик или стоит непосредственно перед
+`return` в ветке. До него допустимы ветки `http.Error` и `http.NotFound`
+с немедленным возвратом, а также установка куки. Заполните факты для слов
+имени по строкам подтверждённой операции и передайте JSON в
+`taskctl review audit-record`.
+
 У `sql` проверяются
 прямой `Exec`/`ExecContext`, точный текст `statement`, изменяемая `table`
 и все `arguments` в порядке вызова. Текст SQL берётся из строкового

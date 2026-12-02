@@ -317,7 +317,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "destination", "content", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "destination", "content", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
@@ -331,6 +331,26 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 				case "effect":
 					p.Expression = "полный вызов системной операции"
 					p.Effect = &NameSystemWrite{Kind: "unsetenv или signal"}
+				case "http_html":
+					p.Expression = "s.tpl.ExecuteTemplate(w, name, data)"
+					p.Effect = &NameSystemWrite{Kind: kind}
+					entry.ObjectComparison.Actual = "express.html"
+					entry.ObjectComparison.ActualAt = "файл:строка вызова render"
+					entry.WriteEvidence.Target = "w"
+					entry.WriteEvidence.Value = "data"
+					entry.WriteEvidence.WriteAt = "файл:строка вызова ExecuteTemplate"
+					entry.WriteEvidence.Calls = []NameWriteCall{{
+						At: entry.ObjectComparison.ActualAt, Declaration: "файл:строка объявления render",
+						Bindings: []NameCallBinding{{"w", "w"}, {"name", `"express.html"`}, {"data", "data"}},
+					}}
+				case "http_redirect":
+					p.Expression = `http.Redirect(w, r, "/express", http.StatusSeeOther)`
+					p.Effect = &NameSystemWrite{Kind: kind, Status: "http.StatusSeeOther"}
+					entry.ObjectComparison.Actual = "Location"
+					entry.ObjectComparison.ActualAt = "файл:строка вызова http.Redirect"
+					entry.WriteEvidence.Target = "w"
+					entry.WriteEvidence.Value = `"/express"`
+					entry.WriteEvidence.WriteAt = entry.ObjectComparison.ActualAt
 				case "setting":
 					p.Setting = &NameSettingWrite{}
 				case "sql":

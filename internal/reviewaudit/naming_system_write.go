@@ -7,6 +7,7 @@ import (
 
 type NameSystemWrite struct {
 	Kind   string `json:"kind"`
+	Status string `json:"status,omitempty"`
 	OpenAt string `json:"open_at,omitempty"`
 	Path   string `json:"path,omitempty"`
 }
@@ -39,7 +40,7 @@ func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
 	case "flock":
 		return g.checkNameFlock(e, fn, call)
 	default:
-		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal или flock")
+		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, flock, http_json, http_html или http_redirect")
 	}
 	if objects := nameProofObjects(pair); e.Result == "checked" && len(objects) != 0 && !sameObjectName(objects, identifierWords(pair.Actual)) {
 		return fmt.Errorf("proof.effect: цель системного вызова не соответствует объекту в имени")

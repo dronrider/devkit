@@ -180,3 +180,82 @@ func TestCLIRecordNameEvidenceBatch(t *testing.T) {
 		t.Fatalf("ошибки без причины: %+v", result.Issues)
 	}
 }
+
+func TestCLIRecordNameHTTP(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	const id = "XR-005"
+	report := completeReviewAudit(t, root, id)
+	const htmlCall = `s.render(w, "express.html", data)`
+	const execution = "s.tpl.ExecuteTemplate(w, name, data)"
+	const redirect = `http.Redirect(w, r, "/express", http.StatusSeeOther)`
+	source := `package sample
+import ("net/http"; "html/template")
+type Server struct { tpl *template.Template }
+func (s *Server) render(w http.ResponseWriter, name string, data any) {
+	` + execution + `
+}
+func (s *Server) expressPage(w http.ResponseWriter, r *http.Request, data any) {
+	` + htmlCall + `
+}
+func (s *Server) expressAnswer(w http.ResponseWriter, r *http.Request) {
+	` + redirect + `
+}
+`
+	put := func(path string, body []byte) {
+		t.Helper()
+		if err := os.WriteFile(path, body, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(filepath.Join(root, "sample.go"), []byte(source))
+	if out, err := runCLI(t, "-C", root, "review", "audit", id, "--refresh"); err != nil {
+		t.Fatalf("refresh: %s %v", out, err)
+	}
+	input := filepath.Join(t.TempDir(), "evidence.json")
+	record := func(symbol, location, at, actual, quote, word string, proof reviewaudit.NameObjectProof, write reviewaudit.WriteEvidence) (string, error) {
+		t.Helper()
+		write.Word = &word
+		fact := reviewaudit.ReviewFact{Location: at, Quote: quote, Value: "express", Text: "Обработчик экспресс-курса."}
+		proof.Words = []reviewaudit.NameProofWord{{Word: "express", Role: "context", Fact: fact}, {Word: word, Role: "context", Fact: fact}}
+		object := location + "#Server." + symbol
+		body, err := json.Marshal([]reviewaudit.Evidence{{
+			Object: object, Location: location, Check: "writes", Result: "checked", Observation: "Проверен HTTP-ответ.",
+			ObjectComparison: &reviewaudit.NameObjectComparison{Expected: []string{"express", word}, Actual: actual, ActualAt: at, Proof: &proof},
+			WriteEvidence:    &write,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		put(input, body)
+		return runCLI(t, "-C", root, "review", "audit-record", id, "--rule", "STYLE-001", "--object", object, "--input", input)
+	}
+	const renderAt = "sample.go:8"
+	out, err := record("expressPage", "sample.go:7", renderAt, "express.html", htmlCall, "Page",
+		reviewaudit.NameObjectProof{Expression: execution, Effect: &reviewaudit.NameSystemWrite{Kind: "http_html"}},
+		reviewaudit.WriteEvidence{Target: "w", Value: "data", WriteAt: "sample.go:5", Calls: []reviewaudit.NameWriteCall{{
+			At: renderAt, Declaration: "sample.go:4", Bindings: []reviewaudit.NameCallBinding{
+				{Parameter: "w", Argument: "w"}, {Parameter: "name", Argument: `"express.html"`}, {Parameter: "data", Argument: "data"},
+			},
+		}}})
+	if err != nil || !strings.Contains(out, "writes: checked") {
+		t.Fatalf("запись HTML: %s %v", out, err)
+	}
+	const redirectAt = "sample.go:11"
+	p := reviewaudit.NameObjectProof{Expression: redirect, Effect: &reviewaudit.NameSystemWrite{Kind: "http_redirect", Status: "http.StatusSeeOther"}}
+	w := reviewaudit.WriteEvidence{Target: "w", Value: `"/express"`, WriteAt: redirectAt}
+	out, err = record("expressAnswer", "sample.go:10", redirectAt, "Location", redirect, "Answer", p, w)
+	if err != nil || !strings.Contains(out, "writes: checked") {
+		t.Fatalf("запись перенаправления: %s %v", out, err)
+	}
+	before, err := os.ReadFile(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Effect.Status = "http.StatusFound"
+	out, rejected := record("expressAnswer", "sample.go:10", redirectAt, "Location", redirect, "Answer", p, w)
+	after, readErr := os.ReadFile(report)
+	if rejected == nil || !strings.Contains(out, "proof.effect") || readErr != nil || !bytes.Equal(before, after) {
+		t.Fatalf("подмена статуса должна оставить отчёт прежним: %s %v %v", out, rejected, readErr)
+	}
+}

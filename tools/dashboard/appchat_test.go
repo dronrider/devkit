@@ -529,6 +529,62 @@ func TestAppChatTurnEndBeforeReply(t *testing.T) {
 	appWaitBusy(t, e, c, sid, false)
 }
 
+func TestAppChatLateAckDoesNotTouchNextTurn(t *testing.T) {
+	e, _ := appEnv(t)
+	synctest.Test(t, func(t *testing.T) {
+		reader, writer := io.Pipe()
+		defer reader.Close()
+		defer writer.Close()
+		p := &appServer{in: writer, pending: map[int64]appRequest{}, dead: make(chan struct{})}
+		c := &appChat{sid: "as-late", h: &Harness{Name: "codextest", Protocol: "codex"}, thread: "th-1", proc: p}
+		requests := json.NewDecoder(reader)
+		begin := func(accepted func()) (int64, <-chan error) {
+			t.Helper()
+			start, err := c.beginTurn(e.s.now(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := make(chan error, 1)
+			go func() {
+				_, err := e.s.appRequestTurn(c, start, map[string]any{"threadId": c.thread}, accepted)
+				result <- err
+			}()
+			var request appMsg
+			if err := requests.Decode(&request); err != nil || request.Method != "turn/start" || request.ID == nil {
+				t.Fatalf("не получен turn/start: %+v, %v", request, err)
+			}
+			return *request.ID, result
+		}
+		acceptedOld := false
+		oldID, oldResult := begin(func() { acceptedOld = true })
+		p.mu.Lock()
+		delayedAck := p.pending[oldID].result
+		p.mu.Unlock()
+		if err := <-oldResult; err == nil || !strings.Contains(err.Error(), "не ответил за") {
+			t.Fatalf("первый RPC должен истечь: %v", err)
+		}
+		newID, newResult := begin(nil)
+		before, err := e.s.appActiveRead(c.sid)
+		if err != nil || before.ID == "" || before.Turn != "" {
+			t.Fatalf("новый ход не сохранил неподтверждённую квитанцию: %+v, %v", before, err)
+		}
+		// Симулируем обработчик ответа, забранного из очереди до таймаута.
+		delayedAck(json.RawMessage(`{"turn":{"id":"turn-old"}}`))
+		after, err := e.s.appActiveRead(c.sid)
+		if err != nil || acceptedOld || after != before {
+			t.Fatalf("старое подтверждение затронуло новый ход: %+v -> %+v, принято=%v, %v", before, after, acceptedOld, err)
+		}
+		p.resolve(newID, &appMsg{Result: json.RawMessage(`{"turn":{"id":"turn-new"}}`)})
+		if err := <-newResult; err != nil {
+			t.Fatal(err)
+		}
+		after, err = e.s.appActiveRead(c.sid)
+		if err != nil || after.ID != before.ID || after.Turn != "turn-new" {
+			t.Fatalf("новый ход не получил подтверждение: %+v, %v", after, err)
+		}
+	})
+}
+
 func TestAppChatInterruptedTurnPersistsRecovery(t *testing.T) {
 	e, client := appEnv(t)
 	appMode(t, e, "mute")

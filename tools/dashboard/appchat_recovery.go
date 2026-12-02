@@ -236,9 +236,15 @@ func (s *server) appConversationNotice(c *appChat, method string, raw json.RawMe
 	if method == "thread/status/changed" && event.Status.Type != "active" {
 		return
 	}
+	s.appMu.Lock()
+	if s.appChats[c.sid] != c {
+		s.appMu.Unlock()
+		return
+	}
 	c.mu.Lock()
 	if c.taskTurn != nil || !c.busy || event.TurnID != "" && c.turn != "" && event.TurnID != c.turn {
 		c.mu.Unlock()
+		s.appMu.Unlock()
 		return
 	}
 	waiting := method != "thread/status/changed" || event.Status.needsUser() ||
@@ -259,6 +265,7 @@ func (s *server) appConversationNotice(c *appChat, method string, raw json.RawMe
 		turn = event.TurnID
 	}
 	c.mu.Unlock()
+	s.appMu.Unlock()
 	if method == "thread/status/changed" {
 		return
 	}

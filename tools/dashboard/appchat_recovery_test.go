@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/chatwait"
 )
 
 const recoveryInterruptedHistory = `[{"id":"turn-1","status":"interrupted","itemsView":"full","items":[]}]`
@@ -258,5 +260,37 @@ func TestAppConversationRecoveryShowsAcceptedTurnFailure(t *testing.T) {
 				t.Fatalf("в ленте скрыт отказ, попало чужое событие либо остался активный ход:\n%s", feed)
 			}
 		})
+	}
+}
+
+func TestAppConversationOldUserRequestKeepsCurrentTimer(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "Первый ход")
+	old := e.s.appLive(sid)
+	e.s.appDrop(sid, "техническая смена процесса")
+	resp := doReq(t, client, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/say", `{"text":"Теперь жди другую операцию"}`)
+	if raw := body(t, resp); resp.StatusCode != http.StatusOK {
+		t.Fatalf("не удалось поднять новый клиент: %d %s", resp.StatusCode, raw)
+	}
+	current := e.s.appLive(sid)
+	if old == current || !old.busyNow() || !current.busyNow() {
+		t.Fatal("стенд должен сохранить ссылку на прежнего владельца активного хода")
+	}
+	if _, err := current.wait.Arm(current.thread, "", "", e.s.now(), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	before, err := chatwait.Read(current.wait.Root, sid)
+	if err != nil || before.Generation == "" {
+		t.Fatalf("таймер нового клиента не взведён: %+v, %v", before, err)
+	}
+	e.s.appConversationNotice(old, "item/tool/requestUserInput",
+		json.RawMessage(`{"threadId":"th-1","turnId":"turn-1","questions":[{"question":"Вопрос от снятого клиента"}]}`))
+	after, err := chatwait.Read(current.wait.Root, sid)
+	if err != nil || after.Generation != before.Generation || e.s.appChatNeedsUser(sid) {
+		t.Fatalf("снятый клиент изменил ожидание нового клиента: %+v -> %+v, %v", before, after, err)
+	}
+	if feed := readFile(t, e.s.appFeedFile(sid)); strings.Contains(feed, "Вопрос от снятого клиента") {
+		t.Fatalf("в ленту попал вопрос снятого клиента:\n%s", feed)
 	}
 }

@@ -136,6 +136,10 @@ func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[stri
 	raw, err := c.proc.callResult("turn/start", params, func(raw json.RawMessage) {
 		if turn := appTurnResultID(raw); turn != "" {
 			c.mu.Lock()
+			if c.starting != start {
+				c.mu.Unlock()
+				return
+			}
 			plan := c.acceptTurnStartLocked(start, turn)
 			failure, ended := start.completed[turn]
 			if ended {
@@ -1564,18 +1568,21 @@ func (s *server) appStatus(w http.ResponseWriter, sid string) {
 		writeJSON(w, http.StatusOK, map[string]any{"session": sid, "live": false, "busy": false})
 		return
 	}
-	busy := c.busyNow()
+	c.mu.Lock()
+	busy, at := c.busy, c.turnAt
+	taskTurn := c.taskTurn != nil
+	last := at
+	if taskTurn {
+		last = c.taskTurn.last
+	}
+	c.mu.Unlock()
 	out := map[string]any{"session": sid, "live": true, "busy": busy,
 		"where": "app-server " + c.h.Name}
 	if busy {
 		out["status"] = "ход идёт"
-		c.mu.Lock()
-		at := c.turnAt
-		last := at
-		if c.taskTurn != nil {
-			last = c.taskTurn.last
-		}
-		c.mu.Unlock()
+		// Остановка действующего конвейера снимает всю работу. В старой
+		// нити закрытой задачи обычный ход снова можно прервать из панели.
+		out["canInterrupt"] = !taskTurn && s.appTaskFind(sid, "", "") == nil
 		if !at.IsZero() {
 			age := s.now().Sub(at)
 			out["since"] = at.UnixMilli()

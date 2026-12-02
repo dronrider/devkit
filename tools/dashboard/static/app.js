@@ -12685,7 +12685,7 @@ function rowChatBtn(project, row, works) {
 // застанет сессию настоящей idle.
 function chatStopBtn(project, st, busy) {
   const stop = el("button", "cstop");
-  stop.title = "Прервать текущий ход агента: сессия останется жить";
+  stop.title = "Стоп. Прервать текущий ход агента и сохранить сессию";
   stop.setAttribute("aria-label", stop.title);
   stop.append(icon("i-stop"));
   stop.addEventListener("click", (ev) => {
@@ -15099,10 +15099,6 @@ function chatPanel(project, st) {
   // плашкой над полем ввода, а второй шаг починки лежит на её кнопке.
   const bye = loginTalk(project, st, busy);
   bye.box.hidden = !(st.entry && (st.entry.login || st.entry.design));
-  // Признак приходит и при открытой панели: состояние разговора собрано один
-  // раз, а отказ случается позже (разговор умер и поднялся заново). Опрос
-  // состояния несёт оба признака входа, и блок по ним встаёт сам.
-  busy.onState = (b) => bye.seen(b);
   // Блок стоит там же, где стоят свои реплики. Под лентой, над полем ввода,
   // тем же узлом сообщений и тем же пузырём: это продолжение разговора, а не
   // щиток при нём.
@@ -15992,10 +15988,19 @@ function chatPanel(project, st) {
     fire();
   });
   send.addEventListener("click", fire);
-  // Стоп стоит рядом с отправкой и виден только там, где прерывать есть что и
-  // чем: сессия работает и живёт в нашей tmux. У окна vscode и у мёртвой
-  // сессии клавиатуры отсюда нет, и кнопка там обещала бы несуществующее.
-  if (chatStoppable(st)) row.append(chatStopBtn(project, st, busy));
+  // Список чатов app-server называет протокол, а начало и конец хода
+  // открытой панели сообщает /status. У терминальных чатов право на стоп
+  // по-прежнему определяется записью реестра и своим окном tmux.
+  const appChat = Boolean(st.sid && st.entry?.protocol);
+  const stop = appChat || chatStoppable(st) ? chatStopBtn(project, st, busy) : null;
+  if (stop) {
+    stop.hidden = appChat;
+    row.append(stop);
+  }
+  busy.onState = (b) => {
+    bye.seen(b);
+    if (appChat) stop.hidden = !b.canInterrupt;
+  };
   row.append(send);
   // Порядок узлов и есть положение хвата: полоса стоит первой в коробке, то
   // есть над полем.

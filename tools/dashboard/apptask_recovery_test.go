@@ -15,6 +15,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/dronrider/devkit/internal/chat"
@@ -674,6 +675,60 @@ func TestAppTaskRecoveryBudgetWaitsForWork(t *testing.T) {
 	waitAppTaskLockGone(t, e)
 	e.s.appWorkers.Wait()
 	waitAppTaskRecoveryCarrierExit(t, e, sid)
+
+	// Retain a carrier after the lock is free, as happens while the shell exits.
+	carrier := exec.Command("/bin/cat")
+	carrier.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	input, err := carrier.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := carrier.Start(); err != nil {
+		t.Fatal(err)
+	}
+	released := false
+	t.Cleanup(func() {
+		if !released {
+			input.Close()
+			carrier.Wait()
+		}
+	})
+	state, err := taskstate.Acquire(e.home, e.proj, "XR-002")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.State.Run == nil {
+		state.Close()
+		t.Fatal("original run missing")
+	}
+	state.State.Run.Group = carrier.Process.Pid
+	err = state.Save()
+	state.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if taskhead.Working(taskhead.LockPath(e.home, "XR-002")) || !appTaskRecoveryRunAlive(e.home, "XR-002", state.State.Run) {
+		t.Fatal("expected free lock and live carrier")
+	}
+	// Without this barrier recovery can return nil without consuming the queue.
+	synctest.Test(t, func(t *testing.T) {
+		done := make(chan struct{})
+		go func() { waitAppTaskRecoveryCarrierExit(t, e, sid); close(done) }()
+		synctest.Wait()
+		select {
+		case <-done:
+			t.Fatal("carrier barrier returned while group was alive")
+		default:
+		}
+		if err := input.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := carrier.Wait(); err != nil {
+			t.Fatal(err)
+		}
+		released = true
+		<-done
+	})
 
 	putDoc(t, e.proj, "fake-app-mode", "ack-only")
 	project, ok := e.s.projectByName("demo")

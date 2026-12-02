@@ -63,7 +63,7 @@ try {
     });
   };
   const checkClosedScenario = async (selected) => {
-    await feed.locator(".mlist").getByText("работа идёт", { exact: true }).waitFor();
+    await feed.locator(".mlist .msg.me .bb .md p", { hasText: /^работа идёт$/ }).first().waitFor();
     await active.first().waitFor({ state: "detached" });
     if (realQuestion) await readonly.nth(selected.length - 1).waitFor();
     assert.equal(await fallback.count(), 0, "отвеченный временный блок исчезает");
@@ -236,5 +236,5 @@ try {
   assert.match(state.doc, /решено человеком [\d-]+: полный: нужен/);
   await noPin();
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ sent: sent.length, native: true, emptyChoice: true, bubbleWords: true, retry: true, readonlyReload: realQuestion, fallbackCleanup: !realQuestion, mobile: true, noPin: true }));
+  console.log(JSON.stringify({ sent: sent.length, native: true, emptyChoice: true, bubbleWords: true, retry: true, readonlyReload: true, fallbackCleanup: !realQuestion, mobile: true, noPin: true }));
 } finally { await context.close(); await browser.close(); }

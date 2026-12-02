@@ -2,6 +2,7 @@ package reviewaudit
 
 const pythonStateWriteAST = `"""Bounded AST checks for Python writes with a file readback."""
 import ast
+import builtins
 import copy
 import json
 import sys
@@ -304,9 +305,7 @@ def _sync_directory(name):
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 PATTERN_BINDINGS = (ast.MatchAs, ast.MatchStar, ast.MatchMapping) if hasattr(ast, "Match") else ()
 DYNAMIC = {"exec", "eval", "globals", "locals", "vars", "__import__", "__builtins__", "setattr", "delattr"}
-BUILTINS = {"any", "bool", "dict", "float", "int", "isinstance", "len", "max", "min",
-            "open", "range", "reversed", "str", "type", "BlockingIOError", "FileNotFoundError",
-            "OSError", "TimeoutError", "ValueError"}
+BUILTINS = frozenset(dir(builtins))
 
 
 class Unsupported(Exception):
@@ -434,13 +433,14 @@ def plain_source(source):
                 and not (isinstance(node, ast.ImportFrom) and node.module == "builtins"),
                 "не подтверждены встроенные операции Python")
         require(not (isinstance(node, ast.Name) and node.id in DYNAMIC)
-                and not (isinstance(node, ast.Attribute)
-                         and node.attr in {"__dict__", "__code__", "__globals__", "__getattribute__"}),
+                and not (isinstance(node, ast.Attribute) and
+                         (node.attr.startswith("__") or isinstance(node.ctx, (ast.Store, ast.Del)))),
                 "динамическое изменение связей Python")
     return module
 
 
 def sibling_stage_import(caller, package, declaration):
+    require(stable(caller, "__file__", None), "изменена основа пути импортируемого модуля этапов")
     aliases = [item for stmt in caller.body if isinstance(stmt, ast.Import)
                for item in stmt.names if item.name == package and stmt.lineno < declaration]
     require(len(aliases) == 1, "не подтверждён импорт %s до объявления" % package)
@@ -484,16 +484,23 @@ def call_name(node):
     return ""
 
 
-def statement_is_log(node):
-    return (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and
-            call_name(node.value.func) == "log" and not node.value.keywords and
-            all(isinstance(child, (ast.Name, ast.Load, ast.Constant, ast.Tuple, ast.Subscript,
-                                   ast.BinOp, ast.Mod))
-                for arg in node.value.args for child in ast.walk(arg)))
-
-
-def operations(body):
-    return [stmt for stmt in body if not statement_is_log(stmt)]
+def without_stage_log(statements, available):
+    if not statements or not isinstance(statements[0], ast.Expr):
+        return statements
+    call = statements[0].value
+    if not (isinstance(call, ast.Call) and call_name(call.func) == "log" and not call.keywords
+            and len(call.args) == 5 and isinstance(call.args[2], ast.Constant)
+            and isinstance(call.args[2].value, str)):
+        return statements
+    if [shape(call.args[i]) for i in (0, 1, 4)] != [shape(expression(name)) for name in ("session", "work", "env")]:
+        return statements
+    for node in ast.walk(call.args[3]):
+        if isinstance(node, ast.Name):
+            if node.id not in available:
+                return statements
+        elif not isinstance(node, (ast.Load, ast.Constant, ast.Tuple, ast.Subscript, ast.BinOp, ast.Mod)):
+            return statements
+    return statements[1:]
 
 
 def same_nodes(nodes, pattern):
@@ -529,7 +536,7 @@ def prepare_stage_arguments(statements, alias, diagnostic):
 def stage_caller(module, symbol, alias):
     diagnostic = "не подтверждён вызов закрытия этапа и его результат"
     fn = function(module, symbol, "def stage_close(entry, session, work, env):", diagnostic)
-    body = operations(body_nodes(fn))
+    body = body_nodes(fn)
     require(len(body) >= 7 and isinstance(body[-1], ast.Try), diagnostic)
     require_parts(body[:4], """
 mark = entry["stage"]
@@ -542,19 +549,20 @@ done = entry["done"]
     require(not block.orelse and not block.finalbody and len(block.handlers) == 1, diagnostic)
     failure = block.handlers[0]
     require(shape(failure.type) == shape(expression("(OSError, ValueError)")), diagnostic)
-    require_parts(operations(failure.body), "return False", diagnostic)
-    success = operations(block.body)
+    available = {"kind", "task", "extra", "root", "work", "done", "session"}
+    require_parts(without_stage_log(failure.body, available | {failure.name}), "return False", diagnostic)
+    success = list(block.body)
     if len(success) == 3:
         handoff = success.pop(0)
         require(isinstance(handoff, ast.If) and not handoff.orelse and
-                not operations(handoff.body) and shape(handoff.test) == shape(expression(
+                not without_stage_log(handoff.body, available) and shape(handoff.test) == shape(expression(
                     'mark.get("handoff") and taskstate.return_handoff(home, root, task, work, timeout=0)')),
                 diagnostic)
     require(len(success) == 2 and isinstance(success[0], ast.If), diagnostic)
     close = success[0]
     require(not close.orelse and shape(close.test) == shape(expression(
         alias + ".close(home, root, task, kind, done, extra, work, model=model)")), diagnostic)
-    require_parts(operations(close.body), "return True", diagnostic)
+    require_parts(without_stage_log(close.body, available), "return True", diagnostic)
     require_parts(success[1:], """
 return any(s["end"] and s["kind"] == kind and s["work"] == work
            for s in MODULE.load(MODULE.path(home, root, task))["stages"])
@@ -565,7 +573,7 @@ return any(s["end"] and s["kind"] == kind and s["work"] == work
 def attached_caller(module, symbol, alias):
     diagnostic = "обновление реестра должно следовать за подтверждённым закрытием этапа"
     fn = function(module, symbol, "def finish_attached_stage(path, session, work, entry, env, now, sleep):", diagnostic)
-    body = operations(body_nodes(fn))
+    body = body_nodes(fn)
     require(len(body) == 5 and isinstance(body[-1], ast.Try), diagnostic)
     require_parts(body[:2], """
 mark = entry.get("stage")
@@ -583,8 +591,8 @@ if lock is None:
 """.replace("MODULE", alias).replace("TRIES", str(tries.value)), diagnostic)
     block = body[-1]
     require(not block.handlers and not block.orelse, diagnostic)
-    require_parts(operations(block.finalbody), "drop_lock(lock)", diagnostic)
-    edits = operations(block.body)
+    require_parts(block.finalbody, "drop_lock(lock)", diagnostic)
+    edits = block.body
     require(len(edits) == 5 and isinstance(edits[3], ast.FunctionDef), diagnostic)
     require_parts(edits[:3], """
 current = load_registry(path).get(work)
@@ -608,7 +616,7 @@ def forget(agents):
 """).body[0]
     expected.name = callback.name
     actual = copy.copy(callback)
-    actual.body = operations(body_nodes(callback))
+    actual.body = body_nodes(callback)
     require(shape(actual) == shape(expected), diagnostic)
     require_parts(edits[4:], "update(path, session, %s, now, sleep)" % callback.name, diagnostic)
     return fn

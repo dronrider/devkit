@@ -69,9 +69,10 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 				continue
 			}
 			sel, selected := call.Fun.(*ast.SelectorExpr)
+			open := g.nameOpenFileForWrite(current, call)
 			if selected && (g.importPath(current, nameIdentifier(sel.X)) == "os" &&
 				slices.Contains([]string{"WriteFile", "Create", "CreateTemp", "Mkdir", "MkdirAll", "Remove", "RemoveAll", "Rename"}, sel.Sel.Name) ||
-				g.nameOpenFileForWrite(current, call) != nil) {
+				open != nil && (sel.Sel.Name != "WriteString" || g.nameOpenFileWriteMode(current, open))) {
 				return fmt.Errorf("not_applicable запрещён: достижимая запись %s в %s; заполните write_evidence и calls", sel.Sel.Name, nameRef(current, g.fset.Position(call.Pos()).Line))
 			}
 			if g.namePackageSelector(current, call.Fun, "github.com/spf13/viper", "Set") {

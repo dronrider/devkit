@@ -95,6 +95,9 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 		if open == nil {
 			return fmt.Errorf("write_evidence.file: укажите %s на том же файловом дескрипторе, который вернул os.OpenFile", operation)
 		}
+		if operation == "WriteString" && !g.nameOpenFileWriteMode(fn, open) {
+			return fmt.Errorf("write_evidence.file: для WriteString на том же файловом дескрипторе нужен режим os.O_WRONLY или os.O_RDWR")
+		}
 		path, payload = open.Args[0], write.Args[0]
 		if !sameNameExpression(payload, w.Value) {
 			return fmt.Errorf("write_evidence.value: укажите фактический аргумент %s", operation)
@@ -217,7 +220,7 @@ func (g *queryGoSource) nameOpenFileForWrite(fn queryFunc, write *ast.CallExpr) 
 			file, _ := sel.X.(*ast.Ident)
 			if file == nil || file.Obj == nil || file.Obj.Decl != binding ||
 				!g.nameOperationReachable(fn, binding) || !g.nameOperationReachable(fn, write) ||
-				!nameFileReadyForStringWrite(fn.node.Body, binding, write, file.Obj) {
+				!nameFileReadyForStringWrite(fn.node.Body, binding, write, file) {
 				continue
 			}
 		}
@@ -226,18 +229,26 @@ func (g *queryGoSource) nameOpenFileForWrite(fn queryFunc, write *ast.CallExpr) 
 	return nil
 }
 
+func (g *queryGoSource) nameOpenFileWriteMode(fn queryFunc, open *ast.CallExpr) bool {
+	optional := []string{"O_APPEND", "O_CREATE", "O_EXCL", "O_SYNC", "O_TRUNC"}
+	return g.namePackageBitFlags(fn, open.Args[1], "os", []string{"O_WRONLY"}, optional) ||
+		g.namePackageBitFlags(fn, open.Args[1], "os", []string{"O_RDWR"}, optional)
+}
+
 // A direct deferred Close keeps the descriptor available for this write.
-func nameFileReadyForStringWrite(body *ast.BlockStmt, open, write ast.Node, file *ast.Object) bool {
+// The argument is evaluated before WriteString can use the descriptor.
+func nameFileReadyForStringWrite(body *ast.BlockStmt, open, write ast.Node, receiver *ast.Ident) bool {
 	ready := true
 	ast.PreorderStack(body, nil, func(node ast.Node, parents []ast.Node) bool {
-		if !ready || node.Pos() >= write.Pos() {
+		if !ready || node.Pos() >= write.End() {
 			return false
 		}
 		id, ok := node.(*ast.Ident)
-		if !ok || id.Obj != file || id.Pos() <= open.End() {
+		if !ok || id == receiver || id.Obj != receiver.Obj || id.Pos() <= open.End() {
 			return true
 		}
-		if len(parents) >= 3 {
+		if id.Pos() < write.Pos() && len(parents) >= 3 &&
+			!nameInsideFunctionLiteral(parents) {
 			sel, selection := parents[len(parents)-1].(*ast.SelectorExpr)
 			call, invocation := parents[len(parents)-2].(*ast.CallExpr)
 			if selection && invocation && sel.X == id && call.Fun == sel && sel.Sel.Name == "Close" && len(call.Args) == 0 {

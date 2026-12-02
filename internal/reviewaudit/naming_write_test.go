@@ -28,6 +28,8 @@ func TestFresh(dir string) {
 
 func TestNameStringFileDestination(t *testing.T) {
 	const output = "out.WriteString(text)"
+	const closeInArgument = "func() string { out.Close(); return text }()"
+	const deferInArgument = "func() string { defer out.Close(); return text }()"
 	for _, tc := range []struct {
 		name, beforeOpen, before, write, target, value, want string
 	}{
@@ -41,26 +43,45 @@ func TestNameStringFileDestination(t *testing.T) {
 		{name: "hidden_write", write: "_ = func() { " + output + " }", target: "path", value: "text", want: "достижимый вызов"},
 		{name: "unreachable_write", write: "if false { " + output + " }", target: "path", value: "text", want: "достижимый вызов"},
 		{name: "other_path", write: output, target: "another", value: "text", want: "фактический путь"},
+		{name: "file_closed_by_argument", write: "out.WriteString(" + closeInArgument + ")", target: "path", value: closeInArgument, want: "на том же файловом дескрипторе"},
+		{name: "file_closed_by_defer_in_argument", write: "out.WriteString(" + deferInArgument + ")", target: "path", value: deferInArgument, want: "на том же файловом дескрипторе"},
+		{name: "file_closed_by_prior_iife", before: "func() { defer out.Close() }()", write: output, target: "path", value: "text", want: "на том же файловом дескрипторе"},
+		{name: "read_only_file", write: output, target: "path", value: "text", want: "нужен режим os.O_WRONLY или os.O_RDWR"},
+		{name: "read_write_file", write: output, target: "path", value: "text"},
 		{name: "other_payload", write: output, target: "path", value: "different", want: "фактический аргумент WriteString"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			mode := "os.O_WRONLY"
+			switch tc.name {
+			case "read_only_file":
+				mode = "os.O_RDONLY"
+			case "read_write_file":
+				mode = "os.O_RDWR"
+			}
 			source, at := nameCurrentProofFixture(t, `package sample
 import "os"
 func appendText(path, text string, other *os.File) {
  `+tc.beforeOpen+`
- out, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+ out, err := os.OpenFile(path, os.O_CREATE|`+mode+`|os.O_APPEND, 0600)
  if err != nil { return }
  `+tc.before+`
  `+tc.write+`
 }
 `)
 			word := "Text"
+			payload := "text"
+			switch tc.name {
+			case "file_closed_by_argument":
+				payload = closeInArgument
+			case "file_closed_by_defer_in_argument":
+				payload = deferInArgument
+			}
 			e := Evidence{
 				Check: "writes", Result: "checked",
 				ObjectComparison: &NameObjectComparison{Expected: []string{"append", word}, Actual: tc.target, ActualAt: at("out, err :="),
 					Proof: &NameObjectProof{Expression: output, Words: []NameProofWord{
 						{Word: "append", Role: "context", Fact: ReviewFact{Location: at("os.OpenFile"), Quote: "os.O_APPEND", Value: "os.O_APPEND", Text: "Файл открыт для добавления записи."}},
-						{Word: word, Role: "context", Fact: ReviewFact{Location: at(tc.write), Quote: "WriteString(text)", Value: "text", Text: "Строка передаётся как содержимое файла."}},
+						{Word: word, Role: "context", Fact: ReviewFact{Location: at(tc.write), Quote: tc.write, Value: payload, Text: "Строка передаётся как содержимое файла."}},
 					}}},
 				WriteEvidence: &WriteEvidence{Word: &word, Target: tc.target, Value: tc.value, WriteAt: at(tc.write),
 					File: &NameFileWrite{Path: tc.target, Role: "destination"}},

@@ -251,7 +251,10 @@ def visit(body, imports, sites, values=None, consumer=False):
                 # A use in the try body is evaluated before cleanup. Cleanup can
                 # replace a return or stop execution before the next statement.
                 if consumer and not stmt.handlers and not stmt.orelse:
-                    visit(stmt.body, imports, sites, values, consumer)
+                    protected = {}
+                    visit(stmt.body, imports, protected, values, consumer)
+                    sites.update((site, context) for site, context in protected.items()
+                                 if not isinstance(site, ast.Return))
                 return False
             if not visit(stmt.body, imports, sites, values, consumer) or not visit(stmt.orelse, imports, sites, values, consumer):
                 return False

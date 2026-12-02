@@ -13,7 +13,7 @@ func (g *queryGoSource) checkNameFlock(e Evidence, fn queryFunc, call *ast.CallE
 	effect := pair.Proof.Effect
 	if !g.namePackageSelector(fn, call.Fun, "syscall", "Flock") || len(call.Args) != 2 ||
 		!sameNameExpression(call.Args[0], write.Target) || !sameNameExpression(call.Args[1], write.Value) ||
-		!g.nameFlockFlags(fn, call.Args[1], "syscall", []string{"LOCK_EX"}, []string{"LOCK_NB"}) {
+		!g.namePackageBitFlags(fn, call.Args[1], "syscall", []string{"LOCK_EX"}, []string{"LOCK_NB"}) {
 		return fmt.Errorf("proof.effect: укажите syscall.Flock с точными аргументами дескриптора и режима блокировки")
 	}
 	fd, wrapped := g.nameFlockDescriptor(fn, call.Args[0])
@@ -35,16 +35,19 @@ func (g *queryGoSource) checkNameFlock(e Evidence, fn queryFunc, call *ast.CallE
 	if wrapped {
 		pkg, method, create = "os", "OpenFile", "O_CREATE"
 	}
-	if !g.namePackageSelector(fn, open.Fun, pkg, method) ||
-		!g.nameFlockFlags(fn, open.Args[1], pkg, []string{create, "O_RDWR"}, []string{"O_NOFOLLOW", "O_CLOEXEC"}) ||
-		!g.nameFlockStable(fn, binding, call, fd, wrapped) {
+	file, stable := g.nameFlockStable(fn, binding, call, fd, wrapped)
+	if !stable || !g.namePackageSelector(fn, open.Fun, pkg, method) ||
+		!g.namePackageBitFlags(fn, open.Args[1], pkg, []string{create, "O_RDWR"}, []string{"O_NOFOLLOW", "O_CLOEXEC"}) {
 		return fmt.Errorf("proof.effect: путь должен открываться для этого дескриптора до его использования")
 	}
 	if !g.nameFlockChecksOpen(fn, binding, call) {
 		return fmt.Errorf("proof.effect: до Flock нужно вернуть управление при ошибке открытия дескриптора")
 	}
 	if slices.EqualFunc(pair.Expected, []string{"acquire"}, strings.EqualFold) {
-		if err := g.checkNameFlockAcquire(fn, call); err != nil {
+		if wrapped {
+			file = fd.Obj
+		}
+		if err := g.checkNameFlockAcquire(fn, call, fd.Obj, file); err != nil {
 			return err
 		}
 	} else if objects := nameProofObjects(pair); e.Result == "checked" && len(objects) != 0 &&
@@ -74,22 +77,86 @@ func (g *queryGoSource) nameFlockChecksOpen(fn queryFunc, binding *ast.AssignStm
 	return g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.NEQ)
 }
 
-func (g *queryGoSource) checkNameFlockAcquire(fn queryFunc, call *ast.CallExpr) error {
-	loop, success := g.nameFlockSuccess(fn, call)
+func (g *queryGoSource) checkNameFlockAcquire(fn queryFunc, call *ast.CallExpr, fd, file *ast.Object) error {
+	loop, success, binding := g.nameFlockSuccess(fn, call)
 	if success == nil {
 		return fmt.Errorf("proof.effect: проверьте результат этого Flock перед выходом из цикла захвата")
 	}
-	for node := range ast.Preorder(fn.node.Body) {
-		jump, ok := node.(*ast.BranchStmt)
-		if ok && (jump.Tok == token.GOTO || jump.Tok == token.BREAK && jump != success &&
-			loop.Pos() <= jump.Pos() && jump.End() <= loop.End()) {
-			return fmt.Errorf("proof.effect: нельзя выйти из цикла захвата в обход успеха Flock")
+	var issue error
+	ast.PreorderStack(fn.node.Body, nil, func(node ast.Node, parents []ast.Node) bool {
+		if issue != nil {
+			return false
 		}
-	}
-	return nil
+		inLoop := loop.Pos() <= node.Pos() && node.End() <= loop.End()
+		switch n := node.(type) {
+		case *ast.BranchStmt:
+			if !nameInsideFunctionLiteral(parents) && (n.Tok == token.GOTO || n.Tok == token.BREAK && inLoop && n != success) {
+				issue = fmt.Errorf("proof.effect: нельзя обойти ветвь успеха Flock")
+			}
+		case *ast.ReturnStmt:
+			if n.Pos() < loop.End() && !nameInsideFunctionLiteral(parents) && !g.nameFlockFailureReturn(fn, binding, n, parents) {
+				issue = fmt.Errorf("proof.effect: в обход успеха Flock допустим только возврат ошибки без дескриптора")
+			}
+		case *ast.Ident:
+			if inLoop && n.Obj != nil && (n.Obj == fd || n.Obj == file) &&
+				(n.Pos() < call.Pos() || n.End() > call.End()) && !nameFlockClosesOnReturn(n, file, parents) {
+				issue = fmt.Errorf("proof.effect: повторный Flock должен использовать тот же открытый дескриптор")
+			}
+		}
+		return issue == nil
+	})
+	return issue
 }
 
-func (g *queryGoSource) nameFlockSuccess(fn queryFunc, call *ast.CallExpr) (*ast.ForStmt, *ast.BranchStmt) {
+func (g *queryGoSource) nameFlockFailureReturn(fn queryFunc, binding *ast.AssignStmt, ret *ast.ReturnStmt, parents []ast.Node) bool {
+	if len(ret.Results) != 2 {
+		return false
+	}
+	handle, ok := ast.Unparen(ret.Results[0]).(*ast.Ident)
+	if !ok || handle.Name != "nil" || handle.Obj != nil {
+		return false
+	}
+	switch result := ast.Unparen(ret.Results[1]).(type) {
+	case *ast.CallExpr:
+		return g.namePackageSelector(fn, result.Fun, "errors", "New") || g.namePackageSelector(fn, result.Fun, "fmt", "Errorf")
+	case *ast.Ident:
+		attemptErr := binding.Lhs[0].(*ast.Ident)
+		if result.Obj == attemptErr.Obj && nameValueUnchangedWithin(fn.node.Body, binding, ret, result.Name) {
+			return true
+		}
+		return result.Obj != nil && slices.ContainsFunc(parents, func(node ast.Node) bool {
+			guard, ok := node.(*ast.IfStmt)
+			return ok && guard.Body.Pos() <= ret.Pos() && ret.End() <= guard.Body.End() &&
+				g.nameFlockNilComparison(fn, guard.Cond, result.Obj, token.NEQ) &&
+				nameValueUnchangedWithin(guard.Body, guard.Cond, ret, result.Name)
+		})
+	}
+	return false
+}
+
+// Closing the file is safe on a branch that immediately returns from acquire.
+func nameFlockClosesOnReturn(id *ast.Ident, file *ast.Object, parents []ast.Node) bool {
+	if id.Obj != file || len(parents) < 4 || nameInsideFunctionLiteral(parents) {
+		return false
+	}
+	stack := parents[len(parents)-4:]
+	block, inBlock := stack[0].(*ast.BlockStmt)
+	statement, standalone := stack[1].(*ast.ExprStmt)
+	call, invoked := stack[2].(*ast.CallExpr)
+	sel, selected := stack[3].(*ast.SelectorExpr)
+	if !inBlock || !standalone || !invoked || !selected || statement.X != call ||
+		call.Fun != sel || sel.X != id || sel.Sel.Name != "Close" || len(call.Args) != 0 {
+		return false
+	}
+	next := slices.Index(block.List, ast.Stmt(statement)) + 1
+	if next >= len(block.List) {
+		return false
+	}
+	_, returns := block.List[next].(*ast.ReturnStmt)
+	return returns
+}
+
+func (g *queryGoSource) nameFlockSuccess(fn queryFunc, call *ast.CallExpr) (*ast.ForStmt, *ast.BranchStmt, *ast.AssignStmt) {
 	for _, stmt := range fn.node.Body.List {
 		loop, ok := stmt.(*ast.ForStmt)
 		if !ok || loop.Init != nil || loop.Cond != nil || loop.Post != nil {
@@ -115,11 +182,11 @@ func (g *queryGoSource) nameFlockSuccess(fn queryFunc, call *ast.CallExpr) (*ast
 			jump, breaks := guard.Body.List[0].(*ast.BranchStmt)
 			if ok && errID.Obj != nil && breaks && jump.Tok == token.BREAK && jump.Label == nil &&
 				g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.EQL) {
-				return loop, jump
+				return loop, jump, binding
 			}
 		}
 	}
-	return nil, nil
+	return nil, nil, nil
 }
 
 func (g *queryGoSource) nameFlockNilComparison(fn queryFunc, expr ast.Expr, err *ast.Object, op token.Token) bool {
@@ -163,26 +230,7 @@ func (g *queryGoSource) nameFlockConversion(fn queryFunc, call *ast.CallExpr, na
 	return ok && id.Name == name && id.Obj == nil && g.nameUniverseIdentifier(fn, name)
 }
 
-func (g *queryGoSource) nameFlockFlags(fn queryFunc, expr ast.Expr, pkg string, required, optional []string) bool {
-	found := make(map[string]bool)
-	var collect func(ast.Expr) bool
-	collect = func(expr ast.Expr) bool {
-		expr = ast.Unparen(expr)
-		if pair, ok := expr.(*ast.BinaryExpr); ok && pair.Op == token.OR {
-			return collect(pair.X) && collect(pair.Y)
-		}
-		name := calledName(expr)
-		if found[name] || (!slices.Contains(required, name) && !slices.Contains(optional, name)) ||
-			!g.namePackageSelector(fn, expr, pkg, name) {
-			return false
-		}
-		found[name] = true
-		return true
-	}
-	return collect(expr) && !slices.ContainsFunc(required, func(name string) bool { return !found[name] })
-}
-
-func (g *queryGoSource) nameFlockStable(fn queryFunc, from, to ast.Node, fd *ast.Ident, wrapped bool) bool {
+func (g *queryGoSource) nameFlockStable(fn queryFunc, from, to ast.Node, fd *ast.Ident, wrapped bool) (*ast.Object, bool) {
 	var wrapper *ast.Object
 	stable := true
 	ast.PreorderStack(fn.node.Body, nil, func(node ast.Node, parents []ast.Node) bool {
@@ -216,5 +264,5 @@ func (g *queryGoSource) nameFlockStable(fn queryFunc, from, to ast.Node, fd *ast
 		stable = false
 		return false
 	})
-	return stable
+	return wrapper, stable
 }

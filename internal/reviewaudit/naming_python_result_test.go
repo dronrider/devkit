@@ -144,6 +144,9 @@ if __name__ == "__main__":
 		{name: "nested function in try finally", body: insideTry, replace: "        if not produce_value(item):\n            return",
 			with:        "        def nested():\n            if not produce_value(item):\n                return",
 			declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)", want: "результат которого используется"},
+		{name: "consumer return overridden in finally",
+			body:        "def consume(item):\n    try:\n        return not produce_value(item)\n    finally:\n        return False\n",
+			declaration: "def consume(", call: "return not produce_value", use: "not produce_value(item)", want: "результат которого используется"},
 		{name: "return from try overridden in finally", body: condition, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)",
 			producerCode: "def produce_value(item):\n    try:\n        return item\n    finally:\n        return False\n", want: "достижимый возврат"},
 

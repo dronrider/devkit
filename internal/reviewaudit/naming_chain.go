@@ -186,6 +186,32 @@ func (g *queryGoSource) nameUniverseIdentifier(fn queryFunc, name string) bool {
 	return true
 }
 
+func (g *queryGoSource) namePackageBitFlags(fn queryFunc, expr ast.Expr, pkg string, required, optional []string) bool {
+	found := make(map[string]bool)
+	var collect func(ast.Expr) bool
+	collect = func(expr ast.Expr) bool {
+		expr = ast.Unparen(expr)
+		if pair, ok := expr.(*ast.BinaryExpr); ok && pair.Op == token.OR {
+			return collect(pair.X) && collect(pair.Y)
+		}
+		name := calledName(expr)
+		if found[name] || (!slices.Contains(required, name) && !slices.Contains(optional, name)) ||
+			!g.namePackageSelector(fn, expr, pkg, name) {
+			return false
+		}
+		found[name] = true
+		return true
+	}
+	return collect(expr) && !slices.ContainsFunc(required, func(name string) bool { return !found[name] })
+}
+
+func nameInsideFunctionLiteral(parents []ast.Node) bool {
+	return slices.ContainsFunc(parents, func(parent ast.Node) bool {
+		_, closure := parent.(*ast.FuncLit)
+		return closure
+	})
+}
+
 func (g *queryGoSource) nameOperationReachable(fn queryFunc, target ast.Node) bool {
 	reaches := false
 	ast.PreorderStack(fn.node.Body, nil, func(node ast.Node, parents []ast.Node) bool {

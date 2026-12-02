@@ -73,19 +73,26 @@ func TestNameFlockAcquire(t *testing.T) {
 	const flock = "syscall.Flock(fd, " + flags + ")"
 	const success = "if err == nil { break }"
 	for _, tc := range []struct {
-		name, before, guard, after, want string
+		name, beforeLoop, before, guard, after, want string
 	}{
 		{name: "checked_retry", guard: success},
 		{name: "checked_init", guard: "if err := " + flock + "; nil == err { break } else { lock.Close(); return nil, err }"},
 		{name: "unrelated_error", guard: "if other == nil { break }", want: "результат этого Flock"},
 		{name: "break_on_error", guard: "if err != nil { break }", want: "результат этого Flock"},
 		{name: "result_overwritten", before: "err = nil", guard: success, want: "результат этого Flock"},
-		{name: "failure_leaves_loop", guard: success, after: "if other != nil { break }", want: "в обход успеха Flock"},
+		{name: "failure_returns_unlocked_file", guard: success, after: "return lock, nil", want: "в обход успеха Flock"},
+		{name: "failure_clears_error", guard: success, after: "err = nil; return nil, err", want: "в обход успеха Flock"},
+		{name: "error_before_flock", beforeLoop: "if other != nil { return nil, other }", guard: success},
+		{name: "success_before_flock", beforeLoop: "if other == nil { return nil, nil }", guard: success, want: "в обход успеха Flock"},
+		{name: "loop_rebinds_descriptor", guard: success, after: "fd = 0", want: "тот же открытый дескриптор"},
+		{name: "loop_closes_descriptor", guard: success, after: "lock.Close()", want: "тот же открытый дескриптор"},
+		{name: "failure_leaves_loop", guard: success, after: "if other != nil { break }", want: "нельзя обойти ветвь успеха Flock"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			attempt := "err = " + flock
+			retry := "if err != syscall.EAGAIN { lock.Close(); return nil, err }"
 			if tc.name == "checked_init" {
-				attempt = ""
+				attempt, retry = "", ""
 			}
 			source, at := nameCurrentProofFixture(t, `package sample
 import "os"
@@ -94,12 +101,13 @@ func acquire(path string, other error) (*os.File, error) {
  `+opening+`
  if err != nil { return nil, err }
  lock := os.NewFile(uintptr(fd), path+".lock")
+ `+tc.beforeLoop+`
  for {
    `+attempt+`
    `+tc.before+`
    `+tc.guard+`
    `+tc.after+`
-   if err != syscall.EAGAIN { lock.Close(); return nil, err }
+   `+retry+`
  }
  return lock, nil
 }

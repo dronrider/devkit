@@ -155,7 +155,7 @@ const askLineup = askOf(
   ["кейсы", lineupText, "сбалансированный состав, 3 кейса", "узкий состав, 2 кейса", "широкий состав, 4 кейса"],
 );
 
-const now = { ask, items: [], said: [] };
+const now = { ask, askGate: null, items: [], said: [] };
 
 const { sandbox, timers, streams } = makeSandbox(app, (path, init) => {
   const post = init && init.method === "POST";
@@ -164,8 +164,9 @@ const { sandbox, timers, streams } = makeSandbox(app, (path, init) => {
     return { way: "ask", chat: "task-DK-1374" };
   }
   if (path.includes("/ask")) {
-    return now.ask ? { session: SID, task: "DK-1374", ask: now.ask }
+    const reply = now.ask ? { session: SID, task: "DK-1374", ask: now.ask }
       : { session: SID, note: "вопросов агента за ним нет" };
+    return now.askGate ? now.askGate.then(() => reply) : reply;
   }
   if (path.includes("/sessions/")) {
     return { session: SID, head: { id: SID }, items: now.items, total: now.items.length };
@@ -180,8 +181,10 @@ const liveSt = () => ({
   chats: [chat], entry: chat, models: [],
 });
 
-const panelWith = async (items) => {
-  sandbox.localStorage.removeItem("devkit.askdraft." + SID);
+const historyKey = "devkit.askdraft." + SID;
+const panelWith = async (items, saved) => {
+  if (saved) sandbox.localStorage.setItem(historyKey, saved);
+  else sandbox.localStorage.removeItem(historyKey);
   sandbox.chatDraftWrite(SID, "");
   now.items = items;
   sandbox.location.hash = "#demo/chat/" + SID;
@@ -546,6 +549,89 @@ const settleMove = async () => {
   for (const gone of ["Вопрос ждёт ответа", "Заход ждёт ответа"]) {
     if (said.includes(gone)) fail("вместо строки меты встала карточка: " + gone);
   }
+}
+
+// --- отметки отвеченного вопроса возвращаются вместе с исходной репликой ---
+{
+  const original = { ...answer(1, withBlock), time: new Date((askOne.since + 1) * 1000).toISOString() };
+  const reply = mine(2, "Берём второй вариант. Уточнение остаётся в разговоре.");
+  const record = {
+    ask: askOne,
+    selection: { task: askOne.task, tree: askOne.tree, questions: [
+      { fork: askOne.fork, snapshot: askOne.snapshot, ids: ["2"] },
+    ] },
+    hostKey: original.key,
+    confirmed: true,
+  };
+  const saved = JSON.stringify({ history: [record] });
+  const sent = now.said.length;
+  now.ask = null;
+  const recent = await panelWith([reply], saved);
+  await settleMove();
+  if (picksOf(recent).length || byClass(feedOf(recent), "askfb")) {
+    fail("при неполной истории отвеченный вопрос дописан в конец ленты");
+  }
+  if (!dump(feedOf(recent)).includes(reply.text)) fail("потеряна реплика с ответом");
+  if (sandbox.localStorage.getItem(historyKey) !== saved) fail("перерисовка изменила сохранённый ответ");
+
+  for (const items of [
+    [reply, answer(3, withBlock)],
+    [{ ...original, text: askOne.text + "\n1. утилита печатает блок" }, reply],
+  ]) {
+    const partial = await panelWith(items, saved);
+    if (picksOf(partial).length || byClass(feedOf(partial), "askfb")) {
+      fail("отметки истории показаны без полного списка вариантов в исходной реплике");
+    }
+  }
+
+  now.ask = askOf(["сход", "«сход»: сливать в main сейчас?", "да", "нет"]);
+  const pending = await panelWith([reply, answer(3, copyMiss)], saved);
+  const fallback = allByClass(feedOf(pending), "askfb");
+  const active = picksOf(pending);
+  if (fallback.length !== 1 || active.length !== 2 ||
+      active.some((pick) => pick.disabled || !fallback[0].contains(pick))) {
+    fail("при открытом вопросе внизу должна быть одна допись с доступными вариантами");
+  }
+  click(active[1]);
+  if (!active[1].checked) fail("вариант открытого вопроса недоступен для выбора");
+
+  const legacy = JSON.stringify({ history: [{ ...record, hostKey: "" }] });
+  now.ask = { ...askOne, since: askOne.since + 10 };
+  const later = { ...answer(3, withBlock), time: new Date((now.ask.since + 1) * 1000).toISOString() };
+  let releaseAsk;
+  now.askGate = new Promise((resolve) => { releaseAsk = resolve; });
+  const onlyNew = await panelWith([reply, later], legacy);
+  if (sandbox.localStorage.getItem(historyKey) !== legacy) {
+    fail("ключ реплики обновился до загрузки текущего вопроса");
+  }
+  releaseAsk();
+  now.askGate = null;
+  await settle();
+  if (picksOf(onlyNew).length !== 2 || picksOf(onlyNew).some((pick) => pick.disabled) ||
+      byClass(feedOf(onlyNew), "askfb")) {
+    fail("одинаковый текст нового вопроса не служит исходной репликой старого");
+  }
+  const repeated = await panelWith([original, reply], legacy);
+  const fallbackOfRepeat = byClass(feedOf(repeated), "askfb");
+  const marks = picksOf(repeated);
+  if (!fallbackOfRepeat || marks.length !== 4 || !marks[1].checked ||
+      marks.some((pick) => pick.disabled === fallbackOfRepeat.contains(pick))) {
+    fail("повторный вопрос забрал строки исходной реплики у подтверждённого ответа");
+  }
+  if (JSON.parse(sandbox.localStorage.getItem(historyKey)).history[0].hostKey !== original.key) {
+    fail("после загрузки истории не сохранилась связь с исходной репликой");
+  }
+
+  now.ask = null;
+  for (const hostKey of [original.key, ""]) {
+    const reopened = await panelWith([original, reply], JSON.stringify({ history: [{ ...record, hostKey }] }));
+    const picks = picksOf(reopened);
+    if (byClass(feedOf(reopened), "askfb") || picks.length !== 2 ||
+        picks.some((pick) => !pick.disabled) || picks[0].checked || !picks[1].checked) {
+      fail("сохранённый ответ не вернулся к исходной реплике");
+    }
+  }
+  if (now.said.length !== sent) fail("просмотр истории отправил ответ повторно");
 }
 
 console.log("poc_askpick: вопрос идёт текстом в ленте, галочки стоят при строках вариантов, " +

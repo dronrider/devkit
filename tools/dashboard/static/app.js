@@ -8645,6 +8645,7 @@ function chatItem(item, project, sid) {
     if ((item.frags || []).length) bits.push("с фрагментом");
     const wrap = chatBubble(who, selectionWords(item.text, item.selection), bits.join(", "), "", item.quote ? quoteEl(item) : null);
     wrap.dataset.messageKey = item.key || "";
+    wrap.dataset.messageTime = item.time || "";
     if (item.proposal) wrap.append(proposalAttachment(item.proposal));
     if (item.sel) wrap.append(selFold(item.selFile || "постановка", item.sel));
     // Места экрана стоят при пузыре своим свёрнутым блоком: в самой реплике им
@@ -16174,6 +16175,7 @@ function watchClientAsk(project, st, box, feed, ta, pick) {
   // клиент. Дорогой разбор панели остался на сервере и заводится только там,
   // где tmux-сессия и правда есть (DK-652).
   if (!sid) return;
+  pick.askReady = false;
   let stop = false;
   let next = null;
   chatLive.push(() => {
@@ -16190,6 +16192,7 @@ function watchClientAsk(project, st, box, feed, ta, pick) {
     try {
       const r = await api(chatsURL(st.project || project) + "/" + encodeURIComponent(sid) + "/ask");
       if (stop || !r.ok) return;
+      pick.askReady = true;
       let ask = r.body.ask || null;
       if (pick.proposalDraft && (ta.value || pick.touched)) ask = pick.ask;
       else if (askPickKey(pick.ask) !== askPickKey(ask)) {
@@ -16410,13 +16413,20 @@ function askPickHeads(steps) {
 // askPickHost ищет реплику с головами текущего вопроса. Список вариантов из
 // прошлого вопроса или из плана с теми же словами не подходит: галочки должны
 // стоять на своём вопросе.
-function askPickHost(feed, heads, key) {
+function askPickHost(feed, heads, key, record, repeatSince) {
   if (!heads.length) return null;
   const msgs = feed.querySelectorAll(".msg");
   for (let i = msgs.length - 1; i >= 0; i--) {
-    if (key && msgs[i].dataset.choiceKey && msgs[i].dataset.choiceKey !== key) continue;
-    const text = askPickText(msgs[i]);
-    if (heads.every((head) => text.includes(head))) return msgs[i];
+    const msg = msgs[i];
+    if (record && (msg.classList.contains("askfb") || (record.hostKey && msg.dataset.messageKey !== record.hostKey))) continue;
+    // При повторе того же вопроса его признак появляется раньше реплики.
+    if (repeatSince) {
+      const beforeRepeat = Date.parse(msg.dataset.messageTime) < repeatSince * 1000;
+      if (beforeRepeat !== Boolean(record)) continue;
+    }
+    if (key && msg.dataset.choiceKey && msg.dataset.choiceKey !== key) continue;
+    const text = askPickText(msg);
+    if (heads.every((head) => text.includes(head))) return msg;
   }
   return null;
 }
@@ -16487,19 +16497,24 @@ function askPickWire(feed, ta, pick) {
     li.classList.remove("casklit");
     li.onclick = null;
   }
+  const history = (pick.history || []).filter((record) => record.confirmed);
   for (const host of feed.querySelectorAll(".msg")) {
     delete host.dataset.choiceKey;
-    const record = (pick.history || []).find((record) => record.confirmed && record.hostKey && record.hostKey === host.dataset.messageKey);
+    const record = history.find((record) => record.hostKey && record.hostKey === host.dataset.messageKey);
     if (record) host.dataset.choiceKey = askPickKey(record.ask);
   }
   pick.draft = String(ta.value || "");
-  if (pick.on && pick.ask) {
-    const prepared = askCardSteps(pick.ask).find((step) => step.prepared || step.proposal);
+  const active = pick.on && pick.ask;
+  const activeKey = askPickKey(active);
+  const repeated = new Set(history.filter((record) => active && !record.hostKey &&
+    record.ask.since < active.since && askPickKey(record.ask, active.since) === activeKey));
+  if (active) {
+    const prepared = askCardSteps(active).find((step) => step.prepared || step.proposal);
     if (prepared) preparedPickWire(feed, pick, prepared.prepared || prepared.proposal);
-    else askPickBuild(pick, askPickQuestion(feed, pick, pick.ask));
+    else askPickBuild(pick, askPickQuestion(feed, pick, active, null, repeated.size ? active.since : 0));
   }
-  for (const record of (pick.history || []).slice().reverse()) {
-    if (record.confirmed) askPickQuestion(feed, pick, record.ask, record.selection);
+  for (const record of history.reverse()) {
+    askPickQuestion(feed, pick, record.ask, record, repeated.has(record) ? active.since : 0);
   }
   askPickRender(pick);
 }
@@ -16518,17 +16533,19 @@ function askPickDefaults(step) {
   return step.scenario && step.scenario.explicit ? step.scenario.current || [] : askPickRecommended(step);
 }
 
-function askPickKey(ask) {
-  return ask ? JSON.stringify([ask.task, ask.tree, ask.since, askCardSteps(ask).map((step) => [step.fork, step.scenario ? step.scenario.snapshot : step.snapshot])]) : "";
+function askPickKey(ask, since = ask?.since) {
+  return ask ? JSON.stringify([ask.task, ask.tree, since, askCardSteps(ask).map((step) => [step.fork, step.scenario ? step.scenario.snapshot : step.snapshot])]) : "";
 }
 
-function askPickQuestion(feed, pick, ask, confirmed) {
+function askPickQuestion(feed, pick, ask, record, repeatSince) {
   const steps = askCardSteps(ask);
   const wanted = askPickWanted(ask);
   const key = askPickKey(ask);
-  let host = askPickHost(feed, askPickHeads(steps), key);
+  let host = askPickHost(feed, askPickHeads(steps), key, record, repeatSince);
   let hits = host && wanted.length ? askPickMatch(host, wanted) : [];
   if (!host || (wanted.length && !hits.length)) {
+    // Исходная реплика может лежать в ещё не загруженной части истории.
+    if (record) return [];
     host = askPickFallback(steps, ask);
     feed.append(host);
     hits = wanted.length ? askPickMatch(host, wanted) : [];
@@ -16541,21 +16558,26 @@ function askPickQuestion(feed, pick, ask, confirmed) {
     }
   }
   host.dataset.choiceKey = key;
-  if (!confirmed) pick.hostKey = host.dataset.messageKey || "";
+  if (!record) pick.hostKey = host.dataset.messageKey || "";
+  // До первого ответа /ask в ленте может быть новый вопрос с тем же текстом.
+  else if (pick.askReady && !record.hostKey && host.dataset.messageKey) {
+    record.hostKey = host.dataset.messageKey;
+    askPickSave(pick.addr, pick);
+  }
   const marks = [];
   pick.choices = pick.choices || {};
   for (const hit of hits) {
     const step = steps.find((step) => step.fork === hit.pick.fork);
     const fork = hit.pick.fork;
-    const selected = confirmed ? ((confirmed.questions || []).find((q) => q.fork === fork) || {}).ids || []
+    const selected = record ? (record.selection?.questions || []).find((q) => q.fork === fork)?.ids || []
       : Object.hasOwn(pick.choices, fork) ? pick.choices[fork] : askPickDefaults(step);
     const mark = el("input", "caskpick");
     mark.type = step.multi ? "checkbox" : "radio";
     mark.name = "chat-choice-" + key + "-" + fork;
-    mark.disabled = Boolean(confirmed);
+    mark.disabled = Boolean(record);
     mark.setAttribute("aria-label", "Ответить «" + askPickWord(hit.pick) + "»");
     askPickMark(mark, selected.includes(hit.pick.id || String(hit.pick.num)));
-    if (!confirmed) mark.addEventListener("click", (ev) => {
+    if (!record) mark.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const on = step.multi ? !mark.classList.contains("on") : true;
       if (!step.multi) for (const own of marks) if (own.pick.fork === fork) askPickMark(own.mark, false);
@@ -16564,7 +16586,7 @@ function askPickQuestion(feed, pick, ask, confirmed) {
       askPickBuild(pick, marks);
     });
     hit.li.classList.add("casklit");
-    hit.li.onclick = confirmed ? null : (ev) => {
+    hit.li.onclick = record ? null : (ev) => {
       if (ev.target.closest("a,button,input")) return;
       mark.click();
     };

@@ -134,6 +134,10 @@ const usageText = `agentctl: выбор исполнителя под задач
                           для копии в проект, show --template печатает этапы
                           шаблона по порядку: кто ведёт, какой след остаётся,
                           какие ворота его спрашивают
+  chat-wait arm <срок>    проверка в текущем обычном чате Codex
+       [<билет>] [--command <ID процесса>]
+  chat-wait signal <билет>  досрочная проверка для выдавшего билет чата
+  chat-wait clear         снять проверку текущего чата
   wait <ID> <условие>     отметка машинного ожидания для оболочки конвейера:
        [--until <срок>]   ход кончается штатно, а проход с такой отметкой
        [--note <текст>]   заказа не получает и в воронку с потолком проходов не
@@ -542,6 +546,8 @@ func main() {
 			fail(fmt.Errorf("не видно дома пользователя, плану некуда лечь: %v", herr))
 		}
 		msg, err = planRun(home, pos[0], pos[1:], *sid, *label, *force, *dir, *tpl, os.Getenv)
+	case "chat-wait":
+		msg, err = chatWaitRun(args[1:], os.Getenv, time.Now())
 	case "wait":
 		fs := flag.NewFlagSet("wait", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

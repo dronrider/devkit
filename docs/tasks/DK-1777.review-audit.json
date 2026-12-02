@@ -1,0 +1,1969 @@
+{
+  "version": 1,
+  "id": "DK-1777",
+  "base_sha": "64cbe6e21ff157421d6306e2b0b627769686d721",
+  "head_sha": "73203371bdbbc066857af68206e3b2ce20f26e35",
+  "code_hash": "f84840742966c900a304f491779a474e00fa982bbc7aa49caf4910b95fccf671",
+  "task_hash": "21fe58ba7377034b231f18886504b2b64350f31fefe103e1a7ed6d9640c6be7c",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "architecture": {
+    "goal": "Надёжно проверить восстановление очереди после завершения прежней группы клиента.",
+    "decision": "Использовать существующий ограниченный ожиданием барьер фикстуры после закрытия и завершения воркеров перед единственным вызовом восстановления.",
+    "boundaries": "Изменён только тест: фикстура читает состояние запуска, ожидает завершения PID и группы; продуктивное восстановление отдельно проверяет те же PID и группу и владельца замка.",
+    "alternative": "Повторять восстановление в тесте или вводить фиксированную задержку; первое меняет проверяемый сценарий, второе не подтверждает выход группы.",
+    "justification": "Существующий барьер согласует условие старта восстановления с живучестью процесса, сохраняя единственный вызов и предел ожидания 10 секунд.",
+    "result": "checked",
+    "evidence": [
+      "tools/dashboard/apptask_recovery_test.go:59. Барьер ожидает PID и группу до 10 секунд.",
+      "tools/dashboard/apptask_recovery_test.go:673. Барьер следует за закрытием, снятием замка и завершением воркеров. Затем идёт единственный вызов восстановления.",
+      "tools/dashboard/apptask_recovery.go:340. При живом запуске функция возвращает nil. На строке 420 проверяются PID, группа и владелец замка.",
+      "tools/dashboard/apptask_recovery_test.go:680. Тест создаёт отдельную группу процессов и ждёт её выхода."
+    ]
+  },
+  "rules": [
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:664",
+          "observation": "Изменение остаётся в тесте восстановления задачи и моделирует прежнюю группу; новая несвязанная область не добавлена.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-001",
+      "reason": "Изменение остаётся в тесте восстановления задачи и моделирует прежнюю группу; новая несвязанная область не добавлена.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:697",
+          "observation": "Фикстура получает и сохраняет состояние через существующие taskstate.Acquire и Guard.Save; существующие контракты пакетов не меняются.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-002",
+      "reason": "Фикстура получает и сохраняет состояние через существующие taskstate.Acquire и Guard.Save; существующие контракты пакетов не меняются.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-003",
+      "reason": "Новый переиспользуемый или общий код не добавлен: существующий waitAppTaskRecoveryCarrierExit вызван из теста (tools/dashboard/apptask_recovery_test.go:717).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-004",
+      "reason": "Новые слои, интерфейсы и зависимости проекта не вводятся: импорт стандартного testing/synctest используется только тестом (tools/dashboard/apptask_recovery_test.go:18).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-005",
+      "reason": "Контракт публичной операции не изменён: правка расположена целиком в тесте существующего восстановления (tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-006",
+      "reason": "Продуктивное изменение состояния и новый инвариант не добавлены; изменение относится к временному состоянию фикстуры (tools/dashboard/apptask_recovery_test.go:695).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-007",
+      "reason": "Публичный контракт и сохранённые производственные данные не меняются; изменён только тест (tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:697",
+          "observation": "Временное состояние запуска читается и изменяется через taskstate.Acquire/Save под guard; Group устанавливается в PID управляемой группы.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-008",
+      "reason": "Временное состояние запуска читается и изменяется через taskstate.Acquire/Save под guard; Group устанавливается в PID управляемой группы.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:680",
+          "observation": "Carrier создаётся в тесте; cleanup закрывает stdin и вызывает Wait при досрочном выходе, штатный путь закрывает stdin и ждёт процесс до установки released (строки с 688 по 730).",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-009",
+      "reason": "Carrier создаётся в тесте; cleanup закрывает stdin и вызывает Wait при досрочном выходе, штатный путь закрывает stdin и ждёт процесс до установки released (строки с 688 по 730).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:714",
+          "observation": "synctest.Wait подтверждает блокировку горутины барьера до закрытия pipe, канал done задаёт порядок ожидания перед восстановлением (строки с 716 по 731).",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-010",
+      "reason": "synctest.Wait подтверждает блокировку горутины барьера до закрытия pipe, канал done задаёт порядок ожидания перед восстановлением (строки с 716 по 731).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-011",
+      "reason": "Границы доверия и проверка прав не изменяются; внешние процессы фикстуры работают во временном проекте (tools/dashboard/apptask_recovery_test.go:680).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:690",
+          "observation": "При раннем отказе после запуска cleanup закрывает канал ввода процесса и ожидает его; вызовы Start, Save, Close и Wait основного пути проверяют ошибки.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-012",
+      "reason": "При раннем отказе после запуска cleanup закрывает канал ввода процесса и ожидает его; вызовы Start, Save, Close и Wait основного пути проверяют ошибки.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:59",
+          "observation": "Ожидание барьера имеет deadline 10 секунд и адресное сообщение при зависшей группе; повторных внешних вызовов новое изменение не вводит.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-013",
+      "reason": "Ожидание барьера имеет deadline 10 секунд и адресное сообщение при зависшей группе; повторных внешних вызовов новое изменение не вводит.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:687",
+          "location": "tools/dashboard/apptask_recovery_test.go:687",
+          "observation": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:687",
+                "text": "carrier.Start()"
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:688",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "quote": "t.Fatal(err)",
+                "value": "исходная ошибка",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:688",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "quote": "t.Fatal(err)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:688",
+                "text": "Результат виден тестовому раннеру.",
+                "value": "тест завершён"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:688",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:688",
+                "text": "Сообщение формируется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:706",
+          "location": "tools/dashboard/apptask_recovery_test.go:706",
+          "observation": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:706",
+                "text": "state.Save()"
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:709",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "quote": "t.Fatal(err)",
+                "value": "исходная ошибка",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:709",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "quote": "t.Fatal(err)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:709",
+                "text": "Результат виден тестовому раннеру.",
+                "value": "тест завершён"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:709",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:709",
+                "text": "Сообщение формируется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:724",
+          "location": "tools/dashboard/apptask_recovery_test.go:724",
+          "observation": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:724",
+                "text": "input.Close()"
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:725",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "quote": "t.Fatal(err)",
+                "value": "исходная ошибка",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:725",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "quote": "t.Fatal(err)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:725",
+                "text": "Результат виден тестовому раннеру.",
+                "value": "тест завершён"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:725",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:725",
+                "text": "Сообщение формируется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:727",
+          "location": "tools/dashboard/apptask_recovery_test.go:727",
+          "observation": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:727",
+                "text": "carrier.Wait()"
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:728",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "quote": "t.Fatal(err)",
+                "value": "исходная ошибка",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:728",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "quote": "t.Fatal(err)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:728",
+                "text": "Результат виден тестовому раннеру.",
+                "value": "тест завершён"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:728",
+                "text": "Ошибка передаётся t.Fatal и завершает тест с исходной причиной.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:728",
+                "text": "Сообщение формируется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:744",
+          "location": "tools/dashboard/apptask_recovery_test.go:744",
+          "observation": "Тест ожидает ошибку восстановления; отсутствие ошибки вызывает t.Fatal, исход проверки содержится в журнале launch-failed.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:744",
+                "text": "e.s.appTaskRecover(project, sid)"
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:773",
+                "text": "Тест ожидает ошибку восстановления; отсутствие ошибки вызывает t.Fatal, исход проверки содержится в журнале launch-failed.",
+                "quote": "t.Fatal(\"ack без рабочей активности был засчитан возобновлением\")",
+                "value": "ожидаемый отказ",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:773",
+                "text": "Тест ожидает ошибку восстановления; отсутствие ошибки вызывает t.Fatal, исход проверки содержится в журнале launch-failed.",
+                "quote": "t.Fatal(\"ack без рабочей активности был засчитан возобновлением\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:773",
+                "text": "Результат виден тестовому раннеру.",
+                "value": "тест завершён"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:773",
+                "text": "Тест ожидает ошибку восстановления; отсутствие ошибки вызывает t.Fatal, исход проверки содержится в журнале launch-failed.",
+                "verdict": "absent"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:773",
+                "text": "Сообщение формируется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-014",
+      "reason": "Ошибки фикстуры останавливают тест с исходной причиной; в ожидаемом отказе восстановления тест проверяет отсутствие успеха и итог журнала.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "objects": [
+        "tools/dashboard/apptask_recovery_test.go:687",
+        "tools/dashboard/apptask_recovery_test.go:706",
+        "tools/dashboard/apptask_recovery_test.go:724",
+        "tools/dashboard/apptask_recovery_test.go:727",
+        "tools/dashboard/apptask_recovery_test.go:744"
+      ]
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-015",
+      "reason": "Изменённый тест не содержит SQL-запросов или проекций (tools/dashboard/apptask_recovery_test.go:674).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-016",
+      "reason": "Изменённый сценарий не обращается к базе данных; состояние фикстуры записано через taskstate (tools/dashboard/apptask_recovery_test.go:695).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-017",
+      "reason": "Изменение не вводит транзакции или связанные записи в БД; запись состояния фикстуры одна (tools/dashboard/apptask_recovery_test.go:702).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "evidence": [],
+      "files": [
+        {
+          "path": "tools/dashboard/apptask_recovery_test.go",
+          "reason": "Изменённая тестовая функция не читает коллекции из БД и не вызывает драйвер БД; состояние фикстуры задаётся единичным taskstate.Acquire/Save (tools/dashboard/apptask_recovery_test.go:695)."
+        }
+      ],
+      "id": "common-architecture:ARCH-018",
+      "reason": "В изменённом сценарии нет обращений к БД по коллекции; фикстура пишет единичный run в файл состояния (tools/dashboard/apptask_recovery_test.go:695).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-019",
+      "reason": "Изменение не содержит SQL или нового слоя хранения (tools/dashboard/apptask_recovery_test.go:674).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-020",
+      "reason": "Изменён тест действующего механизма восстановления, а не legacy или deprecated механизм (tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-021",
+      "reason": "Правка не расширяет устаревший механизм, а синхронизирует существующий тест восстановления (tools/dashboard/apptask_recovery_test.go:676).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-022",
+      "reason": "Новая настройка и чтение изменённой настройки отсутствуют (tools/dashboard/apptask_recovery_test.go:676).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-023",
+      "reason": "Изменение не добавляет опции или ключи конфигурации (tools/dashboard/apptask_recovery_test.go:676).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-024",
+      "reason": "Изменение не вводит конфигурационные значения или бизнес-данные (tools/dashboard/apptask_recovery_test.go:676).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-025",
+      "reason": "Имён, умолчаний и источников настройки изменение не добавляет (tools/dashboard/apptask_recovery_test.go:676).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-026",
+      "reason": "Изменение не вводит источник конфигурации, наследование или псевдоним (tools/dashboard/apptask_recovery_test.go:676).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-027",
+      "reason": "Изменение не меняет обработку конфигурации (tools/dashboard/apptask_recovery_test.go:676).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-028",
+      "reason": "Изменение не меняет конфигурацию потребителя (tools/dashboard/apptask_recovery_test.go:676).",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность."
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "evidence": [
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:664#TestAppTaskRecoveryBudgetWaitsForWork",
+          "check": "meaning",
+          "location": "tools/dashboard/apptask_recovery_test.go:664",
+          "observation": "Имя обещает тест восстановления задачи app: резерв ожидает рабочей активности. Тест проверяет открытый резерв после ack и исход launch-failed без работы; имя соответствует сценарию.",
+          "result": "checked",
+          "symbol": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "fact": "Функция с сигнатурой Test и *testing.T",
+              "location": "tools/dashboard/apptask_recovery_test.go:664",
+              "result": "checked"
+            },
+            {
+              "word": "App",
+              "meaning": "клиент app",
+              "fact": "appTaskEnv создаёт окружение app",
+              "location": "tools/dashboard/apptask_recovery_test.go:665",
+              "result": "checked"
+            },
+            {
+              "word": "Task",
+              "meaning": "задача",
+              "fact": "Состояние относится к XR-002",
+              "location": "tools/dashboard/apptask_recovery_test.go:697",
+              "result": "checked"
+            },
+            {
+              "word": "Recovery",
+              "meaning": "восстановление",
+              "fact": "Вызывается appTaskRecover",
+              "location": "tools/dashboard/apptask_recovery_test.go:744",
+              "result": "checked"
+            },
+            {
+              "word": "Budget",
+              "meaning": "резерв расхода",
+              "fact": "Журнал recovery.jsonl проверяет запись reserve",
+              "location": "tools/dashboard/apptask_recovery_test.go:762",
+              "result": "checked"
+            },
+            {
+              "word": "Waits",
+              "meaning": "ждёт",
+              "fact": "Открытый резерв сохраняется после ack",
+              "location": "tools/dashboard/apptask_recovery_test.go:762",
+              "result": "checked"
+            },
+            {
+              "word": "For",
+              "meaning": "до",
+              "fact": "Условие удержания резерва до работы",
+              "location": "tools/dashboard/apptask_recovery_test.go:762",
+              "result": "checked"
+            },
+            {
+              "word": "Work",
+              "meaning": "работа",
+              "fact": "Без рабочей активности итог launch-failed",
+              "location": "tools/dashboard/apptask_recovery_test.go:777",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:664#TestAppTaskRecoveryBudgetWaitsForWork",
+          "check": "result",
+          "location": "tools/dashboard/apptask_recovery_test.go:664",
+          "observation": "Тест ничего не возвращает; имя Test описывает проверяемый сценарий, а не прикладной возвращаемый объект.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:664#TestAppTaskRecoveryBudgetWaitsForWork",
+          "check": "writes",
+          "location": "tools/dashboard/apptask_recovery_test.go:705",
+          "observation": "Тест записывает PID управляемой группы в состояние фикстуры; имя Test описывает проверяемый сценарий, а не объект временной записи.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "App",
+              "Task",
+              "Recovery",
+              "Budget",
+              "Waits",
+              "For",
+              "Work"
+            ],
+            "actual": "Group",
+            "actual_at": "tools/dashboard/apptask_recovery_test.go:705",
+            "proof": {
+              "expression": "state.State.Run.Group",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_recovery_test.go:705",
+                    "text": "Запись PID группы создаёт управляемый вход этого теста восстановления, а не обещание одноимённой записи.",
+                    "quote": "state.State.Run.Group = carrier.Process.Pid",
+                    "value": "state.State.Run.Group"
+                  }
+                },
+                {
+                  "word": "App",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_recovery_test.go:705",
+                    "text": "Запись PID группы создаёт управляемый вход этого теста восстановления, а не обещание одноимённой записи.",
+                    "quote": "state.State.Run.Group = carrier.Process.Pid",
+                    "value": "state.State.Run.Group"
+                  }
+                },
+                {
+                  "word": "Task",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_recovery_test.go:705",
+                    "text": "Запись PID группы создаёт управляемый вход этого теста восстановления, а не обещание одноимённой записи.",
+                    "quote": "state.State.Run.Group = carrier.Process.Pid",
+                    "value": "state.State.Run.Group"
+                  }
+                },
+                {
+                  "word": "Recovery",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_recovery_test.go:705",
+                    "text": "Запись PID группы создаёт управляемый вход этого теста восстановления, а не обещание одноимённой записи.",
+                    "quote": "state.State.Run.Group = carrier.Process.Pid",
+                    "value": "state.State.Run.Group"
+                  }
+                },
+                {
+                  "word": "Budget",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_recovery_test.go:705",
+                    "text": "Запись PID группы создаёт управляемый вход этого теста восстановления, а не обещание одноимённой записи.",
+                    "quote": "state.State.Run.Group = carrier.Process.Pid",
+                    "value": "state.State.Run.Group"
+                  }
+                },
+                {
+                  "word": "Waits",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_recovery_test.go:705",
+                    "text": "Запись PID группы создаёт управляемый вход этого теста восстановления, а не обещание одноимённой записи.",
+                    "quote": "state.State.Run.Group = carrier.Process.Pid",
+                    "value": "state.State.Run.Group"
+                  }
+                },
+                {
+                  "word": "For",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_recovery_test.go:705",
+                    "text": "Запись PID группы создаёт управляемый вход этого теста восстановления, а не обещание одноимённой записи.",
+                    "quote": "state.State.Run.Group = carrier.Process.Pid",
+                    "value": "state.State.Run.Group"
+                  }
+                },
+                {
+                  "word": "Work",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_recovery_test.go:705",
+                    "text": "Запись PID группы создаёт управляемый вход этого теста восстановления, а не обещание одноимённой записи.",
+                    "quote": "state.State.Run.Group = carrier.Process.Pid",
+                    "value": "state.State.Run.Group"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/apptask_recovery_test.go:705",
+                    "target": "state.State.Run.Group",
+                    "value": "carrier.Process.Pid"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/apptask_recovery_test.go:60",
+                  "at": "tools/dashboard/apptask_recovery_test.go:81",
+                  "expression": "run.Group"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Work",
+            "target": "state.State.Run.Group",
+            "value": "carrier.Process.Pid",
+            "write_at": "tools/dashboard/apptask_recovery_test.go:705"
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/apptask_recovery_test.go",
+          "objects": [
+            "tools/dashboard/apptask_recovery_test.go:664#TestAppTaskRecoveryBudgetWaitsForWork"
+          ]
+        }
+      ],
+      "id": "common-style:STYLE-001",
+      "objects": [
+        "tools/dashboard/apptask_recovery_test.go:664#TestAppTaskRecoveryBudgetWaitsForWork"
+      ],
+      "reason": "Имя теста сверено по словам, отсутствию возвращаемого значения и записи группы во временную фикстуру.",
+      "result": "checked",
+      "source": "common-style",
+      "targets": [
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:664#TestAppTaskRecoveryBudgetWaitsForWork",
+          "symbol": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:664"
+        }
+      ],
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:664",
+          "observation": "Имя теста описывает сценарий ожидания работы для бюджета восстановления; временная запись группы служит фикстурой и не меняет публичный контракт.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-002",
+      "reason": "Имя теста описывает сценарий ожидания работы для бюджета восстановления; временная запись группы служит фикстурой и не меняет публичный контракт.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:680",
+          "observation": "carrier называет живой процесс группы, Group и appTaskRecoveryRunAlive используют то же понятие; независимые id и PID не смешиваются.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-003",
+      "reason": "carrier называет живой процесс группы, Group и appTaskRecoveryRunAlive используют то же понятие; независимые id и PID не смешиваются.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-style:STYLE-004",
+      "reason": "В изменённых строках нет новых значений времени, размера или отсчёта; срок остаётся в существующем барьере (tools/dashboard/apptask_recovery_test.go:74).",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:680",
+          "observation": "Локальные имена carrier, input, released и state различают процесс, канал, состояние освобождения и сохранённый запуск в пределах одного теста.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-005",
+      "reason": "Локальные имена carrier, input, released и state различают процесс, канал, состояние освобождения и сохранённый запуск в пределах одного теста.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-style:STYLE-006",
+      "reason": "Параметры функций не добавлены и не изменены; изменён существующий тест с обязательной сигнатурой testing.T (tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:697",
+          "observation": "Результат Acquire используется для замены Group и сохранения; ошибки Start, Save, Close и Wait проверяются, в cleanup при аварийном завершении результаты освобождения сознательно не перекрывают исходную ошибку теста.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-007",
+      "reason": "Результат Acquire используется для замены Group и сохранения; ошибки Start, Save, Close и Wait проверяются, в cleanup при аварийном завершении результаты освобождения сознательно не перекрывают исходную ошибку теста.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-style:STYLE-008",
+      "reason": "Параметры, поля результата и вычисления не удалены (git diff origin/main...HEAD, tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:711",
+          "observation": "Все новые шаги служат одному сценарию: удержать группу, дождаться барьера, отпустить группу и продолжить проверку восстановления; прочитанное состояние определяет живучесть.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-009",
+      "reason": "Все новые шаги служат одному сценарию: удержать группу, дождаться барьера, отпустить группу и продолжить проверку восстановления; прочитанное состояние определяет живучесть.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:680",
+          "observation": "/bin/cat используется для удержания группы до закрытия stdin, а Setpgid отделяет группу; это объяснено расположенным рядом комментарием и контекстом pipe.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-010",
+      "reason": "/bin/cat используется для удержания группы до закрытия stdin, а Setpgid отделяет группу; это объяснено расположенным рядом комментарием и контекстом pipe.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:664",
+          "observation": "Последовательность проверки явна: создать и запустить carrier, записать группу, дождаться блокировки, закрыть stdin и дождаться процесса, затем вызвать восстановление. Ошибки основного пути завершают тест, cleanup освобождает процесс при раннем выходе.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:664",
+                "text": "Вход теста через testing"
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:711",
+                "text": "Проверяется снятый замок и живая группа"
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:687",
+                "text": "Start запускает carrier; отказ останавливает тест",
+                "failure": true
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:706",
+                "text": "Save записывает PID группы; отказ останавливает тест",
+                "failure": true
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:717",
+                "text": "Горутина ждёт барьер и закрывает done после возврата.",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:718",
+                "text": "synctest.Wait ожидает блокировки барьера",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:724",
+                "text": "Close освобождает группу; отказ останавливает тест",
+                "failure": true
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:727",
+                "text": "Wait подтверждает выход; отказ останавливает тест",
+                "failure": true
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:744",
+                "text": "appTaskRecover запускает восстановление, его ошибка читается после проверки ленты",
+                "failure": true
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:777",
+                "text": "Проверяется launch-failed и идентификатор исходной попытки"
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:690",
+                "text": "Cleanup освобождает процесс при преждевременном отказе"
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:664",
+                "text": "Тест не возвращает прикладного значения",
+                "value": "void"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:772",
+                "text": "Ошибка восстановления проверяется; успех без работы означает отказ теста",
+                "value": "t.Fatal если ошибка отсутствует"
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:711",
+                "text": "Сохранённая группа участвует в проверке живучести",
+                "related": "tools/dashboard/apptask_recovery_test.go:706",
+                "value": "state.State.Run",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:731",
+                "text": "Сигнал завершения барьера читается перед восстановлением",
+                "related": "tools/dashboard/apptask_recovery_test.go:717",
+                "value": "done",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:687",
+                "related": "tools/dashboard/apptask_recovery_test.go:687",
+                "value": "err",
+                "verdict": "used",
+                "text": "Ошибка Start проверяется в if и передаётся t.Fatal."
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:720",
+                "related": "tools/dashboard/apptask_recovery_test.go:718",
+                "value": "done",
+                "verdict": "used",
+                "text": "После Wait проверяется done."
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:724",
+                "related": "tools/dashboard/apptask_recovery_test.go:724",
+                "value": "err",
+                "verdict": "used",
+                "text": "Ошибка Close проверяется в if."
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:727",
+                "related": "tools/dashboard/apptask_recovery_test.go:727",
+                "value": "err",
+                "verdict": "used",
+                "text": "Ошибка Wait проверяется в if."
+              },
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:772",
+                "related": "tools/dashboard/apptask_recovery_test.go:744",
+                "value": "done",
+                "verdict": "used",
+                "text": "Ошибка восстановления читается из канала done."
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-style:STYLE-011",
+      "reason": "Последовательность проверки явна: создать и запустить carrier, записать группу, дождаться блокировки, закрыть stdin и дождаться процесса, затем вызвать восстановление. Ошибки основного пути завершают тест, cleanup освобождает процесс при раннем выходе.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "objects": [
+        "TestAppTaskRecoveryBudgetWaitsForWork"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:680",
+          "observation": "Go-синтаксис и порядок проверок ошибок соответствуют соседней тестовой фикстуре; gofmt не меняет файл.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-012",
+      "reason": "Go-синтаксис и порядок проверок ошибок соответствуют соседней тестовой фикстуре; gofmt не меняет файл.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:697",
+          "observation": "Ошибки Acquire, Save, Start, Close и Wait основного пути передаются в t.Fatal, причина сохраняется в выводе теста.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-013",
+      "reason": "Ошибки Acquire, Save, Start, Close и Wait основного пути передаются в t.Fatal, причина сохраняется в выводе теста.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:711",
+          "observation": "Проверка ложного предусловия называет ожидание свободного замка и живой группы, проверка раннего выхода называет живую группу; ошибки системных вызовов выводятся через t.Fatal.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-014",
+      "reason": "Проверка ложного предусловия называет ожидание свободного замка и живой группы, проверка раннего выхода называет живую группу; ошибки системных вызовов выводятся через t.Fatal.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:679",
+          "location": "tools/dashboard/apptask_recovery_test.go:711",
+          "observation": "Проверяется снятый замок и живой процесс группы; комментарий объясняет моделируемый порядок выхода оболочки.",
+          "result": "checked",
+          "comment_quote": "Retain a carrier after the lock is free, as happens while the shell exits.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:711",
+                "text": "Проверяется снятый замок и живой процесс группы; комментарий объясняет моделируемый порядок выхода оболочки.",
+                "quote": "Retain a carrier after the lock is free, as happens while the shell exits.",
+                "value": "taskhead.Working(taskhead.LockPath(e.home, \"XR-002\"))",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:711",
+                "text": "Проверяется снятый замок и живой процесс группы; комментарий объясняет моделируемый порядок выхода оболочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:714",
+          "location": "tools/dashboard/apptask_recovery.go:340",
+          "observation": "Восстановление возвращает nil, если запуск жив; комментарий объясняет необходимость ожидания перед единственным восстановлением.",
+          "result": "checked",
+          "comment_quote": "Without this barrier recovery can return nil without consuming the queue.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/apptask_recovery.go:340",
+                "text": "Восстановление возвращает nil, если запуск жив; комментарий объясняет необходимость ожидания перед единственным восстановлением.",
+                "quote": "Without this barrier recovery can return nil without consuming the queue.",
+                "value": "if appTaskRecoveryRunAlive(home, st.Task, run)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/apptask_recovery.go:340",
+                "text": "Восстановление возвращает nil, если запуск жив; комментарий объясняет необходимость ожидания перед единственным восстановлением."
+              }
+            ]
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/apptask_recovery_test.go",
+          "objects": [
+            "tools/dashboard/apptask_recovery_test.go:679",
+            "tools/dashboard/apptask_recovery_test.go:714"
+          ]
+        }
+      ],
+      "id": "common-style:STYLE-015",
+      "objects": [
+        "tools/dashboard/apptask_recovery_test.go:679",
+        "tools/dashboard/apptask_recovery_test.go:714"
+      ],
+      "reason": "Оба новых комментария сверены с проверками фикстуры и веткой раннего возврата восстановления.",
+      "result": "checked",
+      "source": "common-style",
+      "targets": [
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:679",
+          "symbol": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:679",
+          "comment_fragments": [
+            "Retain a carrier after the lock is free, as happens while the shell exits."
+          ]
+        },
+        {
+          "object": "tools/dashboard/apptask_recovery_test.go:714",
+          "symbol": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:714",
+          "comment_fragments": [
+            "Without this barrier recovery can return nil without consuming the queue."
+          ]
+        }
+      ],
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-style:STYLE-016",
+      "reason": "Публичная операция, её описание и примеры не изменены; правка касается тестовой фикстуры (tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:664",
+          "observation": "В диффе только существующий тестовый файл с управляемой проверкой группы; производственный код не меняется.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-001",
+      "reason": "В диффе только существующий тестовый файл с управляемой проверкой группы; производственный код не меняется.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:716",
+          "observation": "Проверка с удерживаемой группой зелёная на ce67608fc, а удаление второго вызова барьера на том же входе завершилось ошибкой carrier barrier returned while group was alive; результат /private/tmp/dk1777-barrier-mutation.log. Обычный перенос Go _test.go переносит саму правку, поэтому использована контролируемая мутация.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-002",
+      "reason": "Проверка с удерживаемой группой зелёная на ce67608fc, а удаление второго вызова барьера на том же входе завершилось ошибкой carrier barrier returned while group was alive; результат /private/tmp/dk1777-barrier-mutation.log. Обычный перенос Go _test.go переносит саму правку, поэтому использована контролируемая мутация.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-tests:TEST-003",
+      "reason": "Новая продуктовая функциональность и перенос существующих утверждений не вводятся; изменяется синхронизация существующего интеграционного теста (tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:664",
+          "observation": "Тест использует HTTP и внешние процессы; общий пакетный прогон и адресный отбор документированы и проверены.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:664",
+                "text": "TestAppTaskRecoveryBudgetWaitsForWork"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/apptask_regression_test.go:15",
+                "text": "appTaskEnv создаёт среду HTTP и исполняемые фикстуры; дополнительный /bin/cat запускается в apptask_recovery_test.go:680",
+                "verdict": "integration"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:128",
+                "text": "Прогон Go модуля не объявлен отдельным прогоном юнитов: общий go test ./... включает тест без build tag. Поиск unit/integration build tags в tools/dashboard, workflows и testrun отдельной команды юнитов не нашёл."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:664",
+                "text": "Адресный прогон devkitctl test tools/dashboard -run ^TestAppTaskRecoveryBudgetWaitsForWork$ -count=1 -v выбирает этот тест; полный devkitctl test tools/dashboard выбирает весь пакет."
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-tests:TEST-004",
+      "objects": [
+        "TestAppTaskRecoveryBudgetWaitsForWork"
+      ],
+      "reason": "Тест интеграционный: уже на базе использовались HTTP и процессы; команда dashboard общая, выделенной команды юнитов в проверенных конфигурациях нет, отбор теста делается -run.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск."
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "check": "strength",
+          "location": "tools/dashboard/apptask_recovery_test.go:721",
+          "observation": "Проверка ловит преждевременный выход барьера.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:721",
+                "text": "Отказ, если done закрыт при живой группе",
+                "quote": "t.Fatal(\"carrier barrier returned while group was alive\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:716",
+                "text": "Канал done закрывается после завершения барьера",
+                "value": "done"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:720",
+                "text": "Удаление вызова барьера закрывает done до снятия группы, тест падает; подтверждено /private/tmp/dk1777-barrier-mutation.log."
+              }
+            ]
+          }
+        },
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "check": "overlap",
+          "location": "tools/dashboard/apptask_recovery_test.go:721",
+          "observation": "Поиск других проверок удерживаемой группы в тестах восстановления не нашёл пары на другом уровне.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:721",
+                "text": "Проверка блокировки",
+                "related": "tools/dashboard/apptask_recovery_test.go:664",
+                "quote": "t.Fatal(\"carrier barrier returned while group was alive\")"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:664",
+                "text": "HTTP и процессы фикстуры",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/apptask_recovery_test.go:59",
+                "text": "Поиск Test.*Recovery.*(Budget|Carrier|Wait) в tools/dashboard/*test.go не выявил другого теста удержания группы; другие вызовы барьера применяют его как предусловие.",
+                "value": "unit"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-tests:TEST-005",
+      "objects": [
+        "TestAppTaskRecoveryBudgetWaitsForWork"
+      ],
+      "reason": "Барьер проверяется на удерживаемой живой группе; мутация его вызова подтверждает чувствительность. Другой проверки именно ожидания этой фикстуры не найдено.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:717",
+          "observation": "Удаление вызова барьера в том же управляемом входе даёт отказ на строке 721; другая новая ветка отвечает за запуск и освобождение процесса, их ошибки проверяются непосредственно.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-006",
+      "reason": "Удаление вызова барьера в том же управляемом входе даёт отказ на строке 721; другая новая ветка отвечает за запуск и освобождение процесса, их ошибки проверяются непосредственно.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:715",
+          "observation": "synctest.Wait подтверждает блокировку горутины, закрытие stdin освобождает группу, done связывает её завершение с продолжением; случайный sleep не используется.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-007",
+      "reason": "synctest.Wait подтверждает блокировку горутины, закрытие stdin освобождает группу, done связывает её завершение с продолжением; случайный sleep не используется.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-tests:TEST-008",
+      "reason": "Новые исключения UI или иных слоёв из юнит-покрытия не вводятся (tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/tasks_test.go:125",
+          "observation": "TestMain подменяет окружение и вызывает runsguard.Guard(m) на строке 148; appTaskEnv использует временный дом и проект.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-009",
+      "reason": "TestMain подменяет окружение и вызывает runsguard.Guard(m) на строке 148; appTaskEnv использует временный дом и проект.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "reason": "Заголовок описывает источник правил, самостоятельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "reason": "Абзац объявляет применение общего стандарта, отдельного поведения не задаёт.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-927d754447cbe51a",
+      "reason": "Заголовок раздела, самостоятельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Границы"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "reason": "Раскладка новых файлов и языков не меняется: правка в существующем tools/dashboard/apptask_recovery_test.go.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "reason": "Новые домены и междоменные точки входа не вводятся; изменяется существующий тест домена восстановления (tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "reason": "HTTP-маршруты и расположение хендлеров не меняются; appTaskStart используется прежним тестом (tools/dashboard/apptask_recovery_test.go:669).",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3795ec1243732caa",
+      "reason": "Доска дашборда и способ её изменения не меняются; правка моделирует группу в тестовом состоянии (tools/dashboard/apptask_recovery_test.go:695).",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "reason": "Новая копия общих пакетов или общая реализация не добавлены: tools/dashboard/apptask_recovery_test.go:680 использует стандартный exec.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "reason": "Выбор и замена моделей не меняются: добавлена синхронизация теста восстановления, tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-feefa59680bc01df",
+      "reason": "Заголовок раздела, самостоятельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Инварианты"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "reason": "Способы выдачи JSON, разбора транскриптов и запуска taskctl не меняются в тестовой правке (tools/dashboard/apptask_recovery_test.go:676).",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "reason": "Формирование карточек tool_use и разбор реплик не меняются: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-746f66466c253955",
+      "reason": "Поверхность чата и элементы управления не меняются: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "reason": "Согласие на груминг и PreparedQuestion не затронуты: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "reason": "Форма задачи и подготовленной задачи не изменяются: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "reason": "Форма черновика и её компоненты не изменяются: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "reason": "Новую память процесса сервера тестовая фикстура не добавляет: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "reason": "Путь agentctl exec, источник профилей и обработка среды запуска не изменяются; тест подменяет утилиты существующей фикстурой (tools/dashboard/apptask_regression_test.go:15).",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "reason": "Протокол app-server и обработка turn/steer не изменяются; добавлено ожидание группы в тесте (tools/dashboard/apptask_recovery_test.go:677).",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3380b0e14dbf5e5c",
+      "reason": "Продуктовый путь кнопки, поднимание клиента, подтверждение настроек и политика доступа не меняются; тест проверяет восстановление очереди (tools/dashboard/apptask_recovery_test.go:664).",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. После 30 минут без\n  событий текущего хода дашборд запрашивает состояние нити через\n  `thread/read`. Если Codex подтвердил завершение этого хода, дашборд\n  снимает занятость и принимает исход из ответа. Носитель включается внутри\n  дашборда для профиля `protocol=codex`; у прочих запусков остаётся `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "reason": "Сетевых операций или нового пути сети изменение не добавляет: tools/dashboard/apptask_recovery_test.go:680.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:680",
+          "observation": "Тест запускает /bin/cat в собственном каталоге e.proj (carrier.Dir на строке 681), который задаётся временной фикстурой.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-9c814a6998496b37",
+      "reason": "Тест запускает /bin/cat в собственном каталоге e.proj (carrier.Dir на строке 681), который задаётся временной фикстурой.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "reason": "Заголовок раздела, самостоятельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "reason": "Новый файл, каталог или команда не добавлены: git diff origin/main...HEAD изменяет только tools/dashboard/apptask_recovery_test.go.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "reason": "Новый домен или пакет не добавлены: git diff origin/main...HEAD изменяет существующий тест tools/dashboard/apptask_recovery_test.go.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "reason": "Заголовок раздела, самостоятельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:697",
+          "observation": "Фикстура берёт текущее состояние задачи через taskstate.Acquire, сохраняет номер группы под guard и не меняет модель хранения или lock.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-414cfee6ece27659",
+      "reason": "Фикстура берёт текущее состояние задачи через taskstate.Acquire, сохраняет номер группы под guard и не меняет модель хранения или lock.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:711",
+          "observation": "На входе проверяются снятый замок и живая группа; барьер дожидается смерти группы до восстановления, затем тест сверяет резерв и итог (строки 762 и 777). Продуктовый путь восстановления не меняется.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-2896dde8774e1968",
+      "reason": "На входе проверяются снятый замок и живая группа; барьер дожидается смерти группы до восстановления, затем тест сверяет резерв и итог (строки 762 и 777). Продуктовый путь восстановления не меняется.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-ead6f9839998fd97",
+      "reason": "Разбор старого журнала и неоднозначность секунды запуска не меняются: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "reason": "Протокол подтверждения запуска и закрытия инцидента не меняется: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-8bfebc193cc45790",
+      "reason": "Заголовок источника, самостоятельного требования нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "# Стиль devkit"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-2f21840e1463a01e",
+      "reason": "Абзац объявляет применение общего стиля, отдельного поведения не задаёт.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-9c4dd47968139c01",
+      "reason": "Заголовок раздела, самостоятельного требования нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Ошибки и отказы"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-88e50c4f780c246c",
+      "reason": "Проверочную CLI-утилиту изменение не создаёт и не меняет: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-2212761035e243fb",
+      "reason": "Рубеж hook и его диагностика не меняются: tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-41b95475184c2aef",
+      "reason": "Заголовок раздела, самостоятельного требования нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Раскладка тестов"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:664",
+          "observation": "Изменённый тест лежит в Go-файле apptask_recovery_test.go рядом с apptask_recovery.go; правило размещения соблюдено.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-519646d7d9f951be",
+      "reason": "Изменённый тест лежит в Go-файле apptask_recovery_test.go рядом с apptask_recovery.go; правило размещения соблюдено.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_regression_test.go:15",
+          "observation": "appTaskEnv использует appEnv/newTestEnv для временного проекта, carrier.Dir указывает e.proj и изменение состояния через taskstate.Acquire использует e.home и e.proj.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-9573ef33db114342",
+      "reason": "appTaskEnv использует appEnv/newTestEnv для временного проекта, carrier.Dir указывает e.proj и изменение состояния через taskstate.Acquire использует e.home и e.proj.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/apptask_recovery_test.go:717",
+          "observation": "Изменение и регрессионная проверка в одном Go test-файле, обычный перенос regcheck переносит исправление; ручная мутация второго вызова барьера красная, независимый исправленный прогон зелёный.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "reason": "Изменение и регрессионная проверка в одном Go test-файле, обычный перенос regcheck переносит исправление; ручная мутация второго вызова барьера красная, независимый исправленный прогон зелёный.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAppTaskRecoveryBudgetWaitsForWork",
+          "location": "tools/dashboard/tasks_test.go:125",
+          "observation": "TestMain изолирует дом и переменные, newTestEnv создаёт временные каталоги и фикстуры (server_test.go:123), appTaskEnv использует их через appEnv.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "reason": "TestMain изолирует дом и переменные, newTestEnv создаёт временные каталоги и фикстуры (server_test.go:123), appTaskEnv использует их через appEnv.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-b03ef741121d44a0",
+      "reason": "Браузерный стенд и обращение к живому браузеру отсутствуют в изменённых строках tools/dashboard/apptask_recovery_test.go:676.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-a969903cd6ddc137",
+      "reason": "Заголовок раздела, самостоятельного требования нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Имена"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-c785ad31965daade",
+      "reason": "Новые доменные файлы, HTTP-хендлеры и шаги обкатки не добавляются: tools/dashboard/apptask_recovery_test.go:664.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-b3298c360a523f07",
+      "reason": "Пункт отсылает к RULES.md и сам дополнительных ограничений не содержит; стилистические правила проверяются отдельно.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
+    }
+  ]
+}

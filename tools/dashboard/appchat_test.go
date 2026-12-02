@@ -193,6 +193,19 @@ for raw in sys.stdin:
             log("turn-start-barrier")
             while not os.path.exists("fake-app-release"): time.sleep(0.01)
         turn = "turn-2" if current_mode.startswith("steer-") else "turn-1"
+        if current_mode.startswith("ordinary-recovery-failed"):
+            message = "Исчерпана синтетическая квота"
+            failure = message if current_mode.endswith("-legacy") else {"message": message, "codexErrorInfo": "usageLimitExceeded"}
+            turn = "turn-2"
+            event = {"threadId": "th-1", "turn": {"id": turn, "status": "failed", "error": failure}}
+            note("turn/completed", {"threadId": "child-thread", "turn": {"id": turn, "status": "failed", "error": "ошибка чужой нити"}})
+            note("turn/completed", {"threadId": "th-1", "turn": {"id": "other-turn", "status": "failed", "error": "ошибка чужого хода"}})
+            if current_mode.endswith("-early"):
+                note("turn/completed", event)
+            emit({"id": mid, "result": {"turn": {"id": turn}}})
+            if not current_mode.endswith("-early"):
+                note("turn/completed", event)
+            continue
         active_turn = turn
         emit({"id": mid, "result": {"turn": {"id": turn}}})
         if params.get("model") and current_mode != "ack-only":
@@ -262,8 +275,12 @@ for raw in sys.stdin:
         note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": params.get("status", "completed")}})
         emit({"id": mid, "result": {}})
     elif m == "test/ask":
-        emit({"id": "question", "method": "item/tool/requestUserInput", "params": {
-            "threadId": "th-1", "turnId": active_turn, "isBlocking": True}})
+        question = {"id": "question", "method": "item/tool/requestUserInput", "params": {
+            "threadId": "th-1", "turnId": active_turn, "itemId": "question-1", "isBlocking": True,
+            "questions": [{"question": "Какую синтетическую сборку выбрать?", "isSecret": False},
+                          {"question": "закрытое поле стенда", "isSecret": True}]}}
+        emit(question)
+        emit(question)
         emit({"id": mid, "result": {}})
     elif m == "turn/interrupt":
         log("interrupt")

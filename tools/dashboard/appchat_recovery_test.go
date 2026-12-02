@@ -85,6 +85,11 @@ func TestAppConversationRecoveryWaitAndExplicitStop(t *testing.T) {
 				if e.s.appConversationActive(sid) || !e.s.appChatNeedsUser(sid) {
 					t.Fatal("вопрос человека не остановил автовосстановление")
 				}
+				feed := readFile(t, e.s.appFeedFile(sid))
+				if strings.Count(feed, "Какую синтетическую сборку выбрать?") != 1 ||
+					!strings.Contains(feed, "Нажмите «Стоп»") || strings.Contains(feed, "закрытое поле стенда") {
+					t.Fatalf("вопрос не виден, задублирован либо показано закрытое поле:\n%s", feed)
+				}
 				e.s.appNote(sid, "thread/status/changed", json.RawMessage(`{"threadId":"th-1","status":{"type":"active","activeFlags":[]}}`))
 				if !e.s.appConversationActive(sid) {
 					t.Fatal("принятый ответ не вернул право восстановления тому же ходу")
@@ -203,5 +208,55 @@ func TestAppConversationRecoveryAdoptsActiveTurn(t *testing.T) {
 	}
 	if log := readFile(t, filepath.Join(e.proj, "fake-app-log")); strings.Count(log, "\nturn ") != 1 {
 		t.Fatalf("продолжение подано поверх уже идущего хода:\n%s", log)
+	}
+}
+
+func TestAppConversationRecoveryDoesNotSpendAttemptsOnLocalStart(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "Исходный ход")
+	e.s.appDrop(sid, "тест перезапуска")
+	putDoc(t, e.proj, "fake-app-history", recoveryInterruptedHistory)
+	var now atomic.Int64
+	now.Store(e.s.now().Unix())
+	e.s.now = func() time.Time { return time.Unix(now.Load(), 0) }
+	e.s.appMu.Lock()
+	e.s.appStarting[sid] = make(chan struct{})
+	e.s.appMu.Unlock()
+	for range appConversationRecoveryLimit + 2 {
+		e.s.appConversationRecoveryTick(nil)
+		marker, err := e.s.appActiveRead(sid)
+		if err != nil || marker.Attempts != 0 || marker.Terminal || marker.RetryAt <= now.Load() {
+			t.Fatalf("локальная занятость потратила попытку: %+v, %v", marker, err)
+		}
+		now.Store(marker.RetryAt)
+	}
+	e.s.appMu.Lock()
+	delete(e.s.appStarting, sid)
+	e.s.appMu.Unlock()
+	appMode(t, e, "")
+	e.s.appConversationRecoveryTick(nil)
+	appWaitFeed(t, e, sid, "Продолжи работу по предыдущему поручению")
+	appWaitBusy(t, e, client, sid, false)
+}
+
+func TestAppConversationRecoveryShowsAcceptedTurnFailure(t *testing.T) {
+	for _, suffix := range []string{"-object", "-legacy", "-early"} {
+		t.Run(suffix, func(t *testing.T) {
+			e, client := appEnv(t)
+			appMode(t, e, "mute")
+			sid := appStartChat(t, e, client, "Исходный ход")
+			e.s.appDrop(sid, "тест перезапуска")
+			putDoc(t, e.proj, "fake-app-history", recoveryInterruptedHistory)
+			appMode(t, e, "ordinary-recovery-failed"+suffix)
+			e.s.appConversationRecoveryTick(nil)
+			appWaitFeed(t, e, sid, "Исчерпана синтетическая квота")
+			appWaitBusy(t, e, client, sid, false)
+			feed := readFile(t, e.s.appFeedFile(sid))
+			if strings.Count(feed, "Исчерпана синтетическая квота") != 1 ||
+				!strings.Contains(feed, "отправьте новую реплику") || strings.Contains(feed, "ошибка чуж") || e.s.appConversationActive(sid) {
+				t.Fatalf("в ленте скрыт отказ, попало чужое событие либо остался активный ход:\n%s", feed)
+			}
+		})
 	}
 }

@@ -206,20 +206,28 @@ func (status appConversationStatus) needsUser() bool {
 	return slices.Contains(status.ActiveFlags, "waitingOnUserInput")
 }
 
-func (s *server) appConversationNotice(sid, method string, raw json.RawMessage) {
+func (s *server) appConversationNotice(c *appChat, method string, raw json.RawMessage) {
 	switch method {
 	case "thread/status/changed", "item/tool/requestUserInput", "mcpServer/elicitation/request",
 		"item/permissions/requestApproval", "item/commandExecution/requestApproval", "item/fileChange/requestApproval":
 	default:
 		return
 	}
+	if c == nil {
+		return
+	}
 	var event struct {
 		ThreadID   string                `json:"threadId"`
 		TurnID     string                `json:"turnId"`
+		ItemID     string                `json:"itemId"`
 		IsBlocking *bool                 `json:"isBlocking"`
 		Status     appConversationStatus `json:"status"`
+		Questions  []struct {
+			Text   string `json:"question"`
+			Secret bool   `json:"isSecret"`
+		} `json:"questions"`
 	}
-	if json.Unmarshal(raw, &event) != nil || event.ThreadID == "" {
+	if json.Unmarshal(raw, &event) != nil || event.ThreadID != c.thread {
 		return
 	}
 	if method == "item/tool/requestUserInput" && event.IsBlocking != nil && !*event.IsBlocking {
@@ -228,27 +236,57 @@ func (s *server) appConversationNotice(sid, method string, raw json.RawMessage) 
 	if method == "thread/status/changed" && event.Status.Type != "active" {
 		return
 	}
-	c := s.appLive(sid)
-	if c == nil || c.thread != event.ThreadID {
-		return
-	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.taskTurn != nil || !c.busy || event.TurnID != "" && c.turn != "" && event.TurnID != c.turn {
+		c.mu.Unlock()
 		return
 	}
 	waiting := method != "thread/status/changed" || event.Status.needsUser() ||
 		c.waitingForUser && slices.Contains(event.Status.ActiveFlags, "waitingOnApproval")
-	if waiting != c.waitingForUser {
+	changed := waiting != c.waitingForUser
+	c.waitingForUser = waiting
+	if c.active.ID != "" && c.active.Waiting != waiting {
+		c.active.Waiting = waiting
+		if _, err := s.appActiveUpdate(c.sid, c.active.ID, &c.active); err != nil {
+			s.logf("ожидание ответа в ходе Codex %s не записалось: %v", c.sid, err)
+		}
+	}
+	if changed {
 		s.appChatWaitUserLocked(c, waiting)
 	}
-	c.waitingForUser = waiting
-	if c.active.ID == "" || c.active.Waiting == waiting {
+	turn := c.turn
+	if event.TurnID != "" {
+		turn = event.TurnID
+	}
+	c.mu.Unlock()
+	if method == "thread/status/changed" {
 		return
 	}
-	c.active.Waiting = waiting
-	if _, err := s.appActiveUpdate(sid, c.active.ID, &c.active); err != nil {
-		s.logf("ожидание ответа в ходе Codex %s не записалось: %v", sid, err)
+	var questions []string
+	for _, question := range event.Questions {
+		if text := strings.TrimSpace(question.Text); text != "" && !question.Secret {
+			questions = append(questions, text)
+		}
+	}
+	s.appUserWaitNote(c, method, turn, event.ItemID, questions)
+}
+
+func (s *server) appUserWaitNote(c *appChat, method, turn, item string, questions []string) {
+	message := "Codex ждёт ответа человека."
+	if strings.HasSuffix(method, "/requestApproval") {
+		message = "Codex ждёт подтверждения доступа. Нажмите «Стоп» и продолжите с доступными разрешениями либо настройте доступ штатным способом."
+	} else {
+		if len(questions) > 0 {
+			message += "\n\n" + strings.Join(questions, "\n")
+		}
+		message += "\n\n" + "Нажмите «Стоп» и ответьте новой репликой. Пароли и другие секреты в чат не отправляйте."
+	}
+	if item == "" {
+		item = method
+	}
+	event := appFeedEvent{Method: "devkit/chatWaitForUser", ThreadID: c.thread, TurnID: turn, Item: map[string]any{"id": item}}
+	if err := s.appFeedAppend(c.sid, []reply{{Role: "note", Text: message, Time: s.now().UTC().Format(time.RFC3339), App: &event}}); err != nil {
+		s.logf("запрос человека в разговоре Codex %s не записался: %v", c.sid, err)
 	}
 }
 
@@ -357,6 +395,10 @@ func appRecoveryStopped(stop <-chan struct{}) bool {
 	}
 }
 
+func appConversationRecoveryBusy(err error) bool {
+	return errors.Is(err, chat.ErrLocked) || errors.Is(err, errAppStarting) || errors.Is(err, errAppTurnBusy)
+}
+
 func (s *server) appConversationRecoveryKeeper(stop <-chan struct{}) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -406,7 +448,7 @@ func (s *server) appConversationRecoveryTick(stop <-chan struct{}) error {
 			if appRecoveryStopped(stop) {
 				return
 			}
-			if err := s.appRecoverConversation(sid, stop); err != nil && !errors.Is(err, errAppConversationSuperseded) {
+			if err := s.appRecoverConversation(sid, stop); err != nil && !appConversationRecoveryBusy(err) && !errors.Is(err, errAppConversationSuperseded) {
 				s.logf("ход Codex %s не восстановился: %v", sid, err)
 			}
 		})
@@ -427,6 +469,7 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 	if marker.Attempts >= appConversationRecoveryLimit {
 		return s.appConversationRecoveryExhausted(sid, marker)
 	}
+	previous := marker
 	marker.Attempts++
 	marker.RetryAt = s.now().Add(time.Second << marker.Attempts).Unix()
 	saved, err := s.appActiveUpdate(sid, marker.ID, &marker)
@@ -434,11 +477,17 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 		return err
 	}
 	defer func() {
-		if err != nil && !appRecoveryStopped(stop) && !errors.Is(err, errAppConversationSuperseded) {
+		switch {
+		case appRecoveryStopped(stop), appConversationRecoveryBusy(err):
+			marker = previous
+			marker.RetryAt = s.now().Add(time.Second).Unix()
+		case err != nil && !errors.Is(err, errAppConversationSuperseded):
 			marker.Failure = err.Error()
-			if _, saveErr := s.appActiveUpdate(sid, marker.ID, &marker); saveErr != nil {
-				s.logf("причина отказа восстановления Codex %s не записалась: %v", sid, saveErr)
-			}
+		default:
+			return
+		}
+		if _, saveErr := s.appActiveUpdate(sid, marker.ID, &marker); saveErr != nil {
+			s.logf("исход попытки восстановления Codex %s не записался: %v", sid, saveErr)
 		}
 	}()
 	clear := func() error {

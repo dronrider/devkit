@@ -63,6 +63,7 @@ type appTurnStart struct {
 	done        chan struct{}
 	recoverFrom appActiveTurn
 	cancelled   bool
+	completed   map[string]string
 }
 
 func (c *appChat) beginTurn(at time.Time, task *appTaskTurn) (*appTurnStart, error) {
@@ -136,7 +137,13 @@ func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[stri
 		if turn := appTurnResultID(raw); turn != "" {
 			c.mu.Lock()
 			plan := c.acceptTurnStartLocked(start, turn)
-			s.appRememberTurnLocked(c, turn)
+			failure, ended := start.completed[turn]
+			if ended {
+				s.appClearActiveLocked(c)
+				c.endTurnLocked()
+			} else {
+				s.appRememberTurnLocked(c, turn)
+			}
 			c.mu.Unlock()
 			s.appChatWaitOpen(c, turn)
 			if accepted != nil {
@@ -145,6 +152,7 @@ func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[stri
 			if plan != nil {
 				s.appPlanNote(c.sid, plan)
 			}
+			s.appTurnFailureNote(c, turn, failure)
 		}
 	})
 	if err != nil {
@@ -963,15 +971,47 @@ func (c *appChat) endTurnLocked() {
 	}
 }
 
-func (s *server) appCompleteTurn(c *appChat, turn string) {
+func (s *server) appCompleteTurn(c *appChat, turn, failure string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.taskTurn != nil || turn == "" {
-		return
+	if c.taskTurn != nil || !c.busy || turn == "" {
+		return false
 	}
-	if turn == c.turn || c.turn == "" && turn != c.previousTurn {
+	if turn == c.turn {
 		s.appClearActiveLocked(c)
 		c.endTurnLocked()
+		return true
+	}
+	if c.turn == "" && c.starting != nil && turn != c.previousTurn {
+		if c.starting.completed == nil {
+			c.starting.completed = make(map[string]string)
+		}
+		c.starting.completed[turn] = failure
+	}
+	return false
+}
+
+func appTurnFailureMessage(raw json.RawMessage) string {
+	var failure struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(raw, &failure) == nil {
+		return failure.Message
+	}
+	var message string
+	_ = json.Unmarshal(raw, &message)
+	return message
+}
+
+func (s *server) appTurnFailureNote(c *appChat, turn, failure string) {
+	if failure == "" {
+		return
+	}
+	event := appFeedEvent{Method: "devkit/chatTurnFailure", ThreadID: c.thread, TurnID: turn, Item: map[string]any{"id": turn}}
+	it := reply{Role: "note", Fail: true, Time: s.now().UTC().Format(time.RFC3339), App: &event,
+		Text: "Ход Codex завершился отказом. " + failure + " Устраните причину и отправьте новую реплику, чтобы продолжить."}
+	if err := s.appFeedAppend(c.sid, []reply{it}); err != nil {
+		s.logf("отказ хода Codex %s не записался в ленту: %v", c.sid, err)
 	}
 }
 
@@ -994,7 +1034,7 @@ func (s *server) appNote(sid, method string, params json.RawMessage, source ...*
 		c.mu.Unlock()
 	}
 	s.appMu.Unlock()
-	s.appConversationNotice(sid, method, params)
+	s.appConversationNotice(observed, method, params)
 	if method == "turn/plan/updated" {
 		s.appPlanNote(sid, params)
 		return
@@ -1002,32 +1042,33 @@ func (s *server) appNote(sid, method string, params json.RawMessage, source ...*
 	if method != "item/started" && method != "item/completed" && method != "turn/completed" {
 		return
 	}
-	now := s.now().UTC().Format(time.RFC3339)
 	if method == "turn/completed" {
 		var p struct {
 			ThreadID string `json:"threadId"`
 			Turn     struct {
-				ID     string `json:"id"`
-				Status string `json:"status"`
-				Error  string `json:"error"`
+				ID     string          `json:"id"`
+				Status string          `json:"status"`
+				Error  json.RawMessage `json:"error"`
 			} `json:"turn"`
 		}
-		json.Unmarshal(params, &p)
+		if json.Unmarshal(params, &p) != nil || observed == nil || p.ThreadID != observed.thread {
+			return
+		}
+		failure := strings.TrimSpace(appTurnFailureMessage(p.Turn.Error))
+		if failure == "" && p.Turn.Status == "failed" {
+			failure = "Клиент не назвал причину."
+		}
 		s.appMu.Lock()
 		c := s.appChats[sid]
-		if c != nil && c == observed && p.ThreadID == c.thread {
-			s.appCompleteTurn(c, p.Turn.ID)
-		}
+		completed := c == observed && s.appCompleteTurn(c, p.Turn.ID, failure)
 		s.appMu.Unlock()
-		if observed != nil && p.ThreadID == observed.thread {
-			s.appChatWaitEnd(observed, p.Turn.ID)
-		}
-		if p.Turn.Error != "" {
-			s.appFeedAppend(sid, []reply{{Role: "assistant", Fail: true,
-				Text: "ход кончился отказом клиента: " + p.Turn.Error, Time: now}})
+		s.appChatWaitEnd(observed, p.Turn.ID)
+		if completed {
+			s.appTurnFailureNote(observed, p.Turn.ID, failure)
 		}
 		return
 	}
+	now := s.now().UTC().Format(time.RFC3339)
 	var event appFeedEvent
 	if json.Unmarshal(params, &event) != nil || event.Item == nil {
 		return

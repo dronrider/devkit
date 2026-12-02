@@ -673,6 +673,7 @@ func TestAppTaskRecoveryBudgetWaitsForWork(t *testing.T) {
 	e.s.appTasksClose()
 	waitAppTaskLockGone(t, e)
 	e.s.appWorkers.Wait()
+	waitAppTaskRecoveryCarrierExit(t, e, sid)
 
 	putDoc(t, e.proj, "fake-app-mode", "ack-only")
 	project, ok := e.s.projectByName("demo")

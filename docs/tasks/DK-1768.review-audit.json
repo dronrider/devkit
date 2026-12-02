@@ -970,20 +970,60 @@
         {
           "object": "internal/mainchat/mainchat.go:234#Put",
           "location": "internal/mainchat/mainchat.go:234",
-          "observation": "Какие данные Put меняет напрямую или через помощники, и кто получает обновлённые данные?",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
+          "symbol": "Put",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Put передаёт Bind и false в storeBinding. Под замком сохраняется строка назначения в журнале. Чтение через Parse выбирает последнее разрешённое назначение записи.",
+          "object_comparison": {
+            "expected": [],
+            "actual": "path",
+            "actual_at": "internal/mainchat/mainchat.go:290",
+            "no_expectation_reason": "Put обозначает помещение объекта в журнал. Параметр Bind задаёт конкретное назначение."
+          },
+          "write_evidence": {
+            "word": "",
+            "target": "path",
+            "value": "line",
+            "write_at": "internal/mainchat/mainchat.go:295",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "internal/mainchat/mainchat.go:234",
-                "text": "Какие данные Put меняет напрямую или через помощники, и кто получает обновлённые данные?"
+                "at": "internal/mainchat/mainchat.go:235",
+                "declaration": "internal/mainchat/mainchat.go:244",
+                "bindings": [
+                  {
+                    "parameter": "home",
+                    "argument": "home"
+                  },
+                  {
+                    "parameter": "b",
+                    "argument": "b"
+                  },
+                  {
+                    "parameter": "onlyUnassigned",
+                    "argument": "false"
+                  }
+                ]
+              },
+              {
+                "at": "internal/mainchat/mainchat.go:269",
+                "declaration": "internal/mainchat/mainchat.go:277",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "Path(home)"
+                  },
+                  {
+                    "parameter": "line",
+                    "argument": "Line(time.Now(), b)"
+                  }
+                ]
               }
             ]
-          },
-          "check": "writes",
-          "symbol": "Put",
-          "kind": "contract"
+          }
         },
         {
           "object": "internal/mainchat/mainchat.go:240#PutIfUnassigned",
@@ -1068,20 +1108,87 @@
         {
           "object": "internal/mainchat/mainchat.go:240#PutIfUnassigned",
           "location": "internal/mainchat/mainchat.go:240",
-          "observation": "Какие данные PutIfUnassigned меняет напрямую или через помощники, и кто получает обновлённые данные?",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
+          "symbol": "PutIfUnassigned",
+          "check": "writes",
+          "result": "checked",
+          "observation": "PutIfUnassigned передаёт true в storeBinding. Новая запись дописывается только при пустом действующем назначении. Повтор того же назначения успешен без записи. Конфликт возвращает false, а ручное назначение остаётся в журнале.",
+          "object_comparison": {
+            "expected": [
+              "If",
+              "Unassigned"
+            ],
+            "actual": "path",
+            "actual_at": "internal/mainchat/mainchat.go:290",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "If",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat.go:241",
+                    "quote": "return storeBinding(home, b, true)",
+                    "value": "storeBinding(home, b, true)",
+                    "text": "PutIfUnassigned передаёт true в storeBinding. Новая запись дописывается только при пустом действующем назначении. Повтор того же назначения успешен без записи. Конфликт возвращает false, а ручное назначение остаётся в журнале."
+                  }
+                },
+                {
+                  "word": "Unassigned",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat.go:241",
+                    "quote": "return storeBinding(home, b, true)",
+                    "value": "storeBinding(home, b, true)",
+                    "text": "PutIfUnassigned передаёт true в storeBinding. Новая запись дописывается только при пустом действующем назначении. Повтор того же назначения успешен без записи. Конфликт возвращает false, а ручное назначение остаётся в журнале."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Unassigned",
+            "target": "path",
+            "value": "line",
+            "write_at": "internal/mainchat/mainchat.go:295",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "internal/mainchat/mainchat.go:240",
-                "text": "Какие данные PutIfUnassigned меняет напрямую или через помощники, и кто получает обновлённые данные?"
+                "at": "internal/mainchat/mainchat.go:241",
+                "declaration": "internal/mainchat/mainchat.go:244",
+                "bindings": [
+                  {
+                    "parameter": "home",
+                    "argument": "home"
+                  },
+                  {
+                    "parameter": "b",
+                    "argument": "b"
+                  },
+                  {
+                    "parameter": "onlyUnassigned",
+                    "argument": "true"
+                  }
+                ]
+              },
+              {
+                "at": "internal/mainchat/mainchat.go:269",
+                "declaration": "internal/mainchat/mainchat.go:277",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "Path(home)"
+                  },
+                  {
+                    "parameter": "line",
+                    "argument": "Line(time.Now(), b)"
+                  }
+                ]
               }
             ]
-          },
-          "check": "writes",
-          "symbol": "PutIfUnassigned",
-          "kind": "contract"
+          }
         },
         {
           "object": "internal/mainchat/mainchat.go:244#storeBinding",
@@ -1118,20 +1225,69 @@
         {
           "object": "internal/mainchat/mainchat.go:244#storeBinding",
           "location": "internal/mainchat/mainchat.go:244",
-          "observation": "Какие данные storeBinding меняет напрямую или через помощники, и кто получает обновлённые данные?",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
+          "symbol": "storeBinding",
+          "check": "writes",
+          "result": "checked",
+          "observation": "storeBinding под замком нормализует Record и сверяет назначение с журналом. На пути записи Line сериализует Bind и appendLine добавляет полученную строку в Path(home).",
+          "object_comparison": {
+            "expected": [
+              "store",
+              "Binding"
+            ],
+            "actual": "path",
+            "actual_at": "internal/mainchat/mainchat.go:290",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "store",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat.go:269",
+                    "quote": "err = appendLine(Path(home), Line(time.Now(), b))",
+                    "value": "Line(time.Now(), b)",
+                    "text": "storeBinding под замком нормализует Record и сверяет назначение с журналом. На пути записи Line сериализует Bind и appendLine добавляет полученную строку в Path(home)."
+                  }
+                },
+                {
+                  "word": "Binding",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat.go:269",
+                    "quote": "err = appendLine(Path(home), Line(time.Now(), b))",
+                    "value": "Line(time.Now(), b)",
+                    "text": "storeBinding под замком нормализует Record и сверяет назначение с журналом. На пути записи Line сериализует Bind и appendLine добавляет полученную строку в Path(home)."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Binding",
+            "target": "path",
+            "value": "line",
+            "write_at": "internal/mainchat/mainchat.go:295",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "internal/mainchat/mainchat.go:244",
-                "text": "Какие данные storeBinding меняет напрямую или через помощники, и кто получает обновлённые данные?"
+                "at": "internal/mainchat/mainchat.go:269",
+                "declaration": "internal/mainchat/mainchat.go:277",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "Path(home)"
+                  },
+                  {
+                    "parameter": "line",
+                    "argument": "Line(time.Now(), b)"
+                  }
+                ]
               }
             ]
-          },
-          "check": "writes",
-          "symbol": "storeBinding",
-          "kind": "contract"
+          }
         },
         {
           "object": "internal/mainchat/mainchat.go:277#appendLine",
@@ -1168,20 +1324,53 @@
         {
           "object": "internal/mainchat/mainchat.go:277#appendLine",
           "location": "internal/mainchat/mainchat.go:277",
-          "observation": "Какие данные appendLine меняет напрямую или через помощники, и кто получает обновлённые данные?",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/mainchat/mainchat.go:277",
-                "text": "Какие данные appendLine меняет напрямую или через помощники, и кто получает обновлённые данные?"
-              }
-            ]
-          },
-          "check": "writes",
           "symbol": "appendLine",
-          "kind": "contract"
+          "check": "writes",
+          "result": "checked",
+          "observation": "appendLine открывает path с O_APPEND, записывает переданную line в тот же дескриптор f и синхронизирует запись. При ошибке открытия или записи возвращает её вызывающему.",
+          "object_comparison": {
+            "expected": [
+              "append",
+              "Line"
+            ],
+            "actual": "path",
+            "actual_at": "internal/mainchat/mainchat.go:290",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "append",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat.go:295",
+                    "quote": "if _, err = f.WriteString(line); err != nil {",
+                    "value": "f.WriteString(line)",
+                    "text": "appendLine открывает path с O_APPEND, записывает переданную line в тот же дескриптор f и синхронизирует запись. При ошибке открытия или записи возвращает её вызывающему."
+                  }
+                },
+                {
+                  "word": "Line",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat.go:295",
+                    "quote": "if _, err = f.WriteString(line); err != nil {",
+                    "value": "f.WriteString(line)",
+                    "text": "appendLine открывает path с O_APPEND, записывает переданную line в тот же дескриптор f и синхронизирует запись. При ошибке открытия или записи возвращает её вызывающему."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Line",
+            "target": "path",
+            "value": "line",
+            "write_at": "internal/mainchat/mainchat.go:295",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            }
+          }
         },
         {
           "object": "internal/mainchat/mainchat_test.go:190#TestPutIfUnassignedKeepsManualAssignment",
@@ -1253,20 +1442,156 @@
         {
           "object": "internal/mainchat/mainchat_test.go:190#TestPutIfUnassignedKeepsManualAssignment",
           "location": "internal/mainchat/mainchat_test.go:190",
-          "observation": "Какие данные TestPutIfUnassignedKeepsManualAssignment меняет напрямую или через помощники, и кто получает обновлённые данные?",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
+          "symbol": "TestPutIfUnassignedKeepsManualAssignment",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Тест записывает первоначальное автоматическое назначение в журнал временного дома и проверяет успешный повтор. После ручной записи chat-b попытка восстановить chat-a отказывает, а Load читает chat-b с признаком ByHand.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Put",
+              "If",
+              "Unassigned",
+              "Keeps",
+              "Manual",
+              "Assignment"
+            ],
+            "actual": "path",
+            "actual_at": "internal/mainchat/mainchat.go:290",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat_test.go:193",
+                    "quote": "if ok, err := PutIfUnassigned(home, recovered); err != nil || !ok {",
+                    "value": "PutIfUnassigned(home, recovered)",
+                    "text": "Тест записывает первоначальное автоматическое назначение в журнал временного дома и проверяет успешный повтор. После ручной записи chat-b попытка восстановить chat-a отказывает, а Load читает chat-b с признаком ByHand."
+                  }
+                },
+                {
+                  "word": "Put",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat_test.go:193",
+                    "quote": "if ok, err := PutIfUnassigned(home, recovered); err != nil || !ok {",
+                    "value": "PutIfUnassigned(home, recovered)",
+                    "text": "Тест записывает первоначальное автоматическое назначение в журнал временного дома и проверяет успешный повтор. После ручной записи chat-b попытка восстановить chat-a отказывает, а Load читает chat-b с признаком ByHand."
+                  }
+                },
+                {
+                  "word": "If",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat_test.go:193",
+                    "quote": "if ok, err := PutIfUnassigned(home, recovered); err != nil || !ok {",
+                    "value": "PutIfUnassigned(home, recovered)",
+                    "text": "Тест записывает первоначальное автоматическое назначение в журнал временного дома и проверяет успешный повтор. После ручной записи chat-b попытка восстановить chat-a отказывает, а Load читает chat-b с признаком ByHand."
+                  }
+                },
+                {
+                  "word": "Unassigned",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat_test.go:193",
+                    "quote": "if ok, err := PutIfUnassigned(home, recovered); err != nil || !ok {",
+                    "value": "PutIfUnassigned(home, recovered)",
+                    "text": "Тест записывает первоначальное автоматическое назначение в журнал временного дома и проверяет успешный повтор. После ручной записи chat-b попытка восстановить chat-a отказывает, а Load читает chat-b с признаком ByHand."
+                  }
+                },
+                {
+                  "word": "Keeps",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat_test.go:193",
+                    "quote": "if ok, err := PutIfUnassigned(home, recovered); err != nil || !ok {",
+                    "value": "PutIfUnassigned(home, recovered)",
+                    "text": "Тест записывает первоначальное автоматическое назначение в журнал временного дома и проверяет успешный повтор. После ручной записи chat-b попытка восстановить chat-a отказывает, а Load читает chat-b с признаком ByHand."
+                  }
+                },
+                {
+                  "word": "Manual",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat_test.go:193",
+                    "quote": "if ok, err := PutIfUnassigned(home, recovered); err != nil || !ok {",
+                    "value": "PutIfUnassigned(home, recovered)",
+                    "text": "Тест записывает первоначальное автоматическое назначение в журнал временного дома и проверяет успешный повтор. После ручной записи chat-b попытка восстановить chat-a отказывает, а Load читает chat-b с признаком ByHand."
+                  }
+                },
+                {
+                  "word": "Assignment",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/mainchat/mainchat_test.go:193",
+                    "quote": "if ok, err := PutIfUnassigned(home, recovered); err != nil || !ok {",
+                    "value": "PutIfUnassigned(home, recovered)",
+                    "text": "Тест записывает первоначальное автоматическое назначение в журнал временного дома и проверяет успешный повтор. После ручной записи chat-b попытка восстановить chat-a отказывает, а Load читает chat-b с признаком ByHand."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Assignment",
+            "target": "path",
+            "value": "line",
+            "write_at": "internal/mainchat/mainchat.go:295",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "internal/mainchat/mainchat_test.go:190",
-                "text": "Какие данные TestPutIfUnassignedKeepsManualAssignment меняет напрямую или через помощники, и кто получает обновлённые данные?"
+                "at": "internal/mainchat/mainchat_test.go:193",
+                "declaration": "internal/mainchat/mainchat.go:240",
+                "bindings": [
+                  {
+                    "parameter": "home",
+                    "argument": "home"
+                  },
+                  {
+                    "parameter": "b",
+                    "argument": "recovered"
+                  }
+                ]
+              },
+              {
+                "at": "internal/mainchat/mainchat.go:241",
+                "declaration": "internal/mainchat/mainchat.go:244",
+                "bindings": [
+                  {
+                    "parameter": "home",
+                    "argument": "home"
+                  },
+                  {
+                    "parameter": "b",
+                    "argument": "b"
+                  },
+                  {
+                    "parameter": "onlyUnassigned",
+                    "argument": "true"
+                  }
+                ]
+              },
+              {
+                "at": "internal/mainchat/mainchat.go:269",
+                "declaration": "internal/mainchat/mainchat.go:277",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "Path(home)"
+                  },
+                  {
+                    "parameter": "line",
+                    "argument": "Line(time.Now(), b)"
+                  }
+                ]
               }
             ]
-          },
-          "check": "writes",
-          "symbol": "TestPutIfUnassignedKeepsManualAssignment",
-          "kind": "contract"
+          }
         },
         {
           "object": "internal/stage/stage.go:530#Record.Round",
@@ -3313,21 +3638,44 @@
         },
         {
           "object": "internal/taskstate/state.go:75#acquire",
-          "location": "internal/taskstate/state.go:75",
-          "observation": "Какие данные acquire меняет напрямую или через помощники, и кто получает обновлённые данные?",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/taskstate/state.go:75",
-                "text": "Какие данные acquire меняет напрямую или через помощники, и кто получает обновлённые данные?"
-              }
-            ]
-          },
-          "check": "writes",
           "symbol": "acquire",
-          "kind": "contract"
+          "check": "writes",
+          "result": "checked",
+          "location": "internal/taskstate/state.go:75",
+          "observation": "Функция захватывает эксклюзивный замок на файле состояния. При занятости она повторяет вызов, а из цикла продолжает работу только после успешного Flock.",
+          "object_comparison": {
+            "expected": [
+              "acquire"
+            ],
+            "actual": "fd",
+            "actual_at": "internal/taskstate/state.go:90",
+            "proof": {
+              "expression": "syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB)",
+              "effect": {
+                "kind": "flock",
+                "open_at": "internal/taskstate/state.go:83",
+                "path": "path+\".lock\""
+              },
+              "words": [
+                {
+                  "word": "acquire",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/taskstate/state.go:90",
+                    "quote": "err = syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB)",
+                    "value": "syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB)",
+                    "text": "Flock захватывает эксклюзивный замок на том же дескрипторе."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "acquire",
+            "target": "fd",
+            "value": "syscall.LOCK_EX|syscall.LOCK_NB",
+            "write_at": "internal/taskstate/state.go:90"
+          }
         },
         {
           "object": "internal/taskstate/state.go:121#read",
@@ -4935,20 +5283,123 @@
         {
           "object": "tools/dashboard/apptask_handoff.go:101#server.assignAppTaskHandoff",
           "location": "tools/dashboard/apptask_handoff.go:101",
-          "observation": "Какие данные assignAppTaskHandoff меняет напрямую или через помощники, и кто получает обновлённые данные?",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
+          "symbol": "assignAppTaskHandoff",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Обычный путь передаёт Bind с номером задачи, ID чата, проектом и ByWork в Put и сохраняет строку назначения. Путь восстановления отдельно вызывает PutIfUnassigned, чтобы сохранить ручное назначение.",
+          "object_comparison": {
+            "expected": [
+              "assign",
+              "App",
+              "Task",
+              "Handoff"
+            ],
+            "actual": "path",
+            "actual_at": "internal/mainchat/mainchat.go:290",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "assign",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_handoff.go:104",
+                    "quote": "return mainchat.Put(s.cfg.Home, bind)",
+                    "value": "mainchat.Put(s.cfg.Home, bind)",
+                    "text": "Обычный путь передаёт Bind с номером задачи, ID чата, проектом и ByWork в Put и сохраняет строку назначения. Путь восстановления отдельно вызывает PutIfUnassigned, чтобы сохранить ручное назначение."
+                  }
+                },
+                {
+                  "word": "App",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_handoff.go:104",
+                    "quote": "return mainchat.Put(s.cfg.Home, bind)",
+                    "value": "mainchat.Put(s.cfg.Home, bind)",
+                    "text": "Обычный путь передаёт Bind с номером задачи, ID чата, проектом и ByWork в Put и сохраняет строку назначения. Путь восстановления отдельно вызывает PutIfUnassigned, чтобы сохранить ручное назначение."
+                  }
+                },
+                {
+                  "word": "Task",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_handoff.go:104",
+                    "quote": "return mainchat.Put(s.cfg.Home, bind)",
+                    "value": "mainchat.Put(s.cfg.Home, bind)",
+                    "text": "Обычный путь передаёт Bind с номером задачи, ID чата, проектом и ByWork в Put и сохраняет строку назначения. Путь восстановления отдельно вызывает PutIfUnassigned, чтобы сохранить ручное назначение."
+                  }
+                },
+                {
+                  "word": "Handoff",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_handoff.go:104",
+                    "quote": "return mainchat.Put(s.cfg.Home, bind)",
+                    "value": "mainchat.Put(s.cfg.Home, bind)",
+                    "text": "Обычный путь передаёт Bind с номером задачи, ID чата, проектом и ByWork в Put и сохраняет строку назначения. Путь восстановления отдельно вызывает PutIfUnassigned, чтобы сохранить ручное назначение."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Handoff",
+            "target": "path",
+            "value": "line",
+            "write_at": "internal/mainchat/mainchat.go:295",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "tools/dashboard/apptask_handoff.go:101",
-                "text": "Какие данные assignAppTaskHandoff меняет напрямую или через помощники, и кто получает обновлённые данные?"
+                "at": "tools/dashboard/apptask_handoff.go:104",
+                "declaration": "internal/mainchat/mainchat.go:234",
+                "bindings": [
+                  {
+                    "parameter": "home",
+                    "argument": "s.cfg.Home"
+                  },
+                  {
+                    "parameter": "b",
+                    "argument": "bind"
+                  }
+                ]
+              },
+              {
+                "at": "internal/mainchat/mainchat.go:235",
+                "declaration": "internal/mainchat/mainchat.go:244",
+                "bindings": [
+                  {
+                    "parameter": "home",
+                    "argument": "home"
+                  },
+                  {
+                    "parameter": "b",
+                    "argument": "b"
+                  },
+                  {
+                    "parameter": "onlyUnassigned",
+                    "argument": "false"
+                  }
+                ]
+              },
+              {
+                "at": "internal/mainchat/mainchat.go:269",
+                "declaration": "internal/mainchat/mainchat.go:277",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "Path(home)"
+                  },
+                  {
+                    "parameter": "line",
+                    "argument": "Line(time.Now(), b)"
+                  }
+                ]
               }
             ]
-          },
-          "check": "writes",
-          "symbol": "assignAppTaskHandoff",
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/apptask_handoff.go:123#server.restoreAppTaskHandoffOwner",
@@ -5006,20 +5457,156 @@
         {
           "object": "tools/dashboard/apptask_handoff.go:123#server.restoreAppTaskHandoffOwner",
           "location": "tools/dashboard/apptask_handoff.go:123",
-          "observation": "Какие данные restoreAppTaskHandoffOwner меняет напрямую или через помощники, и кто получает обновлённые данные?",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
+          "symbol": "restoreAppTaskHandoffOwner",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Проверка подтверждает связь передачи с завершившимся процессом и нитью, право строки на продолжение и прежний ID чата. В режиме onlyUnassigned журнал получает это назначение только при его отсутствии.",
+          "object_comparison": {
+            "expected": [
+              "restore",
+              "App",
+              "Task",
+              "Handoff",
+              "Owner"
+            ],
+            "actual": "path",
+            "actual_at": "internal/mainchat/mainchat.go:290",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "restore",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_handoff.go:139",
+                    "quote": "return s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "value": "s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "text": "Проверка подтверждает связь передачи с завершившимся процессом и нитью, право строки на продолжение и прежний ID чата. В режиме onlyUnassigned журнал получает это назначение только при его отсутствии."
+                  }
+                },
+                {
+                  "word": "App",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_handoff.go:139",
+                    "quote": "return s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "value": "s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "text": "Проверка подтверждает связь передачи с завершившимся процессом и нитью, право строки на продолжение и прежний ID чата. В режиме onlyUnassigned журнал получает это назначение только при его отсутствии."
+                  }
+                },
+                {
+                  "word": "Task",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_handoff.go:139",
+                    "quote": "return s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "value": "s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "text": "Проверка подтверждает связь передачи с завершившимся процессом и нитью, право строки на продолжение и прежний ID чата. В режиме onlyUnassigned журнал получает это назначение только при его отсутствии."
+                  }
+                },
+                {
+                  "word": "Handoff",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_handoff.go:139",
+                    "quote": "return s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "value": "s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "text": "Проверка подтверждает связь передачи с завершившимся процессом и нитью, право строки на продолжение и прежний ID чата. В режиме onlyUnassigned журнал получает это назначение только при его отсутствии."
+                  }
+                },
+                {
+                  "word": "Owner",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_handoff.go:139",
+                    "quote": "return s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "value": "s.assignAppTaskHandoff(p, st.Task, sid, true)",
+                    "text": "Проверка подтверждает связь передачи с завершившимся процессом и нитью, право строки на продолжение и прежний ID чата. В режиме onlyUnassigned журнал получает это назначение только при его отсутствии."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Owner",
+            "target": "path",
+            "value": "line",
+            "write_at": "internal/mainchat/mainchat.go:295",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "tools/dashboard/apptask_handoff.go:123",
-                "text": "Какие данные restoreAppTaskHandoffOwner меняет напрямую или через помощники, и кто получает обновлённые данные?"
+                "at": "tools/dashboard/apptask_handoff.go:139",
+                "declaration": "tools/dashboard/apptask_handoff.go:101",
+                "bindings": [
+                  {
+                    "parameter": "p",
+                    "argument": "p"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "st.Task"
+                  },
+                  {
+                    "parameter": "sid",
+                    "argument": "sid"
+                  },
+                  {
+                    "parameter": "onlyUnassigned",
+                    "argument": "true"
+                  }
+                ]
+              },
+              {
+                "at": "tools/dashboard/apptask_handoff.go:116",
+                "declaration": "internal/mainchat/mainchat.go:240",
+                "bindings": [
+                  {
+                    "parameter": "home",
+                    "argument": "s.cfg.Home"
+                  },
+                  {
+                    "parameter": "b",
+                    "argument": "bind"
+                  }
+                ]
+              },
+              {
+                "at": "internal/mainchat/mainchat.go:241",
+                "declaration": "internal/mainchat/mainchat.go:244",
+                "bindings": [
+                  {
+                    "parameter": "home",
+                    "argument": "home"
+                  },
+                  {
+                    "parameter": "b",
+                    "argument": "b"
+                  },
+                  {
+                    "parameter": "onlyUnassigned",
+                    "argument": "true"
+                  }
+                ]
+              },
+              {
+                "at": "internal/mainchat/mainchat.go:269",
+                "declaration": "internal/mainchat/mainchat.go:277",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "Path(home)"
+                  },
+                  {
+                    "parameter": "line",
+                    "argument": "Line(time.Now(), b)"
+                  }
+                ]
               }
             ]
-          },
-          "check": "writes",
-          "symbol": "restoreAppTaskHandoffOwner",
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/apptask_handoff_test.go:14#seedAppHandoff",
@@ -6917,20 +7504,56 @@
         {
           "object": "hooks/agent-watch.py:472#stage_close",
           "location": "hooks/agent-watch.py:472",
-          "observation": "Какая форма результата stage_close доходит до штатного потребителя?",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
-              {
-                "location": "hooks/agent-watch.py:472",
-                "text": "Какая форма результата stage_close доходит до штатного потребителя?"
-              }
-            ]
-          },
-          "check": "result",
           "symbol": "stage_close",
-          "kind": "contract"
+          "check": "result",
+          "result": "checked",
+          "observation": "True сообщает, что этап закрыт. Проверка наличия прежнего End допускает повторную доставку. False при отказе записи или отсутствии подходящего конца сохраняет данные повтора. finish_attached_stage очищает данные возврата только после успеха и освобождает замок в finally.",
+          "object_comparison": {
+            "expected": [
+              "stage",
+              "close"
+            ],
+            "actual": "True",
+            "actual_at": "hooks/agent-watch.py:486",
+            "proof": {
+              "expression": "True",
+              "words": [
+                {
+                  "word": "stage",
+                  "role": "context",
+                  "fact": {
+                    "location": "hooks/agent-watch.py:486",
+                    "quote": "return True",
+                    "value": "True",
+                    "text": "True относится к этапу с теми же task, kind и work, переданными в stagerun.close."
+                  }
+                },
+                {
+                  "word": "close",
+                  "role": "object",
+                  "fact": {
+                    "location": "hooks/agent-watch.py:486",
+                    "quote": "return True",
+                    "value": "True",
+                    "text": "Эта ветвь возвращает True после подтверждённой записи конца этапа."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "close",
+            "returned": "True",
+            "return_at": "hooks/agent-watch.py:486",
+            "consumer": "В finish_attached_stage условие not stage_close выходит до update, если закрытие не подтверждено.",
+            "consumer_at": "hooks/agent-watch.py:900",
+            "flow": {
+              "caller": "hooks/agent-watch.py:888",
+              "call_at": "hooks/agent-watch.py:900",
+              "value": "",
+              "use_expression": "not stage_close(current, session, work, env)"
+            }
+          }
         },
         {
           "object": "hooks/agent-watch.py:472#stage_close",

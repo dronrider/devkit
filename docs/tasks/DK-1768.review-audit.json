@@ -1,4 +1,42 @@
 {
+  "version": 1,
+  "id": "DK-1768",
+  "base_sha": "9de896a812b2ae8420b3f8adc516029b887d399d",
+  "head_sha": "75efb258fb5fe6f2c70935581011c02aeaf71431",
+  "code_hash": "42e058fc5e2692b8c6d8ef5c134186d86ff21671122a2aac26e24ed5d6911745",
+  "task_hash": "c68640a6d39d68c48e897bb1245156debf33837e97115fb4b75542f7f39f6f10",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
   "architecture": {
     "goal": "Передать завершённую работу следующей голове без хода диспетчера, в том числе после временного отказа записи.",
     "decision": "Хук сохраняет возвращённый результат в реестре сессии. Штатный watch читает этот реестр, повторяет запись состояния задачи и закрывает этап. Существующий отбор задач поднимает продолжение.",
@@ -12,10 +50,6 @@
       "На базе закрытая работа из живой общей сессии не считалась сиротой, base@tools/devkitctl/lift.py:311."
     ]
   },
-  "base_sha": "a037f34b34edd9297b5f8fb83a12723de8e4cfc8",
-  "code_hash": "9f8f5fb6fa376f7c1843a48ef758adfce11cdba22ede425813d48e19a2677857",
-  "head_sha": "adb7ce0fc1fec51209c4a542524ccb0601fe94c1",
-  "id": "DK-1768",
   "rules": [
     {
       "applicability": "applicable",
@@ -12234,39 +12268,5 @@
       "source": "project-style",
       "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
     }
-  ],
-  "sources": [
-    {
-      "name": "common-architecture",
-      "path": "common:RULES.architecture.md",
-      "status": "present",
-      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
-    },
-    {
-      "name": "common-style",
-      "path": "common:RULES.style.md",
-      "status": "present",
-      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
-    },
-    {
-      "name": "common-tests",
-      "path": "common:RULES.md",
-      "status": "present",
-      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
-    },
-    {
-      "name": "project-architecture",
-      "path": "project:docs/ARCHITECTURE.md",
-      "status": "present",
-      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
-    },
-    {
-      "name": "project-style",
-      "path": "project:docs/STYLEGUIDE.md",
-      "status": "present",
-      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
-    }
-  ],
-  "task_hash": "c68640a6d39d68c48e897bb1245156debf33837e97115fb4b75542f7f39f6f10",
-  "version": 1
+  ]
 }

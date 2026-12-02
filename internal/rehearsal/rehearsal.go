@@ -8,9 +8,9 @@ package rehearsal
 
 import (
 	"fmt"
-	"os/exec"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/taskform"
 )
 
@@ -59,7 +59,7 @@ func Fresh(root, id, doc, again string) error {
 		}
 		return fmt.Errorf("%s: не удалось найти коммит HEAD для сверки обкатки", id)
 	}
-	if unchangedSinceMark(root, id, mark, head) {
+	if headMatchesRehearsal(root, id, mark, head) {
 		return nil
 	}
 	return fmt.Errorf("%s: отметка обкатки стоит на коммите %s, а HEAD уже %s: после прогона в ветку приехал код, которого обкатка не видела, прогнать «taskctl rehearse %s» заново и повторить %s",
@@ -73,7 +73,7 @@ func missing(id, again string) error {
 		id, id, again, id)
 }
 
-func unchangedSinceMark(root, id, mark, head string) bool {
+func headMatchesRehearsal(root, id, mark, head string) bool {
 	stamped, err := gitLine(root, "rev-parse", "--verify", mark+"^{commit}")
 	if err != nil || !strings.HasPrefix(stamped, mark) {
 		return false
@@ -91,7 +91,7 @@ func unchangedSinceMark(root, id, mark, head string) bool {
 	}
 	// После ребейза прежние коммиты могли быть переиграны с новыми SHA.
 	// Сравниваем деревья отметки и HEAD, включая удаления и режимы.
-	return onlyBoardChangesAfterRebase(root, id, stamped, head)
+	return onlyBoardTreeChanges(root, id, stamped, head)
 }
 
 // onlyBoardRecordsSince допускает после обкатки записи доски и отчёт о ревью
@@ -118,9 +118,9 @@ func onlyBoardRecordsSince(root, id, mark, head string) bool {
 	return true
 }
 
-func onlyBoardChangesAfterRebase(root, id, mark, head string) bool {
-	changes, err := gitOutput(root, "diff-tree", "--raw", "--no-commit-id", "-r", "-z",
-		"--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", mark, head, "--")
+func onlyBoardTreeChanges(root, id, mark, head string) bool {
+	changes, err := gitrun.RunRaw(root, []string{"diff-tree", "--raw", "--no-commit-id", "-r", "-z",
+		"--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", mark, head, "--"}, gitrun.DefaultTimeout)
 	if err != nil {
 		return false
 	}
@@ -182,11 +182,6 @@ func boardDoc(p string) bool {
 }
 
 func gitLine(root string, args ...string) (string, error) {
-	out, err := gitOutput(root, args...)
+	out, err := gitrun.RunRaw(root, args, gitrun.DefaultTimeout)
 	return strings.TrimSpace(out), err
-}
-
-func gitOutput(root string, args ...string) (string, error) {
-	out, err := exec.Command("git", append([]string{"-C", root}, args...)...).Output()
-	return string(out), err
 }

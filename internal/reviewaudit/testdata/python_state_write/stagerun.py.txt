@@ -1,0 +1,98 @@
+# Source excerpts from devkit 75efb258f, the DK-1768 review snapshot.
+import os
+import time
+
+STAMP = "%Y-%m-%dT%H:%M:%S"
+
+
+def home_dir(env=None):
+    env = os.environ if env is None else env
+    return env.get("HOME") or os.path.expanduser("~")
+
+def runs_dir(home):
+    return os.path.join(home, ".devkit", "runs")
+
+def slug(root):
+    """Имя, годное в имя файла: всё, кроме латиницы и цифр, дефис, как у
+    stage.Slug на go."""
+    out = "".join(ch if ch.isascii() and ch.isalnum() else "-" for ch in root)
+    return out.strip("-")
+
+def path(home, root, task):
+    return os.path.join(runs_dir(home), "%s-%s.run" % (task, slug(root)))
+
+def clean(text):
+    """Разделитель полей и перевод строки из текста уходят, как у clean на go."""
+    return (text or "").replace("|", "/").replace("\n", " ").strip()
+
+def load(file):
+    """Запись целиком: id, root и список этапов словарями. Нет файла, значит
+    пустая запись."""
+    rec = {"id": "", "root": "", "stages": []}
+    try:
+        with open(file, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+    except OSError:
+        return rec
+    for ln in lines:
+        ln = ln.strip()
+        if not ln or ln.startswith("#") or "=" not in ln:
+            continue
+        key, val = ln.split("=", 1)
+        key, val = key.strip(), val.strip()
+        if key == "id":
+            rec["id"] = val
+        elif key == "root":
+            rec["root"] = val
+        elif key == "этап":
+            parts = [p.strip() for p in val.split("|")]
+            if len(parts) < 2:
+                continue
+            parts += [""] * (6 - len(parts))
+            rec["stages"].append({"kind": parts[0], "start": parts[1], "note": parts[2],
+                                  "session": parts[3], "end": parts[4], "work": parts[5]})
+    return rec
+
+def dump(task, root, stages):
+    out = ["# этапы задачи %s: пишет конвейер devkit, читает дашборд" % task,
+           "id = %s" % task, "root = %s" % root]
+    for s in stages:
+        out.append("этап = %s | %s | %s | %s | %s | %s" % (
+            s["kind"], s["start"], clean(s.get("note")), clean(s.get("session")),
+            s.get("end") or "", clean(s.get("work"))))
+    return "\n".join(out) + "\n"
+
+def stamp(seconds):
+    return time.strftime(STAMP, time.localtime(seconds))
+
+def save(home, root, task, rec):
+    os.makedirs(runs_dir(home), exist_ok=True)
+    with open(path(home, root, task), "w", encoding="utf-8") as f:
+        f.write(dump(task, root, rec["stages"]))
+
+def close(home, root, task, kind, end, extra="", work="", model=""):
+    """Закрыть незакрытый этап названного вида: конец и хвост текста записи.
+    Ищется последний незакрытый этап этого вида, а не последний этап записи:
+    поверх идущей разработки успевают лечь и закрыться вычитка или ревью, и
+    конец разработки находит свой этап под ними. Этап другого вида не
+    трогается. Номер работы сверяется, когда назван: у одной задачи бывают два
+    субагента подряд, и конец первого не должен закрывать второй. Модель, когда
+    названа, вписывается в текст записи без исполнителя: спавн без параметра
+    model её не знал, а транскрипт субагента по его концу знает. Возвращает
+    True, когда этап закрыт."""
+    rec = load(path(home, root, task))
+    own = None
+    for s in reversed(rec["stages"]):
+        if not s["end"] and s["kind"] == kind:
+            own = s
+            break
+    if own is None:
+        return False
+    if work and own["work"] and own["work"] != work:
+        return False
+    own["end"] = stamp(end)
+    own["note"] = name_executor(own["note"], model)
+    if extra:
+        own["note"] = (own["note"] + ", " + extra) if own["note"] else extra
+    save(home, root, task, rec)
+    return True

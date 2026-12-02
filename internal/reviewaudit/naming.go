@@ -93,6 +93,7 @@ type WriteEvidence struct {
 	File     *NameFileWrite     `json:"file,omitempty"`
 	Callback *NameCallbackWrite `json:"callback,omitempty"`
 	Calls    []NameWriteCall    `json:"calls,omitempty"`
+	Python   *NamePythonWrite   `json:"python,omitempty"`
 }
 
 type NameFileWrite struct {
@@ -179,7 +180,7 @@ func checkNameEntry(e Evidence, declaration string, words []string, source *evid
 		if e.Check != "writes" || e.Result != "checked" || w == nil || e.ResultEvidence != nil {
 			return fmt.Errorf("proof.runtime: укажите checked для writes и заполните write_evidence")
 		}
-		if w.Callback != nil || w.File != nil || len(w.Calls) != 0 || p.Assignment != nil || p.Reference != nil ||
+		if w.Callback != nil || w.File != nil || w.Python != nil || len(w.Calls) != 0 || p.Assignment != nil || p.Reference != nil ||
 			p.API != nil || p.CLI != nil || p.Effect != nil || p.Setting != nil || p.SQL != nil || len(p.Guards) != 0 ||
 			p.Type != "" || pair.EquivalentAt != "" || pair.EquivalentFlow != nil {
 			return fmt.Errorf("proof.runtime: используйте одну форму доказательства записи")
@@ -191,6 +192,9 @@ func checkNameEntry(e Evidence, declaration string, words []string, source *evid
 			return err
 		}
 		return checkNameRuntimeWrite(e, declaration, source)
+	}
+	if w := e.WriteEvidence; w != nil && w.Python != nil {
+		return checkNamePythonStateWrite(e, declaration, words, source)
 	}
 	if e.ResultEvidence != nil && e.ResultEvidence.Implementation != "" {
 		var err error

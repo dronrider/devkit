@@ -2,9 +2,9 @@
   "version": 1,
   "id": "DK-1607",
   "base_sha": "af6da4eba73bca89775dc673e3db6dc005c38cb1",
-  "head_sha": "b1a67c9a4a37f55a32013873dccbed408ce014f3",
-  "code_hash": "6ae18e5d50723ee02b27c75363f118f3ad8f4ba75bcbe4b48bd9ff38e917c216",
-  "task_hash": "9be3b6e268ba7a3d330c4e746e2b1cc77430f00ea47d033f50171f9f9c71ebd5",
+  "head_sha": "eed8ff32ab1b1a3ddecefab28a4bc5820b1882c4",
+  "code_hash": "98ab3e79e68a04c79a15167efaab7f1a3090bdab2160f82048bf935a44f543b2",
+  "task_hash": "2a6676fadb382780d1dcee03dd215fca77b7fa6581ea10c2cb5a494023f0cb5c",
   "sources": [
     {
       "name": "common-architecture",
@@ -59,7 +59,8 @@
       "В tools/dashboard/static/app.js:16883 ключ добавляется только к той же подтверждённой записи с тем же ответом.",
       "В tools/dashboard/static/app.js:16886 другие записи и текущий черновик из перечитанного состояния сохраняются.",
       "В tools/dashboard/testdata/poc_askpick.mjs:648 в сценарии с более свежей записью другой вкладки сохранённый ответ остаётся.",
-      "В tools/dashboard/testdata/selection_cleanup_browser.mjs:45 и tools/dashboard/testdata/selection_cleanup_browser.mjs:50 Chromium после двух обновлений страницы сначала исключает пустой исторический блок, затем возвращает отметки в исходное сообщение."
+      "В tools/dashboard/testdata/selection_history_browser.mjs:46 и tools/dashboard/testdata/selection_history_browser.mjs:61 Chromium после двух обновлений страницы сначала исключает пустой исторический блок, затем возвращает отметки в исходное сообщение.",
+      "В tools/dashboard/testdata/selection_history_browser.mjs:51 и tools/dashboard/testdata/selection_history_browser.mjs:65 проверены единственная открытая допись и сохранённая отметка после появления её сообщения."
     ],
     "result": "checked"
   },
@@ -668,6 +669,11 @@
           "reason": "Лента работает с памятью и DOM. В изменённых исходниках, проверках и описании нет обращений к драйверу БД."
         },
         {
+          "path": "tools/dashboard/chatscenariobrowser_test.go",
+          "objects": [],
+          "reason": "Лента работает с памятью и DOM. В изменённых исходниках, проверках и описании нет обращений к драйверу БД."
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "objects": [],
           "reason": "Лента работает с памятью и DOM. В изменённых исходниках, проверках и описании нет обращений к драйверу БД."
@@ -678,7 +684,7 @@
           "reason": "Лента работает с памятью и DOM. В изменённых исходниках, проверках и описании нет обращений к драйверу БД."
         },
         {
-          "path": "tools/dashboard/testdata/selection_cleanup_browser.mjs",
+          "path": "tools/dashboard/testdata/selection_history_browser.mjs",
           "objects": [],
           "reason": "Лента работает с памятью и DOM. В изменённых исходниках, проверках и описании нет обращений к драйверу БД."
         }
@@ -804,6 +810,13 @@
           "reason": "Пользовательское описание или локальный сценарий проверки без изменённых именованных операций."
         },
         {
+          "path": "tools/dashboard/chatscenariobrowser_test.go",
+          "objects": [
+            "tools/dashboard/chatscenariobrowser_test.go:39#TestSelectionHistoryWithoutOriginalReply"
+          ],
+          "reason": "Пользовательское описание или локальный сценарий проверки без изменённых именованных операций."
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "objects": [
             "tools/dashboard/static/app.js:16416#askPickHost",
@@ -820,10 +833,26 @@
           ]
         },
         {
-          "path": "tools/dashboard/testdata/selection_cleanup_browser.mjs",
+          "path": "tools/dashboard/testdata/selection_history_browser.mjs",
           "objects": [],
           "reason": "Пользовательское описание или локальный сценарий проверки без изменённых именованных операций."
         }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:39#TestSelectionHistoryWithoutOriginalReply",
+          "symbol": "TestSelectionHistoryWithoutOriginalReply",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:39"
+        }
+      ],
+      "objects": [
+        "tools/dashboard/static/app.js:16416#askPickHost",
+        "tools/dashboard/static/app.js:16492#askPickWire",
+        "tools/dashboard/static/app.js:16536#askPickKey",
+        "tools/dashboard/static/app.js:16540#askPickQuestion",
+        "tools/dashboard/testdata/poc_askpick.mjs:185#panelWith",
+        "tools/dashboard/static/app.js:16879#askPickSaveHostKey",
+        "tools/dashboard/chatscenariobrowser_test.go:39#TestSelectionHistoryWithoutOriginalReply"
       ],
       "evidence": [
         {
@@ -1170,15 +1199,180 @@
             "actual_at": "tools/dashboard/static/app.js:16879",
             "equivalent_at": "tools/dashboard/static/app.js:16565"
           }
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:39#TestSelectionHistoryWithoutOriginalReply",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+          "observation": "Смысл имени Go-теста соответствует наблюдаемому отсутствию исходного вопроса и сохранённому выбору.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestSelectionHistoryWithoutOriginalReply",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Запуск входит в Go test.",
+              "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+              "fact": "func TestSelectionHistoryWithoutOriginalReply(t *testing.T) {",
+              "result": "checked"
+            },
+            {
+              "word": "Selection",
+              "meaning": "Сценарий проверяет выбранные варианты в реплике вопроса.",
+              "location": "tools/dashboard/testdata/selection_history_browser.mjs:61",
+              "fact": "assert.equal(await historical.count(), 3, \"отметки вернулись вместе с исходной репликой\");",
+              "result": "checked"
+            },
+            {
+              "word": "History",
+              "meaning": "Лента проверяется после изменения доступной истории.",
+              "location": "tools/dashboard/testdata/selection_history_browser.mjs:39",
+              "fact": "const response = await route.fetch();",
+              "result": "checked"
+            },
+            {
+              "word": "Without",
+              "meaning": "Фикстура временно исключает исходный вопрос.",
+              "location": "tools/dashboard/testdata/selection_history_browser.mjs:46",
+              "fact": "assert.equal(await fallback.count(), 0, \"отвеченный вопрос не дописывается к неполной ленте\");",
+              "result": "checked"
+            },
+            {
+              "word": "Original",
+              "meaning": "После восстановления доступен тот же исходный вопрос.",
+              "location": "tools/dashboard/testdata/selection_history_browser.mjs:61",
+              "fact": "assert.equal(await historical.count(), 3, \"отметки вернулись вместе с исходной репликой\");",
+              "result": "checked"
+            },
+            {
+              "word": "Reply",
+              "meaning": "Отметки возвращаются к узлу исходной реплики.",
+              "location": "tools/dashboard/testdata/selection_history_browser.mjs:61",
+              "fact": "assert.equal(await historical.count(), 3, \"отметки вернулись вместе с исходной репликой\");",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:39#TestSelectionHistoryWithoutOriginalReply",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+          "observation": "Функция проходит или останавливает testing.T, самостоятельное возвращаемое значение отсутствует.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/chatscenariobrowser_test.go:39#TestSelectionHistoryWithoutOriginalReply",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+          "observation": "Браузерная фикстура создаёт конфигурацию dashboard в изолированном тестовом доме.",
+          "result": "checked",
+          "check": "writes",
+          "write_evidence": {
+            "word": "Reply",
+            "target": "filepath.Join(st.e.home, \".devkit/dashboard.local\")",
+            "value": "[]byte(config)",
+            "write_at": "tools/dashboard/chatscenariobrowser_test.go:101",
+            "file": {
+              "path": "filepath.Join(st.e.home, \".devkit/dashboard.local\")",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/chatscenariobrowser_test.go:40",
+                "declaration": "tools/dashboard/chatscenariobrowser_test.go:43",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "script",
+                    "argument": "\"testdata/selection_history_browser.mjs\""
+                  },
+                  {
+                    "parameter": "realQuestion",
+                    "argument": "true"
+                  }
+                ]
+              }
+            ]
+          },
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Selection",
+              "History",
+              "Without",
+              "Original",
+              "Reply"
+            ],
+            "actual": "filepath.Join(st.e.home, \".devkit/dashboard.local\")",
+            "actual_at": "tools/dashboard/chatscenariobrowser_test.go:101",
+            "proof": {
+              "expression": "filepath.Join(st.e.home, \".devkit/dashboard.local\")",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+                    "text": "Запуск входит в Go test. Браузерная фикстура создаёт конфигурацию dashboard в изолированном тестовом доме.",
+                    "quote": "if err := os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(config), 0o600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                },
+                {
+                  "word": "Selection",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+                    "text": "Сценарий проверяет выбранные варианты в реплике вопроса. Браузерная фикстура создаёт конфигурацию dashboard в изолированном тестовом доме.",
+                    "quote": "if err := os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(config), 0o600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                },
+                {
+                  "word": "History",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+                    "text": "Лента проверяется после изменения доступной истории. Браузерная фикстура создаёт конфигурацию dashboard в изолированном тестовом доме.",
+                    "quote": "if err := os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(config), 0o600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                },
+                {
+                  "word": "Without",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+                    "text": "Фикстура временно исключает исходный вопрос. Браузерная фикстура создаёт конфигурацию dashboard в изолированном тестовом доме.",
+                    "quote": "if err := os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(config), 0o600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                },
+                {
+                  "word": "Original",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+                    "text": "После восстановления доступен тот же исходный вопрос. Браузерная фикстура создаёт конфигурацию dashboard в изолированном тестовом доме.",
+                    "quote": "if err := os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(config), 0o600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                },
+                {
+                  "word": "Reply",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatscenariobrowser_test.go:101",
+                    "text": "Отметки возвращаются к узлу исходной реплики. Браузерная фикстура создаёт конфигурацию dashboard в изолированном тестовом доме.",
+                    "quote": "if err := os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(config), 0o600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                }
+              ]
+            }
+          }
         }
-      ],
-      "objects": [
-        "tools/dashboard/static/app.js:16416#askPickHost",
-        "tools/dashboard/static/app.js:16492#askPickWire",
-        "tools/dashboard/static/app.js:16536#askPickKey",
-        "tools/dashboard/static/app.js:16540#askPickQuestion",
-        "tools/dashboard/testdata/poc_askpick.mjs:185#panelWith",
-        "tools/dashboard/static/app.js:16879#askPickSaveHostKey"
       ]
     },
     {
@@ -1696,6 +1890,11 @@
           "reason": "Изменены шаги DOM-проверки или пользовательский текст. Новых комментариев к исходному коду нет."
         },
         {
+          "path": "tools/dashboard/chatscenariobrowser_test.go",
+          "objects": [],
+          "reason": "Изменены шаги DOM-проверки или пользовательский текст. Новых комментариев к исходному коду нет."
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "objects": [
             "tools/dashboard/static/app.js:16422",
@@ -1711,7 +1910,7 @@
           ]
         },
         {
-          "path": "tools/dashboard/testdata/selection_cleanup_browser.mjs",
+          "path": "tools/dashboard/testdata/selection_history_browser.mjs",
           "objects": [],
           "reason": "Изменены шаги DOM-проверки или пользовательский текст. Новых комментариев к исходному коду нет."
         }
@@ -1984,7 +2183,7 @@
             ],
             "integration_selection": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
                 "text": "Отдельная цель TestChatChoiceComposer использует Chromium и HTTP приложения."
               }
             ]
@@ -1992,23 +2191,23 @@
         },
         {
           "object": "Chromium над встроенной статикой",
-          "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:39",
           "observation": "Отдельный browser-тест запускает изолированный dashboard, Node и Chromium. Почти пустая страница истории моделируется ответом HTTP на тестовом стенде.",
           "result": "checked",
           "facts": {
             "test": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
-                "text": "Целевой интеграционный сценарий TestSelectionRealQuestionCleanup."
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+                "text": "Целевой интеграционный сценарий TestSelectionHistoryWithoutOriginalReply."
               }
             ],
             "dependency": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:184",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:188",
                 "text": "Запуск Chromium через Playwright с dashboard и временным тестовым журналом."
               },
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:182",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:186",
                 "text": "Ручки доступны через HTTP-прокси стенда."
               }
             ],
@@ -2020,8 +2219,8 @@
             ],
             "integration_selection": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
-                "text": "Команда go test -run ^TestSelectionRealQuestionCleanup$ запускает сценарий над браузером."
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+                "text": "Команда go test -run ^TestSelectionHistoryWithoutOriginalReply$ запускает сценарий над браузером."
               }
             ]
           }
@@ -2075,7 +2274,7 @@
         {
           "object": "Без исторической дописи",
           "location": "tools/dashboard/testdata/poc_askpick.mjs:572",
-          "observation": "Один вход проверяется в разных условиях. Синтетический тест проверяет условие рендерера, Chromium подтверждает работу HTTP-ленты и native DOM после реального обновления страницы.",
+          "observation": "Один вход проверяется в разных условиях. Синтетический тест проверяет условие рендерера. Chromium через штатный Go-вход подтверждает работу HTTP-ленты и native DOM после реального обновления страницы.",
           "result": "checked",
           "check": "overlap",
           "kind": "cross_level",
@@ -2097,15 +2296,15 @@
             ],
             "second": [
               {
-                "location": "tools/dashboard/testdata/selection_cleanup_browser.mjs:45",
+                "location": "tools/dashboard/testdata/selection_history_browser.mjs:46",
                 "text": "Проверка после обновления страницы, в которой части ленты приходят через HTTP.",
-                "quote": "assert.equal(await page.locator('.askfb,.caskpick').count(),0,'отвеченный вопрос не дописывается к неполной ленте');",
-                "related": "tools/dashboard/testdata/selection_cleanup_browser.mjs:12"
+                "quote": "assert.equal(await fallback.count(), 0, \"отвеченный вопрос не дописывается к неполной ленте\");",
+                "related": "tools/dashboard/testdata/selection_history_browser.mjs:12"
               }
             ],
             "second_level": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
                 "text": "Встроенная статика, Chromium и реальная ручка выдачи фрагментов.",
                 "value": "integration"
               }
@@ -2118,8 +2317,8 @@
             ],
             "second_input": [
               {
-                "location": "tools/dashboard/testdata/selection_cleanup_browser.mjs:38",
-                "text": "В HTTP-ответе тестового dashboard временно пропускается ключ исходной реплики."
+                "location": "tools/dashboard/testdata/selection_history_browser.mjs:39",
+                "text": "В HTTP-ответе тестового dashboard временно исключаются реплики агента. Остальная часть страницы остаётся доступна."
               }
             ],
             "first_command": [
@@ -2130,8 +2329,8 @@
             ],
             "second_command": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
-                "text": "go test -run ^TestSelectionRealQuestionCleanup$"
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+                "text": "go test -run ^TestSelectionHistoryWithoutOriginalReply$"
               }
             ],
             "common_failure": [
@@ -2142,7 +2341,7 @@
             ],
             "guarantees": [
               {
-                "location": "tools/dashboard/testdata/selection_cleanup_browser.mjs:45",
+                "location": "tools/dashboard/testdata/selection_history_browser.mjs:46",
                 "text": "Реальный браузер загружает вшитую страницу и показывает ожидаемое состояние после reload."
               }
             ]
@@ -2201,7 +2400,7 @@
             ],
             "search": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
                 "text": "Штатный Chromium-тест подтверждает ввод, собственные native radio и повторное открытие через HTTP. Он проверяет связку бинаря с браузером.",
                 "value": "integration"
               }
@@ -2239,7 +2438,7 @@
         {
           "object": "Исторический выбор восстанавливается",
           "location": "tools/dashboard/testdata/poc_askpick.mjs:631",
-          "observation": "Один вход проверяется в разных условиях. Синтетический тест проверяет условие рендерера, Chromium подтверждает работу HTTP-ленты и native DOM после реального обновления страницы.",
+          "observation": "Один вход проверяется в разных условиях. Синтетический тест проверяет условие рендерера. Chromium через штатный Go-вход подтверждает работу HTTP-ленты и native DOM после реального обновления страницы.",
           "result": "checked",
           "check": "overlap",
           "kind": "cross_level",
@@ -2261,15 +2460,15 @@
             ],
             "second": [
               {
-                "location": "tools/dashboard/testdata/selection_cleanup_browser.mjs:50",
+                "location": "tools/dashboard/testdata/selection_history_browser.mjs:61",
                 "text": "Проверка после обновления страницы, в которой части ленты приходят через HTTP.",
-                "quote": "assert.equal(await historical.count(),3,'отметки вернулись вместе с исходной репликой');",
-                "related": "tools/dashboard/testdata/selection_cleanup_browser.mjs:12"
+                "quote": "assert.equal(await historical.count(), 3, \"отметки вернулись вместе с исходной репликой\");",
+                "related": "tools/dashboard/testdata/selection_history_browser.mjs:12"
               }
             ],
             "second_level": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
                 "text": "Встроенная статика, Chromium и реальная ручка выдачи фрагментов.",
                 "value": "integration"
               }
@@ -2282,8 +2481,8 @@
             ],
             "second_input": [
               {
-                "location": "tools/dashboard/testdata/selection_cleanup_browser.mjs:38",
-                "text": "В HTTP-ответе тестового dashboard временно пропускается ключ исходной реплики."
+                "location": "tools/dashboard/testdata/selection_history_browser.mjs:39",
+                "text": "В HTTP-ответе тестового dashboard временно исключаются реплики агента. Остальная часть страницы остаётся доступна."
               }
             ],
             "first_command": [
@@ -2294,8 +2493,8 @@
             ],
             "second_command": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
-                "text": "go test -run ^TestSelectionRealQuestionCleanup$"
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
+                "text": "go test -run ^TestSelectionHistoryWithoutOriginalReply$"
               }
             ],
             "common_failure": [
@@ -2306,7 +2505,7 @@
             ],
             "guarantees": [
               {
-                "location": "tools/dashboard/testdata/selection_cleanup_browser.mjs:50",
+                "location": "tools/dashboard/testdata/selection_history_browser.mjs:61",
                 "text": "Реальный браузер загружает вшитую страницу и показывает ожидаемое состояние после reload."
               }
             ]
@@ -2365,7 +2564,7 @@
             ],
             "search": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
                 "text": "Штатный Chromium-тест подтверждает ввод, собственные native radio и повторное открытие через HTTP. Он проверяет связку бинаря с браузером.",
                 "value": "integration"
               }
@@ -2425,7 +2624,7 @@
             ],
             "search": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
                 "text": "Штатный Chromium-тест подтверждает ввод, собственные native radio и повторное открытие через HTTP. Он проверяет связку бинаря с браузером.",
                 "value": "integration"
               }
@@ -2485,7 +2684,7 @@
             ],
             "search": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
                 "text": "Штатный Chromium-тест подтверждает ввод, собственные native radio и повторное открытие через HTTP. Он проверяет связку бинаря с браузером.",
                 "value": "integration"
               }
@@ -2545,7 +2744,7 @@
             ],
             "search": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
                 "text": "Штатный Chromium-тест подтверждает ввод, собственные native radio и повторное открытие через HTTP. Он проверяет связку бинаря с браузером.",
                 "value": "integration"
               }
@@ -2605,7 +2804,7 @@
             ],
             "search": [
               {
-                "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+                "location": "tools/dashboard/chatscenariobrowser_test.go:39",
                 "text": "Штатный Chromium-тест подтверждает ввод, собственные native radio и повторное открытие через HTTP. Он проверяет связку бинаря с браузером.",
                 "value": "integration"
               }
@@ -2665,7 +2864,7 @@
             ],
             "search": [
               {
-                "location": "tools/dashboard/testdata/selection_cleanup_browser.mjs:12",
+                "location": "tools/dashboard/testdata/selection_history_browser.mjs:12",
                 "text": "Сценарий обновляет одну браузерную вкладку и не имитирует сохранение из другой.",
                 "value": "integration"
               }
@@ -3175,7 +3374,7 @@
       "evidence": [
         {
           "object": "Рендерер и проверки DK-1607",
-          "location": "tools/dashboard/chatscenariobrowser_test.go:35",
+          "location": "tools/dashboard/chatscenariobrowser_test.go:39",
           "observation": "Отдельный тест TestChatChoiceComposer поднимает браузер стенда. Проверки с пользовательским чатом не проводились.",
           "result": "checked"
         }

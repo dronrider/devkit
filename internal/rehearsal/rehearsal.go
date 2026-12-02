@@ -52,11 +52,14 @@ func Fresh(root, id, doc, again string) error {
 	}
 	// Отметка привязана к коммиту, на котором шёл прогон. После обкатки ветка
 	// уезжает вперёд, и вчерашняя отметка ручалась бы за сегодняшний код.
-	head, err := gitLine(root, "rev-parse", "HEAD")
+	head, err := gitLine(root, "rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil || head == "" {
-		return nil
+		if _, err := gitLine(root, "rev-parse", "--git-dir"); err != nil {
+			return nil
+		}
+		return fmt.Errorf("%s: не удалось найти коммит HEAD для сверки обкатки", id)
 	}
-	if strings.HasPrefix(head, mark) || onlyBoardRecordsSince(root, id, mark) {
+	if unchangedSinceMark(root, id, mark, head) {
 		return nil
 	}
 	return fmt.Errorf("%s: отметка обкатки стоит на коммите %s, а HEAD уже %s: после прогона в ветку приехал код, которого обкатка не видела, прогнать «taskctl rehearse %s» заново и повторить %s",
@@ -70,11 +73,32 @@ func missing(id, again string) error {
 		id, id, again, id)
 }
 
+func unchangedSinceMark(root, id, mark, head string) bool {
+	stamped, err := gitLine(root, "rev-parse", "--verify", mark+"^{commit}")
+	if err != nil || !strings.HasPrefix(stamped, mark) {
+		return false
+	}
+	if stamped == head {
+		return true
+	}
+
+	base, err := gitLine(root, "merge-base", stamped, head)
+	if err != nil || base == "" || base == head {
+		return false
+	}
+	if base == stamped {
+		return onlyBoardRecordsSince(root, id, stamped, head)
+	}
+	// После ребейза прежние коммиты могли быть переиграны с новыми SHA.
+	// Сравниваем деревья отметки и HEAD, включая удаления и режимы.
+	return onlyBoardChangesAfterRebase(root, id, stamped, head)
+}
+
 // onlyBoardRecordsSince допускает после обкатки записи доски и отчёт о ревью
 // этой задачи. Подписанные доказательства появляются после записи обкатки
 // и проходят отдельную проверку. Остальные пути классифицирует boardDoc.
-func onlyBoardRecordsSince(root, id, mark string) bool {
-	out, err := gitLine(root, "log", "--format=%H", mark+"..HEAD")
+func onlyBoardRecordsSince(root, id, mark, head string) bool {
+	out, err := gitLine(root, "log", "--format=%H", mark+".."+head)
 	if err != nil {
 		return false
 	}
@@ -86,13 +110,57 @@ func onlyBoardRecordsSince(root, id, mark string) bool {
 	if err != nil {
 		return false
 	}
-	report := "docs/tasks/" + id + ".review-audit.json"
 	for _, p := range strings.Fields(files) {
-		if p != report && !boardDoc(p) {
+		if !boardRecord(id, p) {
 			return false
 		}
 	}
 	return true
+}
+
+func onlyBoardChangesAfterRebase(root, id, mark, head string) bool {
+	changes, err := gitOutput(root, "diff-tree", "--raw", "--no-commit-id", "-r", "-z",
+		"--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", mark, head, "--")
+	if err != nil {
+		return false
+	}
+	for changes != "" {
+		header, rest, ok := strings.Cut(changes, "\x00")
+		if !ok {
+			return false
+		}
+		path, rest, ok := strings.Cut(rest, "\x00")
+		if !ok || !boardRecord(id, path) {
+			return false
+		}
+		if !plainBoardFileChange(header) {
+			return false
+		}
+		changes = rest
+	}
+	return true
+}
+
+// diff-tree --raw печатает два режима, два SHA и статус перед путём.
+// Допускаем добавление, удаление и изменение обычного файла без +x.
+func plainBoardFileChange(header string) bool {
+	fields := strings.Fields(header)
+	if len(fields) != 5 {
+		return false
+	}
+	switch fields[4] {
+	case "A":
+		return fields[0] == ":000000" && fields[1] == "100644"
+	case "D":
+		return fields[0] == ":100644" && fields[1] == "000000"
+	case "M":
+		return fields[0] == ":100644" && fields[1] == "100644"
+	}
+	return false
+}
+
+func boardRecord(id, path string) bool {
+	return path == "docs/tasks/"+id+".review-audit.json" || boardDoc(path)
 }
 
 // boardDoc: путь ведёт в доску или в запись задачи. Такой файл кода не несёт, и
@@ -114,9 +182,11 @@ func boardDoc(p string) bool {
 }
 
 func gitLine(root string, args ...string) (string, error) {
+	out, err := gitOutput(root, args...)
+	return strings.TrimSpace(out), err
+}
+
+func gitOutput(root string, args ...string) (string, error) {
 	out, err := exec.Command("git", append([]string{"-C", root}, args...)...).Output()
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(out)), nil
+	return string(out), err
 }

@@ -682,6 +682,45 @@ func TestMoveToCheckKeepsRehearsalAfterTaskDocCommit(t *testing.T) {
 	}
 }
 
+// TestMoveToCheckKeepsRehearsalAfterRebase проверяет обкатку ветки до
+// перебазирования на коммит соседней задачи и перевод после её слияния.
+func TestMoveToCheckKeepsRehearsalAfterRebase(t *testing.T) {
+	root := setupRehearse(t, "test -f work.txt")
+	gitOut(t, root, "checkout", "-qb", "xr-005")
+	if err := os.WriteFile(filepath.Join(root, "work.txt"), []byte("код задачи\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, root, "add", "work.txt")
+	gitOut(t, root, "commit", "-qm", "XR-005 код задачи")
+	rehearsed := gitOut(t, root, "rev-parse", "HEAD")
+	if _, err := cmdRehearse(root, "XR-005", RehearseParams{Now: rehearseAt}); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, root, "add", "docs/tasks/XR-005.md")
+	gitOut(t, root, "commit", "-qm", "XR-005 отметка обкатки")
+
+	gitOut(t, root, "checkout", "-q", "main")
+	writeTask(t, root, "XR-004", rehearseDoc(t, root, "XR-004")+"\nЗапись соседней задачи.\n")
+	if err := os.WriteFile(filepath.Join(root, "docs", "tasks", "XR-005.review-audit.json"), []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, root, "add", "docs/tasks/XR-004.md", "docs/tasks/XR-005.review-audit.json")
+	gitOut(t, root, "commit", "-qm", "XR-004 запись задачи")
+	gitOut(t, root, "rebase", "main", "xr-005")
+	gitOut(t, root, "checkout", "-q", "main")
+	gitOut(t, root, "merge", "--ff-only", "xr-005")
+	if base := gitOut(t, root, "merge-base", rehearsed, "HEAD"); base == rehearsed {
+		t.Fatal("отметка должна ссылаться на коммит до ребейза")
+	}
+
+	if _, err := cmdMove(root, "XR-005", SectCheck, "", CommitOpts{}); err != nil {
+		t.Fatalf("ребейз на запись соседней задачи погасил обкатку: %v", err)
+	}
+	if got := sect(t, root, "XR-005"); got != SectCheck {
+		t.Fatalf("строка не перешла в Check: %s", got)
+	}
+}
+
 // TestMoveToCheckRejectsSwappedScenario: подмена шага отдельным коммитом, где
 // тронут один файл задачи, отметку отменяет. Так ревью воспроизвело дыру:
 // обкатка шла на «echo шаг-раз», а в Check уезжал сценарий, которого прогон не

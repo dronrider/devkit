@@ -195,10 +195,117 @@ def save(home, root, task, data):
 
 '''
 
+CALLER_HELPERS = r'''
+def short_model(model):
+    m = re.match('claude-([a-z]+)-\\d', model or '')
+    return m.group(1) if m else model or ''
+
+def transcript_model(transcript, tail=TAIL):
+    if not transcript:
+        return ''
+    try:
+        with open(transcript, 'rb') as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - tail))
+            lines = f.read().decode('utf-8', 'replace').split('\n')
+    except OSError:
+        return ''
+    for ln in reversed(lines):
+        if '"assistant"' not in ln:
+            continue
+        try:
+            rec = json.loads(ln)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict) or rec.get('type') != 'assistant':
+            continue
+        message = rec.get('message')
+        model = message.get('model') if isinstance(message, dict) else ''
+        if isinstance(model, str) and model and (not model.startswith('<')):
+            return model
+    return ''
+
+def log_path(env=None):
+    env = os.environ if env is None else env
+    own = (env.get(DIR_ENV) or '').strip()
+    return os.path.join(own or os.path.join(stagerun.home_dir(env), '.devkit'), 'agents.log')
+
+def short(text, limit=TEXT_LIMIT):
+    text = ' '.join((text or '').split())
+    return text if len(text) <= limit else text[:limit] + '...'
+
+def dashless(value):
+    value = ' '.join((value or '').split())
+    return value or '-'
+
+def log(session, job_id, event, text, env=None, job=SUBAGENT_JOB):
+    line = '%s сессия %s разряд %s работа %s событие %s текст «%s»\n' % (time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime()), dashless(session)[:8], dashless(job), dashless(job_id), dashless(event), short(text, 200))
+    hookio.append_capped(log_path(env), line)
+'''
+
+REGISTRY_LOCKS = r'''
+def take_lock(path, tries=LOCK_TRIES, pause=LOCK_PAUSE, sleep=time.sleep):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        fd = os.open(path + '.lock', os.O_CREAT | os.O_RDWR, 420)
+    except OSError:
+        return None
+    for _ in range(tries):
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except OSError:
+            sleep(pause)
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    return None
+
+def drop_lock(fd):
+    try:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+    except OSError:
+        pass
+
+def take_stage_lock(path, home, root, task, tries, sleep):
+    stage_file = os.path.basename(stagerun.path(home, root, task))
+    return take_lock(os.path.join(os.path.dirname(path), stage_file), tries=tries, sleep=sleep)
+'''
+
+STAGE_FORMATTERS = r'''
+def name_executor(note, model):
+    m = NAMELESS_RE.match(note or '')
+    if not m or not model:
+        return note
+    agent_type = m.group(1)
+    effort = agent_type.rsplit('-', 1)[1] if '-' in agent_type else ''
+    who = 'субагент ' + model + ('/' + effort if effort else '')
+    return who + note[len('субагент'):]
+
+def work_note(text, seconds):
+    minutes = max(0, int(round(seconds / 60.0)))
+    m = TURNS_RE.search(text or '')
+    if not m:
+        return 'минут %d' % minutes
+    return 'ходов %s, минут %d' % (m.group(1), minutes)
+'''
+
+TASK_SYNC = r'''
+def _sync_directory(name):
+    fd = os.open(name, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+'''
+
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+PATTERN_BINDINGS = (ast.MatchAs, ast.MatchStar, ast.MatchMapping) if hasattr(ast, "Match") else ()
 DYNAMIC = {"exec", "eval", "globals", "locals", "vars", "__import__", "__builtins__", "setattr", "delattr"}
 BUILTINS = {"any", "bool", "dict", "float", "int", "isinstance", "len", "max", "min",
-            "open", "reversed", "str", "type", "BlockingIOError", "FileNotFoundError",
+            "open", "range", "reversed", "str", "type", "BlockingIOError", "FileNotFoundError",
             "OSError", "TimeoutError", "ValueError"}
 
 
@@ -231,7 +338,9 @@ def binding(node, name):
         return node.id == name and isinstance(node.ctx, (ast.Store, ast.Del))
     if isinstance(node, ast.alias):
         return (node.asname or node.name.split(".")[0]) in (name, "*")
-    return isinstance(node, (*FUNCTIONS, ast.ExceptHandler)) and getattr(node, "name", None) == name
+    return isinstance(node, (*FUNCTIONS, ast.ExceptHandler, *PATTERN_BINDINGS)) and (
+        getattr(node, "name", None) == name or getattr(node, "rest", None) == name
+    )
 
 
 def stable(module, name, origin):
@@ -245,10 +354,13 @@ def body_nodes(func):
     return func.body[1:] if ast.get_docstring(func) is not None else func.body
 
 
-def check_functions(module, model, messages):
+def check_functions(module, model, messages, stage_import="stagerun"):
     verified = {}
     for template in ast.parse(model).body:
         name = template.name
+        for node in ast.walk(template):
+            if isinstance(node, ast.Name) and node.id == "stagerun":
+                node.id = stage_import
         message = messages.get(name, messages["default"])
         found = [node for node in module.body if isinstance(node, ast.FunctionDef) and node.name == template.name]
         require(len(found) == 1 and stable(module, template.name, found[0]), message)
@@ -294,17 +406,37 @@ def import_origin(module, name, package, exported=None):
     return matches[0][0]
 
 
+def direct_bindings(module):
+    for stmt in module.body:
+        if not isinstance(stmt, ast.Assign) or len(stmt.targets) != 1:
+            continue
+        target = stmt.targets[0]
+        if isinstance(target, ast.Name):
+            yield target, stmt.value
+        elif isinstance(target, ast.Tuple) and isinstance(stmt.value, ast.Tuple):
+            yield from zip(target.elts, stmt.value.elts)
+
+
 def constant_binding(module, name, expected):
-    nodes = [stmt for stmt in module.body if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
-             and isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id == name]
-    require(len(nodes) == 1 and stable(module, name, nodes[0].targets[0])
-            and shape(nodes[0].value) == shape(expression(expected)), "не подтверждено значение %s" % name)
+    matches = [(target, value) for target, value in direct_bindings(module)
+               if isinstance(target, ast.Name) and target.id == name]
+    require(len(matches) == 1 and stable(module, name, matches[0][0])
+            and shape(matches[0][1]) == shape(expression(expected)), "не подтверждено значение %s" % name)
 
 
 def plain_source(source):
     module = ast.parse(source)
-    require(not any(isinstance(node, ast.Name) and node.id in DYNAMIC for node in ast.walk(module)),
-            "динамическое изменение связей Python")
+    for node in ast.walk(module):
+        require(not (isinstance(node, ast.ImportFrom) and node.module == "sys" and
+                     any(item.name in {"path", "modules", "meta_path", "path_hooks", "*"} for item in node.names)),
+                "изменён способ получения пути и кеша импортов Python")
+        require(not (isinstance(node, ast.Import) and any(item.name == "builtins" for item in node.names))
+                and not (isinstance(node, ast.ImportFrom) and node.module == "builtins"),
+                "не подтверждены встроенные операции Python")
+        require(not (isinstance(node, ast.Name) and node.id in DYNAMIC)
+                and not (isinstance(node, ast.Attribute)
+                         and node.attr in {"__dict__", "__code__", "__globals__", "__getattribute__"}),
+                "динамическое изменение связей Python")
     return module
 
 
@@ -317,6 +449,7 @@ def sibling_stage_import(caller, package, declaration):
     prepend = shape(ast.parse("sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))").body[0])
     sys_aliases = {item.asname or "sys" for node in ast.walk(caller) if isinstance(node, ast.Import)
                    for item in node.names if item.name == "sys"}
+    own_path = False
     for node in caller.body:
         if node is stmt:
             break
@@ -327,6 +460,8 @@ def sibling_stage_import(caller, package, declaration):
         if changes:
             import_origin(caller, "sys", "sys")
             import_origin(caller, "os", "os")
+            own_path = True
+    require(own_path, "не подтверждён путь соседнего модуля этапов")
     return local
 
 
@@ -460,6 +595,10 @@ if not stage_close(current, session, work, env):
     return
 """, diagnostic)
     callback = edits[3]
+    reserved = {"path", "session", "work", "entry", "env", "now", "sleep", "mark", "lock", "current",
+                "dict", "isinstance", "DONE", "load_registry", "stage_close", "update",
+                "take_stage_lock", "drop_lock", "log", alias}
+    require(callback.name not in reserved, diagnostic)
     expected = ast.parse("""
 def forget(agents):
     entry = agents.get(work)
@@ -538,21 +677,38 @@ def tied_operation(request, write, reader, spec):
 def verify_stage(request, caller, attached):
     symbol = request["symbol"]
     stage_import = sibling_stage_import(caller, request["import"], request["declaration"])
-    caller_functions = [stage_caller(caller, "stage_close" if attached else symbol, stage_import)]
-    entry = caller_functions[0]
+    entry = stage_caller(caller, "stage_close" if attached else symbol, stage_import)
+    caller_functions = [entry]
+    for name in ("os", "json", "time", "re", "hookio"):
+        import_origin(caller, name, name)
+    caller_functions.extend(check_functions(caller, CALLER_HELPERS, {
+        "default": "не подтверждена подготовка данных или журналирование закрытия этапа",
+    }, stage_import).values())
+    constant_binding(caller, "DIR_ENV", repr("DEVKIT_AGENT_WATCH_DIR"))
+    constant_binding(caller, "TAIL", "256 * 1024")
+    constant_binding(caller, "TEXT_LIMIT", "300")
+    constant_binding(caller, "SUBAGENT_JOB", "hookio.SUBAGENT_JOB")
     if attached:
-        for name in ("os", "json", "time"):
-            import_origin(caller, name, name)
+        constant_binding(caller, "DONE", repr("done"))
+        constant_binding(caller, "LIFETIME", "24 * 60 * 60")
+        constant_binding(caller, "LOCK_TRIES", "40")
+        constant_binding(caller, "LOCK_PAUSE", "0.0125")
+        import_origin(caller, "fcntl", "fcntl")
         entry = attached_caller(caller, symbol, stage_import)
         caller_functions.append(entry)
         caller_functions.extend(check_functions(caller, REGISTRY, {
             "default": "не подтверждено сохранение реестра того же получателя",
         }).values())
+        caller_functions.extend(check_functions(caller, REGISTRY_LOCKS, {
+            "default": "не подтверждён замок того же этапа или реестра",
+        }, stage_import).values())
     require(entry.lineno == request["declaration"], "укажите объявление проверяемой функции")
     stable_builtins(caller, caller_functions)
     store = plain_source(request["destination"])
-    for name in ("os", "time"):
+    for name in ("os", "time", "re"):
         import_origin(store, name, name)
+    constant_binding(store, "NAMELESS_RE", r're.compile(r"^субагент по определению (\S+?)(?=,|$)")')
+    constant_binding(store, "TURNS_RE", r're.compile(r"ходов (\d+)")')
     constant_binding(store, "STAMP", repr("%Y-%m-%dT%H:%M:%S"))
     store_functions = check_functions(store, STAGE_STORE, {
         "default": "не подтверждён общий путь файла этапов",
@@ -561,6 +717,9 @@ def verify_stage(request, caller, attached):
         "load": "чтение должно загружать конец выбранного этапа из файла записи",
         "save": "не подтверждены путь, получатель или содержимое записи этапов",
     })
+    store_functions.update(check_functions(store, STAGE_FORMATTERS, {
+        "default": "не подтверждена подготовка текста записываемого этапа",
+    }))
     stable_builtins(store, store_functions.values())
     tied_operation(request, store_functions["save"], store_functions["load"],
                    ("stages", "f.write(dump(task, root, rec['stages']))",
@@ -580,6 +739,9 @@ def verify_context_exit(request, module):
         "read": "не подтверждено чтение из пути, в который пишется состояние",
         "_read_file": "не подтверждена загрузка содержимого записанного файла",
     })
+    funcs.update(check_functions(module, TASK_SYNC, {
+        "default": "не подтверждено завершение сохранения файла состояния",
+    }))
     funcs["handoff_launch"] = handoff_context(module, request["symbol"])
     require(funcs["handoff_launch"].lineno == request["declaration"], "укажите объявление контекстного менеджера")
     stable_builtins(module, funcs.values())

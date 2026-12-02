@@ -97,11 +97,13 @@ func TestNamePythonStateWrite(t *testing.T) {
 	type mutation struct {
 		name, kind, from, to, diagnostic string
 		change                           func(*Evidence, map[string]string)
+		alias                            string
 	}
 	for _, tc := range []mutation{
 		{name: "imported close", kind: "imported_stage_close"},
 		{name: "attached close", kind: "attached_stage"},
 		{name: "context exit", kind: "context_exit"},
+		{name: "ordinary import alias", kind: "imported_stage_close", alias: "stage_storage"},
 		{name: "benign stage logging", kind: "imported_stage_close", from: `"%s %s закрыт, %s"`, to: `"%s %s завершён, %s"`},
 		{name: "benign stage timing", kind: "imported_stage_close", from: "max(0.0, done", to: "max(0, done"},
 		{name: "benign context message", kind: "context_exit", from: "владелец передачи изменился до запуска клиента", to: "Передачу уже получил другой запуск"},
@@ -109,6 +111,14 @@ func TestNamePythonStateWrite(t *testing.T) {
 		{name: "wrong module", kind: "imported_stage_close", from: "import stagerun", to: "import unrelated as stagerun", diagnostic: "не подтверждён импорт"},
 		{name: "ambiguous import", kind: "imported_stage_close", from: "import stagerun", to: "sys.path.insert(0, other)\nimport stagerun", diagnostic: "путь поиска"},
 		{name: "rebound module", kind: "imported_stage_close", from: "import stagerun", to: "import stagerun\nstagerun = other", diagnostic: "не подтверждён импорт"},
+		{name: "rebound module in pattern", kind: "imported_stage_close", from: "import stagerun", to: "import stagerun\nmatch other:\n    case stagerun:\n        pass", diagnostic: "write_evidence.python"},
+		{name: "indirect code replacement", kind: "imported_stage_close", from: "import stagerun", to: "import stagerun\nalias = stagerun.close\nalias.__code__ = other.__code__", diagnostic: "динамическое изменение"},
+		{name: "store implementation replaced", kind: "imported_stage_close", from: `def close(home,`, to: `save.__code__ = (lambda home, root, task, rec: None).__code__` + "\n" + `def close(home,`, diagnostic: "динамическое изменение"},
+		{name: "import caches through direct import", kind: "imported_stage_close", from: "import stagerun", to: "from sys import modules\n" + `modules["stagerun"] = None` + "\nimport stagerun", diagnostic: "кеша импортов"},
+		{name: "builtin writer replaced", kind: "imported_stage_close", from: "import os", to: "import os\nimport builtins as py\npy.open = other", diagnostic: "встроенные операции"},
+		{name: "missing sibling path", kind: "imported_stage_close", from: "sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))", to: "", diagnostic: "путь соседнего модуля"},
+		{name: "logger deletes recorded stage", kind: "imported_stage_close", from: `    line = "%s сессия`, to: `    os.unlink(env["stage_file"])` + "\n" + `    line = "%s сессия`, diagnostic: "журналирование"},
+		{name: "formatter changes data type", kind: "imported_stage_close", from: "    m = NAMELESS_RE.match", to: "    return 42\n    m = NAMELESS_RE.match", diagnostic: "текста записываемого этапа"},
 		{name: "wrong call receiver", kind: "imported_stage_close", from: "if stagerun.close", to: "if other.close", diagnostic: "вызов закрытия этапа"},
 		{name: "wrong record argument", kind: "imported_stage_close", from: "task, kind, done, extra, work", to: "task, kind, done, extra, session", diagnostic: "вызов закрытия этапа"},
 		{name: "false success", kind: "imported_stage_close", from: "except (OSError, ValueError) as e:", to: "except (OSError, ValueError) as e:\n        return True", diagnostic: "его результат"},
@@ -119,6 +129,9 @@ func TestNamePythonStateWrite(t *testing.T) {
 		{name: "different serialized record", kind: "imported_stage_close", from: `        f.write(dump(task`, to: `        rec = {"stages": []}` + "\n" + `        f.write(dump(task`, diagnostic: "содержимое записи"},
 		{name: "different read field", kind: "imported_stage_close", from: `"end": parts[4]`, to: `"end": parts[3]`, diagnostic: "чтение"},
 		{name: "invert result guard", kind: "attached_stage", from: "if not stage_close(current", to: "if stage_close(current", diagnostic: "за подтверждённым закрытием"},
+		{name: "wrong registry status", kind: "attached_stage", from: `"running", "done", "lost"`, to: `"running", "running", "lost"`, diagnostic: "значение DONE"},
+		{name: "registry lifetime expires records", kind: "attached_stage", from: "LIFETIME = 24 * 60 * 60", to: "LIFETIME = 0", diagnostic: "значение LIFETIME"},
+		{name: "nested callback shadows updater", kind: "attached_stage", alias: "-", diagnostic: "за подтверждённым закрытием"},
 		{name: "wrong registry recipient", kind: "attached_stage", from: "update(path, session, forget", to: "update(other, session, forget", diagnostic: "за подтверждённым закрытием"},
 		{name: "erase before guard", kind: "attached_stage", from: "        if not stage_close", to: `        current.pop("stage_done_transcript", None)` + "\n        if not stage_close", diagnostic: "за подтверждённым закрытием"},
 		{name: "registry writes different agents", kind: "attached_stage", from: "save_registry(path, session, agents, now)\n        return out", to: "save_registry(path, session, previous, now)\n        return out", diagnostic: "реестра того же получателя"},
@@ -138,6 +151,13 @@ func TestNamePythonStateWrite(t *testing.T) {
 			caller, store := hook, stages
 			if tc.kind == "context_exit" {
 				caller, store = state, state
+			}
+			if tc.alias == "-" {
+				caller = strings.Replace(caller, "def forget(agents)", "def update(agents)", 1)
+				caller = strings.Replace(caller, "update(path, session, forget", "update(path, session, update", 1)
+			} else if tc.alias != "" {
+				caller = strings.Replace(caller, "import stagerun", "import stagerun as "+tc.alias, 1)
+				caller = strings.ReplaceAll(caller, "stagerun.", tc.alias+".")
 			}
 			if tc.from != "" {
 				switch {

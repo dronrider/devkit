@@ -1,8 +1,11 @@
 # Source excerpts from devkit 75efb258f, the DK-1768 review snapshot.
 import os
+import re
 import time
 
 STAMP = "%Y-%m-%dT%H:%M:%S"
+NAMELESS_RE = re.compile(r"^субагент по определению (\S+?)(?=,|$)")
+TURNS_RE = re.compile(r"ходов (\d+)")
 
 
 def home_dir(env=None):
@@ -96,3 +99,26 @@ def close(home, root, task, kind, end, extra="", work="", model=""):
         own["note"] = (own["note"] + ", " + extra) if own["note"] else extra
     save(home, root, task, rec)
     return True
+
+
+def name_executor(note, model):
+    """Вписать модель в текст записи, где спавн её не назвал: «субагент по
+    определению exec-high» становится «субагент haiku/high по определению
+    exec-high». Запись с моделью и запись не о субагенте остаются как есть."""
+    m = NAMELESS_RE.match(note or "")
+    if not m or not model:
+        return note
+    agent_type = m.group(1)
+    effort = agent_type.rsplit("-", 1)[1] if "-" in agent_type else ""
+    who = "субагент " + model + ("/" + effort if effort else "")
+    return who + note[len("субагент"):]
+
+def work_note(text, seconds):
+    """Хвост «ходов N, минут M» по отчёту субагента и его длительности: тот же
+    канон, что у stage.WorkNote на go, его читает taskctl review stats. Без
+    числа ходов в отчёте хвост несёт одни минуты."""
+    minutes = max(0, int(round(seconds / 60.0)))
+    m = TURNS_RE.search(text or "")
+    if not m:
+        return "минут %d" % minutes
+    return "ходов %s, минут %d" % (m.group(1), minutes)

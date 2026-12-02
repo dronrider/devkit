@@ -93,3 +93,11 @@ def handoff_launch(home, root, task, run_id, owner, owns_lock):
         yield
         if run.pop("handoffPending", False):
             save(home, root, task, data)
+
+
+def _sync_directory(name):
+    fd = os.open(name, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)

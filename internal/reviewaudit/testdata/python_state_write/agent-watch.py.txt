@@ -1,12 +1,21 @@
 # Source excerpts from devkit 75efb258f, the DK-1768 review snapshot.
+import fcntl
+import hookio
 import json
 import os
+import re
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stagerun
 
+DIR_ENV = "DEVKIT_AGENT_WATCH_DIR"
+TAIL = 256 * 1024
+TEXT_LIMIT = 300
+LOCK_TRIES = 40
+LOCK_PAUSE = 0.0125
+SUBAGENT_JOB = hookio.SUBAGENT_JOB
 LIFETIME = 24 * 60 * 60
 RUNNING, DONE, LOST = "running", "done", "lost"
 
@@ -102,3 +111,103 @@ def finish_attached_stage(path, session, work, entry, env, now, sleep):
         update(path, session, forget, now, sleep)
     finally:
         drop_lock(lock)
+
+
+def short_model(model):
+    """Имя модели для записи: короткое из заказа диспетчера (opus, sonnet) как
+    есть, а полный ID харнеса (claude-opus-4-1-20250805) сводится к семейству,
+    иначе ворота закрытия не сверят его с именем из --by."""
+    m = re.match(r"claude-([a-z]+)-\d", model or "")
+    return m.group(1) if m else (model or "")
+
+def transcript_model(transcript, tail=TAIL):
+    """Модель из хвоста транскрипта субагента: последняя реплика ассистента с
+    именем модели. По ней конец этапа дописывает исполнителя, когда спавн шёл
+    без параметра model. Транскрипт сессии-родителя сюда не годится: субагент
+    без параметра идёт на модели субагента харнеса, а не родителя, и чужое имя
+    в записи прошло бы ворота закрытия тихо. Пусто, когда транскрипта нет или
+    модели в нём не видно."""
+    if not transcript:
+        return ""
+    try:
+        with open(transcript, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - tail))
+            lines = f.read().decode("utf-8", "replace").split("\n")
+    except OSError:
+        return ""
+    for ln in reversed(lines):
+        if '"assistant"' not in ln:
+            continue
+        try:
+            rec = json.loads(ln)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict) or rec.get("type") != "assistant":
+            continue
+        message = rec.get("message")
+        model = message.get("model") if isinstance(message, dict) else ""
+        if isinstance(model, str) and model and not model.startswith("<"):
+            return model
+    return ""
+
+def log_path(env=None):
+    """Куда писать журнал. Свой каталог реестра уводит туда и журнал: стенд не
+    должен дописывать машинный файл, по которому разбирают живые жалобы."""
+    env = os.environ if env is None else env
+    own = (env.get(DIR_ENV) or "").strip()
+    return os.path.join(own or os.path.join(stagerun.home_dir(env), ".devkit"), "agents.log")
+
+def short(text, limit=TEXT_LIMIT):
+    text = " ".join((text or "").split())
+    return text if len(text) <= limit else text[:limit] + "..."
+
+def dashless(value):
+    value = " ".join((value or "").split())
+    return value or "-"
+
+def log(session, job_id, event, text, env=None, job=SUBAGENT_JOB):
+    """Строка машинного журнала. Формат именованный, как у уведомителя: жалоба
+    разбирается по ключевым словам, а не по счёту полей. Разряд стоит своим
+    полем: субагент и команда оболочки теряются по-разному, и разбирать их
+    порознь надо прямо по журналу."""
+    line = "%s сессия %s разряд %s работа %s событие %s текст «%s»\n" % (
+        time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime()),
+        dashless(session)[:8], dashless(job), dashless(job_id),
+        dashless(event), short(text, 200))
+    hookio.append_capped(log_path(env), line)
+
+
+def take_lock(path, tries=LOCK_TRIES, pause=LOCK_PAUSE, sleep=time.sleep):
+    """Замок реестра сессии. Ходы инструмента идут пачкой (диспетчер поднимает
+    исполнителей разом), и два хука одной сессии правят один файл: без замка
+    запись про один запуск затирала бы запись про соседний. None значит, что
+    замок занят дольше отведённого, и событие проходит мимо реестра: сторож не
+    вправе терять ход сессии из-за своего файла."""
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        fd = os.open(path + ".lock", os.O_CREAT | os.O_RDWR, 0o644)
+    except OSError:
+        return None
+    for _ in range(tries):
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except OSError:
+            sleep(pause)
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    return None
+
+def drop_lock(fd):
+    try:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+    except OSError:
+        pass
+
+def take_stage_lock(path, home, root, task, tries, sleep):
+    stage_file = os.path.basename(stagerun.path(home, root, task))
+    return take_lock(os.path.join(os.path.dirname(path), stage_file), tries=tries, sleep=sleep)

@@ -22,7 +22,7 @@ func chatWaitRun(args []string, env func(string) string, now time.Time) (string,
 			return "", usage
 		}
 		home := env("HOME")
-		if configured := env("DEVKIT_DASH_HOME"); configured != "" {
+		if configured := strings.TrimSpace(env("DEVKIT_DASH_HOME")); configured != "" {
 			home = configured
 		}
 		root := chatwait.Root(home)

@@ -42,7 +42,7 @@ func TestChatWaitCLI(t *testing.T) {
 		t.Fatalf("сигнал CLI потерян: %+v", mark)
 	}
 	env["HOME"] = t.TempDir()
-	env["DEVKIT_DASH_HOME"] = home
+	env["DEVKIT_DASH_HOME"] = " " + home + " "
 	if _, err := chatWaitRun([]string{"signal", ticket}, getenv, now); err != nil {
 		t.Fatalf("не учтён домашний каталог соседнего дашборда: %v", err)
 	}

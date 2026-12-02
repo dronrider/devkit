@@ -1938,8 +1938,8 @@ taskctl review audit-template STYLE-001 --check writes --kind http_redirect --ob
 исходные `ResponseWriter` и `*http.Request` обработчика.
 
 Успешный вызов завершает обработчик или стоит непосредственно перед
-`return` в ветке. До него допустимы ветки `http.Error` и `http.NotFound`
-с немедленным возвратом, а также установка куки. Заполните факты для слов
+`return` в ветке. До него допустимы завершённые ветки `http.NotFound` и
+`http.Error` с кодом 4xx или 5xx, а также установка куки. Заполните факты для слов
 имени по строкам подтверждённой операции и передайте JSON в
 `taskctl review audit-record`.
 

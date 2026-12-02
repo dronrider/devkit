@@ -52,6 +52,8 @@ func (s *Server) expressPage(w http.ResponseWriter, r *http.Request) {
 		{name: "explicit HTML content type", from: `"Cache-Control", "no-store"`, to: `"Content-Type", "text/html; charset=utf-8"`},
 		{name: "template field declared in another file", variant: "split"},
 		{name: "ambiguous render between build targets", variant: "alternate", want: "proof.effect"},
+		{name: "nonerror status in http.Error", from: "http.NotFound(w, r)", to: `http.Error(w, "old page", http.StatusOK)`, want: "proof.effect"},
+		{name: "client error in another branch", from: "http.NotFound(w, r)", to: `http.Error(w, "forbidden", http.StatusForbidden)`},
 		{name: "wrong actual template", actual: "other.html", want: "proof.effect"},
 		{name: "wrong template type", from: `"html/template"`, to: `"text/template"`, want: "proof.effect"},
 		{name: "different handler writer", from: site, to: `s.render(other, "express.html", data)`, siteWriter: "other", want: "proof.effect"},

@@ -199,9 +199,8 @@ func (g *queryGoSource) nameHTTPRequest(fn queryFunc, expr ast.Expr) bool {
 
 func (g *queryGoSource) nameHTTPRedirectStatus(fn queryFunc, expr ast.Expr) bool {
 	status := ast.Unparen(expr)
-	if lit, ok := status.(*ast.BasicLit); ok && lit.Kind == token.INT {
-		code, err := strconv.ParseInt(lit.Value, 0, 32)
-		return err == nil && slices.Contains([]int64{
+	if code := nameHTTPStatusLiteral(status); code != 0 {
+		return slices.Contains([]int64{
 			http.StatusMultipleChoices, http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther,
 			http.StatusTemporaryRedirect, http.StatusPermanentRedirect,
 		}, code)
@@ -210,6 +209,38 @@ func (g *queryGoSource) nameHTTPRedirectStatus(fn queryFunc, expr ast.Expr) bool
 	return slices.Contains([]string{
 		"StatusMultipleChoices", "StatusMovedPermanently", "StatusFound", "StatusSeeOther",
 		"StatusTemporaryRedirect", "StatusPermanentRedirect",
+	}, word) && g.namePackageSelector(fn, status, "net/http", word)
+}
+
+func nameHTTPStatusLiteral(expr ast.Expr) int64 {
+	lit, ok := ast.Unparen(expr).(*ast.BasicLit)
+	if !ok || lit.Kind != token.INT {
+		return 0
+	}
+	code, err := strconv.ParseInt(lit.Value, 0, 32)
+	if err != nil {
+		return 0
+	}
+	return code
+}
+
+func (g *queryGoSource) nameHTTPErrorStatus(fn queryFunc, expr ast.Expr) bool {
+	if code := nameHTTPStatusLiteral(expr); code != 0 {
+		return code >= 400 && code < 600
+	}
+	status := ast.Unparen(expr)
+	word := calledName(status)
+	return slices.Contains([]string{
+		"StatusBadRequest", "StatusUnauthorized", "StatusPaymentRequired", "StatusForbidden", "StatusNotFound",
+		"StatusMethodNotAllowed", "StatusNotAcceptable", "StatusProxyAuthRequired", "StatusRequestTimeout",
+		"StatusConflict", "StatusGone", "StatusLengthRequired", "StatusPreconditionFailed", "StatusRequestEntityTooLarge",
+		"StatusRequestURITooLong", "StatusUnsupportedMediaType", "StatusRequestedRangeNotSatisfiable", "StatusExpectationFailed",
+		"StatusTeapot", "StatusMisdirectedRequest", "StatusUnprocessableEntity", "StatusLocked", "StatusFailedDependency",
+		"StatusTooEarly", "StatusUpgradeRequired", "StatusPreconditionRequired", "StatusTooManyRequests",
+		"StatusRequestHeaderFieldsTooLarge", "StatusUnavailableForLegalReasons",
+		"StatusInternalServerError", "StatusNotImplemented", "StatusBadGateway", "StatusServiceUnavailable",
+		"StatusGatewayTimeout", "StatusHTTPVersionNotSupported", "StatusVariantAlsoNegotiates", "StatusInsufficientStorage",
+		"StatusLoopDetected", "StatusNotExtended", "StatusNetworkAuthenticationRequired",
 	}, word) && g.namePackageSelector(fn, status, "net/http", word)
 }
 
@@ -315,8 +346,9 @@ func (g *queryGoSource) nameHTTPResponseUses(fn queryFunc, files map[queryFunc]*
 			return false
 		}
 		switch {
-		case g.namePackageSelector(fn, call.Fun, "net/http", "Error"),
-			g.namePackageSelector(fn, call.Fun, "net/http", "NotFound"):
+		case g.namePackageSelector(fn, call.Fun, "net/http", "Error"):
+			return len(call.Args) == 3 && g.nameHTTPErrorStatus(fn, call.Args[2]) && nameHTTPResponseTerminal(fn, call, parents)
+		case g.namePackageSelector(fn, call.Fun, "net/http", "NotFound"):
 			return nameHTTPResponseTerminal(fn, call, parents)
 		case g.namePackageSelector(fn, call.Fun, "net/http", "SetCookie"):
 			return true

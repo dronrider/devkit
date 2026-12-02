@@ -1,0 +1,95 @@
+# Source excerpts from devkit 75efb258f, the DK-1768 review snapshot.
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+import re
+import tempfile
+import time
+from pathlib import Path
+
+
+def path(home, root, task):
+    task = task.upper().strip()
+    if not home or not re.fullmatch(r"[A-Z][A-Z0-9]*-[0-9]+", task):
+        raise ValueError("нет дома либо неверный ID задачи")
+    canonical = os.path.realpath(root)
+    key = hashlib.sha256(canonical.encode()).hexdigest()
+    return Path(home) / ".devkit" / "task-state" / key / (task + ".json")
+
+def _read_file(name):
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, encoding="utf-8") as stream:
+        raw = stream.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("слишком большое состояние задачи")
+    return json.loads(raw)
+
+def read(home, root, task):
+    data = _read_file(path(home, root, task))
+    if (not isinstance(data, dict) or data.get("version") != 1 or
+            data.get("root") != os.path.realpath(root) or
+            data.get("task") != task.upper() or
+            type(data.get("stopped")) is not bool):
+        raise ValueError("чужое либо неизвестное состояние задачи")
+    return data
+
+@contextlib.contextmanager
+def locked(home, root, task, timeout=30, create=False):
+    name = path(home, root, task)
+    flags = os.O_RDWR | os.O_NOFOLLOW
+    if create:
+        _mkdir_durable(name.parent)
+        flags |= os.O_CREAT
+    fd = os.open(str(name) + ".lock", flags, 0o600)
+    with os.fdopen(fd, "r+") as lock:
+        deadline = time.monotonic() + max(0, timeout)
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("замок состояния задачи занят")
+                time.sleep(min(0.01, max(0, deadline - time.monotonic())))
+        try:
+            data = read(home, root, task)
+        except FileNotFoundError:
+            if not create:
+                raise
+            data = {"version": 1, "root": os.path.realpath(root),
+                    "task": task.upper(), "stopped": False}
+        yield data
+
+def save(home, root, task, data):
+    name = path(home, root, task)
+    fd, tmp = tempfile.mkstemp(prefix=".state-", dir=name.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, ensure_ascii=False, allow_nan=False)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, name)
+        _sync_directory(name.parent)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
+@contextlib.contextmanager
+def handoff_launch(home, root, task, run_id, owner, owns_lock):
+    """Подтвердить первый проход после успешного запуска клиента."""
+    with locked(home, root, task) as data:
+        run = data.get("run") or {}
+        handoff = data.get("handoff") or {}
+        if (data["stopped"] or handoff.get("cancelled") or run.get("id") != run_id
+                or handoff.get("run") != run_id or run.get("pid") != owner
+                or not run.get("handoff") or run["handoff"] != handoff.get("work")
+                or not owns_lock()):
+            raise ValueError("владелец передачи изменился до запуска клиента")
+        yield
+        if run.pop("handoffPending", False):
+            save(home, root, task, data)

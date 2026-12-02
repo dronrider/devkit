@@ -1,0 +1,104 @@
+# Source excerpts from devkit 75efb258f, the DK-1768 review snapshot.
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stagerun
+
+LIFETIME = 24 * 60 * 60
+RUNNING, DONE, LOST = "running", "done", "lost"
+
+
+def load_registry(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    agents = data.get("agents") if isinstance(data, dict) else None
+    return agents if isinstance(agents, dict) else {}
+
+def save_registry(path, session, agents, now=None):
+    """Реестр целиком. Пустой файл убирается: живой файл в каталоге значит
+    сессию с незакрытыми работами, и по нему видно, за кем сторож смотрит."""
+    now = time.time() if now is None else now
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if not agents:
+            if os.path.exists(path):
+                os.remove(path)
+            return
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"session": session, "updated": now, "agents": agents},
+                      f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+def sweep(agents, now):
+    """Реестр без протухших записей."""
+    return dict((k, v) for k, v in agents.items()
+                if isinstance(v, dict) and now - float(v.get("started") or 0) < LIFETIME)
+
+def stage_close(entry, session, work, env):
+    """Сохраняет возврат и закрывает этап. Уже записанный конец годится для повтора."""
+    mark = entry["stage"]
+    home = stagerun.home_dir(env)
+    root, task, kind = mark["root"], mark["task"], mark["kind"]
+    done = entry["done"]
+    seconds = max(0.0, done - float(mark.get("started") or done))
+    extra = stagerun.work_note(entry.get("stage_done_report", entry["message"]), seconds)
+    model = short_model(transcript_model(entry["stage_done_transcript"]))
+    try:
+        if mark.get("handoff") and taskstate.return_handoff(home, root, task, work, timeout=0):
+            log(session, work, "передача", "%s вернулась" % task, env)
+        if stagerun.close(home, root, task, kind, done, extra, work, model=model):
+            log(session, work, "этап", "%s %s закрыт, %s" % (kind, task, extra), env)
+            return True
+        return any(s["end"] and s["kind"] == kind and s["work"] == work
+                   for s in stagerun.load(stagerun.path(home, root, task))["stages"])
+    except (OSError, ValueError) as e:
+        log(session, work, "этап", "%s %s не закрыт: %s" % (kind, task, e), env)
+        return False
+
+def update(path, session, change, now, sleep=time.sleep):
+    """Правка реестра под замком: change правит словарь записей и возвращает,
+    что сказать дальше. None значит, что замок не дался и правка пропущена."""
+    fd = take_lock(path, sleep=sleep)
+    if fd is None:
+        return None
+    try:
+        agents = sweep(load_registry(path), now)
+        out = change(agents)
+        save_registry(path, session, agents, now)
+        return out
+    finally:
+        drop_lock(fd)
+
+def finish_attached_stage(path, session, work, entry, env, now, sleep):
+    mark = entry.get("stage")
+    if not isinstance(mark, dict):
+        return
+    lock = take_stage_lock(path, stagerun.home_dir(env), mark["root"], mark["task"], 1, sleep)
+    if lock is None:
+        return
+    try:
+        current = load_registry(path).get(work)
+        if (not current or current.get("state") != DONE or current.get("stage") != mark
+                or "stage_done_transcript" not in current):
+            return
+        if not stage_close(current, session, work, env):
+            return
+
+        def forget(agents):
+            entry = agents.get(work)
+            if entry and entry.get("state") == DONE and entry.get("done") == current["done"]:
+                entry.pop("stage_done_transcript", None)
+                entry.pop("stage_done_report", None)
+
+        update(path, session, forget, now, sleep)
+    finally:
+        drop_lock(lock)

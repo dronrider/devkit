@@ -99,12 +99,15 @@ func (g *queryGoSource) checkNameFlockAcquire(fn queryFunc, call *ast.CallExpr, 
 			}
 		case *ast.Ident:
 			if inLoop && n.Obj != nil && (n.Obj == fd || n.Obj == file) &&
-				(n.Pos() < call.Pos() || n.End() > call.End()) && !nameFlockClosesOnReturn(n, file, parents) {
+				(n.Pos() < call.Pos() || n.End() > call.End()) && nameFlockCloseReturn(n, file, parents) == nil {
 				issue = fmt.Errorf("proof.effect: повторный Flock должен использовать тот же открытый дескриптор")
 			}
 		}
 		return issue == nil
 	})
+	if issue == nil && !g.nameFlockTransfersLock(fn, loop, fd, file) {
+		return fmt.Errorf("proof.effect: после Flock укажите возврат того же открытого дескриптора под замком")
+	}
 	return issue
 }
 
@@ -120,9 +123,11 @@ func (g *queryGoSource) nameFlockFailureReturn(fn queryFunc, binding *ast.Assign
 	case *ast.CallExpr:
 		return g.namePackageSelector(fn, result.Fun, "errors", "New") || g.namePackageSelector(fn, result.Fun, "fmt", "Errorf")
 	case *ast.Ident:
-		attemptErr := binding.Lhs[0].(*ast.Ident)
-		if result.Obj == attemptErr.Obj && nameValueUnchangedWithin(fn.node.Body, binding, ret, result.Name) {
-			return true
+		if binding != nil {
+			attemptErr := binding.Lhs[0].(*ast.Ident)
+			if result.Obj == attemptErr.Obj && nameValueUnchangedWithin(fn.node.Body, binding, ret, result.Name) {
+				return true
+			}
 		}
 		return result.Obj != nil && slices.ContainsFunc(parents, func(node ast.Node) bool {
 			guard, ok := node.(*ast.IfStmt)
@@ -135,25 +140,171 @@ func (g *queryGoSource) nameFlockFailureReturn(fn queryFunc, binding *ast.Assign
 }
 
 // Closing the file is safe on a branch that immediately returns from acquire.
-func nameFlockClosesOnReturn(id *ast.Ident, file *ast.Object, parents []ast.Node) bool {
+func nameFlockCloseReturn(id *ast.Ident, file *ast.Object, parents []ast.Node) *ast.ReturnStmt {
 	if id.Obj != file || len(parents) < 4 || nameInsideFunctionLiteral(parents) {
-		return false
+		return nil
 	}
 	stack := parents[len(parents)-4:]
 	block, inBlock := stack[0].(*ast.BlockStmt)
 	statement, standalone := stack[1].(*ast.ExprStmt)
-	call, invoked := stack[2].(*ast.CallExpr)
-	sel, selected := stack[3].(*ast.SelectorExpr)
-	if !inBlock || !standalone || !invoked || !selected || statement.X != call ||
-		call.Fun != sel || sel.X != id || sel.Sel.Name != "Close" || len(call.Args) != 0 {
-		return false
+	if !inBlock || !standalone || nameFlockCloseReceiver(statement.X) != id {
+		return nil
 	}
 	next := slices.Index(block.List, ast.Stmt(statement)) + 1
 	if next >= len(block.List) {
+		return nil
+	}
+	ret, _ := block.List[next].(*ast.ReturnStmt)
+	return ret
+}
+
+func nameFlockCloseReceiver(expr ast.Expr) *ast.Ident {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok || len(call.Args) != 0 {
+		return nil
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Close" {
+		return nil
+	}
+	receiver, _ := sel.X.(*ast.Ident)
+	return receiver
+}
+
+// The acquired file can be returned directly or stored in the lock field
+// of a fresh guard. Other uses could replace the file or release the lock.
+func (g *queryGoSource) nameFlockTransfersLock(fn queryFunc, loop *ast.ForStmt, fd, file *ast.Object) bool {
+	tail := fn.node.Body.List[slices.Index(fn.node.Body.List, ast.Stmt(loop))+1:]
+	if file == nil || len(tail) == 0 {
 		return false
 	}
-	_, returns := block.List[next].(*ast.ReturnStmt)
-	return returns
+	allowed := map[*ast.Ident]bool{}
+	resource := file
+	if guard, held := g.nameFlockGuardBinding(fn, tail[0], file); guard != nil {
+		resource = guard.Obj
+		allowed[guard] = true
+		allowed[held.Key.(*ast.Ident)] = true
+		allowed[held.Value.(*ast.Ident)] = true
+	}
+	last, ok := tail[len(tail)-1].(*ast.ReturnStmt)
+	block := &ast.BlockStmt{List: tail}
+	if !ok || nameFlockReturnedFile(last, resource) == nil || !g.nameNestedFieldPrefix(fn, block, last) {
+		return false
+	}
+	valid := true
+	ast.PreorderStack(block, nil, func(node ast.Node, parents []ast.Node) bool {
+		if !valid {
+			return false
+		}
+		switch n := node.(type) {
+		case *ast.ReturnStmt:
+			if result := nameFlockReturnedFile(n, resource); result != nil {
+				allowed[result] = true
+			} else {
+				valid = g.nameFlockFailureReturn(fn, nil, n, parents)
+			}
+		case *ast.AssignStmt:
+			if resource != file && n.Tok == token.ASSIGN && len(n.Lhs) == 1 && len(n.Rhs) == 1 {
+				if field, ok := n.Lhs[0].(*ast.SelectorExpr); ok && field.Sel.Name == "State" {
+					if receiver, ok := field.X.(*ast.Ident); ok && receiver.Obj == resource {
+						allowed[receiver] = true
+					}
+				}
+			}
+		case *ast.BinaryExpr:
+			if resource != file && (n.Op == token.EQL || n.Op == token.NEQ) {
+				for _, expr := range []ast.Expr{n.X, n.Y} {
+					if member, ok := ast.Unparen(expr).(*ast.SelectorExpr); ok {
+						if state, ok := member.X.(*ast.SelectorExpr); ok && state.Sel.Name == "State" {
+							if receiver, ok := state.X.(*ast.Ident); ok && receiver.Obj == resource {
+								allowed[receiver] = true
+							}
+						}
+					}
+				}
+			}
+		case *ast.ExprStmt:
+			receiver := nameFlockCloseReceiver(n.X)
+			valid = receiver != nil && receiver.Obj == resource
+		case *ast.Ident:
+			if n.Obj == fd || n.Obj == file || n.Obj == resource {
+				cleanup := nameFlockCloseReturn(n, resource, parents)
+				valid = allowed[n] || cleanup != nil && nameFlockReturnedFile(cleanup, resource) == nil
+			}
+		case *ast.IfStmt:
+			valid = n.Init == nil
+		case *ast.BlockStmt:
+		case ast.Stmt, *ast.FuncLit:
+			valid = false
+		}
+		return valid
+	})
+	return valid
+}
+
+func nameFlockReturnedFile(ret *ast.ReturnStmt, file *ast.Object) *ast.Ident {
+	if len(ret.Results) != 2 {
+		return nil
+	}
+	value, ok := ast.Unparen(ret.Results[0]).(*ast.Ident)
+	err, isName := ast.Unparen(ret.Results[1]).(*ast.Ident)
+	if !ok || value.Obj != file || !isName || err.Name != "nil" || err.Obj != nil {
+		return nil
+	}
+	return value
+}
+
+func (g *queryGoSource) nameFlockGuardBinding(fn queryFunc, stmt ast.Stmt, file *ast.Object) (guard *ast.Ident, held *ast.KeyValueExpr) {
+	assign, ok := stmt.(*ast.AssignStmt)
+	if !ok || assign.Tok != token.DEFINE || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
+		return nil, nil
+	}
+	guard, ok = assign.Lhs[0].(*ast.Ident)
+	address, takesAddress := assign.Rhs[0].(*ast.UnaryExpr)
+	if !ok || guard.Obj == nil || guard.Obj.Decl != assign || !takesAddress || address.Op != token.AND {
+		return nil, nil
+	}
+	literal, ok := address.X.(*ast.CompositeLit)
+	if !ok {
+		return nil, nil
+	}
+	typeName, ok := literal.Type.(*ast.Ident)
+	if !ok || typeName.Obj == nil {
+		return nil, nil
+	}
+	decl, ok := typeName.Obj.Decl.(*ast.TypeSpec)
+	if !ok || decl.Assign.IsValid() {
+		return nil, nil
+	}
+	structure, ok := decl.Type.(*ast.StructType)
+	if !ok {
+		return nil, nil
+	}
+	field := nameNamedStructField(structure.Fields, "lock")
+	if field == nil {
+		return nil, nil
+	}
+	pointer, ok := field.Type.(*ast.StarExpr)
+	if !ok || !g.namePackageSelector(fn, pointer.X, "os", "File") {
+		return nil, nil
+	}
+	for _, expr := range literal.Elts {
+		entry, ok := expr.(*ast.KeyValueExpr)
+		if !ok {
+			return nil, nil
+		}
+		if nameIdentifier(entry.Key) == "lock" {
+			value, ok := entry.Value.(*ast.Ident)
+			if !ok || value.Obj != file || held != nil {
+				return nil, nil
+			}
+			held = entry
+		}
+	}
+	if held == nil {
+		return nil, nil
+	}
+	return guard, held
 }
 
 func (g *queryGoSource) nameFlockSuccess(fn queryFunc, call *ast.CallExpr) (*ast.ForStmt, *ast.BranchStmt, *ast.AssignStmt) {

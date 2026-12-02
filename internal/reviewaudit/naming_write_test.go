@@ -204,3 +204,19 @@ func File(old, path string) {
 		})
 	}
 }
+
+func TestNameWriteStringUnknownModeIsNotNoWrite(t *testing.T) {
+	source, at := nameCurrentProofFixture(t, `package sample
+import "os"
+func scenario(path, text string) {
+ mode := os.O_WRONLY
+ out, err := os.OpenFile(path, mode, 0600)
+ if err != nil { return }
+ defer out.Close()
+ out.WriteString(text)
+}
+`)
+	decl := at("func scenario")
+	e := Evidence{Object: decl + "#scenario", Check: "writes", Result: "not_applicable", Location: decl}
+	assertTargetCheck(t, checkNameEntry(e, decl, identifierWords("scenario"), source), "not_applicable запрещён")
+}

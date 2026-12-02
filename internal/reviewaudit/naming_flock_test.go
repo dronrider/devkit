@@ -72,8 +72,10 @@ func TestNameFlockAcquire(t *testing.T) {
 	const flags = "syscall.LOCK_EX|syscall.LOCK_NB"
 	const flock = "syscall.Flock(fd, " + flags + ")"
 	const success = "if err == nil { break }"
+	const guardBinding = "g := &Guard{lock: lock}\n"
 	for _, tc := range []struct {
-		name, beforeLoop, before, guard, after, want string
+		name, beforeLoop, before, guard, after, tail, want string
+		guardResult                                        bool
 	}{
 		{name: "checked_retry", guard: success},
 		{name: "checked_init", guard: "if err := " + flock + "; nil == err { break } else { lock.Close(); return nil, err }"},
@@ -86,6 +88,15 @@ func TestNameFlockAcquire(t *testing.T) {
 		{name: "success_before_flock", beforeLoop: "if other == nil { return nil, nil }", guard: success, want: "в обход успеха Flock"},
 		{name: "loop_rebinds_descriptor", guard: success, after: "fd = 0", want: "тот же открытый дескриптор"},
 		{name: "loop_closes_descriptor", guard: success, after: "lock.Close()", want: "тот же открытый дескриптор"},
+		{name: "success_then_closes_descriptor", guard: success, tail: "lock.Close(); return lock, nil", want: "дескриптора под замком"},
+		{name: "success_then_releases_lock", guard: success, tail: "syscall.Flock(fd, syscall.LOCK_UN); return lock, nil", want: "дескриптора под замком"},
+		{name: "success_returns_nothing", guard: success, tail: "return nil, nil", want: "дескриптора под замком"},
+		{name: "success_returns_guard", guard: success, guardResult: true, tail: guardBinding + "if other != nil { g.Close(); return nil, other }; if g.State.Task != path { g.State = State{Task: path} }; return g, nil"},
+		{name: "success_then_closes_guard", guard: success, guardResult: true, tail: guardBinding + "g.Close(); return g, nil", want: "дескриптора под замком"},
+		{name: "success_then_defers_close", guard: success, guardResult: true, tail: guardBinding + "defer g.Close(); return g, nil", want: "дескриптора под замком"},
+		{name: "success_replaces_guard_lock", guard: success, guardResult: true, tail: guardBinding + "g.lock = nil; return g, nil", want: "дескриптора под замком"},
+		{name: "success_replaces_guard", guard: success, guardResult: true, tail: guardBinding + "g = nil; return g, nil", want: "дескриптора под замком"},
+		{name: "cleanup_without_error", guard: success, guardResult: true, tail: guardBinding + "if other == nil { g.Close(); return nil, other }; return g, nil", want: "дескриптора под замком"},
 		{name: "failure_leaves_loop", guard: success, after: "if other != nil { break }", want: "нельзя обойти ветвь успеха Flock"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -94,10 +105,20 @@ func TestNameFlockAcquire(t *testing.T) {
 			if tc.name == "checked_init" {
 				attempt, retry = "", ""
 			}
+			resultType, tail := "*os.File", tc.tail
+			if tail == "" {
+				tail = "return lock, nil"
+			}
+			if tc.guardResult {
+				resultType = "*Guard"
+			}
 			source, at := nameCurrentProofFixture(t, `package sample
 import "os"
 import "syscall"
-func acquire(path string, other error) (*os.File, error) {
+type State struct { Task string }
+type Guard struct { lock *os.File; State State }
+func (g *Guard) Close() { g.lock.Close() }
+func acquire(path string, other error) (`+resultType+`, error) {
  `+opening+`
  if err != nil { return nil, err }
  lock := os.NewFile(uintptr(fd), path+".lock")
@@ -109,7 +130,7 @@ func acquire(path string, other error) (*os.File, error) {
    `+tc.after+`
    `+retry+`
  }
- return lock, nil
+ `+tail+`
 }
 `)
 			word := "acquire"

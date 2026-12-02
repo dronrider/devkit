@@ -41,7 +41,16 @@ func TestChatWaitCLI(t *testing.T) {
 	if mark, _ := chatwait.Read(root, local.Chat); mark.Signal != "neighbor" {
 		t.Fatalf("сигнал CLI потерян: %+v", mark)
 	}
+	env["HOME"] = t.TempDir()
+	env["DEVKIT_DASH_HOME"] = home
+	if _, err := chatWaitRun([]string{"signal", ticket}, getenv, now); err != nil {
+		t.Fatalf("не учтён домашний каталог соседнего дашборда: %v", err)
+	}
+	delete(env, "DEVKIT_DASH_HOME")
 	env[chatwait.Env], env["CODEX_THREAD_ID"] = local.Value(), "own-thread"
+	if _, err := chatWaitRun([]string{"signal", ticket}, getenv, now); err != nil {
+		t.Fatalf("не учтён каталог из настроек управляемого чата: %v", err)
+	}
 	if _, err := chatWaitRun([]string{"clear"}, getenv, now); err != nil {
 		t.Fatal(err)
 	}

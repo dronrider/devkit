@@ -22,10 +22,16 @@ func chatWaitRun(args []string, env func(string) string, now time.Time) (string,
 			return "", usage
 		}
 		home := env("HOME")
-		if home == "" {
-			return "", errors.New("для доставки сигнала нужен домашний каталог пользователя")
+		if configured := env("DEVKIT_DASH_HOME"); configured != "" {
+			home = configured
 		}
-		if err := chatwait.Signal(chatwait.Root(home), args[1]); err != nil {
+		root := chatwait.Root(home)
+		if local, err := chatwait.Parse(env(chatwait.Env)); err == nil {
+			root = local.Root
+		} else if home == "" {
+			return "", errors.New("для доставки сигнала нужен домашний каталог дашборда")
+		}
+		if err := chatwait.Signal(root, args[1]); err != nil {
 			return "", err
 		}
 		return "сигнал проверки принят", nil

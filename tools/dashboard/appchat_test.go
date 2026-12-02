@@ -146,6 +146,10 @@ for raw in sys.stdin:
         log("policy " + json.dumps(params))
         emit({"id": mid, "result": configured(params, params.get("threadId"))})
     elif m == "thread/read":
+        if mode() == "wait-history-refused":
+            log("read " + params.get("threadId", ""))
+            emit({"id": mid, "error": {"message": "history temporarily unreadable"}})
+            continue
         thread = thread_sample()
         thread["id"] = params.get("threadId")
         thread["turns"] = history()
@@ -174,6 +178,9 @@ for raw in sys.stdin:
             turns.append(turn)
             with open("fake-app-history", "w") as f:
                 json.dump(turns, f)
+        if current_mode == "wait-missing-ack":
+            emit({"id": mid, "result": {}})
+            continue
         if current_mode == "recover-die":
             sys.exit(2)
         if current_mode == "steer-fallback-uncertain":
@@ -214,6 +221,11 @@ for raw in sys.stdin:
             note("item/started", {"threadId": "th-1", "turnId": turn, "item": {
                 "type": "commandExecution", "id": "test-job", "processId": "51943", "status": "inProgress"}})
             while not os.path.exists("fake-app-release"):
+                time.sleep(0.01)
+        if params.get("turnTrigger") == "devkit-chat-wait" and os.path.exists("fake-app-rearm") and not os.path.exists("fake-app-rearm-release"):
+            note("item/completed", {"threadId": "th-1", "turnId": turn, "item": {
+                "type": "agentMessage", "text": "операция ещё идёт, назначаю следующую проверку"}})
+            while not os.path.exists("fake-app-rearm-release"):
                 time.sleep(0.01)
         if current_mode == "approval-denied":
             note("item/completed", {"item": {"type": "commandExecution", "command": "agentctl plan", "aggregatedOutput": "automatic approval review rejected: service access denied", "exitCode": 1}})
@@ -996,10 +1008,10 @@ func TestAppChatStopKillsDeafClient(t *testing.T) {
 
 	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/stop", "{}")
 	got := body(t, resp)
-	if !strings.Contains(got, "killed") {
+	if !strings.Contains(got, "killed") || !strings.Contains(got, "turn/interrupt не ответил за") {
 		t.Fatalf("глухой к прерыванию клиент не снят: %s", got)
 	}
-	appWaitFeed(t, e, sid, "ход остановлен снятием процесса")
+	appWaitFeed(t, e, sid, "ход остановлен снятием процесса: turn/interrupt не ответил за")
 	appWaitBusy(t, e, c, sid, false)
 }
 

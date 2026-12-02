@@ -4447,7 +4447,7 @@ func (s *server) handleChatArchive(w http.ResponseWriter, r *http.Request) {
 	}
 	done, err := s.chatArchive(sid, body.Archived)
 	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": fmt.Sprintf("архив не записался: %v", err)})
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
 	}
 	resp := map[string]any{"session": sid, "archived": body.Archived, "message": done.message}
@@ -4477,7 +4477,7 @@ func (s *server) chatArchive(sid string, on bool) (archDone, error) {
 	}
 	st.Archived = on
 	if err := s.chatStoreWrite(sid, st); err != nil {
-		return archDone{}, err
+		return archDone{}, fmt.Errorf("не удалось сохранить признак архива: %w", err)
 	}
 	if !on {
 		s.logf("чат %s возвращён из архива", sid)

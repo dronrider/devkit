@@ -1516,13 +1516,19 @@ func (s *server) appStop(w http.ResponseWriter, sid string) {
 		select {
 		case <-done:
 		case <-c.proc.dead:
+			err = errors.New("клиент завершился до подтверждения остановки")
 		case <-time.After(interruptCap):
+			err = errors.New("клиент подтвердил запрос и не завершил ход за " + interruptCap.String())
 		}
 	}
 	if !c.busyNow() {
 		writeJSON(w, http.StatusOK, map[string]any{"way": "stopped",
 			"message": "ход остановлен: реплика клиента оборвана"})
 		return
+	}
+	reason := "ход остался активным после запроса остановки"
+	if err != nil {
+		reason = err.Error()
 	}
 	c.proc.kill()
 	s.appMu.Lock()
@@ -1534,10 +1540,10 @@ func (s *server) appStop(w http.ResponseWriter, sid string) {
 	c.busy = false
 	c.mu.Unlock()
 	s.appFeedAppend(sid, []reply{{Role: "assistant", Fail: true,
-		Text: "ход остановлен снятием процесса: клиент не принял прерывание",
+		Text: "ход остановлен снятием процесса: " + reason,
 		Time: s.now().UTC().Format(time.RFC3339)}})
 	writeJSON(w, http.StatusOK, map[string]any{"way": "killed",
-		"message": "клиент не принял прерывание, процесс снят: разговор продолжится новой репликой"})
+		"message": "Процесс снят. Причина: " + reason + ". Разговор можно продолжить новой репликой."})
 }
 
 // appDrop снимает процесс разговора целиком: под смену модели, уборку в архив

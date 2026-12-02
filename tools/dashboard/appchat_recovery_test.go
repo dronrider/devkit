@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -292,5 +293,36 @@ func TestAppConversationOldUserRequestKeepsCurrentTimer(t *testing.T) {
 	}
 	if feed := readFile(t, e.s.appFeedFile(sid)); strings.Contains(feed, "Вопрос от снятого клиента") {
 		t.Fatalf("в ленту попал вопрос снятого клиента:\n%s", feed)
+	}
+}
+
+func TestAppChatArchiveKeepsStateOnDisarmFailure(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "дождись результата")
+	// A regular file where the marker lock directory should be prevents disarming.
+	locks := filepath.Join(e.s.appActiveDir(), "locks")
+	save := locks + ".saved"
+	if err := os.Rename(locks, save); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(locks, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := e.s.chatArchive(sid, true)
+	if err != nil || !strings.Contains(result.message, "не удалось снять ожидание") || !e.s.chatStoreRead(sid).Archived || e.s.appLive(sid) != nil {
+		t.Fatalf("результат архивирования %q: %v", result.message, err)
+	}
+	if _, err := e.s.chatArchive(sid, false); err == nil || !e.s.chatStoreRead(sid).Archived {
+		t.Fatal("возврат с неснятым ожиданием должен оставить чат в архиве")
+	}
+	if err := os.Remove(locks); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(save, locks); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.chatArchive(sid, false); err != nil || e.s.appConversationActive(sid) {
+		t.Fatalf("возврат после восстановления хранилища: %v", err)
 	}
 }

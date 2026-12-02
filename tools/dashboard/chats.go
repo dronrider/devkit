@@ -4470,6 +4470,11 @@ type archDone struct {
 // про несостоявшееся снятие сказано словами.
 func (s *server) chatArchive(sid string, on bool) (archDone, error) {
 	st := s.chatStoreRead(sid)
+	if !on && st.Archived && st.Protocol != "" {
+		if err := s.appConversationDisarm(sid); err != nil {
+			return archDone{}, fmt.Errorf("разговор остаётся в архиве: не снято прежнее ожидание: %w", err)
+		}
+	}
 	st.Archived = on
 	if err := s.chatStoreWrite(sid, st); err != nil {
 		return archDone{}, err
@@ -4481,10 +4486,13 @@ func (s *server) chatArchive(sid string, on bool) (archDone, error) {
 	// Разговор чужого протокола окна в tmux не держит: уборка снимает его
 	// процесс, а лента и нить клиента остаются лежать до возврата из архива.
 	if st.Protocol != "" {
-		if err := s.appConversationDisarm(sid); err != nil {
-			return archDone{}, err
-		}
+		disarmErr := s.appConversationDisarm(sid)
 		s.appDrop(sid, "уборка в архив")
+		if disarmErr != nil {
+			msg := fmt.Sprintf("разговор убран в архив, процесс клиента снят, не удалось снять ожидание: %v", disarmErr)
+			s.logf("чат %s: %s", sid, msg)
+			return archDone{message: msg}, nil
+		}
 		s.logf("чат %s убран в архив, процесс клиента снят", sid)
 		return archDone{message: "разговор убран в архив, процесс клиента снят: лента сохранится"}, nil
 	}

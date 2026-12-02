@@ -66,3 +66,53 @@ func TestNameSystemFlock(t *testing.T) {
 		})
 	}
 }
+
+func TestNameFlockAcquire(t *testing.T) {
+	const opening = `fd, err := syscall.Open(path+".lock", syscall.O_CREAT|syscall.O_RDWR|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0600)`
+	const flags = "syscall.LOCK_EX|syscall.LOCK_NB"
+	const flock = "syscall.Flock(fd, " + flags + ")"
+	const success = "if err == nil { break }"
+	for _, tc := range []struct {
+		name, before, guard, after, want string
+	}{
+		{name: "checked_retry", guard: success},
+		{name: "checked_init", guard: "if err := " + flock + "; nil == err { break } else { lock.Close(); return nil, err }"},
+		{name: "unrelated_error", guard: "if other == nil { break }", want: "результат этого Flock"},
+		{name: "break_on_error", guard: "if err != nil { break }", want: "результат этого Flock"},
+		{name: "result_overwritten", before: "err = nil", guard: success, want: "результат этого Flock"},
+		{name: "failure_leaves_loop", guard: success, after: "if other != nil { break }", want: "в обход успеха Flock"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			attempt := "err = " + flock
+			if tc.name == "checked_init" {
+				attempt = ""
+			}
+			source, at := nameCurrentProofFixture(t, `package sample
+import "os"
+import "syscall"
+func acquire(path string, other error) (*os.File, error) {
+ `+opening+`
+ if err != nil { return nil, err }
+ lock := os.NewFile(uintptr(fd), path+".lock")
+ for {
+   `+attempt+`
+   `+tc.before+`
+   `+tc.guard+`
+   `+tc.after+`
+   if err != syscall.EAGAIN { lock.Close(); return nil, err }
+ }
+ return lock, nil
+}
+`)
+			word := "acquire"
+			e := Evidence{
+				Check: "writes", Result: "checked",
+				ObjectComparison: &NameObjectComparison{Expected: []string{word}, Actual: "fd", ActualAt: at(flock),
+					Proof: &NameObjectProof{Expression: flock, Effect: &NameSystemWrite{Kind: "flock", OpenAt: at(opening), Path: `path+".lock"`},
+						Words: []NameProofWord{{Word: word, Role: "object", Fact: ReviewFact{Location: at(flock), Quote: flock, Value: "syscall.Flock", Text: "Замок берётся на открытом дескрипторе."}}}}},
+				WriteEvidence: &WriteEvidence{Word: &word, Target: "fd", Value: flags, WriteAt: at(flock)},
+			}
+			assertTargetCheck(t, checkNameEntry(e, at("func acquire"), []string{word}, source), tc.want)
+		})
+	}
+}

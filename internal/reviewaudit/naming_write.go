@@ -46,7 +46,7 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 		switch call.Sel.Name {
 		case "Remove", "RemoveAll", "Rename":
 			return g.namePackageSelector(fn, call, "os", call.Sel.Name)
-		case "Write":
+		case "Write", "WriteString":
 			return true
 		case "WriteFile":
 			return g.importPath(fn, nameIdentifier(call.X)) == "os"
@@ -87,14 +87,17 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 			return fmt.Errorf("write_evidence.file: укажите Fprintf на дескрипторе из os.OpenFile, полный вызов как value и роль destination")
 		}
 		path = open.Args[0]
-	case "Write":
+	case "Write", "WriteString":
+		if operation == "WriteString" && !g.nameOperationReachable(fn, write) {
+			return fmt.Errorf("write_evidence.file: нужен достижимый вызов WriteString в проверяемой функции")
+		}
 		open = g.nameOpenFileForWrite(fn, write)
 		if open == nil {
-			return fmt.Errorf("write_evidence.file: укажите Write на том же файловом дескрипторе, который вернул os.OpenFile")
+			return fmt.Errorf("write_evidence.file: укажите %s на том же файловом дескрипторе, который вернул os.OpenFile", operation)
 		}
 		path, payload = open.Args[0], write.Args[0]
 		if !sameNameExpression(payload, w.Value) {
-			return fmt.Errorf("write_evidence.value: укажите фактический аргумент Write")
+			return fmt.Errorf("write_evidence.value: укажите фактический аргумент %s", operation)
 		}
 	}
 	if path == nil || f.Path != w.Target || f.Path == "" || !sameNameExpression(path, f.Path) {
@@ -189,7 +192,7 @@ func (g *queryGoSource) nameOpenFileForWrite(fn queryFunc, write *ast.CallExpr) 
 	var receiver string
 	formatted := sel.Sel.Name == "Fprintf"
 	switch {
-	case sel.Sel.Name == "Write" && len(write.Args) == 1:
+	case (sel.Sel.Name == "Write" || sel.Sel.Name == "WriteString") && len(write.Args) == 1:
 		receiver = nameIdentifier(sel.X)
 	case formatted && len(write.Args) >= 2 && g.namePackageSelector(fn, write.Fun, "fmt", "Fprintf"):
 		receiver = nameIdentifier(write.Args[0])
@@ -207,11 +210,46 @@ func (g *queryGoSource) nameOpenFileForWrite(fn queryFunc, write *ast.CallExpr) 
 		if !ok || len(open.Args) != 3 {
 			continue
 		}
-		if g.namePackageSelector(fn, open.Fun, "os", "OpenFile") {
-			return open
+		if !g.namePackageSelector(fn, open.Fun, "os", "OpenFile") {
+			continue
 		}
+		if sel.Sel.Name == "WriteString" {
+			file, _ := sel.X.(*ast.Ident)
+			if file == nil || file.Obj == nil || file.Obj.Decl != binding ||
+				!g.nameOperationReachable(fn, binding) || !g.nameOperationReachable(fn, write) ||
+				!nameFileReadyForStringWrite(fn.node.Body, binding, write, file.Obj) {
+				continue
+			}
+		}
+		return open
 	}
 	return nil
+}
+
+// A direct deferred Close keeps the descriptor available for this write.
+func nameFileReadyForStringWrite(body *ast.BlockStmt, open, write ast.Node, file *ast.Object) bool {
+	ready := true
+	ast.PreorderStack(body, nil, func(node ast.Node, parents []ast.Node) bool {
+		if !ready || node.Pos() >= write.Pos() {
+			return false
+		}
+		id, ok := node.(*ast.Ident)
+		if !ok || id.Obj != file || id.Pos() <= open.End() {
+			return true
+		}
+		if len(parents) >= 3 {
+			sel, selection := parents[len(parents)-1].(*ast.SelectorExpr)
+			call, invocation := parents[len(parents)-2].(*ast.CallExpr)
+			if selection && invocation && sel.X == id && call.Fun == sel && sel.Sel.Name == "Close" && len(call.Args) == 0 {
+				if deferred, ok := parents[len(parents)-3].(*ast.DeferStmt); ok && deferred.Call == call {
+					return true
+				}
+			}
+		}
+		ready = false
+		return false
+	})
+	return ready
 }
 
 func (g *queryGoSource) checkNameFileContent(e Evidence, fn queryFunc, write *ast.CallExpr, recorded ast.Expr) error {

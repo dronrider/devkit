@@ -103,6 +103,14 @@ func TestNamePythonResultFlow(t *testing.T) {
     if not produce_value(item):
         raise ValueError()
 `
+	const insideTry = `def consume(item):
+    try:
+        if not produce_value(item):
+            return
+        process(item)
+    finally:
+        close()
+`
 	const filter = `def consume(items):
     import producer as origin
     matches = [item for item in items if origin.produce_value(item)]
@@ -128,6 +136,16 @@ if __name__ == "__main__":
 		crossFile                                                      bool
 	}{
 		{name: "direct condition", body: condition, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)"},
+
+		{name: "condition in try finally", body: insideTry, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)"},
+		{name: "wrong consumer in try finally", body: insideTry, declaration: "def consume(", call: "if not produce_value", use: "process(item)", want: "чтение полученного значения"},
+		{name: "unreachable condition in try finally", body: insideTry, replace: "        if not produce_value", with: "        return\n        if not produce_value",
+			declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)", want: "результат которого используется"},
+		{name: "nested function in try finally", body: insideTry, replace: "        if not produce_value(item):\n            return",
+			with:        "        def nested():\n            if not produce_value(item):\n                return",
+			declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)", want: "результат которого используется"},
+		{name: "return from try overridden in finally", body: condition, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)",
+			producerCode: "def produce_value(item):\n    try:\n        return item\n    finally:\n        return False\n", want: "достижимый возврат"},
 
 		{name: "generator result is not the return", body: condition, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)",
 			producerCode: "def produce_value(item):\n    yield False\n    return item\n", want: "yield"},

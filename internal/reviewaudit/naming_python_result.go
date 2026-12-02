@@ -230,7 +230,7 @@ def iterable_empty(node):
     value = literal(node)
     return isinstance(value, (str, bytes, list, tuple, set, dict)) and not value
 
-def visit(body, imports, sites, values=None):
+def visit(body, imports, sites, values=None, consumer=False):
     # Imports from a branch stay in that branch. The scanner assumes that a
     # call, a nonconstant condition, or iteration may run normally.
     for index, stmt in enumerate(body):
@@ -242,28 +242,32 @@ def visit(body, imports, sites, values=None):
             imports = (*imports, stmt)
         elif isinstance(stmt, ast.If):
             known = truth(stmt.test, values)
-            yes = known is not False and visit(stmt.body, imports, sites, values)
-            no = known is not True and visit(stmt.orelse, imports, sites, values)
+            yes = known is not False and visit(stmt.body, imports, sites, values, consumer)
+            no = known is not True and visit(stmt.orelse, imports, sites, values, consumer)
             if not (yes or no):
                 return False
         elif isinstance(stmt, ast.Try):
             if stmt.finalbody:
+                # A use in the try body is evaluated before cleanup. Cleanup can
+                # replace a return or stop execution before the next statement.
+                if consumer and not stmt.handlers and not stmt.orelse:
+                    visit(stmt.body, imports, sites, values, consumer)
                 return False
-            if not visit(stmt.body, imports, sites, values) or not visit(stmt.orelse, imports, sites, values):
+            if not visit(stmt.body, imports, sites, values, consumer) or not visit(stmt.orelse, imports, sites, values, consumer):
                 return False
         elif isinstance(stmt, ast.For):
             if not iterable_empty(stmt.iter):
-                visit(stmt.body, imports, sites, values)
+                visit(stmt.body, imports, sites, values, consumer)
             if stmt.orelse:
                 return False
         elif isinstance(stmt, ast.While):
             known = truth(stmt.test, values)
             if known is not False:
-                visit(stmt.body, imports, sites, values)
+                visit(stmt.body, imports, sites, values, consumer)
             if known is True or stmt.orelse:
                 return False
         elif isinstance(stmt, ast.With):
-            if not visit(stmt.body, imports, sites, values):
+            if not visit(stmt.body, imports, sites, values, consumer):
                 return False
         elif isinstance(stmt, UNSUPPORTED):
             return False
@@ -396,7 +400,7 @@ def check(request):
         return "flow.caller: укажите устойчивое объявление функции Python и её потребителя"
 
     sites = {}
-    visit(body, (), sites)
+    visit(body, (), sites, consumer=True)
     wanted_use = shape(expression(request["use"]))
     value = request["value"]
     read_count = 0

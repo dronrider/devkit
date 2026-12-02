@@ -186,6 +186,42 @@ func (g *queryGoSource) nameUniverseIdentifier(fn queryFunc, name string) bool {
 	return true
 }
 
+func (g *queryGoSource) nameOperationReachable(fn queryFunc, target ast.Node) bool {
+	reaches := false
+	ast.PreorderStack(fn.node.Body, nil, func(node ast.Node, parents []ast.Node) bool {
+		if node.Pos() > target.Pos() || node.End() < target.End() {
+			return false
+		}
+		if node != target {
+			return true
+		}
+		for _, parent := range parents {
+			switch n := parent.(type) {
+			case *ast.BlockStmt:
+				if !g.nameNestedFieldPrefix(fn, n, target) {
+					return false
+				}
+			case *ast.IfStmt:
+				inThen := n.Body.Pos() <= target.Pos() && target.End() <= n.Body.End()
+				inElse := n.Else != nil && n.Else.Pos() <= target.Pos() && target.End() <= n.Else.End()
+				if b, known := g.nameNestedFieldCondition(fn, n.Cond); known && (inThen || inElse) && b != inThen {
+					return false
+				}
+			case *ast.ForStmt:
+				if n.Init != nil || n.Cond != nil || n.Post != nil {
+					return false
+				}
+			case *ast.AssignStmt, *ast.ExprStmt, *ast.ReturnStmt:
+			default:
+				return false
+			}
+		}
+		reaches = true
+		return false
+	})
+	return reaches
+}
+
 func nameValueUnchangedWithin(block ast.Node, from, to ast.Node, value string) bool {
 	if from.End() >= to.Pos() || to.End() > block.End() {
 		return false

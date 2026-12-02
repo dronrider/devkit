@@ -17,14 +17,14 @@ func (g *queryGoSource) checkNameFlock(e Evidence, fn queryFunc, call *ast.CallE
 		return fmt.Errorf("proof.effect: укажите syscall.Flock с точными аргументами дескриптора и режима блокировки")
 	}
 	fd, wrapped := g.nameFlockDescriptor(fn, call.Args[0])
-	if fd == nil || fd.Obj == nil || fd.Name != pair.Actual || !g.nameFlockReachable(fn, call) {
+	if fd == nil || fd.Obj == nil || fd.Name != pair.Actual || !g.nameOperationReachable(fn, call) {
 		return fmt.Errorf("proof.effect: нужен достижимый syscall.Flock с именем дескриптора в actual")
 	}
 	binding, ok := fd.Obj.Decl.(*ast.AssignStmt)
 	if !ok || binding.Tok != token.DEFINE || len(binding.Lhs) != 2 || len(binding.Rhs) != 1 ||
 		nameIdentifier(binding.Lhs[0]) != fd.Name || !slices.Contains(fn.node.Body.List, ast.Stmt(binding)) ||
 		nameRef(fn, g.fset.Position(binding.Pos()).Line) != effect.OpenAt || binding.End() >= call.Pos() ||
-		!g.nameFlockReachable(fn, binding) {
+		!g.nameOperationReachable(fn, binding) {
 		return fmt.Errorf("proof.effect.open_at: укажите создание того же локального дескриптора перед Flock")
 	}
 	open, ok := binding.Rhs[0].(*ast.CallExpr)
@@ -43,8 +43,12 @@ func (g *queryGoSource) checkNameFlock(e Evidence, fn queryFunc, call *ast.CallE
 	if !g.nameFlockChecksOpen(fn, binding, call) {
 		return fmt.Errorf("proof.effect: до Flock нужно вернуть управление при ошибке открытия дескриптора")
 	}
-	if e.Result == "checked" && !slices.EqualFunc(nameProofObjects(pair), []string{"lock"}, strings.EqualFold) &&
-		len(nameProofObjects(pair)) != 0 {
+	if slices.EqualFunc(pair.Expected, []string{"acquire"}, strings.EqualFold) {
+		if err := g.checkNameFlockAcquire(fn, call); err != nil {
+			return err
+		}
+	} else if objects := nameProofObjects(pair); e.Result == "checked" && len(objects) != 0 &&
+		!slices.EqualFunc(objects, []string{"lock"}, strings.EqualFold) {
 		return fmt.Errorf("proof.effect: операция подтверждает файловый замок")
 	}
 	return checkNameWriteWordLinks(pair.Proof.Words, nameWriteLines(e, map[string]bool{write.WriteAt: true, effect.OpenAt: true}))
@@ -67,8 +71,60 @@ func (g *queryGoSource) nameFlockChecksOpen(fn queryFunc, binding *ast.AssignStm
 	if _, ok := guard.Body.List[0].(*ast.ReturnStmt); !ok {
 		return false
 	}
-	cond, ok := ast.Unparen(guard.Cond).(*ast.BinaryExpr)
-	if !ok || cond.Op != token.NEQ {
+	return g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.NEQ)
+}
+
+func (g *queryGoSource) checkNameFlockAcquire(fn queryFunc, call *ast.CallExpr) error {
+	loop, success := g.nameFlockSuccess(fn, call)
+	if success == nil {
+		return fmt.Errorf("proof.effect: проверьте результат этого Flock перед выходом из цикла захвата")
+	}
+	for node := range ast.Preorder(fn.node.Body) {
+		jump, ok := node.(*ast.BranchStmt)
+		if ok && (jump.Tok == token.GOTO || jump.Tok == token.BREAK && jump != success &&
+			loop.Pos() <= jump.Pos() && jump.End() <= loop.End()) {
+			return fmt.Errorf("proof.effect: нельзя выйти из цикла захвата в обход успеха Flock")
+		}
+	}
+	return nil
+}
+
+func (g *queryGoSource) nameFlockSuccess(fn queryFunc, call *ast.CallExpr) (*ast.ForStmt, *ast.BranchStmt) {
+	for _, stmt := range fn.node.Body.List {
+		loop, ok := stmt.(*ast.ForStmt)
+		if !ok || loop.Init != nil || loop.Cond != nil || loop.Post != nil {
+			continue
+		}
+		for i, attempt := range loop.Body.List {
+			binding, _ := attempt.(*ast.AssignStmt)
+			guard, _ := attempt.(*ast.IfStmt)
+			switch {
+			case guard != nil:
+				binding, _ = guard.Init.(*ast.AssignStmt)
+			case binding != nil && i+1 < len(loop.Body.List):
+				guard, _ = loop.Body.List[i+1].(*ast.IfStmt)
+				if guard != nil && guard.Init != nil {
+					guard = nil
+				}
+			}
+			if binding == nil || len(binding.Rhs) != 1 || binding.Rhs[0] != call || len(binding.Lhs) != 1 ||
+				(binding.Tok != token.ASSIGN && binding.Tok != token.DEFINE) || guard == nil || len(guard.Body.List) != 1 {
+				continue
+			}
+			errID, ok := binding.Lhs[0].(*ast.Ident)
+			jump, breaks := guard.Body.List[0].(*ast.BranchStmt)
+			if ok && errID.Obj != nil && breaks && jump.Tok == token.BREAK && jump.Label == nil &&
+				g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.EQL) {
+				return loop, jump
+			}
+		}
+	}
+	return nil, nil
+}
+
+func (g *queryGoSource) nameFlockNilComparison(fn queryFunc, expr ast.Expr, err *ast.Object, op token.Token) bool {
+	cond, ok := ast.Unparen(expr).(*ast.BinaryExpr)
+	if !ok || cond.Op != op {
 		return false
 	}
 	left, leftOK := ast.Unparen(cond.X).(*ast.Ident)
@@ -76,10 +132,10 @@ func (g *queryGoSource) nameFlockChecksOpen(fn queryFunc, binding *ast.AssignStm
 	if !leftOK || !rightOK {
 		return false
 	}
-	if right.Obj == errID.Obj {
+	if right.Obj == err {
 		left, right = right, left
 	}
-	return left.Obj == errID.Obj && right.Obj == nil && right.Name == "nil" && g.nameUniverseIdentifier(fn, "nil")
+	return left.Obj == err && right.Obj == nil && right.Name == "nil" && g.nameUniverseIdentifier(fn, "nil")
 }
 
 func (g *queryGoSource) nameFlockDescriptor(fn queryFunc, expr ast.Expr) (*ast.Ident, bool) {
@@ -124,42 +180,6 @@ func (g *queryGoSource) nameFlockFlags(fn queryFunc, expr ast.Expr, pkg string, 
 		return true
 	}
 	return collect(expr) && !slices.ContainsFunc(required, func(name string) bool { return !found[name] })
-}
-
-func (g *queryGoSource) nameFlockReachable(fn queryFunc, target ast.Node) bool {
-	reaches := false
-	ast.PreorderStack(fn.node.Body, nil, func(node ast.Node, parents []ast.Node) bool {
-		if node.Pos() > target.Pos() || node.End() < target.End() {
-			return false
-		}
-		if node != target {
-			return true
-		}
-		for _, parent := range parents {
-			switch n := parent.(type) {
-			case *ast.BlockStmt:
-				if !g.nameNestedFieldPrefix(fn, n, target) {
-					return false
-				}
-			case *ast.IfStmt:
-				inThen := n.Body.Pos() <= target.Pos() && target.End() <= n.Body.End()
-				inElse := n.Else != nil && n.Else.Pos() <= target.Pos() && target.End() <= n.Else.End()
-				if b, known := g.nameNestedFieldCondition(fn, n.Cond); known && (inThen || inElse) && b != inThen {
-					return false
-				}
-			case *ast.ForStmt:
-				if n.Init != nil || n.Cond != nil || n.Post != nil {
-					return false
-				}
-			case *ast.AssignStmt, *ast.ExprStmt, *ast.ReturnStmt:
-			default:
-				return false
-			}
-		}
-		reaches = true
-		return false
-	})
-	return reaches
 }
 
 func (g *queryGoSource) nameFlockStable(fn queryFunc, from, to ast.Node, fd *ast.Ident, wrapped bool) bool {

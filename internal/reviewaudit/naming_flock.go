@@ -188,7 +188,7 @@ func (g *queryGoSource) nameFlockTransfersLock(fn queryFunc, loop *ast.ForStmt, 
 	}
 	last, ok := tail[len(tail)-1].(*ast.ReturnStmt)
 	block := &ast.BlockStmt{List: tail}
-	if !ok || nameFlockReturnedFile(last, resource) == nil || !g.nameNestedFieldPrefix(fn, block, last) {
+	if !ok || nameFlockReturnedResource(last, resource) == nil || !g.nameNestedFieldPrefix(fn, block, last) {
 		return false
 	}
 	valid := true
@@ -198,7 +198,7 @@ func (g *queryGoSource) nameFlockTransfersLock(fn queryFunc, loop *ast.ForStmt, 
 		}
 		switch n := node.(type) {
 		case *ast.ReturnStmt:
-			if result := nameFlockReturnedFile(n, resource); result != nil {
+			if result := nameFlockReturnedResource(n, resource); result != nil {
 				allowed[result] = true
 			} else {
 				valid = g.nameFlockFailureReturn(fn, nil, n, parents)
@@ -229,7 +229,7 @@ func (g *queryGoSource) nameFlockTransfersLock(fn queryFunc, loop *ast.ForStmt, 
 		case *ast.Ident:
 			if n.Obj == fd || n.Obj == file || n.Obj == resource {
 				cleanup := nameFlockCloseReturn(n, resource, parents)
-				valid = allowed[n] || cleanup != nil && nameFlockReturnedFile(cleanup, resource) == nil
+				valid = allowed[n] || cleanup != nil && nameFlockReturnedResource(cleanup, resource) == nil
 			}
 		case *ast.IfStmt:
 			valid = n.Init == nil
@@ -242,13 +242,13 @@ func (g *queryGoSource) nameFlockTransfersLock(fn queryFunc, loop *ast.ForStmt, 
 	return valid
 }
 
-func nameFlockReturnedFile(ret *ast.ReturnStmt, file *ast.Object) *ast.Ident {
+func nameFlockReturnedResource(ret *ast.ReturnStmt, resource *ast.Object) *ast.Ident {
 	if len(ret.Results) != 2 {
 		return nil
 	}
 	value, ok := ast.Unparen(ret.Results[0]).(*ast.Ident)
 	err, isName := ast.Unparen(ret.Results[1]).(*ast.Ident)
-	if !ok || value.Obj != file || !isName || err.Name != "nil" || err.Obj != nil {
+	if !ok || value.Obj != resource || !isName || err.Name != "nil" || err.Obj != nil {
 		return nil
 	}
 	return value
@@ -284,8 +284,7 @@ func (g *queryGoSource) nameFlockGuardBinding(fn queryFunc, stmt ast.Stmt, file 
 	if field == nil {
 		return nil, nil
 	}
-	pointer, ok := field.Type.(*ast.StarExpr)
-	if !ok || !g.namePackageSelector(fn, pointer.X, "os", "File") {
+	if !g.nameOSFileType(fn, field.Type) {
 		return nil, nil
 	}
 	for _, expr := range literal.Elts {

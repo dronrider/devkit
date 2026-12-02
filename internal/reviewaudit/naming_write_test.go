@@ -220,3 +220,35 @@ func scenario(path, text string) {
 	e := Evidence{Object: decl + "#scenario", Check: "writes", Result: "not_applicable", Location: decl}
 	assertTargetCheck(t, checkNameEntry(e, decl, identifierWords("scenario"), source), "not_applicable запрещён")
 }
+
+func TestNamePossibleStringFileWriteRejectsNoWrites(t *testing.T) {
+	const open = `out, err := os.OpenFile(path, os.O_WRONLY, 0600)
+ if err != nil { return }
+ defer out.Close()
+ `
+	const possible = "возможная запись WriteString"
+	for _, tc := range []struct {
+		name, body, want string
+	}{
+		{"literal_range", open + "for _, item := range []string{text} { out.WriteString(item) }", possible},
+		{"nested_opening", "if enabled { " + open + "out.WriteString(text) }", possible},
+		{"descriptor_alias", open + "alias := out; alias.WriteString(text)", possible},
+		{"file_parameter", "file.WriteString(text)", possible},
+		{"local_buffer", "var out strings.Builder; out.WriteString(text)", ""},
+		{"shadowing_buffer", open + "{ out := strings.Builder{}; out.WriteString(text) }", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, at := nameCurrentProofFixture(t, `package sample
+import "os"
+import "strings"
+var _ strings.Builder
+func scenario(path, text string, enabled bool, file *os.File) {
+ `+tc.body+`
+}
+`)
+			decl := at("func scenario")
+			e := Evidence{Object: decl + "#scenario", Check: "writes", Result: "not_applicable", Location: decl}
+			assertTargetCheck(t, checkNameEntry(e, decl, identifierWords("scenario"), source), tc.want)
+		})
+	}
+}

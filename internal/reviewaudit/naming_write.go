@@ -187,6 +187,59 @@ func (g *queryGoSource) nameFileDestinationMatches(fn queryFunc, pair *NameObjec
 	return false
 }
 
+// Seeing a file receiver is enough to rule out absence of writes. Positive
+// evidence separately checks the execution path, the open mode and the value.
+func (g *queryGoSource) namePossibleFileWrite(fn queryFunc, call *ast.CallExpr, sel *ast.SelectorExpr) bool {
+	if sel.Sel.Name != "WriteString" {
+		return g.nameOpenFileForWrite(fn, call) != nil
+	}
+	receiver, ok := ast.Unparen(sel.X).(*ast.Ident)
+	if !ok || len(call.Args) != 1 {
+		return false
+	}
+	seen := map[*ast.Object]bool{}
+	for obj := receiver.Obj; obj != nil && !seen[obj]; {
+		seen[obj] = true
+		switch binding := obj.Decl.(type) {
+		case *ast.Field:
+			return g.nameOSFileType(fn, binding.Type)
+		case *ast.ValueSpec:
+			return g.nameOSFileType(fn, binding.Type)
+		case *ast.AssignStmt:
+			if g.nameOpenFileBinding(fn, binding) != nil && nameUsesObject(binding.Lhs[0], obj) {
+				return true
+			}
+			if binding.Tok != token.DEFINE || len(binding.Lhs) != 1 || len(binding.Rhs) != 1 {
+				return false
+			}
+			alias, ok := ast.Unparen(binding.Rhs[0]).(*ast.Ident)
+			if !ok {
+				return false
+			}
+			obj = alias.Obj
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+func (g *queryGoSource) nameOSFileType(fn queryFunc, typ ast.Expr) bool {
+	pointer, ok := ast.Unparen(typ).(*ast.StarExpr)
+	return ok && g.namePackageSelector(fn, pointer.X, "os", "File")
+}
+
+func (g *queryGoSource) nameOpenFileBinding(fn queryFunc, binding *ast.AssignStmt) *ast.CallExpr {
+	if binding.Tok != token.DEFINE || len(binding.Lhs) != 2 || len(binding.Rhs) != 1 {
+		return nil
+	}
+	open, ok := binding.Rhs[0].(*ast.CallExpr)
+	if !ok || len(open.Args) != 3 || !g.namePackageSelector(fn, open.Fun, "os", "OpenFile") {
+		return nil
+	}
+	return open
+}
+
 func (g *queryGoSource) nameOpenFileForWrite(fn queryFunc, write *ast.CallExpr) *ast.CallExpr {
 	sel, ok := write.Fun.(*ast.SelectorExpr)
 	if !ok {
@@ -205,15 +258,12 @@ func (g *queryGoSource) nameOpenFileForWrite(fn queryFunc, write *ast.CallExpr) 
 	}
 	for _, stmt := range fn.node.Body.List {
 		binding, ok := stmt.(*ast.AssignStmt)
-		if !ok || binding.Tok != token.DEFINE || len(binding.Lhs) != 2 || len(binding.Rhs) != 1 ||
-			nameIdentifier(binding.Lhs[0]) != receiver || !nameValueUnchangedWithin(fn.node.Body, binding, write, receiver) {
+		if !ok {
 			continue
 		}
-		open, ok := binding.Rhs[0].(*ast.CallExpr)
-		if !ok || len(open.Args) != 3 {
-			continue
-		}
-		if !g.namePackageSelector(fn, open.Fun, "os", "OpenFile") {
+		open := g.nameOpenFileBinding(fn, binding)
+		if open == nil || nameIdentifier(binding.Lhs[0]) != receiver ||
+			!nameValueUnchangedWithin(fn.node.Body, binding, write, receiver) {
 			continue
 		}
 		if sel.Sel.Name == "WriteString" {

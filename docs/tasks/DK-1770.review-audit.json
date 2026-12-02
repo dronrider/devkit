@@ -1,0 +1,3174 @@
+{
+  "architecture": {
+    "goal": "Подтвердить три файловых записи Python без доверенного ключа в штатной проверке STYLE-001.",
+    "decision": "Варианты write_evidence.python направляют запись в отдельный разбор фиксированных цепочек Python AST. Тот же Go-валидатор сверяет ревизию, координаты и связь имён с подтверждёнными строками.",
+    "boundaries": "Текст читается из проверяемого снимка. В подпроцессе выполняется поставляемый AST-валидатор, исходники передаются как данные. Подпись остаётся отдельной формой; статическая ветвь допускает обычное разрешение модулей, штатные данные успешной ветви и контракты вызова журнала и возврата передачи.",
+    "alternative": "Обобщённый интерпретатор Python потребовал бы моделировать загрузку модулей, типы и файловые эффекты. Здесь достаточно трёх зафиксированных протоколов и отказа при несовпадении. Динамический маршрут остаётся доступен для другой структуры.",
+    "justification": "Цепочка вызова, запись и чтение совпадают у всех трёх исходных объектов. Проверка использует уже существующий изолированный запуск Python с пятисекундным пределом. Данные независимой подписи проверяются по прежней ветви.",
+    "result": "checked",
+    "evidence": [
+      "internal/reviewaudit/naming.go:197 выбирает отдельную ветвь; internal/reviewaudit/naming_python_state.go:40 сверяет формат и координаты.",
+      "internal/reviewaudit/naming_python_state_ast.go:692, internal/reviewaudit/naming_python_state_ast.go:580, internal/reviewaudit/naming_python_state_ast.go:746 связывают путь, получателя и чтение.",
+      "internal/reviewaudit/naming_python_ast.go:22 начинает изолированный процесс; tools/taskctl/README.md:1783 описывает условие успешной ветви.",
+      "internal/reviewaudit/naming_python_state_test.go:199 проверяет два класса вложенных эффектов и диагностический отказ. В отдельном дереве audit-record принял все три записи из 75efb258f."
+    ]
+  },
+  "base_sha": "d9a2381bbdb451d924dac324acca7cc9a3d83722",
+  "code_hash": "09e2b90c4eba3cc21173ba8e245dd320027853af6ee901b179b1fddce0e60021",
+  "head_sha": "a2b2ee7532fe373ed626fb5d5cb3dffc84de2dc2",
+  "id": "DK-1770",
+  "rules": [
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "observation": "Пакет reviewaudit отвечает за привязку доказательства к строкам снимка. Доменная запись и её образцы расположены рядом с другими проверками имён.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-001",
+      "reason": "Пакет reviewaudit отвечает за привязку доказательства к строкам снимка. Доменная запись и её образцы расположены рядом с другими проверками имён.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:106",
+          "location": "internal/reviewaudit/naming_python_state.go:106",
+          "observation": "Go-код валидатора вызывает общий runner через типизированные JSON запрос и ответ. Снимок остаётся за границей AST-скрипта.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-002",
+      "reason": "Go-код валидатора вызывает общий runner через типизированные JSON запрос и ответ. Снимок остаётся за границей AST-скрипта.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "observation": "Отдельная проверка формы Python с привязкой фактов к исходникам.",
+          "result": "checked",
+          "symbol": "checkNamePythonStateWrite",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:40",
+                "text": "Отдельная проверка формы Python с привязкой фактов к исходникам.",
+                "quote": "func checkNamePythonStateWrite(e Evidence, declaration string, words []string, source *evidenceSource) error {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/naming.go:197",
+                "text": "Принимает эту операцию в штатной проверке."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:40",
+                "text": "Операция относится к пакету проверки имён.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:40",
+                "text": "Отдельная проверка формы Python с привязкой фактов к исходникам."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:40",
+                "text": "Модуль reviewaudit владеет проверкой снимка и именованных доказательств.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_ast.go:13",
+          "location": "internal/reviewaudit/naming_python_ast.go:13",
+          "observation": "Используется прежний общий запуск ограниченного Python-проверяющего.",
+          "result": "checked",
+          "symbol": "runNamePythonVerifier",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_python_ast.go:13",
+                "text": "Используется прежний общий запуск ограниченного Python-проверяющего.",
+                "quote": "func runNamePythonVerifier[T any](program string, request any) (T, error) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:106",
+                "text": "Принимает эту операцию в штатной проверке."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_python_ast.go:13",
+                "text": "Операция относится к пакету проверки имён.",
+                "verdict": "shared"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/naming_python_ast.go:13",
+                "text": "Используется прежний общий запуск ограниченного Python-проверяющего."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/naming_python_ast.go:13",
+                "text": "Модуль reviewaudit владеет проверкой снимка и именованных доказательств.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/template.go:195",
+          "location": "internal/reviewaudit/template.go:195",
+          "observation": "Три вида становятся вариантами прежнего генератора заготовок.",
+          "result": "checked",
+          "symbol": "fillEvidenceTemplate",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/template.go:195",
+                "text": "Три вида становятся вариантами прежнего генератора заготовок.",
+                "quote": "func fillEvidenceTemplate(id string, entry *Evidence, kind string) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/template.go:54",
+                "text": "Принимает эту операцию в штатной проверке."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/template.go:195",
+                "text": "Операция относится к пакету проверки имён.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/template.go:195",
+                "text": "Три вида становятся вариантами прежнего генератора заготовок."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/template.go:195",
+                "text": "Модуль reviewaudit владеет проверкой снимка и именованных доказательств.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-003",
+      "reason": "Нет нового общего исполнителя; два маршрута записи этапа используют одну цепочку.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
+      "objects": [
+        "internal/reviewaudit/naming_python_state.go:40",
+        "internal/reviewaudit/naming_python_ast.go:13",
+        "internal/reviewaudit/template.go:195"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_ast.go:22",
+          "location": "internal/reviewaudit/naming_python_ast.go:22",
+          "observation": "Переиспользуется существующий интерпретатор стандартного Python без нового пакета зависимостей. Нужны AST и изоляция запуска.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-004",
+      "reason": "Переиспользуется существующий интерпретатор стандартного Python без нового пакета зависимостей. Нужны AST и изоляция запуска.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются."
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": [
+        {
+          "object": "write_evidence.python",
+          "location": "internal/reviewaudit/naming.go:96",
+          "observation": "Новая опциональная форма соответствует поведенческому контракту.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/reviewaudit/naming.go:96",
+                "text": "Опциональная форма доказательства записи.",
+                "quote": "Python   *NamePythonWrite   `json:\"python,omitempty\"`",
+                "case": "python-writes",
+                "forms": [
+                  "write_evidence.python"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "write_evidence.python",
+          "location": "internal/reviewaudit/naming.go:96",
+          "observation": "Новая опциональная форма соответствует поведенческому контракту.",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/reviewaudit/template.go:307",
+                "text": "Шаблон создаётся по одному из поддержанных видов.",
+                "case": "python-writes"
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:216",
+                "text": "Проверяется выдача JSON новой формы.",
+                "case": "python-writes",
+                "forms": [
+                  "write_evidence.python"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "write_evidence.python",
+          "location": "internal/reviewaudit/naming.go:96",
+          "observation": "Новая опциональная форма соответствует поведенческому контракту.",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:9",
+                "text": "Статическое доказательство устраняет запрос ключа для этой цепочки.",
+                "quote": "Закрытие этих случаев обходится без подписи и отдельного решения пользователя.",
+                "case": "python-writes"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-005",
+      "reason": "Зафиксированы форма записи, выдача заготовки, её потребитель и область успеха.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
+      "objects": [
+        "write_evidence.python"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming.go:197",
+          "location": "internal/reviewaudit/naming.go:197",
+          "observation": "Любая новая статическая форма проходит ветвление checkNameEntry и проверку связи путей и слов на той же точке входа аудита.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-006",
+      "reason": "Любая новая статическая форма проходит ветвление checkNameEntry и проверку связи путей и слов на той же точке входа аудита.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming.go:96",
+          "location": "internal/reviewaudit/naming.go:96",
+          "observation": "JSON-поле python опционально. Совмещение с прежним runtime явно отвергается; прежний выбор реализации сохраняется.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-007",
+      "reason": "JSON-поле python опционально. Совмещение с прежним runtime явно отвергается; прежний выбор реализации сохраняется.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:102",
+          "location": "internal/reviewaudit/naming_python_state.go:102",
+          "observation": "Источники разрешаются из снимка аудитора. Проверка читает области репозитория через evidenceSource; отдельное хранилище не введено.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-008",
+      "reason": "Источники разрешаются из снимка аудитора. Проверка читает области репозитория через evidenceSource; отдельное хранилище не введено.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_ast.go:13",
+          "location": "internal/reviewaudit/naming_python_ast.go:13",
+          "observation": "Общий исполнитель управляет сроком и завершением подпроцесса. Файлы снимка читает и закрывает существующий evidenceSource.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-009",
+      "reason": "Общий исполнитель управляет сроком и завершением подпроцесса. Файлы снимка читает и закрывает существующий evidenceSource.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-010",
+      "reason": "Изменение выполняет проверку исходников и JSON в reviewaudit. В изменённых путях нет запросов к БД и конкурентной записи общего состояния.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_ast.go:426",
+          "location": "internal/reviewaudit/naming_python_state_ast.go:426",
+          "observation": "Исходные файлы передаются как данные в ast.parse и ничего не исполняют. Смешанная запись со статикой не подменяет независимую подпись.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-011",
+      "reason": "Исходные файлы передаются как данные в ast.parse и ничего не исполняют. Смешанная запись со статикой не подменяет независимую подпись.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:110",
+          "location": "internal/reviewaudit/naming_python_state.go:110",
+          "observation": "При отказе разбора результат не считается доказанным. Внешние обращения репозитория остаются чтениями.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-012",
+      "reason": "При отказе разбора результат не считается доказанным. Внешние обращения репозитория остаются чтениями.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_ast.go:19",
+          "location": "internal/reviewaudit/naming_python_ast.go:19",
+          "observation": "Доступ к процессу ограничен пятью секундами. В этой ветви нет циклов повторного запуска.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-013",
+      "reason": "Доступ к процессу ограничен пятью секундами. В этой ветви нет циклов повторного запуска.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:106",
+          "location": "internal/reviewaudit/naming_python_state.go:106",
+          "observation": "Причина отказа выполнения доходит до пользователя в контексте поля Python.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:106",
+                "text": "Запуск разбора изолированным интерпретатором."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:108",
+                "text": "Причина идёт в ошибку с контекстом подпроверки.",
+                "quote": "return fmt.Errorf(\"write_evidence.python: %w\", err)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/naming_python_ast.go:22",
+                "text": "Исходная операция запускает штатный интерпретатор.",
+                "quote": "cmd := exec.CommandContext(ctx, \"python3\", \"-I\", \"-S\", \"-c\", program)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:108",
+                "text": "Потребитель получает отличимый отказ.",
+                "value": "ошибка доказательства"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:108",
+                "text": "Оборачивание через %w сохраняет причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:108",
+                "text": "Ошибка формируется на границе подпроверки.",
+                "verdict": "once"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-014",
+      "reason": "Сбой процесса и неподтверждённая цепочка имеют видимые сообщения.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "objects": [
+        "internal/reviewaudit/naming_python_state.go:106"
+      ]
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-015",
+      "reason": "Изменение выполняет проверку исходников и JSON в reviewaudit. В изменённых путях нет запросов к БД и конкурентной записи общего состояния.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-016",
+      "reason": "Изменение выполняет проверку исходников и JSON в reviewaudit. В изменённых путях нет запросов к БД и конкурентной записи общего состояния.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-017",
+      "reason": "Изменение выполняет проверку исходников и JSON в reviewaudit. В изменённых путях нет запросов к БД и конкурентной записи общего состояния.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "evidence": [],
+      "files": [
+        {
+          "path": "internal/reviewaudit/naming.go",
+          "reason": "В файле нет добавленного запроса или вызова драйвера БД."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_state.go",
+          "reason": "В файле нет добавленного запроса или вызова драйвера БД."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_state_ast.go",
+          "reason": "В файле нет добавленного запроса или вызова драйвера БД."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_state_test.go",
+          "reason": "В файле нет добавленного запроса или вызова драйвера БД."
+        },
+        {
+          "path": "internal/reviewaudit/template.go",
+          "reason": "В файле нет добавленного запроса или вызова драйвера БД."
+        },
+        {
+          "path": "internal/reviewaudit/testdata/python_state_write/agent-watch.py.txt",
+          "reason": "В файле нет добавленного запроса или вызова драйвера БД."
+        },
+        {
+          "path": "internal/reviewaudit/testdata/python_state_write/stagerun.py.txt",
+          "reason": "В файле нет добавленного запроса или вызова драйвера БД."
+        },
+        {
+          "path": "internal/reviewaudit/testdata/python_state_write/taskstate.py.txt",
+          "reason": "В файле нет добавленного запроса или вызова драйвера БД."
+        },
+        {
+          "path": "tools/taskctl/README.md",
+          "reason": "В файле нет добавленного запроса или вызова драйвера БД."
+        }
+      ],
+      "id": "common-architecture:ARCH-018",
+      "reason": "Изменение выполняет проверку исходников и JSON в reviewaudit. В изменённых путях нет запросов к БД и конкурентной записи общего состояния.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-019",
+      "reason": "Изменение выполняет проверку исходников и JSON в reviewaudit. В изменённых путях нет запросов к БД и конкурентной записи общего состояния.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-020",
+      "reason": "Изменяется действующая проверка STYLE-001. Устаревший и помеченный к удалению вход не затронут.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-021",
+      "reason": "Изменяется действующая проверка STYLE-001. Устаревший и помеченный к удалению вход не затронут.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-022",
+      "reason": "Вариант доказательства передаётся как одно поле проверяемого JSON. Рабочая конфигурация, окружение доверия и порядок источников настроек не меняются.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-023",
+      "reason": "Вариант доказательства передаётся как одно поле проверяемого JSON. Рабочая конфигурация, окружение доверия и порядок источников настроек не меняются.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-024",
+      "reason": "Вариант доказательства передаётся как одно поле проверяемого JSON. Рабочая конфигурация, окружение доверия и порядок источников настроек не меняются.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-025",
+      "reason": "Вариант доказательства передаётся как одно поле проверяемого JSON. Рабочая конфигурация, окружение доверия и порядок источников настроек не меняются.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-026",
+      "reason": "Вариант доказательства передаётся как одно поле проверяемого JSON. Рабочая конфигурация, окружение доверия и порядок источников настроек не меняются.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-027",
+      "reason": "Вариант доказательства передаётся как одно поле проверяемого JSON. Рабочая конфигурация, окружение доверия и порядок источников настроек не меняются.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-028",
+      "reason": "Вариант доказательства передаётся как одно поле проверяемого JSON. Рабочая конфигурация, окружение доверия и порядок источников настроек не меняются.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность."
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming.go:174#checkNameEntry",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Разбирает подпроверку имени из записи. Выбирает соответствующую форму доказательства и возвращает ошибку валидатора.",
+          "symbol": "checkNameEntry",
+          "location": "internal/reviewaudit/naming.go:174",
+          "word_checks": [
+            {
+              "word": "check",
+              "meaning": "check",
+              "fact": "Проверяет вход по выбранной форме",
+              "location": "internal/reviewaudit/naming.go:197",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "Name",
+              "fact": "Подпроверка задаётся для имени объекта",
+              "location": "internal/reviewaudit/naming.go:210",
+              "result": "checked"
+            },
+            {
+              "word": "Entry",
+              "meaning": "Entry",
+              "fact": "Вход это одна запись Evidence",
+              "location": "internal/reviewaudit/naming.go:174",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:174#checkNameEntry",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming.go:174",
+          "observation": "Операция сообщает состояние проверки или заполняет переданное значение. Прикладного результата из имени нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:16#isNamePythonStateWriteKind",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Предикат распознаёт три вида доказательства записи состояния Python.",
+          "symbol": "isNamePythonStateWriteKind",
+          "location": "internal/reviewaudit/naming_python_state.go:16",
+          "word_checks": [
+            {
+              "word": "is",
+              "meaning": "is",
+              "fact": "Возвращает логический признак",
+              "location": "internal/reviewaudit/naming_python_state.go:16",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "Name",
+              "fact": "Вход относится к доказательству имени",
+              "location": "internal/reviewaudit/naming_python_state.go:16",
+              "result": "checked"
+            },
+            {
+              "word": "Python",
+              "meaning": "Python",
+              "fact": "Варианты определяют цепочки на Python",
+              "location": "internal/reviewaudit/naming_python_state.go:18",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "State",
+              "fact": "Этап, реестр и состояние задачи",
+              "location": "internal/reviewaudit/naming_python_state.go:18",
+              "result": "checked"
+            },
+            {
+              "word": "Write",
+              "meaning": "Write",
+              "fact": "Каждый вид описывает сохраняемую запись",
+              "location": "internal/reviewaudit/naming_python_state.go:18",
+              "result": "checked"
+            },
+            {
+              "word": "Kind",
+              "meaning": "Kind",
+              "fact": "Сравнивает переданный вид по закрытому списку",
+              "location": "internal/reviewaudit/naming_python_state.go:17",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:16#isNamePythonStateWriteKind",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state.go:16",
+          "observation": "Локальная проверка, чтение или сборка результата. Операция не сохраняет внешнее состояние."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40#checkNamePythonStateWrite",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет форму записи STYLE-001 и сопоставляет её с записью и чтением состояния в исходниках Python.",
+          "symbol": "checkNamePythonStateWrite",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "word_checks": [
+            {
+              "word": "check",
+              "meaning": "check",
+              "fact": "Возвращает причину отказа проверки",
+              "location": "internal/reviewaudit/naming_python_state.go:110",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "Name",
+              "fact": "Слова имени связываются с доказанными строками",
+              "location": "internal/reviewaudit/naming_python_state.go:124",
+              "result": "checked"
+            },
+            {
+              "word": "Python",
+              "meaning": "Python",
+              "fact": "Исходник разбирается Python AST",
+              "location": "internal/reviewaudit/naming_python_state.go:106",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "State",
+              "fact": "Вид связывает состояние этапа, реестра или задачи",
+              "location": "internal/reviewaudit/naming_python_state.go:84",
+              "result": "checked"
+            },
+            {
+              "word": "Write",
+              "meaning": "Write",
+              "fact": "Указатель потребителя привязан к тому же модулю",
+              "location": "internal/reviewaudit/naming_python_state.go:72",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40#checkNamePythonStateWrite",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "observation": "Операция сообщает состояние проверки или заполняет переданное значение. Прикладного результата из имени нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40#checkNamePythonStateWrite",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "observation": "Локальная проверка, чтение или сборка результата. Операция не сохраняет внешнее состояние."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:141#checkPythonImportPackage",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет, не затеняет ли соседний пакет ожидаемый Python-модуль с тем же именем.",
+          "symbol": "checkPythonImportPackage",
+          "location": "internal/reviewaudit/naming_python_state.go:141",
+          "word_checks": [
+            {
+              "word": "check",
+              "meaning": "check",
+              "fact": "Даёт отказ при совпадении",
+              "location": "internal/reviewaudit/naming_python_state.go:146",
+              "result": "checked"
+            },
+            {
+              "word": "Python",
+              "meaning": "Python",
+              "fact": "Сверяет маркер пакета Python",
+              "location": "internal/reviewaudit/naming_python_state.go:142",
+              "result": "checked"
+            },
+            {
+              "word": "Import",
+              "meaning": "Import",
+              "fact": "Имя берётся из модуля операции записи",
+              "location": "internal/reviewaudit/naming_python_state.go:141",
+              "result": "checked"
+            },
+            {
+              "word": "Package",
+              "meaning": "Package",
+              "fact": "Путь ведёт к пакету с тем же основанием имени",
+              "location": "internal/reviewaudit/naming_python_state.go:142",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:141#checkPythonImportPackage",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state.go:141",
+          "observation": "Операция сообщает состояние проверки или заполняет переданное значение. Прикладного результата из имени нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:141#checkPythonImportPackage",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state.go:141",
+          "observation": "Локальная проверка, чтение или сборка результата. Операция не сохраняет внешнее состояние."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:12#pythonStateFixture",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Читает исходник фикстуры Python из набора сценариев записи состояния.",
+          "symbol": "pythonStateFixture",
+          "location": "internal/reviewaudit/naming_python_state_test.go:12",
+          "word_checks": [
+            {
+              "word": "python",
+              "meaning": "python",
+              "fact": "Читаемый текст содержит исходник Python",
+              "location": "internal/reviewaudit/naming_python_state_test.go:14",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "State",
+              "fact": "Набор содержит файлы трёх сценариев изменения состояния",
+              "location": "internal/reviewaudit/naming_python_state_test.go:14",
+              "result": "checked"
+            },
+            {
+              "word": "Fixture",
+              "meaning": "Fixture",
+              "fact": "Берёт тестовые данные по имени",
+              "location": "internal/reviewaudit/naming_python_state_test.go:14",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:12#pythonStateFixture",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state_test.go:12",
+          "observation": "Локальная проверка, чтение или сборка результата. Операция не сохраняет внешнее состояние."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:21#pythonStateLine",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Ищет строку по цитате в исходнике фикстуры и выдаёт ссылку файл:строка.",
+          "symbol": "pythonStateLine",
+          "location": "internal/reviewaudit/naming_python_state_test.go:21",
+          "word_checks": [
+            {
+              "word": "python",
+              "meaning": "python",
+              "fact": "Исходник Python передан как текст",
+              "location": "internal/reviewaudit/naming_python_state_test.go:21",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "State",
+              "fact": "Цитаты относятся к цепочке записи состояния",
+              "location": "internal/reviewaudit/naming_python_state_test.go:21",
+              "result": "checked"
+            },
+            {
+              "word": "Line",
+              "meaning": "Line",
+              "fact": "Возвращает порядковый номер первой строки с цитатой",
+              "location": "internal/reviewaudit/naming_python_state_test.go:25",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:21#pythonStateLine",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state_test.go:21",
+          "observation": "Локальная проверка, чтение или сборка результата. Операция не сохраняет внешнее состояние."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:32#pythonStateEntry",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Собирает тестовую запись доказательства, её поля Python и ссылки на исходники.",
+          "symbol": "pythonStateEntry",
+          "location": "internal/reviewaudit/naming_python_state_test.go:32",
+          "word_checks": [
+            {
+              "word": "python",
+              "meaning": "python",
+              "fact": "Сопоставляет заявленный вход с кодом фикстуры Python",
+              "location": "internal/reviewaudit/naming_python_state_test.go:34",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "State",
+              "fact": "Выбор вида определяет записываемое состояние",
+              "location": "internal/reviewaudit/naming_python_state_test.go:42",
+              "result": "checked"
+            },
+            {
+              "word": "Entry",
+              "meaning": "Entry",
+              "fact": "Возвращает одну структуру Evidence и ссылки для её проверки",
+              "location": "internal/reviewaudit/naming_python_state_test.go:70",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:32#pythonStateEntry",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state_test.go:32",
+          "observation": "Локальная проверка, чтение или сборка результата. Операция не сохраняет внешнее состояние."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:73#pythonStateWire",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Прогоняет тестовую запись через JSON, включая вложенную форму записи состояния Python.",
+          "symbol": "pythonStateWire",
+          "location": "internal/reviewaudit/naming_python_state_test.go:73",
+          "word_checks": [
+            {
+              "word": "python",
+              "meaning": "python",
+              "fact": "Сериализует отдельную форму доказательства Python",
+              "location": "internal/reviewaudit/naming_python_state_test.go:77",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "State",
+              "fact": "Вкладка находится в WriteEvidence",
+              "location": "internal/reviewaudit/naming_python_state_test.go:78",
+              "result": "checked"
+            },
+            {
+              "word": "Wire",
+              "meaning": "Wire",
+              "fact": "Возвращает Evidence после JSON-декодирования",
+              "location": "internal/reviewaudit/naming_python_state_test.go:87",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:73#pythonStateWire",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state_test.go:73",
+          "observation": "Локальная проверка, чтение или сборка результата. Операция не сохраняет внешнее состояние."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93#TestNamePythonStateWrite",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет принятие трёх доказательств и отказ на целевых подменах.",
+          "symbol": "TestNamePythonStateWrite",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Test",
+              "fact": "Сценарии проходят независимыми подпрогонами",
+              "location": "internal/reviewaudit/naming_python_state_test.go:159",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "Name",
+              "fact": "Штатный валидатор проверяет имя через Evidence",
+              "location": "internal/reviewaudit/naming_python_state_test.go:199",
+              "result": "checked"
+            },
+            {
+              "word": "Python",
+              "meaning": "Python",
+              "fact": "Вход содержит формы импортной цепочки и выхода из менеджера Python",
+              "location": "internal/reviewaudit/naming_python_state_test.go:105",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "State",
+              "fact": "Фикстуры содержат этап, реестр и состояние",
+              "location": "internal/reviewaudit/naming_python_state_test.go:96",
+              "result": "checked"
+            },
+            {
+              "word": "Write",
+              "meaning": "Write",
+              "fact": "Сравнивает фактический результат проверки записи с диагностикой",
+              "location": "internal/reviewaudit/naming_python_state_test.go:199",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93#TestNamePythonStateWrite",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Операция сообщает состояние проверки или заполняет переданное значение. Прикладного результата из имени нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:204#TestNamePythonStateWriteTemplate",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет выдачу JSON-заготовок для статической записи трёх видов.",
+          "symbol": "TestNamePythonStateWriteTemplate",
+          "location": "internal/reviewaudit/naming_python_state_test.go:204",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Test",
+              "fact": "Падает при отсутствии нужной формы",
+              "location": "internal/reviewaudit/naming_python_state_test.go:216",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "Name",
+              "fact": "Берёт шаблон подпроверки STYLE-001",
+              "location": "internal/reviewaudit/naming_python_state_test.go:206",
+              "result": "checked"
+            },
+            {
+              "word": "Python",
+              "meaning": "Python",
+              "fact": "Проверяет вложенное поле python.kind",
+              "location": "internal/reviewaudit/naming_python_state_test.go:214",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "State",
+              "fact": "Подставляет каждый из видов записи состояния",
+              "location": "internal/reviewaudit/naming_python_state_test.go:205",
+              "result": "checked"
+            },
+            {
+              "word": "Write",
+              "meaning": "Write",
+              "fact": "Заготовка относится к подпроверке writes",
+              "location": "internal/reviewaudit/naming_python_state_test.go:206",
+              "result": "checked"
+            },
+            {
+              "word": "Template",
+              "meaning": "Template",
+              "fact": "Проверяет JSON результата генератора",
+              "location": "internal/reviewaudit/naming_python_state_test.go:210",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:204#TestNamePythonStateWriteTemplate",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state_test.go:204",
+          "observation": "Операция сообщает состояние проверки или заполняет переданное значение. Прикладного результата из имени нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:204#TestNamePythonStateWriteTemplate",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_state_test.go:204",
+          "observation": "Локальная проверка, чтение или сборка результата. Операция не сохраняет внешнее состояние."
+        },
+        {
+          "object": "internal/reviewaudit/template.go:195#fillEvidenceTemplate",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Заполняет поля переданного шаблона доказательства по правилу, подпроверке и виду формы.",
+          "symbol": "fillEvidenceTemplate",
+          "location": "internal/reviewaudit/template.go:195",
+          "word_checks": [
+            {
+              "word": "fill",
+              "meaning": "fill",
+              "fact": "Заполняет структуру через переданный указатель",
+              "location": "internal/reviewaudit/template.go:307",
+              "result": "checked"
+            },
+            {
+              "word": "Evidence",
+              "meaning": "Evidence",
+              "fact": "Формирует оболочку доказательства наблюдения",
+              "location": "internal/reviewaudit/template.go:321",
+              "result": "checked"
+            },
+            {
+              "word": "Template",
+              "meaning": "Template",
+              "fact": "Ветвится по виду шаблона",
+              "location": "internal/reviewaudit/template.go:195",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/template.go:195#fillEvidenceTemplate",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/template.go:195",
+          "observation": "Операция сообщает состояние проверки или заполняет переданное значение. Прикладного результата из имени нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:16#isNamePythonStateWriteKind",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_python_state.go:19",
+          "observation": "В ветви трёх предусмотренных видов возвращает true. Другие виды получают false.",
+          "result_evidence": {
+            "word": "Kind",
+            "return_at": "internal/reviewaudit/naming_python_state.go:19",
+            "returned": "true",
+            "consumer_at": "internal/reviewaudit/naming_python_state.go:81",
+            "consumer": "if !isNamePythonStateWriteKind(req.Kind)"
+          },
+          "object_comparison": {
+            "expected": [
+              "is",
+              "Name",
+              "Python",
+              "State",
+              "Write",
+              "Kind"
+            ],
+            "actual": "true",
+            "actual_at": "internal/reviewaudit/naming_python_state.go:19",
+            "proof": {
+              "expression": "true",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "is",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state.go:19",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "В ветви трёх предусмотренных видов возвращает true. Другие виды получают false."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state.go:19",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "В ветви трёх предусмотренных видов возвращает true. Другие виды получают false."
+                  }
+                },
+                {
+                  "word": "Python",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state.go:19",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "В ветви трёх предусмотренных видов возвращает true. Другие виды получают false."
+                  }
+                },
+                {
+                  "word": "State",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state.go:19",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "В ветви трёх предусмотренных видов возвращает true. Другие виды получают false."
+                  }
+                },
+                {
+                  "word": "Write",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state.go:19",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "В ветви трёх предусмотренных видов возвращает true. Другие виды получают false."
+                  }
+                },
+                {
+                  "word": "Kind",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state.go:19",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "В ветви трёх предусмотренных видов возвращает true. Другие виды получают false."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:12#pythonStateFixture",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_python_state_test.go:18",
+          "observation": "Возвращает содержимое прочитанной Python-фикстуры как строку. Тест использует её в сценарии.",
+          "result_evidence": {
+            "word": "Fixture",
+            "return_at": "internal/reviewaudit/naming_python_state_test.go:18",
+            "returned": "string(raw)",
+            "consumer_at": "internal/reviewaudit/naming_python_state_test.go:94",
+            "consumer": "hook := pythonStateFixture"
+          },
+          "object_comparison": {
+            "expected": [
+              "python",
+              "State",
+              "Fixture"
+            ],
+            "actual": "string",
+            "actual_at": "internal/reviewaudit/naming_python_state_test.go:18",
+            "proof": {
+              "expression": "string(raw)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "python",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:18",
+                    "quote": "return string(raw)",
+                    "value": "string(raw)",
+                    "text": "Возвращает содержимое прочитанной Python-фикстуры как строку. Тест использует её в сценарии."
+                  }
+                },
+                {
+                  "word": "State",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:18",
+                    "quote": "return string(raw)",
+                    "value": "string(raw)",
+                    "text": "Возвращает содержимое прочитанной Python-фикстуры как строку. Тест использует её в сценарии."
+                  }
+                },
+                {
+                  "word": "Fixture",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:18",
+                    "quote": "return string(raw)",
+                    "value": "string(raw)",
+                    "text": "Возвращает содержимое прочитанной Python-фикстуры как строку. Тест использует её в сценарии."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:21#pythonStateLine",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_python_state_test.go:25",
+          "observation": "Найденная первая строка превращается в ссылку файл:строка. Сборка доказательства использует ссылку объявления.",
+          "result_evidence": {
+            "word": "Line",
+            "return_at": "internal/reviewaudit/naming_python_state_test.go:25",
+            "returned": "fmt.Sprintf(\"%s:%d\", name, i+1)",
+            "consumer_at": "internal/reviewaudit/naming_python_state_test.go:48",
+            "consumer": "decl := pythonStateLine"
+          },
+          "object_comparison": {
+            "expected": [
+              "python",
+              "State",
+              "Line"
+            ],
+            "actual": "Sprintf",
+            "actual_at": "internal/reviewaudit/naming_python_state_test.go:25",
+            "proof": {
+              "expression": "fmt.Sprintf(\"%s:%d\", name, i+1)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "python",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:25",
+                    "quote": "return fmt.Sprintf(\"%s:%d\", name, i+1)",
+                    "value": "fmt.Sprintf(\"%s:%d\", name, i+1)",
+                    "text": "Найденная первая строка превращается в ссылку файл:строка. Сборка доказательства использует ссылку объявления."
+                  }
+                },
+                {
+                  "word": "State",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:25",
+                    "quote": "return fmt.Sprintf(\"%s:%d\", name, i+1)",
+                    "value": "fmt.Sprintf(\"%s:%d\", name, i+1)",
+                    "text": "Найденная первая строка превращается в ссылку файл:строка. Сборка доказательства использует ссылку объявления."
+                  }
+                },
+                {
+                  "word": "Line",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:25",
+                    "quote": "return fmt.Sprintf(\"%s:%d\", name, i+1)",
+                    "value": "fmt.Sprintf(\"%s:%d\", name, i+1)",
+                    "text": "Найденная первая строка превращается в ссылку файл:строка. Сборка доказательства использует ссылку объявления."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:32#pythonStateEntry",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_python_state_test.go:70",
+          "observation": "Возвращает запись Evidence, поля Python и три ссылки для проверки.",
+          "result_evidence": {
+            "word": "Entry",
+            "return_at": "internal/reviewaudit/naming_python_state_test.go:70",
+            "returned": "e",
+            "consumer_at": "internal/reviewaudit/naming_python_state_test.go:184",
+            "consumer": "e, python, decl, callerFile, storeFile := pythonStateEntry"
+          },
+          "object_comparison": {
+            "expected": [
+              "python",
+              "State",
+              "Entry"
+            ],
+            "actual": "e",
+            "actual_at": "internal/reviewaudit/naming_python_state_test.go:70",
+            "proof": {
+              "expression": "e",
+              "type": "Evidence",
+              "words": [
+                {
+                  "word": "python",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:70",
+                    "quote": "return e, map[string]string{\"kind\": kind, \"read_at\": readAt, \"read\": read}, decl, entryFile, storeFile",
+                    "value": "e",
+                    "text": "Возвращает запись Evidence, поля Python и три ссылки для проверки."
+                  }
+                },
+                {
+                  "word": "State",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:70",
+                    "quote": "return e, map[string]string{\"kind\": kind, \"read_at\": readAt, \"read\": read}, decl, entryFile, storeFile",
+                    "value": "e",
+                    "text": "Возвращает запись Evidence, поля Python и три ссылки для проверки."
+                  }
+                },
+                {
+                  "word": "Entry",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:70",
+                    "quote": "return e, map[string]string{\"kind\": kind, \"read_at\": readAt, \"read\": read}, decl, entryFile, storeFile",
+                    "value": "e",
+                    "text": "Возвращает запись Evidence, поля Python и три ссылки для проверки."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:73#pythonStateWire",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_python_state_test.go:90",
+          "observation": "Возвращает Evidence, полученную после прохода через JSON. Её передают в проверку.",
+          "result_evidence": {
+            "word": "Wire",
+            "return_at": "internal/reviewaudit/naming_python_state_test.go:90",
+            "returned": "parsed",
+            "consumer_at": "internal/reviewaudit/naming_python_state_test.go:198",
+            "consumer": "e = pythonStateWire(t, e, python)"
+          },
+          "object_comparison": {
+            "expected": [
+              "python",
+              "State",
+              "Wire"
+            ],
+            "actual": "parsed",
+            "actual_at": "internal/reviewaudit/naming_python_state_test.go:90",
+            "proof": {
+              "expression": "parsed",
+              "type": "Evidence",
+              "words": [
+                {
+                  "word": "python",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:90",
+                    "quote": "return parsed",
+                    "value": "parsed",
+                    "text": "Возвращает Evidence, полученную после прохода через JSON. Её передают в проверку."
+                  }
+                },
+                {
+                  "word": "State",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:90",
+                    "quote": "return parsed",
+                    "value": "parsed",
+                    "text": "Возвращает Evidence, полученную после прохода через JSON. Её передают в проверку."
+                  }
+                },
+                {
+                  "word": "Wire",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_python_state_test.go:90",
+                    "quote": "return parsed",
+                    "value": "parsed",
+                    "text": "Возвращает Evidence, полученную после прохода через JSON. Её передают в проверку."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:174#checkNameEntry",
+          "check": "writes",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_runtime.go:298",
+          "observation": "Путь динамического доказательства удаляет временный каталог подписи. Это прежний технический эффект проверки.",
+          "write_evidence": {
+            "word": "Entry",
+            "target": "tmp",
+            "value": "os.RemoveAll(tmp)",
+            "write_at": "internal/reviewaudit/naming_runtime.go:298",
+            "file": {
+              "path": "tmp",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming.go:194",
+                "declaration": "internal/reviewaudit/naming_runtime.go:67",
+                "bindings": [
+                  {
+                    "parameter": "e",
+                    "argument": "e"
+                  },
+                  {
+                    "parameter": "declaration",
+                    "argument": "declaration"
+                  },
+                  {
+                    "parameter": "source",
+                    "argument": "source"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_runtime.go:73",
+                "declaration": "internal/reviewaudit/naming_runtime.go:286",
+                "bindings": [
+                  {
+                    "parameter": "proof",
+                    "argument": "proof"
+                  },
+                  {
+                    "parameter": "root",
+                    "argument": "source.root"
+                  }
+                ]
+              }
+            ]
+          },
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Entry"
+            ],
+            "actual": "tmp",
+            "actual_at": "internal/reviewaudit/naming_runtime.go:298",
+            "proof": {
+              "expression": "os.RemoveAll(tmp)",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime.go:298",
+                    "quote": "defer os.RemoveAll(tmp)",
+                    "value": "os.RemoveAll(tmp)",
+                    "text": "Путь динамического доказательства удаляет временный каталог подписи. Это прежний технический эффект проверки."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime.go:298",
+                    "quote": "defer os.RemoveAll(tmp)",
+                    "value": "os.RemoveAll(tmp)",
+                    "text": "Путь динамического доказательства удаляет временный каталог подписи. Это прежний технический эффект проверки."
+                  }
+                },
+                {
+                  "word": "Entry",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime.go:298",
+                    "quote": "defer os.RemoveAll(tmp)",
+                    "value": "os.RemoveAll(tmp)",
+                    "text": "Путь динамического доказательства удаляет временный каталог подписи. Это прежний технический эффект проверки."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93#TestNamePythonStateWrite",
+          "check": "writes",
+          "result": "checked",
+          "location": "internal/reviewaudit/audit_test.go:21",
+          "observation": "Тест записывает исходник во временный каталог t.TempDir.",
+          "write_evidence": {
+            "word": "Write",
+            "target": "p",
+            "value": "[]byte(s)",
+            "write_at": "internal/reviewaudit/audit_test.go:21",
+            "file": {
+              "path": "p",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_python_state_test.go:189",
+                "declaration": "internal/reviewaudit/audit_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "filepath.Join(root, callerFile)"
+                  },
+                  {
+                    "parameter": "s",
+                    "argument": "caller"
+                  }
+                ]
+              }
+            ]
+          },
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Name",
+              "Python",
+              "State",
+              "Write"
+            ],
+            "actual": "p",
+            "actual_at": "internal/reviewaudit/audit_test.go:21",
+            "proof": {
+              "expression": "[]byte(s)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "[]byte(s)",
+                    "text": "Фикстура содержит исходник сценария Python. Она пишется только во временный каталог теста."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "[]byte(s)",
+                    "text": "Фикстура содержит исходник сценария Python. Она пишется только во временный каталог теста."
+                  }
+                },
+                {
+                  "word": "Python",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "[]byte(s)",
+                    "text": "Фикстура содержит исходник сценария Python. Она пишется только во временный каталог теста."
+                  }
+                },
+                {
+                  "word": "State",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "[]byte(s)",
+                    "text": "Фикстура содержит исходник сценария Python. Она пишется только во временный каталог теста."
+                  }
+                },
+                {
+                  "word": "Write",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "[]byte(s)",
+                    "text": "Фикстура содержит исходник сценария Python. Она пишется только во временный каталог теста."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/template.go:195#fillEvidenceTemplate",
+          "check": "writes",
+          "result": "checked",
+          "location": "internal/reviewaudit/template.go:307",
+          "observation": "Заполняет необязательное поле переданного шаблона. Генератор использует его для сбора формы proof.",
+          "write_evidence": {
+            "word": "Template",
+            "target": "entry.WriteEvidence.Python",
+            "value": "&NamePythonWrite{Kind: kind}",
+            "write_at": "internal/reviewaudit/template.go:307"
+          },
+          "object_comparison": {
+            "expected": [
+              "fill",
+              "Evidence",
+              "Template"
+            ],
+            "actual": "Python",
+            "actual_at": "internal/reviewaudit/template.go:307",
+            "proof": {
+              "expression": "entry.WriteEvidence.Python",
+              "words": [
+                {
+                  "word": "fill",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/template.go:307",
+                    "quote": "entry.WriteEvidence.Python = &NamePythonWrite{Kind: kind}",
+                    "value": "entry.WriteEvidence.Python",
+                    "text": "Заполненный шаблон получает форму записи Python выбранного вида."
+                  }
+                },
+                {
+                  "word": "Evidence",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/template.go:307",
+                    "quote": "entry.WriteEvidence.Python = &NamePythonWrite{Kind: kind}",
+                    "value": "entry.WriteEvidence.Python",
+                    "text": "Заполненный шаблон получает форму записи Python выбранного вида."
+                  }
+                },
+                {
+                  "word": "Template",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/template.go:307",
+                    "quote": "entry.WriteEvidence.Python = &NamePythonWrite{Kind: kind}",
+                    "value": "entry.WriteEvidence.Python",
+                    "text": "Заполненный шаблон получает форму записи Python выбранного вида."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/template.go:307",
+                    "target": "entry.WriteEvidence.Python",
+                    "value": "&NamePythonWrite{Kind: kind}"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/template.go:195",
+                  "at": "internal/reviewaudit/template.go:320",
+                  "expression": "entry.WriteEvidence.Python"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "internal/reviewaudit/naming.go",
+          "objects": [
+            "internal/reviewaudit/naming.go:174#checkNameEntry"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_state.go",
+          "objects": [
+            "internal/reviewaudit/naming_python_state.go:16#isNamePythonStateWriteKind",
+            "internal/reviewaudit/naming_python_state.go:40#checkNamePythonStateWrite",
+            "internal/reviewaudit/naming_python_state.go:141#checkPythonImportPackage"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_state_ast.go",
+          "reason": "Операции написаны в поставляемом тексте Python, у Go-файла одна константа. Вложенные операции разбираются в архитектурной оценке, ARCH-003 и STYLE-011."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_state_test.go",
+          "objects": [
+            "internal/reviewaudit/naming_python_state_test.go:12#pythonStateFixture",
+            "internal/reviewaudit/naming_python_state_test.go:21#pythonStateLine",
+            "internal/reviewaudit/naming_python_state_test.go:32#pythonStateEntry",
+            "internal/reviewaudit/naming_python_state_test.go:73#pythonStateWire",
+            "internal/reviewaudit/naming_python_state_test.go:93#TestNamePythonStateWrite",
+            "internal/reviewaudit/naming_python_state_test.go:204#TestNamePythonStateWriteTemplate"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/template.go",
+          "objects": [
+            "internal/reviewaudit/template.go:195#fillEvidenceTemplate"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/testdata/python_state_write/agent-watch.py.txt",
+          "reason": "Текст фикстуры сохраняет имена исходного файла DK-1768 и не добавляет исполняемых объявлений Go."
+        },
+        {
+          "path": "internal/reviewaudit/testdata/python_state_write/stagerun.py.txt",
+          "reason": "Текст фикстуры сохраняет имена исходного файла DK-1768 и не добавляет исполняемых объявлений Go."
+        },
+        {
+          "path": "internal/reviewaudit/testdata/python_state_write/taskstate.py.txt",
+          "reason": "Текст фикстуры сохраняет имена исходного файла DK-1768 и не добавляет исполняемых объявлений Go."
+        },
+        {
+          "path": "tools/taskctl/README.md",
+          "reason": "Руководство описывает существующие команды; новые объявления отсутствуют."
+        }
+      ],
+      "id": "common-style:STYLE-001",
+      "objects": [
+        "internal/reviewaudit/naming.go:174#checkNameEntry",
+        "internal/reviewaudit/naming_python_state.go:16#isNamePythonStateWriteKind",
+        "internal/reviewaudit/naming_python_state.go:40#checkNamePythonStateWrite",
+        "internal/reviewaudit/naming_python_state.go:141#checkPythonImportPackage",
+        "internal/reviewaudit/naming_python_state_test.go:12#pythonStateFixture",
+        "internal/reviewaudit/naming_python_state_test.go:21#pythonStateLine",
+        "internal/reviewaudit/naming_python_state_test.go:32#pythonStateEntry",
+        "internal/reviewaudit/naming_python_state_test.go:73#pythonStateWire",
+        "internal/reviewaudit/naming_python_state_test.go:93#TestNamePythonStateWrite",
+        "internal/reviewaudit/naming_python_state_test.go:204#TestNamePythonStateWriteTemplate",
+        "internal/reviewaudit/template.go:195#fillEvidenceTemplate"
+      ],
+      "reason": "Все 11 Go-объектов из снимка прошли пообъектную сверку через audit-record.",
+      "result": "checked",
+      "source": "common-style",
+      "targets": [
+        {
+          "object": "internal/reviewaudit/naming.go:174#checkNameEntry",
+          "symbol": "checkNameEntry",
+          "location": "internal/reviewaudit/naming.go:174"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:16#isNamePythonStateWriteKind",
+          "symbol": "isNamePythonStateWriteKind",
+          "location": "internal/reviewaudit/naming_python_state.go:16"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40#checkNamePythonStateWrite",
+          "symbol": "checkNamePythonStateWrite",
+          "location": "internal/reviewaudit/naming_python_state.go:40"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:141#checkPythonImportPackage",
+          "symbol": "checkPythonImportPackage",
+          "location": "internal/reviewaudit/naming_python_state.go:141"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:12#pythonStateFixture",
+          "symbol": "pythonStateFixture",
+          "location": "internal/reviewaudit/naming_python_state_test.go:12"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:21#pythonStateLine",
+          "symbol": "pythonStateLine",
+          "location": "internal/reviewaudit/naming_python_state_test.go:21"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:32#pythonStateEntry",
+          "symbol": "pythonStateEntry",
+          "location": "internal/reviewaudit/naming_python_state_test.go:32"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:73#pythonStateWire",
+          "symbol": "pythonStateWire",
+          "location": "internal/reviewaudit/naming_python_state_test.go:73"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93#TestNamePythonStateWrite",
+          "symbol": "TestNamePythonStateWrite",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:204#TestNamePythonStateWriteTemplate",
+          "symbol": "TestNamePythonStateWriteTemplate",
+          "location": "internal/reviewaudit/naming_python_state_test.go:204"
+        },
+        {
+          "object": "internal/reviewaudit/template.go:195#fillEvidenceTemplate",
+          "symbol": "fillEvidenceTemplate",
+          "location": "internal/reviewaudit/template.go:195"
+        }
+      ],
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "observation": "Валидатор проверяет объявленную операцию и возвращает ошибку. Наблюдаемая запись принадлежит проверяемому исходнику, сам валидатор её не исполняет.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-002",
+      "reason": "Валидатор проверяет объявленную операцию и возвращает ошибку. Наблюдаемая запись принадлежит проверяемому исходнику, сам валидатор её не исполняет.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:10",
+          "location": "internal/reviewaudit/naming_python_state.go:10",
+          "observation": "Форма Python, вид доказательства, строка, чтение и объект передаются под одинаковыми именами через JSON и AST-функции.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-003",
+      "reason": "Форма Python, вид доказательства, строка, чтение и объект передаются под одинаковыми именами через JSON и AST-функции.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-style:STYLE-004",
+      "reason": "Новых величин в разных единицах нет. Координаты это номера строк по одному соглашению.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:41",
+          "location": "internal/reviewaudit/naming_python_state.go:41",
+          "observation": "Короткие имена ограничены разбором одной записи. Поля evidence, аргументы формы и типы различаются по назначению.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-005",
+      "reason": "Короткие имена ограничены разбором одной записи. Поля evidence, аргументы формы и типы различаются по назначению.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:106",
+          "location": "internal/reviewaudit/naming_python_state.go:106",
+          "observation": "Поля запроса связывают объявление, запись и чтение. Обрабатываются вид, исходники и фактическое выражение.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-006",
+      "reason": "Поля запроса связывают объявление, запись и чтение. Обрабатываются вид, исходники и фактическое выражение.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:110",
+          "location": "internal/reviewaudit/naming_python_state.go:110",
+          "observation": "Ответ AST-валидатора используется для отказа либо для проверки строк фактов и слова объекта.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-007",
+      "reason": "Ответ AST-валидатора используется для отказа либо для проверки строк фактов и слова объекта.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-style:STYLE-008",
+      "reason": "Поля, параметры и результат существующих операций не удаляются.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:106",
+          "location": "internal/reviewaudit/naming_python_state.go:106",
+          "observation": "Go проверяет форму ввода и ссылки, AST валидирует конкретные операции. Внутри сценариев сопоставляются логически связанные записи и чтения.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-009",
+      "reason": "Go проверяет форму ввода и ссылки, AST валидирует конкретные операции. Внутри сценариев сопоставляются логически связанные записи и чтения.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:16",
+          "location": "internal/reviewaudit/naming_python_state.go:16",
+          "observation": "Строковые литералы вида именуют три явных варианта JSON. В комментарии README для каждого описан эффект.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-010",
+      "reason": "Строковые литералы вида именуют три явных варианта JSON. В комментарии README для каждого описан эффект.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "observation": "От формы доказательства до проверенного результата видны адресные отказы.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:40",
+                "text": "Принимается существующая запись Evidence."
+              }
+            ],
+            "condition": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:42",
+                "text": "Допускается отдельная статическая форма writes."
+              }
+            ],
+            "step": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:76",
+                "text": "Собран запрос с видом и координатами.",
+                "failure": false
+              },
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:106",
+                "text": "Запущен AST-валидатор.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:113",
+                "text": "Сформирован разрешённый перечень строк.",
+                "failure": false
+              }
+            ],
+            "use": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:106",
+                "text": "Запрос передаётся в runner.",
+                "related": "internal/reviewaudit/naming_python_state.go:76",
+                "value": "req",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:110",
+                "text": "Полученный результат проверяется.",
+                "related": "internal/reviewaudit/naming_python_state.go:106",
+                "value": "verified",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:124",
+                "text": "Факты слов ссылаются на эти строки.",
+                "related": "internal/reviewaudit/naming_python_state.go:113",
+                "value": "links",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:127",
+                "text": "Перечень слов сверен с фактическим объектом."
+              }
+            ],
+            "control": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:199",
+                "text": "Подмена операции записи или чтения даёт ошибку."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:128",
+                "text": "После проверки возвращается nil.",
+                "value": "nil"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:108",
+                "text": "Обоснованный отказ сохраняет причину.",
+                "value": "ошибка проверки"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-style:STYLE-011",
+      "reason": "Штатная цепочка локальных проверок отделена от отказа исполнителя.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "objects": [
+        "internal/reviewaudit/naming_python_state.go:40"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_ast.go:427",
+          "location": "internal/reviewaudit/naming_python_state_ast.go:427",
+          "observation": "Используются опциональное поле Go JSON и стандартный Python AST с обычными узлами.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-012",
+      "reason": "Используются опциональное поле Go JSON и стандартный Python AST с обычными узлами.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:108",
+          "location": "internal/reviewaudit/naming_python_state.go:108",
+          "observation": "Контекст поля дополняет исходную ошибку выполнения. Отказ AST содержит место и объяснение несовпадения.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-013",
+      "reason": "Контекст поля дополняет исходную ошибку выполнения. Отказ AST содержит место и объяснение несовпадения.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:82",
+          "location": "internal/reviewaudit/naming_python_state.go:82",
+          "observation": "Диагностика указывает область записи и ожидаемую форму, не просит ключ при несовпадении статической цепочки.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-014",
+      "reason": "Диагностика указывает область записи и ожидаемую форму, не просит ключ при несовпадении статической цепочки.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "files": [
+        {
+          "path": "internal/reviewaudit/naming.go",
+          "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_state.go",
+          "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_state_ast.go",
+          "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_state_test.go",
+          "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
+        },
+        {
+          "path": "internal/reviewaudit/template.go",
+          "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
+        },
+        {
+          "path": "internal/reviewaudit/testdata/python_state_write/agent-watch.py.txt",
+          "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
+        },
+        {
+          "path": "internal/reviewaudit/testdata/python_state_write/stagerun.py.txt",
+          "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
+        },
+        {
+          "path": "internal/reviewaudit/testdata/python_state_write/taskstate.py.txt",
+          "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
+        },
+        {
+          "path": "tools/taskctl/README.md",
+          "reason": "Новых блоков комментариев Go в файле нет. Строки Python внутри строки Go и объяснение в README просмотрены как текст."
+        }
+      ],
+      "id": "common-style:STYLE-015",
+      "reason": "Снимок не содержит новых или изменённых блоков комментариев Go. Встроенный комментарий объясняет область сопоставления протоколов.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/taskctl/README.md:1763",
+          "location": "tools/taskctl/README.md:1763",
+          "observation": "Go требует совпадающие координаты записи и факта, затем передаёт выражение в свой разбор.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/taskctl/README.md:1763",
+                "text": "Утверждение для пользователя.",
+                "quote": "укажите строку одной операции. В `target` и `proof.expression` запишите"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_python_state.go:40",
+                "text": "Go требует совпадающие координаты записи и факта, затем передаёт выражение в свой разбор."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/taskctl/README.md:1786",
+          "location": "tools/taskctl/README.md:1786",
+          "observation": "Валидатор связывает выражение записи с выражением чтения того же состояния.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/taskctl/README.md:1786",
+                "text": "Утверждение для пользователя.",
+                "quote": "цепочка от записи до чтения."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_ast.go:679",
+                "text": "Валидатор связывает выражение записи с выражением чтения того же состояния."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/taskctl/README.md:1777",
+          "location": "tools/taskctl/README.md:1777",
+          "observation": "Изменение маркера следует за yield; исходник с finally или ранним сохранением отклоняется.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/taskctl/README.md:1777",
+                "text": "Утверждение для пользователя.",
+                "quote": "| `context_exit` | После успешного завершения блока `with` генератор продолжает работу после `yield`. Когда маркер запуска установлен, генератор удаляет его и сохраняет состояние через `os.replace`. Чтение идёт по тому же пути. |"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_ast.go:632",
+                "text": "Изменение маркера следует за yield; исходник с finally или ранним сохранением отклоняется."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/taskctl/README.md:1776",
+          "location": "tools/taskctl/README.md:1776",
+          "observation": "После подтверждённого закрытия происходит вызов update с проверкой той же записи.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/taskctl/README.md:1776",
+                "text": "Утверждение для пользователя.",
+                "quote": "| `attached_stage` | Та же запись этапа. После успешного закрытия можно убрать данные повтора и записать реестр той же работы. |"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_ast.go:580",
+                "text": "После подтверждённого закрытия происходит вызов update с проверкой той же записи."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/taskctl/README.md:1775",
+          "location": "tools/taskctl/README.md:1775",
+          "observation": "Импорт выбран из исходного каталога и связан с файловой веткой.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/taskctl/README.md:1775",
+                "text": "Утверждение для пользователя.",
+                "quote": "| `imported_stage_close` | Обычный импорт соседнего модуля. Переданные ключи выбирают этап, его конец записывается в файл этапов и читается из той же позиции. |"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_ast.go:442",
+                "text": "Импорт выбран из исходного каталога и связан с файловой веткой."
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-style:STYLE-016",
+      "reason": "Поля примера и ограничения успешной ветви сверены с исходной логикой.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
+      "objects": [
+        "tools/taskctl/README.md:1763",
+        "tools/taskctl/README.md:1786",
+        "tools/taskctl/README.md:1777",
+        "tools/taskctl/README.md:1776",
+        "tools/taskctl/README.md:1775"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Новые варианты проверяются таблицей контрольных сценариев и отдельной проверкой заготовок.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-001",
+      "reason": "Новые варианты проверяются таблицей контрольных сценариев и отдельной проверкой заготовок.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Три положительных случая воспроизводят исходный отказ. Авторский regcheck на базе отверг форму, исправленная версия принимает её. Повтор на свежей базе ведёт диспетчер.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-002",
+      "reason": "Три положительных случая воспроизводят исходный отказ. Авторский regcheck на базе отверг форму, исправленная версия принимает её. Повтор на свежей базе ведёт диспетчер.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:199",
+          "location": "internal/reviewaudit/naming_python_state_test.go:199",
+          "observation": "Тесты отдельно проверяют генератор шаблона и стык Go с реальным Python. Штатный audit-record отдельно проверен на исходном снимке DK-1768 в пустом HOME.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-003",
+      "reason": "Тесты отдельно проверяют генератор шаблона и стык Go с реальным Python. Штатный audit-record отдельно проверен на исходном снимке DK-1768 в пустом HOME.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Проверяется Go-валидатор на реальном Python и на временных исходниках.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:93",
+                "text": "Объявление теста."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:199",
+                "text": "Проверяется Go-валидатор на реальном Python и на временных исходниках."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:204",
+                "text": "Выбор шаблона отдельно через go test -run TestNamePythonStateWriteTemplate."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:93",
+                "text": "Выбор реального Python через go test -run TestNamePythonStateWrite/."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:204",
+          "location": "internal/reviewaudit/naming_python_state_test.go:204",
+          "observation": "Проверяется выдача заготовки с ожидаемым видом без запуска Python.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:204",
+                "text": "Объявление теста."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:216",
+                "text": "Проверяется выдача заготовки с ожидаемым видом без запуска Python."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:204",
+                "text": "Выбор шаблона отдельно через go test -run TestNamePythonStateWriteTemplate."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:93",
+                "text": "Выбор реального Python через go test -run TestNamePythonStateWrite/."
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-tests:TEST-004",
+      "reason": "В тесте формы чистое вычисление. Тест записи запускает Go и Python на файлах t.TempDir.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
+      "objects": [
+        "internal/reviewaudit/naming_python_state_test.go:93",
+        "internal/reviewaudit/naming_python_state_test.go:204"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Неверная связь получателя, порядок или ошибка формата перестанут давать требуемую диагностику.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:199",
+                "text": "Проверка конкретной диагностической или JSON формы.",
+                "quote": "assertTargetCheck(t, checkNameEntry(e, decl, e.ObjectComparison.Expected, source), tc.diagnostic)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:199",
+                "text": "Проверяется Go-валидатор на реальном Python и на временных исходниках."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:199",
+                "text": "Неверная связь получателя, порядок или ошибка формата перестанут давать требуемую диагностику."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Встроенные тесты имеют разный предмет. Проверено пересечение с CLI-тестами.",
+          "result": "checked",
+          "kind": "single",
+          "check": "overlap",
+          "facts": {
+            "first": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:199",
+                "text": "Конкретное утверждение нового теста.",
+                "quote": "assertTargetCheck(t, checkNameEntry(e, decl, e.ObjectComparison.Expected, source), tc.diagnostic)",
+                "related": "internal/reviewaudit/naming_python_state_test.go:93"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:93",
+                "text": "Проверяется Go-валидатор на реальном Python и на временных исходниках.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/taskctl/reviewaudit_test.go:262",
+                "text": "Проверка CLI ищет общее поведение аудита; прямой дубликат нового случая отсутствует.",
+                "value": "integration"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:204",
+          "location": "internal/reviewaudit/naming_python_state_test.go:204",
+          "observation": "Заготовка перестанет содержать python.kind либо получит runtime.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:216",
+                "text": "Проверка конкретной диагностической или JSON формы.",
+                "quote": "t.Fatalf(\"missing static write template for %s: %s\", kind, wire)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:216",
+                "text": "Проверяется выдача заготовки с ожидаемым видом без запуска Python."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:216",
+                "text": "Заготовка перестанет содержать python.kind либо получит runtime."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:204",
+          "location": "internal/reviewaudit/naming_python_state_test.go:204",
+          "observation": "Встроенные тесты имеют разный предмет. Проверено пересечение с CLI-тестами.",
+          "result": "checked",
+          "kind": "single",
+          "check": "overlap",
+          "facts": {
+            "first": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:216",
+                "text": "Конкретное утверждение нового теста.",
+                "quote": "t.Fatalf(\"missing static write template for %s: %s\", kind, wire)",
+                "related": "internal/reviewaudit/naming_python_state_test.go:204"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "internal/reviewaudit/naming_python_state_test.go:204",
+                "text": "Проверяется выдача заготовки с ожидаемым видом без запуска Python.",
+                "value": "unit"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/taskctl/reviewaudit_test.go:14",
+                "text": "Проверка CLI ищет общее поведение аудита; прямой дубликат нового случая отсутствует.",
+                "value": "integration"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-tests:TEST-005",
+      "reason": "Ожидания берутся из исходного формата и сообщений отрицательных проверок.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
+      "objects": [
+        "internal/reviewaudit/naming_python_state_test.go:93",
+        "internal/reviewaudit/naming_python_state_test.go:204"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:115",
+          "location": "internal/reviewaudit/naming_python_state_test.go:115",
+          "observation": "Таблица меняет импорт, объект, поле, получателя, порядок, обычный и исключительный выход. Отдельные случаи проверяют повторение проблемы в цепочке журнала и реестра.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-006",
+      "reason": "Таблица меняет импорт, объект, поле, получателя, порядок, обычный и исключительный выход. Отдельные случаи проверяют повторение проблемы в цепочке журнала и реестра.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:188",
+          "location": "internal/reviewaudit/naming_python_state_test.go:188",
+          "observation": "Исходники фикстуры читаются из версионированного текста, файловые пробы локальны и не ждут настоящих процессов или часов.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-007",
+      "reason": "Исходники фикстуры читаются из версионированного текста, файловые пробы локальны и не ждут настоящих процессов или часов.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-tests:TEST-008",
+      "reason": "Исключений из тестирования нет. Новый стык и форма имеют отдельные тесты.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/audit_test.go:14",
+          "location": "internal/reviewaudit/audit_test.go:14",
+          "observation": "Suite использует существующий runsguard, а сами новые тесты кладут исходники в t.TempDir. Нативный прогон сделан в пустом HOME.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-009",
+      "reason": "Suite использует существующий runsguard, а сами новые тесты кладут исходники в t.TempDir. Нативный прогон сделан в пустом HOME.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-927d754447cbe51a",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Границы"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "observation": "Код помещён в существующий пакет internal/reviewaudit и использует префикс naming. Новая программа только разбирает AST внутри Go-валидатора.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "reason": "Код помещён в существующий пакет internal/reviewaudit и использует префикс naming. Новая программа только разбирает AST внутри Go-валидатора.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3795ec1243732caa",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-feefa59680bc01df",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Инварианты"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-746f66466c253955",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3380b0e14dbf5e5c",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. После 30 минут без\n  событий текущего хода дашборд запрашивает состояние нити через\n  `thread/read`. Если Codex подтвердил завершение этого хода, дашборд\n  снимает занятость и принимает исход из ответа. Носитель включается внутри\n  дашборда для профиля `protocol=codex`; у прочих запусков остаётся `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-9c814a6998496b37",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "observation": "Код помещён в существующий пакет internal/reviewaudit и использует префикс naming. Новая программа только разбирает AST внутри Go-валидатора.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "reason": "Код помещён в существующий пакет internal/reviewaudit и использует префикс naming. Новая программа только разбирает AST внутри Go-валидатора.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-414cfee6ece27659",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-2896dde8774e1968",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-ead6f9839998fd97",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-8bfebc193cc45790",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "# Стиль devkit"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-2f21840e1463a01e",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-9c4dd47968139c01",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Ошибки и отказы"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:108",
+          "location": "internal/reviewaudit/naming_python_state.go:108",
+          "observation": "Проверка возвращает Go-ошибку через действующую команду taskctl и не меняет её вывод.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-88e50c4f780c246c",
+      "reason": "Проверка возвращает Go-ошибку через действующую команду taskctl и не меняет её вывод.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-2212761035e243fb",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-41b95475184c2aef",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Раскладка тестов"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Тесты лежат рядом с модулем, исходники фиксированы в testdata, проба пишет в t.TempDir.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-519646d7d9f951be",
+      "reason": "Тесты лежат рядом с модулем, исходники фиксированы в testdata, проба пишет в t.TempDir.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Тесты лежат рядом с модулем, исходники фиксированы в testdata, проба пишет в t.TempDir.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-9573ef33db114342",
+      "reason": "Тесты лежат рядом с модулем, исходники фиксированы в testdata, проба пишет в t.TempDir.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Авторский регрессионный прогон подтвердил красную базу и зелёную правку.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "reason": "Авторский регрессионный прогон подтвердил красную базу и зелёную правку.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state_test.go:93",
+          "location": "internal/reviewaudit/naming_python_state_test.go:93",
+          "observation": "Тесты лежат рядом с модулем, исходники фиксированы в testdata, проба пишет в t.TempDir.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "reason": "Тесты лежат рядом с модулем, исходники фиксированы в testdata, проба пишет в t.TempDir.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-b03ef741121d44a0",
+      "reason": "Требование относится к дашборду, хуку, конвейеру исполнения или восстановлению задач. Меняется только проверка доказательств в taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-a969903cd6ddc137",
+      "reason": "Заголовок либо связь с общим стандартом. Отдельного требования к правке здесь нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Имена"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_python_state.go:40",
+          "location": "internal/reviewaudit/naming_python_state.go:40",
+          "observation": "Код помещён в существующий пакет internal/reviewaudit и использует префикс naming. Новая программа только разбирает AST внутри Go-валидатора.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-c785ad31965daade",
+      "reason": "Код помещён в существующий пакет internal/reviewaudit и использует префикс naming. Новая программа только разбирает AST внутри Go-валидатора.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/taskctl/README.md:1752",
+          "location": "tools/taskctl/README.md:1752",
+          "observation": "Термины полей совпадают с JSON. Вычитка уточнила маркер записи и выход из блока with.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-b3298c360a523f07",
+      "reason": "Термины полей совпадают с JSON. Вычитка уточнила маркер записи и выход из блока with.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
+    }
+  ],
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "task_hash": "2e6541e153644df218c9f3b14a2cca482845fc97c53e43dad35bbc0c6644a0cf",
+  "version": 1
+}

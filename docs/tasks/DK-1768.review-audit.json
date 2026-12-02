@@ -1,8 +1,8 @@
 {
   "version": 1,
   "id": "DK-1768",
-  "base_sha": "9de896a812b2ae8420b3f8adc516029b887d399d",
-  "head_sha": "75efb258fb5fe6f2c70935581011c02aeaf71431",
+  "base_sha": "d9a2381bbdb451d924dac324acca7cc9a3d83722",
+  "head_sha": "f06237611f07990479300ff91aa5b5922421b9a3",
   "code_hash": "42e058fc5e2692b8c6d8ef5c134186d86ff21671122a2aac26e24ed5d6911745",
   "task_hash": "c68640a6d39d68c48e897bb1245156debf33837e97115fb4b75542f7f39f6f10",
   "sources": [
@@ -7591,21 +7591,54 @@
         },
         {
           "object": "hooks/agent-watch.py:472#stage_close",
-          "location": "hooks/agent-watch.py:472",
-          "observation": "Прогон наблюдал запись End и чтение того же закрытого этапа. Контроль прочитал пустой End при нуле целевых записей. Подпись доверенного проверяющего остаётся открытой.",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
-              {
-                "location": "hooks/agent-watch.py:482",
-                "text": "Как заверить запись returned и этапа через два Python-модуля, когда статическая форма принимает только ссылки в одном файле?"
-              }
-            ]
-          },
           "check": "writes",
-          "symbol": "stage_close",
-          "kind": "contract"
+          "result": "checked",
+          "location": "hooks/stagerun.py:138",
+          "observation": "Наблюдаемое изменение состояния сохраняется в файле и читается после штатной операции.",
+          "object_comparison": {
+            "expected": [
+              "stage",
+              "close"
+            ],
+            "actual": "stages",
+            "actual_at": "hooks/stagerun.py:138",
+            "proof": {
+              "expression": "f.write(dump(task, root, rec[\"stages\"]))",
+              "words": [
+                {
+                  "word": "stage",
+                  "role": "object",
+                  "fact": {
+                    "location": "hooks/stagerun.py:138",
+                    "quote": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "value": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "text": "Записано окончание этапа той же работы, а контроль читает незакрытый этап."
+                  }
+                },
+                {
+                  "word": "close",
+                  "role": "context",
+                  "fact": {
+                    "location": "hooks/stagerun.py:138",
+                    "quote": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "value": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "text": "Записано окончание этапа той же работы, а контроль читает незакрытый этап."
+                  }
+                }
+              ],
+              "runtime": {
+                "runner": "dk1768-runtime-independent-20261202",
+                "payload": "{\n  \"version\": 1,\n  \"task\": \"DK-1768\",\n  \"commit\": \"6b65b738608533ca0fe4842b91d9e49e7daf1517\",\n  \"object\": \"hooks/agent-watch.py:472#stage_close\",\n  \"declaration\": \"hooks/agent-watch.py:472\",\n  \"actual\": \"stages\",\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-i\",\n    \"HOME=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/home\",\n    \"TMPDIR=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/tmp\",\n    \"PATH=/opt/homebrew/bin:/usr/bin:/bin\",\n    \"PYTHONDONTWRITEBYTECODE=1\",\n    \"/usr/bin/sandbox-exec\",\n    \"-f\",\n    \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/restricted.sb\",\n    \"/opt/homebrew/opt/python@3.14/bin/python3.14\",\n    \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/scenario.py\",\n    \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/revision\",\n    \"6b65b738608533ca0fe4842b91d9e49e7daf1517\",\n    \"stage_close\"\n  ],\n  \"write\": {\n    \"at\": \"hooks/stagerun.py:138\",\n    \"quote\": \"f.write(dump(task, root, rec[\\\"stages\\\"]))\",\n    \"expression\": \"f.write(dump(task, root, rec[\\\"stages\\\"]))\",\n    \"identity\": \"runs/DK-1768/runtime-work/end\",\n    \"source_value\": \"dump(task, root, rec[\\\"stages\\\"])\",\n    \"value\": \"2026-08-17T20:54:35\"\n  },\n  \"read\": {\n    \"at\": \"hooks/stagerun.py:117\",\n    \"quote\": \"\\\"session\\\": parts[3], \\\"end\\\": parts[4], \\\"work\\\": parts[5]})\",\n    \"expression\": \"parts[4]\",\n    \"identity\": \"runs/DK-1768/runtime-work/end\",\n    \"value\": \"2026-08-17T20:54:35\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-i\",\n      \"HOME=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/home\",\n      \"TMPDIR=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/tmp\",\n      \"PATH=/opt/homebrew/bin:/usr/bin:/bin\",\n      \"PYTHONDONTWRITEBYTECODE=1\",\n      \"/usr/bin/sandbox-exec\",\n      \"-f\",\n      \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/restricted.sb\",\n      \"/opt/homebrew/opt/python@3.14/bin/python3.14\",\n      \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/scenario.py\",\n      \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/revision\",\n      \"6b65b738608533ca0fe4842b91d9e49e7daf1517\",\n      \"stage_close\",\n      \"--control\"\n    ],\n    \"target_writes\": 0,\n    \"read\": {\n      \"at\": \"hooks/stagerun.py:117\",\n      \"quote\": \"\\\"session\\\": parts[3], \\\"end\\\": parts[4], \\\"work\\\": parts[5]})\",\n      \"expression\": \"parts[4]\",\n      \"identity\": \"runs/DK-1768/runtime-work/end\",\n      \"value\": \"\"\n    }\n  }\n}\n",
+                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgfXdpRDQZYmHB5RoBTEmtoYsPoz\nmN4IXDUFX3AEnFzZUAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEAsvTXt8VJ3VkgbuJ/MIfwnk/kF4b3I1FwlJjmVsX6IJVb/lQ\n8HQ4ErAHErrqIU3NhoBlZ21/y3yuT1wenCnosI\n-----END SSH SIGNATURE-----\n"
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "close",
+            "target": "f.write(dump(task, root, rec[\"stages\"]))",
+            "value": "dump(task, root, rec[\"stages\"])",
+            "write_at": "hooks/stagerun.py:138"
+          }
         },
         {
           "object": "hooks/agent-watch.py:520#finished",
@@ -8056,21 +8089,65 @@
         },
         {
           "object": "hooks/agent-watch.py:888#finish_attached_stage",
-          "location": "hooks/agent-watch.py:888",
-          "observation": "Прогон записал End через вызов соседнего модуля и перечитал его. При отказе сохранения целевых записей ноль, End пуст. Подпись доверенного проверяющего остаётся открытой.",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
-              {
-                "location": "hooks/agent-watch.py:900",
-                "text": "Как заверить закрытие этапа через стык модулей и запись реестра через save_registry, когда статическая форма не принимает этот путь?"
-              }
-            ]
-          },
           "check": "writes",
-          "symbol": "finish_attached_stage",
-          "kind": "contract"
+          "result": "checked",
+          "location": "hooks/stagerun.py:138",
+          "observation": "Наблюдаемое изменение состояния сохраняется в файле и читается после штатной операции.",
+          "object_comparison": {
+            "expected": [
+              "finish",
+              "attached",
+              "stage"
+            ],
+            "actual": "stages",
+            "actual_at": "hooks/stagerun.py:138",
+            "proof": {
+              "expression": "f.write(dump(task, root, rec[\"stages\"]))",
+              "words": [
+                {
+                  "word": "finish",
+                  "role": "context",
+                  "fact": {
+                    "location": "hooks/stagerun.py:138",
+                    "quote": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "value": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "text": "Записано окончание этапа той же работы, а контроль читает незакрытый этап."
+                  }
+                },
+                {
+                  "word": "attached",
+                  "role": "context",
+                  "fact": {
+                    "location": "hooks/stagerun.py:138",
+                    "quote": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "value": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "text": "Записано окончание этапа той же работы, а контроль читает незакрытый этап."
+                  }
+                },
+                {
+                  "word": "stage",
+                  "role": "object",
+                  "fact": {
+                    "location": "hooks/stagerun.py:138",
+                    "quote": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "value": "f.write(dump(task, root, rec[\"stages\"]))",
+                    "text": "Записано окончание этапа той же работы, а контроль читает незакрытый этап."
+                  }
+                }
+              ],
+              "runtime": {
+                "runner": "dk1768-runtime-independent-20261202",
+                "payload": "{\n  \"version\": 1,\n  \"task\": \"DK-1768\",\n  \"commit\": \"6b65b738608533ca0fe4842b91d9e49e7daf1517\",\n  \"object\": \"hooks/agent-watch.py:888#finish_attached_stage\",\n  \"declaration\": \"hooks/agent-watch.py:888\",\n  \"actual\": \"stages\",\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-i\",\n    \"HOME=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/home\",\n    \"TMPDIR=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/tmp\",\n    \"PATH=/opt/homebrew/bin:/usr/bin:/bin\",\n    \"PYTHONDONTWRITEBYTECODE=1\",\n    \"/usr/bin/sandbox-exec\",\n    \"-f\",\n    \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/restricted.sb\",\n    \"/opt/homebrew/opt/python@3.14/bin/python3.14\",\n    \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/scenario.py\",\n    \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/revision\",\n    \"6b65b738608533ca0fe4842b91d9e49e7daf1517\",\n    \"finish_attached_stage\"\n  ],\n  \"write\": {\n    \"at\": \"hooks/stagerun.py:138\",\n    \"quote\": \"f.write(dump(task, root, rec[\\\"stages\\\"]))\",\n    \"expression\": \"f.write(dump(task, root, rec[\\\"stages\\\"]))\",\n    \"identity\": \"runs/DK-1768/runtime-work/end\",\n    \"source_value\": \"dump(task, root, rec[\\\"stages\\\"])\",\n    \"value\": \"2026-08-17T20:54:35\"\n  },\n  \"read\": {\n    \"at\": \"hooks/stagerun.py:117\",\n    \"quote\": \"\\\"session\\\": parts[3], \\\"end\\\": parts[4], \\\"work\\\": parts[5]})\",\n    \"expression\": \"parts[4]\",\n    \"identity\": \"runs/DK-1768/runtime-work/end\",\n    \"value\": \"2026-08-17T20:54:35\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-i\",\n      \"HOME=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/home\",\n      \"TMPDIR=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/tmp\",\n      \"PATH=/opt/homebrew/bin:/usr/bin:/bin\",\n      \"PYTHONDONTWRITEBYTECODE=1\",\n      \"/usr/bin/sandbox-exec\",\n      \"-f\",\n      \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/restricted.sb\",\n      \"/opt/homebrew/opt/python@3.14/bin/python3.14\",\n      \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/scenario.py\",\n      \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/revision\",\n      \"6b65b738608533ca0fe4842b91d9e49e7daf1517\",\n      \"finish_attached_stage\",\n      \"--control\"\n    ],\n    \"target_writes\": 0,\n    \"read\": {\n      \"at\": \"hooks/stagerun.py:117\",\n      \"quote\": \"\\\"session\\\": parts[3], \\\"end\\\": parts[4], \\\"work\\\": parts[5]})\",\n      \"expression\": \"parts[4]\",\n      \"identity\": \"runs/DK-1768/runtime-work/end\",\n      \"value\": \"\"\n    }\n  }\n}\n",
+                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgfXdpRDQZYmHB5RoBTEmtoYsPoz\nmN4IXDUFX3AEnFzZUAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEDv8+r18SUpUluUNDsmuSFG/Ca73sXSuwvWlVTCyF1bKSjRp7\nSDzHKTbxFZIKZawr2UnKPqLJeu+vp4OOpWf0AM\n-----END SSH SIGNATURE-----\n"
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "stage",
+            "target": "f.write(dump(task, root, rec[\"stages\"]))",
+            "value": "dump(task, root, rec[\"stages\"])",
+            "write_at": "hooks/stagerun.py:138"
+          }
         },
         {
           "object": "hooks/agent-watch.py:914#recover_stages",
@@ -8506,21 +8583,54 @@
         },
         {
           "object": "tools/devkitctl/taskstate.py:285#handoff_launch",
-          "location": "tools/devkitctl/taskstate.py:285",
-          "observation": "Успешный Popen снимает handoffPending. Контроль с изменившимся владельцем сохраняет true и не записывает целевое состояние. Подпись доверенного проверяющего остаётся открытой.",
-          "result": "pending",
-          "heading": "### Незакрытая проверка имён",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/devkitctl/taskstate.py:297",
-                "text": "Как заверить запись квитанции после yield, когда статическая форма отклоняет функции с декоратором и yield?"
-              }
-            ]
-          },
           "check": "writes",
-          "symbol": "handoff_launch",
-          "kind": "contract"
+          "result": "checked",
+          "location": "tools/devkitctl/taskstate.py:296",
+          "observation": "Наблюдаемое изменение состояния сохраняется в файле и читается после штатной операции.",
+          "object_comparison": {
+            "expected": [
+              "handoff",
+              "launch"
+            ],
+            "actual": "handoffPending",
+            "actual_at": "tools/devkitctl/taskstate.py:296",
+            "proof": {
+              "expression": "run.pop(\"handoffPending\", False)",
+              "words": [
+                {
+                  "word": "handoff",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/devkitctl/taskstate.py:296",
+                    "quote": "if run.pop(\"handoffPending\", False):",
+                    "value": "run.pop(\"handoffPending\", False)",
+                    "text": "Поле handoffPending принадлежит первому запуску принятой передачи."
+                  }
+                },
+                {
+                  "word": "launch",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/devkitctl/taskstate.py:296",
+                    "quote": "if run.pop(\"handoffPending\", False):",
+                    "value": "run.pop(\"handoffPending\", False)",
+                    "text": "Удаление маркера наступает после запуска клиента и отдельно проверяется отрицательным сценарием."
+                  }
+                }
+              ],
+              "runtime": {
+                "runner": "dk1768-runtime-independent-20261202",
+                "payload": "{\n  \"version\": 1,\n  \"task\": \"DK-1768\",\n  \"commit\": \"6b65b738608533ca0fe4842b91d9e49e7daf1517\",\n  \"object\": \"tools/devkitctl/taskstate.py:285#handoff_launch\",\n  \"declaration\": \"tools/devkitctl/taskstate.py:285\",\n  \"actual\": \"handoffPending\",\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-i\",\n    \"HOME=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/home\",\n    \"TMPDIR=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/tmp\",\n    \"PATH=/opt/homebrew/bin:/usr/bin:/bin\",\n    \"PYTHONDONTWRITEBYTECODE=1\",\n    \"/usr/bin/sandbox-exec\",\n    \"-f\",\n    \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/restricted.sb\",\n    \"/opt/homebrew/opt/python@3.14/bin/python3.14\",\n    \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/scenario.py\",\n    \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/revision\",\n    \"6b65b738608533ca0fe4842b91d9e49e7daf1517\",\n    \"handoff_launch\"\n  ],\n  \"write\": {\n    \"at\": \"tools/devkitctl/taskstate.py:296\",\n    \"quote\": \"if run.pop(\\\"handoffPending\\\", False):\",\n    \"expression\": \"run.pop(\\\"handoffPending\\\", False)\",\n    \"identity\": \"task-state/DK-1768/runtime-head/handoffPending\",\n    \"source_value\": \"\\\"handoffPending\\\"\",\n    \"value\": \"<отсутствует>\"\n  },\n  \"read\": {\n    \"at\": \"tools/devkitctl/taskstate.py:33\",\n    \"quote\": \"data = _read_file(path(home, root, task))\",\n    \"expression\": \"_read_file(path(home, root, task))\",\n    \"identity\": \"task-state/DK-1768/runtime-head/handoffPending\",\n    \"value\": \"<отсутствует>\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-i\",\n      \"HOME=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/home\",\n      \"TMPDIR=/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/tmp\",\n      \"PATH=/opt/homebrew/bin:/usr/bin:/bin\",\n      \"PYTHONDONTWRITEBYTECODE=1\",\n      \"/usr/bin/sandbox-exec\",\n      \"-f\",\n      \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/restricted.sb\",\n      \"/opt/homebrew/opt/python@3.14/bin/python3.14\",\n      \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/scenario.py\",\n      \"/private/tmp/dk1768-signed-6b65b738.6ERPcN4i/revision\",\n      \"6b65b738608533ca0fe4842b91d9e49e7daf1517\",\n      \"handoff_launch\",\n      \"--control\"\n    ],\n    \"target_writes\": 0,\n    \"read\": {\n      \"at\": \"tools/devkitctl/taskstate.py:33\",\n      \"quote\": \"data = _read_file(path(home, root, task))\",\n      \"expression\": \"_read_file(path(home, root, task))\",\n      \"identity\": \"task-state/DK-1768/runtime-head/handoffPending\",\n      \"value\": \"true\"\n    }\n  }\n}\n",
+                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgfXdpRDQZYmHB5RoBTEmtoYsPoz\nmN4IXDUFX3AEnFzZUAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEAXDVJlGsqAbuxCaEO/U0gFoL9sHlIvgkujnp+0JASgKc+QVQ\ne80YVSObRAs0Z1UUgcmjU1aqNSC5KMe69Olm8N\n-----END SSH SIGNATURE-----\n"
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "launch",
+            "target": "run.pop(\"handoffPending\", False)",
+            "value": "\"handoffPending\"",
+            "write_at": "tools/devkitctl/taskstate.py:296"
+          }
         },
         {
           "object": "tools/devkitctl/lift.py:735#handoff_rows",
@@ -9005,8 +9115,8 @@
         "tools/devkitctl/lift.py:757#lift_root",
         "kit/skills/board-task/task-run.py:1530#launch_client"
       ],
-      "reason": "Полное предъявление доказательств по каждому объекту остаётся открытым.",
-      "result": "pending",
+      "reason": "Проверены имена всех 67 объектов. Из 201 подпроверки подтверждены 153. В 48 случаях запись или прикладной результат неприменимы.",
+      "result": "checked",
       "source": "common-style",
       "targets": [
         {

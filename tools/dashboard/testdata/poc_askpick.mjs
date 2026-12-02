@@ -631,6 +631,22 @@ const settleMove = async () => {
       fail("сохранённый ответ не вернулся к исходной реплике");
     }
   }
+  const older = await panelWith([reply], legacy);
+  const newerAsk = { ...askOne, since: askOne.since + 20 };
+  const newerReply = { ...record, ask: newerAsk, hostKey: "t:4" };
+  const newest = {
+    on: true, ask: newerAsk, selection: record.selection, choices: { [askOne.fork]: ["2"] },
+    history: [{ ...record, hostKey: "" }, newerReply],
+  };
+  sandbox.localStorage.setItem(historyKey, JSON.stringify(newest));
+  now.items = [original];
+  feedOf(older).scrollTop = 0;
+  feedOf(older).handlers.scroll();
+  await settle();
+  const restored = { ...newest, history: [record, newerReply] };
+  if (sandbox.localStorage.getItem(historyKey) !== JSON.stringify(restored)) {
+    fail("подгрузка истории затёрла отметки второй вкладки");
+  }
   if (now.said.length !== sent) fail("просмотр истории отправил ответ повторно");
 }
 

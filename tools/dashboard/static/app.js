@@ -16562,7 +16562,7 @@ function askPickQuestion(feed, pick, ask, record, repeatSince) {
   // До первого ответа /ask в ленте может быть новый вопрос с тем же текстом.
   else if (pick.askReady && !record.hostKey && host.dataset.messageKey) {
     record.hostKey = host.dataset.messageKey;
-    askPickSave(pick.addr, pick);
+    askPickSaveHostKey(pick.addr, record);
   }
   const marks = [];
   pick.choices = pick.choices || {};
@@ -16873,6 +16873,17 @@ function askPickSave(addr, pick) {
     else localStorage.setItem(key, JSON.stringify({ on: pick.on, ask: pick.ask, selection: pick.selection, choices: pick.choices, history: pick.history, recommended: pick.recommended,
       put: pick.put, putStart: pick.putStart, selected: pick.selected, ordinary: pick.ordinary, touched: pick.touched, proposalDraft: pick.proposalDraft }));
   } catch (err) {}
+}
+
+// У другой вкладки к этому моменту может быть более свежий ответ или черновик.
+function askPickSaveHostKey(addr, record) {
+  const saved = askPickRead(addr);
+  const key = askPickKey(record.ask);
+  const entry = (saved.history || []).find((entry) => entry.confirmed && askPickKey(entry.ask) === key &&
+    sameSelection(entry.selection, record.selection));
+  if (!entry || entry.hostKey) return;
+  entry.hostKey = record.hostKey;
+  try { localStorage.setItem("devkit.askdraft." + addr, JSON.stringify(saved)); } catch (err) {}
 }
 
 // askPickMark ставит и снимает саму отметку: вид её и слово для чтения с

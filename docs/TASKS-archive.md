@@ -854,3 +854,4 @@ Append-only журнал закрытых задач, растёт свобод�
 | DK-1766 | Делегирование Codex из worktree прерывается до разработки | bug | P1 | 2026-12-01 | [tasks/archive/2026/DK-1766.md](tasks/archive/2026/DK-1766.md) |
 | DK-1758 | Меню нового чата теряет отметку модели | bug | P3 | 2026-12-02 | [tasks/archive/2026/DK-1758.md](tasks/archive/2026/DK-1758.md) |
 | DK-027 | слабый ассерт гитигнора в самопроверке devkitctl: грепает голое «не гитигнорнут» [долг] | bug | P3 | 2026-12-02 | [tasks/archive/2026/DK-027.md](tasks/archive/2026/DK-027.md) |
+| DK-1769 | Аудит не принимает три проверяемых пути Go и Python | bug | P1 | 2026-12-02 | [tasks/archive/2026/DK-1769.md](tasks/archive/2026/DK-1769.md), `0a78e8dac`, `fe5843144`, `fbf89b832`, `dc74d1b68` |

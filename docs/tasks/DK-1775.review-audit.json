@@ -1,4 +1,42 @@
 {
+  "version": 1,
+  "id": "DK-1775",
+  "base_sha": "b17f77c74ed1b1be27bfd54625aba2eafc47cc36",
+  "head_sha": "e8e50995b3a95356d6c3ed6aed4b569293620714",
+  "code_hash": "4f046b1ed5e7c0abe81ed29c476090f458440fe8a5052798ddefe16a71f5b26e",
+  "task_hash": "7984dc35e216f33507a46883758afc26a333efd13732bd2a3c60a683a33d2f92",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
   "architecture": {
     "goal": "Переход в Check с прежней отметкой обкатки после перебазирования на правки доски при совпадении сценария и обкатанного кода.",
     "decision": "Сверить отпечаток сценария и разрешить метку и HEAD в коммиты. Сохранить проверку каждого коммита для потомка. У разошедшихся веток сравнить итоговые деревья с отбором разрешённых путей и обычных режимов.",
@@ -16,10 +54,6 @@
       "tools/shipctl/advice.go:245 слияние использует тот же Fresh"
     ]
   },
-  "base_sha": "d03dafcb0f3ac6532ba17d5ad082a0d210702c44",
-  "code_hash": "dbf88068f8b11f2035380f6d7cb49c7737833833a894d3aabc9c32418cf2fe41",
-  "head_sha": "a4b7e69ef0496f27fc133895a8079784c1560a31",
-  "id": "DK-1775",
   "rules": [
     {
       "applicability": "applicable",
@@ -2213,10 +2247,10 @@
               "File",
               "Change"
             ],
-            "actual": "fields[0] == \":000000\" \u0026\u0026 fields[1] == \"100644\"",
+            "actual": "fields[0] == \":000000\" && fields[1] == \"100644\"",
             "actual_at": "internal/rehearsal/rehearsal.go:153",
             "proof": {
-              "expression": "fields[0] == \":000000\" \u0026\u0026 fields[1] == \"100644\"",
+              "expression": "fields[0] == \":000000\" && fields[1] == \"100644\"",
               "type": "bool",
               "words": [
                 {
@@ -2224,7 +2258,7 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/rehearsal/rehearsal.go:153",
-                    "quote": "return fields[0] == \":000000\" \u0026\u0026 fields[1] == \"100644\"",
+                    "quote": "return fields[0] == \":000000\" && fields[1] == \"100644\"",
                     "value": "fields[1] == \"100644\"",
                     "text": "Добавлен обычный неисполняемый файл."
                   }
@@ -2244,7 +2278,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/rehearsal/rehearsal.go:153",
-                    "quote": "return fields[0] == \":000000\" \u0026\u0026 fields[1] == \"100644\"",
+                    "quote": "return fields[0] == \":000000\" && fields[1] == \"100644\"",
                     "value": "fields[1]",
                     "text": "Режим нового файла берётся из второго поля raw-записи."
                   }
@@ -2254,7 +2288,7 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/rehearsal/rehearsal.go:153",
-                    "quote": "return fields[0] == \":000000\" \u0026\u0026 fields[1] == \"100644\"",
+                    "quote": "return fields[0] == \":000000\" && fields[1] == \"100644\"",
                     "value": "fields[0] == \":000000\"",
                     "text": "У этого изменения файл отсутствовал в старом дереве."
                   }
@@ -2264,7 +2298,7 @@
           },
           "result_evidence": {
             "word": "Change",
-            "returned": "fields[0] == \":000000\" \u0026\u0026 fields[1] == \"100644\"",
+            "returned": "fields[0] == \":000000\" && fields[1] == \"100644\"",
             "return_at": "internal/rehearsal/rehearsal.go:153",
             "consumer": "onlyBoardTreeChanges",
             "consumer_at": "internal/rehearsal/rehearsal.go:136",
@@ -4470,7 +4504,7 @@
       "reason": "Два прогона regcheck зафиксировали отказ после безопасного ребейза на базе и зелёный результат на исправлении. На базе также воспроизведены ложные допуски после потери кода и при отсутствии HEAD.",
       "result": "checked",
       "source": "common-tests",
-      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
     },
     {
       "applicability": "applicable",
@@ -5183,7 +5217,7 @@
       "reason": "Изменены общий ворот обкатки и тест его штатного вызова. Дашборд, запуск клиентов, состояние сессий и восстановление работы не участвуют в изменении.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -\u003e runProc (`tools/dashboard/tasks.go`)."
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
     },
     {
       "applicability": "not_applicable",
@@ -5316,7 +5350,7 @@
       "reason": "Изменены общий ворот обкатки и тест его штатного вызова. Дашборд, запуск клиентов, состояние сессий и восстановление работы не участвуют в изменении.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
     },
     {
       "applicability": "not_applicable",
@@ -5431,7 +5465,7 @@
       "reason": "Юнит уровня пакета и интеграционный тест доски добавлены в имеющиеся соседние _test.go.",
       "result": "checked",
       "source": "project-style",
-      "text": "- Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
     },
     {
       "applicability": "applicable",
@@ -5517,39 +5551,5 @@
       "source": "project-style",
       "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
     }
-  ],
-  "sources": [
-    {
-      "name": "common-architecture",
-      "path": "common:RULES.architecture.md",
-      "status": "present",
-      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
-    },
-    {
-      "name": "common-style",
-      "path": "common:RULES.style.md",
-      "status": "present",
-      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
-    },
-    {
-      "name": "common-tests",
-      "path": "common:RULES.md",
-      "status": "present",
-      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
-    },
-    {
-      "name": "project-architecture",
-      "path": "project:docs/ARCHITECTURE.md",
-      "status": "present",
-      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
-    },
-    {
-      "name": "project-style",
-      "path": "project:docs/STYLEGUIDE.md",
-      "status": "present",
-      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
-    }
-  ],
-  "task_hash": "7984dc35e216f33507a46883758afc26a333efd13732bd2a3c60a683a33d2f92",
-  "version": 1
+  ]
 }

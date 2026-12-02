@@ -36,6 +36,10 @@ func TestSelectionRealQuestionCleanup(t *testing.T) {
 	scenarioBrowser(t, "testdata/selection_cleanup_browser.mjs", true)
 }
 
+func TestSelectionHistoryWithoutOriginalReply(t *testing.T) {
+	scenarioBrowser(t, "testdata/selection_history_browser.mjs", true)
+}
+
 func scenarioBrowser(t *testing.T, script string, realQuestion bool) {
 	t.Helper()
 	chrome := findChrome()

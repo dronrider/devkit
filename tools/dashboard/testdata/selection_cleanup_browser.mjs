@@ -12,14 +12,10 @@ await context.addInitScript(() => {
 try {
  assert.equal((await context.request.post(base+'/api/login',{data:{token}})).status(),200);
  const page=await context.newPage();
- const sid='aa144600-1111-4111-8111-111111111111';
- const transcriptRoute='**/sessions/'+sid+'?*';
  const errors=[]; page.on('pageerror',(e)=>errors.push(String(e)));
- await page.goto(base+'/#demo/chat/'+sid);
+ await page.goto(base+'/#demo/chat/aa144600-1111-4111-8111-111111111111');
  await page.locator('.caskpick').first().waitFor();
  assert.equal(await page.locator('.askfb').count(),0,'вопрос должен быть настоящей репликой');
- const originalKey=await page.locator('.msg:has(.caskpick)').getAttribute('data-message-key');
- assert.ok(originalKey,'у исходного вопроса должен быть ключ реплики');
  assert.equal(await page.locator('.attach-selection,.selection-preview,.selection-attachment').count(),0);
  const sent=page.waitForResponse((r)=>r.url().endsWith('/say')&&r.request().method()==='POST');
  await page.getByRole('button',{name:'По рекомендации',exact:true}).click();
@@ -30,28 +26,9 @@ try {
  if (left) await page.locator('.attach-selection').first().click();
  assert.equal(left,0,'после снятия Ask осталась кнопка прежнего вопроса');
  assert.deepEqual(errors,[]);
- const closed=await context.request.get(base+'/api/projects/demo/chats/'+sid+'/ask');
- assert.equal(closed.status(),200);
- assert.ok(!(await closed.json()).ask,'после ответа признак ожидания снят');
- await page.route(transcriptRoute,async(route)=>{
-  if (new URL(route.request().url()).searchParams.has('stream')) return route.continue();
-  const response=await route.fetch();
-  const body=await response.json();
-  body.items=(body.items||[]).filter((item)=>item.key!==originalKey);
-  await route.fulfill({response,json:body});
- });
- await page.reload();
- await page.locator('.chatfeed .mlist').getByText('работа идёт',{exact:true}).waitFor();
- assert.equal(await page.locator('.askfb,.caskpick').count(),0,'отвеченный вопрос не дописывается к неполной ленте');
- await page.unroute(transcriptRoute);
- await page.reload();
- const historical=page.locator('[data-message-key="'+originalKey+'"] .caskpick:disabled');
- await historical.first().waitFor();
- assert.equal(await historical.count(),3,'отметки вернулись вместе с исходной репликой');
- assert.equal(await historical.and(page.locator(':checked')).count(),2,'выбранные варианты сохранились');
  let releaseTranscript;
  const transcriptReady=new Promise((resolve)=>{releaseTranscript=resolve;});
- await page.route(transcriptRoute,async(route)=>{
+ await page.route('**/sessions/aa144600-1111-4111-8111-111111111111?*',async(route)=>{
   if (new URL(route.request().url()).searchParams.has('n')) await transcriptReady;
   await route.continue();
  });
@@ -69,5 +46,5 @@ try {
  assert.equal(await page.locator('.caskpick:disabled').count(),3,'подтверждённый выбор остаётся в своём вопросе');
  assert.equal(await page.locator('.attach-selection').count(),0,'кнопка прежнего вопроса пережила смену вопроса');
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({realQuestion:true,closedCleanup:true,partialHistory:true,restoredHistory:true,nextQuestion:true,errors}));
+ console.log(JSON.stringify({realQuestion:true,closedCleanup:true,nextQuestion:true,errors}));
 } finally {await context.close(); await browser.close();}

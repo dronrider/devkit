@@ -174,3 +174,84 @@ func TestAppChatWaitOnClosedTask(t *testing.T) {
 		t.Fatalf("ожидание открыто мимо обычного чата закрытой задачи: %s", log)
 	}
 }
+
+func TestAppChatWaitChecksLastAttempt(t *testing.T) {
+	for _, outcome := range []struct {
+		name   string
+		note   string
+		failed bool
+	}{
+		{name: "accepted", note: "Codex подтвердил доставку проверки по истории нити."},
+		{name: "absent", note: "В истории нити нет подтверждения доставки", failed: true},
+		{name: "read declined", note: "history temporarily unreadable", failed: true},
+	} {
+		t.Run(outcome.name, func(t *testing.T) {
+			e, client := appEnv(t)
+			now := time.Unix(1000, 0)
+			e.s.now = func() time.Time { return now }
+			appMode(t, e, "mute")
+			sid := appStartChat(t, e, client, "дождись результата")
+			c := e.s.appLive(sid)
+			ticket, err := c.wait.Arm(c.thread, "", "", now, time.Minute)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true}); err != nil {
+				t.Fatal(err)
+			}
+			if err := chatwait.Signal(c.wait.Root, ticket); err != nil {
+				t.Fatal(err)
+			}
+			mark, err := chatwait.Read(c.wait.Root, sid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				ok, err := chatwait.Attempt(c.wait.Root, sid, mark, now)
+				if err != nil || !ok {
+					t.Fatalf("не записана предыдущая попытка: %v", err)
+				}
+			}
+
+			appMode(t, e, "wait-missing-ack")
+			e.s.appChatWaitTick(nil)
+			mark, err = chatwait.Read(c.wait.Root, sid)
+			if err != nil || mark.Attempts != 3 {
+				t.Fatalf("отметка после третьей попытки: %+v %v", mark, err)
+			}
+			switch outcome.name {
+			case "absent":
+				putDoc(t, e.proj, "fake-app-history", "[]")
+			case "read declined":
+				appMode(t, e, "wait-history-refused")
+			}
+			e.s.now = func() time.Time { return now.Add(time.Minute) }
+			e.s.appChatWaitTick(nil)
+			e.s.appChatWaitTick(nil)
+
+			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+			reads := strings.Count(log, "read "+c.thread)
+			wakes := strings.Count(log, `"turnTrigger": "devkit-chat-wait"`)
+			if reads != 2 || wakes != 1 {
+				t.Fatalf("после третьей попытки нужна сверка истории без повторной отправки, получено %d чтений и %d проверочных ходов", reads, wakes)
+			}
+			mark, err = chatwait.Read(c.wait.Root, sid)
+			if err != nil || mark.Generation != "" {
+				t.Fatalf("сверка оставила ожидание: %+v %v", mark, err)
+			}
+			var notes []reply
+			for _, item := range e.s.appFeedRead(sid) {
+				if item.Note == "Проверка ожидания" {
+					notes = append(notes, item)
+				}
+			}
+			if len(notes) != 2 || !notes[0].Fail ||
+				!strings.Contains(notes[0].Text, "Доставка проверки ожидания не подтверждена: Codex не подтвердил ID") {
+				t.Fatalf("потерянное подтверждение третьей попытки не записано в ленте: %+v", notes)
+			}
+			if notes[1].Fail != outcome.failed || !strings.Contains(notes[1].Text, outcome.note) {
+				t.Fatalf("исход сверки %q не записан в ленте: %+v", outcome.note, notes[1])
+			}
+		})
+	}
+}

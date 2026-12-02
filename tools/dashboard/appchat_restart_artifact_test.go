@@ -86,6 +86,13 @@ func TestAppChatWaitInstalledArtifacts(t *testing.T) {
 				peer = appStartChat(t, e, client, "Подготовь результат соседу")
 				appWaitBusy(t, e, client, peer, false)
 			}
+			rearm := event != "process"
+			if rearm {
+				putDoc(t, e.proj, "fake-app-rearm", "первая проверка застанет операцию в работе")
+				t.Cleanup(func() {
+					_ = os.WriteFile(filepath.Join(e.proj, "fake-app-rearm-release"), nil, 0600)
+				})
+			}
 			appMode(t, e, "wait-before-final")
 			sid := appStartChat(t, e, client, "Дождись результата и продолжи работу")
 			args := []string{"arm", "5m"}
@@ -108,35 +115,57 @@ func TestAppChatWaitInstalledArtifacts(t *testing.T) {
 			if peer != "" {
 				want++
 			}
-			deadline := time.After(12 * time.Second)
-			tick := time.NewTicker(50 * time.Millisecond)
-			defer tick.Stop()
-			for {
-				log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
-				count := strings.Count(log, "\nturn ")
-				if count == want {
-					break
-				}
-				if count > want {
-					t.Fatalf("лишнее продолжение: %s", log)
-				}
-				select {
-				case <-deadline:
-					t.Fatalf("нет продолжения по %s после финального ответа: %s", event, log)
-				case <-tick.C:
-				}
-			}
+			appWaitArtifactTurns(t, e, want)
 			appWaitFeed(t, e, sid, wantReason)
+			wantAnswers := 2
+			if rearm {
+				appWaitFeed(t, e, sid, "операция ещё идёт, назначаю следующую проверку")
+				appWaitBusy(t, e, client, sid, true)
+				if next := artifactChatWait(t, e, sid, bin, "arm", args[1], ticket); next != ticket {
+					t.Fatal("перевзвод поменял билет ожидания")
+				}
+				if peer != "" {
+					artifactChatWait(t, e, peer, bin, "signal", ticket)
+				}
+				putDoc(t, e.proj, "fake-app-rearm-release", "первый проверочный ход может завершиться")
+				appWaitArtifactTurns(t, e, want+1)
+				wantAnswers++
+			}
 			appWaitBusy(t, e, client, sid, false)
-			answers := 0
+			answers, checks := 0, 0
 			for _, item := range e.s.appFeedRead(sid) {
+				if item.Note == "Проверка ожидания" && !item.Fail && strings.Contains(item.Text, wantReason) {
+					checks++
+				}
 				if item.Role == "assistant" && strings.HasPrefix(item.Text, "ответ на реплику:") {
 					answers++
 				}
 			}
-			if answers != 2 {
-				t.Fatalf("в исходном чате ожидались два ответа, получено %d", answers)
+			if answers != wantAnswers || checks != wantAnswers-1 {
+				t.Fatalf("в исходном чате получено %d ответов и %d проверок, ожидалось %d и %d", answers, checks, wantAnswers, wantAnswers-1)
 			}
 		})
+	}
+}
+
+func appWaitArtifactTurns(t *testing.T, e *testEnv, want int) {
+	t.Helper()
+	deadline := time.After(12 * time.Second)
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+		count := strings.Count(log, "\nturn ")
+		if count == want {
+			return
+		}
+		if count > want {
+			t.Fatalf("лишнее продолжение: %s", log)
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("ожидалось %d ходов, получено %d: %s", want, count, log)
+		case <-tick.C:
+		}
 	}
 }

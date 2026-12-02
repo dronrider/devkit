@@ -11,7 +11,7 @@ import (
 	"github.com/dronrider/devkit/internal/taskhead"
 )
 
-const appWaitInstructions = `Доводи поручение до результата. Если продолжается тест или работа соседнего агента, сообщи о ходе работы и назначь следующую проверку командой agentctl chat-wait arm 60s. Команда печатает билет. Попроси соседа прислать результат привычным каналом и вызвать agentctl chat-wait signal <билет> из его управляемого чата. Для фоновой команды с ID сессии используй agentctl chat-wait arm 60s --command <ID сессии>. Для долгого теста сохраняй полный вывод и код выхода в рабочем дереве, если они иначе потеряются при переподключении.
+const appWaitInstructions = `Доводи поручение до результата. Если продолжается тест или работа соседнего агента, сообщи о ходе работы и назначь следующую проверку командой agentctl chat-wait arm 60s. Команда печатает билет. Попроси соседа прислать результат привычным каналом и вызвать agentctl chat-wait signal <билет> из своей сессии на машине дашборда. Для фоновой команды с ID сессии используй agentctl chat-wait arm 60s --command <ID сессии>. Для долгого теста сохраняй полный вывод и код выхода в рабочем дереве, если они иначе потеряются при переподключении.
 
 Пока доступен текущий ход, дожидайся события через wait_agent или write_stdin с ограниченным интервалом либо через доступный аналог. Запись таймера в пользовательский каталог может потребовать обычной автоматической проверки расширенных прав для этой команды. Если таймер не удалось назначить, оставайся в текущем ходе и продолжай проверять теми же инструментами. По сигналу или сроку проверь фактический исход. Пока операция идёт, назначь следующую проверку через agentctl chat-wait arm 60s <билет> с тем же билетом и при наличии ID команды снова укажи --command. По окончании операции вызови agentctl chat-wait clear и продолжи поручение. Если дальше требуется действие человека или поручение уже завершено, сними таймер той же командой. При блокере объясни человеку, что мешает и какое действие нужно, затем жди его ответа.`
 
@@ -146,7 +146,7 @@ func (s *server) appChatWaitTick(stop <-chan struct{}) {
 				!errors.Is(err, chat.ErrLocked) && !errors.Is(err, errAppTurnBusy) &&
 				!errors.Is(err, errAppStarting) && !errors.Is(err, errAppConversationSuperseded) {
 				s.logf("проверка ожидания разговора %s: %v", sid, err)
-				s.appChatWaitNote(sid, mark.Generation+"-retry", "Проверка ожидания не доставлена: "+err.Error(), true)
+				s.appChatWaitNote(sid, mark.Generation+"-retry", "Доставка проверки ожидания не подтверждена: "+err.Error(), true)
 			}
 		})
 	}
@@ -184,59 +184,39 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 	if s.appChatNeedsUser(sid) {
 		return s.appChatWaitCancel(sid)
 	}
-	if mark.Attempts >= 3 {
-		s.appChatWaitNote(sid, mark.Generation+"-abandoned",
-			"Дашборд не подтвердил доставку проверки после трёх попыток. Устраните причину ошибки и отправьте реплику в этот чат, чтобы продолжить работу.", true)
-		return chatwait.Consume(root, sid, mark)
-	}
-
-	// Квитанция попытки переживает рестарт. В неоднозначном случае
-	// сверяем ID сообщения с нитью, прежде чем повторять turn/start.
-	attempt, err := chatwait.Attempt(root, sid, mark, s.now().Add(30*time.Second))
-	if err != nil || !attempt {
-		return err
-	}
-	project, ok := s.projectByName(st.Project)
-	if !ok {
-		return errors.New("исходный проект Codex недоступен")
-	}
-	if st.appTaskRecorded() {
-		owned, err := s.appTaskContinuation(project, sid, &st)
-		if err != nil {
+	exhausted := mark.Attempts >= 3
+	if !exhausted {
+		// Квитанция попытки переживает рестарт. В неоднозначном случае
+		// сверяем ID сообщения с нитью, прежде чем повторять turn/start.
+		attempt, err := chatwait.Attempt(root, sid, mark, s.now().Add(30*time.Second))
+		if err != nil || !attempt {
 			return err
 		}
-		if owned {
-			return chatwait.Cancel(root, sid)
-		}
-	}
-	if c == nil {
-		h := s.chatHarnessOf(st.appModel(), st.Harness)
-		if h == nil || h.Protocol != taskhead.CodexAppProtocol || st.Harness != "" && h.Name != st.Harness {
-			return errors.New("исходный проект или подписка Codex недоступны")
-		}
-		dir := chatTree(project.Path, st.Task)
-		if st.GroomTree != "" {
-			dir = st.GroomTree
-		}
-		c, err = s.appSpawn(sid, h, st.appModel(), dir, project.Name, st.Thread, stop)
-		if err != nil {
-			return err
-		}
-		c.setEffort(st.CxEffort)
-	}
-	if c.thread != st.Thread || st.Harness != "" && c.h.Name != st.Harness {
-		return errors.New("нить или подписка разговора сменились")
 	}
 
+	c, err = s.appChatWaitClient(stop, sid, st, c)
+	if err == nil && c == nil {
+		return chatwait.Cancel(root, sid)
+	}
 	clientID := "devkit-chat-wait-" + mark.Generation
-	if !mark.RetryAt.IsZero() {
-		thread, err := appTaskReadThread(c)
-		if err != nil {
-			return err
-		}
-		if thread.accepted(clientID) {
+	if err == nil && !mark.RetryAt.IsZero() {
+		var thread *appTaskThread
+		thread, err = appTaskReadThread(c)
+		if err == nil && thread.accepted(clientID) {
+			if err := s.appChatWaitNote(sid, clientID, "Codex подтвердил доставку проверки по истории нити.", false); err != nil {
+				return err
+			}
 			return chatwait.Consume(root, sid, mark)
 		}
+	}
+	if exhausted {
+		if appRecoveryStopped(stop) {
+			return nil
+		}
+		return s.appChatWaitAbandon(root, sid, mark, err)
+	}
+	if err != nil {
+		return err
 	}
 
 	c.mu.Lock()
@@ -277,12 +257,64 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 	return err
 }
 
-func (s *server) appChatWaitNote(sid, id, text string, failed bool) {
+// appChatWaitClient возвращает nil без ошибки, если продолжением владеет
+// конвейер задачи.
+func (s *server) appChatWaitClient(stop <-chan struct{}, sid string, st chatStore, c *appChat) (*appChat, error) {
+	project, ok := s.projectByName(st.Project)
+	if !ok {
+		return nil, errors.New("исходный проект Codex недоступен")
+	}
+	if st.appTaskRecorded() {
+		owned, err := s.appTaskContinuation(project, sid, &st)
+		if err != nil {
+			return nil, err
+		}
+		if owned {
+			return nil, nil
+		}
+	}
+	if c == nil {
+		h := s.chatHarnessOf(st.appModel(), st.Harness)
+		if h == nil || h.Protocol != taskhead.CodexAppProtocol || st.Harness != "" && h.Name != st.Harness {
+			return nil, errors.New("исходный проект или подписка Codex недоступны")
+		}
+		dir := chatTree(project.Path, st.Task)
+		if st.GroomTree != "" {
+			dir = st.GroomTree
+		}
+		var err error
+		c, err = s.appSpawn(sid, h, st.appModel(), dir, project.Name, st.Thread, stop)
+		if err != nil {
+			return nil, err
+		}
+		c.setEffort(st.CxEffort)
+	}
+	if c.thread != st.Thread || st.Harness != "" && c.h.Name != st.Harness {
+		return nil, errors.New("нить или подписка разговора сменились")
+	}
+	return c, nil
+}
+
+func (s *server) appChatWaitAbandon(root, sid string, mark chatwait.Mark, cause error) error {
+	text := "В истории нити нет подтверждения доставки проверки после трёх попыток."
+	if cause != nil {
+		text = "Дашборд не смог сверить историю нити после трёх попыток: " + cause.Error()
+	}
+	text += " Проверьте, продолжил ли Codex работу, и при необходимости отправьте реплику в этот чат."
+	if err := s.appChatWaitNote(sid, mark.Generation+"-abandoned", text, true); err != nil {
+		return err
+	}
+	return chatwait.Consume(root, sid, mark)
+}
+
+func (s *server) appChatWaitNote(sid, id, text string, failed bool) error {
 	event := appFeedEvent{Method: "devkit/chatWait", Item: map[string]any{"id": id}}
-	if err := s.appFeedAppend(sid, []reply{{Role: "note", Note: "Проверка ожидания", Text: text, Fail: failed,
-		Time: s.now().UTC().Format(time.RFC3339), App: &event}}); err != nil {
+	err := s.appFeedAppend(sid, []reply{{Role: "note", Note: "Проверка ожидания", Text: text, Fail: failed,
+		Time: s.now().UTC().Format(time.RFC3339), App: &event}})
+	if err != nil {
 		s.logf("проверка ожидания разговора %s не записалась в ленту: %v", sid, err)
 	}
+	return err
 }
 
 func appChatWaitReason(mark chatwait.Mark) string {

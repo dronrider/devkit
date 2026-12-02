@@ -213,7 +213,7 @@ func (s *Server) expressAnswer(w http.ResponseWriter, r *http.Request) {
 		t.Fatalf("refresh: %s %v", out, err)
 	}
 	input := filepath.Join(t.TempDir(), "evidence.json")
-	record := func(symbol, location, at, actual, quote, word string, proof reviewaudit.NameObjectProof, write reviewaudit.WriteEvidence) (string, error) {
+	record := func(symbol, location, at, actual, quote, word string, proof reviewaudit.NameObjectProof, write reviewaudit.WriteEvidence, batch bool) (string, error) {
 		t.Helper()
 		write.Word = &word
 		fact := reviewaudit.ReviewFact{Location: at, Quote: quote, Value: "express", Text: "Обработчик экспресс-курса."}
@@ -228,6 +228,9 @@ func (s *Server) expressAnswer(w http.ResponseWriter, r *http.Request) {
 			t.Fatal(err)
 		}
 		put(input, body)
+		if batch {
+			return runCLI(t, "-C", root, "review", "audit-record", id, "--batch", "--input", input)
+		}
 		return runCLI(t, "-C", root, "review", "audit-record", id, "--rule", "STYLE-001", "--object", object, "--input", input)
 	}
 	const renderAt = "sample.go:8"
@@ -237,14 +240,14 @@ func (s *Server) expressAnswer(w http.ResponseWriter, r *http.Request) {
 			At: renderAt, Declaration: "sample.go:4", Bindings: []reviewaudit.NameCallBinding{
 				{Parameter: "w", Argument: "w"}, {Parameter: "name", Argument: `"express.html"`}, {Parameter: "data", Argument: "data"},
 			},
-		}}})
+		}}}, false)
 	if err != nil || !strings.Contains(out, "writes: checked") {
 		t.Fatalf("запись HTML: %s %v", out, err)
 	}
 	const redirectAt = "sample.go:11"
 	p := reviewaudit.NameObjectProof{Expression: redirect, Effect: &reviewaudit.NameSystemWrite{Kind: "http_redirect", Status: "http.StatusSeeOther"}}
 	w := reviewaudit.WriteEvidence{Target: "w", Value: `"/express"`, WriteAt: redirectAt}
-	out, err = record("expressAnswer", "sample.go:10", redirectAt, "Location", redirect, "Answer", p, w)
+	out, err = record("expressAnswer", "sample.go:10", redirectAt, "Location", redirect, "Answer", p, w, false)
 	if err != nil || !strings.Contains(out, "writes: checked") {
 		t.Fatalf("запись перенаправления: %s %v", out, err)
 	}
@@ -253,7 +256,7 @@ func (s *Server) expressAnswer(w http.ResponseWriter, r *http.Request) {
 		t.Fatal(err)
 	}
 	p.Effect.Status = "http.StatusFound"
-	out, rejected := record("expressAnswer", "sample.go:10", redirectAt, "Location", redirect, "Answer", p, w)
+	out, rejected := record("expressAnswer", "sample.go:10", redirectAt, "Location", redirect, "Answer", p, w, true)
 	after, readErr := os.ReadFile(report)
 	if rejected == nil || !strings.Contains(out, "proof.effect") || readErr != nil || !bytes.Equal(before, after) {
 		t.Fatalf("подмена статуса должна оставить отчёт прежним: %s %v %v", out, rejected, readErr)

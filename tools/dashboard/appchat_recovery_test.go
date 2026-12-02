@@ -296,6 +296,88 @@ func TestAppConversationOldUserRequestKeepsCurrentTimer(t *testing.T) {
 	}
 }
 
+func TestAppConversationRecoversTransportTimeoutFromLiveClient(t *testing.T) {
+	for _, mode := range []string{"ordinary-timeout-interrupted", "ordinary-timeout-completed"} {
+		t.Run(mode, func(t *testing.T) {
+			e, client := appEnv(t)
+			var clock atomic.Int64
+			clock.Store(e.s.now().Unix())
+			e.s.now = func() time.Time { return time.Unix(clock.Load(), 0) }
+			appMode(t, e, "mute")
+			sid := appStartChat(t, e, client, "Ожидаю результат")
+			old := e.s.appLive(sid)
+			proofID := "lost-ordinary-ack"
+			withTimer := mode == "ordinary-timeout-completed"
+			retryAt := e.s.now().Add(time.Minute)
+			if withTimer {
+				ticket, err := old.wait.Arm(old.thread, "", "", e.s.now(), time.Minute)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := chatwait.Signal(old.wait.Root, ticket); err != nil {
+					t.Fatal(err)
+				}
+				mark, err := chatwait.Read(old.wait.Root, sid)
+				if err != nil {
+					t.Fatal(err)
+				}
+				proofID = "devkit-chat-wait-" + mark.Generation
+				if ok, err := chatwait.Attempt(old.wait.Root, sid, mark, retryAt); err != nil || !ok {
+					t.Fatalf("не началась доставка ожидания: %v", err)
+				}
+			}
+			if _, err := old.proc.call("test/finish", map[string]any{"keepOpen": true}); err != nil {
+				t.Fatal(err)
+			}
+			appWaitBusy(t, e, client, sid, false)
+			appMode(t, e, mode)
+			start, err := old.beginTurn(e.s.now(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			params := e.s.appConversationTurnParams(old, "Первичная доставка")
+			params["clientUserMessageId"] = proofID
+			if _, err := e.s.appRequestTurnWithin(old, start, params, nil, 500*time.Millisecond); err == nil || !strings.Contains(err.Error(), "не ответил за") {
+				t.Fatalf("ожидался транспортный таймаут: %v", err)
+			}
+			if got := e.s.appLive(sid); got != nil || !old.proc.gone() {
+				t.Fatal("живой клиент без подтверждения оставлен в реестре")
+			}
+			active, err := e.s.appActiveRead(sid)
+			if err != nil || active.ID != proofID || active.Thread != old.thread || active.Turn != "" {
+				t.Fatalf("потеряна исходная квитанция для сверки: %+v, %v", active, err)
+			}
+			appMode(t, e, "")
+			clock.Store(retryAt.Unix())
+			e.s.appChatWaitTick(nil)
+			e.s.appConversationRecoveryTick(nil)
+			wantTurns := 2
+			if withTimer {
+				e.s.appChatWaitTick(nil)
+				mark, err := chatwait.Read(old.wait.Root, sid)
+				if err != nil || mark.Generation != "" {
+					t.Fatalf("сверка не закрыла доставленное ожидание: %+v, %v", mark, err)
+				}
+				appWaitFeed(t, e, sid, "Codex подтвердил доставку проверки по истории нити.")
+			} else {
+				wantTurns++
+				appWaitFeed(t, e, sid, "Продолжи работу по предыдущему поручению")
+				appWaitBusy(t, e, client, sid, false)
+			}
+			e.s.appConversationRecoveryTick(nil)
+			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+			turns := strings.Count(log, "\nturn ")
+			starts := strings.Count(log, "start модель-codex")
+			resumed := strings.Contains(log, "resume "+old.thread)
+			activeNow := e.s.appConversationActive(sid)
+			if turns != wantTurns || starts != 1 || !resumed || activeNow {
+				t.Fatalf("ожидалось %d ходов в прежней нити: ходов %d, новых нитей %d, resume %v, квитанция активна %v",
+					wantTurns, turns, starts, resumed, activeNow)
+			}
+		})
+	}
+}
+
 func TestAppChatArchiveKeepsStateOnDisarmFailure(t *testing.T) {
 	e, client := appEnv(t)
 	appMode(t, e, "mute")

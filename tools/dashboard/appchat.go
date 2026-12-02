@@ -124,6 +124,10 @@ func appTurnResultID(raw json.RawMessage) string {
 }
 
 func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[string]any, accepted func()) (string, error) {
+	return s.appRequestTurnWithin(c, start, params, accepted, appCallCap)
+}
+
+func (s *server) appRequestTurnWithin(c *appChat, start *appTurnStart, params map[string]any, accepted func(), limit time.Duration) (string, error) {
 	defer c.finishTurnStart(start)
 	if err := s.appArmConversation(c, start, params); err != nil {
 		c.mu.Lock()
@@ -133,7 +137,7 @@ func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[stri
 		c.mu.Unlock()
 		return "", err
 	}
-	raw, err := c.proc.callResult("turn/start", params, func(raw json.RawMessage) {
+	raw, err := c.proc.callResultWithin("turn/start", params, func(raw json.RawMessage) {
 		if turn := appTurnResultID(raw); turn != "" {
 			c.mu.Lock()
 			if c.starting != start {
@@ -158,17 +162,23 @@ func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[stri
 			}
 			s.appTurnFailureNote(c, turn, failure)
 		}
-	})
+	}, limit)
 	if err != nil {
+		unconfirmed := false
 		c.mu.Lock()
 		if c.starting == start && c.taskTurn == nil && c.turn == "" {
 			var rejected *appError
 			if errors.As(err, &rejected) {
 				s.appRejectConversationLocked(c, start)
+			} else {
+				unconfirmed = c.active.ID != ""
 			}
 			c.endTurnLocked()
 		}
 		c.mu.Unlock()
+		if unconfirmed {
+			s.appDropIdleRecovery(c, start)
+		}
 	}
 	return appTurnResultID(raw), err
 }

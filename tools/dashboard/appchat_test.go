@@ -175,9 +175,15 @@ for raw in sys.stdin:
             turn = thread_sample()["turns"][0]
             turn["id"] = "accepted-" + client_id
             turn["items"][0]["clientId"] = client_id
+            if current_mode == "ordinary-timeout-interrupted":
+                turn["status"] = "interrupted"
+            if current_mode == "ordinary-timeout-completed":
+                turn["status"] = "completed"
             turns.append(turn)
             with open("fake-app-history", "w") as f:
                 json.dump(turns, f)
+        if current_mode.startswith("ordinary-timeout-"):
+            continue
         if current_mode == "wait-missing-ack":
             emit({"id": mid, "result": {}})
             continue

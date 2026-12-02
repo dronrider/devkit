@@ -528,7 +528,7 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 	keep := false
 	defer func() {
 		if !keep {
-			s.appDropIdleRecovery(c)
+			s.appDropIdleRecovery(c, nil)
 		}
 	}()
 	c.setEffort(st.CxEffort)
@@ -596,10 +596,10 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 	return err
 }
 
-func (s *server) appDropIdleRecovery(c *appChat) {
+func (s *server) appDropIdleRecovery(c *appChat, start *appTurnStart) {
 	s.appMu.Lock()
 	c.mu.Lock()
-	drop := s.appChats[c.sid] == c && !c.busy && c.starting == nil
+	drop := s.appChats[c.sid] == c && !c.busy && c.starting == start
 	if drop {
 		c.retired = true
 		delete(s.appChats, c.sid)

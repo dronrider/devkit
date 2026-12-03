@@ -300,6 +300,15 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 			}
 		case "writes":
 			entry.WriteEvidence = &WriteEvidence{Word: &word}
+			switch kind {
+			case "channel":
+				entry.WriteEvidence.Channel = &NameChannelWrite{}
+				entry.WriteEvidence.Calls = []NameWriteCall{{}}
+			case "atomic_json":
+				entry.WriteEvidence.File = &NameFileWrite{Role: "content", TemporaryAt: "файл:строка создания временного файла", EncodeAt: "файл:строка кодирования"}
+			case "joined_removals":
+				entry.WriteEvidence.File = &NameFileWrite{Role: "destination", Removals: []NameFileRemoval{{}, {}}}
+			}
 			if kind == "callback" {
 				entry.WriteEvidence.Callback = &NameCallbackWrite{}
 			}
@@ -317,7 +326,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "destination", "content", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "destination", "content", "atomic_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
@@ -359,6 +368,21 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 					p.Reference = &NameReferenceWrite{}
 				case "assignment":
 					p.Assignment = &NameAssignmentWrite{Writes: []NameAssignmentSite{{}}}
+				case "field", "map_lookup", "map_payload", "map_delete":
+					state := &NameStateWrite{Kind: kind, GuardAt: "файл:строка условия записи", Calls: []NameStateCall{{}}}
+					if kind == "map_lookup" || kind == "map_delete" {
+						state.ReadCallAt = "файл:строка вызова чтения"
+					}
+					if kind == "map_payload" {
+						state.Calls = append(state.Calls, NameStateCall{})
+						state.Method = "метод протокола"
+						state.Output = &NameCodeUse{}
+					}
+					if kind == "map_delete" {
+						state.OriginAt = "файл:строка получения объекта"
+						state.Registration = &NameCodeUse{}
+					}
+					p.Assignment = &NameAssignmentWrite{Writes: []NameAssignmentSite{{}}, State: state}
 				case "api":
 					p.API = &NameAPIWrite{}
 				case "runtime":

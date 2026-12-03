@@ -1,9 +1,9 @@
 {
   "version": 1,
   "id": "DK-1789",
-  "base_sha": "eda348b936ef54c319b8411712fc2e0ae1a4fdb3",
-  "head_sha": "af25e71c9f7d506fdfe3060906c7ad973f950a80",
-  "code_hash": "5ad9a3529e92414e27d04bf18cc657296c34f16d30760261935cd824cfebf766",
+  "base_sha": "915fec897e05da61a41e42ac8c222909b0f01566",
+  "head_sha": "ea220303384ecd13ae53744277e7d32fd754c963",
+  "code_hash": "b7c418ed783a8ae8060f165d47bc3b047f70a12132c1e7ff85f844e89bc54750",
   "task_hash": "c0f7a8df2ad6a11ed99ccaee3619f5771a770cb396a7b30f8f8a385aacae5227",
   "sources": [
     {
@@ -9042,7 +9042,7 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/queries_go.go:63",
+                "location": "internal/reviewaudit/queries_go.go:98",
                 "text": "Источник причины либо условия, из которого образуется диагностический error.",
                 "quote": "}"
               }

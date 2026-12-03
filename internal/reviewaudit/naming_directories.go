@@ -8,8 +8,7 @@ import (
 	"slices"
 )
 
-// checkNameDirectories follows the success path of a loop creating a fixed set
-// of directories. An error from any iteration must be returned to the caller.
+// Проверка прослеживает создание каждого каталога и возврат ошибки вызывающему коду.
 func (g *queryGoSource) checkNameDirectories(e Evidence, fn queryFunc) error {
 	w, pair := e.WriteEvidence, e.ObjectComparison
 	f := w.File
@@ -75,6 +74,9 @@ func (g *queryGoSource) checkNameDirectories(e Evidence, fn queryFunc) error {
 	if !variable || errName.Obj == nil || !comparison || cond.Op != token.NEQ || !sameDirectoryBuiltin(cond.Y, "nil") ||
 		!propagated || len(failure.Results) != 1 || !sameDirectoryBinding(cond.X, errName) || !sameDirectoryBinding(failure.Results[0], errName) {
 		return fmt.Errorf("directory_set: верните ту же ошибку при отказе MkdirAll")
+	}
+	if err := g.checkDirectoryObserver(e, fn, join.Args[0], call.Args[1]); err != nil {
+		return err
 	}
 	if e.Result == "checked" && !g.nameFileDestinationMatches(fn, pair, nil) {
 		return fmt.Errorf("directory_set: путь не подтверждает имя объекта")

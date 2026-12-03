@@ -310,6 +310,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 				entry.WriteEvidence.File = &NameFileWrite{Role: kind}
 				if kind == "directory_set" {
 					entry.WriteEvidence.File.Directories = []string{"имя каталога из списка"}
+					entry.WriteEvidence.File.Observer = &NameDirectoryObserver{}
 				}
 				if kind == "content" {
 					entry.WriteEvidence.File.PayloadAt = "файл:строка сериализации"

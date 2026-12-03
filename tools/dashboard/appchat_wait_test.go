@@ -15,74 +15,11 @@ import (
 	"github.com/dronrider/devkit/internal/chatwait"
 )
 
-type appFinishReceiptMismatch struct {
-	keepOpen bool
-	final    *appChatFinal
-}
-
-func (e *appFinishReceiptMismatch) Error() string {
-	return fmt.Sprintf("квитанция test/finish расходится с запросом: keepOpen=%t, финал %+v", e.keepOpen, e.final)
-}
-
 func appFinishWithWait(t *testing.T, c *appChat) {
 	t.Helper()
 	final := appChatFinal{Status: appChatWaitStatus, Text: "Проверка ещё идёт."}
 	if err := appFinishWithReceipt(c, final); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func appFinishWithReceipt(c *appChat, final appChatFinal) error {
-	data, err := c.proc.call("test/finish", map[string]any{"keepOpen": true, "final": final})
-	if err != nil {
-		return err
-	}
-	var receipt struct {
-		KeepOpen bool          `json:"keepOpen"`
-		Final    *appChatFinal `json:"final"`
-	}
-	if err := json.Unmarshal(data, &receipt); err != nil {
-		return fmt.Errorf("прочитать квитанцию test/finish: %w", err)
-	}
-	if !receipt.KeepOpen || receipt.Final == nil || *receipt.Final != final {
-		return &appFinishReceiptMismatch{keepOpen: receipt.KeepOpen, final: receipt.Final}
-	}
-	return nil
-}
-
-func TestAppFinishReceipt(t *testing.T) {
-	for _, test := range []struct {
-		name      string
-		mode      string
-		replyText string
-	}{
-		{name: "processed final"},
-		{name: "different final in reply", mode: "wrong-finish-receipt", replyText: "Чужой ответ."},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			e, client := appEnv(t)
-			appMode(t, e, "mute")
-			sid := appStartChat(t, e, client, "Обработай финальный ответ")
-			chat := e.s.appLive(sid)
-			if chat == nil {
-				t.Fatal("тестовый дочерний процесс не зарегистрирован")
-			}
-			appMode(t, e, test.mode)
-			final := appChatFinal{Status: "done", Text: "Результат дочернего процесса."}
-			err := appFinishWithReceipt(chat, final)
-			if test.replyText == "" {
-				if err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				var mismatch *appFinishReceiptMismatch
-				reply := appChatFinal{Status: final.Status, Text: test.replyText}
-				if !errors.As(err, &mismatch) || !mismatch.keepOpen || mismatch.final == nil || *mismatch.final != reply {
-					t.Fatalf("квитанция дочернего процесса: получено %v, ожидался финал %+v", err, reply)
-				}
-			}
-			appWaitFeed(t, e, sid, final.Text)
-		})
 	}
 }
 

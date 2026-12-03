@@ -116,9 +116,11 @@ func (g *queryGoSource) checkNameHTTPEventStream(e Evidence, fn queryFunc) error
 	var last any
 	for _, stmt := range body[2:] {
 		if declaration, ok := stmt.(*ast.AssignStmt); ok && sent == 0 {
-			if !g.nameStreamDeclare(fn, declaration, final.Obj, values) {
+			binding, value, ok := g.nameStreamDeclaration(fn, declaration, final.Obj, values)
+			if !ok {
 				return fmt.Errorf("proof.effect: данные кадров должны исходить из неизменяемых локальных значений")
 			}
+			values[binding] = value
 		} else {
 			call := nameHTTPCallStatement(stmt)
 			if call == nil || len(call.Args) != 2 || !nameUsesObject(call.Fun, sender.Obj) || sent >= len(stream.Events) {
@@ -212,26 +214,22 @@ func (g *queryGoSource) nameStreamMarshal(fn queryFunc, stmt ast.Stmt) (*ast.Ide
 	return output, call.Args[0]
 }
 
-func (g *queryGoSource) nameStreamDeclare(fn queryFunc, stmt *ast.AssignStmt, final *ast.Object, values map[*ast.Object]any) bool {
+func (g *queryGoSource) nameStreamDeclaration(fn queryFunc, stmt *ast.AssignStmt, final *ast.Object, values map[*ast.Object]any) (*ast.Object, any, bool) {
 	if output, input := g.nameStreamMarshal(fn, stmt); output != nil {
 		if !nameUsesObject(input, final) {
-			return false
+			return nil, nil, false
 		}
-		values[output.Obj] = nameMarshaledStreamInput{}
-		return true
+		return output.Obj, nameMarshaledStreamInput{}, true
 	}
 	if stmt.Tok != token.DEFINE || len(stmt.Lhs) != 1 || len(stmt.Rhs) != 1 {
-		return false
+		return nil, nil, false
 	}
 	id, ok := stmt.Lhs[0].(*ast.Ident)
 	if !ok || id.Obj == nil || id.Obj.Decl != stmt {
-		return false
+		return nil, nil, false
 	}
 	value, ok := g.nameStreamValue(fn, stmt.Rhs[0], final, values)
-	if ok {
-		values[id.Obj] = value
-	}
-	return ok
+	return id.Obj, value, ok
 }
 
 func (g *queryGoSource) nameStreamValue(fn queryFunc, expr ast.Expr, final *ast.Object, values map[*ast.Object]any) (any, bool) {

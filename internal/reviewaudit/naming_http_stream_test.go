@@ -54,6 +54,17 @@ func dormant(name string, test func(*testing.T)) {}
 	const wire = `fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, data)`
 	for _, tc := range []struct{ name, from, to, wire, writer, handlerCall, want string }{
 		{name: "ordered events and supplied final"},
+		{
+			name: "serialized final passes through a local alias",
+			from: `part := map[string]any{"type": "output_text", "text": string(text)}`,
+			to:   "copyText := text\n\t" + `part := map[string]any{"type": "output_text", "text": string(copyText)}`,
+		},
+		{
+			name: "local frame is reassigned",
+			from: `key := "response_" + final.Status`,
+			to:   "part = map[string]any{}\n\t" + `key := "response_" + final.Status`,
+			want: "proof.effect: данные кадров должны исходить из неизменяемых локальных значений",
+		},
 		{name: "different writer", from: wire, to: `fmt.Fprintf(other, "event: %s\ndata: %s\n\n", kind, data)`, wire: `fmt.Fprintf(other, "event: %s\ndata: %s\n\n", kind, data)`, writer: "other", want: "proof.effect"},
 		{name: "added index disagrees with completed", from: `send("added", map[string]any{"index": 0`, to: `send("added", map[string]any{"index": 5`, want: "позиция"},
 		{name: "done index disagrees with completed", from: `send("done", map[string]any{"index": 0`, to: `send("done", map[string]any{"index": 5`, want: "позиция"},

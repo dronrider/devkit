@@ -1,6 +1,7 @@
 package reviewaudit
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/constant"
@@ -50,9 +51,9 @@ type namePythonProcessReceipt struct {
 	ModePath    string `json:"mode_path"`
 }
 
-type nameProcessPeerError string
-
-func (e nameProcessPeerError) Error() string { return "proof.effect.stdin.peer: " + string(e) }
+func nameProcessPeerError(message string) error {
+	return errors.New("proof.effect.stdin.peer: " + message)
+}
 
 func (s *nameStateSource) checkProcessPeer(entry, receipt, writer queryFunc, hops []NameWriteCall, wrapperAt string, input *NameProcessInput, writeField types.Object) error {
 	peer := input.Peer
@@ -325,8 +326,8 @@ func (s *nameStateSource) processAssignedCall(fn queryFunc, call *ast.CallExpr) 
 }
 
 func (s *nameStateSource) processTestPipe(fn queryFunc, at string, cmd ast.Expr, method string) (ast.Expr, *ast.AssignStmt) {
-	call, parents, err := s.call(fn, at, func(expr ast.Expr) bool { return s.processCmdMethod(expr, cmd, method) })
-	if err != nil || len(call.Args) != 0 || len(parents) < 2 || !s.reachable(fn, call) {
+	parents := s.processCmdCallParents(fn, at, cmd, method)
+	if len(parents) < 2 {
 		return nil, nil
 	}
 	assignment, ok := parents[len(parents)-1].(*ast.AssignStmt)
@@ -344,14 +345,20 @@ func (s *nameStateSource) processTestPipe(fn queryFunc, at string, cmd ast.Expr,
 	return assignment.Lhs[0], assignment
 }
 
-func (s *nameStateSource) processCmdMethod(expr, cmd ast.Expr, method string) bool {
-	field, ok := ast.Unparen(expr).(*ast.SelectorExpr)
-	return ok && field.Sel.Name == method && s.sameStorage(field.X, cmd)
+func (s *nameStateSource) processCmdCallParents(fn queryFunc, at string, cmd ast.Expr, method string) []ast.Node {
+	call, parents, err := s.call(fn, at, func(expr ast.Expr) bool {
+		field, ok := ast.Unparen(expr).(*ast.SelectorExpr)
+		return ok && field.Sel.Name == method && s.sameStorage(field.X, cmd)
+	})
+	if err != nil || len(call.Args) != 0 || !s.reachable(fn, call) {
+		return nil
+	}
+	return parents
 }
 
 func (s *nameStateSource) processTestStart(fn queryFunc, at string, cmd ast.Expr) (*ast.IfStmt, error) {
-	call, parents, err := s.call(fn, at, func(expr ast.Expr) bool { return s.processCmdMethod(expr, cmd, "Start") })
-	if err != nil || len(call.Args) != 0 || len(parents) < 3 || !s.reachable(fn, call) {
+	parents := s.processCmdCallParents(fn, at, cmd, "Start")
+	if len(parents) < 3 {
 		return nil, nameProcessPeerError("укажите запуск того же Cmd")
 	}
 	assignment, ok := parents[len(parents)-1].(*ast.AssignStmt)

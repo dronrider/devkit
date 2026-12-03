@@ -1,6 +1,7 @@
 package reviewaudit
 
 import (
+	"errors"
 	"go/ast"
 	"go/token"
 )
@@ -28,30 +29,30 @@ func (g *queryGoSource) checkNameStreamHandler(sender queryFunc, proof *NameEven
 		return s.namePackageSelector(owner, expr, "net/http/httptest", "NewServer")
 	})
 	if err != nil || len(register.Args) != 1 || !s.nameTestCallbackReachable(owner, register, parents) {
-		return errNameStreamHandler("покажите достижимую регистрацию httptest.NewServer")
+		return nameStreamHandlerError("покажите достижимую регистрацию httptest.NewServer")
 	}
 	handler, ok := ast.Unparen(register.Args[0]).(*ast.CallExpr)
 	if !ok || len(handler.Args) != 1 || !s.namePackageSelector(owner, handler.Fun, "net/http", "HandlerFunc") {
-		return errNameStreamHandler("передайте обработчик в NewServer через http.HandlerFunc")
+		return nameStreamHandlerError("передайте обработчик в NewServer через http.HandlerFunc")
 	}
 	literal, ok := ast.Unparen(handler.Args[0]).(*ast.FuncLit)
 	if !ok {
-		return errNameStreamHandler("укажите тело обработчика в регистрации HTTP")
+		return nameStreamHandlerError("укажите тело обработчика в регистрации HTTP")
 	}
 	callback := nameProofCallback(owner, literal)
 	send, _, err := s.call(callback, proof.CallAt, func(expr ast.Expr) bool { return s.calls(sender, expr) })
 	if err != nil || len(send.Args) != 2 || !s.reachable(callback, send) {
-		return errNameStreamHandler("укажите достижимый вызов отправителя в HTTP-обработчике")
+		return nameStreamHandlerError("укажите достижимый вызов отправителя в HTTP-обработчике")
 	}
 	input, local := ast.Unparen(send.Args[1]).(*ast.Ident)
 	if !local || input.Obj == nil || !sameNameExpression(send.Args[1], proof.Input) {
-		return errNameStreamHandler("укажите исходную локальную переменную финала обработчика")
+		return nameStreamHandlerError("укажите исходную локальную переменную финала обработчика")
 	}
 	definition, local := input.Obj.Decl.(*ast.AssignStmt)
 	if !local || definition.Tok != token.DEFINE || len(definition.Lhs) != 1 || len(definition.Rhs) != 1 ||
 		!sameNameExpression(definition.Rhs[0], proof.InputValue) || definition.Pos() < callback.node.Body.Pos() ||
 		definition.End() >= send.Pos() || !s.stable(callback.node.Body, definition.End(), send.Pos(), input) {
-		return errNameStreamHandler("финал должен передаваться из обработчика без подмены")
+		return nameStreamHandlerError("финал должен передаваться из обработчика без подмены")
 	}
 	writer, ok := ast.Unparen(send.Args[0]).(*ast.Ident)
 	if !ok || !g.nameHTTPParam(callback, writer, 0) ||
@@ -60,22 +61,22 @@ func (g *queryGoSource) checkNameStreamHandler(sender queryFunc, proof *NameEven
 			return call == send || (call.Pos() < send.Pos() && g.namePackageSelector(callback, call.Fun, "net/http", "NotFound") &&
 				nameHTTPResponseTerminal(callback, call, parents))
 		}) {
-		return errNameStreamHandler("HTTP-обработчик должен передавать свой http.ResponseWriter отправителю без подмены")
+		return nameStreamHandlerError("HTTP-обработчик должен передавать свой http.ResponseWriter отправителю без подмены")
 	}
 	return nil
 }
 
-type errNameStreamHandler string
-
-func (e errNameStreamHandler) Error() string { return "proof.effect.stream.handler: " + string(e) }
+func nameStreamHandlerError(message string) error {
+	return errors.New("proof.effect.stream.handler: " + message)
+}
 
 func (g *queryGoSource) nameStreamHandlerOwner(sender queryFunc, proof *NameEventStreamHandler) (queryFunc, error) {
 	if proof == nil {
-		return queryFunc{}, errNameStreamHandler("укажите регистрацию HTTP-обработчика и вызов отправителя")
+		return queryFunc{}, nameStreamHandlerError("укажите регистрацию HTTP-обработчика и вызов отправителя")
 	}
 	owner, err := g.declaration(proof.Declaration)
 	if err != nil || owner.base != sender.base || !g.nameSameGoPackage(sender, owner.file) {
-		return queryFunc{}, errNameStreamHandler("укажите объявление в том же пакете и ревизии")
+		return queryFunc{}, nameStreamHandlerError("укажите объявление в том же пакете и ревизии")
 	}
 	return owner, nil
 }

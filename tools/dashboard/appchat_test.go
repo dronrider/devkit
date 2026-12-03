@@ -1900,3 +1900,32 @@ func TestAppChatSwitchAfterOldModelLeftSubscription(t *testing.T) {
 		t.Fatalf("выбор сохранил нить исходной подписки %s в новой %s", before.Harness, after.Harness)
 	}
 }
+
+func TestAppFeedProjectsPreparedReceipt(t *testing.T) {
+	const prefix = "Ответ панели обработан taskctl: "
+	for _, tc := range []struct {
+		name, wire, want string
+		visible          bool
+	}{
+		{"form", prefix + `{"text":"","key":"k","results":[{"result":"готово"}]}`, "", false},
+		{"chat", prefix + `{"text":"принять","key":"k","results":[{"result":"готово"}]}`, "принять", true},
+		{"invalid", prefix + `{"error":"не удалось"}`, prefix + `{"error":"не удалось"}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data, _ := json.Marshal(reply{Role: "user", Text: tc.wire, Wire: tc.wire})
+			items := appFeedParse(data)
+			if !tc.visible {
+				if len(items) != 0 {
+					t.Fatalf("служебная квитанция показана: %+v", items)
+				}
+				return
+			}
+			if len(items) != 1 || items[0].Text != tc.want || items[0].Wire != tc.wire {
+				t.Fatalf("реплика потеряна или показана с JSON: %+v", items)
+			}
+			if tc.name == "chat" && items[0].Proposal == nil {
+				t.Fatal("результат выбора потерян")
+			}
+		})
+	}
+}

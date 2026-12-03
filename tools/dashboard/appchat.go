@@ -389,6 +389,11 @@ func appFeedDisplay(it *reply) bool {
 		if it.Wire == "" {
 			it.Wire = it.Text
 		}
+		original := it.Text
+		projectPanelReply(it)
+		if it.Text != original && it.Proposal != nil && strings.TrimSpace(it.Text) == "" {
+			return false
+		}
 		w := cutWraps(it.Text)
 		it.Text = w.rest
 		if len(w.shots) > 0 {
@@ -1078,7 +1083,9 @@ func appItemReplies(item map[string]any, now string) []reply {
 // транскрипта клиента дорога не читает.
 func (s *server) appSayRecord(sid, text string) {
 	it := reply{Role: "user", Text: text, Wire: text, Time: s.now().UTC().Format(time.RFC3339)}
-	appFeedDisplay(&it)
+	if !appFeedDisplay(&it) {
+		return
+	}
 	if err := s.appFeedAppend(sid, []reply{it}); err != nil {
 		s.logf("реплика разговора %s не записалась: %v", sid, err)
 	}

@@ -1960,6 +1960,53 @@ taskctl review audit-template STYLE-001 --check writes --kind http_redirect --ob
 имени по строкам подтверждённой операции и передайте JSON в
 `taskctl review audit-record`.
 
+Для JSONL в stdin дочернего процесса и событий SSE получите шаблон по
+ключу объекта из аудита.
+
+```sh
+taskctl review audit-template STYLE-001 --check writes --kind stdin_jsonl --object 'worker.go:20#requestFinish'
+taskctl review audit-template STYLE-001 --check writes --kind http_sse --object 'web.go:30#streamFinal'
+```
+
+Для `stdin_jsonl` укажите в `proof.expression` полный вызов
+`p.in.Write(append(body, '\n'))`. Запишите `in` в `actual`, `p.in` в
+`target` и `append(body, '\n')` в `value`. Поля `actual_at` и `write_at`
+указывают на этот вызов. В `write_evidence.calls` внесите каждый переход от
+проверяемой функции до записи и перечислите все аргументы. В
+`proof.effect.stdin` укажите объявление фабрики в `factory`, выражение
+получателя первого вызова в `receiver`, имя метода в `method` без кавычек Go
+и выражение параметров в `params`. Поля `method_key` и `params_key` содержат
+имена ключей в JSON. В `observation` назовите метод, переданные параметры и
+получателя строки. Например, «stdin дочернего процесса получает строку
+JSON с методом `request/finish` и значением `payload` в `params`».
+
+Аудит сверяет цепочку вызовов и поле транспорта, куда фабрика сохраняет
+`StdinPipe` запущенного процесса. Вызывающая сторона может передать
+экземпляр с тестовым буфером в том же поле. Для чтения с конкретного
+экземпляра при запуске используйте отдельную форму `proof.runtime` с
+подписанной записью независимого проверяющего.
+
+Для `http_sse` укажите полный вызов `fmt.Fprintf` в `proof.expression`.
+В `actual` и `target` запишите имя параметра `http.ResponseWriter`. В
+`value` укажите переменную с байтами JSON, например `data`. Поля
+`actual_at` и `write_at` указывают на вызов `Fprintf`. Через этот же
+`ResponseWriter` функция задаёт `Content-Type: text/event-stream`. В
+`proof.effect.stream.events` перечислите имена всех событий
+в порядке отправки. Для каждого кадра имя после `event:` сверяется с
+`type` в JSON после `data:`. В `payload_path` укажите путь к строке с
+сериализованным финалом в последнем кадре. Путь `["output","0","text"]`
+ведёт к `text` первого элемента `output`. Дополнительное строковое
+поле можно проверить элементом `properties` с номером кадра в `event`,
+путём в `path` и ожидаемой строкой в `value`. Индексы кадров и массивов
+считаются с нуля. В `observation` запишите порядок событий и место
+финала в последнем кадре. Например, «HTTP-ответ содержит `started`,
+`updated` и `completed`. В `completed` первый элемент `output` содержит
+сериализованный финал в `text`».
+
+Передайте заполненные записи в
+`taskctl review audit-record <ID> --batch --input <файл.json>`.
+Пакет сохранён, когда команда выводит `"saved": true`.
+
 У `sql` проверяются
 прямой `Exec`/`ExecContext`, точный текст `statement`, изменяемая `table`
 и все `arguments` в порядке вызова. Текст SQL берётся из строкового

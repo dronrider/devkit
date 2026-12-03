@@ -391,6 +391,25 @@ func expressAttemptURL(role, id string) string { return "/express/" + role + "?a
 		t.Fatalf("снимок аудита: %s %v", out, err)
 	}
 	fillReviewAudit(t, report)
+	load := func() reviewaudit.Report {
+		t.Helper()
+		b, err := os.ReadFile(report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var snapshot reviewaudit.Report
+		if err := json.Unmarshal(b, &snapshot); err != nil {
+			t.Fatal(err)
+		}
+		return snapshot
+	}
+	snapshot := load()
+	for i := range snapshot.Rules {
+		if rule := &snapshot.Rules[i]; rule.ID == "common-style:STYLE-001" {
+			rule.Applicability, rule.Reason = "applicable", "Проверены пять обработчиков из диффа."
+		}
+	}
+	save(report, marshal(snapshot))
 	at := func(fragment string) string {
 		t.Helper()
 		pos := strings.Index(source, fragment)
@@ -462,14 +481,7 @@ func expressAttemptURL(role, id string) string { return "/express/" + role + "?a
 	if out, err := check(); err != nil || !strings.Contains(out, "полнота и актуальность отчёта подтверждены") {
 		t.Fatalf("повторная проверка отчёта: %s %v", out, err)
 	}
-	saved, err := os.ReadFile(report)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var tampered reviewaudit.Report
-	if err := json.Unmarshal(saved, &tampered); err != nil {
-		t.Fatal(err)
-	}
+	tampered := load()
 	for i := range tampered.Rules {
 		for j := range tampered.Rules[i].Evidence {
 			e := &tampered.Rules[i].Evidence[j]

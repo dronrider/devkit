@@ -127,7 +127,7 @@ func (s *Server) render(w http.ResponseWriter, name string, data any) {}
 func TestNameHTTPRedirectResponse(t *testing.T) {
 	const uri = `"/express/" + id + "?" + next.Encode()`
 	for _, tc := range []struct {
-		name, before, args, evidenceURI, status, wrap, want string
+		name, before, args, evidenceURI, status, wrap, packageDecl, want string
 	}{
 		{name: "redirect with dynamic URI and early error"},
 		{name: "different URI in proof", evidenceURI: `"/other"`, want: "proof.effect"},
@@ -146,6 +146,8 @@ func TestNameHTTPRedirectResponse(t *testing.T) {
 		{name: "matched case makes default unreachable", wrap: `switch { default: %s; case true: http.NotFound(w, r) }`, want: "proof.effect"},
 		{name: "tagged switch case makes default unreachable", wrap: `switch "a" { case "b", "a": http.NotFound(w, r); default: %s }`, want: "proof.effect"},
 		{name: "tagged switch with converted case", wrap: `switch 200 { case 200.0: return; default: %s }`, want: "proof.effect"},
+		{name: "opposite comparisons make default unreachable", wrap: `switch { case r.URL.Path == "": return; case r.URL.Path != "": return; default: %s }`, want: "proof.effect"},
+		{name: "constant in another file makes selected case unreachable", packageDecl: "const never = false", wrap: `switch {case never: %s; default: return }`, want: "proof.effect"},
 		{name: "fallthrough enters claimed branch", wrap: `switch { case r.URL.Path == "": http.NotFound(w, r); fallthrough; default: %s }`, want: "proof.effect"},
 		{name: "another response after switch", wrap: `switch { case r.URL.Path == "": return; default: %s }; http.NotFound(w, r)`, want: "proof.effect"},
 		{name: "rounded typed constant blocks redirect", before: "const limit float32 = 16777217; if limit == 16777216 { return }", want: "proof.effect"},
@@ -185,6 +187,10 @@ func expressAnswer(w http.ResponseWriter, r *http.Request) {
 	`+statement+`
 }
 `)
+			if tc.packageDecl != "" {
+				write(t, filepath.Join(source.root, "guards.go"), "package sample\n"+tc.packageDecl+"\n")
+				source.names["guards.go"] = true
+			}
 			e := namingWire(t, `{"check":"writes","result":"checked","object_comparison":{
 				"expected":["express","Answer"],"actual":"Location","actual_at":`+strconvQuote("@"+call)+`,
 				"proof":{"expression":`+strconvQuote(call)+`,"effect":{"kind":"http_redirect","status":`+strconvQuote(status)+`},

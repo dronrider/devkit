@@ -11,8 +11,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"testing"
 )
-type Reply struct { Status string; Text string }
+type Reply struct {
+	Status string ` + "`json:\"status\"`" + `
+	Text string ` + "`json:\"text\"`" + `
+}
 var other http.ResponseWriter
 var backup Reply
 func modelFinal(w http.ResponseWriter, final Reply) {
@@ -31,9 +36,23 @@ func modelFinal(w http.ResponseWriter, final Reply) {
 	send("done", map[string]any{"index": 0, "item": item})
 	send("completed", map[string]any{"response": map[string]any{"output": []any{item}}})
 }
+func TestFixture(t *testing.T) {
+	t.Run("handler", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/responses" {
+				http.NotFound(w, r)
+				return
+			}
+			reply := Reply{Status:"done", Text:"готово"}
+			modelFinal(w, reply)
+		}))
+		defer server.Close()
+	})
+}
+func dormant(name string, test func(*testing.T)) {}
 `
 	const wire = `fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, data)`
-	for _, tc := range []struct{ name, from, to, wire, writer, want string }{
+	for _, tc := range []struct{ name, from, to, wire, writer, handlerCall, want string }{
 		{name: "ordered events and supplied final"},
 		{name: "different writer", from: wire, to: `fmt.Fprintf(other, "event: %s\ndata: %s\n\n", kind, data)`, wire: `fmt.Fprintf(other, "event: %s\ndata: %s\n\n", kind, data)`, writer: "other", want: "proof.effect"},
 		{name: "wrong event order", from: `send("added"`, to: `send("done"`, want: "порядок"},
@@ -44,6 +63,13 @@ func modelFinal(w http.ResponseWriter, final Reply) {
 		{name: "final detached from outgoing event", from: "[]any{item}}})", to: "[]any{part}}})", want: "поле"},
 		{name: "reassigned writer", from: "text, _ :=", to: "w = other\n\ttext, _ :=", want: "proof.effect"},
 		{name: "unreached final event", from: `send("completed"`, to: "return\n\tsend(\"completed\"", want: "proof.effect"},
+		{name: "wrong final JSON tag", from: `json:"text"`, to: `json:"other"`, want: "input_fields"},
+		{name: "omitted final JSON field", from: `json:"text"`, to: `json:"-"`, want: "input_fields"},
+		{name: "skipped HTTP registration", from: "t.Run(", to: "dormant(", want: "handler"},
+		{name: "unreachable call from handler", from: "modelFinal(w, reply)", to: "return\n\t\t\tmodelFinal(w, reply)", want: "handler"},
+		{name: "different writer from handler", from: "modelFinal(w, reply)", to: "modelFinal(other, reply)", handlerCall: "modelFinal(other, reply)", want: "handler"},
+		{name: "different handler input source", from: `Reply{Status:"done", Text:"готово"}`, to: "backup", want: "handler"},
+		{name: "different final from handler", from: "modelFinal(w, reply)", to: "modelFinal(w, backup)", handlerCall: "modelFinal(w, backup)", want: "handler"},
 		{name: "wrong media type", from: "text/event-stream", to: "application/json", want: "proof.effect"},
 		{name: "replaced marshalled payload", from: "kind, data)", to: "kind, kind)", wire: `fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, kind)`, want: "proof.effect"},
 	} {
@@ -62,10 +88,18 @@ func modelFinal(w http.ResponseWriter, final Reply) {
 			}
 			source, at := nameCurrentProofFixture(t, input)
 			ref := at(actualWire)
+			handlerCall := tc.handlerCall
+			if handlerCall == "" {
+				handlerCall = "modelFinal(w, reply)"
+			}
 			fact := ReviewFact{Location: ref, Quote: actualWire, Value: "kind", Text: "Тип события передаётся в кадре."}
 			effect := NameSystemWrite{Kind: "http_sse", Stream: &NameEventStream{
 				Events:      []string{"created", "added", "done", "completed"},
 				PayloadPath: []string{"response", "output", "0", "content", "0", "text"},
+				InputFields: []NameEventStreamField{{Field: "Status", JSON: "status"}, {Field: "Text", JSON: "text"}},
+				Handler: &NameEventStreamHandler{
+					Declaration: at("func TestFixture"), RegisterAt: at("httptest.NewServer"), CallAt: at(handlerCall), Input: "reply", InputValue: `Reply{Status: "done", Text: "готово"}`,
+				},
 				Properties: []NameEventStreamProperty{
 					{Event: 1, Path: []string{"item", "type"}, Value: "message"},
 					{Event: 2, Path: []string{"item", "content", "0", "type"}, Value: "output_text"},

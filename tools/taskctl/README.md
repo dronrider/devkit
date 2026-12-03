@@ -2013,6 +2013,15 @@ JSON с методом `request/finish` и значением `payload` в `para
 `updated` и `completed`. В `completed` первый элемент `output` содержит
 сериализованный финал в `text`».
 
+В `input_fields` перечислите поля Go и соответствующие ключи внутреннего
+JSON. Например, элемент `{"field":"Text","json":"text"}` сверяет поле
+`Text` и тег `json:"text"`. Объект `handler` связывает отправителя с
+HTTP-стендом. В `declaration` укажите объявление теста, в `register_at`
+вызов `httptest.NewServer(http.HandlerFunc(...))`, в `call_at` строку
+вызова отправителя из обработчика. В `input` запишите переменную финала,
+а в `input_value` выражение, из которого обработчик её получает.
+Например, `final` и `<-request.answer`.
+
 Передайте заполненные записи в
 `taskctl review audit-record <ID> --batch --input <файл.json>`.
 Пакет сохранён, когда команда выводит `"saved": true`.

@@ -368,6 +368,11 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 					p.Expression = `fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, data)`
 					p.Effect = &NameSystemWrite{Kind: kind, Stream: &NameEventStream{
 						Events: []string{"имена событий по порядку"}, PayloadPath: []string{"путь к финалу"},
+						InputFields: []NameEventStreamField{{Field: "Text", JSON: "text"}},
+						Handler: &NameEventStreamHandler{
+							Declaration: "файл:строка объявления теста", RegisterAt: "файл:строка вызова httptest.NewServer",
+							CallAt: "файл:строка вызова отправителя из обработчика", Input: "reply", InputValue: "<-request.answer",
+						},
 					}}
 					entry.ObjectComparison.Actual = "w"
 					entry.ObjectComparison.ActualAt = "файл:строка записи кадра"

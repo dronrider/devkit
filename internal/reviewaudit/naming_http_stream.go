@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"reflect"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // NameEventStream describes the exact sequence and the JSON path carrying the
@@ -14,6 +16,8 @@ type NameEventStream struct {
 	Events      []string                  `json:"events"`
 	PayloadPath []string                  `json:"payload_path"`
 	Properties  []NameEventStreamProperty `json:"properties,omitempty"`
+	InputFields []NameEventStreamField    `json:"input_fields,omitempty"`
+	Handler     *NameEventStreamHandler   `json:"handler"`
 }
 
 // NameEventStreamProperty checks a string at a JSON path of one frame.
@@ -21,6 +25,12 @@ type NameEventStreamProperty struct {
 	Event int      `json:"event"`
 	Path  []string `json:"path"`
 	Value string   `json:"value"`
+}
+
+// NameEventStreamField binds a Go field of the original payload to its JSON key.
+type NameEventStreamField struct {
+	Field string `json:"field"`
+	JSON  string `json:"json"`
 }
 
 type nameMarshaledStreamInput struct{}
@@ -54,8 +64,11 @@ func (g *queryGoSource) checkNameHTTPEventStream(e Evidence, fn queryFunc) error
 	if !senderOK || sender.Obj == nil || sender.Obj.Decl != assign || !literalOK || !g.nameStreamFrame(fn, literal, writer.Obj, e) {
 		return fmt.Errorf("proof.effect: кадр должен передавать один тип в event и JSON на исходном http.ResponseWriter")
 	}
-	if !g.nameStreamInputType(fn, params[1].Type) {
-		return fmt.Errorf("proof.effect: финал должен быть однозначно сериализуемым значением")
+	if !g.nameStreamInputType(fn, params[1].Type, stream.InputFields) {
+		return fmt.Errorf("proof.effect: поля финала и ключи JSON должны совпадать с input_fields")
+	}
+	if err := g.checkNameStreamHandler(fn, stream.Handler); err != nil {
+		return err
 	}
 	if objects := nameProofObjects(pair); e.Result == "checked" && len(objects) != 0 && !sameObjectName(objects, identifierWords(pair.Actual)) {
 		return fmt.Errorf("proof.effect: получатель SSE не соответствует объекту в имени")
@@ -67,7 +80,10 @@ func (g *queryGoSource) checkNameHTTPEventStream(e Evidence, fn queryFunc) error
 		}
 		properties[property.Event] = append(properties[property.Event], property)
 	}
-	verified := map[string]bool{write.WriteAt: true, nameRef(fn, g.fset.Position(body[0].Pos()).Line): true}
+	verified := map[string]bool{
+		write.WriteAt: true, nameRef(fn, g.fset.Position(body[0].Pos()).Line): true,
+		stream.Handler.RegisterAt: true, stream.Handler.CallAt: true,
+	}
 	values := map[*ast.Object]any{}
 	sent := 0
 	var last any
@@ -277,13 +293,20 @@ func nameStreamPath(root any, path []string) any {
 	return root
 }
 
-func (g *queryGoSource) nameStreamInputType(fn queryFunc, expr ast.Expr) bool {
+func (g *queryGoSource) nameStreamInputType(fn queryFunc, expr ast.Expr, fields []NameEventStreamField) bool {
 	typ, ok := ast.Unparen(expr).(*ast.Ident)
 	if !ok {
 		return false
 	}
 	if typ.Name == "string" && typ.Obj == nil && g.nameUniverseIdentifier(fn, "string") {
-		return true
+		return len(fields) == 0
+	}
+	expected := make(map[string]string, len(fields))
+	for _, field := range fields {
+		if field.Field == "" || field.JSON == "" || expected[field.Field] != "" {
+			return false
+		}
+		expected[field.Field] = field.JSON
 	}
 	files, err := g.nameGoPackage(fn)
 	if err != nil {
@@ -310,16 +333,38 @@ func (g *queryGoSource) nameStreamInputType(fn queryFunc, expr ast.Expr) bool {
 		if !ok || len(structure.Fields.List) == 0 {
 			return false
 		}
-		for _, field := range structure.Fields.List {
-			if len(field.Names) == 0 || !sameNameExpression(field.Type, "string") || !g.nameUniverseIdentifier(fn, "string") {
-				return false
-			}
-			for _, name := range field.Names {
-				if !name.IsExported() {
-					return false
-				}
-			}
+		if !g.nameStreamJSONFields(fn, structure, expected) {
+			return false
 		}
 	}
 	return definitions == 1
+}
+
+func (g *queryGoSource) nameStreamJSONFields(fn queryFunc, structure *ast.StructType, expected map[string]string) bool {
+	keys := make(map[string]bool, len(expected))
+	count := 0
+	for _, field := range structure.Fields.List {
+		if len(field.Names) == 0 || !sameNameExpression(field.Type, "string") || !g.nameUniverseIdentifier(fn, "string") {
+			return false
+		}
+		for _, name := range field.Names {
+			key := name.Name
+			if field.Tag != nil {
+				if tag, present := reflect.StructTag(nameString(field.Tag)).Lookup("json"); present {
+					if tag == "" || tag == "-" || strings.ContainsFunc(tag, func(r rune) bool {
+						return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '-'
+					}) {
+						return false
+					}
+					key = tag
+				}
+			}
+			if !name.IsExported() || keys[key] || expected[name.Name] != key {
+				return false
+			}
+			keys[key] = true
+			count++
+		}
+	}
+	return count == len(expected)
 }

@@ -295,8 +295,12 @@ func (s *Server) fail(w http.ResponseWriter, err error) {
 			if status == "" {
 				status = "http.StatusOK"
 			}
-			actualAt := at("s.render(w, ")
-			fact := ReviewFact{Location: actualAt, Quote: "s.render(w, ", Value: "account", Text: "Показывает страницу аккаунта."}
+			quote := second
+			if tc.name == "template substituted" {
+				quote = tc.to
+			}
+			actualAt := at(quote)
+			fact := ReviewFact{Location: actualAt, Quote: quote, Value: "w", Text: "Показывает страницу аккаунта."}
 			e := Evidence{
 				Check: "writes", Result: "checked",
 				ObjectComparison: &NameObjectComparison{

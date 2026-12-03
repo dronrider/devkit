@@ -374,6 +374,8 @@ func TestNameRepairDoesNotClassifyErrorsByWording(t *testing.T) {
 func TestNameChainTemplatesExposeEvidence(t *testing.T) {
 	for _, tc := range []struct{ check, kind, field string }{
 		{"result", "use", "use_expression"}, {"writes", "sql", "statement"}, {"writes", "destination", "words"},
+		{"writes", "atomic_json", "temporary_at"}, {"writes", "joined_removals", "path_declaration"}, {"writes", "channel", "register_at"},
+		{"writes", "field", "guard_at"}, {"writes", "map_lookup", "read_call_at"}, {"writes", "map_payload", "output"}, {"writes", "map_delete", "registration"}, {"writes", "map_cleanup", "read_call_at"},
 	} {
 		entries, err := EvidenceTemplates(".", "STYLE-001", tc.check, "sample.go:1#TestLoadInvoice", "checked", tc.kind)
 		if err != nil {

@@ -766,7 +766,11 @@ def verify_context_exit(request, module):
     return {"object_word": "handoff", "state_lines": lines(funcs.values())}
 
 
+` + pythonPathFixtureAST + `
+
 def verify(request):
+    if request["kind"] == "path_fixture":
+        return verify_path_fixture(request, fixture_source(request["source"]))
     module = plain_source(request["source"])
     if request["kind"] == "context_exit":
         return verify_context_exit(request, module)

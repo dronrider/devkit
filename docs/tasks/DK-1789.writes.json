@@ -1,0 +1,952 @@
+[
+  {
+    "object": "tools/devkitctl/taskstate_test.py:120#test_legacy_app_pass_reads_utc_start_on_python39",
+    "check": "writes",
+    "result": "checked",
+    "location": "tools/devkitctl/taskstate_test.py:139",
+    "observation": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути.",
+    "object_comparison": {
+      "expected": [
+        "test",
+        "legacy",
+        "app",
+        "pass",
+        "reads",
+        "utc",
+        "start",
+        "on",
+        "python39"
+      ],
+      "actual": "log",
+      "actual_at": "tools/devkitctl/taskstate_test.py:139",
+      "proof": {
+        "expression": "log.write_text(content)",
+        "words": [
+          {
+            "word": "test",
+            "role": "context",
+            "fact": {
+              "location": "tools/devkitctl/taskstate_test.py:139",
+              "quote": "log.write_text(content)",
+              "value": "log.write_text(content)",
+              "text": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути."
+            }
+          },
+          {
+            "word": "legacy",
+            "role": "context",
+            "fact": {
+              "location": "tools/devkitctl/taskstate_test.py:139",
+              "quote": "log.write_text(content)",
+              "value": "log.write_text(content)",
+              "text": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути."
+            }
+          },
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/devkitctl/taskstate_test.py:139",
+              "quote": "log.write_text(content)",
+              "value": "log.write_text(content)",
+              "text": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути."
+            }
+          },
+          {
+            "word": "pass",
+            "role": "context",
+            "fact": {
+              "location": "tools/devkitctl/taskstate_test.py:139",
+              "quote": "log.write_text(content)",
+              "value": "log.write_text(content)",
+              "text": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути."
+            }
+          },
+          {
+            "word": "reads",
+            "role": "context",
+            "fact": {
+              "location": "tools/devkitctl/taskstate_test.py:139",
+              "quote": "log.write_text(content)",
+              "value": "log.write_text(content)",
+              "text": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути."
+            }
+          },
+          {
+            "word": "utc",
+            "role": "context",
+            "fact": {
+              "location": "tools/devkitctl/taskstate_test.py:139",
+              "quote": "log.write_text(content)",
+              "value": "log.write_text(content)",
+              "text": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути."
+            }
+          },
+          {
+            "word": "start",
+            "role": "context",
+            "fact": {
+              "location": "tools/devkitctl/taskstate_test.py:139",
+              "quote": "log.write_text(content)",
+              "value": "log.write_text(content)",
+              "text": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути."
+            }
+          },
+          {
+            "word": "on",
+            "role": "context",
+            "fact": {
+              "location": "tools/devkitctl/taskstate_test.py:139",
+              "quote": "log.write_text(content)",
+              "value": "log.write_text(content)",
+              "text": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути."
+            }
+          },
+          {
+            "word": "python39",
+            "role": "context",
+            "fact": {
+              "location": "tools/devkitctl/taskstate_test.py:139",
+              "quote": "log.write_text(content)",
+              "value": "log.write_text(content)",
+              "text": "Тест записывает содержимое очередного примера истории в журнал и сравнивает результат его чтения по тому же пути."
+            }
+          }
+        ]
+      }
+    },
+    "write_evidence": {
+      "word": "pass",
+      "target": "log.write_text(content)",
+      "value": "content",
+      "write_at": "tools/devkitctl/taskstate_test.py:139",
+      "python": {
+        "kind": "path_fixture",
+        "read_at": "tools/devkitctl/taskstate.py:62",
+        "read": "log.read(64 * 1024)"
+      }
+    }
+  },
+  {
+    "object": "tools/dashboard/appserver.go:109#appServer.readOut",
+    "check": "writes",
+    "result": "checked",
+    "location": "tools/dashboard/appserver.go:109",
+    "observation": "readOut берёт числовой id и сообщение из одной строки stdout. resolve удаляет заявку с этим id и передаёт сообщение через её канал. callResultWithin регистрирует и читает этот же канал. При чужом id resolve выходит без отправки, а после EOF die передаёт nil каждой оставшейся заявке.",
+    "object_comparison": {
+      "expected": [
+        "Out"
+      ],
+      "actual": "done",
+      "actual_at": "tools/dashboard/appserver.go:197"
+    },
+    "write_evidence": {
+      "word": "Out",
+      "target": "request.done",
+      "value": "msg",
+      "write_at": "tools/dashboard/appserver.go:197",
+      "calls": [
+        {
+          "at": "tools/dashboard/appserver.go:122",
+          "declaration": "tools/dashboard/appserver.go:184",
+          "bindings": [
+            {
+              "parameter": "id",
+              "argument": "id"
+            },
+            {
+              "parameter": "msg",
+              "argument": "&msg.appMsg"
+            }
+          ]
+        }
+      ],
+      "channel": {
+        "register": "tools/dashboard/appserver.go:240",
+        "register_at": "tools/dashboard/appserver.go:249",
+        "receive_at": "tools/dashboard/appserver.go:267",
+        "eof": {
+          "at": "tools/dashboard/appserver.go:130",
+          "declaration": "tools/dashboard/appserver.go:167",
+          "bindings": [
+            {
+              "parameter": "why",
+              "argument": "fmt.Sprintf(\"поток вывода закрылся: %v\", err)"
+            }
+          ]
+        },
+        "eof_send_at": "tools/dashboard/appserver.go:172"
+      }
+    }
+  },
+  {
+    "object": "internal/chat/json.go:10#WriteJSON",
+    "check": "writes",
+    "location": "internal/chat/json.go:10",
+    "observation": "Кодирует data в JSON во временном файле в каталоге назначения. Ошибка кодирования или закрытия завершает вызов до переименования. После успеха тот же файл заменяет path.",
+    "result": "checked",
+    "object_comparison": {
+      "expected": [
+        "JSON"
+      ],
+      "actual": "data",
+      "actual_at": "internal/chat/json.go:16",
+      "proof": {
+        "expression": "json.NewEncoder(f).Encode(data)",
+        "words": [
+          {
+            "word": "JSON",
+            "role": "format",
+            "fact": {
+              "location": "internal/chat/json.go:16",
+              "text": "Кодирует data в JSON во временном файле.",
+              "quote": "json.NewEncoder(f).Encode(data)",
+              "value": "json.NewEncoder(f).Encode(data)"
+            }
+          }
+        ]
+      }
+    },
+    "write_evidence": {
+      "word": "JSON",
+      "target": "path",
+      "value": "data",
+      "write_at": "internal/chat/json.go:20",
+      "file": {
+        "path": "path",
+        "role": "content",
+        "temporary_at": "internal/chat/json.go:11",
+        "encode_at": "internal/chat/json.go:16"
+      }
+    }
+  },
+  {
+    "object": "internal/chatwait/chatwait.go:220#Cancel",
+    "check": "writes",
+    "location": "internal/chatwait/chatwait.go:220",
+    "observation": "После захвата замка снимает обе записи для одного sid. В errors.Join выполняются оба удаления из разных каталогов.",
+    "result": "checked",
+    "object_comparison": {
+      "expected": [
+        "Cancel"
+      ],
+      "actual": "sid",
+      "actual_at": "internal/chatwait/chatwait.go:229",
+      "proof": {
+        "expression": "errors.Join(remove(ownerPath(root, sid)), remove(markPath(root, sid)))",
+        "words": [
+          {
+            "word": "Cancel",
+            "role": "context",
+            "fact": {
+              "location": "internal/chatwait/chatwait.go:229",
+              "text": "После захвата замка снимает обе записи для одного sid. В errors.Join выполняются оба удаления из разных каталогов.",
+              "quote": "errors.Join(remove(ownerPath(root, sid)), remove(markPath(root, sid)))",
+              "value": "errors.Join(remove(ownerPath(root, sid)), remove(markPath(root, sid)))"
+            }
+          }
+        ]
+      }
+    },
+    "write_evidence": {
+      "word": "Cancel",
+      "target": "sid",
+      "value": "errors.Join(remove(ownerPath(root, sid)), remove(markPath(root, sid)))",
+      "write_at": "internal/chatwait/chatwait.go:229",
+      "file": {
+        "role": "destination",
+        "removals": [
+          {
+            "call": "remove(ownerPath(root, sid))",
+            "declaration": "internal/chatwait/chatwait.go:123",
+            "write_at": "internal/chatwait/chatwait.go:124",
+            "path_declaration": "internal/chatwait/chatwait.go:92"
+          },
+          {
+            "call": "remove(markPath(root, sid))",
+            "declaration": "internal/chatwait/chatwait.go:123",
+            "write_at": "internal/chatwait/chatwait.go:124",
+            "path_declaration": "internal/chatwait/chatwait.go:93"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat_wait.go:60#server.appChatWaitSupersede",
+    "check": "writes",
+    "location": "tools/dashboard/appchat_wait.go:60",
+    "observation": "При настроенном каталоге ожидания передаёт корень и sid клиента в Cancel. Для этого sid удаляются обе записи.",
+    "result": "checked",
+    "object_comparison": {
+      "expected": [
+        "app",
+        "Chat",
+        "Wait",
+        "Supersede"
+      ],
+      "actual": "sid",
+      "actual_at": "internal/chatwait/chatwait.go:229",
+      "proof": {
+        "expression": "errors.Join(remove(ownerPath(root, sid)), remove(markPath(root, sid)))",
+        "words": [
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:62",
+              "text": "При настроенном каталоге ожидания передаёт корень и sid клиента в Cancel. Для этого sid удаляются обе записи.",
+              "quote": "chatwait.Cancel(c.wait.Root, c.sid)",
+              "value": "chatwait.Cancel(c.wait.Root, c.sid)"
+            }
+          },
+          {
+            "word": "Chat",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:62",
+              "text": "При настроенном каталоге ожидания передаёт корень и sid клиента в Cancel. Для этого sid удаляются обе записи.",
+              "quote": "chatwait.Cancel(c.wait.Root, c.sid)",
+              "value": "chatwait.Cancel(c.wait.Root, c.sid)"
+            }
+          },
+          {
+            "word": "Wait",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:62",
+              "text": "При настроенном каталоге ожидания передаёт корень и sid клиента в Cancel. Для этого sid удаляются обе записи.",
+              "quote": "chatwait.Cancel(c.wait.Root, c.sid)",
+              "value": "chatwait.Cancel(c.wait.Root, c.sid)"
+            }
+          },
+          {
+            "word": "Supersede",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:62",
+              "text": "При настроенном каталоге ожидания передаёт корень и sid клиента в Cancel. Для этого sid удаляются обе записи.",
+              "quote": "chatwait.Cancel(c.wait.Root, c.sid)",
+              "value": "chatwait.Cancel(c.wait.Root, c.sid)"
+            }
+          }
+        ]
+      }
+    },
+    "write_evidence": {
+      "word": "Supersede",
+      "target": "sid",
+      "value": "errors.Join(remove(ownerPath(root, sid)), remove(markPath(root, sid)))",
+      "write_at": "internal/chatwait/chatwait.go:229",
+      "file": {
+        "role": "destination",
+        "removals": [
+          {
+            "call": "remove(ownerPath(root, sid))",
+            "declaration": "internal/chatwait/chatwait.go:123",
+            "write_at": "internal/chatwait/chatwait.go:124",
+            "path_declaration": "internal/chatwait/chatwait.go:92"
+          },
+          {
+            "call": "remove(markPath(root, sid))",
+            "declaration": "internal/chatwait/chatwait.go:123",
+            "write_at": "internal/chatwait/chatwait.go:124",
+            "path_declaration": "internal/chatwait/chatwait.go:93"
+          }
+        ]
+      },
+      "calls": [
+        {
+          "at": "tools/dashboard/appchat_wait.go:62",
+          "declaration": "internal/chatwait/chatwait.go:220",
+          "bindings": [
+            {
+              "parameter": "root",
+              "argument": "c.wait.Root"
+            },
+            {
+              "parameter": "sid",
+              "argument": "c.sid"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat_wait.go:84#server.appChatWaitCancel",
+    "check": "writes",
+    "location": "tools/dashboard/appchat_wait.go:84",
+    "observation": "Передаёт корень ожидания и sid в Cancel, который удаляет обе записи указанного чата.",
+    "result": "checked",
+    "object_comparison": {
+      "expected": [
+        "app",
+        "Chat",
+        "Wait",
+        "Cancel"
+      ],
+      "actual": "sid",
+      "actual_at": "internal/chatwait/chatwait.go:229",
+      "proof": {
+        "expression": "errors.Join(remove(ownerPath(root, sid)), remove(markPath(root, sid)))",
+        "words": [
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:90",
+              "text": "Передаёт корень ожидания и sid в Cancel, который удаляет обе записи указанного чата.",
+              "quote": "chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)",
+              "value": "chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)"
+            }
+          },
+          {
+            "word": "Chat",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:90",
+              "text": "Передаёт корень ожидания и sid в Cancel, который удаляет обе записи указанного чата.",
+              "quote": "chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)",
+              "value": "chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)"
+            }
+          },
+          {
+            "word": "Wait",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:90",
+              "text": "Передаёт корень ожидания и sid в Cancel, который удаляет обе записи указанного чата.",
+              "quote": "chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)",
+              "value": "chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)"
+            }
+          },
+          {
+            "word": "Cancel",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:90",
+              "text": "Передаёт корень ожидания и sid в Cancel, который удаляет обе записи указанного чата.",
+              "quote": "chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)",
+              "value": "chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)"
+            }
+          }
+        ]
+      }
+    },
+    "write_evidence": {
+      "word": "Cancel",
+      "target": "sid",
+      "value": "errors.Join(remove(ownerPath(root, sid)), remove(markPath(root, sid)))",
+      "write_at": "internal/chatwait/chatwait.go:229",
+      "file": {
+        "role": "destination",
+        "removals": [
+          {
+            "call": "remove(ownerPath(root, sid))",
+            "declaration": "internal/chatwait/chatwait.go:123",
+            "write_at": "internal/chatwait/chatwait.go:124",
+            "path_declaration": "internal/chatwait/chatwait.go:92"
+          },
+          {
+            "call": "remove(markPath(root, sid))",
+            "declaration": "internal/chatwait/chatwait.go:123",
+            "write_at": "internal/chatwait/chatwait.go:124",
+            "path_declaration": "internal/chatwait/chatwait.go:93"
+          }
+        ]
+      },
+      "calls": [
+        {
+          "at": "tools/dashboard/appchat_wait.go:90",
+          "declaration": "internal/chatwait/chatwait.go:220",
+          "bindings": [
+            {
+              "parameter": "root",
+              "argument": "chatwait.Root(s.cfg.Home)"
+            },
+            {
+              "parameter": "sid",
+              "argument": "sid"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat.go:75#appChat.beginTurnLocked",
+    "location": "tools/dashboard/appchat.go:86",
+    "check": "writes",
+    "result": "checked",
+    "observation": "Отправка под мьютексом открывает ход и сразу читает барьер того же экземпляра. Занятый клиент выходит до присваивания.",
+    "object_comparison": {
+      "expected": [
+        "begin",
+        "Turn",
+        "Locked"
+      ],
+      "actual": "starting",
+      "actual_at": "tools/dashboard/appchat.go:52",
+      "proof": {
+        "expression": "c.starting",
+        "words": [
+          {
+            "word": "begin",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat.go:86",
+              "quote": "c.starting = start",
+              "value": "start",
+              "text": "Указатель старта сохраняется после проверки занятости."
+            }
+          },
+          {
+            "word": "Turn",
+            "role": "object",
+            "fact": {
+              "location": "tools/dashboard/appchat.go:851",
+              "quote": "starting, turn, task := c.starting, c.turn, c.taskTurn",
+              "value": "c.starting",
+              "text": "Отправка читает барьер запуска того же хода у того же клиента."
+            }
+          },
+          {
+            "word": "Locked",
+            "role": "condition",
+            "fact": {
+              "location": "tools/dashboard/appchat.go:850",
+              "quote": "start, err := c.beginTurnLocked(s.now(), nil)",
+              "value": "c.beginTurnLocked",
+              "text": "Вызов расположен между захватом и освобождением мьютекса клиента."
+            }
+          }
+        ],
+        "assignment": {
+          "writes": [
+            {
+              "at": "tools/dashboard/appchat.go:86",
+              "target": "c.starting",
+              "value": "start"
+            }
+          ],
+          "use": {
+            "declaration": "tools/dashboard/appchat.go:817",
+            "at": "tools/dashboard/appchat.go:851",
+            "expression": "c.starting"
+          },
+          "state": {
+            "kind": "field",
+            "guard_at": "tools/dashboard/appchat.go:79",
+            "calls": [
+              {
+                "declaration": "tools/dashboard/appchat.go:817",
+                "at": "tools/dashboard/appchat.go:850"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "write_evidence": {
+      "word": "Locked",
+      "target": "c.starting",
+      "value": "start",
+      "write_at": "tools/dashboard/appchat.go:86"
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat_recovery.go:599#server.appDropIdleRecovery",
+    "location": "tools/dashboard/appchat_recovery.go:605",
+    "check": "writes",
+    "result": "checked",
+    "observation": "При транспортном таймауте прежний клиент снимается из реестра по его sid. Тест повторно читает тот же ключ и проверяет завершение старого процесса.",
+    "object_comparison": {
+      "expected": [
+        "app",
+        "Drop",
+        "Idle",
+        "Recovery"
+      ],
+      "actual": "appChats",
+      "actual_at": "tools/dashboard/server.go:203",
+      "proof": {
+        "expression": "delete(s.appChats, c.sid)",
+        "words": [
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_recovery_test.go:340",
+              "quote": "if _, err := e.s.appRequestTurnWithin(old, start, params, nil, 500*time.Millisecond); err == nil || !strings.Contains(err.Error(), \"не ответил за\") {",
+              "value": "old",
+              "text": "Таймаут получен при отправке прежнему app-клиенту."
+            }
+          },
+          {
+            "word": "Drop",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_recovery.go:605",
+              "quote": "delete(s.appChats, c.sid)",
+              "value": "delete",
+              "text": "Выбранный клиент снимается из реестра."
+            }
+          },
+          {
+            "word": "Idle",
+            "role": "condition",
+            "fact": {
+              "location": "tools/dashboard/appchat_recovery.go:603",
+              "quote": "if drop {",
+              "value": "drop",
+              "text": "Удаление проходит только при совпавшей попытке и свободном клиенте."
+            }
+          },
+          {
+            "word": "Recovery",
+            "role": "object",
+            "fact": {
+              "location": "tools/dashboard/appchat.go:180",
+              "quote": "s.appDropIdleRecovery(c, start)",
+              "value": "s.appDropIdleRecovery",
+              "text": "Запрос на снятие клиента возникает после неопределённого приёма хода."
+            }
+          }
+        ],
+        "assignment": {
+          "writes": [
+            {
+              "at": "tools/dashboard/appchat_recovery.go:605",
+              "target": "s.appChats",
+              "value": "c.sid"
+            }
+          ],
+          "use": {
+            "declaration": "tools/dashboard/appchat.go:482",
+            "at": "tools/dashboard/appchat.go:484",
+            "expression": "s.appChats[sid]"
+          },
+          "state": {
+            "kind": "map_delete",
+            "guard_at": "tools/dashboard/appchat_recovery.go:603",
+            "calls": [
+              {
+                "declaration": "tools/dashboard/appchat_recovery_test.go:301",
+                "at": "tools/dashboard/appchat_recovery_test.go:340"
+              },
+              {
+                "declaration": "tools/dashboard/appchat.go:130",
+                "at": "tools/dashboard/appchat.go:180"
+              }
+            ],
+            "read_call_at": "tools/dashboard/appchat_recovery_test.go:343",
+            "origin_at": "tools/dashboard/appchat_recovery_test.go:308",
+            "registration": {
+              "declaration": "tools/dashboard/appchat.go:591",
+              "at": "tools/dashboard/appchat.go:707",
+              "expression": "s.appChats[sid] = c"
+            }
+          }
+        }
+      }
+    },
+    "write_evidence": {
+      "word": "Recovery",
+      "target": "s.appChats",
+      "value": "c.sid",
+      "write_at": "tools/dashboard/appchat_recovery.go:605"
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat_wait.go:25#appChatWaitContext",
+    "location": "tools/dashboard/appchat_wait.go:34",
+    "check": "writes",
+    "result": "checked",
+    "observation": "Дополнительный контекст остаётся в исходной карте params. RPC сериализует её как параметры turn/start и записывает JSON во входной поток.",
+    "object_comparison": {
+      "expected": [
+        "app",
+        "Chat",
+        "Wait",
+        "Context"
+      ],
+      "actual": "context",
+      "actual_at": "tools/dashboard/appchat_wait.go:34",
+      "proof": {
+        "expression": "context[\"devkit-chat-wait\"]",
+        "words": [
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat.go:140",
+              "quote": "raw, err := c.proc.callResultWithin(\"turn/start\", params, func(raw json.RawMessage) {",
+              "value": "\"turn/start\"",
+              "text": "Инструкции входят в прикладной запрос turn/start."
+            }
+          },
+          {
+            "word": "Chat",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat.go:748",
+              "quote": "appChatWaitContext(c, params)",
+              "value": "c",
+              "text": "Параметры собраны для выбранного чата."
+            }
+          },
+          {
+            "word": "Wait",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:34",
+              "quote": "context[\"devkit-chat-wait\"] = map[string]string{\"kind\": \"application\", \"value\": appWaitInstructions}",
+              "value": "appWaitInstructions",
+              "text": "В запрос включаются инструкции зарегистрированного ожидания."
+            }
+          },
+          {
+            "word": "Context",
+            "role": "object",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:34",
+              "quote": "context[\"devkit-chat-wait\"] = map[string]string{\"kind\": \"application\", \"value\": appWaitInstructions}",
+              "value": "context",
+              "text": "Карта дополнительного контекста хранится внутри тех же параметров."
+            }
+          }
+        ],
+        "assignment": {
+          "writes": [
+            {
+              "at": "tools/dashboard/appchat_wait.go:34",
+              "target": "context[\"devkit-chat-wait\"]",
+              "value": "map[string]string{\"kind\": \"application\", \"value\": appWaitInstructions}"
+            }
+          ],
+          "use": {
+            "declaration": "tools/dashboard/appserver.go:240",
+            "at": "tools/dashboard/appserver.go:250",
+            "expression": "json.Marshal(struct { ID int64 `json:\"id\"`; Method string `json:\"method\"`; Params any `json:\"params\"` }{id, method, params})"
+          },
+          "state": {
+            "kind": "map_payload",
+            "guard_at": "tools/dashboard/appchat_wait.go:26",
+            "calls": [
+              {
+                "declaration": "tools/dashboard/appchat.go:746",
+                "at": "tools/dashboard/appchat.go:748"
+              },
+              {
+                "declaration": "tools/dashboard/appchat.go:734",
+                "at": "tools/dashboard/appchat.go:742"
+              },
+              {
+                "declaration": "tools/dashboard/appchat.go:126",
+                "at": "tools/dashboard/appchat.go:127"
+              },
+              {
+                "declaration": "tools/dashboard/appchat.go:130",
+                "at": "tools/dashboard/appchat.go:140"
+              }
+            ],
+            "method": "turn/start",
+            "output": {
+              "declaration": "tools/dashboard/appserver.go:240",
+              "at": "tools/dashboard/appserver.go:260",
+              "expression": "p.in.Write(append(body, '\\n'))"
+            }
+          }
+        }
+      }
+    },
+    "write_evidence": {
+      "word": "Context",
+      "target": "context[\"devkit-chat-wait\"]",
+      "value": "map[string]string{\"kind\": \"application\", \"value\": appWaitInstructions}",
+      "write_at": "tools/dashboard/appchat_wait.go:34"
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat_wait.go:262#server.appChatWaitClient",
+    "location": "tools/dashboard/appchat.go:707",
+    "check": "writes",
+    "result": "checked",
+    "observation": "Когда поднятый процесс завершается, обработчик читает тот же ключ и удаляет только запись со своим указателем. Если регистрацию пропустить, проверка совпадения не пропустит удаление.",
+    "object_comparison": {
+      "expected": [
+        "app",
+        "Chat",
+        "Wait",
+        "Client"
+      ],
+      "actual": "appChats",
+      "actual_at": "tools/dashboard/server.go:203",
+      "proof": {
+        "expression": "s.appChats[sid]",
+        "words": [
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat.go:707",
+              "quote": "s.appChats[sid] = c",
+              "value": "s.appChats",
+              "text": "Процесс публикуется в реестре клиентов сервера."
+            }
+          },
+          {
+            "word": "Chat",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat.go:502",
+              "quote": "c := s.appChats[sid]",
+              "value": "sid",
+              "text": "Обработчик завершения находит прежний чат по тому же ключу регистрации."
+            }
+          },
+          {
+            "word": "Wait",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:286",
+              "quote": "c, err = s.appSpawn(sid, h, st.appModel(), dir, project.Name, st.Thread, stop)",
+              "value": "s.appSpawn",
+              "text": "Подъём выполняется при доставке проверки ожидания."
+            }
+          },
+          {
+            "word": "Client",
+            "role": "object",
+            "fact": {
+              "location": "tools/dashboard/appchat.go:707",
+              "quote": "s.appChats[sid] = c",
+              "value": "c",
+              "text": "После успешного подъёма в реестре хранится тот же возвращаемый указатель."
+            }
+          }
+        ],
+        "assignment": {
+          "writes": [
+            {
+              "at": "tools/dashboard/appchat.go:707",
+              "target": "s.appChats[sid]",
+              "value": "c"
+            }
+          ],
+          "use": {
+            "declaration": "tools/dashboard/appchat.go:500",
+            "at": "tools/dashboard/appchat.go:502",
+            "expression": "s.appChats[sid]"
+          },
+          "state": {
+            "kind": "map_cleanup",
+            "guard_at": "tools/dashboard/appchat.go:593",
+            "calls": [
+              {
+                "declaration": "tools/dashboard/appchat.go:591",
+                "at": "tools/dashboard/appchat.go:711"
+              }
+            ],
+            "read_call_at": "tools/dashboard/appchat.go:713",
+            "drain": {
+              "object": "tools/dashboard/appserver.go:109#appServer.readOut",
+              "check": "writes",
+              "result": "checked",
+              "location": "tools/dashboard/appserver.go:109",
+              "observation": "readOut берёт числовой id и сообщение из одной строки stdout. resolve удаляет заявку с этим id и передаёт сообщение через её канал. callResultWithin регистрирует и читает этот же канал. При чужом id resolve выходит без отправки, а после EOF die передаёт nil каждой оставшейся заявке.",
+              "object_comparison": {
+                "expected": [
+                  "Out"
+                ],
+                "actual": "done",
+                "actual_at": "tools/dashboard/appserver.go:197"
+              },
+              "write_evidence": {
+                "word": "Out",
+                "target": "request.done",
+                "value": "msg",
+                "write_at": "tools/dashboard/appserver.go:197",
+                "calls": [
+                  {
+                    "at": "tools/dashboard/appserver.go:122",
+                    "declaration": "tools/dashboard/appserver.go:184",
+                    "bindings": [
+                      {
+                        "parameter": "id",
+                        "argument": "id"
+                      },
+                      {
+                        "parameter": "msg",
+                        "argument": "&msg.appMsg"
+                      }
+                    ]
+                  }
+                ],
+                "channel": {
+                  "register": "tools/dashboard/appserver.go:240",
+                  "register_at": "tools/dashboard/appserver.go:249",
+                  "receive_at": "tools/dashboard/appserver.go:267",
+                  "eof": {
+                    "at": "tools/dashboard/appserver.go:130",
+                    "declaration": "tools/dashboard/appserver.go:167",
+                    "bindings": [
+                      {
+                        "parameter": "why",
+                        "argument": "fmt.Sprintf(\"поток вывода закрылся: %v\", err)"
+                      }
+                    ]
+                  },
+                  "eof_send_at": "tools/dashboard/appserver.go:172"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "write_evidence": {
+      "word": "Client",
+      "target": "s.appChats[sid]",
+      "value": "c",
+      "write_at": "tools/dashboard/appchat.go:707",
+      "calls": [
+        {
+          "declaration": "tools/dashboard/appchat.go:591",
+          "at": "tools/dashboard/appchat_wait.go:286",
+          "bindings": [
+            {
+              "parameter": "sid",
+              "argument": "sid"
+            },
+            {
+              "parameter": "h",
+              "argument": "h"
+            },
+            {
+              "parameter": "model",
+              "argument": "st.appModel()"
+            },
+            {
+              "parameter": "dir",
+              "argument": "dir"
+            },
+            {
+              "parameter": "project",
+              "argument": "project.Name"
+            },
+            {
+              "parameter": "thread",
+              "argument": "st.Thread"
+            },
+            {
+              "parameter": "cancelled",
+              "argument": "stop"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -94,6 +94,7 @@ type WriteEvidence struct {
 	Callback *NameCallbackWrite `json:"callback,omitempty"`
 	Calls    []NameWriteCall    `json:"calls,omitempty"`
 	Python   *NamePythonWrite   `json:"python,omitempty"`
+	Channel  *NameChannelWrite  `json:"channel,omitempty"`
 }
 
 type NameFileWrite struct {
@@ -103,6 +104,8 @@ type NameFileWrite struct {
 	Role        string                 `json:"role"`
 	PayloadAt   string                 `json:"payload_at,omitempty"`
 	EncodeAt    string                 `json:"encode_at,omitempty"`
+	TemporaryAt string                 `json:"temporary_at,omitempty"`
+	Removals    []NameFileRemoval      `json:"removals,omitempty"`
 }
 
 func checkNames(root, reportPath, output string, report Report) error {
@@ -182,7 +185,7 @@ func checkNameEntry(e Evidence, declaration string, words []string, source *evid
 		if e.Check != "writes" || e.Result != "checked" || w == nil || e.ResultEvidence != nil {
 			return fmt.Errorf("proof.runtime: укажите checked для writes и заполните write_evidence")
 		}
-		if w.Callback != nil || w.File != nil || w.Python != nil || len(w.Calls) != 0 || p.Assignment != nil || p.Reference != nil ||
+		if w.Callback != nil || w.File != nil || w.Python != nil || w.Channel != nil || len(w.Calls) != 0 || p.Assignment != nil || p.Reference != nil ||
 			p.API != nil || p.CLI != nil || p.Effect != nil || p.Setting != nil || p.SQL != nil || len(p.Guards) != 0 ||
 			p.Type != "" || pair.EquivalentAt != "" || pair.EquivalentFlow != nil {
 			return fmt.Errorf("proof.runtime: используйте одну форму доказательства записи")
@@ -194,6 +197,9 @@ func checkNameEntry(e Evidence, declaration string, words []string, source *evid
 			return err
 		}
 		return checkNameRuntimeWrite(e, declaration, source)
+	}
+	if w := e.WriteEvidence; w != nil && w.Channel != nil {
+		return checkNameChannelWrite(e, declaration, words, source)
 	}
 	if w := e.WriteEvidence; w != nil && w.Python != nil {
 		return checkNamePythonStateWrite(e, declaration, words, source)
@@ -528,7 +534,7 @@ func checkNameObject(e Evidence, word *string, words []string, observed, declara
 		return checkNameObjectProof(e, declaration, source)
 	}
 	destinationExpr := e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File != nil && (e.WriteEvidence.File.Role == "destination" || e.WriteEvidence.File.Role == "directory_set") && isGoRef(declaration)
-	httpEffect := e.Check == "writes" && e.WriteEvidence.File == nil && e.WriteEvidence.Callback == nil && pair.Proof != nil && pair.Proof.Effect != nil &&
+	httpEffect := e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File == nil && e.WriteEvidence.Callback == nil && pair.Proof != nil && pair.Proof.Effect != nil &&
 		(pair.Proof.Effect.Kind == "http_html" || pair.Proof.Effect.Kind == "http_redirect")
 	if !destinationExpr && !httpEffect && (pair.Actual == "" || !strings.ContainsFunc(pair.Actual, unicode.IsLetter) ||
 		strings.ContainsFunc(pair.Actual, func(r rune) bool {

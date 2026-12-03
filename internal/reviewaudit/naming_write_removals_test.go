@@ -40,6 +40,9 @@ func erase(path string) error {
 		name, code, proof, want string
 	}{
 		{name: "joined"},
+		{"tautological_exit", strings.Replace(fixture, " return errors.Join", " if id == id { return nil }\n return errors.Join", 1), wire, "до удаления"},
+		{"restricted_to_collapsing_key", strings.Replace(fixture, " return errors.Join", " if id != \"../same\" { return nil }\n return errors.Join", 1), wire, "до удаления"},
+
 		{"different_key", strings.Replace(fixture, "pendingPath(root, id))", "pendingPath(root, otherID))", 1), strings.ReplaceAll(wire, "pendingPath(root, id))", "pendingPath(root, otherID))"), "логический ключ"},
 		{"wrong_prefix", strings.Replace(fixture, "pendingPath(root, id))", "pendingPath(otherRoot, id))", 1), strings.ReplaceAll(wire, "pendingPath(root, id))", "pendingPath(otherRoot, id))"), "общий корень"},
 		{"same_path", strings.Replace(fixture, `"pending"`, `"owners"`, 1), wire, "разные каталоги"},

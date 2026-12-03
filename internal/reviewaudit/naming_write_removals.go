@@ -83,10 +83,65 @@ func (g *queryGoSource) checkNameJoinedRemovals(e Evidence, entry queryFunc) err
 		operations[site.WriteAt] = append(operations[site.WriteAt], removed)
 		operations[pathAt] = append(operations[pathAt], path)
 	}
+	if !g.nameRemovalPrefix(fn, ret) {
+		return fmt.Errorf("write_evidence.file.removals: до удаления допустимы проверки ошибок доступа к файлам")
+	}
 	if err := checkNameFileProofOperations(pair.Proof, operations); err != nil {
 		return err
 	}
 	return checkNamePromisedWrite(e, entry)
+}
+
+// Recognize error-only exits in the straight-line prefix so a predicate on the
+// key cannot make the joined removal unreachable or restrict it to one alias.
+func (g *queryGoSource) nameRemovalPrefix(fn queryFunc, ret *ast.ReturnStmt) bool {
+	var previous *ast.Object
+	for _, stmt := range fn.node.Body.List {
+		if stmt == ret {
+			return true
+		}
+		switch node := stmt.(type) {
+		case *ast.AssignStmt:
+			if node.Tok != token.DEFINE || len(node.Lhs) != 2 || len(node.Rhs) != 1 {
+				return false
+			}
+			if _, ok := node.Rhs[0].(*ast.CallExpr); !ok {
+				return false
+			}
+			id, ok := node.Lhs[1].(*ast.Ident)
+			if !ok || id.Obj == nil {
+				return false
+			}
+			previous = id.Obj
+		case *ast.IfStmt:
+			if previous != nil && g.nameFileErrorExit(fn, node, nil, previous) {
+				previous = nil
+				continue
+			}
+			init, ok := node.Init.(*ast.AssignStmt)
+			if !ok || len(init.Lhs) != 2 || len(init.Rhs) != 1 || init.Tok != token.DEFINE || node.Else != nil || len(node.Body.List) != 1 {
+				return false
+			}
+			status, ok := init.Rhs[0].(*ast.CallExpr)
+			id, bound := init.Lhs[1].(*ast.Ident)
+			check, checked := node.Cond.(*ast.CallExpr)
+			if !ok || !bound || !checked || id.Obj == nil || !g.namePackageSelector(fn, status.Fun, "os", "Stat") ||
+				len(status.Args) != 1 || nameFileParameter(fn, status.Args[0]) == nil ||
+				!g.namePackageSelector(fn, check.Fun, "errors", "Is") || len(check.Args) != 2 ||
+				!nameUsesObject(check.Args[0], id.Obj) || !g.namePackageSelector(fn, check.Args[1], "os", "ErrNotExist") ||
+				!g.namePointerBuiltin(fn, nameFileReturn(node.Body.List[0]), "nil") {
+				return false
+			}
+		case *ast.DeferStmt:
+			sel, ok := node.Call.Fun.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "Close" || len(node.Call.Args) != 0 {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 func (g *queryGoSource) nameFileRemoval(fn queryFunc, at string) *ast.CallExpr {

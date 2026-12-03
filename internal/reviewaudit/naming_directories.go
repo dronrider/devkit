@@ -8,7 +8,7 @@ import (
 	"slices"
 )
 
-// Проверка прослеживает создание каждого каталога и возврат ошибки вызывающему коду.
+// Each directory must be created on the successful path and creation errors must reach the caller.
 func (g *queryGoSource) checkNameDirectories(e Evidence, fn queryFunc) error {
 	w, pair := e.WriteEvidence, e.ObjectComparison
 	f := w.File

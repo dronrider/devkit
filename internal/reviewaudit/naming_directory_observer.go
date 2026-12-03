@@ -15,8 +15,8 @@ type NameDirectoryObserver struct {
 	ReadAt      string `json:"read_at"`
 }
 
-// Успешный вызов подготовки передаёт тот же корень функции, которая читает
-// состояние каждого каталога. Ошибка создания прерывает этот путь.
+// After successful preparation, the observer checks each directory under the same root.
+// A creation error must prevent the observer from running.
 func (g *queryGoSource) checkDirectoryObserver(e Evidence, writer queryFunc, root, mode ast.Expr) error {
 	f := e.WriteEvidence.File
 	o := f.Observer
@@ -141,8 +141,8 @@ func directoryObservedError(stmt ast.Stmt, result ast.Expr) bool {
 	return false
 }
 
-// До чтения допускаются только выходы по условиям, которые не используют
-// корневой путь. Значение строкового параметра остаётся прежним до Lstat.
+// Early returns before the read may depend only on conditions independent of the root.
+// The root parameter must keep its original value until Lstat.
 func (g *queryGoSource) directoryObserverPrefix(fn queryFunc, loop *ast.RangeStmt, root *ast.Ident) bool {
 	for _, stmt := range fn.node.Body.List {
 		if stmt == loop {

@@ -137,3 +137,27 @@ func TestNameRuntimeResultIntegration(t *testing.T) {
 		})
 	}
 }
+
+func TestNameRuntimeTemplateReads(t *testing.T) {
+	site := nameRuntimeSite{Quote: "{{.Progress.Percent}}", Expression: ".Progress.Percent"}
+	for _, tc := range []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"root action", "<strong>{{.Progress.Percent}}%</strong>", true},
+		{"if keeps dot", "{{if .Visible}}{{.Progress.Percent}}{{end}}", true},
+		{"with changes dot", "{{with .Other}}{{.Progress.Percent}}{{end}}", false},
+		{"range changes dot", "{{range .Other}}{{.Progress.Percent}}{{end}}", false},
+		{"comment", "{{/* {{.Progress.Percent}} */}}", false},
+		{"uninvoked definition", `{{define "other"}}{{.Progress.Percent}}{{end}}`, false},
+		{"other field", "{{.Session.Percent}}", false},
+		{"two actions on one line", "{{.Progress.Percent}} {{.Progress.Percent}}", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := nameRuntimeTemplateReads(tc.body, 1, site); got != tc.want {
+				t.Fatalf("nameRuntimeTemplateReads(%q) = %t, want %t", tc.body, got, tc.want)
+			}
+		})
+	}
+}

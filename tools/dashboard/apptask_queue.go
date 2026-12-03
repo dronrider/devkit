@@ -185,7 +185,9 @@ func (s *server) appTaskQueueMark(sid, id string, delivery appTaskDelivery) erro
 func (s *server) appTaskQueueFeed(sid string, entry appTaskMessage) error {
 	it := reply{Role: "user", Text: entry.Text, Wire: entry.Text, Time: s.now().UTC().Format(time.RFC3339),
 		App: &appFeedEvent{Method: "devkit/appTaskMessage", Item: map[string]any{"id": entry.ID}}}
-	appFeedDisplay(&it)
+	if !appFeedDisplay(&it) {
+		return nil
+	}
 	return s.appFeedAppend(sid, []reply{it})
 }
 

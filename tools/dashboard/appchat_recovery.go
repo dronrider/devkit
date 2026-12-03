@@ -26,7 +26,6 @@ type appActiveTurn struct {
 	Attempts int    `json:"attempts,omitempty"`
 	RetryAt  int64  `json:"retryAt,omitempty"`
 	Failure  string `json:"failure,omitempty"`
-	Terminal bool   `json:"terminal,omitempty"`
 }
 
 const appConversationRecoveryLimit = 5
@@ -460,7 +459,7 @@ func (s *server) appConversationRecoveryTick(stop <-chan struct{}) error {
 			readErrors = errors.Join(readErrors, fmt.Errorf("ход %s: %w", sid, err))
 			continue
 		}
-		if marker.ID == "" || marker.Waiting || marker.Terminal || marker.RetryAt > s.now().Unix() {
+		if marker.ID == "" || marker.Waiting || marker.RetryAt > s.now().Unix() {
 			continue
 		}
 		if c := s.appLive(sid); c != nil {
@@ -486,15 +485,16 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 	}
 	defer launch.Close()
 	marker, err := s.appActiveRead(sid)
-	if err != nil || marker.ID == "" || marker.Waiting || marker.Terminal || marker.RetryAt > s.now().Unix() || s.appLive(sid) != nil {
+	if err != nil || marker.ID == "" || marker.Waiting || marker.RetryAt > s.now().Unix() || s.appLive(sid) != nil {
 		return err
 	}
-	if marker.Attempts >= appConversationRecoveryLimit {
-		return s.appConversationRecoveryExhausted(sid, marker)
-	}
 	previous := marker
-	marker.Attempts++
-	marker.RetryAt = s.now().Add(time.Second << marker.Attempts).Unix()
+	marker.Attempts = min(marker.Attempts+1, appConversationRecoveryLimit)
+	delay := time.Second << marker.Attempts
+	if marker.Attempts == appConversationRecoveryLimit {
+		delay = 5 * time.Minute
+	}
+	marker.RetryAt = s.now().Add(delay).Unix()
 	saved, err := s.appActiveUpdate(sid, marker.ID, &marker)
 	if err != nil || !saved {
 		return err
@@ -506,6 +506,13 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 			marker.RetryAt = s.now().Add(time.Second).Unix()
 		case err != nil && !errors.Is(err, errAppConversationSuperseded):
 			marker.Failure = err.Error()
+			if marker.Attempts == appConversationRecoveryLimit {
+				note := reply{Role: "note", Text: "Восстановление хода Codex отложено: " + marker.Failure + ". Следующая проверка через пять минут.", Fail: true, Time: s.now().UTC().Format(time.RFC3339),
+					App: &appFeedEvent{Method: "devkit/chatRecovery", Item: map[string]any{"id": marker.ID}}}
+				if noteErr := s.appFeedAppend(sid, []reply{note}); noteErr != nil {
+					s.logf("ошибка восстановления разговора %s не записалась: %v", sid, noteErr)
+				}
+			}
 		default:
 			return
 		}
@@ -526,7 +533,7 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 	}
 	p, ok := s.projectByName(st.Project)
 	if !ok {
-		return errors.New("проект исходного разговора недоступен")
+		return errors.New("проект исходного разговора недоступен. Восстановите его в дашборде")
 	}
 	if st.appTaskRecorded() {
 		owned, err := s.appTaskContinuation(p, sid, &st)
@@ -546,7 +553,7 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 	model := st.appModel()
 	h := s.chatHarnessOf(model, st.Harness)
 	if h == nil || h.Protocol != taskhead.CodexAppProtocol || st.Harness != "" && h.Name != st.Harness {
-		return errors.New("подписка исходной нити Codex недоступна")
+		return errors.New("подписка исходной нити Codex недоступна. Восстановите её в дашборде")
 	}
 	dir := chatTree(p.Path, st.Task)
 	if st.GroomTree != "" {
@@ -583,7 +590,7 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 		return fmt.Errorf("нить Codex имеет состояние %s", history.Status.Type)
 	}
 	if len(history.Turns) == 0 {
-		return clear()
+		return errors.New("история исходной нити пока пуста")
 	}
 	last := history.Turns[len(history.Turns)-1]
 	if last.ItemsView != "" && last.ItemsView != "full" {
@@ -681,19 +688,4 @@ func (s *server) appDropIdleRecovery(c *appChat, start *appTurnStart) {
 	if drop {
 		c.proc.kill()
 	}
-}
-
-func (s *server) appConversationRecoveryExhausted(sid string, marker appActiveTurn) error {
-	if marker.Failure == "" {
-		marker.Failure = "клиент повторно прервал ход"
-	}
-	message := "Не удалось восстановить ход Codex: " + marker.Failure
-	it := reply{Role: "note", Text: message, Fail: true, Time: s.now().UTC().Format(time.RFC3339),
-		App: &appFeedEvent{Method: "devkit/chatRecovery", Item: map[string]any{"id": marker.ID}}}
-	if err := s.appFeedAppend(sid, []reply{it}); err != nil {
-		return err
-	}
-	marker.Terminal = true
-	_, err := s.appActiveUpdate(sid, marker.ID, &marker)
-	return err
 }

@@ -20,8 +20,6 @@ const appWaitInstructions = `Доводи поручение до результ
 
 const appChatWaitStatus = "waiting_for_operation"
 
-var errAppChatWaitHistoryEmpty = errors.New("в истории нити нет исходного хода")
-
 type appChatFinal struct {
 	Status string `json:"status"`
 	Text   string `json:"text"`
@@ -269,7 +267,7 @@ func (s *server) appChatWaitTick(stop <-chan struct{}) {
 				!errors.Is(err, chat.ErrLocked) && !errors.Is(err, errAppTurnBusy) &&
 				!errors.Is(err, errAppStarting) && !errors.Is(err, errAppConversationSuperseded) {
 				s.logf("проверка ожидания разговора %s: %v", sid, err)
-				s.appChatWaitNote(sid, mark.Generation+"-retry", "Доставка проверки ожидания не подтверждена: "+err.Error(), true)
+				s.appChatWaitNote(sid, mark.Generation+"-retry", "Доставка проверки ожидания не подтверждена: "+err.Error()+". Дашборд повторит сверку автоматически.", true)
 			}
 		})
 	}
@@ -313,14 +311,15 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 		known = mark.Confirmed && mark.Turn != "" && mark.Turn == c.turn
 		c.mu.Unlock()
 	}
-	exhausted := mark.Attempts >= 3
-	if !exhausted {
-		// Квитанция попытки переживает рестарт. В неоднозначном случае
-		// сверяем ID сообщения с нитью, прежде чем повторять turn/start.
-		attempt, err := chatwait.Attempt(root, sid, mark, s.now().Add(30*time.Second))
-		if err != nil || !attempt {
-			return err
-		}
+	// Record a retry before contacting Codex. Keep polling for the
+	// original message receipt when the service or its history is offline.
+	delay := 30 * time.Second
+	if mark.Attempts >= 3 {
+		delay = 5 * time.Minute
+	}
+	attempt, err := chatwait.Attempt(root, sid, mark, s.now().Add(delay))
+	if err != nil || !attempt {
+		return err
 	}
 
 	c, err = s.appChatWaitClient(stop, sid, st, c)
@@ -335,15 +334,7 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 			return nil
 		}
 	}
-	if exhausted {
-		if appRecoveryStopped(stop) {
-			return nil
-		}
-		if errors.Is(err, errAppChatWaitHistoryEmpty) {
-			err = nil
-		}
-		return s.appChatWaitAbandon(root, sid, mark, err)
-	}
+
 	if err != nil {
 		return err
 	}
@@ -405,7 +396,7 @@ func (s *server) appChatWaitVerify(c *appChat, mark chatwait.Mark, clientID stri
 		return false, fmt.Errorf("нить Codex имеет состояние %s", history.Status.Type)
 	}
 	if len(history.Turns) == 0 && mark.Confirmed {
-		return false, errAppChatWaitHistoryEmpty
+		return false, errors.New("в истории нити пока нет исходного хода")
 	}
 	for _, turn := range history.Turns {
 		if turn.received(clientID) {
@@ -435,7 +426,7 @@ func (s *server) appChatWaitVerify(c *appChat, mark chatwait.Mark, clientID stri
 func (s *server) appChatWaitClient(stop <-chan struct{}, sid string, st chatStore, c *appChat) (*appChat, error) {
 	project, ok := s.projectByName(st.Project)
 	if !ok {
-		return nil, errors.New("исходный проект Codex недоступен")
+		return nil, errors.New("исходный проект недоступен. Восстановите проект в дашборде")
 	}
 	if st.appTaskRecorded() {
 		owned, err := s.appTaskContinuation(project, sid, &st)
@@ -449,7 +440,7 @@ func (s *server) appChatWaitClient(stop <-chan struct{}, sid string, st chatStor
 	if c == nil {
 		h := s.chatHarnessOf(st.appModel(), st.Harness)
 		if h == nil || h.Protocol != taskhead.CodexAppProtocol || st.Harness != "" && h.Name != st.Harness {
-			return nil, errors.New("исходный проект или подписка Codex недоступны")
+			return nil, errors.New("подписка исходной нити недоступна. Восстановите её в дашборде")
 		}
 		dir := chatTree(project.Path, st.Task)
 		if st.GroomTree != "" {
@@ -466,18 +457,6 @@ func (s *server) appChatWaitClient(stop <-chan struct{}, sid string, st chatStor
 		return nil, errors.New("нить или подписка разговора сменились")
 	}
 	return c, nil
-}
-
-func (s *server) appChatWaitAbandon(root, sid string, mark chatwait.Mark, cause error) error {
-	text := "В истории нити нет подтверждения доставки проверки после трёх попыток."
-	if cause != nil {
-		text = "Дашборд не смог сверить историю нити после трёх попыток: " + cause.Error()
-	}
-	text += " Проверьте, продолжил ли Codex работу, и при необходимости отправьте реплику в этот чат."
-	if err := s.appChatWaitNote(sid, mark.Generation+"-abandoned", text, true); err != nil {
-		return err
-	}
-	return chatwait.Consume(root, sid, mark)
 }
 
 func (s *server) appChatWaitNote(sid, id, text string, failed bool) error {

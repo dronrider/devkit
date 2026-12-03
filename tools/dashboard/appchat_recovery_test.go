@@ -170,7 +170,7 @@ func TestAppConversationRecoveryRetriesUnacceptedTurn(t *testing.T) {
 	}
 }
 
-func TestAppConversationRecoveryExhaustionIsVisibleAndTerminal(t *testing.T) {
+func TestAppConversationRecoveryContinuesAfterHistoryOutage(t *testing.T) {
 	e, client := appEnv(t)
 	appMode(t, e, "mute")
 	sid := appStartChat(t, e, client, "Исходный ход")
@@ -183,14 +183,29 @@ func TestAppConversationRecoveryExhaustionIsVisibleAndTerminal(t *testing.T) {
 	if _, err := e.s.appActiveUpdate(sid, marker.ID, &marker); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 {
-		e.s.appConversationRecoveryTick(nil)
+	appMode(t, e, "wait-history-refused")
+	e.s.appConversationRecoveryTick(nil)
+	delayed, err := e.s.appActiveRead(sid)
+	if err != nil || delayed.RetryAt <= e.s.now().Unix() {
+		t.Fatalf("отказ истории не назначил следующую проверку: %+v, %v", delayed, err)
 	}
-	feed := readFile(t, e.s.appFeedFile(sid))
-	const message = "Не удалось восстановить ход Codex: исходная нить не прочиталась"
-	if strings.Count(feed, message) != 1 || e.s.appLive(sid) != nil {
-		t.Fatalf("постоянный отказ скрыт от человека либо вызвал новый подъём:\n%s", feed)
+	e.s.appConversationRecoveryTick(nil)
+	if feed := readFile(t, e.s.appFeedFile(sid)); strings.Count(feed, "Следующая проверка через пять минут") != 1 {
+		t.Fatalf("нет однократного сообщения об автоматическом повторе: %s", feed)
 	}
+	e.s.now = func() time.Time { return time.Unix(delayed.RetryAt, 0) }
+	appMode(t, e, "")
+	putDoc(t, e.proj, "fake-app-history", "[]")
+	e.s.appConversationRecoveryTick(nil)
+	next, err := e.s.appActiveRead(sid)
+	if err != nil || next.ID != marker.ID || next.RetryAt <= delayed.RetryAt {
+		t.Fatalf("пустая история потеряла повтор: %+v, %v", next, err)
+	}
+	e.s.now = func() time.Time { return time.Unix(next.RetryAt, 0) }
+	putDoc(t, e.proj, "fake-app-history", recoveryInterruptedHistory)
+	e.s.appConversationRecoveryTick(nil)
+	appWaitFeed(t, e, sid, "Продолжи работу по предыдущему поручению")
+	appWaitBusy(t, e, client, sid, false)
 }
 
 func TestAppConversationRecoveryAdoptsActiveTurn(t *testing.T) {
@@ -229,7 +244,7 @@ func TestAppConversationRecoveryDoesNotSpendAttemptsOnLocalStart(t *testing.T) {
 	for range appConversationRecoveryLimit + 2 {
 		e.s.appConversationRecoveryTick(nil)
 		marker, err := e.s.appActiveRead(sid)
-		if err != nil || marker.Attempts != 0 || marker.Terminal || marker.RetryAt <= now.Load() {
+		if err != nil || marker.Attempts != 0 || marker.RetryAt <= now.Load() {
 			t.Fatalf("локальная занятость потратила попытку: %+v, %v", marker, err)
 		}
 		now.Store(marker.RetryAt)

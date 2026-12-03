@@ -51,7 +51,7 @@ func checkNameChannelWrite(e Evidence, declaration string, words []string, sourc
 	if err != nil {
 		return err
 	}
-	if err := g.channelReceive(reader, w.Channel, pending, field, mutex); err != nil {
+	if err := g.channelReceive(reader, w.Channel, pending, field, mutex, writer.node.Name.Name); err != nil {
 		return err
 	}
 	if err := g.channelEOF(reader, w.Channel, input, pending, field, mutex); err != nil {
@@ -244,10 +244,10 @@ func (g *queryGoSource) channelSend(fn queryFunc, w *WriteEvidence, pair *NameOb
 		!channelStable(fn.node.Body, lookup, send, slot, channelIdent(lookup.Lhs[1])) {
 		return "", "", "", fmt.Errorf("write_evidence.channel: обнаружена подмена получателя, ключа, сообщения или запроса")
 	}
-	mutex := g.channelMutexAt(fn, fn.node.Body, lookup)
-	if mutex == "" || g.channelMutexAt(fn, fn.node.Body, deleteStmt) != mutex ||
-		g.channelMutexAt(fn, fn.node.Body, guard) != "" {
-		return "", "", "", fmt.Errorf("write_evidence.channel: поиск и удаление заявки должны идти под тем же замком экземпляра")
+	mutex, valid := g.channelMutexAt(fn, fn.node.Body, lookup)
+	if !valid || mutex == "" || !g.channelMutexIs(fn, fn.node.Body, deleteStmt, mutex) ||
+		!g.channelMutexIs(fn, fn.node.Body, guard, "") || !g.channelMutexIs(fn, fn.node.Body, send, "") {
+		return "", "", "", fmt.Errorf("write_evidence.channel: замок экземпляра должен покрывать поиск и удаление заявки и быть отпущен до отправки")
 	}
 	if !channelReceiverIntact(fn, send) ||
 		!g.channelSendPrefix(fn, send, lookup, deleteStmt, guard, slot, params[1], mutex) {
@@ -362,11 +362,11 @@ func channelMutexMethod(fn queryFunc, stmt ast.Stmt) (string, string) {
 	return channelSelector(method.X, channelReceiver(fn)), method.Sel.Name
 }
 
-func (g *queryGoSource) channelMutexAt(fn queryFunc, block *ast.BlockStmt, target ast.Stmt) string {
+func (g *queryGoSource) channelMutexAt(fn queryFunc, block *ast.BlockStmt, target ast.Stmt) (string, bool) {
 	var held string
 	for _, stmt := range block.List {
 		if stmt == target {
-			return held
+			return held, true
 		}
 		field, method := channelMutexMethod(fn, stmt)
 		if field == "" {
@@ -375,17 +375,22 @@ func (g *queryGoSource) channelMutexAt(fn queryFunc, block *ast.BlockStmt, targe
 		switch method {
 		case "Lock":
 			if held != "" || !g.channelSyncField(fn, field, "Mutex") {
-				return ""
+				return "", false
 			}
 			held = field
 		case "Unlock":
 			if held != field {
-				return ""
+				return "", false
 			}
 			held = ""
 		}
 	}
-	return ""
+	return held, target == nil
+}
+
+func (g *queryGoSource) channelMutexIs(fn queryFunc, block *ast.BlockStmt, target ast.Stmt, want string) bool {
+	held, valid := g.channelMutexAt(fn, block, target)
+	return valid && held == want
 }
 
 // The receiver may be used to access its members. Taking it as a value, even

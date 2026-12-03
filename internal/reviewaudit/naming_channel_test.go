@@ -1,6 +1,7 @@
 package reviewaudit
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -100,6 +101,15 @@ func (p *relay) fail(err error) {
 `
 	for _, tc := range []struct{ name, old, new, want string }{
 		{name: "same request"},
+		{"review_unpublished_outbound_id", "struct { Key int64 ", "struct { key int64 ", "id"},
+		{"review_inbound_embedded_decoder_discards_id", "type waiter struct", "func (*reply) UnmarshalJSON([]byte) error { return nil }\ntype waiter struct", "id"},
+		{"review_producer_double_lock", "if slot.tap != nil", "d.mu.Lock(); d.mu.Lock()\n\tif slot.tap != nil", "замок"},
+		{"review_reject_successful_write", "r.mu.Unlock()\n\tif err != nil {\n\t\tr.deliver(id, nil)", "r.mu.Unlock()\n\tif err == nil {\n\t\tr.deliver(id, nil)", "отказ"},
+		{"review_discard_received_reply", "return got", "_ = got; return nil", "приём"},
+		{"review_EOF_without_unlock", "clear(p.waiting)\n\t\tp.mu.Unlock()", "clear(p.waiting)", "EOF"},
+		{"review_decoder_in_separate_file", "", "", "id"},
+		{"review_EOF_skipped_after_success", "clear(p.waiting)", "clear(p.waiting)\n\t\tp.mu.Lock()", "EOF"},
+
 		{"different receiver", "r.deliver(key", "another := &relay{}; another.deliver(key", "экземпляр"},
 		{"different wire ID", "json.Unmarshal(env.Key, &key)", "json.Unmarshal(env.Body, &key)", "id"},
 		{"non-raw wire ID", "Key json.RawMessage", "Key []byte", "id"},
@@ -141,6 +151,11 @@ func (p *relay) fail(err error) {
 				return site
 			}
 			source, at := nameCurrentProofFixture(t, code)
+			if tc.name == "review_decoder_in_separate_file" {
+				const method = "package sample\nfunc (*reply) UnmarshalJSON([]byte) error { return nil }\n"
+				write(t, filepath.Join(source.root, "decoder.go"), method)
+				source.names["decoder.go"] = true
+			}
 			word := "Reply"
 			writeAt := at(replace("slot.out <- response"))
 			e := Evidence{

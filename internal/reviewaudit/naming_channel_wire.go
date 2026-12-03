@@ -77,6 +77,9 @@ func channelVarType(value *ast.Object) ast.Expr {
 }
 
 func channelJSONName(field *ast.Field) string {
+	if len(field.Names) != 1 || !field.Names[0].IsExported() {
+		return ""
+	}
 	if field.Tag != nil {
 		tag, err := strconv.Unquote(field.Tag.Value)
 		if err != nil {
@@ -89,19 +92,34 @@ func channelJSONName(field *ast.Field) string {
 			}
 		}
 	}
-	if len(field.Names) == 1 && field.Names[0].IsExported() {
-		return strings.ToLower(field.Names[0].Name)
+	return field.Names[0].Name
+}
+
+func channelJSONString(field *ast.Field) bool {
+	if field.Tag == nil {
+		return false
 	}
-	return ""
+	tag, err := strconv.Unquote(field.Tag.Value)
+	if err != nil {
+		return false
+	}
+	_, options, _ := strings.Cut(reflect.StructTag(tag).Get("json"), ",")
+	return slices.Contains(strings.Split(options, ","), "string")
 }
 
 func (g *queryGoSource) channelSourceFields(fn queryFunc, fields []*ast.Field, key, payload string) bool {
 	foundKey, foundPayload := false, false
 	for _, field := range fields {
 		switch {
-		case len(field.Names) == 1 && field.Names[0].Name == key && channelJSONName(field) == "id":
-			foundKey = g.namePackageSelector(fn, field.Type, "encoding/json", "RawMessage")
-		case len(field.Names) == 0 && typeName(field.Type) == payload:
+		case channelJSONName(field) == "id":
+			if foundKey || field.Names[0].Name != key || !g.namePackageSelector(fn, field.Type, "encoding/json", "RawMessage") {
+				return false
+			}
+			foundKey = true
+		case len(field.Names) == 0:
+			if foundPayload || field.Tag != nil || typeName(field.Type) != payload || !g.channelStandardJSON(fn, field.Type) {
+				return false
+			}
 			foundPayload = true
 		}
 	}
@@ -320,8 +338,7 @@ func (g *queryGoSource) channelFailSend(fn queryFunc, at, pending, field, mutex 
 		return bad
 	}
 	if once == nil {
-		if !channelTopLevel(fn, loop) || !g.nameNestedFieldPrefix(fn, fn.node.Body, loop) || g.channelMutexAt(fn, fn.node.Body, loop) != mutex ||
-			!g.channelEOFPrefix(fn, fn.node.Body, loop, mutex, pending) {
+		if !channelTopLevel(fn, loop) || !g.nameNestedFieldPrefix(fn, fn.node.Body, loop) || !g.channelEOFRegistry(fn, fn.node.Body, loop, mutex, pending) {
 			return bad
 		}
 		return nil
@@ -332,9 +349,9 @@ func (g *queryGoSource) channelFailSend(fn queryFunc, at, pending, field, mutex 
 	}
 	lit, ok := once.Args[0].(*ast.FuncLit)
 	if !ok || !slices.Contains(lit.Body.List, ast.Stmt(loop)) ||
-		!g.nameNestedFieldPrefix(fn, lit.Body, loop) || g.channelMutexAt(fn, lit.Body, loop) != mutex || !g.nameOperationReachable(fn, once) ||
+		!g.nameNestedFieldPrefix(fn, lit.Body, loop) || !g.nameOperationReachable(fn, once) ||
 		!g.channelSyncField(fn, channelSelector(method.X, owner), "Once") ||
-		!g.channelEOFPrefix(fn, lit.Body, loop, mutex, pending) ||
+		!g.channelEOFRegistry(fn, lit.Body, loop, mutex, pending) ||
 		len(fn.node.Body.List) != 1 {
 		return bad
 	}
@@ -389,4 +406,26 @@ func (g *queryGoSource) channelEOFPrefix(fn queryFunc, block *ast.BlockStmt, loo
 		}
 	}
 	return false
+}
+
+func (g *queryGoSource) channelEOFRegistry(fn queryFunc, block *ast.BlockStmt, loop *ast.RangeStmt, mutex, pending string) bool {
+	if !g.channelMutexIs(fn, block, loop, mutex) || !g.channelEOFPrefix(fn, block, loop, mutex, pending) ||
+		!g.channelMutexIs(fn, block, nil, "") {
+		return false
+	}
+	i := slices.Index(block.List, ast.Stmt(loop))
+	if i < 0 || i+2 >= len(block.List) {
+		return false
+	}
+	clear, ok := block.List[i+1].(*ast.ExprStmt)
+	if !ok {
+		return false
+	}
+	call, ok := clear.X.(*ast.CallExpr)
+	if !ok || len(call.Args) != 1 || !channelBuiltin(g, fn, call.Fun, "clear") ||
+		channelSelector(call.Args[0], channelReceiver(fn)) != pending {
+		return false
+	}
+	field, method := channelMutexMethod(fn, block.List[i+2])
+	return field == mutex && method == "Unlock"
 }

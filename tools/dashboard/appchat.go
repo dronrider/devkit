@@ -53,6 +53,8 @@ type appChat struct {
 	deliveries     map[string]*appUserDelivery
 	active         appActiveTurn
 	waitingForUser bool
+	final          appChatFinalReply
+	waitFinish     appChatWaitFinish
 	stopWait       bool
 	retired        bool
 }
@@ -63,7 +65,13 @@ type appTurnStart struct {
 	done        chan struct{}
 	recoverFrom appActiveTurn
 	cancelled   bool
-	completed   map[string]string
+	completed   map[string]appTurnCompletion
+	finals      map[string]appChatFinalReply
+}
+
+type appTurnCompletion struct {
+	status  string
+	failure string
 }
 
 func (c *appChat) beginTurn(at time.Time, task *appTaskTurn) (*appTurnStart, error) {
@@ -86,6 +94,7 @@ func (c *appChat) beginTurnLocked(at time.Time, task *appTaskTurn) (*appTurnStar
 	c.starting = start
 	c.busy, c.turnAt, c.turn, c.taskTurn = true, at, "", task
 	c.waitingForUser = false
+	c.final = appChatFinalReply{}
 	if task == nil {
 		c.turnEnded = make(chan struct{})
 	}
@@ -140,27 +149,25 @@ func (s *server) appRequestTurnWithin(c *appChat, start *appTurnStart, params ma
 	raw, err := c.proc.callResultWithin("turn/start", params, func(raw json.RawMessage) {
 		if turn := appTurnResultID(raw); turn != "" {
 			c.mu.Lock()
-			if c.starting != start {
+			if c.starting != start || c.retired {
 				c.mu.Unlock()
 				return
 			}
 			plan := c.acceptTurnStartLocked(start, turn)
-			failure, ended := start.completed[turn]
-			if ended {
-				s.appClearActiveLocked(c)
-				c.endTurnLocked()
-			} else {
-				s.appRememberTurnLocked(c, turn)
-			}
+			completion, ended := start.completed[turn]
+			c.final = start.finals[turn]
+			s.appRememberTurnLocked(c, turn)
+			s.appChatWaitOpenLocked(c, turn)
 			c.mu.Unlock()
-			s.appChatWaitOpen(c, turn)
 			if accepted != nil {
 				accepted()
+			}
+			if ended && s.appCompleteTurn(c, turn, completion) {
+				s.appTurnFailureNote(c, turn, completion.failure)
 			}
 			if plan != nil {
 				s.appPlanNote(c.sid, plan)
 			}
-			s.appTurnFailureNote(c, turn, failure)
 		}
 	}, limit)
 	if err != nil {
@@ -500,16 +507,14 @@ func (s *server) appLive(sid string) *appChat {
 func (s *server) appDead(sid string, expected *appChat) {
 	s.appMu.Lock()
 	c := s.appChats[sid]
-	if c != expected {
+	if c == nil || c != expected {
 		s.appMu.Unlock()
 		return
 	}
+	c.mu.Lock()
+	c.retired = true
 	delete(s.appChats, sid)
 	s.appMu.Unlock()
-	if c == nil {
-		return
-	}
-	c.mu.Lock()
 	busy := c.busy
 	c.busy = false
 	why := c.proc.errWhyFmt()
@@ -847,6 +852,13 @@ func (s *server) appSend(c *appChat, text string) error {
 			return errors.New("Codex завершился до повторной отправки уточнения")
 		}
 		c.mu.Lock()
+		if !c.busy && c.starting == nil && !c.retired {
+			if err := appChatWaitSupersede(c); err != nil {
+				c.mu.Unlock()
+				return fmt.Errorf("прежнее ожидание не снялось: %w", err)
+			}
+			c.waitFinish = appChatWaitFinish{}
+		}
 		start, err := c.beginTurnLocked(s.now(), nil)
 		starting, turn, task := c.starting, c.turn, c.taskTurn
 		if err == nil {
@@ -854,7 +866,6 @@ func (s *server) appSend(c *appChat, text string) error {
 		}
 		c.mu.Unlock()
 		if err == nil {
-			s.appChatWaitSupersede(c)
 			if !followUp {
 				record()
 				_, err := s.appRequestTurn(c, start, s.appConversationTurnParams(c, text), nil)
@@ -985,24 +996,39 @@ func (c *appChat) endTurnLocked() {
 	}
 }
 
-func (s *server) appCompleteTurn(c *appChat, turn, failure string) bool {
+func (s *server) appCompleteTurn(c *appChat, turn string, completion appTurnCompletion) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.taskTurn != nil || !c.busy || turn == "" {
+	if c.taskTurn != nil || !c.busy || c.retired || turn == "" {
 		return false
 	}
 	if turn == c.turn {
-		s.appClearActiveLocked(c)
+		c.waitFinish = appChatWaitFinish{turn: turn, waiting: completion.status == "completed" &&
+			c.final.status == appChatWaitStatus && !c.waitingForUser}
+		s.appRetryChatWaitFinishLocked(c)
 		c.endTurnLocked()
 		return true
 	}
 	if c.turn == "" && c.starting != nil && turn != c.previousTurn {
 		if c.starting.completed == nil {
-			c.starting.completed = make(map[string]string)
+			c.starting.completed = make(map[string]appTurnCompletion)
 		}
-		c.starting.completed[turn] = failure
+		c.starting.completed[turn] = completion
 	}
 	return false
+}
+
+func (s *server) appRetryChatWaitFinishLocked(c *appChat) {
+	if c.waitFinish.turn == "" || c.final.reply.App != nil {
+		return
+	}
+	if !s.appChatWaitFinishLocked(c, c.waitFinish) {
+		return
+	}
+	s.appClearActiveLocked(c)
+	if c.active.ID == "" {
+		c.waitFinish = appChatWaitFinish{}
+	}
 }
 
 func appTurnFailureMessage(raw json.RawMessage) string {
@@ -1074,9 +1100,8 @@ func (s *server) appNote(sid, method string, params json.RawMessage, source ...*
 		}
 		s.appMu.Lock()
 		c := s.appChats[sid]
-		completed := c == observed && s.appCompleteTurn(c, p.Turn.ID, failure)
+		completed := c == observed && s.appCompleteTurn(c, p.Turn.ID, appTurnCompletion{status: p.Turn.Status, failure: failure})
 		s.appMu.Unlock()
-		s.appChatWaitEnd(observed, p.Turn.ID)
 		if completed {
 			s.appTurnFailureNote(observed, p.Turn.ID, failure)
 		}
@@ -1106,6 +1131,7 @@ func (s *server) appNote(sid, method string, params json.RawMessage, source ...*
 		}
 		return
 	}
+	ownedFinal := s.appChatWaitFinal(observed, event, now)
 	items := appItemReplies(event.Item, now)
 	for i := range items {
 		items[i].App = &event
@@ -1116,6 +1142,8 @@ func (s *server) appNote(sid, method string, params json.RawMessage, source ...*
 	if len(items) > 0 {
 		if err := s.appFeedAppend(sid, items); err != nil {
 			s.logf("событие %s разговора %s не записалось: %v", method, sid, err)
+		} else if ownedFinal {
+			observed.chatWaitFinalStored(event)
 		}
 	}
 	s.appChatWaitItem(observed, event)
@@ -1567,6 +1595,11 @@ func (s *server) appDrop(sid, why string) {
 		s.appMu.Lock()
 	}
 	c := s.appChats[sid]
+	if c != nil {
+		c.mu.Lock()
+		c.retired = true
+		c.mu.Unlock()
+	}
 	delete(s.appChats, sid)
 	s.appMu.Unlock()
 	if c == nil {

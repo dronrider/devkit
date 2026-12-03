@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -13,7 +14,76 @@ import (
 
 const appWaitInstructions = `Доводи поручение до результата. Если продолжается тест или работа соседнего агента, сообщи о ходе работы и назначь следующую проверку командой agentctl chat-wait arm 60s. Команда печатает билет. Попроси соседа прислать результат привычным каналом и вызвать agentctl chat-wait signal <билет> из своей сессии на машине дашборда. Для фоновой команды с ID сессии используй agentctl chat-wait arm 60s --command <ID сессии>. Для долгого теста сохраняй полный вывод и код выхода в рабочем дереве, если они иначе потеряются при переподключении.
 
-Пока доступен текущий ход, дожидайся события через wait_agent или write_stdin с ограниченным интервалом либо через доступный аналог. Запись таймера в пользовательский каталог может потребовать обычной автоматической проверки расширенных прав для этой команды. Если таймер не удалось назначить, оставайся в текущем ходе и продолжай проверять теми же инструментами. По сигналу или сроку проверь фактический исход. Пока операция идёт, назначь следующую проверку через agentctl chat-wait arm 60s <билет> с тем же билетом и при наличии ID команды снова укажи --command. По окончании операции вызови agentctl chat-wait clear и продолжи поручение. Если дальше требуется действие человека или поручение уже завершено, сними таймер той же командой. При блокере объясни человеку, что мешает и какое действие нужно, затем жди его ответа.`
+Пока доступен текущий ход, дожидайся события через wait_agent или write_stdin с ограниченным интервалом либо через доступный аналог. Запись таймера в пользовательский каталог может потребовать обычной автоматической проверки расширенных прав для этой команды. По сигналу или сроку проверь фактический исход. Пока операция идёт, назначь следующую проверку через agentctl chat-wait arm 60s <билет> с тем же билетом и при наличии ID команды снова укажи --command. По окончании операции вызови agentctl chat-wait clear и продолжи поручение.
+
+Финальный ответ передай объектом {"status":"...","text":"..."}. Выбери waiting_for_operation, когда ещё идёт операция и нужно автоматически продолжить после её проверки. Если билет не удалось получить, дашборд назначит проверку через минуту. Выбери needs_user, когда продолжение зависит от ответа или действия человека. Объясни причину и задай вопрос в text. Выбери done, когда поручение завершено или автоматическое продолжение не требуется. Дашборд показывает человеку text. Промежуточные сообщения пиши обычным текстом.`
+
+const appChatWaitStatus = "waiting_for_operation"
+
+var errAppChatWaitHistoryEmpty = errors.New("в истории нити нет исходного хода")
+
+type appChatFinal struct {
+	Status string `json:"status"`
+	Text   string `json:"text"`
+}
+
+type appChatFinalReply struct {
+	status string
+	reply  reply
+}
+
+func (c *appChat) chatWaitFinalStored(event appFeedEvent) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case c.turn == event.TurnID && c.final.reply.App != nil && c.final.reply.App.identity() == event.identity():
+		c.final.reply = reply{}
+	case c.starting != nil:
+		item := c.starting.finals[event.TurnID]
+		if item.reply.App != nil && item.reply.App.identity() == event.identity() {
+			item.reply = reply{}
+			c.starting.finals[event.TurnID] = item
+		}
+	}
+}
+
+func (s *server) appRetryChatWaitFinish(c *appChat, markerID string) {
+	c.mu.Lock()
+	if c.busy || c.retired || c.active.ID != markerID || c.waitFinish.turn == "" {
+		c.mu.Unlock()
+		return
+	}
+	pending := c.final.reply
+	c.mu.Unlock()
+	if pending.App != nil {
+		if err := s.appFeedAppend(c.sid, []reply{pending}); err != nil {
+			s.logf("итог разговора Codex %s не записался в ленту: %v", c.sid, err)
+			return
+		}
+		c.chatWaitFinalStored(*pending.App)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.busy && !c.retired && c.active.ID == markerID {
+		s.appRetryChatWaitFinishLocked(c)
+	}
+}
+
+func appChatStructuredFinal(text, phase string) (appChatFinal, bool) {
+	var wire struct {
+		Status string  `json:"status"`
+		Text   *string `json:"text"`
+	}
+	if phase != "" && phase != "final_answer" || json.Unmarshal([]byte(text), &wire) != nil || wire.Text == nil {
+		return appChatFinal{}, false
+	}
+	switch wire.Status {
+	case "done", "needs_user", appChatWaitStatus:
+		return appChatFinal{Status: wire.Status, Text: *wire.Text}, true
+	default:
+		return appChatFinal{}, false
+	}
+}
 
 func (s *server) appChatWaitLocal(sid string, h *Harness, toolEnv map[string]string) chatwait.Local {
 	if h.Protocol != taskhead.CodexAppProtocol || toolEnv[taskhead.LockFromEnv] != "" {
@@ -32,37 +102,99 @@ func appChatWaitContext(c *appChat, params map[string]any) {
 		params["additionalContext"] = context
 	}
 	context["devkit-chat-wait"] = map[string]string{"kind": "application", "value": appWaitInstructions}
+	params["outputSchema"] = map[string]any{
+		"type": "object", "additionalProperties": false, "required": []string{"status", "text"},
+		"properties": map[string]any{
+			"status": map[string]any{"type": "string", "enum": []string{"done", "needs_user", appChatWaitStatus}},
+			"text":   map[string]string{"type": "string"},
+		},
+	}
 }
 
-// appChatWaitOpen выполняется в обработчике ответа до чтения следующего
+// appChatWaitOpenLocked выполняется в обработчике ответа до чтения следующего
 // события клиента. Ранее остановленный ход уже не может снова взвести таймер.
-func (s *server) appChatWaitOpen(c *appChat, turn string) {
+func (s *server) appChatWaitOpenLocked(c *appChat, turn string) {
 	if c.wait.Root == "" {
 		return
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.busy && c.turn == turn && c.taskTurn == nil && !c.stopWait {
-		if err := c.wait.Open(c.thread, turn); err != nil {
+		if err := c.wait.Open(c.thread, turn, c.active.Parent); err != nil {
 			s.logf("таймер разговора %s недоступен: %v", c.sid, err)
 		}
 	}
 }
 
-func (s *server) appChatWaitEnd(c *appChat, turn string) {
-	if c != nil && c.wait.Root != "" && turn != "" {
-		if err := c.wait.End(turn); err != nil {
-			s.logf("вход таймера разговора %s не закрыт: %v", c.sid, err)
-		}
-	}
+type appChatWaitFinish struct {
+	turn    string
+	waiting bool
 }
 
-func (s *server) appChatWaitSupersede(c *appChat) {
-	if c.wait.Root != "" {
-		if err := chatwait.Cancel(c.wait.Root, c.sid); err != nil {
-			s.logf("таймер перед новой репликой разговора %s не снялся: %v", c.sid, err)
-		}
+// При ошибке диска квитанция активного хода остаётся для повторной сверки.
+func (s *server) appChatWaitFinishLocked(c *appChat, finish appChatWaitFinish) bool {
+	if c.wait.Root == "" || c.stopWait {
+		return true
 	}
+	if err := c.wait.Finish(c.thread, finish.turn, c.active.Parent, finish.waiting, s.now().Add(time.Minute)); err != nil {
+		s.logf("исход ожидания разговора %s не записался: %v", c.sid, err)
+		return false
+	}
+	return true
+}
+
+func appChatWaitSupersede(c *appChat) error {
+	if c.wait.Root == "" {
+		return nil
+	}
+	return chatwait.Cancel(c.wait.Root, c.sid)
+}
+
+// Только финал собственного хода меняет его ожидание. До квитанции
+// turn/start храним исход по ID и применяем только после подтверждения.
+func (s *server) appChatWaitFinal(c *appChat, event appFeedEvent, now string) bool {
+	if c == nil || c.wait.Root == "" || event.ThreadID != c.thread || event.TurnID == "" {
+		return false
+	}
+	if event.Method != "item/completed" || event.Item["type"] != "agentMessage" {
+		return false
+	}
+	text, _ := event.Item["text"].(string)
+	phase, _ := event.Item["phase"].(string)
+	final, ok := appChatStructuredFinal(text, phase)
+	if !ok && phase != "final_answer" {
+		return false
+	}
+	s.appMu.Lock()
+	defer s.appMu.Unlock()
+	if s.appChats[c.sid] != c {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.taskTurn != nil {
+		return false
+	}
+	if ok {
+		event.Item["text"] = final.Text
+	}
+	if !c.busy || c.stopWait {
+		return false
+	}
+	item := appChatFinalReply{status: final.Status}
+	if items := appItemReplies(event.Item, now); len(items) > 0 {
+		item.reply = items[0]
+		item.reply.App = &event
+	}
+	if c.turn == event.TurnID {
+		c.final = item
+		return true
+	} else if c.turn == "" && c.starting != nil && event.TurnID != c.starting.previous {
+		if c.starting.finals == nil {
+			c.starting.finals = make(map[string]appChatFinalReply)
+		}
+		c.starting.finals[event.TurnID] = item
+		return true
+	}
+	return false
 }
 
 // appChatWaitUserLocked снимает таймер, пока Codex ждёт ответа человека.
@@ -74,20 +206,11 @@ func (s *server) appChatWaitUserLocked(c *appChat, waiting bool) {
 	if waiting {
 		err = chatwait.Cancel(c.wait.Root, c.sid)
 	} else if !c.stopWait && c.turn != "" {
-		err = c.wait.Open(c.thread, c.turn)
+		err = c.wait.Open(c.thread, c.turn, c.active.Parent)
 	}
 	if err != nil {
 		s.logf("при ожидании ответа таймер разговора %s не обновился: %v", c.sid, err)
 	}
-}
-
-func (s *server) appChatWaitCancel(sid string) error {
-	if c := s.appLive(sid); c != nil {
-		c.mu.Lock()
-		c.stopWait = true
-		c.mu.Unlock()
-	}
-	return chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)
 }
 
 func (s *server) appChatWaitItem(c *appChat, event appFeedEvent) {
@@ -175,14 +298,20 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 	}
 	if st.Archived || st.Hidden || st.Blank || st.Thread != mark.Thread ||
 		st.Protocol != taskhead.CodexAppProtocol || s.appTaskFind(sid, "", "") != nil {
-		return chatwait.Cancel(root, sid)
+		return chatwait.Consume(root, sid, mark)
 	}
 	c := s.appLive(sid)
 	if c != nil && c.busyNow() || s.appConversationActive(sid) {
 		return nil
 	}
 	if s.appChatNeedsUser(sid) {
-		return s.appChatWaitCancel(sid)
+		return chatwait.Consume(root, sid, mark)
+	}
+	known := false
+	if c != nil {
+		c.mu.Lock()
+		known = mark.Confirmed && mark.Turn != "" && mark.Turn == c.turn
+		c.mu.Unlock()
 	}
 	exhausted := mark.Attempts >= 3
 	if !exhausted {
@@ -196,22 +325,22 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 
 	c, err = s.appChatWaitClient(stop, sid, st, c)
 	if err == nil && c == nil {
-		return chatwait.Cancel(root, sid)
+		return chatwait.Consume(root, sid, mark)
 	}
 	clientID := "devkit-chat-wait-" + mark.Generation
-	if err == nil && !mark.RetryAt.IsZero() {
-		var thread *appTaskThread
-		thread, err = appTaskReadThread(c)
-		if err == nil && thread.accepted(clientID) {
-			if err := s.appChatWaitNote(sid, clientID, "Codex подтвердил доставку проверки по истории нити.", false); err != nil {
-				return err
-			}
-			return chatwait.Consume(root, sid, mark)
+	if err == nil && (!known || !mark.RetryAt.IsZero()) {
+		var verified bool
+		verified, err = s.appChatWaitVerify(c, mark, clientID)
+		if err == nil && !verified {
+			return nil
 		}
 	}
 	if exhausted {
 		if appRecoveryStopped(stop) {
 			return nil
+		}
+		if errors.Is(err, errAppChatWaitHistoryEmpty) {
+			err = nil
 		}
 		return s.appChatWaitAbandon(root, sid, mark, err)
 	}
@@ -225,11 +354,14 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 		return nil
 	}
 	current, err := chatwait.Read(root, sid)
-	if err != nil || current.Generation != mark.Generation {
+	if err != nil || current.Generation != mark.Generation || !current.Confirmed {
 		c.mu.Unlock()
 		return err
 	}
 	start, err := c.beginTurnLocked(s.now(), nil)
+	if err == nil {
+		start.previous, c.previousTurn = current.Turn, current.Turn
+	}
 	c.mu.Unlock()
 	if err != nil {
 		return err
@@ -255,6 +387,41 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 		return errors.New("Codex не подтвердил ID хода проверки")
 	}
 	return err
+}
+
+func (s *server) appChatWaitVerify(c *appChat, mark chatwait.Mark, clientID string) (bool, error) {
+	root, sid := c.wait.Root, c.sid
+	history, err := s.appReadConversation(c, appActiveTurn{})
+	if err != nil {
+		return false, err
+	}
+	if history.Status.Type != "idle" {
+		return false, fmt.Errorf("нить Codex имеет состояние %s", history.Status.Type)
+	}
+	if len(history.Turns) == 0 && mark.Confirmed {
+		return false, errAppChatWaitHistoryEmpty
+	}
+	for _, turn := range history.Turns {
+		if turn.received(clientID) {
+			if err := s.appChatWaitNote(sid, clientID, "Codex подтвердил доставку проверки по истории нити.", false); err != nil {
+				return false, err
+			}
+			return false, chatwait.Consume(root, sid, mark)
+		}
+	}
+	if len(history.Turns) > 0 {
+		last := history.Turns[len(history.Turns)-1]
+		if last.ItemsView != "" && last.ItemsView != "full" {
+			return false, errors.New("клиент не подтвердил полную запись последнего хода Codex")
+		}
+		item, final := last.final()
+		if last.ID != "" && (mark.Turn == "" || mark.Turn == last.ID) &&
+			(last.Status == "completed" || last.Status == "interrupted") &&
+			(final.Status == appChatWaitStatus || mark.Confirmed && item.Type == "" && last.Status == "completed") {
+			return chatwait.Confirm(root, sid, mark, last.ID)
+		}
+	}
+	return false, chatwait.Consume(root, sid, mark)
 }
 
 // appChatWaitClient возвращает nil без ошибки, если продолжением владеет

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/chat"
+	"github.com/dronrider/devkit/internal/chatwait"
 	"github.com/dronrider/devkit/internal/taskhead"
 )
 
@@ -151,15 +152,16 @@ func (s *server) appRejectConversationLocked(c *appChat, start *appTurnStart) {
 }
 
 func (s *server) appConversationDisarm(sid string) error {
-	waitErr := s.appChatWaitCancel(sid)
 	c := s.appLive(sid)
 	if c != nil {
 		c.mu.Lock()
 		defer c.mu.Unlock()
+		c.stopWait = true
 		if c.starting != nil && c.taskTurn == nil {
 			c.starting.cancelled = true
 		}
 	}
+	waitErr := chatwait.Cancel(chatwait.Root(s.cfg.Home), sid)
 	_, err := s.appActiveUpdate(sid, "", nil)
 	if err == nil && c != nil {
 		c.active = appActiveTurn{}
@@ -299,30 +301,53 @@ type appConversationHistory struct {
 }
 
 type appConversationTurn struct {
-	ID         string `json:"id"`
-	RootTurnID string `json:"rootTurnId"`
-	Status     string `json:"status"`
-	Items      []struct {
-		Type     string `json:"type"`
-		ClientID string `json:"clientId"`
-		Phase    string `json:"phase"`
-	} `json:"items"`
+	ID         string                `json:"id"`
+	RootTurnID string                `json:"rootTurnId"`
+	Status     string                `json:"status"`
+	ItemsView  string                `json:"itemsView"`
+	Items      []appConversationItem `json:"items"`
+}
+
+type appConversationItem struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	ClientID string `json:"clientId"`
+	Phase    string `json:"phase"`
+	Text     string `json:"text"`
+}
+
+func (turn appConversationTurn) received(id string) bool {
+	return id != "" && slices.ContainsFunc(turn.Items, func(item appConversationItem) bool {
+		return item.Type == "userMessage" && item.ClientID == id
+	})
+}
+
+func (turn appConversationTurn) matches(marker appActiveTurn) bool {
+	return turn.ID != "" && turn.ID == marker.Turn || turn.received(marker.ID)
+}
+
+func (turn appConversationTurn) final() (appConversationItem, appChatFinal) {
+	for i := len(turn.Items) - 1; i >= 0; i-- {
+		item := turn.Items[i]
+		if item.Type != "agentMessage" {
+			continue
+		}
+		if final, ok := appChatStructuredFinal(item.Text, item.Phase); ok {
+			return item, final
+		}
+		if item.Phase == "final_answer" {
+			return item, appChatFinal{Text: item.Text}
+		}
+	}
+	return appConversationItem{}, appChatFinal{}
 }
 
 func (turn appConversationTurn) interrupted(marker appActiveTurn) bool {
 	if turn.Status != "interrupted" && turn.Status != "inProgress" {
 		return false
 	}
-	matched := turn.ID != "" && (turn.ID == marker.Turn || turn.ID == marker.Parent)
-	for _, item := range turn.Items {
-		if item.Type == "agentMessage" && item.Phase == "final_answer" {
-			return false
-		}
-		if item.Type == "userMessage" && item.ClientID == marker.ID {
-			matched = true
-		}
-	}
-	return matched
+	item, _ := turn.final()
+	return item.Type == "" && (turn.matches(marker) || turn.ID != "" && turn.ID == marker.Parent)
 }
 
 func (s *server) appReadConversation(c *appChat, marker appActiveTurn) (appConversationHistory, error) {
@@ -353,7 +378,7 @@ func (history appConversationHistory) activeTurn(marker appActiveTurn) bool {
 		return false
 	}
 	last := history.Turns[len(history.Turns)-1]
-	return last.Status == "inProgress" && last.interrupted(marker)
+	return last.Status == "inProgress" && (last.matches(marker) || last.ID != "" && last.ID == marker.Parent)
 }
 
 // Привязка к живому ходу должна успеть до следующих событий клиента.
@@ -369,6 +394,8 @@ func (s *server) appAdoptActiveConversation(c *appChat, marker appActiveTurn, hi
 	}
 	c.turn = history.Turns[len(history.Turns)-1].ID
 	c.busy, c.turnAt, c.turnEnded = true, s.now(), make(chan struct{})
+	_, final := history.Turns[len(history.Turns)-1].final()
+	c.final.status = final.Status
 	c.waitingForUser = history.Status.needsUser()
 	c.active = current
 	c.active.Turn, c.active.Waiting = c.turn, c.waitingForUser
@@ -433,7 +460,11 @@ func (s *server) appConversationRecoveryTick(stop <-chan struct{}) error {
 			readErrors = errors.Join(readErrors, fmt.Errorf("ход %s: %w", sid, err))
 			continue
 		}
-		if marker.ID == "" || marker.Waiting || marker.Terminal || marker.RetryAt > s.now().Unix() || s.appLive(sid) != nil {
+		if marker.ID == "" || marker.Waiting || marker.Terminal || marker.RetryAt > s.now().Unix() {
+			continue
+		}
+		if c := s.appLive(sid); c != nil {
+			s.appRetryChatWaitFinish(c, marker.ID)
 			continue
 		}
 		workers.Go(func() {
@@ -555,6 +586,17 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 		return clear()
 	}
 	last := history.Turns[len(history.Turns)-1]
+	if last.ItemsView != "" && last.ItemsView != "full" {
+		return errors.New("клиент не подтвердил полную запись последнего хода Codex")
+	}
+	if last.matches(marker) {
+		item, final := last.final()
+		if last.Status != "inProgress" && (item.Type != "" || last.Status != "interrupted") {
+			err := s.appRestoreConversationFinal(c, marker, last, item, final)
+			keep = err == nil
+			return err
+		}
+	}
 	if !last.interrupted(marker) {
 		return clear()
 	}
@@ -594,6 +636,36 @@ func (s *server) appRecoverConversation(sid string, stop <-chan struct{}) (err e
 		s.logf("ход Codex %s продолжен в нити %s", sid, c.thread)
 	}
 	return err
+}
+
+func (s *server) appRestoreConversationFinal(c *appChat, marker appActiveTurn, turn appConversationTurn, item appConversationItem, final appChatFinal) error {
+	// Сначала возвращаем текст в ленту. Идентификатор совпадает с
+	// item/completed и не позволяет записать уже показанный ответ дважды.
+	if item.ID != "" && strings.TrimSpace(final.Text) != "" {
+		event := appFeedEvent{Method: "item/completed", ThreadID: c.thread, TurnID: turn.ID,
+			Item: map[string]any{"id": item.ID, "type": item.Type, "phase": item.Phase, "text": final.Text}}
+		if err := s.appFeedAppend(c.sid, []reply{{Role: "assistant", Text: final.Text,
+			Time: s.now().UTC().Format(time.RFC3339), App: &event}}); err != nil {
+			return err
+		}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	current, err := s.appActiveRead(c.sid)
+	if err != nil || current.ID != marker.ID || c.busy || c.retired || c.starting != nil || c.stopWait {
+		return err
+	}
+	waiting := final.Status == appChatWaitStatus && (turn.Status == "completed" || turn.Status == "interrupted")
+	c.active = current
+	c.turn = turn.ID
+	if !s.appChatWaitFinishLocked(c, appChatWaitFinish{turn: turn.ID, waiting: waiting}) {
+		return errors.New("исход ожидания по истории Codex не записался")
+	}
+	if _, err := s.appActiveUpdate(c.sid, marker.ID, nil); err != nil {
+		return err
+	}
+	c.active = appActiveTurn{}
+	return nil
 }
 
 func (s *server) appDropIdleRecovery(c *appChat, start *appTurnStart) {

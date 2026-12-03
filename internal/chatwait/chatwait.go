@@ -44,8 +44,10 @@ type owner struct {
 // своим каналам. Ticket содержит хеш секрета, а не пригодный для вызова билет.
 type Mark struct {
 	Thread     string
+	Turn       string
 	Client     string
 	Generation string
+	Confirmed  bool
 	Ticket     string
 	Process    string
 	Due        time.Time
@@ -128,32 +130,76 @@ func remove(path string) error {
 	return err
 }
 
-func (l Local) Open(thread, turn string) error {
+func (l Local) prepare() error {
 	for _, name := range []string{"owners", "pending"} {
 		if err := os.MkdirAll(filepath.Join(l.Root, name), 0o700); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+func (l Local) Open(thread, turn string, parents ...string) error {
+	if err := l.prepare(); err != nil {
+		return err
+	}
 	guard, err := lock(l.Root, l.Chat)
 	if err != nil {
 		return err
 	}
 	defer guard.Close()
+	if len(parents) > 0 && parents[0] != "" {
+		path := markPath(l.Root, l.Chat)
+		mark, err := read[Mark](path)
+		if err != nil {
+			return err
+		}
+		if mark.Thread == thread && mark.Turn == parents[0] && !mark.Confirmed {
+			mark.Turn = turn
+			if err := chat.WriteJSON(path, mark); err != nil {
+				return err
+			}
+		}
+	}
 	return chat.WriteJSON(ownerPath(l.Root, l.Chat), owner{Key: hash(l.Key), Thread: thread, Turn: turn})
 }
 
-// End снимает право прошедшего хода взводить таймер. Таймер продолжает жить,
-// даже если агент закончил ход прежде, чем операция дала исход.
-func (l Local) End(turn string) error {
+// Finish применяется дашбордом после сверки завершённого хода. Без
+// подтверждения операции таймер этого хода снимается.
+func (l Local) Finish(thread, turn, interrupted string, waiting bool, due time.Time) error {
+	if err := l.prepare(); err != nil {
+		return err
+	}
 	guard, err := lock(l.Root, l.Chat)
 	if err != nil {
 		return err
 	}
 	defer guard.Close()
-	path := ownerPath(l.Root, l.Chat)
-	current, err := read[owner](path)
-	if err == nil && current.Turn == turn && current.Key == hash(l.Key) {
-		return remove(path)
+	ownerFile := ownerPath(l.Root, l.Chat)
+	current, err := read[owner](ownerFile)
+	if err != nil {
+		return err
+	}
+	path := markPath(l.Root, l.Chat)
+	mark, err := read[Mark](path)
+	if err != nil {
+		return err
+	}
+	owned := current.Thread == thread && current.Turn == turn
+	same := mark.Thread == thread && (mark.Turn == turn || interrupted != "" && mark.Turn == interrupted && !mark.Confirmed ||
+		mark.Turn == "" && (owned && mark.Client == current.Key || mark.Client == hash(l.Key)))
+	switch {
+	case waiting:
+		if !same {
+			mark = Mark{Thread: thread, Client: hash(l.Key), Generation: nonce(), Due: due}
+		}
+		mark.Turn, mark.Confirmed = turn, true
+		err = chat.WriteJSON(path, mark)
+	case same:
+		err = remove(path)
+	}
+	if err == nil && owned {
+		err = remove(ownerFile)
 	}
 	return err
 }
@@ -196,7 +242,7 @@ func (l Local) Arm(thread, process, ticket string, now time.Time, span time.Dura
 	if err != nil {
 		return "", err
 	}
-	next := Mark{Thread: current.Thread, Client: current.Key, Generation: nonce(),
+	next := Mark{Thread: current.Thread, Turn: current.Turn, Client: current.Key, Generation: nonce(),
 		Ticket: hash(secret), Process: process, Due: now.Add(span)}
 	if old.Ticket == next.Ticket && old.Thread == next.Thread &&
 		(old.Signal == "neighbor" || old.Process == next.Process) {
@@ -304,6 +350,26 @@ func Read(root, sid string) (Mark, error) {
 
 func (m Mark) Ready(now time.Time) bool {
 	return m.Generation != "" && !now.Before(m.RetryAt) && (m.Signal != "" || !now.Before(m.Due))
+}
+
+// Confirm сохраняет билет и сигнал при сверке ранее записанного поколения
+// с итогом в истории Codex.
+func Confirm(root, sid string, mark Mark, turn string) (bool, error) {
+	guard, err := lock(root, sid)
+	if err != nil {
+		return false, err
+	}
+	defer guard.Close()
+	path := markPath(root, sid)
+	current, err := read[Mark](path)
+	if err != nil || current.Generation != mark.Generation {
+		return false, err
+	}
+	if current.Confirmed && current.Turn == turn {
+		return true, nil
+	}
+	current.Turn, current.Confirmed = turn, true
+	return true, chat.WriteJSON(path, current)
 }
 
 // Attempt сохраняет срок повтора прежде, чем уйдёт запрос в Codex.

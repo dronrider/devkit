@@ -34,8 +34,12 @@ func TestEndPreservesOnlyRegisteredWait(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := local.End("turn-1"); err != nil {
+	if err := local.Finish("thread-1", "turn-1", "", true, at.Add(time.Minute)); err != nil {
 		t.Fatal(err)
+	}
+	confirmed, err := Read(root, local.Chat)
+	if err != nil || !confirmed.Confirmed || confirmed.Turn != "turn-1" || confirmed.Generation != mark.Generation {
+		t.Fatalf("тот же билет не подтверждён итогом хода: %+v, %v", confirmed, err)
 	}
 	if _, err := local.Arm("thread-1", "", ticket, at, time.Minute); err == nil {
 		t.Fatal("завершённый ход повторно взвёл таймер")
@@ -55,6 +59,37 @@ func TestEndPreservesOnlyRegisteredWait(t *testing.T) {
 	}
 	if err := Signal(root, ticket); !errors.Is(err, ErrNoWait) {
 		t.Fatalf("поздний сигнал вернулся к снятому ожиданию: %v", err)
+	}
+}
+
+func TestRecoveryKeepsSignalForInterruptedOperation(t *testing.T) {
+	root := Root(t.TempDir())
+	original := New(root, "aswait")
+	if err := original.Open("thread-1", "turn-1"); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(1000, 0)
+	ticket, err := original.Arm("thread-1", "", "", at, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Signal(root, ticket); err != nil {
+		t.Fatal(err)
+	}
+	before, err := Read(root, original.Chat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restarted := New(root, original.Chat)
+	if err := restarted.Open("thread-1", "turn-2", "turn-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := restarted.Finish("thread-1", "turn-2", "turn-1", true, at.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	after, err := Read(root, original.Chat)
+	if err != nil || !after.Confirmed || after.Turn != "turn-2" || after.Generation != before.Generation || after.Signal != "neighbor" {
+		t.Fatalf("утрачено ожидание из прерванного хода: до %+v, после %+v, %v", before, after, err)
 	}
 }
 

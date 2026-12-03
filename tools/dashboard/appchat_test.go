@@ -74,6 +74,18 @@ def history():
     except FileNotFoundError:
         return []
 
+def record_final(turn, offer, notify=True):
+    text = json.dumps(offer, ensure_ascii=False) if isinstance(offer, dict) else offer
+    item = {"type": "agentMessage", "id": "answer-" + turn, "phase": "final_answer", "text": text}
+    all_turns = history()
+    inputs = [part for previous in all_turns if previous["id"] == turn for part in previous["items"] if part["type"] == "userMessage"]
+    turns = [previous for previous in all_turns if previous["id"] != turn]
+    turns.append({"id": turn, "status": "completed", "itemsView": "full", "items": inputs + [item]})
+    with open("fake-app-history", "w") as f:
+        json.dump(turns, f)
+    if notify:
+        note("item/completed", {"threadId": "th-1", "turnId": turn, "item": item})
+
 def claim_thread(mid):
     global writer
     if not os.path.exists("fake-app-enforce-writer-lock") or writer is not None:
@@ -206,6 +218,8 @@ for raw in sys.stdin:
             log("turn-start-barrier")
             while not os.path.exists("fake-app-release"): time.sleep(0.01)
         turn = "turn-2" if current_mode.startswith("steer-") else "turn-1"
+        if params.get("turnTrigger") == "devkit-chat-wait":
+            turn = "accepted-" + params["clientUserMessageId"]
         if current_mode.startswith("ordinary-recovery-failed"):
             message = "Исчерпана синтетическая квота"
             failure = message if current_mode.endswith("-legacy") else {"message": message, "codexErrorInfo": "usageLimitExceeded"}
@@ -228,7 +242,8 @@ for raw in sys.stdin:
                 "type": "commandExecution", "id": "test-job", "processId": "51943", "status": "inProgress"}})
             while not os.path.exists("fake-app-release"):
                 time.sleep(0.01)
-        if params.get("turnTrigger") == "devkit-chat-wait" and os.path.exists("fake-app-rearm") and not os.path.exists("fake-app-rearm-release"):
+        rearm = params.get("turnTrigger") == "devkit-chat-wait" and os.path.exists("fake-app-rearm") and not os.path.exists("fake-app-rearm-release")
+        if rearm:
             note("item/completed", {"threadId": "th-1", "turnId": turn, "item": {
                 "type": "agentMessage", "text": "операция ещё идёт, назначаю следующую проверку"}})
             while not os.path.exists("fake-app-rearm-release"):
@@ -257,8 +272,11 @@ for raw in sys.stdin:
             continue
         note("item/completed", {"item": {"type": "commandExecution",
             "command": "ls -la", "aggregatedOutput": "итог команды", "exitCode": 0}})
-        note("item/completed", {"item": {"type": "agentMessage",
-            "text": "ответ на реплику:" + text}})
+        if current_mode == "wait-before-final" or rearm:
+            record_final(turn, {"status": "waiting_for_operation", "text": "ответ на реплику:" + text})
+        else:
+            note("item/completed", {"item": {"type": "agentMessage",
+                "text": "ответ на реплику:" + text}})
         note("turn/completed", {"threadId": "th-1", "turn": {"id": turn, "status": "completed"}})
         if current_mode == "wait-before-final":
             note("item/completed", {"threadId": "th-1", "turnId": turn, "item": {
@@ -290,7 +308,10 @@ for raw in sys.stdin:
     elif m == "test/finish":
         if not params.get("keepOpen"):
             with open(os.path.join(os.getcwd(), "task-state"), "w") as f: f.write("архиве")
-        note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": params.get("status", "completed")}})
+        if "final" in params:
+            record_final(active_turn, params["final"], not params.get("historyOnly"))
+        if not params.get("historyOnly"):
+            note("turn/completed", {"threadId": "th-1", "turn": {"id": active_turn, "status": params.get("status", "completed")}})
         emit({"id": mid, "result": {}})
     elif m == "test/ask":
         question = {"id": "question", "method": "item/tool/requestUserInput", "params": {

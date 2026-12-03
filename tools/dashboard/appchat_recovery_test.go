@@ -326,8 +326,12 @@ func TestAppConversationRecoversTransportTimeoutFromLiveClient(t *testing.T) {
 					t.Fatalf("не началась доставка ожидания: %v", err)
 				}
 			}
-			if _, err := old.proc.call("test/finish", map[string]any{"keepOpen": true}); err != nil {
-				t.Fatal(err)
+			if withTimer {
+				appFinishWithWait(t, old)
+			} else {
+				if _, err := old.proc.call("test/finish", map[string]any{"keepOpen": true}); err != nil {
+					t.Fatal(err)
+				}
 			}
 			appWaitBusy(t, e, client, sid, false)
 			appMode(t, e, mode)

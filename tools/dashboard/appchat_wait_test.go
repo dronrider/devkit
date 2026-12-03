@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -11,6 +14,14 @@ import (
 
 	"github.com/dronrider/devkit/internal/chatwait"
 )
+
+func appFinishWithWait(t *testing.T, c *appChat) {
+	t.Helper()
+	final := appChatFinal{Status: appChatWaitStatus, Text: "Проверка ещё идёт."}
+	if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true, "final": final}); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestAppChatWaitAfterFinal(t *testing.T) {
 	for _, trigger := range []string{"signal", "timer", "process"} {
@@ -28,9 +39,7 @@ func TestAppChatWaitAfterFinal(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true}); err != nil {
-				t.Fatal(err)
-			}
+			appFinishWithWait(t, c)
 			appWaitBusy(t, e, client, sid, false)
 			var want string
 			switch trigger {
@@ -47,6 +56,10 @@ func TestAppChatWaitAfterFinal(t *testing.T) {
 				}
 				// Следующая проверка поднимает исходную нить без старого процесса.
 				e.s.appDrop(sid, "упал процесс")
+				resumed, err := e.s.appChatWaitClient(nil, sid, e.s.chatStoreRead(sid), nil)
+				if err != nil || resumed == nil || resumed == c || e.s.appLive(sid) != resumed || resumed.thread != c.thread {
+					t.Fatalf("возобновлённый клиент исходной нити не зарегистрирован: %p, %v", resumed, err)
+				}
 				e.s.now = func() time.Time { return now.Add(time.Minute) }
 				want = "Наступил срок проверки."
 			case "process":
@@ -91,6 +104,260 @@ func TestAppChatWaitAfterFinal(t *testing.T) {
 				t.Fatalf("в ленте нет исхода %q", want)
 			}
 		})
+	}
+}
+
+func TestAppChatWaitDoesNotResumeAfterFinalAnswer(t *testing.T) {
+	const reply = "Для продолжения нужен ваш выбор сборки"
+	for _, test := range []struct {
+		name    string
+		final   any
+		restart bool
+		signal  bool
+	}{
+		{name: "structured question", final: appChatFinal{Status: "needs_user", Text: reply}, signal: true, restart: true},
+		{name: "done", final: appChatFinal{Status: "done", Text: reply}, restart: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e, client := appEnv(t)
+			now := time.Unix(1000, 0)
+			e.s.now = func() time.Time { return now }
+			appMode(t, e, "mute")
+			sid := appStartChat(t, e, client, "дождись результата")
+			c := e.s.appLive(sid)
+			ticket, err := c.wait.Arm(c.thread, "", "", now, time.Minute)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.signal {
+				if err := chatwait.Signal(c.wait.Root, ticket); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Чужой итог в той же нити не может подтвердить билет нашего хода.
+			e.s.appNote(sid, "item/completed", []byte(fmt.Sprintf(
+				`{"threadId":%q,"turnId":"other-turn","item":{"type":"agentMessage","id":"foreign-final","phase":"final_answer","text":"{\"status\":\"waiting_for_operation\",\"text\":\"Чужая проверка\"}"}}`, c.thread)))
+			e.s.appNote(sid, "turn/completed", []byte(fmt.Sprintf(
+				`{"threadId":%q,"turn":{"id":"other-turn","status":"completed"}}`, c.thread)))
+			if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true, "final": test.final}); err != nil {
+				t.Fatal(err)
+			}
+			appWaitBusy(t, e, client, sid, false)
+			appWaitFeed(t, e, sid, reply)
+			if raw := readFile(t, e.s.appFeedFile(sid)); strings.Contains(raw, "needs_user") || strings.Contains(raw, "waiting_for_operation") {
+				t.Fatalf("машинный итог попал в ленту: %s", raw)
+			}
+			if test.restart {
+				e.s.appDrop(sid, "перезапуск после ответа")
+				if err := e.s.appConversationRecoveryTick(nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := chatwait.Signal(c.wait.Root, ticket); !errors.Is(err, chatwait.ErrNoWait) {
+				t.Fatalf("прежний билет всё ещё принимает сигнал: %v", err)
+			}
+			e.s.now = func() time.Time { return now.Add(time.Minute) }
+			e.s.appChatWaitTick(nil)
+			appMode(t, e, "")
+			r := doReq(t, client, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/say", `{"text":"выбираю сборку","msg_id":"user-choice"}`)
+			if raw := body(t, r); r.StatusCode != http.StatusOK {
+				t.Fatalf("ответ человека: %d %s", r.StatusCode, raw)
+			}
+			appWaitBusy(t, e, client, sid, false)
+			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+			if strings.Count(log, "\nturn ") != 2 || strings.Count(log, "start модель-codex") != 1 ||
+				strings.Contains(log, `"turnTrigger": "devkit-chat-`) || e.s.chatStoreRead(sid).Thread != c.thread {
+				t.Fatalf("поручение продолжилось без ответа человека или сменило нить: %s", log)
+			}
+		})
+	}
+}
+
+func TestAppChatWaitRestoresFinalFromHistory(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		status  string
+		arm     bool
+		legacy  bool
+		replays bool
+	}{
+		{name: "confirmed wait", status: appChatWaitStatus, arm: true, replays: true},
+		{name: "fallback wait", status: appChatWaitStatus, replays: true},
+		{name: "question", status: "needs_user", arm: true},
+		{name: "legacy wait", status: appChatWaitStatus, arm: true, legacy: true, replays: true},
+		{name: "legacy question", status: "needs_user", arm: true, legacy: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e, client := appEnv(t)
+			now := time.Unix(1000, 0)
+			e.s.now = func() time.Time { return now }
+			appMode(t, e, "mute")
+			sid := appStartChat(t, e, client, "дождись результата")
+			c := e.s.appLive(sid)
+			var ticket string
+			if test.arm {
+				var err error
+				ticket, err = c.wait.Arm(c.thread, "", "", now, time.Minute)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := chatwait.Signal(c.wait.Root, ticket); err != nil {
+					t.Fatal(err)
+				}
+			}
+			const text = "Итог в истории исходной нити"
+			if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true, "historyOnly": true,
+				"final": appChatFinal{Status: test.status, Text: text}}); err != nil {
+				t.Fatal(err)
+			}
+			e.s.appDrop(sid, "не доставлено уведомление о конце хода")
+			if test.legacy {
+				// У установленной версии были таймеры без ID хода и
+				// подтверждения, а закрытый ход больше не имел владельца.
+				mark, err := chatwait.Read(c.wait.Root, sid)
+				if err != nil {
+					t.Fatal(err)
+				}
+				mark.Turn = ""
+				raw, err := json.Marshal(mark)
+				if err != nil {
+					t.Fatal(err)
+				}
+				putDoc(t, c.wait.Root, filepath.Join("pending", sid+".json"), string(raw))
+				if err := os.Remove(filepath.Join(c.wait.Root, "owners", sid+".json")); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := e.s.appActiveUpdate(sid, "", nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := e.s.appConversationRecoveryTick(nil); err != nil {
+				t.Fatal(err)
+			}
+			if !test.legacy {
+				appWaitFeed(t, e, sid, text)
+				count := 0
+				for _, reply := range e.s.appFeedRead(sid) {
+					if reply.Role == "assistant" && reply.Text == text {
+						count++
+					}
+				}
+				if count != 1 {
+					t.Fatalf("восстановленный итог записан %d раз", count)
+				}
+			}
+			appMode(t, e, "")
+			if !test.arm {
+				e.s.appChatWaitTick(nil)
+				if log := readFile(t, filepath.Join(e.proj, "fake-app-log")); strings.Count(log, "\nturn ") != 1 {
+					t.Fatalf("запасная проверка отправлена до срока: %s", log)
+				}
+			}
+			e.s.now = func() time.Time { return now.Add(time.Minute) }
+			e.s.appChatWaitTick(nil)
+			e.s.appChatWaitTick(nil)
+			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+			want := 1
+			if test.replays {
+				want++
+			}
+			if strings.Count(log, "\nturn ") != want || strings.Count(log, "start модель-codex") != 1 ||
+				(test.replays && !strings.Contains(log, "resume "+c.thread)) {
+				t.Fatalf("ожидалось %d ходов в исходной нити: %s", want, log)
+			}
+		})
+	}
+}
+
+func TestAppChatWaitRetriesFinalAfterStorageFailure(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "дождись результата")
+	c := e.s.appLive(sid)
+	ticket, err := c.wait.Arm(c.thread, "", "", e.s.now(), time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(c.wait.Root, "pending")
+	if err := os.Rename(dir, dir+"-saved"); err != nil {
+		t.Fatal(err)
+	}
+	putDoc(t, c.wait.Root, "pending", "")
+	if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true,
+		"final": appChatFinal{Status: "needs_user", Text: "Нужен ответ"}}); err != nil {
+		t.Fatal(err)
+	}
+	appWaitBusy(t, e, client, sid, false)
+	if !e.s.appConversationActive(sid) {
+		t.Fatal("после ошибки диска потеряна квитанция исхода")
+	}
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir+"-saved", dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := chatwait.Signal(c.wait.Root, ticket); err != nil {
+		t.Fatal(err)
+	}
+	e.s.appChatWaitTick(nil)
+	if err := e.s.appConversationRecoveryTick(nil); err != nil {
+		t.Fatal(err)
+	}
+	e.s.appChatWaitTick(nil)
+	if e.s.appConversationActive(sid) || !errors.Is(chatwait.Signal(c.wait.Root, ticket), chatwait.ErrNoWait) {
+		t.Fatal("повторная запись не закрыла ожидание человека")
+	}
+	if log := readFile(t, filepath.Join(e.proj, "fake-app-log")); strings.Count(log, "\nturn ") != 1 {
+		t.Fatalf("сбой диска разбудил прежний ход: %s", log)
+	}
+}
+
+func TestAppChatWaitRetriesFinalFeed(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "дождись результата")
+	c := e.s.appLive(sid)
+	ticket, err := c.wait.Arm(c.thread, "", "", e.s.now(), time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := e.s.appFeedFile(sid)
+	if err := os.Rename(path, path+"-saved"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	const question = "Требуется ваш выбор"
+	if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true,
+		"final": appChatFinal{Status: "needs_user", Text: question}}); err != nil {
+		t.Fatal(err)
+	}
+	appWaitBusy(t, e, client, sid, false)
+	if !e.s.appConversationActive(sid) {
+		t.Fatal("исход потерян при отказе записи вопроса в ленту")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path+"-saved", path); err != nil {
+		t.Fatal(err)
+	}
+	if err := chatwait.Signal(c.wait.Root, ticket); err != nil {
+		t.Fatal(err)
+	}
+	e.s.appChatWaitTick(nil)
+	if err := e.s.appConversationRecoveryTick(nil); err != nil {
+		t.Fatal(err)
+	}
+	appWaitFeed(t, e, sid, question)
+	e.s.appChatWaitTick(nil)
+	if e.s.appConversationActive(sid) || !errors.Is(chatwait.Signal(c.wait.Root, ticket), chatwait.ErrNoWait) {
+		t.Fatal("запись вопроса при повторе не сняла ожидание")
+	}
+	if log := readFile(t, filepath.Join(e.proj, "fake-app-log")); strings.Count(log, "\nturn ") != 1 {
+		t.Fatalf("отказ записи вопроса разбудил прежний ход: %s", log)
 	}
 }
 
@@ -158,9 +425,7 @@ func TestAppChatWaitOnClosedTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true}); err != nil {
-		t.Fatal(err)
-	}
+	appFinishWithWait(t, c)
 	e.s.appDrop(sid, "проверка возобновления")
 	if err := chatwait.Signal(c.wait.Root, ticket); err != nil {
 		t.Fatal(err)
@@ -196,9 +461,7 @@ func TestAppChatWaitChecksLastAttempt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true}); err != nil {
-				t.Fatal(err)
-			}
+			appFinishWithWait(t, c)
 			if err := chatwait.Signal(c.wait.Root, ticket); err != nil {
 				t.Fatal(err)
 			}

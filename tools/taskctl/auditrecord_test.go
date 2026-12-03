@@ -432,7 +432,7 @@ func expressAttemptURL(role, id string) string { return "/express/" + role + "?a
 		decl := at("func (s *Server) " + h.symbol + "(")
 		object := decl + "#Server." + h.symbol
 		location := at(h.quote)
-		fact := reviewaudit.ReviewFact{Location: location, Quote: h.quote, Value: h.actual, Text: "Обработчик отправляет HTTP-ответ."}
+		fact := reviewaudit.ReviewFact{Location: location, Quote: h.quote, Value: "w", Text: "Обработчик отправляет HTTP-ответ."}
 		proof := &reviewaudit.NameObjectProof{
 			Expression: execute, Effect: &reviewaudit.NameSystemWrite{Kind: "http_html"},
 			Words: []reviewaudit.NameProofWord{

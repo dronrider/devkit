@@ -162,6 +162,7 @@ func (f *nameHTTPFlow) switchPaths(s *ast.SwitchStmt, paths nameHTTPResponses) (
 	// default is evaluated only when none of the other cases matches, even
 	// when it is written earlier in the source.
 	next := true
+	var previous ast.Expr
 	for _, stmt := range s.Body.List {
 		clause := stmt.(*ast.CaseClause)
 		if len(clause.List) == 0 {
@@ -180,13 +181,13 @@ func (f *nameHTTPFlow) switchPaths(s *ast.SwitchStmt, paths nameHTTPResponses) (
 			if err != nil {
 				return 0, err
 			}
-			if known {
-				if choice {
-					matches, next = true, false
-				}
-			} else {
+			switch {
+			case known && choice, !known && nameHTTPOpposite(previous, expr):
+				matches, next = true, false
+			case !known:
 				matches = true
 			}
+			previous = expr
 		}
 		if matches {
 			out, err := f.walk(clause.Body, paths)
@@ -204,6 +205,34 @@ func (f *nameHTTPFlow) switchPaths(s *ast.SwitchStmt, paths nameHTTPResponses) (
 	}
 	out, err := f.walk(fallback.Body, paths)
 	return after | out, err
+}
+
+// In adjacent pure comparisons, reaching the second condition means the
+// first comparison was false. No intervening case body or call can change it.
+func nameHTTPOpposite(prior, next ast.Expr) bool {
+	a, aOK := ast.Unparen(prior).(*ast.BinaryExpr)
+	b, bOK := ast.Unparen(next).(*ast.BinaryExpr)
+	if !aOK || !bOK || !(a.Op == token.EQL && b.Op == token.NEQ || a.Op == token.NEQ && b.Op == token.EQL) {
+		return false
+	}
+	return nameHTTPSameOperand(a.X, b.X) && nameHTTPSameOperand(a.Y, b.Y) ||
+		nameHTTPSameOperand(a.X, b.Y) && nameHTTPSameOperand(a.Y, b.X)
+}
+
+func nameHTTPSameOperand(a, b ast.Expr) bool {
+	b = ast.Unparen(b)
+	switch a := ast.Unparen(a).(type) {
+	case *ast.Ident:
+		id, ok := b.(*ast.Ident)
+		return ok && a.Name == id.Name && a.Obj == id.Obj
+	case *ast.SelectorExpr:
+		sel, ok := b.(*ast.SelectorExpr)
+		return ok && a.Sel.Name == sel.Sel.Name && nameHTTPSameOperand(a.X, sel.X)
+	case *ast.BasicLit:
+		lit, ok := b.(*ast.BasicLit)
+		return ok && a.Kind == lit.Kind && a.Value == lit.Value
+	}
+	return false
 }
 
 func (f *nameHTTPFlow) pathError(node ast.Node, reason string) error {
@@ -419,7 +448,7 @@ func (f *nameHTTPFlow) value(expr ast.Expr) constant.Value {
 			if (e.Name == "true" || e.Name == "false") && f.g.nameUniverseIdentifier(f.fn, e.Name) {
 				return constant.MakeBool(e.Name == "true")
 			}
-			return nil
+			return f.packageConstant(e.Name)
 		}
 		if value := f.bindings[e.Obj]; value != nil && nameHTTPParameterStable(f.fn, e.Obj, e) {
 			return value
@@ -472,4 +501,42 @@ func (f *nameHTTPFlow) value(expr ast.Expr) constant.Value {
 		return constant.MakeUnknown()
 	}
 	return nil
+}
+
+// parser resolves names only within a file. A package constant from another
+// file can be used if its declaration is unique and has a self-contained value.
+func (f *nameHTTPFlow) packageConstant(name string) constant.Value {
+	var declared queryFunc
+	var obj *ast.Object
+	for file, syntax := range f.files {
+		candidate := syntax.Scope.Lookup(name)
+		if candidate == nil {
+			continue
+		}
+		if obj != nil {
+			return constant.MakeUnknown()
+		}
+		declared, obj = file, candidate
+	}
+	if obj == nil || obj.Kind != ast.Con {
+		return nil
+	}
+	decl, ok := obj.Decl.(*ast.ValueSpec)
+	if !ok || len(decl.Names) != 1 || len(decl.Values) != 1 {
+		return constant.MakeUnknown()
+	}
+	// Do not follow other package declarations from this expression.
+	for node := range ast.Preorder(decl.Values[0]) {
+		if id, ok := node.(*ast.Ident); ok &&
+			(id.Obj != nil || !f.g.nameUniverseIdentifier(declared, id.Name)) {
+			return constant.MakeUnknown()
+		}
+	}
+	other := *f
+	other.fn = declared
+	value := other.value(decl.Values[0])
+	if value != nil && (decl.Type == nil || value.Kind() == f.g.nameHTTPScalarType(declared, decl.Type)) {
+		return value
+	}
+	return constant.MakeUnknown()
 }

@@ -854,8 +854,7 @@ func (s *server) appSend(c *appChat, text string) error {
 		c.mu.Lock()
 		if !c.busy && c.starting == nil && !c.retired {
 			if err := appChatWaitSupersede(c); err != nil {
-				c.mu.Unlock()
-				return fmt.Errorf("прежнее ожидание не снялось: %w", err)
+				s.logf("прежнее ожидание разговора %s не снялось: %v", c.sid, err)
 			}
 			c.waitFinish = appChatWaitFinish{}
 		}

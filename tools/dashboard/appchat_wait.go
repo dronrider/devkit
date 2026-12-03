@@ -358,6 +358,12 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 		c.mu.Unlock()
 		return err
 	}
+	// A user turn can finish while the keeper is verifying history. Only
+	// the most recent turn of this client may still request a wake.
+	if !c.busy && c.turn != "" && current.Turn != c.turn {
+		c.mu.Unlock()
+		return chatwait.Consume(root, sid, current)
+	}
 	start, err := c.beginTurnLocked(s.now(), nil)
 	if err == nil {
 		start.previous, c.previousTurn = current.Turn, current.Turn

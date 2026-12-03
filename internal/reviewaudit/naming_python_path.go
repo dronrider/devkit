@@ -251,11 +251,51 @@ def fixture_readback(req, reader, invoke, root, written_path):
     require(any(n in context.body and isinstance(n, (ast.Assign, ast.Return, ast.Expr)) for n in ancestors),
             "чтение должно быть прямым действием открытого блока")
 
-    require(not read.keywords and len(read.args) <= 1 and all(isinstance(n, (ast.Constant,ast.BinOp,ast.Mult))
-            for arg in read.args for n in ast.walk(arg)), "неподдерживаемые аргументы read")
+    require(not read.keywords and len(read.args) <= 1 and
+            (not read.args or fixture_positive_size(read.args[0])), "размер чтения должен быть положительным")
     stmt = fixture_one((n for n in context.body if n in ancestors), "чтение должно выполняться непосредственно в with")
+    fixture_stream_prefix(context, stmt, item.optional_vars.id)
     fixture_read_result(reader, context, stmt, read)
     return context, read
+
+
+def fixture_positive_size(expr):
+    if isinstance(expr,ast.Constant):
+        return type(expr.value) is int and expr.value > 0
+    return isinstance(expr,ast.BinOp) and isinstance(expr.op,ast.Mult) and fixture_positive_size(expr.left) and fixture_positive_size(expr.right)
+
+
+def fixture_stream_prefix(context, read_stmt, stream):
+    stat_name = None
+    for stmt in context.body[:context.body.index(read_stmt)]:
+        if isinstance(stmt,ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0],ast.Name):
+            call = stmt.value
+            require(isinstance(call,ast.Call) and fixture_module_name(call.func) == "os.fstat" and not call.keywords and
+                    len(call.args) == 1 and fixture_attr(call.args[0],"fileno") and fixture_name(call.args[0].func.value, stream)
+                    and not call.args[0].args and not call.args[0].keywords, "не подтверждена проверка открытого файла")
+            stat_name = stmt.targets[0].id
+        elif isinstance(stmt,ast.If):
+            require(stat_name and not stmt.orelse and len(stmt.body) == 1 and isinstance(stmt.body[0],ast.Return) and
+                    isinstance(stmt.test,ast.BoolOp) and isinstance(stmt.test.op,ast.And) and len(stmt.test.values) == 2,
+                    "ветка до чтения должна проверять время открытого файла")
+            defined, older = stmt.test.values
+            require(isinstance(defined,ast.Compare) and len(defined.ops) == 1 and isinstance(defined.ops[0],ast.IsNot) and
+                    isinstance(defined.left,ast.Name) and isinstance(defined.comparators[0],ast.Constant) and
+                    defined.comparators[0].value is None and isinstance(older,ast.Compare) and len(older.ops)==1 and
+                    isinstance(older.ops[0],ast.Lt) and isinstance(older.left,ast.Attribute) and older.left.attr == "st_mtime_ns"
+                    and fixture_name(older.left.value,stat_name) and fixture_name(older.comparators[0],defined.left.id),
+                    "ветка до чтения должна проверять время открытого файла")
+        else:
+            seek = getattr(stmt,"value",None)
+            require(isinstance(stmt,ast.Expr) and fixture_attr(seek,"seek") and fixture_name(seek.func.value,stream) and
+                    not seek.keywords and len(seek.args)==1, "положение перед чтением не подтверждено")
+            offset = seek.args[0]
+            require(stat_name and isinstance(offset,ast.Call) and fixture_name(offset.func,"max") and not offset.keywords and
+                    len(offset.args)==2 and isinstance(offset.args[0],ast.Constant) and offset.args[0].value == 0 and
+                    isinstance(offset.args[1],ast.BinOp) and isinstance(offset.args[1].op,ast.Sub) and
+                    isinstance(offset.args[1].left,ast.Attribute) and offset.args[1].left.attr == "st_size" and
+                    fixture_name(offset.args[1].left.value, stat_name) and fixture_positive_size(offset.args[1].right),
+                    "смещение не сохраняет читаемую часть файла")
 
 
 def fixture_read_result(reader, context, stmt, read):

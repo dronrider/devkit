@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-func (g *queryGoSource) channelReceive(reader queryFunc, proof *NameChannelWrite, pending, field, mutex string) error {
+func (g *queryGoSource) channelReceive(reader queryFunc, proof *NameChannelWrite, pending, field, mutex, resolve string) error {
 	fn, err := g.declaration(proof.Register)
 	if err != nil {
 		return err
@@ -40,7 +40,7 @@ func (g *queryGoSource) channelReceive(reader queryFunc, proof *NameChannelWrite
 		}
 	}
 	comm, parents := channelNodeAt[*ast.CommClause](g, fn, proof.ReceiveAt)
-	receive := channelReceiveExpr(comm)
+	receive, received := channelReceiveExpr(comm)
 	if !channelSameIdent(receive, binding) || !g.channelFresh(fn, binding, register) {
 		return fmt.Errorf("write_evidence.channel: нужен приём из того же свежего канала, который зарегистрирован")
 	}
@@ -55,25 +55,75 @@ func (g *queryGoSource) channelReceive(reader queryFunc, proof *NameChannelWrite
 		!g.channelRegistrationRetained(fn, register, comm, owner, key, pending) {
 		return fmt.Errorf("write_evidence.channel: до приёма обнаружена подмена ключа, записи или канала")
 	}
-	if !g.channelMarshalRequest(fn, register, comm, key, owner) {
-		return fmt.Errorf("write_evidence.channel: запрос должен передавать в JSON тот же id, по которому записан канал")
+	if !g.channelReturnReply(fn, comm, received) {
+		return fmt.Errorf("write_evidence.channel: ветвь приёма должна вернуть полученный ответ или его поле")
+	}
+	if err := g.channelMarshalRequest(fn, register, comm, key, owner, mutex, resolve); err != nil {
+		return err
 	}
 	return nil
 }
 
-func channelReceiveExpr(clause *ast.CommClause) ast.Expr {
+func channelReceiveExpr(clause *ast.CommClause) (ast.Expr, *ast.Object) {
 	if clause == nil {
-		return nil
+		return nil, nil
 	}
 	assign, ok := clause.Comm.(*ast.AssignStmt)
 	if !ok || assign.Tok != token.DEFINE || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
-		return nil
+		return nil, nil
 	}
 	receive, ok := ast.Unparen(assign.Rhs[0]).(*ast.UnaryExpr)
 	if !ok || receive.Op != token.ARROW {
-		return nil
+		return nil, nil
 	}
-	return receive.X
+	return receive.X, channelIdent(assign.Lhs[0])
+}
+
+func (g *queryGoSource) channelReturnReply(fn queryFunc, receipt *ast.CommClause, reply *ast.Object) bool {
+	if reply == nil || len(receipt.Body) == 0 {
+		return false
+	}
+	last, ok := receipt.Body[len(receipt.Body)-1].(*ast.ReturnStmt)
+	if !ok || len(last.Results) == 0 || len(last.Results) > 2 ||
+		(len(last.Results) == 2 && !channelBuiltin(g, fn, last.Results[1], "nil")) {
+		return false
+	}
+	if len(receipt.Body) == 1 {
+		return channelSameIdent(last.Results[0], reply)
+	}
+	payload := channelSelector(last.Results[0], reply)
+	if payload == "" {
+		return false
+	}
+	nilGuard := false
+	for _, statement := range receipt.Body[:len(receipt.Body)-1] {
+		branch, ok := statement.(*ast.IfStmt)
+		if !ok || !channelGuardExit(branch) || len(branch.Body.List) != 1 ||
+			!g.channelReturnsNil(fn, branch.Body.List[0]) {
+			return false
+		}
+		if !nilGuard {
+			if !channelComparison(g, fn, branch.Cond, token.EQL, reply, "nil") {
+				return false
+			}
+			nilGuard = true
+			continue
+		}
+		test, ok := ast.Unparen(branch.Cond).(*ast.BinaryExpr)
+		if !ok || test.Op != token.NEQ || !channelBuiltin(g, fn, test.Y, "nil") {
+			return false
+		}
+		field := channelSelector(test.X, reply)
+		if field == "" || field == payload {
+			return false
+		}
+	}
+	return nilGuard
+}
+
+func (g *queryGoSource) channelReturnsNil(fn queryFunc, statement ast.Stmt) bool {
+	ret, ok := statement.(*ast.ReturnStmt)
+	return ok && len(ret.Results) > 0 && channelBuiltin(g, fn, ret.Results[0], "nil")
 }
 
 func channelDefinition(value *ast.Object) *ast.AssignStmt {
@@ -100,7 +150,7 @@ func (g *queryGoSource) channelRequestID(fn queryFunc, key *ast.Object, register
 	}
 	increment, ok := fn.node.Body.List[i-1].(*ast.IncDecStmt)
 	return ok && increment.Tok == token.INC && channelSelector(increment.X, channelReceiver(fn)) == field &&
-		g.channelMutexAt(fn, fn.node.Body, register) == mutex && g.channelMutexAt(fn, fn.node.Body, increment) == mutex
+		g.channelMutexIs(fn, fn.node.Body, register, mutex) && g.channelMutexIs(fn, fn.node.Body, increment, mutex)
 }
 
 func (g *queryGoSource) channelFresh(fn queryFunc, binding *ast.Object, register ast.Node) bool {
@@ -161,7 +211,7 @@ func (g *queryGoSource) channelRegistrationRetained(fn queryFunc, register, rece
 	return !clear
 }
 
-func (g *queryGoSource) channelMarshalRequest(fn queryFunc, register, receipt ast.Node, key, owner *ast.Object) bool {
+func (g *queryGoSource) channelMarshalRequest(fn queryFunc, register, receipt ast.Node, key, owner *ast.Object, mutex, resolve string) error {
 	for _, stmt := range fn.node.Body.List {
 		define, ok := stmt.(*ast.AssignStmt)
 		if !ok || define.Pos() <= register.End() || define.Pos() >= receipt.Pos() ||
@@ -173,11 +223,16 @@ func (g *queryGoSource) channelMarshalRequest(fn queryFunc, register, receipt as
 			!channelEncodedID(call.Args[0], key) {
 			continue
 		}
-		if g.channelWriteLine(fn, define, receipt, owner) {
-			return true
+		write := g.channelWriteLine(fn, define, receipt, owner)
+		if write == nil {
+			continue
 		}
+		if !g.channelWriteOutcome(fn, write, receipt, owner, key, mutex, resolve) {
+			return fmt.Errorf("write_evidence.channel: отказ записи должен снять запрос по тому же id, успешная передача должна вести к приёму")
+		}
+		return nil
 	}
-	return false
+	return fmt.Errorf("write_evidence.channel: запрос должен передавать в JSON тот же id, по которому записан канал")
 }
 
 func channelEncodedID(expr ast.Expr, key *ast.Object) bool {
@@ -189,15 +244,22 @@ func channelEncodedID(expr ast.Expr, key *ast.Object) bool {
 	if !ok || len(envelope.Elts) != len(typ.Fields.List) {
 		return false
 	}
+	found := false
 	for i, field := range typ.Fields.List {
-		if channelJSONName(field) == "id" && sameNameExpression(field.Type, "int64") {
-			return channelSameIdent(envelope.Elts[i], key)
+		if len(field.Names) != 1 {
+			return false
+		}
+		if channelJSONName(field) == "id" {
+			if found || channelJSONString(field) || !sameNameExpression(field.Type, "int64") || !channelSameIdent(envelope.Elts[i], key) {
+				return false
+			}
+			found = true
 		}
 	}
-	return false
+	return found
 }
 
-func (g *queryGoSource) channelWriteLine(fn queryFunc, define *ast.AssignStmt, receipt ast.Node, owner *ast.Object) bool {
+func (g *queryGoSource) channelWriteLine(fn queryFunc, define *ast.AssignStmt, receipt ast.Node, owner *ast.Object) *ast.AssignStmt {
 	body, marshalErr := channelIdent(define.Lhs[0]), channelIdent(define.Lhs[1])
 	checked := false
 	for _, stmt := range fn.node.Body.List {
@@ -210,7 +272,7 @@ func (g *queryGoSource) channelWriteLine(fn queryFunc, define *ast.AssignStmt, r
 			checked = true
 		}
 		assign, ok := stmt.(*ast.AssignStmt)
-		if !checked || !ok || len(assign.Rhs) != 1 {
+		if !checked || !ok || len(assign.Lhs) != 2 || len(assign.Rhs) != 1 {
 			continue
 		}
 		write, ok := assign.Rhs[0].(*ast.CallExpr)
@@ -226,10 +288,43 @@ func (g *queryGoSource) channelWriteLine(fn queryFunc, define *ast.AssignStmt, r
 			channelSameIdent(line.Args[0], body) && sameNameExpression(line.Args[1], `'\n'`) &&
 			channelStable(fn.node.Body, define, write, body) &&
 			!channelReferenceBetween(fn.node.Body, define, write, body) && g.nameOperationReachable(fn, write) {
-			return true
+			return assign
 		}
 	}
-	return false
+	return nil
+}
+
+func (g *queryGoSource) channelWriteOutcome(fn queryFunc, write *ast.AssignStmt, receipt ast.Node, owner, key *ast.Object, mutex, resolve string) bool {
+	if !g.channelMutexIs(fn, fn.node.Body, write, mutex) {
+		return false
+	}
+	err := channelIdent(write.Lhs[1])
+	i := slices.Index(fn.node.Body.List, ast.Stmt(write))
+	if i < 0 || i+3 >= len(fn.node.Body.List) {
+		return false
+	}
+	field, method := channelMutexMethod(fn, fn.node.Body.List[i+1])
+	if field != mutex || method != "Unlock" {
+		return false
+	}
+	branch, ok := fn.node.Body.List[i+2].(*ast.IfStmt)
+	if !ok || !channelGuardExit(branch) || len(branch.Body.List) != 2 ||
+		!channelComparison(g, fn, branch.Cond, token.NEQ, err, "nil") ||
+		!channelStable(fn.node.Body, write, branch, err) ||
+		!g.channelReturnsNil(fn, branch.Body.List[1]) {
+		return false
+	}
+	stmt, ok := branch.Body.List[0].(*ast.ExprStmt)
+	if !ok {
+		return false
+	}
+	call, ok := stmt.X.(*ast.CallExpr)
+	if !ok || channelSelector(call.Fun, owner) != resolve || len(call.Args) != 2 ||
+		!channelSameIdent(call.Args[0], key) || !channelBuiltin(g, fn, call.Args[1], "nil") {
+		return false
+	}
+	next, ok := fn.node.Body.List[i+3].(*ast.SelectStmt)
+	return ok && next.Pos() < receipt.Pos() && receipt.End() < next.End()
 }
 
 func (g *queryGoSource) channelSelect(fn queryFunc, selectStmt *ast.SelectStmt, receipt *ast.CommClause) bool {

@@ -6,7 +6,6 @@ import (
 	"go/token"
 	"mime"
 	"net/http"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +17,7 @@ func (g *queryGoSource) checkNameHTTPHTMLWrite(e Evidence, entry, helper queryFu
 	if len(w.Calls) != 1 || pair.ActualAt != w.Calls[0].At || p.Type != "" || !g.nameSameGoPackage(helper, entry.file) {
 		return fmt.Errorf("proof.effect: укажите один переход к локальному методу рендеринга, actual_at ставится на его вызове")
 	}
-	files, err := g.nameHTTPGoPackage(entry)
+	files, err := g.nameGoPackage(entry)
 	if err != nil {
 		return fmt.Errorf("proof.effect: %w", err)
 	}
@@ -410,41 +409,6 @@ func (g *queryGoSource) nameHTTPCookieHelper(entry queryFunc, files map[queryFun
 	return nameHTTPWriterUses(fn.node.Body, w.Obj, func(call *ast.CallExpr, _ []ast.Node) bool {
 		return g.namePackageSelector(fn, call.Fun, "net/http", "SetCookie")
 	})
-}
-
-func (g *queryGoSource) nameHTTPGoPackage(fn queryFunc) (map[queryFunc]*ast.File, error) {
-	current, err := g.parseFile(fn.file, fn.base)
-	if err != nil {
-		return nil, err
-	}
-	dir := path.Dir(fn.file)
-	names := g.source.names
-	if fn.base {
-		args := []string{"ls-tree", "-z", "--name-only", g.source.base}
-		if dir != "." {
-			args = append(args, "--", ":(literal)"+dir+"/")
-		}
-		paths, err := gitRaw(g.source.root, args...)
-		if err != nil {
-			return nil, err
-		}
-		names = pathSet(paths)
-	}
-	files := make(map[queryFunc]*ast.File)
-	for file := range names {
-		if path.Dir(file) != dir || path.Ext(file) != ".go" ||
-			strings.HasSuffix(file, "_test.go") && !strings.HasSuffix(fn.file, "_test.go") {
-			continue
-		}
-		tree, err := g.parseFile(file, fn.base)
-		if err != nil {
-			return nil, err
-		}
-		if tree.Name.Name == current.Name.Name {
-			files[queryFunc{file: file, base: fn.base}] = tree
-		}
-	}
-	return files, nil
 }
 
 // A second declaration for a build target would make the source-only proof ambiguous.

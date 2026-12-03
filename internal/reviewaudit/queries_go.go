@@ -52,6 +52,41 @@ func (g *queryGoSource) parseFile(file string, base bool) (*ast.File, error) {
 	return tree, nil
 }
 
+func (g *queryGoSource) nameGoPackage(fn queryFunc) (map[queryFunc]*ast.File, error) {
+	current, err := g.parseFile(fn.file, fn.base)
+	if err != nil {
+		return nil, err
+	}
+	dir := path.Dir(fn.file)
+	names := g.source.names
+	if fn.base {
+		args := []string{"ls-tree", "-z", "--name-only", g.source.base}
+		if dir != "." {
+			args = append(args, "--", ":(literal)"+dir+"/")
+		}
+		paths, err := gitRaw(g.source.root, args...)
+		if err != nil {
+			return nil, err
+		}
+		names = pathSet(paths)
+	}
+	files := make(map[queryFunc]*ast.File)
+	for file := range names {
+		if path.Dir(file) != dir || path.Ext(file) != ".go" ||
+			strings.HasSuffix(file, "_test.go") && !strings.HasSuffix(fn.file, "_test.go") {
+			continue
+		}
+		tree, err := g.parseFile(file, fn.base)
+		if err != nil {
+			return nil, err
+		}
+		if tree.Name.Name == current.Name.Name {
+			files[queryFunc{file: file, base: fn.base}] = tree
+		}
+	}
+	return files, nil
+}
+
 func (g *queryGoSource) declaration(ref string) (queryFunc, error) {
 	file, line, base, err := evidenceLocation(ref)
 	if err != nil {

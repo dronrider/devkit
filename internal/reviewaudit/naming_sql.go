@@ -13,7 +13,9 @@ import (
 func (g *queryGoSource) checkNameSQLWrite(e Evidence, fn queryFunc) error {
 	p, w := e.ObjectComparison, e.WriteEvidence
 	sql := p.Proof.SQL
-	call, _, err := g.call(fn, w.WriteAt, func(x ast.Expr) bool { return calledName(x) == "ExecContext" || calledName(x) == "Exec" })
+	call, _, err := g.call(fn, w.WriteAt, func(x ast.Expr) bool {
+		return slices.Contains([]string{"Exec", "ExecContext", "QueryRow"}, calledName(x))
+	})
 	if err != nil {
 		return err
 	}
@@ -35,6 +37,10 @@ func (g *queryGoSource) checkNameSQLWrite(e Evidence, fn queryFunc) error {
 		return fmt.Errorf("proof.sql.statement: текст должен совпадать с вызовом")
 	}
 	tokens := sqlStatementAt(statement, 1)
+	returning := calledName(call.Fun) == "QueryRow"
+	if returning && !nameSQLInsertReturningID(statement, tokens) {
+		return fmt.Errorf("proof.sql: QueryRow требует один INSERT INTO с RETURNING id")
+	}
 	table := 1
 	switch sqlWord(tokens, 0) {
 	case "INSERT":
@@ -61,6 +67,14 @@ func (g *queryGoSource) checkNameSQLWrite(e Evidence, fn queryFunc) error {
 	for i, arg := range args {
 		if !sameNameExpression(arg, sql.Arguments[i]) {
 			return fmt.Errorf("proof.sql.arguments[%d]: аргумент отличается от вызова", i)
+		}
+	}
+	if returning {
+		if p.ActualAt != w.WriteAt {
+			return fmt.Errorf("proof.sql: actual_at должен указывать на тот же QueryRow, что и write_at")
+		}
+		if err := g.checkNameSQLReturningID(fn, call); err != nil {
+			return err
 		}
 	}
 	if e.Result == "checked" && len(nameProofObjects(p)) > 0 && !sameObjectName(nameProofObjects(p), identifierWords(sql.Table)) {

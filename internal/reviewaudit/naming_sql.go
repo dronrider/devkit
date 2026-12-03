@@ -38,8 +38,8 @@ func (g *queryGoSource) checkNameSQLWrite(e Evidence, fn queryFunc) error {
 	}
 	tokens := sqlStatementAt(statement, 1)
 	returning := calledName(call.Fun) == "QueryRow"
-	if returning && !nameSQLInsertReturningID(statement, tokens) {
-		return fmt.Errorf("proof.sql: QueryRow требует один INSERT INTO с RETURNING id")
+	if returning && !nameSQLInsertReturningID(statement, tokens, len(call.Args)-offset-1) {
+		return fmt.Errorf("proof.sql: QueryRow требует один INSERT INTO с одним набором VALUES (?) и RETURNING id")
 	}
 	table := 1
 	switch sqlWord(tokens, 0) {

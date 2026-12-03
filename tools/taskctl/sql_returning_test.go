@@ -204,6 +204,9 @@ func scanExpressAttempt(row *sql.Row) (ExpressAttempt, error) {
 		})
 	}
 	for _, tc := range []struct{ name, from, to, want string }{
+		{"другой столбец RETURNING", "RETURNING id", "RETURNING user_id", "QueryRow требует один INSERT INTO"},
+		{"обновление при конфликте", "RETURNING id", "ON CONFLICT(user_id) DO UPDATE SET questions = excluded.questions RETURNING id", "QueryRow требует один INSERT INTO"},
+		{"несколько строк", "VALUES (?, ?, ?)", "VALUES (?, ?, ?), (?, ?, ?)", "QueryRow требует один INSERT INTO"},
 		{"источник Scan", ".Scan(&attemptID)", ".Err()", "Scan должен читать ID из этого QueryRow"},
 		{"назначение Scan", ".Scan(&attemptID)", ".Scan(&previousID)", "для Scan непосредственно перед запросом"},
 		{"возвращаемый ID", "ID: attemptID", "ID: previousID", "возвращаемый ID должен быть получен из Scan"},
@@ -217,6 +220,9 @@ func scanExpressAttempt(row *sql.Row) (ExpressAttempt, error) {
 				t.Fatalf("замена %q не найдена", tc.from)
 			}
 			prepare(t, code)
+			proof.Expression = strings.Replace(query, tc.from, tc.to, 1)
+			proof.SQL.Statement = strings.Replace(statement, tc.from, tc.to, 1)
+			writes.WriteEvidence.Value = proof.Expression
 			for i := range proof.Words {
 				proof.Words[i].Fact.Quote = strings.Replace(quote, tc.from, tc.to, 1)
 			}

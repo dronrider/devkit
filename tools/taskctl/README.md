@@ -1963,8 +1963,9 @@ tx.QueryRow(`INSERT INTO express_attempts(user_id, route_id, questions) VALUES (
 ```
 
 Скопируйте строку SQL в `proof.sql.statement`, а в `proof.sql.arguments`
-запишите `["userID", "routeID", "string(raw)"]`. Проверка читает продолжение
-вызова в Go. `Scan(&attemptID)` получает ID, а следующая ветка возвращает
+запишите `["userID", "routeID", "string(raw)"]`. SQL должен перечислять
+столбцы, один набор значений с плейсхолдерами `?` и возвращаемый столбец
+`id`. Проверка читает продолжение вызова в Go. `Scan(&attemptID)` получает ID, а следующая ветка возвращает
 ошибку чтения. В последней строке `return ExpressAttempt{ID: attemptID, Questions: questions}, tx.Commit()`
 поле `ID` получает ту же переменную, а результат `Commit` той же транзакции
 становится ошибкой операции. Подайте заполненную запись через

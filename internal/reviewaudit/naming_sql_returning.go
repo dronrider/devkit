@@ -4,17 +4,42 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"regexp"
 	"slices"
 	"strings"
 )
 
-func nameSQLInsertReturningID(statement string, tokens []sqlToken) bool {
-	if len(tokens) < 6 || sqlWord(tokens, 0) != "INSERT" || sqlWord(tokens, 1) != "INTO" ||
-		(sqlWord(tokens, 3) != "(" && sqlWord(tokens, 3) != "VALUES") ||
+var nameSQLColumn = regexp.MustCompile(`^[\pL_][\pL\pN_]*$`)
+
+func nameSQLInsertReturningID(statement string, tokens []sqlToken, arguments int) bool {
+	if sqlWord(tokens, 0) != "INSERT" || sqlWord(tokens, 1) != "INTO" ||
 		sqlWord(tokens, len(tokens)-2) != "RETURNING" || sqlWord(tokens, len(tokens)-1) != "ID" {
 		return false
 	}
-	return nameSingleSQLStatement(statement)
+	columns, valuesAt := nameSQLReturningList(tokens, 3, nameSQLColumn.MatchString)
+	if columns == 0 || sqlWord(tokens, valuesAt) != "VALUES" {
+		return false
+	}
+	values, returningAt := nameSQLReturningList(tokens, valuesAt+1, func(token string) bool { return token == "?" })
+	return columns == values && values == arguments && returningAt == len(tokens)-2 && nameSingleSQLStatement(statement)
+}
+
+func nameSQLReturningList(tokens []sqlToken, start int, item func(string) bool) (count, after int) {
+	if sqlWord(tokens, start) != "(" {
+		return 0, 0
+	}
+	for i := start + 1; i+1 < len(tokens) && item(tokens[i].text); i += 2 {
+		count++
+		switch sqlWord(tokens, i+1) {
+		case ")":
+			return count, i + 2
+		case ",":
+			continue
+		default:
+			return 0, 0
+		}
+	}
+	return 0, 0
 }
 
 func nameSingleSQLStatement(statement string) bool {

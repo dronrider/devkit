@@ -97,10 +97,12 @@ type WriteEvidence struct {
 }
 
 type NameFileWrite struct {
-	Path      string `json:"path"`
-	Role      string `json:"role"`
-	PayloadAt string `json:"payload_at,omitempty"`
-	EncodeAt  string `json:"encode_at,omitempty"`
+	Path        string            `json:"path"`
+	Role        string            `json:"role"`
+	PayloadAt   string            `json:"payload_at,omitempty"`
+	EncodeAt    string            `json:"encode_at,omitempty"`
+	TemporaryAt string            `json:"temporary_at,omitempty"`
+	Removals    []NameFileRemoval `json:"removals,omitempty"`
 }
 
 func checkNames(root, reportPath, output string, report Report) error {

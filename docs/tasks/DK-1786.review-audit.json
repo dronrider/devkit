@@ -3,19 +3,21 @@
     "result": "checked",
     "goal": "Принимать доказательства пяти Go-обработчиков IRC-126 с исходным HTTP-получателем и подтверждённым путём ответа через существующий CLI и шлюз.",
     "decision": "Один обход операторов отслеживает классы ответа на живых и завершённых путях. HTML добавляет проверку переходов на том же получателе Go и перенос известных скалярных параметров.",
-    "boundaries": "CLI и шлюз работают с существующим снимком кода и формой Evidence. Валидатор читает AST и строит состояние одного прохода в памяти. Запись аудита остаётся в действующем механизме reviewaudit.",
+    "boundaries": "SSE сохраняет штатные проверки использований writer и завершающего HTTP-ответа. CLI и шлюз работают с существующим снимком кода и формой Evidence. Валидатор читает AST и строит состояние одного прохода в памяти. Запись аудита остаётся в действующем механизме reviewaudit.",
     "alternative": "Прямой поиск вызова, как на базе DK-1774, не подтверждает цепочку renderAccount, порядок веток switch и исходы общего fail. Полный анализ типов и исполнения Go выходил бы за согласованное множество форм и требовал бы сборочного окружения целевого проекта.",
     "justification": "Одинаковый анализ применяется при записи и повторной проверке доказательства. Прямые HTML, Redirect и JSON проверены существующими тестами. Поддержанные формы вызовов опираются на фактические аргументы, область видимости и состояние HTTP-ответа.",
     "evidence": [
-      "internal/reviewaudit/naming_http_response.go:28 разрешает цепочку одного receiver, исключает неоднозначность и цикл.",
+      "internal/reviewaudit/naming_http_response.go:27 разрешает цепочку одного receiver, исключает неоднозначность и цикл.",
+      "internal/reviewaudit/naming_http_stream_handler.go:60 сохраняет прежнюю проверку исходного writer и терминальной NotFound для SSE.",
+      "internal/reviewaudit/queries_go.go:55 использует прежние границы пакета, ревизии и тестовых файлов.",
       "internal/reviewaudit/naming_http_flow.go:153 обходит только поддержанный условный switch, управляет достижимостью default.",
       "internal/reviewaudit/naming_http_flow.go:324 допускает только подтверждённые использования исходного writer.",
       "tools/taskctl/auditrecord_test.go:481 проверяет полный сохранённый аудит штатным audit-check."
     ]
   },
-  "base_sha": "63608e7f76ee21a87fe306ca6d39e3a647813260",
-  "code_hash": "c9496daccdc5181efcbe4b3031c2dbeca309b9719e5d896568af44fd32602509",
-  "head_sha": "a395e1b2de57646b3e3120ae47610e440afafeae",
+  "base_sha": "d19b9543897a3fb3b9841b7e995eb8fdd4d247e7",
+  "code_hash": "ce3c5c72627bbcb2d66e4cda5351d36da37cc529da4ab74977d4dd3a633c7b7a",
+  "head_sha": "cc5334f2af63dd00870e454158da8c19cd68fd81",
   "id": "DK-1786",
   "rules": [
     {
@@ -23,7 +25,7 @@
       "evidence": [
         {
           "object": "Проверка конкретного доказательства HTML в пакете reviewaudit.",
-          "location": "internal/reviewaudit/naming_http_response.go:16",
+          "location": "internal/reviewaudit/naming_http_response.go:15",
           "observation": "Проверка конкретного доказательства HTML в пакете reviewaudit.",
           "result": "checked"
         },
@@ -61,40 +63,40 @@
       "evidence": [
         {
           "object": "checkNameHTTPHTMLWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:16",
+          "location": "internal/reviewaudit/naming_http_response.go:15",
           "observation": "Прослеживает аргументы по локальным вызовам и сверяет исполнение шаблона.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:16",
+                "location": "internal/reviewaudit/naming_http_response.go:15",
                 "text": "Прослеживает аргументы по локальным вызовам и сверяет исполнение шаблона.",
                 "quote": "func (g *queryGoSource) checkNameHTTPHTMLWrite(e Evidence, entry, helper queryFunc) error {"
               }
             ],
             "caller": [
               {
-                "location": "internal/reviewaudit/naming_effect.go:76",
+                "location": "internal/reviewaudit/naming_effect.go:87",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "err = g.checkNameHTTPHTMLWrite(e, original, fn)"
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:16",
+                "location": "internal/reviewaudit/naming_http_response.go:15",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:16",
+                "location": "internal/reviewaudit/naming_http_response.go:15",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:16",
+                "location": "internal/reviewaudit/naming_http_response.go:15",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -104,40 +106,40 @@
         },
         {
           "object": "checkNameHTTPRedirectWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:86",
+          "location": "internal/reviewaudit/naming_http_response.go:85",
           "observation": "Сверяет явный Redirect и доверяет общему обходу веток доказательство завершения.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:86",
+                "location": "internal/reviewaudit/naming_http_response.go:85",
                 "text": "Сверяет явный Redirect и доверяет общему обходу веток доказательство завершения.",
                 "quote": "func (g *queryGoSource) checkNameHTTPRedirectWrite(e Evidence, fn queryFunc) error {"
               }
             ],
             "caller": [
               {
-                "location": "internal/reviewaudit/naming_effect.go:78",
+                "location": "internal/reviewaudit/naming_effect.go:89",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "err = g.checkNameHTTPRedirectWrite(e, fn)"
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:86",
+                "location": "internal/reviewaudit/naming_http_response.go:85",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:86",
+                "location": "internal/reviewaudit/naming_http_response.go:85",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:86",
+                "location": "internal/reviewaudit/naming_http_response.go:85",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -147,13 +149,13 @@
         },
         {
           "object": "nameHTTPReceiverMethod",
-          "location": "internal/reviewaudit/naming_http_response.go:115",
+          "location": "internal/reviewaudit/naming_http_response.go:114",
           "observation": "Сверяет AST-получатель и непрерывность ссылки при вызове метода.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:115",
+                "location": "internal/reviewaudit/naming_http_response.go:114",
                 "text": "Сверяет AST-получатель и непрерывность ссылки при вызове метода.",
                 "quote": "func nameHTTPReceiverMethod(fn queryFunc, expr ast.Expr, method string) bool {"
               }
@@ -165,32 +167,32 @@
                 "quote": "if nameHTTPReceiverMethod(f.fn, call.Fun, method) {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:38",
+                "location": "internal/reviewaudit/naming_http_response.go:37",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "return nameHTTPReceiverMethod(current, expr, next.node.Name.Name)"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:138",
+                "location": "internal/reviewaudit/naming_http_response.go:137",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "return ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)"
+                "quote": "return ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)"
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:115",
+                "location": "internal/reviewaudit/naming_http_response.go:114",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:115",
+                "location": "internal/reviewaudit/naming_http_response.go:114",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:115",
+                "location": "internal/reviewaudit/naming_http_response.go:114",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -200,40 +202,40 @@
         },
         {
           "object": "nameHTMLTemplateExecution",
-          "location": "internal/reviewaudit/naming_http_response.go:122",
+          "location": "internal/reviewaudit/naming_http_response.go:121",
           "observation": "Связывает ExecuteTemplate с параметрами и полем html/template.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:122",
+                "location": "internal/reviewaudit/naming_http_response.go:121",
                 "text": "Связывает ExecuteTemplate с параметрами и полем html/template.",
                 "quote": "func (g *queryGoSource) nameHTMLTemplateExecution(fn queryFunc, files map[queryFunc]*ast.File, call *ast.CallExpr, writer, data string) bool {"
               }
             ],
             "caller": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:75",
+                "location": "internal/reviewaudit/naming_http_response.go:74",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "if !g.nameHTMLTemplateExecution(helper, files, render, w.Target, w.Value) {"
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:122",
+                "location": "internal/reviewaudit/naming_http_response.go:121",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:122",
+                "location": "internal/reviewaudit/naming_http_response.go:121",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:122",
+                "location": "internal/reviewaudit/naming_http_response.go:121",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -243,13 +245,13 @@
         },
         {
           "object": "nameHTTPRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:199",
+          "location": "internal/reviewaudit/naming_http_response.go:198",
           "observation": "Проверяет точную форму параметра *http.Request через разрешение импорта.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:199",
+                "location": "internal/reviewaudit/naming_http_response.go:198",
                 "text": "Проверяет точную форму параметра *http.Request через разрешение импорта.",
                 "quote": "func (g *queryGoSource) nameHTTPRequest(fn queryFunc, expr ast.Expr) bool {"
               }
@@ -261,32 +263,32 @@
                 "quote": "!f.g.nameHTTPRequest(local, nameHTTPParameter(local, 1)) || !f.g.nameHTTPOriginalRequest(f.fn, call, 1) {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:49",
+                "location": "internal/reviewaudit/naming_http_response.go:48",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "(!g.nameHTTPRequest(next, nameHTTPParameter(next, 1)) || !g.nameHTTPOriginalRequest(current, call, 1)) {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:213",
+                "location": "internal/reviewaudit/naming_http_response.go:212",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "return slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) &&"
+                "quote": "return slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026"
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:199",
+                "location": "internal/reviewaudit/naming_http_response.go:198",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:199",
+                "location": "internal/reviewaudit/naming_http_response.go:198",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:199",
+                "location": "internal/reviewaudit/naming_http_response.go:198",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -296,13 +298,13 @@
         },
         {
           "object": "nameHTTPOriginalRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:212",
+          "location": "internal/reviewaudit/naming_http_response.go:211",
           "observation": "Связывает фактический аргумент с исходным параметром запроса и проверяет его стабильность.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:212",
+                "location": "internal/reviewaudit/naming_http_response.go:211",
                 "text": "Связывает фактический аргумент с исходным параметром запроса и проверяет его стабильность.",
                 "quote": "func (g *queryGoSource) nameHTTPOriginalRequest(fn queryFunc, call *ast.CallExpr, slot int) bool {"
               }
@@ -311,12 +313,12 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:266",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if len(call.Args) == 2 && g.nameHTTPOriginalRequest(fn, call, 1) {"
+                "quote": "if len(call.Args) == 2 \u0026\u0026 g.nameHTTPOriginalRequest(fn, call, 1) {"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:271",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if len(call.Args) == 4 && g.nameHTTPOriginalRequest(fn, call, 1) && g.nameHTTPRedirectStatus(fn, call.Args[3]) {"
+                "quote": "if len(call.Args) == 4 \u0026\u0026 g.nameHTTPOriginalRequest(fn, call, 1) \u0026\u0026 g.nameHTTPRedirectStatus(fn, call.Args[3]) {"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:314",
@@ -324,32 +326,32 @@
                 "quote": "!f.g.nameHTTPRequest(local, nameHTTPParameter(local, 1)) || !f.g.nameHTTPOriginalRequest(f.fn, call, 1) {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:49",
+                "location": "internal/reviewaudit/naming_http_response.go:48",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "(!g.nameHTTPRequest(next, nameHTTPParameter(next, 1)) || !g.nameHTTPOriginalRequest(current, call, 1)) {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:100",
+                "location": "internal/reviewaudit/naming_http_response.go:99",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "!g.nameHTTPRedirectStatus(fn, call.Args[3]) || !g.nameHTTPOriginalRequest(fn, call, 1) {"
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:212",
+                "location": "internal/reviewaudit/naming_http_response.go:211",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:212",
+                "location": "internal/reviewaudit/naming_http_response.go:211",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:212",
+                "location": "internal/reviewaudit/naming_http_response.go:211",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -359,13 +361,13 @@
         },
         {
           "object": "nameHTTPParameter",
-          "location": "internal/reviewaudit/naming_http_response.go:217",
+          "location": "internal/reviewaudit/naming_http_response.go:216",
           "observation": "Читает имена параметров из AST в порядке аргументов.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:217",
+                "location": "internal/reviewaudit/naming_http_response.go:216",
                 "text": "Читает имена параметров из AST в порядке аргументов.",
                 "quote": "func nameHTTPParameter(fn queryFunc, slot int) *ast.Ident {"
               }
@@ -374,12 +376,12 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:37",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if w := nameHTTPParameter(fn, 0); w != nil && g.nameHTTPParam(fn, w, 0) {"
+                "quote": "if w := nameHTTPParameter(fn, 0); w != nil \u0026\u0026 g.nameHTTPParam(fn, w, 0) {"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:304",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if w := nameHTTPParameter(local, 0); w != nil && f.g.nameHTTPParam(local, w, 0) {"
+                "quote": "if w := nameHTTPParameter(local, 0); w != nil \u0026\u0026 f.g.nameHTTPParam(local, w, 0) {"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:314",
@@ -392,27 +394,27 @@
                 "quote": "param := nameHTTPParameter(next, slot)"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:45",
+                "location": "internal/reviewaudit/naming_http_response.go:44",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "if flow.writer == nil || !g.nameHTTPParam(next, nameHTTPParameter(next, 0), 0) {"
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:217",
+                "location": "internal/reviewaudit/naming_http_response.go:216",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:217",
+                "location": "internal/reviewaudit/naming_http_response.go:216",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:217",
+                "location": "internal/reviewaudit/naming_http_response.go:216",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -422,13 +424,13 @@
         },
         {
           "object": "nameHTTPParameterStable",
-          "location": "internal/reviewaudit/naming_http_response.go:227",
+          "location": "internal/reviewaudit/naming_http_response.go:226",
           "observation": "Использует общий анализ стабильности Go-объекта для доказательства передачи параметра.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:227",
+                "location": "internal/reviewaudit/naming_http_response.go:226",
                 "text": "Использует общий анализ стабильности Go-объекта для доказательства передачи параметра.",
                 "quote": "func nameHTTPParameterStable(fn queryFunc, obj *ast.Object, at ast.Node) bool {"
               }
@@ -442,40 +444,40 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:453",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if value := f.bindings[e.Obj]; value != nil && nameHTTPParameterStable(f.fn, e.Obj, e) {"
+                "quote": "if value := f.bindings[e.Obj]; value != nil \u0026\u0026 nameHTTPParameterStable(f.fn, e.Obj, e) {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:119",
+                "location": "internal/reviewaudit/naming_http_response.go:118",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "nameHTTPParameterStable(fn, receiver, selected)"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:129",
+                "location": "internal/reviewaudit/naming_http_response.go:128",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "!nameHTTPParameterStable(fn, nameHTTPParameter(fn, slot).Obj, call) {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:214",
+                "location": "internal/reviewaudit/naming_http_response.go:213",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "nameHTTPParameterStable(fn, ast.Unparen(call.Args[slot]).(*ast.Ident).Obj, call)"
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:227",
+                "location": "internal/reviewaudit/naming_http_response.go:226",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:227",
+                "location": "internal/reviewaudit/naming_http_response.go:226",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:227",
+                "location": "internal/reviewaudit/naming_http_response.go:226",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -485,13 +487,13 @@
         },
         {
           "object": "nameHTTPRangeExit",
-          "location": "internal/reviewaudit/naming_http_response.go:282",
+          "location": "internal/reviewaudit/naming_http_response.go:281",
           "observation": "Распознаёт формы выхода из цикла, которые мешают доказать последующий путь записи.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:282",
+                "location": "internal/reviewaudit/naming_http_response.go:281",
                 "text": "Распознаёт формы выхода из цикла, которые мешают доказать последующий путь записи.",
                 "quote": "func (g *queryGoSource) nameHTTPRangeExit(fn queryFunc, body *ast.BlockStmt) bool {"
               }
@@ -505,20 +507,20 @@
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:282",
+                "location": "internal/reviewaudit/naming_http_response.go:281",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:282",
+                "location": "internal/reviewaudit/naming_http_response.go:281",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:282",
+                "location": "internal/reviewaudit/naming_http_response.go:281",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -528,13 +530,13 @@
         },
         {
           "object": "nameHTTPParam",
-          "location": "internal/reviewaudit/naming_http_write.go:173",
+          "location": "internal/reviewaudit/naming_http_write.go:179",
           "observation": "Использует существующую проверку позиции параметра и импорта net/http для writer.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_write.go:173",
+                "location": "internal/reviewaudit/naming_http_write.go:179",
                 "text": "Использует существующую проверку позиции параметра и импорта net/http для writer.",
                 "quote": "func (g *queryGoSource) nameHTTPParam(fn queryFunc, ref *ast.Ident, slot int) bool {"
               }
@@ -543,15 +545,15 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:37",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if w := nameHTTPParameter(fn, 0); w != nil && g.nameHTTPParam(fn, w, 0) {"
+                "quote": "if w := nameHTTPParameter(fn, 0); w != nil \u0026\u0026 g.nameHTTPParam(fn, w, 0) {"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:304",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if w := nameHTTPParameter(local, 0); w != nil && f.g.nameHTTPParam(local, w, 0) {"
+                "quote": "if w := nameHTTPParameter(local, 0); w != nil \u0026\u0026 f.g.nameHTTPParam(local, w, 0) {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:45",
+                "location": "internal/reviewaudit/naming_http_response.go:44",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "if flow.writer == nil || !g.nameHTTPParam(next, nameHTTPParameter(next, 0), 0) {"
               },
@@ -561,27 +563,27 @@
                 "quote": "if !ok || w.Name != target || !g.nameHTTPParam(fn, w, 0) || !g.nameParamUse(fn, call.Args[0], 2) {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_write.go:141",
+                "location": "internal/reviewaudit/naming_http_write.go:147",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "if !wOK || !statusOK || !payloadOK || !g.nameHTTPParam(entry, w, 0) || !strings.HasPrefix(status.Sel.Name, \"Status\") ||"
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_http_write.go:173",
+                "location": "internal/reviewaudit/naming_http_write.go:179",
                 "text": "Операция относится к доказательствам AST для HTTP-ответов и использует типы queryFunc либо контекст nameHTTPFlow.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "internal/reviewaudit/naming_http_write.go:173",
+                "location": "internal/reviewaudit/naming_http_write.go:179",
                 "text": "Изменение допустимых путей HTTP затрагивает проверку доказательства. Общий разбор AST и интерфейс audit-record остаются в своих модулях."
               }
             ],
             "placement": [
               {
-                "location": "internal/reviewaudit/naming_http_write.go:173",
+                "location": "internal/reviewaudit/naming_http_write.go:179",
                 "text": "Операция находится рядом с HTTP-проверкой, которая задаёт ей контракт.",
                 "value": "internal/reviewaudit"
               }
@@ -614,17 +616,17 @@
                 "quote": "helper := f.g.nameHTTPFlow(local, f.files, nil)"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:43",
+                "location": "internal/reviewaudit/naming_http_response.go:42",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "flow := g.nameHTTPFlow(current, files, bindings)"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:78",
+                "location": "internal/reviewaudit/naming_http_response.go:77",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "flow := g.nameHTTPFlow(helper, files, bindings)"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:107",
+                "location": "internal/reviewaudit/naming_http_response.go:106",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "flow := g.nameHTTPFlow(fn, files, nil)"
               }
@@ -667,17 +669,17 @@
             ],
             "caller": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:56",
+                "location": "internal/reviewaudit/naming_http_response.go:55",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "if err := flow.check(current != entry); err != nil {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:80",
+                "location": "internal/reviewaudit/naming_http_response.go:79",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "if err := flow.check(true); err != nil {"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:109",
+                "location": "internal/reviewaudit/naming_http_response.go:108",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "if err := flow.check(false); err != nil {"
               }
@@ -838,7 +840,7 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:91",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if f.template && f.primary != nil && nameHTTPTemplateInit(s.Init) == f.primary {"
+                "quote": "if f.template \u0026\u0026 f.primary != nil \u0026\u0026 nameHTTPTemplateInit(s.Init) == f.primary {"
               }
             ],
             "dependency": [
@@ -924,7 +926,7 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:185",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "case known && choice, !known && nameHTTPOpposite(previous, expr):"
+                "quote": "case known \u0026\u0026 choice, !known \u0026\u0026 nameHTTPOpposite(previous, expr):"
               }
             ],
             "dependency": [
@@ -967,17 +969,17 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:218",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "return nameHTTPSameOperand(a.X, b.X) && nameHTTPSameOperand(a.Y, b.Y) ||"
+                "quote": "return nameHTTPSameOperand(a.X, b.X) \u0026\u0026 nameHTTPSameOperand(a.Y, b.Y) ||"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:219",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "nameHTTPSameOperand(a.X, b.Y) && nameHTTPSameOperand(a.Y, b.X)"
+                "quote": "nameHTTPSameOperand(a.X, b.Y) \u0026\u0026 nameHTTPSameOperand(a.Y, b.X)"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:230",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "return ok && a.Sel.Name == sel.Sel.Name && nameHTTPSameOperand(a.X, sel.X)"
+                "quote": "return ok \u0026\u0026 a.Sel.Name == sel.Sel.Name \u0026\u0026 nameHTTPSameOperand(a.X, sel.X)"
               }
             ],
             "dependency": [
@@ -1093,7 +1095,7 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:366",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if w := f.originalWriter(n); w != nil && f.cookieMethod(local, n) {"
+                "quote": "if w := f.originalWriter(n); w != nil \u0026\u0026 f.cookieMethod(local, n) {"
               }
             ],
             "dependency": [
@@ -1227,7 +1229,7 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:276",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if local := f.localWriterMethod(call); local.node != nil && local.node.Type.Results == nil {"
+                "quote": "if local := f.localWriterMethod(call); local.node != nil \u0026\u0026 local.node.Type.Results == nil {"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:365",
@@ -1275,7 +1277,7 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:366",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if w := f.originalWriter(n); w != nil && f.cookieMethod(local, n) {"
+                "quote": "if w := f.originalWriter(n); w != nil \u0026\u0026 f.cookieMethod(local, n) {"
               }
             ],
             "dependency": [
@@ -1379,7 +1381,7 @@
             ],
             "caller": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:53",
+                "location": "internal/reviewaudit/naming_http_response.go:52",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "(len(call.Args) != 3 || !nameHTTPForwardedParameter(current, call.Args[2], call)) {"
               }
@@ -1422,7 +1424,7 @@
             ],
             "caller": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:59",
+                "location": "internal/reviewaudit/naming_http_response.go:58",
                 "text": "Вызов проверяющей операции или использование её результата.",
                 "quote": "bindings = flow.bind(next, call)"
               }
@@ -1472,12 +1474,12 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:460",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if value != nil && (decl.Type == nil || value.Kind() == f.g.nameHTTPScalarType(f.fn, decl.Type)) {"
+                "quote": "if value != nil \u0026\u0026 (decl.Type == nil || value.Kind() == f.g.nameHTTPScalarType(f.fn, decl.Type)) {"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:538",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if value != nil && (decl.Type == nil || value.Kind() == f.g.nameHTTPScalarType(declared, decl.Type)) {"
+                "quote": "if value != nil \u0026\u0026 (decl.Type == nil || value.Kind() == f.g.nameHTTPScalarType(declared, decl.Type)) {"
               }
             ],
             "dependency": [
@@ -1568,7 +1570,7 @@
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:404",
                 "text": "Вызов проверяющей операции или использование её результата.",
-                "quote": "if value := f.value(arg); value != nil && value.Kind() == kind && kind != constant.Unknown {"
+                "quote": "if value := f.value(arg); value != nil \u0026\u0026 value.Kind() == kind \u0026\u0026 kind != constant.Unknown {"
               },
               {
                 "location": "internal/reviewaudit/naming_http_flow.go:428",
@@ -1723,13 +1725,13 @@
       "evidence": [
         {
           "object": "Цепочка HTML",
-          "location": "tools/taskctl/README.md:1920",
+          "location": "tools/taskctl/README.md:1947",
           "observation": "Представлен массив привязок. Указаны исходные writer и request, имя шаблона и запись ExecuteTemplate.",
           "result": "checked",
           "facts": {
             "schema": [
               {
-                "location": "tools/taskctl/README.md:1920",
+                "location": "tools/taskctl/README.md:1947",
                 "text": "Представлен массив привязок. Указаны исходные writer и request, имя шаблона и запись ExecuteTemplate.",
                 "case": "Цепочка HTML",
                 "forms": [
@@ -1743,7 +1745,7 @@
         },
         {
           "object": "Цепочка HTML",
-          "location": "tools/taskctl/README.md:1920",
+          "location": "tools/taskctl/README.md:1947",
           "observation": "Представлен массив привязок. Указаны исходные writer и request, имя шаблона и запись ExecuteTemplate.",
           "result": "checked",
           "facts": {
@@ -1769,7 +1771,7 @@
         },
         {
           "object": "Цепочка HTML",
-          "location": "tools/taskctl/README.md:1920",
+          "location": "tools/taskctl/README.md:1947",
           "observation": "Представлен массив привязок. Указаны исходные writer и request, имя шаблона и запись ExecuteTemplate.",
           "result": "checked",
           "facts": {
@@ -1786,13 +1788,13 @@
         },
         {
           "object": "Последний switch",
-          "location": "tools/taskctl/README.md:1957",
+          "location": "tools/taskctl/README.md:1984",
           "observation": "Точная строка Redirect в завершившемся пути подтверждается при повторной проверке.",
           "result": "checked",
           "facts": {
             "schema": [
               {
-                "location": "tools/taskctl/README.md:1957",
+                "location": "tools/taskctl/README.md:1984",
                 "text": "Точная строка Redirect в завершившемся пути подтверждается при повторной проверке.",
                 "case": "Последний switch",
                 "forms": [
@@ -1806,7 +1808,7 @@
         },
         {
           "object": "Последний switch",
-          "location": "tools/taskctl/README.md:1957",
+          "location": "tools/taskctl/README.md:1984",
           "observation": "Точная строка Redirect в завершившемся пути подтверждается при повторной проверке.",
           "result": "checked",
           "facts": {
@@ -1832,7 +1834,7 @@
         },
         {
           "object": "Последний switch",
-          "location": "tools/taskctl/README.md:1957",
+          "location": "tools/taskctl/README.md:1984",
           "observation": "Точная строка Redirect в завершившемся пути подтверждается при повторной проверке.",
           "result": "checked",
           "facts": {
@@ -1849,13 +1851,13 @@
         },
         {
           "object": "Подмена адреса",
-          "location": "tools/taskctl/README.md:1952",
+          "location": "tools/taskctl/README.md:1979",
           "observation": "Сохранённый отчёт с изменённым выражением адреса получает отказ proof.effect.",
           "result": "checked",
           "facts": {
             "schema": [
               {
-                "location": "tools/taskctl/README.md:1952",
+                "location": "tools/taskctl/README.md:1979",
                 "text": "Сохранённый отчёт с изменённым выражением адреса получает отказ proof.effect.",
                 "case": "Подмена адреса",
                 "forms": [
@@ -1869,7 +1871,7 @@
         },
         {
           "object": "Подмена адреса",
-          "location": "tools/taskctl/README.md:1952",
+          "location": "tools/taskctl/README.md:1979",
           "observation": "Сохранённый отчёт с изменённым выражением адреса получает отказ proof.effect.",
           "result": "checked",
           "facts": {
@@ -1895,7 +1897,7 @@
         },
         {
           "object": "Подмена адреса",
-          "location": "tools/taskctl/README.md:1952",
+          "location": "tools/taskctl/README.md:1979",
           "observation": "Сохранённый отчёт с изменённым выражением адреса получает отказ proof.effect.",
           "result": "checked",
           "facts": {
@@ -1912,13 +1914,13 @@
         },
         {
           "object": "Прямой JSON",
-          "location": "tools/taskctl/README.md:1899",
+          "location": "tools/taskctl/README.md:1926",
           "observation": "Документирована прежняя схема. Диспетчер передаёт её отдельному валидатору status и payload, покрытому регрессионной проверкой.",
           "result": "checked",
           "facts": {
             "schema": [
               {
-                "location": "tools/taskctl/README.md:1899",
+                "location": "tools/taskctl/README.md:1926",
                 "text": "Документирована прежняя схема. Диспетчер передаёт её отдельному валидатору status и payload, покрытому регрессионной проверкой.",
                 "case": "Прямой JSON",
                 "forms": [
@@ -1932,7 +1934,7 @@
         },
         {
           "object": "Прямой JSON",
-          "location": "tools/taskctl/README.md:1899",
+          "location": "tools/taskctl/README.md:1926",
           "observation": "Документирована прежняя схема. Диспетчер передаёт её отдельному валидатору status и payload, покрытому регрессионной проверкой.",
           "result": "checked",
           "facts": {
@@ -1945,7 +1947,7 @@
             ],
             "output": [
               {
-                "location": "internal/reviewaudit/naming_effect.go:74",
+                "location": "internal/reviewaudit/naming_effect.go:85",
                 "text": "Документирована прежняя схема. Диспетчер передаёт её отдельному валидатору status и payload, покрытому регрессионной проверкой.",
                 "case": "Прямой JSON",
                 "forms": [
@@ -1958,7 +1960,7 @@
         },
         {
           "object": "Прямой JSON",
-          "location": "tools/taskctl/README.md:1899",
+          "location": "tools/taskctl/README.md:1926",
           "observation": "Документирована прежняя схема. Диспетчер передаёт её отдельному валидатору status и payload, покрытому регрессионной проверкой.",
           "result": "checked",
           "facts": {
@@ -2018,9 +2020,21 @@
       "applicability": "applicable",
       "evidence": [
         {
+          "object": "SSE использует прежнюю проверку завершения альтернативной ветки и ResponseWriter.",
+          "location": "internal/reviewaudit/naming_http_stream_handler.go:62",
+          "observation": "SSE использует прежнюю проверку завершения альтернативной ветки и ResponseWriter.",
+          "result": "checked"
+        },
+        {
           "object": "CLI-регрессия прямого HTML и redirect.",
           "location": "tools/taskctl/auditrecord_test.go:185",
           "observation": "CLI-регрессия прямого HTML и redirect.",
+          "result": "checked"
+        },
+        {
+          "object": "Отдельный тест проверяет NotFound в соседней ветке и подмену writer обработчика SSE.",
+          "location": "internal/reviewaudit/naming_http_stream_test.go:8",
+          "observation": "Отдельный тест проверяет NotFound в соседней ветке и подмену writer обработчика SSE.",
           "result": "checked"
         },
         {
@@ -2031,7 +2045,7 @@
         }
       ],
       "id": "common-architecture:ARCH-007",
-      "reason": "Форма прямых доказательств и их штатные потребители сохранены.",
+      "reason": "Формат прямых доказательств и проверка SSE сохранены.",
       "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта."
@@ -2047,7 +2061,7 @@
         },
         {
           "object": "Декларации разрешаются из Go-файлов снимка.",
-          "location": "internal/reviewaudit/naming_http_response.go:22",
+          "location": "internal/reviewaudit/naming_http_response.go:21",
           "observation": "Декларации разрешаются из Go-файлов снимка.",
           "result": "checked"
         }
@@ -2088,7 +2102,7 @@
       "evidence": [
         {
           "object": "Адрес и статус перенаправления сверяются с действующим вызовом.",
-          "location": "internal/reviewaudit/naming_http_response.go:99",
+          "location": "internal/reviewaudit/naming_http_response.go:98",
           "observation": "Адрес и статус перенаправления сверяются с действующим вызовом.",
           "result": "checked"
         },
@@ -2140,50 +2154,50 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "internal/reviewaudit/naming_http_response.go:22",
-          "location": "internal/reviewaudit/naming_http_response.go:22",
+          "object": "internal/reviewaudit/naming_http_response.go:21",
+          "location": "internal/reviewaudit/naming_http_response.go:21",
           "observation": "Снимок пакета определяет допустимые объявления методов.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:22",
+                "location": "internal/reviewaudit/naming_http_response.go:21",
                 "text": "Снимок пакета определяет допустимые объявления методов."
               }
             ],
             "classification": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:22",
+                "location": "internal/reviewaudit/naming_http_response.go:21",
                 "text": "Причина определяется проверяемой операцией и передаётся вызывающему.",
                 "value": "ошибка проверки доказательства",
                 "verdict": "forwarded",
-                "quote": "files, err := g.nameHTTPGoPackage(entry)"
+                "quote": "files, err := g.nameGoPackage(entry)"
               }
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:24",
+                "location": "internal/reviewaudit/naming_http_response.go:23",
                 "text": "Граница возвращает ошибку, сохраняя контекст операции.",
                 "quote": "return fmt.Errorf(\"proof.effect: %w\", err)"
               }
             ],
             "boundary": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:24",
+                "location": "internal/reviewaudit/naming_http_response.go:23",
                 "text": "CLI отклоняет доказательство и сообщает причину.",
                 "value": "proof.effect"
               }
             ],
             "cause": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:24",
+                "location": "internal/reviewaudit/naming_http_response.go:23",
                 "text": "Диагностика доступна вызывающему в результате проверки.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:24",
+                "location": "internal/reviewaudit/naming_http_response.go:23",
                 "text": "Причина формируется у проверяемой операции и передаётся к границе вывода.",
                 "verdict": "once"
               }
@@ -2191,20 +2205,20 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:30",
-          "location": "internal/reviewaudit/naming_http_response.go:30",
+          "object": "internal/reviewaudit/naming_http_response.go:29",
+          "location": "internal/reviewaudit/naming_http_response.go:29",
           "observation": "Ссылка разрешается в единственный метод с подходящим типом получателя.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:30",
+                "location": "internal/reviewaudit/naming_http_response.go:29",
                 "text": "Ссылка разрешается в единственный метод с подходящим типом получателя."
               }
             ],
             "classification": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:30",
+                "location": "internal/reviewaudit/naming_http_response.go:29",
                 "text": "Причина определяется проверяемой операцией и передаётся вызывающему.",
                 "value": "ошибка проверки доказательства",
                 "verdict": "forwarded",
@@ -2213,28 +2227,28 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:32",
+                "location": "internal/reviewaudit/naming_http_response.go:31",
                 "text": "Граница возвращает ошибку, сохраняя контекст операции.",
                 "quote": "return fmt.Errorf(\"proof.effect: %w\", err)"
               }
             ],
             "boundary": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:32",
+                "location": "internal/reviewaudit/naming_http_response.go:31",
                 "text": "CLI отклоняет доказательство и сообщает причину.",
                 "value": "proof.effect"
               }
             ],
             "cause": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:32",
+                "location": "internal/reviewaudit/naming_http_response.go:31",
                 "text": "Диагностика доступна вызывающему в результате проверки.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:32",
+                "location": "internal/reviewaudit/naming_http_response.go:31",
                 "text": "Причина формируется у проверяемой операции и передаётся к границе вывода.",
                 "verdict": "once"
               }
@@ -2242,20 +2256,20 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:37",
-          "location": "internal/reviewaudit/naming_http_response.go:37",
+          "object": "internal/reviewaudit/naming_http_response.go:36",
+          "location": "internal/reviewaudit/naming_http_response.go:36",
           "observation": "Для перехода найдена конкретная операция и её аргументы.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:37",
+                "location": "internal/reviewaudit/naming_http_response.go:36",
                 "text": "Для перехода найдена конкретная операция и её аргументы."
               }
             ],
             "classification": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:37",
+                "location": "internal/reviewaudit/naming_http_response.go:36",
                 "text": "Причина определяется проверяемой операцией и передаётся вызывающему.",
                 "value": "ошибка проверки доказательства",
                 "verdict": "forwarded",
@@ -2264,28 +2278,28 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:41",
+                "location": "internal/reviewaudit/naming_http_response.go:40",
                 "text": "Граница возвращает ошибку, сохраняя контекст операции.",
                 "quote": "return fmt.Errorf(\"proof.effect: %w\", err)"
               }
             ],
             "boundary": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:41",
+                "location": "internal/reviewaudit/naming_http_response.go:40",
                 "text": "CLI отклоняет доказательство и сообщает причину.",
                 "value": "proof.effect"
               }
             ],
             "cause": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:41",
+                "location": "internal/reviewaudit/naming_http_response.go:40",
                 "text": "Диагностика доступна вызывающему в результате проверки.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:41",
+                "location": "internal/reviewaudit/naming_http_response.go:40",
                 "text": "Причина формируется у проверяемой операции и передаётся к границе вывода.",
                 "verdict": "once"
               }
@@ -2293,20 +2307,20 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:56",
-          "location": "internal/reviewaudit/naming_http_response.go:56",
+          "object": "internal/reviewaudit/naming_http_response.go:55",
+          "location": "internal/reviewaudit/naming_http_response.go:55",
           "observation": "Лишь после проверки завершения пути значения передаются дальше.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:56",
+                "location": "internal/reviewaudit/naming_http_response.go:55",
                 "text": "Лишь после проверки завершения пути значения передаются дальше."
               }
             ],
             "classification": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:56",
+                "location": "internal/reviewaudit/naming_http_response.go:55",
                 "text": "Причина определяется проверяемой операцией и передаётся вызывающему.",
                 "value": "ошибка проверки доказательства",
                 "verdict": "forwarded",
@@ -2315,28 +2329,28 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:57",
+                "location": "internal/reviewaudit/naming_http_response.go:56",
                 "text": "Граница возвращает ошибку, сохраняя контекст операции.",
                 "quote": "return err"
               }
             ],
             "boundary": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:57",
+                "location": "internal/reviewaudit/naming_http_response.go:56",
                 "text": "CLI отклоняет доказательство и сообщает причину.",
                 "value": "proof.effect"
               }
             ],
             "cause": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:57",
+                "location": "internal/reviewaudit/naming_http_response.go:56",
                 "text": "Диагностика доступна вызывающему в результате проверки.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:57",
+                "location": "internal/reviewaudit/naming_http_response.go:56",
                 "text": "Причина формируется у проверяемой операции и передаётся к границе вывода.",
                 "verdict": "once"
               }
@@ -2344,20 +2358,20 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:71",
-          "location": "internal/reviewaudit/naming_http_response.go:71",
+          "object": "internal/reviewaudit/naming_http_response.go:70",
+          "location": "internal/reviewaudit/naming_http_response.go:70",
           "observation": "Выражение рендеринга проверяется в фактической функции с теми же параметрами.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:71",
+                "location": "internal/reviewaudit/naming_http_response.go:70",
                 "text": "Выражение рендеринга проверяется в фактической функции с теми же параметрами."
               }
             ],
             "classification": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:71",
+                "location": "internal/reviewaudit/naming_http_response.go:70",
                 "text": "Причина определяется проверяемой операцией и передаётся вызывающему.",
                 "value": "ошибка проверки доказательства",
                 "verdict": "forwarded",
@@ -2366,28 +2380,28 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:73",
+                "location": "internal/reviewaudit/naming_http_response.go:72",
                 "text": "Граница возвращает ошибку, сохраняя контекст операции.",
                 "quote": "return fmt.Errorf(\"proof.effect: %w\", err)"
               }
             ],
             "boundary": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:73",
+                "location": "internal/reviewaudit/naming_http_response.go:72",
                 "text": "CLI отклоняет доказательство и сообщает причину.",
                 "value": "proof.effect"
               }
             ],
             "cause": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:73",
+                "location": "internal/reviewaudit/naming_http_response.go:72",
                 "text": "Диагностика доступна вызывающему в результате проверки.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:73",
+                "location": "internal/reviewaudit/naming_http_response.go:72",
                 "text": "Причина формируется у проверяемой операции и передаётся к границе вывода.",
                 "verdict": "once"
               }
@@ -2395,20 +2409,20 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:80",
-          "location": "internal/reviewaudit/naming_http_response.go:80",
+          "object": "internal/reviewaudit/naming_http_response.go:79",
+          "location": "internal/reviewaudit/naming_http_response.go:79",
           "observation": "Каждый проход местной функции завершает согласованную запись.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:80",
+                "location": "internal/reviewaudit/naming_http_response.go:79",
                 "text": "Каждый проход местной функции завершает согласованную запись."
               }
             ],
             "classification": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:80",
+                "location": "internal/reviewaudit/naming_http_response.go:79",
                 "text": "Причина определяется проверяемой операцией и передаётся вызывающему.",
                 "value": "ошибка проверки доказательства",
                 "verdict": "forwarded",
@@ -2417,28 +2431,28 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:81",
+                "location": "internal/reviewaudit/naming_http_response.go:80",
                 "text": "Граница возвращает ошибку, сохраняя контекст операции.",
                 "quote": "return err"
               }
             ],
             "boundary": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:81",
+                "location": "internal/reviewaudit/naming_http_response.go:80",
                 "text": "CLI отклоняет доказательство и сообщает причину.",
                 "value": "proof.effect"
               }
             ],
             "cause": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:81",
+                "location": "internal/reviewaudit/naming_http_response.go:80",
                 "text": "Диагностика доступна вызывающему в результате проверки.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:81",
+                "location": "internal/reviewaudit/naming_http_response.go:80",
                 "text": "Причина формируется у проверяемой операции и передаётся к границе вывода.",
                 "verdict": "once"
               }
@@ -2446,20 +2460,20 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:92",
-          "location": "internal/reviewaudit/naming_http_response.go:92",
+          "object": "internal/reviewaudit/naming_http_response.go:91",
+          "location": "internal/reviewaudit/naming_http_response.go:91",
           "observation": "Найденный Redirect используется для сверки четырёх аргументов и цитаты.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:92",
+                "location": "internal/reviewaudit/naming_http_response.go:91",
                 "text": "Найденный Redirect используется для сверки четырёх аргументов и цитаты."
               }
             ],
             "classification": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:92",
+                "location": "internal/reviewaudit/naming_http_response.go:91",
                 "text": "Причина определяется проверяемой операцией и передаётся вызывающему.",
                 "value": "ошибка проверки доказательства",
                 "verdict": "forwarded",
@@ -2468,28 +2482,28 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:96",
+                "location": "internal/reviewaudit/naming_http_response.go:95",
                 "text": "Граница возвращает ошибку, сохраняя контекст операции.",
                 "quote": "return fmt.Errorf(\"proof.effect: %w\", err)"
               }
             ],
             "boundary": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:96",
+                "location": "internal/reviewaudit/naming_http_response.go:95",
                 "text": "CLI отклоняет доказательство и сообщает причину.",
                 "value": "proof.effect"
               }
             ],
             "cause": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:96",
+                "location": "internal/reviewaudit/naming_http_response.go:95",
                 "text": "Диагностика доступна вызывающему в результате проверки.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:96",
+                "location": "internal/reviewaudit/naming_http_response.go:95",
                 "text": "Причина формируется у проверяемой операции и передаётся к границе вывода.",
                 "verdict": "once"
               }
@@ -2497,50 +2511,50 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:103",
-          "location": "internal/reviewaudit/naming_http_response.go:103",
+          "object": "internal/reviewaudit/naming_http_response.go:102",
+          "location": "internal/reviewaudit/naming_http_response.go:102",
           "observation": "Снимок пакета нужен для проверки местного ответа с ошибкой.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:103",
+                "location": "internal/reviewaudit/naming_http_response.go:102",
                 "text": "Снимок пакета нужен для проверки местного ответа с ошибкой."
               }
             ],
             "classification": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:103",
+                "location": "internal/reviewaudit/naming_http_response.go:102",
                 "text": "Причина определяется проверяемой операцией и передаётся вызывающему.",
                 "value": "ошибка проверки доказательства",
                 "verdict": "forwarded",
-                "quote": "files, err := g.nameHTTPGoPackage(fn)"
+                "quote": "files, err := g.nameGoPackage(fn)"
               }
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:105",
+                "location": "internal/reviewaudit/naming_http_response.go:104",
                 "text": "Граница возвращает ошибку, сохраняя контекст операции.",
                 "quote": "return fmt.Errorf(\"proof.effect: %w\", err)"
               }
             ],
             "boundary": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:105",
+                "location": "internal/reviewaudit/naming_http_response.go:104",
                 "text": "CLI отклоняет доказательство и сообщает причину.",
                 "value": "proof.effect"
               }
             ],
             "cause": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:105",
+                "location": "internal/reviewaudit/naming_http_response.go:104",
                 "text": "Диагностика доступна вызывающему в результате проверки.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:105",
+                "location": "internal/reviewaudit/naming_http_response.go:104",
                 "text": "Причина формируется у проверяемой операции и передаётся к границе вывода.",
                 "verdict": "once"
               }
@@ -2548,20 +2562,20 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:109",
-          "location": "internal/reviewaudit/naming_http_response.go:109",
+          "object": "internal/reviewaudit/naming_http_response.go:108",
+          "location": "internal/reviewaudit/naming_http_response.go:108",
           "observation": "Заявленный Redirect должен быть достижимым завершением отдельного пути.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:109",
+                "location": "internal/reviewaudit/naming_http_response.go:108",
                 "text": "Заявленный Redirect должен быть достижимым завершением отдельного пути."
               }
             ],
             "classification": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:109",
+                "location": "internal/reviewaudit/naming_http_response.go:108",
                 "text": "Причина определяется проверяемой операцией и передаётся вызывающему.",
                 "value": "ошибка проверки доказательства",
                 "verdict": "forwarded",
@@ -2570,28 +2584,28 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:110",
+                "location": "internal/reviewaudit/naming_http_response.go:109",
                 "text": "Граница возвращает ошибку, сохраняя контекст операции.",
                 "quote": "return err"
               }
             ],
             "boundary": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:110",
+                "location": "internal/reviewaudit/naming_http_response.go:109",
                 "text": "CLI отклоняет доказательство и сообщает причину.",
                 "value": "proof.effect"
               }
             ],
             "cause": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:110",
+                "location": "internal/reviewaudit/naming_http_response.go:109",
                 "text": "Диагностика доступна вызывающему в результате проверки.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:110",
+                "location": "internal/reviewaudit/naming_http_response.go:109",
                 "text": "Причина формируется у проверяемой операции и передаётся к границе вывода.",
                 "verdict": "once"
               }
@@ -2754,15 +2768,15 @@
       ],
       "id": "common-architecture:ARCH-014",
       "objects": [
-        "internal/reviewaudit/naming_http_response.go:22",
-        "internal/reviewaudit/naming_http_response.go:30",
-        "internal/reviewaudit/naming_http_response.go:37",
-        "internal/reviewaudit/naming_http_response.go:56",
-        "internal/reviewaudit/naming_http_response.go:71",
-        "internal/reviewaudit/naming_http_response.go:80",
-        "internal/reviewaudit/naming_http_response.go:92",
-        "internal/reviewaudit/naming_http_response.go:103",
-        "internal/reviewaudit/naming_http_response.go:109",
+        "internal/reviewaudit/naming_http_response.go:21",
+        "internal/reviewaudit/naming_http_response.go:29",
+        "internal/reviewaudit/naming_http_response.go:36",
+        "internal/reviewaudit/naming_http_response.go:55",
+        "internal/reviewaudit/naming_http_response.go:70",
+        "internal/reviewaudit/naming_http_response.go:79",
+        "internal/reviewaudit/naming_http_response.go:91",
+        "internal/reviewaudit/naming_http_response.go:102",
+        "internal/reviewaudit/naming_http_response.go:108",
         "tools/taskctl/reviewaudit.go:52",
         "tools/taskctl/reviewaudit.go:56",
         "tools/taskctl/reviewaudit.go:17"
@@ -2997,7 +3011,7 @@
             "returned": "f",
             "return_at": "internal/reviewaudit/naming_http_flow.go:40",
             "consumer": "checkNameHTTPHTMLWrite",
-            "consumer_at": "internal/reviewaudit/naming_http_response.go:43"
+            "consumer_at": "internal/reviewaudit/naming_http_response.go:42"
           },
           "object_comparison": {
             "expected": [
@@ -3835,7 +3849,7 @@
             "flow": {
               "caller": "internal/reviewaudit/naming_http_flow.go:253",
               "call_at": "internal/reviewaudit/naming_http_flow.go:261",
-              "use_expression": "len(call.Args) == 3 && g.nameHTTPErrorStatus(fn, call.Args[2]) && (!f.fail || f.isInternalError(call.Args[2]))"
+              "use_expression": "len(call.Args) == 3 \u0026\u0026 g.nameHTTPErrorStatus(fn, call.Args[2]) \u0026\u0026 (!f.fail || f.isInternalError(call.Args[2]))"
             }
           },
           "object_comparison": {
@@ -3999,14 +4013,14 @@
             {
               "word": "cookie",
               "meaning": "Проверяет местный метод cookie с исходным запросом и без закрытия ответа.",
-              "fact": "Проверяет местный метод cookie с исходным запросом и без закрытия ответа. Фрагмент «return err == nil && (out|helper.exits) == nameHTTPUnwritten».",
+              "fact": "Проверяет местный метод cookie с исходным запросом и без закрытия ответа. Фрагмент «return err == nil \u0026\u0026 (out|helper.exits) == nameHTTPUnwritten».",
               "location": "internal/reviewaudit/naming_http_flow.go:319",
               "result": "checked"
             },
             {
               "word": "Method",
               "meaning": "Проверяет местный метод cookie с исходным запросом и без закрытия ответа.",
-              "fact": "Проверяет местный метод cookie с исходным запросом и без закрытия ответа. Фрагмент «return err == nil && (out|helper.exits) == nameHTTPUnwritten».",
+              "fact": "Проверяет местный метод cookie с исходным запросом и без закрытия ответа. Фрагмент «return err == nil \u0026\u0026 (out|helper.exits) == nameHTTPUnwritten».",
               "location": "internal/reviewaudit/naming_http_flow.go:319",
               "result": "checked"
             }
@@ -4020,14 +4034,14 @@
           "observation": "Проверяет местный метод cookie с исходным запросом и без закрытия ответа. Результат используется в scan.",
           "result_evidence": {
             "word": "Method",
-            "returned": "err == nil && (out|helper.exits) == nameHTTPUnwritten",
+            "returned": "err == nil \u0026\u0026 (out|helper.exits) == nameHTTPUnwritten",
             "return_at": "internal/reviewaudit/naming_http_flow.go:319",
             "consumer": "scan",
             "consumer_at": "internal/reviewaudit/naming_http_flow.go:366",
             "flow": {
               "caller": "internal/reviewaudit/naming_http_flow.go:324",
               "call_at": "internal/reviewaudit/naming_http_flow.go:366",
-              "use_expression": "w != nil && f.cookieMethod(local, n)"
+              "use_expression": "w != nil \u0026\u0026 f.cookieMethod(local, n)"
             }
           },
           "object_comparison": {
@@ -4035,10 +4049,10 @@
               "cookie",
               "Method"
             ],
-            "actual": "err == nil && (out|helper.exits) == nameHTTPUnwritten",
+            "actual": "err == nil \u0026\u0026 (out|helper.exits) == nameHTTPUnwritten",
             "actual_at": "internal/reviewaudit/naming_http_flow.go:319",
             "proof": {
-              "expression": "err == nil && (out|helper.exits) == nameHTTPUnwritten",
+              "expression": "err == nil \u0026\u0026 (out|helper.exits) == nameHTTPUnwritten",
               "type": "bool",
               "words": [
                 {
@@ -4046,7 +4060,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_http_flow.go:319",
-                    "quote": "return err == nil && (out|helper.exits) == nameHTTPUnwritten",
+                    "quote": "return err == nil \u0026\u0026 (out|helper.exits) == nameHTTPUnwritten",
                     "value": "err",
                     "text": "Проверяет местный метод cookie с исходным запросом и без закрытия ответа."
                   }
@@ -4056,7 +4070,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_http_flow.go:319",
-                    "quote": "return err == nil && (out|helper.exits) == nameHTTPUnwritten",
+                    "quote": "return err == nil \u0026\u0026 (out|helper.exits) == nameHTTPUnwritten",
                     "value": "err",
                     "text": "Проверяет местный метод cookie с исходным запросом и без закрытия ответа."
                   }
@@ -4152,7 +4166,7 @@
             "returned": "false",
             "return_at": "internal/reviewaudit/naming_http_flow.go:383",
             "consumer": "checkNameHTTPHTMLWrite",
-            "consumer_at": "internal/reviewaudit/naming_http_response.go:53"
+            "consumer_at": "internal/reviewaudit/naming_http_response.go:52"
           },
           "object_comparison": {
             "expected": [
@@ -4246,7 +4260,7 @@
             "returned": "values",
             "return_at": "internal/reviewaudit/naming_http_flow.go:408",
             "consumer": "checkNameHTTPHTMLWrite",
-            "consumer_at": "internal/reviewaudit/naming_http_response.go:59"
+            "consumer_at": "internal/reviewaudit/naming_http_response.go:58"
           },
           "object_comparison": {
             "expected": [
@@ -4596,8 +4610,8 @@
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:16#queryGoSource.checkNameHTTPHTMLWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:16",
+          "object": "internal/reviewaudit/naming_http_response.go:15#queryGoSource.checkNameHTTPHTMLWrite",
+          "location": "internal/reviewaudit/naming_http_response.go:15",
           "symbol": "checkNameHTTPHTMLWrite",
           "check": "meaning",
           "result": "checked",
@@ -4607,49 +4621,49 @@
               "word": "check",
               "meaning": "Проверяет HTML-запись по местной цепочке и ExecuteTemplate с исходным writer.",
               "fact": "Проверяет HTML-запись по местной цепочке и ExecuteTemplate с исходным writer. Фрагмент «func (g *queryGoSource) checkNameHTTPHTMLWrite(e Evidence, entry, helper queryFunc) error {».",
-              "location": "internal/reviewaudit/naming_http_response.go:16",
+              "location": "internal/reviewaudit/naming_http_response.go:15",
               "result": "checked"
             },
             {
               "word": "Name",
               "meaning": "правило соответствия имени и поведения",
               "fact": "Проверяет HTML-запись по местной цепочке и ExecuteTemplate с исходным writer. Фрагмент «func (g *queryGoSource) checkNameHTTPHTMLWrite(e Evidence, entry, helper queryFunc) error {».",
-              "location": "internal/reviewaudit/naming_http_response.go:16",
+              "location": "internal/reviewaudit/naming_http_response.go:15",
               "result": "checked"
             },
             {
               "word": "HTTPHTML",
               "meaning": "HTML-содержимое ответа",
               "fact": "Проверяет HTML-запись по местной цепочке и ExecuteTemplate с исходным writer. Фрагмент «func (g *queryGoSource) checkNameHTTPHTMLWrite(e Evidence, entry, helper queryFunc) error {».",
-              "location": "internal/reviewaudit/naming_http_response.go:16",
+              "location": "internal/reviewaudit/naming_http_response.go:15",
               "result": "checked"
             },
             {
               "word": "Write",
               "meaning": "Проверяет HTML-запись по местной цепочке и ExecuteTemplate с исходным writer.",
               "fact": "Проверяет HTML-запись по местной цепочке и ExecuteTemplate с исходным writer. Фрагмент «func (g *queryGoSource) checkNameHTTPHTMLWrite(e Evidence, entry, helper queryFunc) error {».",
-              "location": "internal/reviewaudit/naming_http_response.go:16",
+              "location": "internal/reviewaudit/naming_http_response.go:15",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:16#queryGoSource.checkNameHTTPHTMLWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:16",
+          "object": "internal/reviewaudit/naming_http_response.go:15#queryGoSource.checkNameHTTPHTMLWrite",
+          "location": "internal/reviewaudit/naming_http_response.go:15",
           "check": "result",
           "result": "not_applicable",
           "observation": "Имя описывает проверку, тест или диагностику. Прикладного возвращаемого объекта нет."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:16#queryGoSource.checkNameHTTPHTMLWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:16",
+          "object": "internal/reviewaudit/naming_http_response.go:15#queryGoSource.checkNameHTTPHTMLWrite",
+          "location": "internal/reviewaudit/naming_http_response.go:15",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает. Переходы могут пополнять временный набор завершённых путей f.exits внутри текущей проверки."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:86#queryGoSource.checkNameHTTPRedirectWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:86",
+          "object": "internal/reviewaudit/naming_http_response.go:85#queryGoSource.checkNameHTTPRedirectWrite",
+          "location": "internal/reviewaudit/naming_http_response.go:85",
           "symbol": "checkNameHTTPRedirectWrite",
           "check": "meaning",
           "result": "checked",
@@ -4659,56 +4673,56 @@
               "word": "check",
               "meaning": "Проверяет достижимость http.Redirect и его writer, запрос, адрес и статус.",
               "fact": "Проверяет достижимость http.Redirect и его writer, запрос, адрес и статус. Фрагмент «func (g *queryGoSource) checkNameHTTPRedirectWrite(e Evidence, fn queryFunc) error {».",
-              "location": "internal/reviewaudit/naming_http_response.go:86",
+              "location": "internal/reviewaudit/naming_http_response.go:85",
               "result": "checked"
             },
             {
               "word": "Name",
               "meaning": "правило соответствия имени и поведения",
               "fact": "Проверяет достижимость http.Redirect и его writer, запрос, адрес и статус. Фрагмент «func (g *queryGoSource) checkNameHTTPRedirectWrite(e Evidence, fn queryFunc) error {».",
-              "location": "internal/reviewaudit/naming_http_response.go:86",
+              "location": "internal/reviewaudit/naming_http_response.go:85",
               "result": "checked"
             },
             {
               "word": "HTTP",
               "meaning": "сценарий HTTP-ответа",
               "fact": "Проверяет достижимость http.Redirect и его writer, запрос, адрес и статус. Фрагмент «func (g *queryGoSource) checkNameHTTPRedirectWrite(e Evidence, fn queryFunc) error {».",
-              "location": "internal/reviewaudit/naming_http_response.go:86",
+              "location": "internal/reviewaudit/naming_http_response.go:85",
               "result": "checked"
             },
             {
               "word": "Redirect",
               "meaning": "http.Redirect",
               "fact": "Проверяет достижимость http.Redirect и его writer, запрос, адрес и статус. Фрагмент «func (g *queryGoSource) checkNameHTTPRedirectWrite(e Evidence, fn queryFunc) error {».",
-              "location": "internal/reviewaudit/naming_http_response.go:86",
+              "location": "internal/reviewaudit/naming_http_response.go:85",
               "result": "checked"
             },
             {
               "word": "Write",
               "meaning": "Проверяет достижимость http.Redirect и его writer, запрос, адрес и статус.",
               "fact": "Проверяет достижимость http.Redirect и его writer, запрос, адрес и статус. Фрагмент «func (g *queryGoSource) checkNameHTTPRedirectWrite(e Evidence, fn queryFunc) error {».",
-              "location": "internal/reviewaudit/naming_http_response.go:86",
+              "location": "internal/reviewaudit/naming_http_response.go:85",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:86#queryGoSource.checkNameHTTPRedirectWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:86",
+          "object": "internal/reviewaudit/naming_http_response.go:85#queryGoSource.checkNameHTTPRedirectWrite",
+          "location": "internal/reviewaudit/naming_http_response.go:85",
           "check": "result",
           "result": "not_applicable",
           "observation": "Имя описывает проверку, тест или диагностику. Прикладного возвращаемого объекта нет."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:86#queryGoSource.checkNameHTTPRedirectWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:86",
+          "object": "internal/reviewaudit/naming_http_response.go:85#queryGoSource.checkNameHTTPRedirectWrite",
+          "location": "internal/reviewaudit/naming_http_response.go:85",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает. Переходы могут пополнять временный набор завершённых путей f.exits внутри текущей проверки."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:115#nameHTTPReceiverMethod",
-          "location": "internal/reviewaudit/naming_http_response.go:115",
+          "object": "internal/reviewaudit/naming_http_response.go:114#nameHTTPReceiverMethod",
+          "location": "internal/reviewaudit/naming_http_response.go:114",
           "symbol": "nameHTTPReceiverMethod",
           "check": "meaning",
           "result": "checked",
@@ -4717,43 +4731,43 @@
             {
               "word": "name",
               "meaning": "Проверяет вызов выбранного метода на неизменённом получателе Go.",
-              "fact": "Проверяет вызов выбранного метода на неизменённом получателе Go. Фрагмент «return ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) &&».",
-              "location": "internal/reviewaudit/naming_http_response.go:118",
+              "fact": "Проверяет вызов выбранного метода на неизменённом получателе Go. Фрагмент «return ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026».",
+              "location": "internal/reviewaudit/naming_http_response.go:117",
               "result": "checked"
             },
             {
               "word": "HTTP",
               "meaning": "сценарий HTTP-ответа",
-              "fact": "Проверяет вызов выбранного метода на неизменённом получателе Go. Фрагмент «return ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) &&».",
-              "location": "internal/reviewaudit/naming_http_response.go:118",
+              "fact": "Проверяет вызов выбранного метода на неизменённом получателе Go. Фрагмент «return ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026».",
+              "location": "internal/reviewaudit/naming_http_response.go:117",
               "result": "checked"
             },
             {
               "word": "Receiver",
               "meaning": "Проверяет вызов выбранного метода на неизменённом получателе Go.",
-              "fact": "Проверяет вызов выбранного метода на неизменённом получателе Go. Фрагмент «return ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) &&».",
-              "location": "internal/reviewaudit/naming_http_response.go:118",
+              "fact": "Проверяет вызов выбранного метода на неизменённом получателе Go. Фрагмент «return ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026».",
+              "location": "internal/reviewaudit/naming_http_response.go:117",
               "result": "checked"
             },
             {
               "word": "Method",
               "meaning": "Проверяет вызов выбранного метода на неизменённом получателе Go.",
-              "fact": "Проверяет вызов выбранного метода на неизменённом получателе Go. Фрагмент «return ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) &&».",
-              "location": "internal/reviewaudit/naming_http_response.go:118",
+              "fact": "Проверяет вызов выбранного метода на неизменённом получателе Go. Фрагмент «return ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026».",
+              "location": "internal/reviewaudit/naming_http_response.go:117",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:115#nameHTTPReceiverMethod",
-          "location": "internal/reviewaudit/naming_http_response.go:118",
+          "object": "internal/reviewaudit/naming_http_response.go:114#nameHTTPReceiverMethod",
+          "location": "internal/reviewaudit/naming_http_response.go:117",
           "check": "result",
           "result": "checked",
           "observation": "Проверяет вызов выбранного метода на неизменённом получателе Go. Результат используется в localWriterMethod.",
           "result_evidence": {
             "word": "Method",
-            "returned": "ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) && nameHTTPParameterStable(fn, receiver, selected)",
-            "return_at": "internal/reviewaudit/naming_http_response.go:118",
+            "returned": "ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026 nameHTTPParameterStable(fn, receiver, selected)",
+            "return_at": "internal/reviewaudit/naming_http_response.go:117",
             "consumer": "localWriterMethod",
             "consumer_at": "internal/reviewaudit/naming_http_flow.go:301",
             "flow": {
@@ -4769,18 +4783,18 @@
               "Receiver",
               "Method"
             ],
-            "actual": "ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) && nameHTTPParameterStable(fn, receiver, selected)",
-            "actual_at": "internal/reviewaudit/naming_http_response.go:118",
+            "actual": "ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026 nameHTTPParameterStable(fn, receiver, selected)",
+            "actual_at": "internal/reviewaudit/naming_http_response.go:117",
             "proof": {
-              "expression": "ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) && nameHTTPParameterStable(fn, receiver, selected)",
+              "expression": "ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026 nameHTTPParameterStable(fn, receiver, selected)",
               "type": "bool",
               "words": [
                 {
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:118",
-                    "quote": "return ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) &&",
+                    "location": "internal/reviewaudit/naming_http_response.go:117",
+                    "quote": "return ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026",
                     "value": "nameUsesObject(selected.X, receiver)",
                     "text": "Проверяет вызов выбранного метода на неизменённом получателе Go."
                   }
@@ -4789,8 +4803,8 @@
                   "word": "HTTP",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:118",
-                    "quote": "return ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) &&",
+                    "location": "internal/reviewaudit/naming_http_response.go:117",
+                    "quote": "return ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026",
                     "value": "nameUsesObject(selected.X, receiver)",
                     "text": "Проверяет вызов выбранного метода на неизменённом получателе Go."
                   }
@@ -4799,8 +4813,8 @@
                   "word": "Receiver",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:118",
-                    "quote": "return ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) &&",
+                    "location": "internal/reviewaudit/naming_http_response.go:117",
+                    "quote": "return ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026",
                     "value": "nameUsesObject(selected.X, receiver)",
                     "text": "Проверяет вызов выбранного метода на неизменённом получателе Go."
                   }
@@ -4809,8 +4823,8 @@
                   "word": "Method",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:118",
-                    "quote": "return ok && receiver != nil && selected.Sel.Name == method && nameUsesObject(selected.X, receiver) &&",
+                    "location": "internal/reviewaudit/naming_http_response.go:117",
+                    "quote": "return ok \u0026\u0026 receiver != nil \u0026\u0026 selected.Sel.Name == method \u0026\u0026 nameUsesObject(selected.X, receiver) \u0026\u0026",
                     "value": "nameUsesObject(selected.X, receiver)",
                     "text": "Проверяет вызов выбранного метода на неизменённом получателе Go."
                   }
@@ -4820,15 +4834,15 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:115#nameHTTPReceiverMethod",
-          "location": "internal/reviewaudit/naming_http_response.go:115",
+          "object": "internal/reviewaudit/naming_http_response.go:114#nameHTTPReceiverMethod",
+          "location": "internal/reviewaudit/naming_http_response.go:114",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:122#queryGoSource.nameHTMLTemplateExecution",
-          "location": "internal/reviewaudit/naming_http_response.go:122",
+          "object": "internal/reviewaudit/naming_http_response.go:121#queryGoSource.nameHTMLTemplateExecution",
+          "location": "internal/reviewaudit/naming_http_response.go:121",
           "symbol": "nameHTMLTemplateExecution",
           "check": "meaning",
           "result": "checked",
@@ -4837,48 +4851,48 @@
             {
               "word": "name",
               "meaning": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами.",
-              "fact": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами. Фрагмент «return ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)».",
-              "location": "internal/reviewaudit/naming_http_response.go:138",
+              "fact": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами. Фрагмент «return ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)».",
+              "location": "internal/reviewaudit/naming_http_response.go:137",
               "result": "checked"
             },
             {
               "word": "HTML",
               "meaning": "HTML-шаблон",
-              "fact": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами. Фрагмент «return ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)».",
-              "location": "internal/reviewaudit/naming_http_response.go:138",
+              "fact": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами. Фрагмент «return ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)».",
+              "location": "internal/reviewaudit/naming_http_response.go:137",
               "result": "checked"
             },
             {
               "word": "Template",
               "meaning": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами.",
-              "fact": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами. Фрагмент «return ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)».",
-              "location": "internal/reviewaudit/naming_http_response.go:138",
+              "fact": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами. Фрагмент «return ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)».",
+              "location": "internal/reviewaudit/naming_http_response.go:137",
               "result": "checked"
             },
             {
               "word": "Execution",
               "meaning": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами.",
-              "fact": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами. Фрагмент «return ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)».",
-              "location": "internal/reviewaudit/naming_http_response.go:138",
+              "fact": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами. Фрагмент «return ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)».",
+              "location": "internal/reviewaudit/naming_http_response.go:137",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:122#queryGoSource.nameHTMLTemplateExecution",
-          "location": "internal/reviewaudit/naming_http_response.go:138",
+          "object": "internal/reviewaudit/naming_http_response.go:121#queryGoSource.nameHTMLTemplateExecution",
+          "location": "internal/reviewaudit/naming_http_response.go:137",
           "check": "result",
           "result": "checked",
           "observation": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами. Результат используется в checkNameHTTPHTMLWrite.",
           "result_evidence": {
             "word": "Execution",
-            "returned": "ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
-            "return_at": "internal/reviewaudit/naming_http_response.go:138",
+            "returned": "ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
+            "return_at": "internal/reviewaudit/naming_http_response.go:137",
             "consumer": "checkNameHTTPHTMLWrite",
-            "consumer_at": "internal/reviewaudit/naming_http_response.go:75",
+            "consumer_at": "internal/reviewaudit/naming_http_response.go:74",
             "flow": {
-              "caller": "internal/reviewaudit/naming_http_response.go:16",
-              "call_at": "internal/reviewaudit/naming_http_response.go:75",
+              "caller": "internal/reviewaudit/naming_http_response.go:15",
+              "call_at": "internal/reviewaudit/naming_http_response.go:74",
               "use_expression": "!g.nameHTMLTemplateExecution(helper, files, render, w.Target, w.Value)"
             }
           },
@@ -4889,18 +4903,18 @@
               "Template",
               "Execution"
             ],
-            "actual": "ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
-            "actual_at": "internal/reviewaudit/naming_http_response.go:138",
+            "actual": "ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
+            "actual_at": "internal/reviewaudit/naming_http_response.go:137",
             "proof": {
-              "expression": "ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
+              "expression": "ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
               "type": "bool",
               "words": [
                 {
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:138",
-                    "quote": "return ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
+                    "location": "internal/reviewaudit/naming_http_response.go:137",
+                    "quote": "return ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
                     "value": "nameHTTPReceiverMethod(fn, field, field.Sel.Name)",
                     "text": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами."
                   }
@@ -4909,8 +4923,8 @@
                   "word": "HTML",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:138",
-                    "quote": "return ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
+                    "location": "internal/reviewaudit/naming_http_response.go:137",
+                    "quote": "return ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
                     "value": "nameHTTPReceiverMethod(fn, field, field.Sel.Name)",
                     "text": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами."
                   }
@@ -4919,8 +4933,8 @@
                   "word": "Template",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:138",
-                    "quote": "return ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
+                    "location": "internal/reviewaudit/naming_http_response.go:137",
+                    "quote": "return ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
                     "value": "nameHTTPReceiverMethod(fn, field, field.Sel.Name)",
                     "text": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами."
                   }
@@ -4929,8 +4943,8 @@
                   "word": "Execution",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:138",
-                    "quote": "return ok && nameHTTPReceiverMethod(fn, field, field.Sel.Name) && g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
+                    "location": "internal/reviewaudit/naming_http_response.go:137",
+                    "quote": "return ok \u0026\u0026 nameHTTPReceiverMethod(fn, field, field.Sel.Name) \u0026\u0026 g.nameHTMLTemplateField(fn, files, field.Sel.Name)",
                     "value": "nameHTTPReceiverMethod(fn, field, field.Sel.Name)",
                     "text": "Проверяет ExecuteTemplate на поле html/template с исходными параметрами."
                   }
@@ -4940,15 +4954,15 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:122#queryGoSource.nameHTMLTemplateExecution",
-          "location": "internal/reviewaudit/naming_http_response.go:122",
+          "object": "internal/reviewaudit/naming_http_response.go:121#queryGoSource.nameHTMLTemplateExecution",
+          "location": "internal/reviewaudit/naming_http_response.go:121",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:199#queryGoSource.nameHTTPRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:199",
+          "object": "internal/reviewaudit/naming_http_response.go:198#queryGoSource.nameHTTPRequest",
+          "location": "internal/reviewaudit/naming_http_response.go:198",
           "symbol": "nameHTTPRequest",
           "check": "meaning",
           "result": "checked",
@@ -4957,42 +4971,42 @@
             {
               "word": "name",
               "meaning": "Проверяет использование второго параметра типа *net/http.Request.",
-              "fact": "Проверяет использование второго параметра типа *net/http.Request. Фрагмент «return ok && g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")».",
-              "location": "internal/reviewaudit/naming_http_response.go:209",
+              "fact": "Проверяет использование второго параметра типа *net/http.Request. Фрагмент «return ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")».",
+              "location": "internal/reviewaudit/naming_http_response.go:208",
               "result": "checked"
             },
             {
               "word": "HTTP",
               "meaning": "сценарий HTTP-ответа",
-              "fact": "Проверяет использование второго параметра типа *net/http.Request. Фрагмент «return ok && g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")».",
-              "location": "internal/reviewaudit/naming_http_response.go:209",
+              "fact": "Проверяет использование второго параметра типа *net/http.Request. Фрагмент «return ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")».",
+              "location": "internal/reviewaudit/naming_http_response.go:208",
               "result": "checked"
             },
             {
               "word": "Request",
               "meaning": "запрос обработчика",
-              "fact": "Проверяет использование второго параметра типа *net/http.Request. Фрагмент «return ok && g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")».",
-              "location": "internal/reviewaudit/naming_http_response.go:209",
+              "fact": "Проверяет использование второго параметра типа *net/http.Request. Фрагмент «return ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")».",
+              "location": "internal/reviewaudit/naming_http_response.go:208",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:199#queryGoSource.nameHTTPRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:209",
+          "object": "internal/reviewaudit/naming_http_response.go:198#queryGoSource.nameHTTPRequest",
+          "location": "internal/reviewaudit/naming_http_response.go:208",
           "check": "result",
           "result": "checked",
           "observation": "Проверяет использование второго параметра типа *net/http.Request. Результат используется в checkNameHTTPHTMLWrite.",
           "result_evidence": {
             "word": "Request",
-            "returned": "ok && g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
-            "return_at": "internal/reviewaudit/naming_http_response.go:209",
+            "returned": "ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+            "return_at": "internal/reviewaudit/naming_http_response.go:208",
             "consumer": "checkNameHTTPHTMLWrite",
-            "consumer_at": "internal/reviewaudit/naming_http_response.go:48",
+            "consumer_at": "internal/reviewaudit/naming_http_response.go:47",
             "flow": {
-              "caller": "internal/reviewaudit/naming_http_response.go:16",
-              "call_at": "internal/reviewaudit/naming_http_response.go:49",
-              "use_expression": "i < len(w.Calls)-1 && (!g.nameHTTPRequest(next, nameHTTPParameter(next, 1)) || !g.nameHTTPOriginalRequest(current, call, 1))"
+              "caller": "internal/reviewaudit/naming_http_response.go:15",
+              "call_at": "internal/reviewaudit/naming_http_response.go:48",
+              "use_expression": "i \u003c len(w.Calls)-1 \u0026\u0026 (!g.nameHTTPRequest(next, nameHTTPParameter(next, 1)) || !g.nameHTTPOriginalRequest(current, call, 1))"
             }
           },
           "object_comparison": {
@@ -5001,18 +5015,18 @@
               "HTTP",
               "Request"
             ],
-            "actual": "ok && g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
-            "actual_at": "internal/reviewaudit/naming_http_response.go:209",
+            "actual": "ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+            "actual_at": "internal/reviewaudit/naming_http_response.go:208",
             "proof": {
-              "expression": "ok && g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+              "expression": "ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
               "type": "bool",
               "words": [
                 {
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:209",
-                    "quote": "return ok && g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+                    "location": "internal/reviewaudit/naming_http_response.go:208",
+                    "quote": "return ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
                     "value": "g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
                     "text": "Проверяет использование второго параметра типа *net/http.Request."
                   }
@@ -5021,8 +5035,8 @@
                   "word": "HTTP",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:209",
-                    "quote": "return ok && g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+                    "location": "internal/reviewaudit/naming_http_response.go:208",
+                    "quote": "return ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
                     "value": "g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
                     "text": "Проверяет использование второго параметра типа *net/http.Request."
                   }
@@ -5031,8 +5045,8 @@
                   "word": "Request",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:209",
-                    "quote": "return ok && g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+                    "location": "internal/reviewaudit/naming_http_response.go:208",
+                    "quote": "return ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
                     "value": "g.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
                     "text": "Проверяет использование второго параметра типа *net/http.Request."
                   }
@@ -5042,15 +5056,15 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:199#queryGoSource.nameHTTPRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:199",
+          "object": "internal/reviewaudit/naming_http_response.go:198#queryGoSource.nameHTTPRequest",
+          "location": "internal/reviewaudit/naming_http_response.go:198",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:212#queryGoSource.nameHTTPOriginalRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:212",
+          "object": "internal/reviewaudit/naming_http_response.go:211#queryGoSource.nameHTTPOriginalRequest",
+          "location": "internal/reviewaudit/naming_http_response.go:211",
           "symbol": "nameHTTPOriginalRequest",
           "check": "meaning",
           "result": "checked",
@@ -5059,49 +5073,49 @@
             {
               "word": "name",
               "meaning": "Проверяет неизменённый исходный запрос в указанном аргументе.",
-              "fact": "Проверяет неизменённый исходный запрос в указанном аргументе. Фрагмент «return slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) &&».",
-              "location": "internal/reviewaudit/naming_http_response.go:213",
+              "fact": "Проверяет неизменённый исходный запрос в указанном аргументе. Фрагмент «return slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026».",
+              "location": "internal/reviewaudit/naming_http_response.go:212",
               "result": "checked"
             },
             {
               "word": "HTTP",
               "meaning": "сценарий HTTP-ответа",
-              "fact": "Проверяет неизменённый исходный запрос в указанном аргументе. Фрагмент «return slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) &&».",
-              "location": "internal/reviewaudit/naming_http_response.go:213",
+              "fact": "Проверяет неизменённый исходный запрос в указанном аргументе. Фрагмент «return slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026».",
+              "location": "internal/reviewaudit/naming_http_response.go:212",
               "result": "checked"
             },
             {
               "word": "Original",
               "meaning": "исходный параметр без подмены",
-              "fact": "Проверяет неизменённый исходный запрос в указанном аргументе. Фрагмент «return slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) &&».",
-              "location": "internal/reviewaudit/naming_http_response.go:213",
+              "fact": "Проверяет неизменённый исходный запрос в указанном аргументе. Фрагмент «return slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026».",
+              "location": "internal/reviewaudit/naming_http_response.go:212",
               "result": "checked"
             },
             {
               "word": "Request",
               "meaning": "запрос обработчика",
-              "fact": "Проверяет неизменённый исходный запрос в указанном аргументе. Фрагмент «return slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) &&».",
-              "location": "internal/reviewaudit/naming_http_response.go:213",
+              "fact": "Проверяет неизменённый исходный запрос в указанном аргументе. Фрагмент «return slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026».",
+              "location": "internal/reviewaudit/naming_http_response.go:212",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:212#queryGoSource.nameHTTPOriginalRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:213",
+          "object": "internal/reviewaudit/naming_http_response.go:211#queryGoSource.nameHTTPOriginalRequest",
+          "location": "internal/reviewaudit/naming_http_response.go:212",
           "check": "result",
           "result": "checked",
           "observation": "Проверяет неизменённый исходный запрос в указанном аргументе. Результат используется в checkNameHTTPHTMLWrite.",
           "result_evidence": {
             "word": "Request",
-            "returned": "slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) && nameHTTPParameterStable(fn, ast.Unparen(call.Args[slot]).(*ast.Ident).Obj, call)",
-            "return_at": "internal/reviewaudit/naming_http_response.go:213",
+            "returned": "slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026 nameHTTPParameterStable(fn, ast.Unparen(call.Args[slot]).(*ast.Ident).Obj, call)",
+            "return_at": "internal/reviewaudit/naming_http_response.go:212",
             "consumer": "checkNameHTTPHTMLWrite",
-            "consumer_at": "internal/reviewaudit/naming_http_response.go:48",
+            "consumer_at": "internal/reviewaudit/naming_http_response.go:47",
             "flow": {
-              "caller": "internal/reviewaudit/naming_http_response.go:16",
-              "call_at": "internal/reviewaudit/naming_http_response.go:49",
-              "use_expression": "i < len(w.Calls)-1 && (!g.nameHTTPRequest(next, nameHTTPParameter(next, 1)) || !g.nameHTTPOriginalRequest(current, call, 1))"
+              "caller": "internal/reviewaudit/naming_http_response.go:15",
+              "call_at": "internal/reviewaudit/naming_http_response.go:48",
+              "use_expression": "i \u003c len(w.Calls)-1 \u0026\u0026 (!g.nameHTTPRequest(next, nameHTTPParameter(next, 1)) || !g.nameHTTPOriginalRequest(current, call, 1))"
             }
           },
           "object_comparison": {
@@ -5111,18 +5125,18 @@
               "Original",
               "Request"
             ],
-            "actual": "slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) && nameHTTPParameterStable(fn, ast.Unparen(call.Args[slot]).(*ast.Ident).Obj, call)",
-            "actual_at": "internal/reviewaudit/naming_http_response.go:213",
+            "actual": "slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026 nameHTTPParameterStable(fn, ast.Unparen(call.Args[slot]).(*ast.Ident).Obj, call)",
+            "actual_at": "internal/reviewaudit/naming_http_response.go:212",
             "proof": {
-              "expression": "slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) && nameHTTPParameterStable(fn, ast.Unparen(call.Args[slot]).(*ast.Ident).Obj, call)",
+              "expression": "slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026 nameHTTPParameterStable(fn, ast.Unparen(call.Args[slot]).(*ast.Ident).Obj, call)",
               "type": "bool",
               "words": [
                 {
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:213",
-                    "quote": "return slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) &&",
+                    "location": "internal/reviewaudit/naming_http_response.go:212",
+                    "quote": "return slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026",
                     "value": "g.nameHTTPRequest(fn, call.Args[slot])",
                     "text": "Проверяет неизменённый исходный запрос в указанном аргументе."
                   }
@@ -5131,8 +5145,8 @@
                   "word": "HTTP",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:213",
-                    "quote": "return slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) &&",
+                    "location": "internal/reviewaudit/naming_http_response.go:212",
+                    "quote": "return slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026",
                     "value": "g.nameHTTPRequest(fn, call.Args[slot])",
                     "text": "Проверяет неизменённый исходный запрос в указанном аргументе."
                   }
@@ -5141,8 +5155,8 @@
                   "word": "Original",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:213",
-                    "quote": "return slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) &&",
+                    "location": "internal/reviewaudit/naming_http_response.go:212",
+                    "quote": "return slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026",
                     "value": "g.nameHTTPRequest(fn, call.Args[slot])",
                     "text": "Проверяет неизменённый исходный запрос в указанном аргументе."
                   }
@@ -5151,8 +5165,8 @@
                   "word": "Request",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:213",
-                    "quote": "return slot < len(call.Args) && g.nameHTTPRequest(fn, call.Args[slot]) &&",
+                    "location": "internal/reviewaudit/naming_http_response.go:212",
+                    "quote": "return slot \u003c len(call.Args) \u0026\u0026 g.nameHTTPRequest(fn, call.Args[slot]) \u0026\u0026",
                     "value": "g.nameHTTPRequest(fn, call.Args[slot])",
                     "text": "Проверяет неизменённый исходный запрос в указанном аргументе."
                   }
@@ -5162,15 +5176,15 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:212#queryGoSource.nameHTTPOriginalRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:212",
+          "object": "internal/reviewaudit/naming_http_response.go:211#queryGoSource.nameHTTPOriginalRequest",
+          "location": "internal/reviewaudit/naming_http_response.go:211",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:217#nameHTTPParameter",
-          "location": "internal/reviewaudit/naming_http_response.go:217",
+          "object": "internal/reviewaudit/naming_http_response.go:216#nameHTTPParameter",
+          "location": "internal/reviewaudit/naming_http_response.go:216",
           "symbol": "nameHTTPParameter",
           "check": "meaning",
           "result": "checked",
@@ -5180,35 +5194,35 @@
               "word": "name",
               "meaning": "Возвращает идентификатор параметра по позиции, включая группы параметров.",
               "fact": "Возвращает идентификатор параметра по позиции, включая группы параметров. Фрагмент «return field.Names[slot]».",
-              "location": "internal/reviewaudit/naming_http_response.go:220",
+              "location": "internal/reviewaudit/naming_http_response.go:219",
               "result": "checked"
             },
             {
               "word": "HTTP",
               "meaning": "сценарий HTTP-ответа",
               "fact": "Возвращает идентификатор параметра по позиции, включая группы параметров. Фрагмент «return field.Names[slot]».",
-              "location": "internal/reviewaudit/naming_http_response.go:220",
+              "location": "internal/reviewaudit/naming_http_response.go:219",
               "result": "checked"
             },
             {
               "word": "Parameter",
               "meaning": "Возвращает идентификатор параметра по позиции, включая группы параметров.",
               "fact": "Возвращает идентификатор параметра по позиции, включая группы параметров. Фрагмент «return field.Names[slot]».",
-              "location": "internal/reviewaudit/naming_http_response.go:220",
+              "location": "internal/reviewaudit/naming_http_response.go:219",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:217#nameHTTPParameter",
-          "location": "internal/reviewaudit/naming_http_response.go:220",
+          "object": "internal/reviewaudit/naming_http_response.go:216#nameHTTPParameter",
+          "location": "internal/reviewaudit/naming_http_response.go:219",
           "check": "result",
           "result": "checked",
           "observation": "Возвращает идентификатор параметра по позиции, включая группы параметров. Результат используется в nameHTTPFlow.",
           "result_evidence": {
             "word": "Parameter",
             "returned": "field.Names[slot]",
-            "return_at": "internal/reviewaudit/naming_http_response.go:220",
+            "return_at": "internal/reviewaudit/naming_http_response.go:219",
             "consumer": "nameHTTPFlow",
             "consumer_at": "internal/reviewaudit/naming_http_flow.go:37"
           },
@@ -5219,7 +5233,7 @@
               "Parameter"
             ],
             "actual": "Names",
-            "actual_at": "internal/reviewaudit/naming_http_response.go:220",
+            "actual_at": "internal/reviewaudit/naming_http_response.go:219",
             "proof": {
               "expression": "field.Names[slot]",
               "type": "*ast.Ident",
@@ -5228,7 +5242,7 @@
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:220",
+                    "location": "internal/reviewaudit/naming_http_response.go:219",
                     "quote": "return field.Names[slot]",
                     "value": "field.Names[slot]",
                     "text": "Возвращает идентификатор параметра по позиции, включая группы параметров."
@@ -5238,7 +5252,7 @@
                   "word": "HTTP",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:220",
+                    "location": "internal/reviewaudit/naming_http_response.go:219",
                     "quote": "return field.Names[slot]",
                     "value": "field.Names[slot]",
                     "text": "Возвращает идентификатор параметра по позиции, включая группы параметров."
@@ -5248,7 +5262,7 @@
                   "word": "Parameter",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:220",
+                    "location": "internal/reviewaudit/naming_http_response.go:219",
                     "quote": "return field.Names[slot]",
                     "value": "field.Names[slot]",
                     "text": "Возвращает идентификатор параметра по позиции, включая группы параметров."
@@ -5259,15 +5273,15 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:217#nameHTTPParameter",
-          "location": "internal/reviewaudit/naming_http_response.go:217",
+          "object": "internal/reviewaudit/naming_http_response.go:216#nameHTTPParameter",
+          "location": "internal/reviewaudit/naming_http_response.go:216",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает."
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:227#nameHTTPParameterStable",
-          "location": "internal/reviewaudit/naming_http_response.go:227",
+          "object": "internal/reviewaudit/naming_http_response.go:226#nameHTTPParameterStable",
+          "location": "internal/reviewaudit/naming_http_response.go:226",
           "symbol": "nameHTTPParameterStable",
           "check": "meaning",
           "result": "checked",
@@ -5276,49 +5290,49 @@
             {
               "word": "name",
               "meaning": "Проверяет неизменность значения параметра между объявлением и чтением.",
-              "fact": "Проверяет неизменность значения параметра между объявлением и чтением. Фрагмент «return ok && namePointerResultStable(fn.node.Body, decl, at, obj)».",
-              "location": "internal/reviewaudit/naming_http_response.go:232",
+              "fact": "Проверяет неизменность значения параметра между объявлением и чтением. Фрагмент «return ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)».",
+              "location": "internal/reviewaudit/naming_http_response.go:231",
               "result": "checked"
             },
             {
               "word": "HTTP",
               "meaning": "сценарий HTTP-ответа",
-              "fact": "Проверяет неизменность значения параметра между объявлением и чтением. Фрагмент «return ok && namePointerResultStable(fn.node.Body, decl, at, obj)».",
-              "location": "internal/reviewaudit/naming_http_response.go:232",
+              "fact": "Проверяет неизменность значения параметра между объявлением и чтением. Фрагмент «return ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)».",
+              "location": "internal/reviewaudit/naming_http_response.go:231",
               "result": "checked"
             },
             {
               "word": "Parameter",
               "meaning": "Проверяет неизменность значения параметра между объявлением и чтением.",
-              "fact": "Проверяет неизменность значения параметра между объявлением и чтением. Фрагмент «return ok && namePointerResultStable(fn.node.Body, decl, at, obj)».",
-              "location": "internal/reviewaudit/naming_http_response.go:232",
+              "fact": "Проверяет неизменность значения параметра между объявлением и чтением. Фрагмент «return ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)».",
+              "location": "internal/reviewaudit/naming_http_response.go:231",
               "result": "checked"
             },
             {
               "word": "Stable",
               "meaning": "неизменность до чтения",
-              "fact": "Проверяет неизменность значения параметра между объявлением и чтением. Фрагмент «return ok && namePointerResultStable(fn.node.Body, decl, at, obj)».",
-              "location": "internal/reviewaudit/naming_http_response.go:232",
+              "fact": "Проверяет неизменность значения параметра между объявлением и чтением. Фрагмент «return ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)».",
+              "location": "internal/reviewaudit/naming_http_response.go:231",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:227#nameHTTPParameterStable",
-          "location": "internal/reviewaudit/naming_http_response.go:232",
+          "object": "internal/reviewaudit/naming_http_response.go:226#nameHTTPParameterStable",
+          "location": "internal/reviewaudit/naming_http_response.go:231",
           "check": "result",
           "result": "checked",
           "observation": "Проверяет неизменность значения параметра между объявлением и чтением. Результат используется в value.",
           "result_evidence": {
             "word": "Stable",
-            "returned": "ok && namePointerResultStable(fn.node.Body, decl, at, obj)",
-            "return_at": "internal/reviewaudit/naming_http_response.go:232",
+            "returned": "ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)",
+            "return_at": "internal/reviewaudit/naming_http_response.go:231",
             "consumer": "value",
             "consumer_at": "internal/reviewaudit/naming_http_flow.go:453",
             "flow": {
               "caller": "internal/reviewaudit/naming_http_flow.go:444",
               "call_at": "internal/reviewaudit/naming_http_flow.go:453",
-              "use_expression": "value != nil && nameHTTPParameterStable(f.fn, e.Obj, e)"
+              "use_expression": "value != nil \u0026\u0026 nameHTTPParameterStable(f.fn, e.Obj, e)"
             }
           },
           "object_comparison": {
@@ -5328,18 +5342,18 @@
               "Parameter",
               "Stable"
             ],
-            "actual": "ok && namePointerResultStable(fn.node.Body, decl, at, obj)",
-            "actual_at": "internal/reviewaudit/naming_http_response.go:232",
+            "actual": "ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)",
+            "actual_at": "internal/reviewaudit/naming_http_response.go:231",
             "proof": {
-              "expression": "ok && namePointerResultStable(fn.node.Body, decl, at, obj)",
+              "expression": "ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)",
               "type": "bool",
               "words": [
                 {
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:232",
-                    "quote": "return ok && namePointerResultStable(fn.node.Body, decl, at, obj)",
+                    "location": "internal/reviewaudit/naming_http_response.go:231",
+                    "quote": "return ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)",
                     "value": "namePointerResultStable(fn.node.Body, decl, at, obj)",
                     "text": "Проверяет неизменность значения параметра между объявлением и чтением."
                   }
@@ -5348,8 +5362,8 @@
                   "word": "HTTP",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:232",
-                    "quote": "return ok && namePointerResultStable(fn.node.Body, decl, at, obj)",
+                    "location": "internal/reviewaudit/naming_http_response.go:231",
+                    "quote": "return ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)",
                     "value": "namePointerResultStable(fn.node.Body, decl, at, obj)",
                     "text": "Проверяет неизменность значения параметра между объявлением и чтением."
                   }
@@ -5358,8 +5372,8 @@
                   "word": "Parameter",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:232",
-                    "quote": "return ok && namePointerResultStable(fn.node.Body, decl, at, obj)",
+                    "location": "internal/reviewaudit/naming_http_response.go:231",
+                    "quote": "return ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)",
                     "value": "namePointerResultStable(fn.node.Body, decl, at, obj)",
                     "text": "Проверяет неизменность значения параметра между объявлением и чтением."
                   }
@@ -5368,8 +5382,8 @@
                   "word": "Stable",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_response.go:232",
-                    "quote": "return ok && namePointerResultStable(fn.node.Body, decl, at, obj)",
+                    "location": "internal/reviewaudit/naming_http_response.go:231",
+                    "quote": "return ok \u0026\u0026 namePointerResultStable(fn.node.Body, decl, at, obj)",
                     "value": "namePointerResultStable(fn.node.Body, decl, at, obj)",
                     "text": "Проверяет неизменность значения параметра между объявлением и чтением."
                   }
@@ -5379,8 +5393,8 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:227#nameHTTPParameterStable",
-          "location": "internal/reviewaudit/naming_http_response.go:227",
+          "object": "internal/reviewaudit/naming_http_response.go:226#nameHTTPParameterStable",
+          "location": "internal/reviewaudit/naming_http_response.go:226",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает."
@@ -5768,8 +5782,8 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_write.go:173#queryGoSource.nameHTTPParam",
-          "location": "internal/reviewaudit/naming_http_write.go:173",
+          "object": "internal/reviewaudit/naming_http_write.go:179#queryGoSource.nameHTTPParam",
+          "location": "internal/reviewaudit/naming_http_write.go:179",
           "symbol": "nameHTTPParam",
           "check": "meaning",
           "result": "checked",
@@ -5778,42 +5792,42 @@
             {
               "word": "name",
               "meaning": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции.",
-              "fact": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции. Фрагмент «return ok && g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")».",
-              "location": "internal/reviewaudit/naming_http_write.go:178",
+              "fact": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции. Фрагмент «return ok \u0026\u0026 g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")».",
+              "location": "internal/reviewaudit/naming_http_write.go:184",
               "result": "checked"
             },
             {
               "word": "HTTP",
               "meaning": "сценарий HTTP-ответа",
-              "fact": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции. Фрагмент «return ok && g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")».",
-              "location": "internal/reviewaudit/naming_http_write.go:178",
+              "fact": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции. Фрагмент «return ok \u0026\u0026 g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")».",
+              "location": "internal/reviewaudit/naming_http_write.go:184",
               "result": "checked"
             },
             {
               "word": "Param",
               "meaning": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции.",
-              "fact": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции. Фрагмент «return ok && g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")».",
-              "location": "internal/reviewaudit/naming_http_write.go:178",
+              "fact": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции. Фрагмент «return ok \u0026\u0026 g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")».",
+              "location": "internal/reviewaudit/naming_http_write.go:184",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_http_write.go:173#queryGoSource.nameHTTPParam",
-          "location": "internal/reviewaudit/naming_http_write.go:178",
+          "object": "internal/reviewaudit/naming_http_write.go:179#queryGoSource.nameHTTPParam",
+          "location": "internal/reviewaudit/naming_http_write.go:184",
           "check": "result",
           "result": "checked",
           "observation": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции. Результат используется в localWriterMethod.",
           "result_evidence": {
             "word": "Param",
-            "returned": "ok && g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
-            "return_at": "internal/reviewaudit/naming_http_write.go:178",
+            "returned": "ok \u0026\u0026 g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
+            "return_at": "internal/reviewaudit/naming_http_write.go:184",
             "consumer": "localWriterMethod",
             "consumer_at": "internal/reviewaudit/naming_http_flow.go:304",
             "flow": {
               "caller": "internal/reviewaudit/naming_http_flow.go:299",
               "call_at": "internal/reviewaudit/naming_http_flow.go:304",
-              "use_expression": "w != nil && f.g.nameHTTPParam(local, w, 0)"
+              "use_expression": "w != nil \u0026\u0026 f.g.nameHTTPParam(local, w, 0)"
             }
           },
           "object_comparison": {
@@ -5822,18 +5836,18 @@
               "HTTP",
               "Param"
             ],
-            "actual": "ok && g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
-            "actual_at": "internal/reviewaudit/naming_http_write.go:178",
+            "actual": "ok \u0026\u0026 g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
+            "actual_at": "internal/reviewaudit/naming_http_write.go:184",
             "proof": {
-              "expression": "ok && g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
+              "expression": "ok \u0026\u0026 g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
               "type": "bool",
               "words": [
                 {
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_write.go:178",
-                    "quote": "return ok && g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
+                    "location": "internal/reviewaudit/naming_http_write.go:184",
+                    "quote": "return ok \u0026\u0026 g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
                     "value": "g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
                     "text": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции."
                   }
@@ -5842,8 +5856,8 @@
                   "word": "HTTP",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_write.go:178",
-                    "quote": "return ok && g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
+                    "location": "internal/reviewaudit/naming_http_write.go:184",
+                    "quote": "return ok \u0026\u0026 g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
                     "value": "g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
                     "text": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции."
                   }
@@ -5852,8 +5866,8 @@
                   "word": "Param",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_http_write.go:178",
-                    "quote": "return ok && g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
+                    "location": "internal/reviewaudit/naming_http_write.go:184",
+                    "quote": "return ok \u0026\u0026 g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
                     "value": "g.namePackageSelector(fn, field.Type, \"net/http\", \"ResponseWriter\")",
                     "text": "Проверяет, что идентификатор связан с net/http.ResponseWriter в заданной позиции."
                   }
@@ -5863,8 +5877,8 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_http_write.go:173#queryGoSource.nameHTTPParam",
-          "location": "internal/reviewaudit/naming_http_write.go:173",
+          "object": "internal/reviewaudit/naming_http_write.go:179#queryGoSource.nameHTTPParam",
+          "location": "internal/reviewaudit/naming_http_write.go:179",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Операция разбирает AST и локальное состояние прогона. В исследуемый ResponseWriter и отчёт она ничего не записывает."
@@ -6053,14 +6067,14 @@
         {
           "path": "internal/reviewaudit/naming_http_response.go",
           "objects": [
-            "internal/reviewaudit/naming_http_response.go:16#queryGoSource.checkNameHTTPHTMLWrite",
-            "internal/reviewaudit/naming_http_response.go:86#queryGoSource.checkNameHTTPRedirectWrite",
-            "internal/reviewaudit/naming_http_response.go:115#nameHTTPReceiverMethod",
-            "internal/reviewaudit/naming_http_response.go:122#queryGoSource.nameHTMLTemplateExecution",
-            "internal/reviewaudit/naming_http_response.go:199#queryGoSource.nameHTTPRequest",
-            "internal/reviewaudit/naming_http_response.go:212#queryGoSource.nameHTTPOriginalRequest",
-            "internal/reviewaudit/naming_http_response.go:217#nameHTTPParameter",
-            "internal/reviewaudit/naming_http_response.go:227#nameHTTPParameterStable"
+            "internal/reviewaudit/naming_http_response.go:15#queryGoSource.checkNameHTTPHTMLWrite",
+            "internal/reviewaudit/naming_http_response.go:85#queryGoSource.checkNameHTTPRedirectWrite",
+            "internal/reviewaudit/naming_http_response.go:114#nameHTTPReceiverMethod",
+            "internal/reviewaudit/naming_http_response.go:121#queryGoSource.nameHTMLTemplateExecution",
+            "internal/reviewaudit/naming_http_response.go:198#queryGoSource.nameHTTPRequest",
+            "internal/reviewaudit/naming_http_response.go:211#queryGoSource.nameHTTPOriginalRequest",
+            "internal/reviewaudit/naming_http_response.go:216#nameHTTPParameter",
+            "internal/reviewaudit/naming_http_response.go:226#nameHTTPParameterStable"
           ]
         },
         {
@@ -6073,7 +6087,7 @@
         {
           "path": "internal/reviewaudit/naming_http_write.go",
           "objects": [
-            "internal/reviewaudit/naming_http_write.go:173#queryGoSource.nameHTTPParam"
+            "internal/reviewaudit/naming_http_write.go:179#queryGoSource.nameHTTPParam"
           ]
         },
         {
@@ -6110,17 +6124,17 @@
         "internal/reviewaudit/naming_http_flow.go:427#nameHTTPFlow.boolean",
         "internal/reviewaudit/naming_http_flow.go:444#nameHTTPFlow.value",
         "internal/reviewaudit/naming_http_flow.go:508#nameHTTPFlow.packageConstant",
-        "internal/reviewaudit/naming_http_response.go:16#queryGoSource.checkNameHTTPHTMLWrite",
-        "internal/reviewaudit/naming_http_response.go:86#queryGoSource.checkNameHTTPRedirectWrite",
-        "internal/reviewaudit/naming_http_response.go:115#nameHTTPReceiverMethod",
-        "internal/reviewaudit/naming_http_response.go:122#queryGoSource.nameHTMLTemplateExecution",
-        "internal/reviewaudit/naming_http_response.go:199#queryGoSource.nameHTTPRequest",
-        "internal/reviewaudit/naming_http_response.go:212#queryGoSource.nameHTTPOriginalRequest",
-        "internal/reviewaudit/naming_http_response.go:217#nameHTTPParameter",
-        "internal/reviewaudit/naming_http_response.go:227#nameHTTPParameterStable",
+        "internal/reviewaudit/naming_http_response.go:15#queryGoSource.checkNameHTTPHTMLWrite",
+        "internal/reviewaudit/naming_http_response.go:85#queryGoSource.checkNameHTTPRedirectWrite",
+        "internal/reviewaudit/naming_http_response.go:114#nameHTTPReceiverMethod",
+        "internal/reviewaudit/naming_http_response.go:121#queryGoSource.nameHTMLTemplateExecution",
+        "internal/reviewaudit/naming_http_response.go:198#queryGoSource.nameHTTPRequest",
+        "internal/reviewaudit/naming_http_response.go:211#queryGoSource.nameHTTPOriginalRequest",
+        "internal/reviewaudit/naming_http_response.go:216#nameHTTPParameter",
+        "internal/reviewaudit/naming_http_response.go:226#nameHTTPParameterStable",
         "internal/reviewaudit/naming_http_response_test.go:127#TestNameHTTPRedirectResponse",
         "internal/reviewaudit/naming_http_response_test.go:219#TestNameHTTPResponseChain",
-        "internal/reviewaudit/naming_http_write.go:173#queryGoSource.nameHTTPParam",
+        "internal/reviewaudit/naming_http_write.go:179#queryGoSource.nameHTTPParam",
         "tools/taskctl/auditrecord_test.go:267#TestCLIRecordNameHTTPBranches"
       ],
       "reason": "Смысл, возвращаемые объекты и записи разобраны для функций, изменённых в аудите HTTP и его тестах.",
@@ -6233,44 +6247,44 @@
           "location": "internal/reviewaudit/naming_http_flow.go:508"
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:16#queryGoSource.checkNameHTTPHTMLWrite",
+          "object": "internal/reviewaudit/naming_http_response.go:15#queryGoSource.checkNameHTTPHTMLWrite",
           "symbol": "checkNameHTTPHTMLWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:16"
+          "location": "internal/reviewaudit/naming_http_response.go:15"
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:86#queryGoSource.checkNameHTTPRedirectWrite",
+          "object": "internal/reviewaudit/naming_http_response.go:85#queryGoSource.checkNameHTTPRedirectWrite",
           "symbol": "checkNameHTTPRedirectWrite",
-          "location": "internal/reviewaudit/naming_http_response.go:86"
+          "location": "internal/reviewaudit/naming_http_response.go:85"
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:115#nameHTTPReceiverMethod",
+          "object": "internal/reviewaudit/naming_http_response.go:114#nameHTTPReceiverMethod",
           "symbol": "nameHTTPReceiverMethod",
-          "location": "internal/reviewaudit/naming_http_response.go:115"
+          "location": "internal/reviewaudit/naming_http_response.go:114"
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:122#queryGoSource.nameHTMLTemplateExecution",
+          "object": "internal/reviewaudit/naming_http_response.go:121#queryGoSource.nameHTMLTemplateExecution",
           "symbol": "nameHTMLTemplateExecution",
-          "location": "internal/reviewaudit/naming_http_response.go:122"
+          "location": "internal/reviewaudit/naming_http_response.go:121"
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:199#queryGoSource.nameHTTPRequest",
+          "object": "internal/reviewaudit/naming_http_response.go:198#queryGoSource.nameHTTPRequest",
           "symbol": "nameHTTPRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:199"
+          "location": "internal/reviewaudit/naming_http_response.go:198"
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:212#queryGoSource.nameHTTPOriginalRequest",
+          "object": "internal/reviewaudit/naming_http_response.go:211#queryGoSource.nameHTTPOriginalRequest",
           "symbol": "nameHTTPOriginalRequest",
-          "location": "internal/reviewaudit/naming_http_response.go:212"
+          "location": "internal/reviewaudit/naming_http_response.go:211"
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:217#nameHTTPParameter",
+          "object": "internal/reviewaudit/naming_http_response.go:216#nameHTTPParameter",
           "symbol": "nameHTTPParameter",
-          "location": "internal/reviewaudit/naming_http_response.go:217"
+          "location": "internal/reviewaudit/naming_http_response.go:216"
         },
         {
-          "object": "internal/reviewaudit/naming_http_response.go:227#nameHTTPParameterStable",
+          "object": "internal/reviewaudit/naming_http_response.go:226#nameHTTPParameterStable",
           "symbol": "nameHTTPParameterStable",
-          "location": "internal/reviewaudit/naming_http_response.go:227"
+          "location": "internal/reviewaudit/naming_http_response.go:226"
         },
         {
           "object": "internal/reviewaudit/naming_http_response_test.go:127#TestNameHTTPRedirectResponse",
@@ -6283,9 +6297,9 @@
           "location": "internal/reviewaudit/naming_http_response_test.go:219"
         },
         {
-          "object": "internal/reviewaudit/naming_http_write.go:173#queryGoSource.nameHTTPParam",
+          "object": "internal/reviewaudit/naming_http_write.go:179#queryGoSource.nameHTTPParam",
           "symbol": "nameHTTPParam",
-          "location": "internal/reviewaudit/naming_http_write.go:173"
+          "location": "internal/reviewaudit/naming_http_write.go:179"
         },
         {
           "object": "tools/taskctl/auditrecord_test.go:267#TestCLIRecordNameHTTPBranches",
@@ -6369,7 +6383,7 @@
         },
         {
           "object": "Позиция slot определяет сверяемый аргумент вызова.",
-          "location": "internal/reviewaudit/naming_http_response.go:212",
+          "location": "internal/reviewaudit/naming_http_response.go:211",
           "observation": "Позиция slot определяет сверяемый аргумент вызова.",
           "result": "checked"
         }
@@ -6391,7 +6405,7 @@
         },
         {
           "object": "Вычисленные значения используются на следующем шаге цепочки.",
-          "location": "internal/reviewaudit/naming_http_response.go:59",
+          "location": "internal/reviewaudit/naming_http_response.go:58",
           "observation": "Вычисленные значения используются на следующем шаге цепочки.",
           "result": "checked"
         }
@@ -6407,7 +6421,7 @@
       "evidence": [
         {
           "object": "Вместо отдельной терминальной проверки используется общий анализ.",
-          "location": "internal/reviewaudit/naming_http_response.go:78",
+          "location": "internal/reviewaudit/naming_http_response.go:77",
           "observation": "Вместо отдельной терминальной проверки используется общий анализ.",
           "result": "checked"
         },
@@ -6429,7 +6443,7 @@
       "evidence": [
         {
           "object": "HTML собирает вызовы и привязки от штатной формы доказательства.",
-          "location": "internal/reviewaudit/naming_http_response.go:16",
+          "location": "internal/reviewaudit/naming_http_response.go:15",
           "observation": "HTML собирает вызовы и привязки от штатной формы доказательства.",
           "result": "checked"
         },
@@ -6473,120 +6487,120 @@
       "evidence": [
         {
           "object": "Цепочка HTML",
-          "location": "internal/reviewaudit/naming_effect.go:76",
+          "location": "internal/reviewaudit/naming_effect.go:87",
           "observation": "Доказательство вида http_html.",
           "result": "checked",
           "facts": {
             "entry": [
               {
-                "location": "internal/reviewaudit/naming_effect.go:76",
+                "location": "internal/reviewaudit/naming_effect.go:87",
                 "text": "Штатный вход этого варианта."
               }
             ],
             "condition": [
               {
-                "location": "internal/reviewaudit/naming_effect.go:76",
+                "location": "internal/reviewaudit/naming_effect.go:87",
                 "text": "Доказательство вида http_html."
               }
             ],
             "step": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:22",
+                "location": "internal/reviewaudit/naming_http_response.go:21",
                 "text": "Снимок пакета определяет допустимые объявления методов.",
                 "failure": true
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:30",
+                "location": "internal/reviewaudit/naming_http_response.go:29",
                 "text": "Ссылка разрешается в единственный метод с подходящим типом получателя.",
                 "failure": true
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:37",
+                "location": "internal/reviewaudit/naming_http_response.go:36",
                 "text": "Для перехода найдена конкретная операция и её аргументы.",
                 "failure": true
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:56",
+                "location": "internal/reviewaudit/naming_http_response.go:55",
                 "text": "Лишь после проверки завершения пути значения передаются дальше.",
                 "failure": true
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:71",
+                "location": "internal/reviewaudit/naming_http_response.go:70",
                 "text": "Выражение рендеринга проверяется в фактической функции с теми же параметрами.",
                 "failure": true
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:80",
+                "location": "internal/reviewaudit/naming_http_response.go:79",
                 "text": "Каждый проход местной функции завершает согласованную запись.",
                 "failure": true
               }
             ],
             "use": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:34",
+                "location": "internal/reviewaudit/naming_http_response.go:33",
                 "text": "Снимок пакета определяет допустимые объявления методов.",
                 "value": "files, err",
                 "verdict": "used",
-                "related": "internal/reviewaudit/naming_http_response.go:22"
+                "related": "internal/reviewaudit/naming_http_response.go:21"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:34",
+                "location": "internal/reviewaudit/naming_http_response.go:33",
                 "text": "Ссылка разрешается в единственный метод с подходящим типом получателя.",
                 "value": "next, err",
                 "verdict": "used",
-                "related": "internal/reviewaudit/naming_http_response.go:30"
+                "related": "internal/reviewaudit/naming_http_response.go:29"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:44",
+                "location": "internal/reviewaudit/naming_http_response.go:43",
                 "text": "Для перехода найдена конкретная операция и её аргументы.",
                 "value": "call, err",
                 "verdict": "used",
-                "related": "internal/reviewaudit/naming_http_response.go:37"
+                "related": "internal/reviewaudit/naming_http_response.go:36"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:59",
+                "location": "internal/reviewaudit/naming_http_response.go:58",
                 "text": "Лишь после проверки завершения пути значения передаются дальше.",
                 "value": "err",
                 "verdict": "used",
-                "related": "internal/reviewaudit/naming_http_response.go:56"
+                "related": "internal/reviewaudit/naming_http_response.go:55"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:75",
+                "location": "internal/reviewaudit/naming_http_response.go:74",
                 "text": "Выражение рендеринга проверяется в фактической функции с теми же параметрами.",
                 "value": "render, err",
                 "verdict": "used",
-                "related": "internal/reviewaudit/naming_http_response.go:71"
+                "related": "internal/reviewaudit/naming_http_response.go:70"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:81",
+                "location": "internal/reviewaudit/naming_http_response.go:80",
                 "text": "Каждый проход местной функции завершает согласованную запись.",
                 "value": "err",
                 "verdict": "used",
-                "related": "internal/reviewaudit/naming_http_response.go:80"
+                "related": "internal/reviewaudit/naming_http_response.go:79"
               }
             ],
             "outcome": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:83",
+                "location": "internal/reviewaudit/naming_http_response.go:82",
                 "text": "Штатный исход возвращается вызывающему."
               }
             ],
             "control": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:57",
+                "location": "internal/reviewaudit/naming_http_response.go:56",
                 "text": "Отказ прерывает проверяемый путь."
               }
             ],
             "return_value": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:83",
+                "location": "internal/reviewaudit/naming_http_response.go:82",
                 "text": "Результат успешного пути.",
                 "value": "nil"
               }
             ],
             "return_error": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:57",
+                "location": "internal/reviewaudit/naming_http_response.go:56",
                 "text": "Отказ на границе проверки.",
                 "value": "proof.effect"
               }
@@ -6595,84 +6609,84 @@
         },
         {
           "object": "Перенаправление",
-          "location": "internal/reviewaudit/naming_effect.go:78",
+          "location": "internal/reviewaudit/naming_effect.go:89",
           "observation": "Доказательство вида http_redirect.",
           "result": "checked",
           "facts": {
             "entry": [
               {
-                "location": "internal/reviewaudit/naming_effect.go:78",
+                "location": "internal/reviewaudit/naming_effect.go:89",
                 "text": "Штатный вход этого варианта."
               }
             ],
             "condition": [
               {
-                "location": "internal/reviewaudit/naming_effect.go:78",
+                "location": "internal/reviewaudit/naming_effect.go:89",
                 "text": "Доказательство вида http_redirect."
               }
             ],
             "step": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:92",
+                "location": "internal/reviewaudit/naming_http_response.go:91",
                 "text": "Найденный Redirect используется для сверки четырёх аргументов и цитаты.",
                 "failure": true
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:103",
+                "location": "internal/reviewaudit/naming_http_response.go:102",
                 "text": "Снимок пакета нужен для проверки местного ответа с ошибкой.",
                 "failure": true
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:109",
+                "location": "internal/reviewaudit/naming_http_response.go:108",
                 "text": "Заявленный Redirect должен быть достижимым завершением отдельного пути.",
                 "failure": true
               }
             ],
             "use": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:98",
+                "location": "internal/reviewaudit/naming_http_response.go:97",
                 "text": "Найденный Redirect используется для сверки четырёх аргументов и цитаты.",
                 "value": "call, err",
                 "verdict": "used",
-                "related": "internal/reviewaudit/naming_http_response.go:92"
+                "related": "internal/reviewaudit/naming_http_response.go:91"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:107",
+                "location": "internal/reviewaudit/naming_http_response.go:106",
                 "text": "Снимок пакета нужен для проверки местного ответа с ошибкой.",
                 "value": "files, err",
                 "verdict": "used",
-                "related": "internal/reviewaudit/naming_http_response.go:103"
+                "related": "internal/reviewaudit/naming_http_response.go:102"
               },
               {
-                "location": "internal/reviewaudit/naming_http_response.go:110",
+                "location": "internal/reviewaudit/naming_http_response.go:109",
                 "text": "Заявленный Redirect должен быть достижимым завершением отдельного пути.",
                 "value": "err",
                 "verdict": "used",
-                "related": "internal/reviewaudit/naming_http_response.go:109"
+                "related": "internal/reviewaudit/naming_http_response.go:108"
               }
             ],
             "outcome": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:112",
+                "location": "internal/reviewaudit/naming_http_response.go:111",
                 "text": "Штатный исход возвращается вызывающему."
               }
             ],
             "control": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:110",
+                "location": "internal/reviewaudit/naming_http_response.go:109",
                 "text": "Отказ прерывает проверяемый путь."
               }
             ],
             "return_value": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:112",
+                "location": "internal/reviewaudit/naming_http_response.go:111",
                 "text": "Результат успешного пути.",
                 "value": "nil"
               }
             ],
             "return_error": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:110",
+                "location": "internal/reviewaudit/naming_http_response.go:109",
                 "text": "Отказ на границе проверки.",
                 "value": "proof.effect"
               }
@@ -6798,7 +6812,7 @@
       "evidence": [
         {
           "object": "Причина ошибки чтения или привязки сохранена.",
-          "location": "internal/reviewaudit/naming_http_response.go:24",
+          "location": "internal/reviewaudit/naming_http_response.go:23",
           "observation": "Причина ошибки чтения или привязки сохранена.",
           "result": "checked"
         },
@@ -7211,20 +7225,20 @@
       "evidence": [
         {
           "object": "Цепочка и привязки",
-          "location": "tools/taskctl/README.md:1920",
+          "location": "tools/taskctl/README.md:1947",
           "observation": "Цепочка проверяется переход за переходом.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1920",
+                "location": "tools/taskctl/README.md:1947",
                 "text": "Действующая справка задаёт форму доказательства.",
                 "quote": "В `write_evidence.calls` перечислите переходы от обработчика до метода"
               }
             ],
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:29",
+                "location": "internal/reviewaudit/naming_http_response.go:28",
                 "text": "Цепочка проверяется переход за переходом.",
                 "quote": "for i, hop := range w.Calls {"
               }
@@ -7233,20 +7247,20 @@
         },
         {
           "object": "Строка шаблона",
-          "location": "tools/taskctl/README.md:1943",
+          "location": "tools/taskctl/README.md:1970",
           "observation": "Поле actual_at относится к последнему вызову независимо от числа переходов.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1943",
+                "location": "tools/taskctl/README.md:1970",
                 "text": "Действующая справка задаёт форму доказательства.",
                 "quote": "`actual_at` указывает на второй вызов, `actual` содержит `account.html`."
               }
             ],
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:19",
+                "location": "internal/reviewaudit/naming_http_response.go:18",
                 "text": "Поле actual_at относится к последнему вызову независимо от числа переходов.",
                 "quote": "if len(w.Calls) == 0 || pair.ActualAt != w.Calls[len(w.Calls)-1].At || p.Type != \"\" {"
               }
@@ -7255,20 +7269,20 @@
         },
         {
           "object": "Исходный запрос",
-          "location": "tools/taskctl/README.md:1935",
+          "location": "tools/taskctl/README.md:1962",
           "observation": "Промежуточный помощник требует исходный запрос во второй позиции.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1935",
+                "location": "tools/taskctl/README.md:1962",
                 "text": "Действующая справка задаёт форму доказательства.",
                 "quote": "Передайте исходный `*http.Request` вторым аргументом промежуточного"
               }
             ],
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:49",
+                "location": "internal/reviewaudit/naming_http_response.go:48",
                 "text": "Промежуточный помощник требует исходный запрос во второй позиции.",
                 "quote": "(!g.nameHTTPRequest(next, nameHTTPParameter(next, 1)) || !g.nameHTTPOriginalRequest(current, call, 1)) {"
               }
@@ -7277,20 +7291,20 @@
         },
         {
           "object": "Ветка WriteHeader",
-          "location": "tools/taskctl/README.md:1945",
+          "location": "tools/taskctl/README.md:1972",
           "observation": "Значение статуса переносится в следующую функцию для проверки условия.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1945",
+                "location": "tools/taskctl/README.md:1972",
                 "text": "Действующая справка задаёт форму доказательства.",
                 "quote": "проверка берёт значение `code` из первого вызова и пропускает эту ветку."
               }
             ],
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:59",
+                "location": "internal/reviewaudit/naming_http_response.go:58",
                 "text": "Значение статуса переносится в следующую функцию для проверки условия.",
                 "quote": "bindings = flow.bind(next, call)"
               }
@@ -7299,13 +7313,13 @@
         },
         {
           "object": "Switch без тега",
-          "location": "tools/taskctl/README.md:1957",
+          "location": "tools/taskctl/README.md:1984",
           "observation": "Обход проверяет применимость case и default для switch без выражения.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1957",
+                "location": "tools/taskctl/README.md:1984",
                 "text": "Действующая справка задаёт форму доказательства.",
                 "quote": "В последнем `switch` без выражения можно сослаться на строку"
               }
@@ -7321,13 +7335,13 @@
         },
         {
           "object": "Ошибка 500 и завершение пути",
-          "location": "tools/taskctl/README.md:1975",
+          "location": "tools/taskctl/README.md:2002",
           "observation": "Помощник проверяется на всех выходах с допустимым кодом http.Error.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1975",
+                "location": "tools/taskctl/README.md:2002",
                 "text": "Действующая справка задаёт форму доказательства.",
                 "quote": "через `http.Error` с кодом 500. Вызов в недостижимой ветке и повторная запись"
               }
@@ -7343,20 +7357,20 @@
         },
         {
           "object": "Точность Redirect",
-          "location": "tools/taskctl/README.md:1952",
+          "location": "tools/taskctl/README.md:1979",
           "observation": "Выражения адреса и статуса сравниваются с исходным вызовом.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1952",
+                "location": "tools/taskctl/README.md:1979",
                 "text": "Действующая справка задаёт форму доказательства.",
                 "quote": "в `value` и код перенаправления в `proof.effect.status`. Например, для"
               }
             ],
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_http_response.go:99",
+                "location": "internal/reviewaudit/naming_http_response.go:98",
                 "text": "Выражения адреса и статуса сравниваются с исходным вызовом.",
                 "quote": "!sameNameExpression(call.Args[2], w.Value) || !sameNameExpression(call.Args[3], p.Effect.Status) ||"
               }
@@ -7415,7 +7429,7 @@
       "reason": "regcheck на 63608e7f7 подтвердил красный базовый тест. Обкатка a19a0c78fef8 подтвердила зелёный исход.",
       "result": "checked",
       "source": "common-tests",
-      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
     },
     {
       "applicability": "applicable",
@@ -8065,7 +8079,7 @@
       "reason": "Правка общего пакета аудита и теста taskctl. Потребление общего кода, API и вывод доски дашборда не меняются.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -\u003e runProc (`tools/dashboard/tasks.go`)."
     },
     {
       "applicability": "not_applicable",
@@ -8198,7 +8212,7 @@
       "reason": "Правка находится в локальном пути аудита taskctl. Область данного правила дашборда, его интерфейса или конвейера сессий не меняется.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
     },
     {
       "applicability": "not_applicable",
@@ -8313,7 +8327,7 @@
       "reason": "Тест логики лежит рядом с HTTP-валидатором, интеграция рядом с CLI.",
       "result": "checked",
       "source": "project-style",
-      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+      "text": "- Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
     },
     {
       "applicability": "applicable",
@@ -8395,7 +8409,7 @@
       "evidence": [
         {
           "object": "Имена описывают обработчики и проверки, справка содержит конкретные примеры.",
-          "location": "tools/taskctl/README.md:1939",
+          "location": "tools/taskctl/README.md:1966",
           "observation": "Имена описывают обработчики и проверки, справка содержит конкретные примеры.",
           "result": "checked"
         }

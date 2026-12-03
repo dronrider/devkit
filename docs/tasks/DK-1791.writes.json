@@ -1,0 +1,697 @@
+[
+  {
+    "object": "internal/chatwait/chatwait.go:133#Local.prepare",
+    "location": "internal/chatwait/chatwait.go:133",
+    "check": "writes",
+    "result": "checked",
+    "observation": "Перед открытием состояния успешный prepare создаёт под корнем каталоги owners и pending. При отказе функция передаёт ошибку вызывающему коду. Open передаёт тот же корень в lock, который сверяет тип и права каждого каталога.",
+    "object_comparison": {
+      "expected": [
+        "prepare"
+      ],
+      "actual": "filepath.Join(l.Root, name)",
+      "actual_at": "internal/chatwait/chatwait.go:135",
+      "proof": {
+        "expression": "os.MkdirAll(filepath.Join(l.Root, name), 0o700)",
+        "words": [
+          {
+            "word": "prepare",
+            "role": "context",
+            "fact": {
+              "location": "internal/chatwait/chatwait.go:135",
+              "text": "Перед открытием состояния успешный prepare создаёт под корнем каталоги owners и pending. При отказе функция передаёт ошибку вызывающему коду.",
+              "quote": "if err := os.MkdirAll(filepath.Join(l.Root, name), 0o700); err != nil {",
+              "value": "os.MkdirAll(filepath.Join(l.Root, name), 0o700)"
+            }
+          }
+        ]
+      }
+    },
+    "write_evidence": {
+      "word": "prepare",
+      "target": "filepath.Join(l.Root, name)",
+      "value": "os.MkdirAll(filepath.Join(l.Root, name), 0o700)",
+      "write_at": "internal/chatwait/chatwait.go:135",
+      "file": {
+        "path": "filepath.Join(l.Root, name)",
+        "role": "directory_set",
+        "directories": [
+          "owners",
+          "pending"
+        ],
+        "observer": {
+          "caller": "internal/chatwait/chatwait.go:142",
+          "prepare_at": "internal/chatwait/chatwait.go:143",
+          "call_at": "internal/chatwait/chatwait.go:146",
+          "declaration": "internal/chatwait/chatwait.go:97",
+          "read_at": "internal/chatwait/chatwait.go:102"
+        }
+      }
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat.go:1588#server.appDrop",
+    "location": "tools/dashboard/appchat.go:1602",
+    "check": "writes",
+    "result": "checked",
+    "observation": "Тест вызывает рабочую функцию на своём объекте и проверяет записанное состояние сразу после вызова.",
+    "object_comparison": {
+      "expected": [
+        "app",
+        "Drop"
+      ],
+      "actual": "appChats",
+      "actual_at": "tools/dashboard/server.go:203",
+      "proof": {
+        "expression": "delete(s.appChats, sid)",
+        "words": [
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/server.go:203",
+              "quote": "appChats       map[string]*appChat",
+              "value": "appChats",
+              "text": "Клиенты зарегистрированы в реестре приложения."
+            }
+          },
+          {
+            "word": "Drop",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_state_test.go:25",
+              "quote": "if _, exists := s.appChats[\"current\"]; exists || !old.retired || s.appChats[\"other\"] != other {",
+              "value": "exists",
+              "text": "Тест проверяет снятие выбранного клиента из реестра."
+            }
+          }
+        ],
+        "assignment": {
+          "writes": [
+            {
+              "at": "tools/dashboard/appchat.go:1602",
+              "target": "s.appChats",
+              "value": "sid"
+            }
+          ],
+          "use": {
+            "declaration": "tools/dashboard/appchat_wait_state_test.go:10",
+            "at": "tools/dashboard/appchat_wait_state_test.go:25",
+            "expression": "s.appChats[\"current\"]"
+          },
+          "state": {
+            "kind": "map_delete_test",
+            "calls": [
+              {
+                "declaration": "tools/dashboard/appchat_wait_state_test.go:10",
+                "at": "tools/dashboard/appchat_wait_state_test.go:24"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "write_evidence": {
+      "word": "Drop",
+      "target": "s.appChats",
+      "value": "sid",
+      "write_at": "tools/dashboard/appchat.go:1602"
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat_wait.go:34#appChat.chatWaitFinalStored",
+    "location": "tools/dashboard/appchat_wait.go:39",
+    "check": "writes",
+    "result": "checked",
+    "observation": "Тест вызывает рабочую функцию на своём объекте и проверяет записанное состояние сразу после вызова.",
+    "object_comparison": {
+      "expected": [
+        "chat",
+        "Wait",
+        "Final",
+        "Stored"
+      ],
+      "actual": "reply",
+      "actual_at": "tools/dashboard/appchat_wait.go:31",
+      "proof": {
+        "expression": "c.final.reply",
+        "words": [
+          {
+            "word": "chat",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:38",
+              "quote": "case c.turn == event.TurnID && c.final.reply.App != nil && c.final.reply.App.identity() == event.identity():",
+              "value": "c.turn",
+              "text": "Условие выбирает текущий ход этого разговора."
+            }
+          },
+          {
+            "word": "Wait",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_state_test.go:45",
+              "quote": "c.chatWaitFinalStored(current)",
+              "value": "chatWaitFinalStored",
+              "text": "Проверка следует после подтверждения сохранения."
+            }
+          },
+          {
+            "word": "Final",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_state_test.go:46",
+              "quote": "if c.final.status != status || c.final.reply.App != nil {",
+              "value": "c.final",
+              "text": "Читается состояние финала того же экземпляра."
+            }
+          },
+          {
+            "word": "Stored",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:39",
+              "quote": "c.final.reply = reply{}",
+              "value": "reply{}",
+              "text": "Сохранённая копия очищается от ссылки на ответ."
+            }
+          }
+        ],
+        "assignment": {
+          "writes": [
+            {
+              "at": "tools/dashboard/appchat_wait.go:39",
+              "target": "c.final.reply",
+              "value": "reply{}"
+            }
+          ],
+          "use": {
+            "declaration": "tools/dashboard/appchat_wait_state_test.go:36",
+            "at": "tools/dashboard/appchat_wait_state_test.go:46",
+            "expression": "c.final.reply.App"
+          },
+          "state": {
+            "kind": "field_test",
+            "calls": [
+              {
+                "declaration": "tools/dashboard/appchat_wait_state_test.go:36",
+                "at": "tools/dashboard/appchat_wait_state_test.go:45"
+              }
+            ],
+            "guard_at": "tools/dashboard/appchat_wait.go:38"
+          }
+        }
+      }
+    },
+    "write_evidence": {
+      "word": "Stored",
+      "target": "c.final.reply",
+      "value": "reply{}",
+      "write_at": "tools/dashboard/appchat_wait.go:39"
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat_wait.go:155#server.appChatWaitFinal",
+    "location": "tools/dashboard/appchat_wait.go:190",
+    "check": "writes",
+    "result": "checked",
+    "observation": "Тест вызывает рабочую функцию на своём объекте и проверяет записанное состояние сразу после вызова.",
+    "object_comparison": {
+      "expected": [
+        "app",
+        "Chat",
+        "Wait",
+        "Final"
+      ],
+      "actual": "final",
+      "actual_at": "tools/dashboard/appchat.go:56",
+      "proof": {
+        "expression": "c.final",
+        "words": [
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_state_test.go:71",
+              "quote": "if !s.appChatWaitFinal(c, appWaitFixtureEvent(\"current\", \"item\"), \"now\") {",
+              "value": "appChatWaitFinal",
+              "text": "Вызван обработчик событий приложения."
+            }
+          },
+          {
+            "word": "Chat",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_state_test.go:71",
+              "quote": "if !s.appChatWaitFinal(c, appWaitFixtureEvent(\"current\", \"item\"), \"now\") {",
+              "value": "c",
+              "text": "Тест передаёт тот же экземпляр разговора."
+            }
+          },
+          {
+            "word": "Wait",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_state_test.go:74",
+              "quote": "if got := c.final; got.status != appChatWaitStatus || got.reply.Text != \"Жду результат\" || got.reply.App == nil || got.reply.App.TurnID != \"current\" {",
+              "value": "appChatWaitStatus",
+              "text": "После записи проверяется состояние ожидания."
+            }
+          },
+          {
+            "word": "Final",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait.go:190",
+              "quote": "c.final = item",
+              "value": "c.final",
+              "text": "При совпавшем поколении заполняется поле финала."
+            }
+          }
+        ],
+        "assignment": {
+          "writes": [
+            {
+              "at": "tools/dashboard/appchat_wait.go:190",
+              "target": "c.final",
+              "value": "item"
+            }
+          ],
+          "use": {
+            "declaration": "tools/dashboard/appchat_wait_state_test.go:65",
+            "at": "tools/dashboard/appchat_wait_state_test.go:74",
+            "expression": "c.final"
+          },
+          "state": {
+            "kind": "field_test",
+            "calls": [
+              {
+                "declaration": "tools/dashboard/appchat_wait_state_test.go:65",
+                "at": "tools/dashboard/appchat_wait_state_test.go:71"
+              }
+            ],
+            "guard_at": "tools/dashboard/appchat_wait.go:189"
+          }
+        }
+      }
+    },
+    "write_evidence": {
+      "word": "Final",
+      "target": "c.final",
+      "value": "item",
+      "write_at": "tools/dashboard/appchat_wait.go:190"
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat_wait_test.go:18#appFinishWithWait",
+    "check": "writes",
+    "result": "checked",
+    "location": "tools/dashboard/appserver.go:260",
+    "observation": "Проверяемый помощник сравнивает квитанцию test/finish, возвращённую через тот же request ID. Прямой тест передаёт Python-программе stdin и stdout одного Cmd и читает записанную историю.",
+    "object_comparison": {
+      "expected": [
+        "app",
+        "Finish",
+        "With",
+        "Wait"
+      ],
+      "actual": "in",
+      "actual_at": "tools/dashboard/appserver.go:260",
+      "proof": {
+        "expression": "p.in.Write(append(body, '\\n'))",
+        "words": [
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_receipt_test.go:24",
+              "quote": "data, err := c.proc.call(\"test/finish\", map[string]any{\"keepOpen\": true, \"final\": final})",
+              "value": "final",
+              "text": "Помощник участвует в тесте чата."
+            }
+          },
+          {
+            "word": "Finish",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_receipt_test.go:24",
+              "quote": "data, err := c.proc.call(\"test/finish\", map[string]any{\"keepOpen\": true, \"final\": final})",
+              "value": "\"test/finish\"",
+              "text": "Тестовый метод завершает активный ход."
+            }
+          },
+          {
+            "word": "With",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_receipt_test.go:24",
+              "quote": "data, err := c.proc.call(\"test/finish\", map[string]any{\"keepOpen\": true, \"final\": final})",
+              "value": "final",
+              "text": "Условие сценария задаётся объектом финала."
+            }
+          },
+          {
+            "word": "Wait",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_receipt_test.go:24",
+              "quote": "data, err := c.proc.call(\"test/finish\", map[string]any{\"keepOpen\": true, \"final\": final})",
+              "value": "final",
+              "text": "Статус финала означает ожидание операции."
+            }
+          }
+        ],
+        "effect": {
+          "kind": "stdin_jsonl",
+          "stdin": {
+            "receiver": "c.proc",
+            "method": "test/finish",
+            "params": "map[string]any{\"keepOpen\": true, \"final\": final}",
+            "method_key": "method",
+            "params_key": "params",
+            "peer": {
+              "test": "tools/dashboard/appchat_wait_receipt_test.go:41",
+              "call_at": "tools/dashboard/appchat_wait_receipt_test.go:87",
+              "command_at": "tools/dashboard/appchat_wait_receipt_test.go:51",
+              "stdin_at": "tools/dashboard/appchat_wait_receipt_test.go:57",
+              "stdout_at": "tools/dashboard/appchat_wait_receipt_test.go:62",
+              "start_at": "tools/dashboard/appchat_wait_receipt_test.go:67",
+              "read_at": "tools/dashboard/appchat_wait_receipt_test.go:71",
+              "history_at": "tools/dashboard/appchat_wait_receipt_test.go:97",
+              "reader": "tools/dashboard/appserver.go:109",
+              "receipt": "tools/dashboard/appchat_wait_receipt_test.go:23",
+              "reply": {
+                "object": "tools/dashboard/appserver.go:109#appServer.readOut",
+                "check": "writes",
+                "result": "checked",
+                "location": "tools/dashboard/appserver.go:109",
+                "observation": "readOut берёт числовой id и сообщение из одной строки stdout. resolve удаляет заявку с этим id и передаёт сообщение через её канал. callResultWithin регистрирует и читает этот же канал. При чужом id resolve выходит без отправки, а после EOF die передаёт nil каждой оставшейся заявке.",
+                "object_comparison": {
+                  "expected": [
+                    "Out"
+                  ],
+                  "actual": "done",
+                  "actual_at": "tools/dashboard/appserver.go:197"
+                },
+                "write_evidence": {
+                  "word": "Out",
+                  "target": "request.done",
+                  "value": "msg",
+                  "write_at": "tools/dashboard/appserver.go:197",
+                  "calls": [
+                    {
+                      "at": "tools/dashboard/appserver.go:122",
+                      "declaration": "tools/dashboard/appserver.go:184",
+                      "bindings": [
+                        {
+                          "parameter": "id",
+                          "argument": "id"
+                        },
+                        {
+                          "parameter": "msg",
+                          "argument": "&msg.appMsg"
+                        }
+                      ]
+                    }
+                  ],
+                  "channel": {
+                    "register": "tools/dashboard/appserver.go:240",
+                    "register_at": "tools/dashboard/appserver.go:249",
+                    "receive_at": "tools/dashboard/appserver.go:267",
+                    "eof": {
+                      "at": "tools/dashboard/appserver.go:130",
+                      "declaration": "tools/dashboard/appserver.go:167",
+                      "bindings": [
+                        {
+                          "parameter": "why",
+                          "argument": "fmt.Sprintf(\"поток вывода закрылся: %v\", err)"
+                        }
+                      ]
+                    },
+                    "eof_send_at": "tools/dashboard/appserver.go:172"
+                  }
+                }
+              },
+              "keep_key": "keepOpen",
+              "final_key": "final",
+              "status_key": "status",
+              "text_key": "text",
+              "control_mode": "wrong-finish-receipt",
+              "mode_at": "tools/dashboard/appchat_wait_receipt_test.go:54",
+              "history_check_at": "tools/dashboard/appchat_wait_receipt_test.go:107"
+            }
+          }
+        }
+      }
+    },
+    "write_evidence": {
+      "word": "Wait",
+      "target": "p.in",
+      "value": "append(body, '\\n')",
+      "write_at": "tools/dashboard/appserver.go:260",
+      "calls": [
+        {
+          "at": "tools/dashboard/appchat_wait_test.go:21",
+          "declaration": "tools/dashboard/appchat_wait_receipt_test.go:23",
+          "bindings": [
+            {
+              "parameter": "c",
+              "argument": "c"
+            },
+            {
+              "parameter": "final",
+              "argument": "final"
+            }
+          ]
+        },
+        {
+          "at": "tools/dashboard/appchat_wait_receipt_test.go:24",
+          "declaration": "tools/dashboard/appserver.go:232",
+          "bindings": [
+            {
+              "parameter": "method",
+              "argument": "\"test/finish\""
+            },
+            {
+              "parameter": "params",
+              "argument": "map[string]any{\"keepOpen\": true, \"final\": final}"
+            }
+          ]
+        },
+        {
+          "at": "tools/dashboard/appserver.go:233",
+          "declaration": "tools/dashboard/appserver.go:236",
+          "bindings": [
+            {
+              "parameter": "method",
+              "argument": "method"
+            },
+            {
+              "parameter": "params",
+              "argument": "params"
+            },
+            {
+              "parameter": "result",
+              "argument": "nil"
+            }
+          ]
+        },
+        {
+          "at": "tools/dashboard/appserver.go:237",
+          "declaration": "tools/dashboard/appserver.go:240",
+          "bindings": [
+            {
+              "parameter": "method",
+              "argument": "method"
+            },
+            {
+              "parameter": "params",
+              "argument": "params"
+            },
+            {
+              "parameter": "result",
+              "argument": "result"
+            },
+            {
+              "parameter": "limit",
+              "argument": "appCallCap"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "object": "tools/dashboard/appchat_wait_live_test.go:144#appChatModelFinal",
+    "check": "writes",
+    "result": "checked",
+    "location": "tools/dashboard/appchat_wait_live_test.go:149",
+    "observation": "Тот же HTTP-ответ получает четыре кадра с согласованными типами. Последний кадр содержит сериализованный финал.",
+    "object_comparison": {
+      "expected": [
+        "app",
+        "Chat",
+        "Model",
+        "Final"
+      ],
+      "actual": "w",
+      "actual_at": "tools/dashboard/appchat_wait_live_test.go:149",
+      "proof": {
+        "expression": "fmt.Fprintf(w, \"event: %s\\ndata: %s\\n\\n\", kind, data)",
+        "words": [
+          {
+            "word": "app",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_live_test.go:149",
+              "quote": "fmt.Fprintf(w, \"event: %s\\ndata: %s\\n\\n\", kind, data)",
+              "value": "w",
+              "text": "Ответ локальной модели пишется HTTP-стенду приложения."
+            }
+          },
+          {
+            "word": "Chat",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_live_test.go:149",
+              "quote": "fmt.Fprintf(w, \"event: %s\\ndata: %s\\n\\n\", kind, data)",
+              "value": "w",
+              "text": "Самостоятельный HTTP-вызов обслуживает тестовый разговор."
+            }
+          },
+          {
+            "word": "Model",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_live_test.go:149",
+              "quote": "fmt.Fprintf(w, \"event: %s\\ndata: %s\\n\\n\", kind, data)",
+              "value": "kind",
+              "text": "Модель выдаёт последовательность событий Responses."
+            }
+          },
+          {
+            "word": "Final",
+            "role": "context",
+            "fact": {
+              "location": "tools/dashboard/appchat_wait_live_test.go:149",
+              "quote": "fmt.Fprintf(w, \"event: %s\\ndata: %s\\n\\n\", kind, data)",
+              "value": "data",
+              "text": "Последние события несут сериализованный финал."
+            }
+          }
+        ],
+        "effect": {
+          "kind": "http_sse",
+          "stream": {
+            "events": [
+              "response.created",
+              "response.output_item.added",
+              "response.output_item.done",
+              "response.completed"
+            ],
+            "payload_path": [
+              "response",
+              "output",
+              "0",
+              "content",
+              "0",
+              "text"
+            ],
+            "properties": [
+              {
+                "event": 1,
+                "path": [
+                  "item",
+                  "type"
+                ],
+                "value": "message"
+              },
+              {
+                "event": 2,
+                "path": [
+                  "item",
+                  "content",
+                  "0",
+                  "type"
+                ],
+                "value": "output_text"
+              },
+              {
+                "event": 3,
+                "path": [
+                  "response",
+                  "output",
+                  "0",
+                  "role"
+                ],
+                "value": "assistant"
+              },
+              {
+                "event": 3,
+                "path": [
+                  "response",
+                  "output",
+                  "0",
+                  "phase"
+                ],
+                "value": "final_answer"
+              }
+            ],
+            "input_fields": [
+              {
+                "field": "Status",
+                "json": "status"
+              },
+              {
+                "field": "Text",
+                "json": "text"
+              }
+            ],
+            "handler": {
+              "declaration": "tools/dashboard/appchat_wait_live_test.go:21",
+              "register_at": "tools/dashboard/appchat_wait_live_test.go:36",
+              "call_at": "tools/dashboard/appchat_wait_live_test.go:53",
+              "input": "final",
+              "input_value": "<-request.answer"
+            },
+            "output_links": [
+              {
+                "event": 1,
+                "index_path": [
+                  "output_index"
+                ],
+                "item_path": [
+                  "item"
+                ],
+                "output_path": [
+                  "response",
+                  "output"
+                ]
+              },
+              {
+                "event": 2,
+                "index_path": [
+                  "output_index"
+                ],
+                "item_path": [
+                  "item"
+                ],
+                "output_path": [
+                  "response",
+                  "output"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    "write_evidence": {
+      "word": "Final",
+      "target": "w",
+      "value": "data",
+      "write_at": "tools/dashboard/appchat_wait_live_test.go:149",
+      "calls": []
+    }
+  }
+]

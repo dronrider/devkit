@@ -13,11 +13,12 @@ import (
 // NameEventStream describes the exact sequence and the JSON path carrying the
 // serialized input in the final frame. Array positions use decimal indices.
 type NameEventStream struct {
-	Events      []string                  `json:"events"`
-	PayloadPath []string                  `json:"payload_path"`
-	Properties  []NameEventStreamProperty `json:"properties,omitempty"`
-	InputFields []NameEventStreamField    `json:"input_fields,omitempty"`
-	Handler     *NameEventStreamHandler   `json:"handler"`
+	Events      []string                    `json:"events"`
+	PayloadPath []string                    `json:"payload_path"`
+	Properties  []NameEventStreamProperty   `json:"properties,omitempty"`
+	InputFields []NameEventStreamField      `json:"input_fields,omitempty"`
+	Handler     *NameEventStreamHandler     `json:"handler"`
+	OutputLinks []NameEventStreamOutputLink `json:"output_links,omitempty"`
 }
 
 // NameEventStreamProperty checks a string at a JSON path of one frame.
@@ -31,6 +32,23 @@ type NameEventStreamProperty struct {
 type NameEventStreamField struct {
 	Field string `json:"field"`
 	JSON  string `json:"json"`
+}
+
+// NameEventStreamOutputLink identifies the same item in an earlier frame and
+// in the final frame's output array at the indicated index.
+type NameEventStreamOutputLink struct {
+	Event      int      `json:"event"`
+	IndexPath  []string `json:"index_path"`
+	ItemPath   []string `json:"item_path"`
+	OutputPath []string `json:"output_path"`
+}
+
+type nameStreamObject struct{ fields map[string]any }
+
+type nameStreamOutput struct {
+	index int64
+	item  *nameStreamObject
+	path  []string
 }
 
 type nameMarshaledStreamInput struct{}
@@ -80,6 +98,15 @@ func (g *queryGoSource) checkNameHTTPEventStream(e Evidence, fn queryFunc) error
 		}
 		properties[property.Event] = append(properties[property.Event], property)
 	}
+	links := make(map[int][]NameEventStreamOutputLink)
+	for _, link := range stream.OutputLinks {
+		if link.Event < 0 || link.Event >= len(stream.Events)-1 || len(link.IndexPath) == 0 ||
+			len(link.ItemPath) == 0 || len(link.OutputPath) == 0 {
+			return fmt.Errorf("proof.effect: укажите предыдущий кадр, поля индекса и объекта и путь к выходному массиву")
+		}
+		links[link.Event] = append(links[link.Event], link)
+	}
+	var outputs []nameStreamOutput
 	verified := map[string]bool{
 		write.WriteAt: true, nameRef(fn, g.fset.Position(body[0].Pos()).Line): true,
 		stream.Handler.RegisterAt: true, stream.Handler.CallAt: true,
@@ -102,18 +129,26 @@ func (g *queryGoSource) checkNameHTTPEventStream(e Evidence, fn queryFunc) error
 				return fmt.Errorf("proof.effect: порядок и типы событий должны совпадать с events")
 			}
 			value, ok := g.nameStreamValue(fn, call.Args[1], final.Obj, values)
-			fields, isMap := value.(map[string]any)
+			frame, isMap := value.(*nameStreamObject)
 			if !ok || !isMap {
 				return fmt.Errorf("proof.effect: поля кадра должны образовывать однозначный объект JSON")
 			}
-			fields["type"] = kind
+			frame.fields["type"] = kind
 			for _, property := range properties[sent] {
-				value, isString := nameStreamPath(fields, property.Path).(string)
+				value, isString := nameStreamPath(frame, property.Path).(string)
 				if !isString || value != property.Value {
 					return fmt.Errorf("proof.effect: поле %v кадра %q не соответствует указанному значению", property.Path, kind)
 				}
 			}
-			last = fields
+			for _, link := range links[sent] {
+				index, indexed := nameStreamPath(frame, link.IndexPath).(int64)
+				item, found := nameStreamPath(frame, link.ItemPath).(*nameStreamObject)
+				if !indexed || index < 0 || !found {
+					return fmt.Errorf("proof.effect: кадр %q должен содержать числовую позицию и объект", kind)
+				}
+				outputs = append(outputs, nameStreamOutput{index: index, item: item, path: link.OutputPath})
+			}
+			last = frame
 			sent++
 		}
 		verified[nameRef(fn, g.fset.Position(stmt.Pos()).Line)] = true
@@ -123,6 +158,12 @@ func (g *queryGoSource) checkNameHTTPEventStream(e Evidence, fn queryFunc) error
 	}
 	if _, ok := nameStreamPath(last, stream.PayloadPath).(nameStreamInputText); !ok {
 		return fmt.Errorf("proof.effect: финал в последнем кадре должен содержать входное значение, сериализованное в JSON")
+	}
+	for _, output := range outputs {
+		items, ok := nameStreamPath(last, output.path).([]any)
+		if !ok || output.index >= int64(len(items)) || items[output.index] != output.item {
+			return fmt.Errorf("proof.effect: позиция в предыдущем кадре должна указывать на тот же объект в выходном массиве")
+		}
 	}
 	return checkNameWriteWordLinks(proof.Words, verified)
 }
@@ -208,7 +249,11 @@ func (g *queryGoSource) nameStreamValue(fn queryFunc, expr ast.Expr, final *ast.
 		if node.Kind == token.STRING {
 			return nameString(node), true
 		}
-		return nameStreamScalar{}, node.Kind == token.INT
+		if node.Kind == token.INT {
+			number, err := strconv.ParseInt(node.Value, 0, 64)
+			return number, err == nil
+		}
+		return nil, false
 	case *ast.SelectorExpr:
 		return nameStreamDerivedText{}, nameUsesObject(node.X, final)
 	case *ast.BinaryExpr:
@@ -254,7 +299,7 @@ func (g *queryGoSource) nameStreamComposite(fn queryFunc, literal *ast.Composite
 			}
 			fields[key] = value
 		}
-		return fields, true
+		return &nameStreamObject{fields: fields}, true
 	}
 	if literal.Type == nil || !sameNameExpression(literal.Type, "[]any") || !g.nameUniverseIdentifier(fn, "any") {
 		return nil, false
@@ -278,8 +323,8 @@ func (g *queryGoSource) nameStreamMapType(fn queryFunc, expr ast.Expr) bool {
 func nameStreamPath(root any, path []string) any {
 	for _, segment := range path {
 		switch node := root.(type) {
-		case map[string]any:
-			root = node[segment]
+		case *nameStreamObject:
+			root = node.fields[segment]
 		case []any:
 			index, err := strconv.Atoi(segment)
 			if err != nil || index < 0 || index >= len(node) || strconv.Itoa(index) != segment {

@@ -55,6 +55,9 @@ func dormant(name string, test func(*testing.T)) {}
 	for _, tc := range []struct{ name, from, to, wire, writer, handlerCall, want string }{
 		{name: "ordered events and supplied final"},
 		{name: "different writer", from: wire, to: `fmt.Fprintf(other, "event: %s\ndata: %s\n\n", kind, data)`, wire: `fmt.Fprintf(other, "event: %s\ndata: %s\n\n", kind, data)`, writer: "other", want: "proof.effect"},
+		{name: "added index disagrees with completed", from: `send("added", map[string]any{"index": 0`, to: `send("added", map[string]any{"index": 5`, want: "позиция"},
+		{name: "done index disagrees with completed", from: `send("done", map[string]any{"index": 0`, to: `send("done", map[string]any{"index": 5`, want: "позиция"},
+		{name: "different message object", from: `"index": 0, "item": item`, to: `"index": 0, "item": map[string]any{"type": "message", "phase": "final_answer", "content": []any{part}}`, want: "позиция"},
 		{name: "wrong event order", from: `send("added"`, to: `send("done"`, want: "порядок"},
 		{name: "wrong event type", from: `fields["type"] = kind`, to: `fields["type"] = "created"`, want: "proof.effect"},
 		{name: "wrong phase in final frame", from: `"phase": "final_answer"`, to: `"phase": "commentary"`, want: "поле"},
@@ -99,6 +102,10 @@ func dormant(name string, test func(*testing.T)) {}
 				InputFields: []NameEventStreamField{{Field: "Status", JSON: "status"}, {Field: "Text", JSON: "text"}},
 				Handler: &NameEventStreamHandler{
 					Declaration: at("func TestFixture"), RegisterAt: at("httptest.NewServer"), CallAt: at(handlerCall), Input: "reply", InputValue: `Reply{Status: "done", Text: "готово"}`,
+				},
+				OutputLinks: []NameEventStreamOutputLink{
+					{Event: 1, IndexPath: []string{"index"}, ItemPath: []string{"item"}, OutputPath: []string{"response", "output"}},
+					{Event: 2, IndexPath: []string{"index"}, ItemPath: []string{"item"}, OutputPath: []string{"response", "output"}},
 				},
 				Properties: []NameEventStreamProperty{
 					{Event: 1, Path: []string{"item", "type"}, Value: "message"},

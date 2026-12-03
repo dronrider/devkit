@@ -44,7 +44,7 @@ func (g *queryGoSource) checkDirectoryObserver(e Evidence, writer queryFunc, roo
 			return fmt.Errorf("directory_set: имена nil и string должны быть встроенными")
 		}
 	}
-	if caller.node.Body == nil || len(caller.node.Body.List) < 2 || len(caller.node.Recv.List[0].Names) != 1 || len(writer.node.Recv.List[0].Names) != 1 {
+	if caller.node.Body == nil || len(caller.node.Body.List) < 3 || len(caller.node.Recv.List[0].Names) != 1 || len(writer.node.Recv.List[0].Names) != 1 {
 		return fmt.Errorf("directory_set: покажите подготовку и следующее за ней чтение")
 	}
 	create, _, err := g.call(caller, o.PrepareAt, func(x ast.Expr) bool {
@@ -69,6 +69,9 @@ func (g *queryGoSource) checkDirectoryObserver(e Evidence, writer queryFunc, roo
 		!directorySameRoot(root, invoke.Args[0], writer.node.Recv.List[0].Names[0], caller.node.Recv.List[0].Names[0]) {
 		return fmt.Errorf("directory_set: сразу после подготовки передайте потребителю тот же корень")
 	}
+	if len(second.Lhs) == 0 || !directoryObservedError(caller.node.Body.List[2], second.Lhs[len(second.Lhs)-1]) {
+		return fmt.Errorf("directory_set: обработайте ошибку наблюдения в вызывающем методе")
+	}
 	params := reader.node.Type.Params
 	if params == nil || len(params.List) == 0 || len(params.List[0].Names) == 0 || !sameDirectoryBuiltin(params.List[0].Type, "string") {
 		return fmt.Errorf("directory_set: корень потребителя должен быть строковым параметром")
@@ -84,7 +87,7 @@ func (g *queryGoSource) checkDirectoryObserver(e Evidence, writer queryFunc, roo
 			loop = r
 		}
 	}
-	if loop == nil || !slices.Contains(reader.node.Body.List, ast.Stmt(loop)) || !g.nameOperationReachable(reader, loop) || len(loop.Body.List) != 3 ||
+	if loop == nil || !slices.Contains(reader.node.Body.List, ast.Stmt(loop)) || !g.nameOperationReachable(reader, loop) || !g.directoryObserverPrefix(reader, loop, param) || len(loop.Body.List) != 3 ||
 		loop.Tok != token.DEFINE || nameIdentifier(loop.Key) != "_" || len(read.Args) != 1 {
 		return fmt.Errorf("directory_set: ожидается проход потребителя по всем каталогам")
 	}
@@ -122,6 +125,48 @@ func (g *queryGoSource) checkDirectoryObserver(e Evidence, writer queryFunc, roo
 		return fmt.Errorf("directory_set: потребитель должен проверить ошибку Lstat, тип и права каталога")
 	}
 	return nil
+}
+
+func directoryObservedError(stmt ast.Stmt, result ast.Expr) bool {
+	id, ok := result.(*ast.Ident)
+	if !ok || id.Name == "_" {
+		return false
+	}
+	switch next := stmt.(type) {
+	case *ast.ReturnStmt:
+		return len(next.Results) > 0 && sameDirectoryBinding(next.Results[len(next.Results)-1], id)
+	case *ast.IfStmt:
+		return next.Init == nil && directoryReturnedError(next, id)
+	}
+	return false
+}
+
+// До чтения допускаются только выходы по условиям, которые не используют
+// корневой путь. Значение строкового параметра остаётся прежним до Lstat.
+func (g *queryGoSource) directoryObserverPrefix(fn queryFunc, loop *ast.RangeStmt, root *ast.Ident) bool {
+	for _, stmt := range fn.node.Body.List {
+		if stmt == loop {
+			return true
+		}
+		guard, ok := stmt.(*ast.IfStmt)
+		if !ok || guard.Init != nil || guard.Else != nil || len(guard.Body.List) != 1 {
+			return false
+		}
+		if !g.directoryFailure(fn, guard.Body.List[0]) {
+			return false
+		}
+		for n := range ast.Preorder(guard.Cond) {
+			switch item := n.(type) {
+			case *ast.Ident:
+				if item.Obj == root.Obj {
+					return false
+				}
+			case *ast.FuncLit:
+				return false
+			}
+		}
+	}
+	return false
 }
 
 func directorySameRoot(left, right ast.Expr, leftParam, rightParam *ast.Ident) bool {
@@ -179,12 +224,16 @@ func (g *queryGoSource) directoryModeGuard(fn queryFunc, guard *ast.IfStmt, info
 		return false
 	}
 	selected, ok := call.Fun.(*ast.SelectorExpr)
-	ret, returns := guard.Body.List[0].(*ast.ReturnStmt)
-	if !ok || selected.Sel.Name != "Perm" || !directoryMethod(selected.X, info, "Mode") || !returns || len(ret.Results) == 0 {
+	return ok && selected.Sel.Name == "Perm" && directoryMethod(selected.X, info, "Mode") && g.directoryFailure(fn, guard.Body.List[0])
+}
+
+func (g *queryGoSource) directoryFailure(fn queryFunc, stmt ast.Stmt) bool {
+	ret, ok := stmt.(*ast.ReturnStmt)
+	if !ok || len(ret.Results) == 0 {
 		return false
 	}
-	failure, produces := ret.Results[len(ret.Results)-1].(*ast.CallExpr)
-	return produces && (g.namePackageSelector(fn, failure.Fun, "errors", "New") || g.namePackageSelector(fn, failure.Fun, "fmt", "Errorf"))
+	failure, ok := ret.Results[len(ret.Results)-1].(*ast.CallExpr)
+	return ok && (g.namePackageSelector(fn, failure.Fun, "errors", "New") || g.namePackageSelector(fn, failure.Fun, "fmt", "Errorf"))
 }
 
 func directoryMethod(x ast.Expr, info *ast.Ident, method string) bool {

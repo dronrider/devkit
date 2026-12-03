@@ -37,6 +37,10 @@ func inspect(root string) error {
 	const call = "os.MkdirAll(" + path + ", 0o700)"
 	for _, tc := range []struct{ name, before, after, want string }{
 		{"both_directories", "", "", ""},
+		{"skipped_observation", "for _, dir :=", "if true { return nil }\n for _, dir :=", "проход потребителя"},
+		{"observer_reassigned_root", "for _, dir :=", `root = filepath.Join(root,"other")
+ for _, dir :=`, "проход потребителя"},
+		{"ignored_observer_error", "return result", "return nil", "ошибку наблюдения"},
 		{"observer_uses_different_root", "inspect(store.Root)", "inspect(other.Root)", "тот же корень"},
 		{"observer_misses_a_directory", `filepath.Join(root, "pending")`, `filepath.Join(root, "lost")`, "наблюдаемый каталог"},
 		{"observation_fails", "fi.Mode().Perm() != 0o700", "fi.Mode().Perm() != 0o777", "тип и права"},

@@ -98,12 +98,14 @@ type WriteEvidence struct {
 }
 
 type NameFileWrite struct {
-	Path        string            `json:"path"`
-	Role        string            `json:"role"`
-	PayloadAt   string            `json:"payload_at,omitempty"`
-	EncodeAt    string            `json:"encode_at,omitempty"`
-	TemporaryAt string            `json:"temporary_at,omitempty"`
-	Removals    []NameFileRemoval `json:"removals,omitempty"`
+	Observer    *NameDirectoryObserver `json:"observer,omitempty"`
+	Directories []string               `json:"directories,omitempty"`
+	Path        string                 `json:"path"`
+	Role        string                 `json:"role"`
+	PayloadAt   string                 `json:"payload_at,omitempty"`
+	EncodeAt    string                 `json:"encode_at,omitempty"`
+	TemporaryAt string                 `json:"temporary_at,omitempty"`
+	Removals    []NameFileRemoval      `json:"removals,omitempty"`
 }
 
 func checkNames(root, reportPath, output string, report Report) error {
@@ -531,7 +533,7 @@ func checkNameObject(e Evidence, word *string, words []string, observed, declara
 		}
 		return checkNameObjectProof(e, declaration, source)
 	}
-	destinationExpr := e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File != nil && e.WriteEvidence.File.Role == "destination" && isGoRef(declaration)
+	destinationExpr := e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File != nil && (e.WriteEvidence.File.Role == "destination" || e.WriteEvidence.File.Role == "directory_set") && isGoRef(declaration)
 	httpEffect := e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File == nil && e.WriteEvidence.Callback == nil && pair.Proof != nil && pair.Proof.Effect != nil &&
 		(pair.Proof.Effect.Kind == "http_html" || pair.Proof.Effect.Kind == "http_redirect")
 	if !destinationExpr && !httpEffect && (pair.Actual == "" || !strings.ContainsFunc(pair.Actual, unicode.IsLetter) ||

@@ -114,21 +114,27 @@ func nameHTTPCallStatement(stmt ast.Stmt) *ast.CallExpr {
 }
 
 func nameHTTPJSONContentType(stmt ast.Stmt, receiver *ast.Object) bool {
+	return slices.Contains([]string{"application/json", "application/json; charset=utf-8"}, nameHTTPContentType(stmt, receiver))
+}
+
+func nameHTTPContentType(stmt ast.Stmt, receiver *ast.Object) string {
 	call := nameHTTPCallStatement(stmt)
-	if call == nil || len(call.Args) != 2 || nameString(call.Args[0]) != "Content-Type" ||
-		!slices.Contains([]string{"application/json", "application/json; charset=utf-8"}, nameString(call.Args[1])) {
-		return false
+	if call == nil || len(call.Args) != 2 || nameString(call.Args[0]) != "Content-Type" {
+		return ""
 	}
 	set, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || set.Sel.Name != "Set" {
-		return false
+		return ""
 	}
 	header, ok := set.X.(*ast.CallExpr)
 	if !ok || len(header.Args) != 0 {
-		return false
+		return ""
 	}
 	selected, ok := header.Fun.(*ast.SelectorExpr)
-	return ok && selected.Sel.Name == "Header" && nameUsesObject(selected.X, receiver)
+	if !ok || selected.Sel.Name != "Header" || !nameUsesObject(selected.X, receiver) {
+		return ""
+	}
+	return nameString(call.Args[1])
 }
 
 func (g *queryGoSource) nameHTTPJSONSite(entry queryFunc, call *ast.CallExpr, field string) bool {

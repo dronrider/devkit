@@ -44,3 +44,33 @@ func TestNamePredicateConditionAndConsumer(t *testing.T) {
 		})
 	}
 }
+
+func TestNameSQLExecWithQueryRowArgument(t *testing.T) {
+	const (
+		statement = "UPDATE records SET flag = ? WHERE id = ?"
+		argument  = `rowID(db.QueryRow("SELECT id FROM other_records"))`
+	)
+	for _, method := range []struct{ name, prefix string }{
+		{"Exec", ""},
+		{"ExecContext", "ctx, "},
+	} {
+		t.Run(method.name, func(t *testing.T) {
+			call := "db." + method.name + "(" + method.prefix + strconvQuote(statement) + ", flag, " + argument + ")"
+			source, at := nameProofFixture(t, "package sample\nfunc updateRecords(db DB, ctx Context, flag int) {\n "+call+"\n}\n")
+			word := "Records"
+			writeAt := at(call)
+			e := Evidence{Check: "writes", Result: "checked", Location: writeAt,
+				ObjectComparison: &NameObjectComparison{Expected: []string{word}, Actual: "records", ActualAt: writeAt,
+					Proof: &NameObjectProof{Expression: call,
+						SQL: &NameSQLWrite{Table: "records", Statement: statement, Arguments: []string{"flag", argument}},
+						Words: []NameProofWord{{Word: word, Role: "object", Fact: ReviewFact{
+							Location: writeAt, Quote: call, Value: "records", Text: "Обновляется выбранная запись.",
+						}}},
+					},
+				},
+				WriteEvidence: &WriteEvidence{Word: &word, Target: "records", Value: "flag", WriteAt: writeAt},
+			}
+			assertTargetCheck(t, checkNameEntry(e, at("func updateRecords"), identifierWords("updateRecords"), source), "")
+		})
+	}
+}

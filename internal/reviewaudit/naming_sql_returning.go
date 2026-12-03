@@ -24,10 +24,11 @@ func nameSQLInsertReturningID(statement string, tokens []sqlToken, arguments int
 	return columns == values && values == arguments && returningAt == len(tokens)-2 && nameSingleSQLStatement(statement)
 }
 
-func nameSQLReturningList(tokens []sqlToken, start int, item func(string) bool) (count, after int) {
+func nameSQLReturningList(tokens []sqlToken, start int, item func(string) bool) (int, int) {
 	if sqlWord(tokens, start) != "(" {
 		return 0, 0
 	}
+	count := 0
 	for i := start + 1; i+1 < len(tokens) && item(tokens[i].text); i += 2 {
 		count++
 		switch sqlWord(tokens, i+1) {

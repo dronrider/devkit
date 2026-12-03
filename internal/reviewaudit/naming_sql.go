@@ -13,13 +13,20 @@ import (
 func (g *queryGoSource) checkNameSQLWrite(e Evidence, fn queryFunc) error {
 	p, w := e.ObjectComparison, e.WriteEvidence
 	sql := p.Proof.SQL
+	claimed, parseErr := parser.ParseExpr(p.Proof.Expression)
+	claimedCall, ok := claimed.(*ast.CallExpr)
+	returning := ok && calledName(claimedCall.Fun) == "QueryRow"
 	call, _, err := g.call(fn, w.WriteAt, func(x ast.Expr) bool {
-		return slices.Contains([]string{"Exec", "ExecContext", "QueryRow"}, calledName(x))
+		name := calledName(x)
+		if returning {
+			return name == "QueryRow"
+		}
+		return name == "ExecContext" || name == "Exec"
 	})
 	if err != nil {
 		return err
 	}
-	if !sameNameExpression(call, p.Proof.Expression) {
+	if parseErr != nil || nameExpression(call) != nameExpression(claimed) {
 		return fmt.Errorf("proof.sql: укажите полный вызов записи")
 	}
 	offset := 0
@@ -37,7 +44,6 @@ func (g *queryGoSource) checkNameSQLWrite(e Evidence, fn queryFunc) error {
 		return fmt.Errorf("proof.sql.statement: текст должен совпадать с вызовом")
 	}
 	tokens := sqlStatementAt(statement, 1)
-	returning := calledName(call.Fun) == "QueryRow"
 	if returning && !nameSQLInsertReturningID(statement, tokens, len(call.Args)-offset-1) {
 		return fmt.Errorf("proof.sql: QueryRow требует один INSERT INTO с одним набором VALUES (?) и RETURNING id")
 	}

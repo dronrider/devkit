@@ -1899,6 +1899,54 @@ Taskctl сверяет подпись, снимок исходников и то
 в `proof.runtime` так же, как для записи. Список доверия и проверка коммита
 общие для версий 1 и 2.
 
+#### Доказательство вычисляемого результата Go из независимого прогона
+
+Возьмите ту же заготовку с `--check result --kind runtime` для объявления
+Go. Подготовьте подписанный JSON версии 2, как в примере для JavaScript.
+В `returned.quote` процитируйте инструкцию `return` целиком. В
+`returned.expression` укажите её выражение без `return`. Скопируйте
+выражение и строку в поля карточки доказательства, как для JavaScript.
+
+Обычный прогон и `negative` проходят через один `return` и дают разные
+значения. Для каждого другого `return` добавьте в `branches` отдельный
+объект с `command`, `returned` и `read`. Потребитель и идентификатор
+результата одни и те же во всех прогонах. В каждом прогоне значения в
+`returned.value` и `read.value` совпадают. Целый литерал записывается в
+десятичном виде строкой.
+
+| Функция | Инструкция возврата | Выражение потребителя | Наблюдения |
+|---|---|---|---|
+| `expressProgress.Percent` | `return 100 * p.Answered / p.Total` | `.Progress.Percent` | При 2 из 4 оба наблюдения дают `"50"`. Контроль при 1 из 4 даёт `"25"`. При `Total == 0` отдельно запишите `return 0` и два наблюдения `"0"` в `branches`. |
+| `expressAttemptURL` | `return "/express/" + routeID + "?attempt=" + strconv.FormatInt(attemptID, 10)` | `http.Redirect(w, r, expressAttemptURL(routeID, attemptID), http.StatusSeeOther)` | Для направления `go` и попытки 42 оба наблюдения дают `"/express/go?attempt=42"`. Для контроля возьмите попытку 7. |
+
+Для шаблона укажите в `read.quote` действие целиком, например
+`{{.Progress.Percent}}`. Для вызова Go укажите полный вызов потребителя
+и его строку. В примере с URL результат передаётся в потребитель напрямую.
+Запишите наблюдения после прогона на указанном коммите. Подпись подтверждает
+наблюдения, а `taskctl` сверяет исходники, выражения и согласованность значений.
+
+```sh
+taskctl review audit-template STYLE-001 --check result --kind runtime \
+  --object 'internal/web/express.go:27#expressProgress.Percent' > evidence-unsigned.json
+```
+
+Заполните заготовку и подпишите наблюдения независимого прогона.
+
+```sh
+ssh-keygen -Y sign -f "$reviewer_key" -n devkit-style-001 receipt.json
+jq --rawfile payload receipt.json --rawfile signature receipt.json.sig \
+  --arg runner "$reviewer_principal" \
+  '.[0].object_comparison.proof.runtime = {$runner, $payload, $signature}' \
+  evidence-unsigned.json > evidence.json
+taskctl review audit-record STYLE-001 --rule STYLE-001 \
+  --object 'internal/web/express.go:27#expressProgress.Percent' --input evidence.json
+taskctl review audit-check STYLE-001
+```
+
+Подпроверка результата отображается как `result: checked` в выводе
+`audit-record`.
+Полный `audit-check` также проверяет остальные пункты отчёта.
+
 #### Системные операции
 
 Для `os.Unsetenv` и `syscall.Kill` используйте

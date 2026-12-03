@@ -35,11 +35,12 @@ func checkNameRuntimeResult(e Evidence, declaration string, words []string, sour
 		proof.Assignment != nil || proof.Reference != nil || proof.API != nil || proof.CLI != nil ||
 		proof.Effect != nil || proof.Setting != nil || proof.SQL != nil || len(proof.Guards) != 0 ||
 		proof.Type != "" || pair.EquivalentAt != "" || pair.EquivalentFlow != nil {
-		return fmt.Errorf("proof.runtime: для JavaScript укажите checked для result и только подписанное доказательство результата")
+		return fmt.Errorf("proof.runtime: укажите checked для result и только подписанное доказательство результата")
 	}
 	path, declLine, base, err := evidenceLocation(declaration)
-	if err != nil || base || !slices.Contains([]string{".js", ".mjs", ".cjs"}, filepath.Ext(path)) {
-		return fmt.Errorf("proof.runtime: доказательство результата применяется к объявлению JavaScript в проверяемой ревизии")
+	goResult := filepath.Ext(path) == ".go"
+	if err != nil || base || (!goResult && !slices.Contains([]string{".js", ".mjs", ".cjs"}, filepath.Ext(path))) {
+		return fmt.Errorf("proof.runtime: укажите объявление Go или JavaScript в проверяемой ревизии")
 	}
 	if err := checkNameWord(result.Word, words); err != nil {
 		return err
@@ -50,10 +51,15 @@ func checkNameRuntimeResult(e Evidence, declaration string, words []string, sour
 	if err := checkNameRuntimeSignature(proof.Runtime, source.root); err != nil {
 		return err
 	}
-	var run nameRuntimeResultRecord
-	if err := decodeNameRuntimePayload(proof.Runtime.Payload, &run); err != nil {
+	var record nameRuntimeGoResultRecord
+	payload := any(&record.nameRuntimeResultRecord)
+	if goResult {
+		payload = &record
+	}
+	if err := decodeNameRuntimePayload(proof.Runtime.Payload, payload); err != nil {
 		return fmt.Errorf("proof.runtime.payload: %w", err)
 	}
+	run := record.nameRuntimeResultRecord
 	if run.Version != 2 {
 		return fmt.Errorf("proof.runtime.payload: для результата ожидается version 2")
 	}
@@ -65,7 +71,7 @@ func checkNameRuntimeResult(e Evidence, declaration string, words []string, sour
 		return fmt.Errorf("proof.runtime.payload.words: роли и факты должны совпадать с proof.words")
 	}
 	if !validNameRuntimeCommand(run.Command) || !validNameRuntimeCommand(run.Negative.Command) ||
-		slices.EqualFunc(run.Command, run.Negative.Command, func(a, b *string) bool { return *a == *b }) {
+		reflect.DeepEqual(run.Command, run.Negative.Command) {
 		return fmt.Errorf("proof.runtime.payload: укажите команды прогона и отдельного контроля")
 	}
 	if strings.TrimSpace(pair.Actual) == "" || pair.ActualAt != result.ReturnAt || run.Returned.At != result.ReturnAt ||
@@ -87,6 +93,32 @@ func checkNameRuntimeResult(e Evidence, declaration string, words []string, sour
 	if err := checkNameRuntimeTree(source.root, source.reportPath, run.Commit); err != nil {
 		return fmt.Errorf("proof.runtime.payload.commit: %w", err)
 	}
+	lines := nameRuntimeSource{source: source, revision: run.Commit}
+	if goResult {
+		if err := checkNameRuntimeGoResult(record, &lines); err != nil {
+			return err
+		}
+	} else if err := checkNameRuntimeJSResult(run, &lines, path, declLine); err != nil {
+		return err
+	}
+	if len(pair.Expected) == 0 {
+		if len(proof.Words) != 0 || strings.TrimSpace(pair.NoExpectationReason) == "" {
+			return fmt.Errorf("proof.words: для пустого expected укажите no_expectation_reason")
+		}
+	} else if err := checkNameProofWords(pair, source); err != nil {
+		return err
+	}
+	for _, word := range proof.Words {
+		fact := word.Fact
+		if !nameRuntimeSiteCites(run.Returned.nameRuntimeSite, fact) &&
+			!nameRuntimeSiteCites(run.Read.nameRuntimeSite, fact) {
+			return fmt.Errorf("proof.words %s: факт должен цитировать подписанный возврат или потребителя", word.Word)
+		}
+	}
+	return nil
+}
+
+func checkNameRuntimeJSResult(run nameRuntimeResultRecord, lines *nameRuntimeSource, path string, declLine int) error {
 	returnPath, returnLine, returnBase, err := evidenceLocation(run.Returned.At)
 	if err != nil || returnBase || returnPath != path || returnLine < declLine {
 		return fmt.Errorf("proof.runtime.payload.returned.at: укажите возврат в файле проверяемого объявления")
@@ -94,8 +126,7 @@ func checkNameRuntimeResult(e Evidence, declaration string, words []string, sour
 	if nameRuntimeReturnExpression(run.Returned.Quote) != run.Returned.Expression {
 		return fmt.Errorf("proof.runtime.payload.returned.quote: процитируйте return с полным возвращаемым выражением")
 	}
-	lines := nameRuntimeSource{source: source, revision: run.Commit}
-	if _, err := lines.line(declaration); err != nil {
+	if _, err := lines.line(run.Declaration); err != nil {
 		return fmt.Errorf("proof.runtime.payload.declaration: %w", err)
 	}
 	for _, site := range []struct {
@@ -126,20 +157,6 @@ func checkNameRuntimeResult(e Evidence, declaration string, words []string, sour
 		}
 		if err := checkFactQuote(site.Expression, site.Quote); err != nil {
 			return fmt.Errorf("proof.runtime.payload.%s.expression: %w", site.name, err)
-		}
-	}
-	if len(pair.Expected) == 0 {
-		if len(proof.Words) != 0 || strings.TrimSpace(pair.NoExpectationReason) == "" {
-			return fmt.Errorf("proof.words: для пустого expected укажите no_expectation_reason")
-		}
-	} else if err := checkNameProofWords(pair, source); err != nil {
-		return err
-	}
-	for _, word := range proof.Words {
-		fact := word.Fact
-		if !nameRuntimeSiteCites(run.Returned.nameRuntimeSite, fact) &&
-			!nameRuntimeSiteCites(run.Read.nameRuntimeSite, fact) {
-			return fmt.Errorf("proof.words %s: факт должен цитировать подписанный возврат или потребителя", word.Word)
 		}
 	}
 	return nil

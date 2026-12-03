@@ -33,6 +33,12 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 		}
 	}
 
+	if f.Role == "directory_set" || f.Directories != nil || f.Observer != nil {
+		if f.TemporaryAt != "" || len(f.Removals) != 0 {
+			return fmt.Errorf("directory_set: укажите одну форму доказательства")
+		}
+		return g.checkNameDirectories(e, fn)
+	}
 	if f.TemporaryAt != "" || len(f.Removals) != 0 {
 		if pair.EquivalentAt != "" || pair.EquivalentFlow != nil ||
 			pair.Proof != nil && (len(pair.Proof.Guards) != 0 || pair.Proof.Type != "") {

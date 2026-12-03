@@ -298,8 +298,8 @@ func (s *nameStateSource) sameStorage(left, right ast.Expr) bool {
 		len(a.Index()) == 1 && len(b.Index()) == 1 && a.Obj() == b.Obj() && s.sameStorage(ls.X, rs.X)
 }
 
-func (s *nameStateSource) statePrefix(body *ast.BlockStmt, target ast.Node, condition nameStateCondition) bool {
-	for _, stmt := range body.List {
+func (s *nameStateSource) statePrefix(statements []ast.Stmt, target ast.Node, condition nameStateCondition) bool {
+	for _, stmt := range statements {
 		if nameStateContains(stmt, target) {
 			return true
 		}
@@ -351,8 +351,16 @@ func (s *nameStateSource) reachableWhen(fn queryFunc, target ast.Node, condition
 		}
 		for _, parent := range parents {
 			switch x := parent.(type) {
+			case *ast.CaseClause:
+				if n.Pos() > x.Colon && !s.statePrefix(x.Body, n, condition) {
+					return false
+				}
+			case *ast.CommClause:
+				if n.Pos() > x.Colon && !s.statePrefix(x.Body, n, condition) {
+					return false
+				}
 			case *ast.BlockStmt:
-				if !s.statePrefix(x, n, condition) {
+				if !s.statePrefix(x.List, n, condition) {
 					return false
 				}
 			case *ast.IfStmt:

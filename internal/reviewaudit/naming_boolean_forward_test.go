@@ -47,6 +47,8 @@ func TestNameBooleanForwardThroughReturnedPredicate(t *testing.T) {
 		{name: "call passed to an unrelated helper", from: consumer, to: "unused(q.compare(mode, enabled, a, b))", condition: "unused(q.compare(mode, enabled, a, b))", want: "условие конечного потребителя"},
 		{name: "unreachable return", from: "switch mode {", to: "switch 1 {", want: "возвращаемом предикате"},
 		{name: "unreachable return after dynamic case", from: "switch mode {", to: "switch 1 {\n\t\tcase a: return false", want: "возвращаемом предикате"},
+		{name: "case returns before predicate", from: "case 0:", to: "case 0: return false", want: "возвращаемом предикате"},
+		{name: "case can continue after conditional return", from: "case 0:", to: "case 0: if a < 0 { return false }"},
 		{name: "unreachable source return", from: "return " + expr, to: "if false { return " + expr + " }\n\t\treturn false", want: "возвращаемом предикате"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

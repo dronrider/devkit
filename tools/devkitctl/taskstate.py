@@ -45,7 +45,8 @@ def legacy_app_pass(home, task, started):
     try:
         match = re.fullmatch(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})", started or "")
         if match:
-            since = datetime.fromisoformat(match[1] + match[3]).astimezone(timezone.utc)
+            offset = "+00:00" if match[3] == "Z" else match[3]
+            since = datetime.fromisoformat(match[1] + offset).astimezone(timezone.utc)
             delta = since - datetime(1970, 1, 1, tzinfo=timezone.utc)
             after = delta.days * 86400 + delta.seconds
             fraction = int(((match[2] or "") + "000000000")[:9])

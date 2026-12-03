@@ -156,6 +156,9 @@ func TestAppTaskInstalledArtifact(t *testing.T) {
 	if !strings.Contains(log, "turn high") || !strings.Contains(log, `"approvalsReviewer": "auto_review"`) {
 		t.Fatalf("artifact не передал выбор/политику: %s", log)
 	}
+	if strings.Contains(log, `"outputSchema"`) || strings.Contains(log, `"devkit-chat-wait"`) {
+		t.Fatalf("рабочий ход задачи получил схему обычного чата: %s", log)
+	}
 	if values := appContextValues(t, e.proj); len(values) != 1 || values[0] != "autonomous = true\n\n## Автономная работа\n\nSynthetic commit instruction." {
 		t.Fatalf("artifact не передал контекст автономной задачи: %q", values)
 	}

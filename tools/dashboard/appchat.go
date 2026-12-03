@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/chat"
+	"github.com/dronrider/devkit/internal/chatwait"
 	"github.com/dronrider/devkit/internal/deployconf"
 	"github.com/dronrider/devkit/internal/obey"
 )
@@ -39,22 +40,38 @@ type appChat struct {
 	thread    string
 	project   string
 	automatic bool
+	wait      chatwait.Local
 
-	mu           sync.Mutex
-	busy         bool
-	turn         string
-	previousTurn string
-	turnAt       time.Time
-	turnEnded    chan struct{}
-	taskTurn     *appTaskTurn
-	starting     *appTurnStart
-	deliveries   map[string]*appUserDelivery
+	mu             sync.Mutex
+	busy           bool
+	turn           string
+	previousTurn   string
+	turnAt         time.Time
+	turnEnded      chan struct{}
+	taskTurn       *appTaskTurn
+	starting       *appTurnStart
+	deliveries     map[string]*appUserDelivery
+	active         appActiveTurn
+	waitingForUser bool
+	final          appChatFinalReply
+	waitFinish     appChatWaitFinish
+	stopWait       bool
+	retired        bool
 }
 
 type appTurnStart struct {
-	previous string
-	plans    map[string]json.RawMessage
-	done     chan struct{}
+	previous    string
+	plans       map[string]json.RawMessage
+	done        chan struct{}
+	recoverFrom appActiveTurn
+	cancelled   bool
+	completed   map[string]appTurnCompletion
+	finals      map[string]appChatFinalReply
+}
+
+type appTurnCompletion struct {
+	status  string
+	failure string
 }
 
 func (c *appChat) beginTurn(at time.Time, task *appTaskTurn) (*appTurnStart, error) {
@@ -64,6 +81,9 @@ func (c *appChat) beginTurn(at time.Time, task *appTaskTurn) (*appTurnStart, err
 }
 
 func (c *appChat) beginTurnLocked(at time.Time, task *appTaskTurn) (*appTurnStart, error) {
+	if c.retired {
+		return nil, errAppStarting
+	}
 	if c.busy || c.starting != nil {
 		return nil, errAppTurnBusy
 	}
@@ -73,6 +93,8 @@ func (c *appChat) beginTurnLocked(at time.Time, task *appTaskTurn) (*appTurnStar
 	start := &appTurnStart{previous: c.previousTurn, done: make(chan struct{})}
 	c.starting = start
 	c.busy, c.turnAt, c.turn, c.taskTurn = true, at, "", task
+	c.waitingForUser = false
+	c.final = appChatFinalReply{}
 	if task == nil {
 		c.turnEnded = make(chan struct{})
 	}
@@ -111,26 +133,59 @@ func appTurnResultID(raw json.RawMessage) string {
 }
 
 func (s *server) appRequestTurn(c *appChat, start *appTurnStart, params map[string]any, accepted func()) (string, error) {
+	return s.appRequestTurnWithin(c, start, params, accepted, appCallCap)
+}
+
+func (s *server) appRequestTurnWithin(c *appChat, start *appTurnStart, params map[string]any, accepted func(), limit time.Duration) (string, error) {
 	defer c.finishTurnStart(start)
-	raw, err := c.proc.callResult("turn/start", params, func(raw json.RawMessage) {
+	if err := s.appArmConversation(c, start, params); err != nil {
+		c.mu.Lock()
+		if c.starting == start {
+			c.endTurnLocked()
+		}
+		c.mu.Unlock()
+		return "", err
+	}
+	raw, err := c.proc.callResultWithin("turn/start", params, func(raw json.RawMessage) {
 		if turn := appTurnResultID(raw); turn != "" {
 			c.mu.Lock()
+			if c.starting != start || c.retired {
+				c.mu.Unlock()
+				return
+			}
 			plan := c.acceptTurnStartLocked(start, turn)
+			completion, ended := start.completed[turn]
+			c.final = start.finals[turn]
+			s.appRememberTurnLocked(c, turn)
+			s.appChatWaitOpenLocked(c, turn)
 			c.mu.Unlock()
 			if accepted != nil {
 				accepted()
+			}
+			if ended && s.appCompleteTurn(c, turn, completion) {
+				s.appTurnFailureNote(c, turn, completion.failure)
 			}
 			if plan != nil {
 				s.appPlanNote(c.sid, plan)
 			}
 		}
-	})
+	}, limit)
 	if err != nil {
+		unconfirmed := false
 		c.mu.Lock()
 		if c.starting == start && c.taskTurn == nil && c.turn == "" {
-			c.busy = false
+			var rejected *appError
+			if errors.As(err, &rejected) {
+				s.appRejectConversationLocked(c, start)
+			} else {
+				unconfirmed = c.active.ID != ""
+			}
+			c.endTurnLocked()
 		}
 		c.mu.Unlock()
+		if unconfirmed {
+			s.appDropIdleRecovery(c, start)
+		}
 	}
 	return appTurnResultID(raw), err
 }
@@ -457,16 +512,14 @@ func (s *server) appLive(sid string) *appChat {
 func (s *server) appDead(sid string, expected *appChat) {
 	s.appMu.Lock()
 	c := s.appChats[sid]
-	if c != expected {
+	if c == nil || c != expected {
 		s.appMu.Unlock()
 		return
 	}
+	c.mu.Lock()
+	c.retired = true
 	delete(s.appChats, sid)
 	s.appMu.Unlock()
-	if c == nil {
-		return
-	}
-	c.mu.Lock()
 	busy := c.busy
 	c.busy = false
 	why := c.proc.errWhyFmt()
@@ -568,12 +621,16 @@ func (s *server) appSpawn(sid string, h *Harness, model, dir, project, thread st
 		toolEnv["DEVKIT_TASK"], toolEnv["DEVKIT_GROOM_SOURCE"], toolEnv["DEVKIT_GROOM_MODE"] = st.GroomSource, st.GroomSource, st.GroomMode
 	}
 	s.appTaskToolEnv(sid, st, toolEnv)
+	c.wait = s.appChatWaitLocal(sid, h, toolEnv)
+	if c.wait.Root != "" {
+		toolEnv[chatwait.Env] = c.wait.Value()
+	}
 	var env []string
 	for key, value := range toolEnv {
 		env = append(env, key+"="+value)
 	}
 	proc, err := s.appServerStart(h, dir, binPath(agentctlBin), func(method string, params json.RawMessage) {
-		s.appNote(sid, method, params)
+		s.appNote(sid, method, params, c)
 	}, env...)
 	if err != nil {
 		return nil, err
@@ -653,7 +710,7 @@ func (s *server) appSpawn(sid string, h *Harness, model, dir, project, thread st
 	if json.Unmarshal(configured, &actual) != nil || actual.ApprovalPolicy != "on-request" || actual.Reviewer != "auto_review" || actual.Sandbox.Type != "workspaceWrite" {
 		return fail(fmt.Errorf("клиент не подтвердил workspace-write и автоматическую проверку эскалаций; обновите Codex"))
 	}
-	if thread != "" && c.automatic && actual.Thread.ID != thread {
+	if thread != "" && actual.Thread.ID != thread {
 		return fail(errors.New("клиент не подтвердил ID исходной нити Codex"))
 	}
 	s.appMu.Lock()
@@ -698,6 +755,7 @@ func (s *server) appTurn(c *appChat, text string, record bool) error {
 
 func (s *server) appConversationTurnParams(c *appChat, text string) map[string]any {
 	params := s.appTurnParams(c, text, c.effortNow())
+	appChatWaitContext(c, params)
 	st := s.chatStoreRead(c.sid)
 	model := c.model
 	if st.Harness == "" || st.Harness == c.h.Name {
@@ -799,8 +857,17 @@ func (s *server) appSend(c *appChat, text string) error {
 			return errors.New("Codex завершился до повторной отправки уточнения")
 		}
 		c.mu.Lock()
+		if !c.busy && c.starting == nil && !c.retired {
+			if err := appChatWaitSupersede(c); err != nil {
+				s.logf("прежнее ожидание разговора %s не снялось: %v", c.sid, err)
+			}
+			c.waitFinish = appChatWaitFinish{}
+		}
 		start, err := c.beginTurnLocked(s.now(), nil)
 		starting, turn, task := c.starting, c.turn, c.taskTurn
+		if err == nil {
+			c.stopWait = false
+		}
 		c.mu.Unlock()
 		if err == nil {
 			if !followUp {
@@ -816,6 +883,9 @@ func (s *server) appSend(c *appChat, text string) error {
 		}
 		if task != nil {
 			return errAppTurnBusy
+		}
+		if !errors.Is(err, errAppTurnBusy) {
+			return err
 		}
 		if starting != nil {
 			select {
@@ -847,7 +917,7 @@ func (s *server) appSend(c *appChat, text string) error {
 			return nil
 		}
 		var rejected *appError
-		if errors.As(err, &rejected) && rejected.Code == float64(-32600) && c.retryRejectedSteer(turn, rejected.Message, deadline.C) {
+		if errors.As(err, &rejected) && rejected.Code == float64(-32600) && s.appRetryRejectedSteer(c, turn, rejected.Message, deadline.C) {
 			followUp = true
 			continue
 		}
@@ -872,7 +942,7 @@ func (d *appUserDelivery) result(err error) error {
 	return &appSendUnconfirmed{cause: err}
 }
 
-func (c *appChat) retryRejectedSteer(turn, message string, deadline <-chan time.Time) bool {
+func (s *server) appRetryRejectedSteer(c *appChat, turn, message string, deadline <-chan time.Time) bool {
 	// Codex так же отвечает, когда ход занят операцией без уточнений.
 	const noActiveTurn = "no active turn to steer"
 	mismatch := strings.HasPrefix(message, "expected active turn id `"+turn+"` but found `")
@@ -901,6 +971,7 @@ func (c *appChat) retryRejectedSteer(turn, message string, deadline <-chan time.
 		return true
 	}
 	if readOK && got.Thread.Status.Type == "idle" && c.starting == nil && c.taskTurn == nil {
+		s.appClearActiveLocked(c)
 		c.endTurnLocked()
 		c.mu.Unlock()
 		return true
@@ -929,29 +1000,85 @@ func (c *appChat) endTurnLocked() {
 	}
 }
 
-func (c *appChat) completeTurn(turn string) {
+func (s *server) appCompleteTurn(c *appChat, turn string, completion appTurnCompletion) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.taskTurn != nil || turn == "" {
+	if c.taskTurn != nil || !c.busy || c.retired || turn == "" {
+		return false
+	}
+	if turn == c.turn {
+		c.waitFinish = appChatWaitFinish{turn: turn, waiting: completion.status == "completed" &&
+			c.final.status == appChatWaitStatus && !c.waitingForUser}
+		s.appRetryChatWaitFinishLocked(c)
+		c.endTurnLocked()
+		return true
+	}
+	if c.turn == "" && c.starting != nil && turn != c.previousTurn {
+		if c.starting.completed == nil {
+			c.starting.completed = make(map[string]appTurnCompletion)
+		}
+		c.starting.completed[turn] = completion
+	}
+	return false
+}
+
+func (s *server) appRetryChatWaitFinishLocked(c *appChat) {
+	if c.waitFinish.turn == "" || c.final.reply.App != nil {
 		return
 	}
-	if turn == c.turn || c.turn == "" && turn != c.previousTurn {
-		c.endTurnLocked()
+	if !s.appChatWaitFinishLocked(c, c.waitFinish) {
+		return
+	}
+	s.appClearActiveLocked(c)
+	if c.active.ID == "" {
+		c.waitFinish = appChatWaitFinish{}
+	}
+}
+
+func appTurnFailureMessage(raw json.RawMessage) string {
+	var failure struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(raw, &failure) == nil {
+		return failure.Message
+	}
+	var message string
+	_ = json.Unmarshal(raw, &message)
+	return message
+}
+
+func (s *server) appTurnFailureNote(c *appChat, turn, failure string) {
+	if failure == "" {
+		return
+	}
+	event := appFeedEvent{Method: "devkit/chatTurnFailure", ThreadID: c.thread, TurnID: turn, Item: map[string]any{"id": turn}}
+	it := reply{Role: "note", Fail: true, Time: s.now().UTC().Format(time.RFC3339), App: &event,
+		Text: "Ход Codex завершился отказом. " + failure + " Устраните причину и отправьте новую реплику, чтобы продолжить."}
+	if err := s.appFeedAppend(c.sid, []reply{it}); err != nil {
+		s.logf("отказ хода Codex %s не записался в ленту: %v", c.sid, err)
 	}
 }
 
 // appNote разбирает уведомления сервера: элементы хода ложатся в ленту, конец
 // хода гасит занятость, а ошибка хода приходит словами в тот же хвост ленты.
-func (s *server) appNote(sid, method string, params json.RawMessage) {
+func (s *server) appNote(sid, method string, params json.RawMessage, source ...*appChat) {
 	s.appMu.Lock()
-	if c := s.appChats[sid]; c != nil {
+	observed := s.appChats[sid]
+	if len(source) > 0 && source[0] != observed {
+		s.appMu.Unlock()
+		return
+	}
+	if c := observed; c != nil {
 		c.mu.Lock()
 		if c.taskTurn != nil {
 			c.taskTurn.note(method, params, time.Now())
+		} else {
+			s.appConversationProgressLocked(c, method, params)
 		}
 		c.mu.Unlock()
 	}
 	s.appMu.Unlock()
+	s.appConversationNotice(observed, method, params)
 	if method == "turn/plan/updated" {
 		s.appPlanNote(sid, params)
 		return
@@ -959,28 +1086,32 @@ func (s *server) appNote(sid, method string, params json.RawMessage) {
 	if method != "item/started" && method != "item/completed" && method != "turn/completed" {
 		return
 	}
-	now := s.now().UTC().Format(time.RFC3339)
 	if method == "turn/completed" {
 		var p struct {
 			ThreadID string `json:"threadId"`
 			Turn     struct {
-				ID     string `json:"id"`
-				Status string `json:"status"`
-				Error  string `json:"error"`
+				ID     string          `json:"id"`
+				Status string          `json:"status"`
+				Error  json.RawMessage `json:"error"`
 			} `json:"turn"`
 		}
-		json.Unmarshal(params, &p)
-		s.appMu.Lock()
-		if c := s.appChats[sid]; c != nil && p.ThreadID == c.thread {
-			c.completeTurn(p.Turn.ID)
+		if json.Unmarshal(params, &p) != nil || observed == nil || p.ThreadID != observed.thread {
+			return
 		}
+		failure := strings.TrimSpace(appTurnFailureMessage(p.Turn.Error))
+		if failure == "" && p.Turn.Status == "failed" {
+			failure = "Клиент не назвал причину."
+		}
+		s.appMu.Lock()
+		c := s.appChats[sid]
+		completed := c == observed && s.appCompleteTurn(c, p.Turn.ID, appTurnCompletion{status: p.Turn.Status, failure: failure})
 		s.appMu.Unlock()
-		if p.Turn.Error != "" {
-			s.appFeedAppend(sid, []reply{{Role: "assistant", Fail: true,
-				Text: "ход кончился отказом клиента: " + p.Turn.Error, Time: now}})
+		if completed {
+			s.appTurnFailureNote(observed, p.Turn.ID, failure)
 		}
 		return
 	}
+	now := s.now().UTC().Format(time.RFC3339)
 	var event appFeedEvent
 	if json.Unmarshal(params, &event) != nil || event.Item == nil {
 		return
@@ -1004,6 +1135,7 @@ func (s *server) appNote(sid, method string, params json.RawMessage) {
 		}
 		return
 	}
+	ownedFinal := s.appChatWaitFinal(observed, event, now)
 	items := appItemReplies(event.Item, now)
 	for i := range items {
 		items[i].App = &event
@@ -1014,8 +1146,11 @@ func (s *server) appNote(sid, method string, params json.RawMessage) {
 	if len(items) > 0 {
 		if err := s.appFeedAppend(sid, items); err != nil {
 			s.logf("событие %s разговора %s не записалось: %v", method, sid, err)
+		} else if ownedFinal {
+			observed.chatWaitFinalStored(event)
 		}
 	}
+	s.appChatWaitItem(observed, event)
 }
 
 func appItemReplies(item map[string]any, now string) []reply {
@@ -1399,14 +1534,45 @@ func (s *server) appStop(w http.ResponseWriter, sid string) {
 			"message": "ход не идёт: останавливать нечего"})
 		return
 	}
-	err := c.proc.notify("turn/interrupt", map[string]any{"threadId": c.thread})
-	for i := 0; i < 20 && err == nil; i++ {
-		if !c.busyNow() {
-			writeJSON(w, http.StatusOK, map[string]any{"way": "stopped",
-				"message": "ход остановлен: реплика клиента оборвана"})
-			return
+	c.mu.Lock()
+	starting := c.starting
+	c.mu.Unlock()
+	const interruptCap = 3 * time.Second
+	var err error
+	if starting != nil {
+		select {
+		case <-starting.done:
+		case <-time.After(interruptCap):
+			err = errors.New("клиент не подтвердил запуск хода")
 		}
-		time.Sleep(150 * time.Millisecond)
+	}
+	c.mu.Lock()
+	turn, done, busy := c.turn, c.turnEnded, c.busy
+	c.mu.Unlock()
+	if err == nil && busy {
+		if turn == "" {
+			err = errors.New("клиент не подтвердил ID хода")
+		} else {
+			_, err = c.proc.callResultWithin("turn/interrupt", map[string]any{"threadId": c.thread, "turnId": turn}, nil, interruptCap)
+		}
+	}
+	if err == nil && busy {
+		select {
+		case <-done:
+		case <-c.proc.dead:
+			err = errors.New("клиент завершился до подтверждения остановки")
+		case <-time.After(interruptCap):
+			err = errors.New("клиент подтвердил запрос и не завершил ход за " + interruptCap.String())
+		}
+	}
+	if !c.busyNow() {
+		writeJSON(w, http.StatusOK, map[string]any{"way": "stopped",
+			"message": "ход остановлен: реплика клиента оборвана"})
+		return
+	}
+	reason := "ход остался активным после запроса остановки"
+	if err != nil {
+		reason = err.Error()
 	}
 	c.proc.kill()
 	s.appMu.Lock()
@@ -1418,10 +1584,10 @@ func (s *server) appStop(w http.ResponseWriter, sid string) {
 	c.busy = false
 	c.mu.Unlock()
 	s.appFeedAppend(sid, []reply{{Role: "assistant", Fail: true,
-		Text: "ход остановлен снятием процесса: клиент не принял прерывание",
+		Text: "ход остановлен снятием процесса: " + reason,
 		Time: s.now().UTC().Format(time.RFC3339)}})
 	writeJSON(w, http.StatusOK, map[string]any{"way": "killed",
-		"message": "клиент не принял прерывание, процесс снят: разговор продолжится новой репликой"})
+		"message": "Процесс снят. Причина: " + reason + ". Разговор можно продолжить новой репликой."})
 }
 
 // appDrop снимает процесс разговора целиком: под смену модели, уборку в архив
@@ -1435,6 +1601,11 @@ func (s *server) appDrop(sid, why string) {
 		s.appMu.Lock()
 	}
 	c := s.appChats[sid]
+	if c != nil {
+		c.mu.Lock()
+		c.retired = true
+		c.mu.Unlock()
+	}
 	delete(s.appChats, sid)
 	s.appMu.Unlock()
 	if c == nil {
@@ -1452,18 +1623,21 @@ func (s *server) appStatus(w http.ResponseWriter, sid string) {
 		writeJSON(w, http.StatusOK, map[string]any{"session": sid, "live": false, "busy": false})
 		return
 	}
-	busy := c.busyNow()
+	c.mu.Lock()
+	busy, at := c.busy, c.turnAt
+	taskTurn := c.taskTurn != nil
+	last := at
+	if taskTurn {
+		last = c.taskTurn.last
+	}
+	c.mu.Unlock()
 	out := map[string]any{"session": sid, "live": true, "busy": busy,
 		"where": "app-server " + c.h.Name}
 	if busy {
 		out["status"] = "ход идёт"
-		c.mu.Lock()
-		at := c.turnAt
-		last := at
-		if c.taskTurn != nil {
-			last = c.taskTurn.last
-		}
-		c.mu.Unlock()
+		// Остановка действующего конвейера снимает всю работу. В старой
+		// нити закрытой задачи обычный ход снова можно прервать из панели.
+		out["canInterrupt"] = !taskTurn && s.appTaskFind(sid, "", "") == nil
 		if !at.IsZero() {
 			age := s.now().Sub(at)
 			out["since"] = at.UnixMilli()

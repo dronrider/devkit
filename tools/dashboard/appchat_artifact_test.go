@@ -67,7 +67,7 @@ func TestAppChatInstalledArtifact(t *testing.T) {
 	if strings.Count(log, "start ") != 0 || strings.Count(log, "turn ") != 1 || strings.Count(log, "resume th-1") != 2 {
 		t.Fatalf("artifact потерял нить или повторил ход: %s", log)
 	}
-	if strings.Contains(log, `"additionalContext"`) {
+	if strings.Contains(log, `"devkit-autonomous"`) || !strings.Contains(log, `"devkit-chat-wait"`) {
 		t.Fatalf("artifact передал контекст задачи свободному чату: %s", log)
 	}
 	after := e.s.chatStoreRead(sid)
@@ -139,8 +139,11 @@ func TestAppChatPolicyInstalledArtifact(t *testing.T) {
 			t.Fatalf("artifact policy: %v", p)
 		}
 		config := p["config"].(map[string]any)
+		if config["tools.update_plan.enabled"] != true {
+			t.Fatalf("artifact не включил штатный план агента")
+		}
 		for key := range config {
-			if !strings.HasPrefix(key, "shell_environment_policy.set.") {
+			if key != "tools.update_plan.enabled" && !strings.HasPrefix(key, "shell_environment_policy.set.") {
 				t.Fatalf("расширена конфигурация: %s", key)
 			}
 		}

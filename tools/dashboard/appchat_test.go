@@ -74,6 +74,19 @@ def history():
     except FileNotFoundError:
         return []
 
+def record_final(turn, offer, notify=True):
+    text = json.dumps(offer, ensure_ascii=False) if isinstance(offer, dict) else offer
+    item = {"type": "agentMessage", "id": "answer-" + turn, "phase": "final_answer", "text": text}
+    all_turns = history()
+    inputs = [part for previous in all_turns if previous["id"] == turn for part in previous["items"] if part["type"] == "userMessage"]
+    turns = [previous for previous in all_turns if previous["id"] != turn]
+    turns.append({"id": turn, "status": "completed", "itemsView": "full", "items": inputs + [item]})
+    with open("fake-app-history", "w") as f:
+        json.dump(turns, f)
+    if notify:
+        note("item/completed", {"threadId": "th-1", "turnId": turn, "item": item})
+    return text
+
 def claim_thread(mid):
     global writer
     if not os.path.exists("fake-app-enforce-writer-lock") or writer is not None:
@@ -146,10 +159,15 @@ for raw in sys.stdin:
         log("policy " + json.dumps(params))
         emit({"id": mid, "result": configured(params, params.get("threadId"))})
     elif m == "thread/read":
+        if mode() == "wait-history-refused":
+            log("read " + params.get("threadId", ""))
+            emit({"id": mid, "error": {"message": "history temporarily unreadable"}})
+            continue
         thread = thread_sample()
         thread["id"] = params.get("threadId")
         thread["turns"] = history()
         if mode() == "steer-idle": thread["status"] = {"type": "idle"}
+        if mode() == "ordinary-history-active": thread["status"] = {"type": "active", "activeFlags": []}
         log("read " + params.get("threadId", ""))
         emit({"id": mid, "result": {"thread": thread}})
     elif m == "turn/start":
@@ -163,14 +181,25 @@ for raw in sys.stdin:
         if current_mode == "rejected-model":
             emit({"id": mid, "error": {"message": "unsupported model"}})
             continue
+        if current_mode == "ordinary-crash-before-accept":
+            sys.exit(2)
         if client_id := params.get("clientUserMessageId"):
             turns = history()
             turn = thread_sample()["turns"][0]
             turn["id"] = "accepted-" + client_id
             turn["items"][0]["clientId"] = client_id
+            if current_mode == "ordinary-timeout-interrupted":
+                turn["status"] = "interrupted"
+            if current_mode == "ordinary-timeout-completed":
+                turn["status"] = "completed"
             turns.append(turn)
             with open("fake-app-history", "w") as f:
                 json.dump(turns, f)
+        if current_mode.startswith("ordinary-timeout-"):
+            continue
+        if current_mode == "wait-missing-ack":
+            emit({"id": mid, "result": {}})
+            continue
         if current_mode == "recover-die":
             sys.exit(2)
         if current_mode == "steer-fallback-uncertain":
@@ -190,10 +219,36 @@ for raw in sys.stdin:
             log("turn-start-barrier")
             while not os.path.exists("fake-app-release"): time.sleep(0.01)
         turn = "turn-2" if current_mode.startswith("steer-") else "turn-1"
+        if params.get("turnTrigger") == "devkit-chat-wait":
+            turn = "accepted-" + params["clientUserMessageId"]
+        if current_mode.startswith("ordinary-recovery-failed"):
+            message = "Исчерпана синтетическая квота"
+            failure = message if current_mode.endswith("-legacy") else {"message": message, "codexErrorInfo": "usageLimitExceeded"}
+            turn = "turn-2"
+            event = {"threadId": "th-1", "turn": {"id": turn, "status": "failed", "error": failure}}
+            note("turn/completed", {"threadId": "child-thread", "turn": {"id": turn, "status": "failed", "error": "ошибка чужой нити"}})
+            note("turn/completed", {"threadId": "th-1", "turn": {"id": "other-turn", "status": "failed", "error": "ошибка чужого хода"}})
+            if current_mode.endswith("-early"):
+                note("turn/completed", event)
+            emit({"id": mid, "result": {"turn": {"id": turn}}})
+            if not current_mode.endswith("-early"):
+                note("turn/completed", event)
+            continue
         active_turn = turn
         emit({"id": mid, "result": {"turn": {"id": turn}}})
         if params.get("model") and current_mode != "ack-only":
             note("item/agentMessage/delta", {"threadId": "th-1", "turnId": turn, "delta": "working"})
+        if current_mode == "wait-before-final":
+            note("item/started", {"threadId": "th-1", "turnId": turn, "item": {
+                "type": "commandExecution", "id": "test-job", "processId": "51943", "status": "inProgress"}})
+            while not os.path.exists("fake-app-release"):
+                time.sleep(0.01)
+        rearm = params.get("turnTrigger") == "devkit-chat-wait" and os.path.exists("fake-app-rearm") and not os.path.exists("fake-app-rearm-release")
+        if rearm:
+            note("item/completed", {"threadId": "th-1", "turnId": turn, "item": {
+                "type": "agentMessage", "text": "операция ещё идёт, назначаю следующую проверку"}})
+            while not os.path.exists("fake-app-rearm-release"):
+                time.sleep(0.01)
         if current_mode == "approval-denied":
             note("item/completed", {"item": {"type": "commandExecution", "command": "agentctl plan", "aggregatedOutput": "automatic approval review rejected: service access denied", "exitCode": 1}})
             note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": "completed"}})
@@ -218,9 +273,16 @@ for raw in sys.stdin:
             continue
         note("item/completed", {"item": {"type": "commandExecution",
             "command": "ls -la", "aggregatedOutput": "итог команды", "exitCode": 0}})
-        note("item/completed", {"item": {"type": "agentMessage",
-            "text": "ответ на реплику:" + text}})
+        if current_mode == "wait-before-final" or rearm:
+            record_final(turn, {"status": "waiting_for_operation", "text": "ответ на реплику:" + text})
+        else:
+            note("item/completed", {"item": {"type": "agentMessage",
+                "text": "ответ на реплику:" + text}})
         note("turn/completed", {"threadId": "th-1", "turn": {"id": turn, "status": "completed"}})
+        if current_mode == "wait-before-final":
+            note("item/completed", {"threadId": "th-1", "turnId": turn, "item": {
+                "type": "commandExecution", "id": "test-job", "processId": "51943",
+                "status": "failed", "exitCode": 1, "aggregatedOutput": "проверка завершилась ошибкой"}})
     elif m == "turn/steer":
         log("steer " + json.dumps(params, ensure_ascii=False))
         turn = params.get("expectedTurnId")
@@ -245,12 +307,33 @@ for raw in sys.stdin:
             turn = "other-turn"
         emit({"id": mid, "result": {"turnId": turn}})
     elif m == "test/finish":
-        if not params.get("keepOpen"):
+        keep_open = bool(params.get("keepOpen"))
+        if not keep_open:
             with open(os.path.join(os.getcwd(), "task-state"), "w") as f: f.write("архиве")
-        note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": params.get("status", "completed")}})
+        receipt = {"keepOpen": keep_open}
+        if "final" in params:
+            final = params["final"]
+            recorded = record_final(active_turn, final, not params.get("historyOnly"))
+            receipt["final"] = json.loads(recorded) if isinstance(final, dict) else recorded
+            if mode() == "wrong-finish-receipt" and isinstance(receipt["final"], dict):
+                receipt["final"]["text"] = "Чужой ответ."
+        if not params.get("historyOnly"):
+            note("turn/completed", {"threadId": "th-1", "turn": {"id": active_turn, "status": params.get("status", "completed")}})
+        emit({"id": mid, "result": receipt})
+    elif m == "test/ask":
+        question = {"id": "question", "method": "item/tool/requestUserInput", "params": {
+            "threadId": "th-1", "turnId": active_turn, "itemId": "question-1", "isBlocking": True,
+            "questions": [{"question": "Какую синтетическую сборку выбрать?", "isSecret": False},
+                          {"question": "закрытое поле стенда", "isSecret": True}]}}
+        emit(question)
+        emit(question)
         emit({"id": mid, "result": {}})
     elif m == "turn/interrupt":
         log("interrupt")
+        if mid is None or params.get("threadId") != "th-1" or params.get("turnId") != active_turn:
+            if mid is not None:
+                emit({"id": mid, "error": {"code": -32602, "message": "interrupt requires threadId and turnId"}})
+            continue
         if mode() == "deaf":
             continue
         emit({"id": mid, "result": {}})
@@ -490,6 +573,74 @@ func TestAppChatTurnEndBeforeReply(t *testing.T) {
 	sid := appStartChat(t, e, c, "быстрый ход")
 	appWaitFeed(t, e, sid, "ответ на реплику")
 	appWaitBusy(t, e, c, sid, false)
+}
+
+func TestAppChatLateAckDoesNotTouchNextTurn(t *testing.T) {
+	e, _ := appEnv(t)
+	synctest.Test(t, func(t *testing.T) {
+		reader, writer := io.Pipe()
+		defer reader.Close()
+		defer writer.Close()
+		p := &appServer{in: writer, pending: map[int64]appRequest{}, dead: make(chan struct{})}
+		c := &appChat{sid: "as-late", h: &Harness{Name: "codextest", Protocol: "codex"}, thread: "th-1", proc: p}
+		requests := json.NewDecoder(reader)
+		begin := func(accepted func()) (int64, <-chan error) {
+			t.Helper()
+			start, err := c.beginTurn(e.s.now(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := make(chan error, 1)
+			go func() {
+				_, err := e.s.appRequestTurn(c, start, map[string]any{"threadId": c.thread}, accepted)
+				result <- err
+			}()
+			var request appMsg
+			if err := requests.Decode(&request); err != nil || request.Method != "turn/start" || request.ID == nil {
+				t.Fatalf("не получен turn/start: %+v, %v", request, err)
+			}
+			return *request.ID, result
+		}
+		acceptedOld := false
+		oldID, oldResult := begin(func() { acceptedOld = true })
+		p.mu.Lock()
+		delayedAck := p.pending[oldID].result
+		p.mu.Unlock()
+		if err := <-oldResult; err == nil || !strings.Contains(err.Error(), "не ответил за") {
+			t.Fatalf("первый RPC должен истечь: %v", err)
+		}
+		newID, newResult := begin(nil)
+		before, err := e.s.appActiveRead(c.sid)
+		if err != nil || before.ID == "" || before.Turn != "" {
+			t.Fatalf("новый ход не сохранил неподтверждённую квитанцию: %+v, %v", before, err)
+		}
+		// Симулируем обработчик ответа, забранного из очереди до таймаута.
+		delayedAck(json.RawMessage(`{"turn":{"id":"turn-old"}}`))
+		after, err := e.s.appActiveRead(c.sid)
+		if err != nil || acceptedOld || after != before {
+			t.Fatalf("старое подтверждение затронуло новый ход: %+v -> %+v, принято=%v, %v", before, after, acceptedOld, err)
+		}
+		p.resolve(newID, &appMsg{Result: json.RawMessage(`{"turn":{"id":"turn-new"}}`)})
+		if err := <-newResult; err != nil {
+			t.Fatal(err)
+		}
+		after, err = e.s.appActiveRead(c.sid)
+		if err != nil || after.ID != before.ID || after.Turn != "turn-new" {
+			t.Fatalf("новый ход не получил подтверждение: %+v, %v", after, err)
+		}
+	})
+}
+
+func TestAppChatInterruptedTurnPersistsRecovery(t *testing.T) {
+	e, client := appEnv(t)
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "Исходное поручение")
+	e.s.appDrop(sid, "тест перезапуска")
+	path := filepath.Join(chatStoreDir(e.home), "app-active", sid+".json")
+	marker := readFile(t, path)
+	if !strings.Contains(marker, `"thread":"th-1"`) || !strings.Contains(marker, `"turn":"turn-1"`) {
+		t.Fatalf("оборвался ход без сохранённого адреса восстановления: %s", marker)
+	}
 }
 
 // Реплика в живой разговор, стоп прерыванием и продолжение резюмом нити: одна
@@ -891,10 +1042,10 @@ func TestAppChatStopKillsDeafClient(t *testing.T) {
 
 	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/stop", "{}")
 	got := body(t, resp)
-	if !strings.Contains(got, "killed") {
+	if !strings.Contains(got, "killed") || !strings.Contains(got, "turn/interrupt не ответил за") {
 		t.Fatalf("глухой к прерыванию клиент не снят: %s", got)
 	}
-	appWaitFeed(t, e, sid, "ход остановлен снятием процесса")
+	appWaitFeed(t, e, sid, "ход остановлен снятием процесса: turn/interrupt не ответил за")
 	appWaitBusy(t, e, c, sid, false)
 }
 
@@ -1143,9 +1294,9 @@ func TestAppChatApprovalPolicy(t *testing.T) {
 					t.Fatal(err)
 				}
 				config, ok := p["config"].(map[string]any)
-				count := 2
+				count := 3
 				if grooming {
-					count = 5
+					count = 6
 				}
 				if !ok || len(config) != count+1 || config["tools.update_plan.enabled"] != true {
 					t.Fatalf("не узкая конфигурация окружения: %v", p)
@@ -1270,7 +1421,7 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 					}
 				}
 			}
-			if len(effective) != 5 || effective["DEVKIT_CHAT_SESSION_ID"] != sid || effective["DEVKIT_HARNESS"] != "codextest" || effective["DEVKIT_TASK"] != "XR-77" || effective["DEVKIT_GROOM_SOURCE"] != "XR-77" || effective["DEVKIT_GROOM_MODE"] != "run" {
+			if len(effective) != 6 || effective["DEVKIT_CHAT_SESSION_ID"] != sid || effective["DEVKIT_HARNESS"] != "codextest" || effective["DEVKIT_TASK"] != "XR-77" || effective["DEVKIT_GROOM_SOURCE"] != "XR-77" || effective["DEVKIT_GROOM_MODE"] != "run" {
 				t.Fatalf("effective command env: %v", effective)
 			}
 			bin := buildTaskctl(t)
@@ -1612,7 +1763,7 @@ func appContextValues(t *testing.T, dir string) []string {
 		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "params ")), &params); err != nil {
 			t.Fatal(err)
 		}
-		if len(params.Context) != 1 || params.Context["devkit-autonomous"].Kind != "application" {
+		if params.Context["devkit-autonomous"].Kind != "application" {
 			t.Fatalf("контекст хода: %s", line)
 		}
 		values = append(values, params.Context["devkit-autonomous"].Value)
@@ -1773,7 +1924,7 @@ func TestAppNonAutonomousChatKeepsClientInstructions(t *testing.T) {
 				t.Fatalf("инструкции клиента заменены: %s", log)
 			}
 			if binding == "" {
-				if strings.Contains(log, "additionalContext") {
+				if strings.Contains(log, "devkit-autonomous") {
 					t.Fatalf("свободный чат получил правила задачи: %s", log)
 				}
 			} else if got := appContextValues(t, e.proj); fmt.Sprint(got) != "[autonomous = false]" {

@@ -117,6 +117,29 @@ class TaskStateTest(unittest.TestCase):
                 os.utime(log, ns=(second + fraction, second + fraction))
                 self.assertEqual(taskstate.legacy_app_pass(self.home, "DK-1", started), expected)
 
+    def test_legacy_app_pass_reads_utc_start_on_python39(self):
+        class Python39Datetime(datetime):
+            @classmethod
+            def fromisoformat(cls, date_string):
+                # До Python 3.11 fromisoformat принимает +00:00 вместо Z.
+                if date_string.endswith("Z"):
+                    raise ValueError(date_string)
+                return super().fromisoformat(date_string)
+
+        log = self.home / ".devkit" / "heads" / "DK-1.log"
+        log.parent.mkdir(parents=True)
+        started = "2026-11-18T11:48:49.648082Z"
+        after = datetime.fromisoformat("2026-11-18T11:48:50+00:00").astimezone()
+        prefix = after.strftime("%Y-%m-%dT%H:%M:%S") + " task-run DK-1: "
+        launch = prefix + "проход поднят: task-run.py --app-turn-client\n"
+        exit_line = prefix + "голова вышла кодом 0 за 1 с, задача в check\n"
+        with mock.patch.object(taskstate, "datetime", Python39Datetime):
+            for content, expected in ((launch, "active"), (launch + exit_line, "")):
+                with self.subTest(expected=expected):
+                    log.write_text(content)
+                    os.utime(log, (after.timestamp(), after.timestamp()))
+                    self.assertEqual(taskstate.legacy_app_pass(self.home, "DK-1", started), expected)
+
     def test_legacy_app_pass_distinguishes_missing_and_unreadable(self):
         started = "2026-11-20T10:00:00Z"
         self.assertFalse(taskstate.legacy_app_pass(self.home, "DK-1", started))

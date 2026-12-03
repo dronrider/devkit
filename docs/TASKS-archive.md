@@ -864,3 +864,4 @@ Append-only журнал закрытых задач, растёт свобод�
 | DK-1777 | Тест восстановления чата стартует до выхода старой группы | bug | P1 | 2026-12-03 | [tasks/archive/2026/DK-1777.md](tasks/archive/2026/DK-1777.md) |
 | DK-1787 | Скрыть служебный ответ taskctl после подтверждения разбора | bug | P2 | 2026-12-03 | [tasks/archive/2026/DK-1787.md](tasks/archive/2026/DK-1787.md) |
 | DK-1789 | Аудит проверяет операции записи, блокирующие выкат чатов | bug | P1 | 2026-12-03 | [tasks/archive/2026/DK-1789.md](tasks/archive/2026/DK-1789.md) |
+| DK-1784 | Аудит имён подтверждает Go INSERT с RETURNING id | bug | P1 | 2026-12-03 | [tasks/archive/2026/DK-1784.md](tasks/archive/2026/DK-1784.md) |

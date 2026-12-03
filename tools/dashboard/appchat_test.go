@@ -85,6 +85,7 @@ def record_final(turn, offer, notify=True):
         json.dump(turns, f)
     if notify:
         note("item/completed", {"threadId": "th-1", "turnId": turn, "item": item})
+    return text
 
 def claim_thread(mid):
     global writer
@@ -306,13 +307,19 @@ for raw in sys.stdin:
             turn = "other-turn"
         emit({"id": mid, "result": {"turnId": turn}})
     elif m == "test/finish":
-        if not params.get("keepOpen"):
+        keep_open = bool(params.get("keepOpen"))
+        if not keep_open:
             with open(os.path.join(os.getcwd(), "task-state"), "w") as f: f.write("архиве")
+        receipt = {"keepOpen": keep_open}
         if "final" in params:
-            record_final(active_turn, params["final"], not params.get("historyOnly"))
+            final = params["final"]
+            recorded = record_final(active_turn, final, not params.get("historyOnly"))
+            receipt["final"] = json.loads(recorded) if isinstance(final, dict) else recorded
+            if mode() == "wrong-finish-receipt" and isinstance(receipt["final"], dict):
+                receipt["final"]["text"] = "Чужой ответ."
         if not params.get("historyOnly"):
             note("turn/completed", {"threadId": "th-1", "turn": {"id": active_turn, "status": params.get("status", "completed")}})
-        emit({"id": mid, "result": {}})
+        emit({"id": mid, "result": receipt})
     elif m == "test/ask":
         question = {"id": "question", "method": "item/tool/requestUserInput", "params": {
             "threadId": "th-1", "turnId": active_turn, "itemId": "question-1", "isBlocking": True,

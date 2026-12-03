@@ -1919,11 +1919,16 @@ Go. Подготовьте подписанный JSON версии 2, как в
 | `expressProgress.Percent` | `return 100 * p.Answered / p.Total` | `.Progress.Percent` | При 2 из 4 оба наблюдения дают `"50"`. Контроль при 1 из 4 даёт `"25"`. При `Total == 0` отдельно запишите `return 0` и два наблюдения `"0"` в `branches`. |
 | `expressAttemptURL` | `return "/express/" + routeID + "?attempt=" + strconv.FormatInt(attemptID, 10)` | `http.Redirect(w, r, expressAttemptURL(routeID, attemptID), http.StatusSeeOther)` | Для направления `go` и попытки 42 оба наблюдения дают `"/express/go?attempt=42"`. Для контроля возьмите попытку 7. |
 
-Для шаблона укажите в `read.quote` действие целиком, например
-`{{.Progress.Percent}}`. Для вызова Go укажите полный вызов потребителя
-и его строку. В примере с URL результат передаётся в потребитель напрямую.
-Запишите наблюдения после прогона на указанном коммите. Подпись подтверждает
-наблюдения, а `taskctl` сверяет исходники, выражения и согласованность значений.
+Для шаблона укажите действие целиком в `read.quote`, например
+`{{.Progress.Percent}}`. В `template_data` укажите строку объявления
+именованной структуры, которую проверяющий передал в шаблон. В примере
+это `expressPageData` из того же Go-файла. Тип поля `Progress` должен
+совпасть с получателем метода `Percent`. Форма читает поле корневых данных.
+
+Для вызова Go укажите полный вызов потребителя и его строку. Он должен
+получать результат проверяемой функции напрямую в аргументе. Независимый
+прогон подтверждает, какой экземпляр был передан потребителю. `taskctl`
+сверяет исходники, выражения и согласованность подписанных значений.
 
 ```sh
 taskctl review audit-template STYLE-001 --check result --kind runtime \
@@ -1938,9 +1943,9 @@ jq --rawfile payload receipt.json --rawfile signature receipt.json.sig \
   --arg runner "$reviewer_principal" \
   '.[0].object_comparison.proof.runtime = {$runner, $payload, $signature}' \
   evidence-unsigned.json > evidence.json
-taskctl review audit-record STYLE-001 --rule STYLE-001 \
+taskctl review audit-record IRC-126 --rule STYLE-001 \
   --object 'internal/web/express.go:27#expressProgress.Percent' --input evidence.json
-taskctl review audit-check STYLE-001
+taskctl review audit-check IRC-126
 ```
 
 Подпроверка результата отображается как `result: checked` в выводе

@@ -15,7 +15,7 @@ import (
 const goResultPercentExpression = "100 * p.Answered / p.Total"
 const goResultURLExpression = `"/express/" + routeID + "?attempt=" + strconv.FormatInt(attemptID, 10)`
 const goResultRedirect = "http.Redirect(w, r, expressAttemptURL(routeID, attemptID), http.StatusSeeOther)"
-const goResultTemplate = "<strong>{{.Progress.Percent}}</strong>\n"
+const goResultTemplate = "<strong>{{.Progress.Percent}}</strong>{{if .ShowUnrelated}}{{.Unrelated.Percent}}{{end}}\n"
 
 const goResultSource = `package main
 
@@ -31,6 +31,15 @@ import (
 
 type expressProgress struct { Answered, Total int }
 
+type unrelatedProgress struct{}
+func (unrelatedProgress) Percent() int { return 99 }
+
+type expressPageData struct {
+	Progress expressProgress
+	Unrelated unrelatedProgress
+	ShowUnrelated bool
+}
+
 func (p expressProgress) Percent() int {
 	if p.Total == 0 {
 		return 0
@@ -44,6 +53,10 @@ func expressAttemptURL(routeID string, attemptID int64) string {
 
 func redirect(w http.ResponseWriter, r *http.Request, routeID string, attemptID int64) {
 	` + goResultRedirect + `
+}
+
+func discardAttemptURL(routeID string, attemptID int64) {
+	_ = expressAttemptURL(routeID, attemptID)
 }
 
 func main() {
@@ -66,7 +79,7 @@ func main() {
 	p := expressProgress{Answered: int(number), Total: total}
 	var rendered strings.Builder
 	page := template.Must(template.ParseFiles("express.html"))
-	if err := page.Execute(&rendered, struct{ Progress expressProgress }{p}); err != nil {
+	if err := page.Execute(&rendered, expressPageData{Progress: p}); err != nil {
 		panic(err)
 	}
 	fmt.Println(p.Percent())
@@ -98,8 +111,9 @@ type goResultReceipt struct {
 	Expected    []string                    `json:"expected"`
 	Words       []reviewaudit.NameProofWord `json:"words"`
 	goResultRun
-	Negative goResultRun   `json:"negative"`
-	Branches []goResultRun `json:"branches,omitempty"`
+	Negative     goResultRun   `json:"negative"`
+	Branches     []goResultRun `json:"branches,omitempty"`
+	TemplateData string        `json:"template_data,omitempty"`
 }
 
 // The old CLI rejects both signed results at the language check.
@@ -168,11 +182,12 @@ func TestCLIRuntimeGoResult(t *testing.T) {
 	urlRead := printAt(lineAt(goResultRedirect), goResultRedirect, goResultRedirect)
 	urlReturn := returnAt(goResultURLExpression)
 	percent := goResultReceipt{
-		Declaration: lineAt("func (p expressProgress) Percent()"),
-		Expected:    []string{"Percent"},
-		goResultRun: observe(percentReturn, percentRead, "75", "percent", "3", "4"),
-		Negative:    observe(percentReturn, percentRead, "25", "percent", "1", "4"),
-		Branches:    []goResultRun{observe(returnAt("0"), percentRead, "0", "percent", "0", "0")},
+		Declaration:  lineAt("func (p expressProgress) Percent()"),
+		TemplateData: lineAt("type expressPageData struct"),
+		Expected:     []string{"Percent"},
+		goResultRun:  observe(percentReturn, percentRead, "75", "percent", "3", "4"),
+		Negative:     observe(percentReturn, percentRead, "25", "percent", "1", "4"),
+		Branches:     []goResultRun{observe(returnAt("0"), percentRead, "0", "percent", "0", "0")},
 	}
 	attempt := goResultReceipt{
 		Declaration: lineAt("func expressAttemptURL("),
@@ -311,6 +326,29 @@ func TestCLIRuntimeGoResult(t *testing.T) {
 	wrongZero.Branches[0].Returned.Value = "1"
 	wrongZero.Branches[0].Read.Value = "1"
 	reject(wrongZero, "Percent", sign(wrongZero), "proof.runtime.payload.returned.value")
+
+	impossibleControl := percent
+	impossibleControl.Actual = "0"
+	impossibleControl.goResultRun = percent.Branches[0]
+	impossibleControl.Branches = []goResultRun{percent.goResultRun}
+	impossibleControl.Negative.Returned = impossibleControl.Returned
+	impossibleControl.Negative.Returned.Value = "1"
+	impossibleControl.Negative.Read.Value = "1"
+	impossibleControl.Words = []reviewaudit.NameProofWord{{
+		Word: "Percent", Role: "format", Fact: reviewaudit.ReviewFact{
+			Location: impossibleControl.Returned.At, Quote: "return 0", Value: "0", Text: "Пустой курс имеет нулевой результат.",
+		},
+	}}
+	reject(impossibleControl, "Percent", sign(impossibleControl), "proof.runtime.payload.negative: proof.runtime.payload.returned.value")
+
+	wrongTemplateConsumer := percent
+	wrongTemplateConsumer.Read.Quote, wrongTemplateConsumer.Read.Expression = "{{.Unrelated.Percent}}", ".Unrelated.Percent"
+	wrongTemplateConsumer.Negative.Read = wrongTemplateConsumer.Read
+	wrongTemplateConsumer.Negative.Read.Value = percent.Negative.Read.Value
+	wrongTemplateConsumer.Branches = []goResultRun{percent.Branches[0]}
+	wrongTemplateConsumer.Branches[0].Read = wrongTemplateConsumer.Read
+	wrongTemplateConsumer.Branches[0].Read.Value = "0"
+	reject(wrongTemplateConsumer, "Percent", sign(wrongTemplateConsumer), "proof.runtime.payload.read")
 	record(percent, "Percent", percentProof)
 
 	wrongExpression := attempt
@@ -323,6 +361,14 @@ func TestCLIRuntimeGoResult(t *testing.T) {
 	wrongConsumer.Read.Expression = "r"
 	wrongConsumer.Negative.Read.Expression = "r"
 	reject(wrongConsumer, "expressAttemptURL", sign(wrongConsumer), "proof.runtime.payload.read")
+
+	discardedResult := attempt
+	discardedResult.Read.At = lineAt("_ = expressAttemptURL(routeID, attemptID)")
+	discardedResult.Read.Quote = "_ = expressAttemptURL(routeID, attemptID)"
+	discardedResult.Read.Expression = "expressAttemptURL(routeID, attemptID)"
+	discardedResult.Negative.Read = discardedResult.Read
+	discardedResult.Negative.Read.Value = attempt.Negative.Read.Value
+	reject(discardedResult, "expressAttemptURL", sign(discardedResult), "proof.runtime.payload.read")
 
 	wrongValue := attempt
 	wrongValue.Read.Value = "/express/go?attempt=43"

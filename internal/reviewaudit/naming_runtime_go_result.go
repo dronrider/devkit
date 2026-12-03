@@ -14,7 +14,8 @@ import (
 
 type nameRuntimeGoResultRecord struct {
 	nameRuntimeResultRecord
-	Branches []nameRuntimeResultRun `json:"branches,omitempty"`
+	Branches     []nameRuntimeResultRun `json:"branches,omitempty"`
+	TemplateData string                 `json:"template_data,omitempty"`
 }
 
 func checkNameRuntimeGoResult(record nameRuntimeGoResultRecord, source *nameRuntimeSource) error {
@@ -32,7 +33,10 @@ func checkNameRuntimeGoResult(record nameRuntimeGoResultRecord, source *nameRunt
 	if err := g.checkNameRuntimeGoReturn(fn, source, record.Returned); err != nil {
 		return err
 	}
-	if err := g.checkNameRuntimeGoConsumer(fn, source, record.Read.nameRuntimeSite); err != nil {
+	if err := g.checkNameRuntimeGoReturn(fn, source, record.Negative.Returned); err != nil {
+		return fmt.Errorf("proof.runtime.payload.negative: %w", err)
+	}
+	if err := g.checkNameRuntimeGoConsumer(fn, source, record.Read.nameRuntimeSite, record.TemplateData); err != nil {
 		return err
 	}
 
@@ -97,7 +101,7 @@ func (g *queryGoSource) checkNameRuntimeGoReturn(fn queryFunc, source *nameRunti
 	return nil
 }
 
-func (g *queryGoSource) checkNameRuntimeGoConsumer(fn queryFunc, source *nameRuntimeSource, site nameRuntimeSite) error {
+func (g *queryGoSource) checkNameRuntimeGoConsumer(fn queryFunc, source *nameRuntimeSource, site nameRuntimeSite, templateData string) error {
 	file, line, _, err := evidenceLocation(site.At)
 	if err != nil {
 		return fmt.Errorf("proof.runtime.payload.read.at: %w", err)
@@ -109,13 +113,13 @@ func (g *queryGoSource) checkNameRuntimeGoConsumer(fn queryFunc, source *nameRun
 	if err := checkFactQuote(site.Quote, lines); err != nil {
 		return fmt.Errorf("proof.runtime.payload.read: %w", err)
 	}
-	if path.Ext(file) == ".go" {
-		if g.nameRuntimeGoCallUsed(fn, file, line, site) {
-			return nil
-		}
-	} else if slices.Contains([]string{".html", ".tmpl", ".gotmpl"}, path.Ext(file)) && fn.node.Recv != nil {
+	if path.Ext(file) == ".go" && templateData == "" && g.nameRuntimeGoCallUsed(fn, file, line, site) {
+		return nil
+	}
+	if slices.Contains([]string{".html", ".tmpl", ".gotmpl"}, path.Ext(file)) && fn.node.Recv != nil {
 		body, err := g.source.read(file, false)
-		if err == nil && nameRuntimeTemplateReads(body, line, site, fn.node.Name.Name) {
+		if err == nil && g.nameRuntimeTemplateData(fn, templateData, site.Expression) &&
+			nameRuntimeTemplateReads(body, line, site) {
 			return nil
 		}
 	}
@@ -139,19 +143,10 @@ func (g *queryGoSource) nameRuntimeGoCallUsed(fn queryFunc, file string, line in
 		return ok && id.Name == fn.node.Name.Name && (id.Obj == nil || id.Obj.Decl == fn.node)
 	}
 	matches := 0
-	ast.PreorderStack(tree, nil, func(node ast.Node, stack []ast.Node) bool {
+	ast.Inspect(tree, func(node ast.Node) bool {
 		call, ok := node.(*ast.CallExpr)
-		if !ok || g.fset.PositionFor(call.Pos(), false).Line != line || !sameNameExpression(call, site.Expression) {
-			return true
-		}
-		if callsProducer(call) {
-			// A plain expression statement discards the value.
-			switch stack[len(stack)-1].(type) {
-			case *ast.ExprStmt, *ast.GoStmt, *ast.DeferStmt:
-				return true
-			}
-			matches++
-		} else if slices.ContainsFunc(call.Args, callsProducer) {
+		if ok && g.fset.PositionFor(call.Pos(), false).Line == line && sameNameExpression(call, site.Expression) &&
+			slices.ContainsFunc(call.Args, callsProducer) {
 			matches++
 		}
 		return true
@@ -159,11 +154,48 @@ func (g *queryGoSource) nameRuntimeGoCallUsed(fn queryFunc, file string, line in
 	return matches == 1
 }
 
-func nameRuntimeTemplateReads(body string, line int, site nameRuntimeSite, method string) bool {
-	trees := map[string]*parse.Tree{}
+// The independent run identifies the data passed to the template. Resolve the
+// root field against that type so a same-named method on another type cannot
+// serve as the consumer.
+func (g *queryGoSource) nameRuntimeTemplateData(fn queryFunc, ref, selector string) bool {
+	file, line, base, err := evidenceLocation(ref)
+	if err != nil || base || file != fn.file {
+		return false
+	}
+	parts := strings.Split(selector, ".")
+	if len(parts) != 3 || parts[0] != "" || parts[2] != fn.node.Name.Name {
+		return false
+	}
+	var root *ast.StructType
+	matches := 0
+	for _, object := range g.files[file].Scope.Objects {
+		spec, ok := object.Decl.(*ast.TypeSpec)
+		if !ok || g.fset.PositionFor(spec.Pos(), false).Line != line {
+			continue
+		}
+		matches++
+		root, _ = spec.Type.(*ast.StructType)
+	}
+	if matches != 1 || root == nil {
+		return false
+	}
+	for _, field := range root.Fields.List {
+		if !slices.ContainsFunc(field.Names, func(id *ast.Ident) bool { return id.Name == parts[1] }) {
+			continue
+		}
+		typ := ast.Unparen(field.Type)
+		if ptr, ok := typ.(*ast.StarExpr); ok {
+			typ = ast.Unparen(ptr.X)
+		}
+		return nameIdentifier(typ) == recvType(fn.node)
+	}
+	return false
+}
+
+func nameRuntimeTemplateReads(body string, line int, site nameRuntimeSite) bool {
 	tree := parse.New("consumer")
 	tree.Mode = parse.SkipFuncCheck
-	if _, err := tree.Parse(body, "", "", trees); err != nil {
+	if _, err := tree.Parse(body, "", "", map[string]*parse.Tree{}); err != nil {
 		return false
 	}
 	matches := 0
@@ -175,34 +207,30 @@ func nameRuntimeTemplateReads(body string, line int, site nameRuntimeSite, metho
 		for _, node := range list.Nodes {
 			switch n := node.(type) {
 			case *parse.ActionNode:
-				if nameRuntimeTemplateAction(body, line, site, method, n) {
+				if nameRuntimeTemplateAction(body, line, site, n) {
 					matches++
 				}
 			case *parse.IfNode:
 				inspect(n.List)
 				inspect(n.ElseList)
 			case *parse.RangeNode:
-				inspect(n.List)
 				inspect(n.ElseList)
 			case *parse.WithNode:
-				inspect(n.List)
 				inspect(n.ElseList)
 			}
 		}
 	}
-	for _, tree := range trees {
-		inspect(tree.Root)
-	}
+	inspect(tree.Root)
 	return matches == 1
 }
 
-func nameRuntimeTemplateAction(body string, line int, site nameRuntimeSite, method string, action *parse.ActionNode) bool {
+func nameRuntimeTemplateAction(body string, line int, site nameRuntimeSite, action *parse.ActionNode) bool {
 	pipe := action.Pipe
 	if action.Line != line || len(pipe.Decl) != 0 || len(pipe.Cmds) != 1 || len(pipe.Cmds[0].Args) != 1 {
 		return false
 	}
 	field, ok := pipe.Cmds[0].Args[0].(*parse.FieldNode)
-	if !ok || field.Ident[len(field.Ident)-1] != method || field.String() != site.Expression {
+	if !ok || field.String() != site.Expression {
 		return false
 	}
 	start := strings.LastIndex(body[:field.Position()], "{{")

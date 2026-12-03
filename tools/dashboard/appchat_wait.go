@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -75,6 +76,9 @@ func appChatStructuredFinal(text, phase string) (appChatFinal, bool) {
 	if phase != "" && phase != "final_answer" || json.Unmarshal([]byte(text), &wire) != nil || wire.Text == nil {
 		return appChatFinal{}, false
 	}
+	if wire.Status == "needs_user" && strings.TrimSpace(*wire.Text) == "" {
+		return appChatFinal{Status: appChatWaitStatus, Text: "Codex запросил помощь без пояснения. Дашборд автоматически запросит причину и нужное действие."}, true
+	}
 	switch wire.Status {
 	case "done", "needs_user", appChatWaitStatus:
 		return appChatFinal{Status: wire.Status, Text: *wire.Text}, true
@@ -104,7 +108,7 @@ func appChatWaitContext(c *appChat, params map[string]any) {
 		"type": "object", "additionalProperties": false, "required": []string{"status", "text"},
 		"properties": map[string]any{
 			"status": map[string]any{"type": "string", "enum": []string{"done", "needs_user", appChatWaitStatus}},
-			"text":   map[string]string{"type": "string"},
+			"text":   map[string]string{"type": "string", "description": "Сообщение для пользователя. При needs_user укажи препятствие и конкретное действие, необходимое для продолжения."},
 		},
 	}
 }
@@ -365,7 +369,7 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 	}
 	reason := appChatWaitReason(current)
 	text := "Служебная проверка по назначенному тобой таймеру. " + reason +
-		" Проверь исход ожидаемой операции и продолжи поручение. Если операция ещё идёт, взведи следующую проверку с тем же билетом."
+		" Проверь исход ожидаемой операции и продолжи поручение. Если операция ещё идёт, взведи следующую проверку с тем же билетом. Если прежде ты запросил помощь без пояснения, укажи препятствие и конкретное действие пользователя."
 	params := s.appConversationTurnParams(c, text)
 	params["clientUserMessageId"], params["turnTrigger"] = clientID, "devkit-chat-wait"
 	turn, err := s.appRequestTurn(c, start, params, func() {

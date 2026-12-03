@@ -280,6 +280,29 @@ func TestAppChatWaitRestoresFinalFromHistory(t *testing.T) {
 	}
 }
 
+func TestAppChatWaitAsksForMissingBlocker(t *testing.T) {
+	e, client := appEnv(t)
+	now := time.Unix(1000, 0)
+	e.s.now = func() time.Time { return now }
+	appMode(t, e, "mute")
+	sid := appStartChat(t, e, client, "проверь сборку")
+	c := e.s.appLive(sid)
+	if _, err := c.proc.call("test/finish", map[string]any{"keepOpen": true, "final": appChatFinal{Status: "needs_user", Text: "  "}}); err != nil {
+		t.Fatal(err)
+	}
+	appWaitBusy(t, e, client, sid, false)
+	appWaitFeed(t, e, sid, "Дашборд автоматически запросит причину")
+	e.s.appDrop(sid, "перезапуск после пустого вопроса")
+	e.s.now = func() time.Time { return now.Add(time.Minute) }
+	appMode(t, e, "")
+	e.s.appChatWaitTick(nil)
+	appWaitBusy(t, e, client, sid, false)
+	log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+	if strings.Count(log, "\nturn ") != 2 || !strings.Contains(log, `"turnTrigger": "devkit-chat-wait"`) {
+		t.Fatalf("уточнение причины не доставлено в прежнюю нить: %s", log)
+	}
+}
+
 func TestAppChatWaitRetriesFinalAfterStorageFailure(t *testing.T) {
 	e, client := appEnv(t)
 	appMode(t, e, "mute")

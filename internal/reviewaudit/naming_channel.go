@@ -294,8 +294,8 @@ func channelStable(body, from, to ast.Node, bindings ...*ast.Object) bool {
 	return true
 }
 
-// Only the map lookup, its cleanup, a failed lookup return and the
-// optional reply callback may occur before the send.
+// The sender may lock the registry, look up and remove the entry, unlock,
+// return on a missing entry, and notify the optional reply callback.
 func (g *queryGoSource) channelSendPrefix(fn queryFunc, send *ast.SendStmt, lookup *ast.AssignStmt, remove *ast.ExprStmt, guard *ast.IfStmt, slot, value *ast.Object, mutex string) bool {
 	for _, stmt := range fn.node.Body.List {
 		if stmt == send {

@@ -345,9 +345,22 @@ func (g *queryGoSource) channelSelect(fn queryFunc, selectStmt *ast.SelectStmt, 
 			return false
 		}
 		timer, ok := ast.Unparen(receive.X).(*ast.CallExpr)
-		if !ok || !g.namePackageSelector(fn, timer.Fun, "time", "After") {
+		if !ok || !g.namePackageSelector(fn, timer.Fun, "time", "After") || len(timer.Args) != 1 || !g.channelTimeout(fn, timer.Args[0]) {
 			return false
 		}
 	}
 	return true
+}
+
+func (g *queryGoSource) channelTimeout(fn queryFunc, expr ast.Expr) bool {
+	if param := nameFileParameter(fn, expr); param != nil {
+		field, ok := param.Decl.(*ast.Field)
+		return ok && g.namePackageSelector(fn, field.Type, "time", "Duration")
+	}
+	for _, unit := range []string{"Nanosecond", "Microsecond", "Millisecond", "Second", "Minute", "Hour"} {
+		if g.namePackageSelector(fn, expr, "time", unit) {
+			return true
+		}
+	}
+	return false
 }

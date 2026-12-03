@@ -27,6 +27,8 @@ type NameProcessInputPeer struct {
 	ModeAt         string    `json:"mode_at"`
 	Reader         string    `json:"reader"`
 	Receipt        string    `json:"receipt"`
+	Wrapper        string    `json:"wrapper,omitempty"`
+	WrapperAt      string    `json:"wrapper_at,omitempty"`
 	Reply          *Evidence `json:"reply"`
 	KeepKey        string    `json:"keep_key"`
 	FinalKey       string    `json:"final_key"`
@@ -68,11 +70,22 @@ func (s *nameStateSource) checkProcessPeer(entry, receipt, writer queryFunc, hop
 	if !s.processPeerResult(writer, peer.Reply.WriteEvidence.Channel.ReceiveAt) {
 		return nameProcessPeerError("верните поле result коррелированного ответа")
 	}
-	subject, err := s.processReceiptSubject(entry, receipt, hops, peer, wrapperAt)
+	witness := entry
+	if peer.Wrapper != "" || peer.WrapperAt != "" {
+		if entry.node != receipt.node {
+			return nameProcessPeerError("внешнюю обёртку указывают для самого помощника квитанции")
+		}
+		witness, err = s.declaration(peer.Wrapper)
+		if err != nil || witness.base != entry.base || !s.nameSameGoPackage(entry, witness.file) {
+			return nameProcessPeerError("укажите обёртку помощника квитанции в том же пакете")
+		}
+		wrapperAt = peer.WrapperAt
+	}
+	subject, err := s.processReceiptSubject(witness, receipt, hops, peer, wrapperAt)
 	if err != nil {
 		return err
 	}
-	source, history, mode, err := s.processPeerLaunch(entry, reader, peer, subject, writeField)
+	source, history, mode, err := s.processPeerLaunch(witness, reader, peer, subject, writeField)
 	if err != nil {
 		return err
 	}

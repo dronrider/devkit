@@ -171,7 +171,7 @@ func (g *queryGoSource) nameHTTPJSONSite(entry queryFunc, call *ast.CallExpr, fi
 }
 
 func (g *queryGoSource) nameHTTPParam(fn queryFunc, ref *ast.Ident, slot int) bool {
-	if !g.nameParamUse(fn, ref, slot) {
+	if ref == nil || !g.nameParamUse(fn, ref, slot) {
 		return false
 	}
 	field, ok := ref.Obj.Decl.(*ast.Field)

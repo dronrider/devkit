@@ -1917,9 +1917,11 @@ taskctl review audit-template STYLE-001 --check writes --kind http_redirect --ob
 
 Для `http_html` заполните `actual` именем шаблона без кавычек, например
 `express.html`, а `actual_at` строкой `s.render(w, "express.html", data)`.
-В `write_evidence.calls` свяжите вызов с объявлением метода и укажите
-все его аргументы. В `write_at` укажите строку исполнения шаблона,
-а в `proof.expression` полный вызов `s.tpl.ExecuteTemplate(w, name, data)`.
+В `write_evidence.calls` перечислите переходы от обработчика до метода
+рендеринга. Для каждого перехода укажите строку вызова в `at`, строку
+объявления в `declaration` и все пары параметров и аргументов в `bindings`.
+В `write_at` укажите строку исполнения шаблона, а в `proof.expression`
+полный вызов `s.tpl.ExecuteTemplate(w, name, data)`.
 В `target` и `value` запишите имена параметров метода, которые получает
 `ExecuteTemplate`, например `w` и `data`. Метод исполняет шаблон из поля
 `*template.Template` пакета `html/template` и передаёт те же имя, данные
@@ -1929,6 +1931,21 @@ taskctl review audit-template STYLE-001 --check writes --kind http_redirect --ob
 его тип должен быть `text/html`. Своя длина, кодирование тела и трейлеры
 требуют другой формы доказательства.
 
+Например, `accountPage` вызывает `renderAccount`, а тот вызывает `render`.
+Передайте исходный `*http.Request` вторым аргументом промежуточного
+метода. Запишите оба перехода.
+
+```go
+s.renderAccount(w, r, user, data, http.StatusOK) // accountPage
+s.render(w, "account.html", data)                // renderAccount
+```
+
+`actual_at` указывает на второй вызов, `actual` содержит `account.html`.
+Если `renderAccount` вызывает `WriteHeader` только при `code != http.StatusOK`,
+проверка берёт значение `code` из первого вызова и пропускает эту ветку.
+Установка заголовков и куки допустима, в том числе через местный метод,
+который передаёт исходный `ResponseWriter` в `http.SetCookie`.
+
 Для `http_redirect` запишите `Location` в `actual` и строку прямого вызова
 `http.Redirect` в оба поля `actual_at` и `write_at`. Перенесите из исходника
 полный вызов в `proof.expression`, получатель в `target`, выражение адреса
@@ -1937,11 +1954,27 @@ taskctl review audit-template STYLE-001 --check writes --kind http_redirect --ob
 `"/express/"+id`, а статусом `http.StatusSeeOther`. Вызов использует
 исходные `ResponseWriter` и `*http.Request` обработчика.
 
-Успешный вызов завершает обработчик или стоит непосредственно перед
-`return` в ветке. До него допустимы завершённые ветки `http.NotFound` и
-`http.Error` с кодом 4xx или 5xx, а также установка куки. Заполните факты для слов
-имени по строкам подтверждённой операции и передайте JSON в
-`taskctl review audit-record`.
+В последнем `switch` без выражения можно сослаться на строку
+`http.Redirect` в `default`. Выражение адреса в этом примере записывается как
+`expressAttemptURL(route.ID, attempt.ID)`.
+
+```go
+switch {
+case errors.Is(err, store.ErrNotFound):
+    http.NotFound(w, r)
+case err != nil:
+    s.fail(w, err)
+default:
+    http.Redirect(w, r, expressAttemptURL(route.ID, attempt.ID), http.StatusSeeOther)
+}
+```
+
+Каждый ответ должен завершать свой путь через выход из обработчика или
+`return`. В соседней ветке допустим свой `http.Redirect`, `http.NotFound`,
+`http.Error` с кодом 4xx или 5xx или вызов местного метода, который отвечает
+через `http.Error` с кодом 500. Вызов в недостижимой ветке и повторная запись
+на том же пути приводят к отказу. Заполните факты для слов имени по строкам
+подтверждённой операции и передайте JSON в `taskctl review audit-record`.
 
 У `sql` проверяются
 прямой `Exec`/`ExecContext`, точный текст `statement`, изменяемая `table`

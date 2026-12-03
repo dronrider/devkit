@@ -78,6 +78,11 @@ func TestAppChatWaitWithRealCodex(t *testing.T) {
 				!strings.Contains(first.body, `"enum":["done","needs_user","waiting_for_operation"]`) {
 				t.Fatal("Codex не передал схему финала локальной модели")
 			}
+			for _, instruction := range []string{"done только после выполнения поручения и проверки результата", "что остановило работу и какое конкретное действие или ответ нужны"} {
+				if !strings.Contains(first.body, instruction) {
+					t.Fatalf("Codex не передал условие завершения: %q", instruction)
+				}
+			}
 			appWaitBusy(t, e, client, sid, true)
 			thread := e.s.chatStoreRead(sid).Thread
 			localValue := readFile(t, envFile)

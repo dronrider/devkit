@@ -34,27 +34,10 @@ func (s *nameStateSource) completionChannel(writer queryFunc, stmt ast.Stmt, dra
 		if !ok || !s.stable(writer.node.Body, decl.End(), recv.End(), field) {
 			return false
 		}
-		factory, ok := s.completionMethod(create.Fun)
-		return ok && s.channelFromFactory(factory, s.selection(field).Obj(), drain)
+		factory := s.localFunction(create.Fun)
+		return factory.node != nil && s.channelFromFactory(factory, s.selection(field).Obj(), drain)
 	}
 	return false
-}
-
-func (s *nameStateSource) completionMethod(method ast.Expr) (queryFunc, bool) {
-	object := s.object(method)
-	if sel := s.selection(method); sel != nil && sel.Kind() == types.MethodVal {
-		object = sel.Obj()
-	}
-	for file, tree := range s.files {
-		for _, decl := range tree.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if ok && fn.Body != nil && object != nil && s.Defs[fn.Name] == object {
-				file.node = fn
-				return file, true
-			}
-		}
-	}
-	return queryFunc{}, false
 }
 
 func (s *nameStateSource) channelFromFactory(fn queryFunc, field types.Object, drain *Evidence) bool {
@@ -102,8 +85,8 @@ func (s *nameStateSource) channelFromFactory(fn queryFunc, field types.Object, d
 	if !ok || s.object(method.X) != instance {
 		return false
 	}
-	worker, ok := s.completionMethod(method)
-	return ok && s.workerClosesChannel(worker, field, fn, construction, drain)
+	worker := s.localFunction(method)
+	return worker.node != nil && s.workerClosesChannel(worker, field, fn, construction, drain)
 }
 
 func (s *nameStateSource) freshChannelField(expr ast.Expr, field types.Object) bool {
@@ -197,8 +180,8 @@ func (s *nameStateSource) workerClosesChannel(fn queryFunc, field types.Object, 
 	if !ok || !channelSameIdent(method.X, channelReceiver(fn)) {
 		return false
 	}
-	closeFn, ok := s.completionMethod(method)
-	return ok && s.closesChannelField(closeFn, field, drain)
+	closeFn := s.localFunction(method)
+	return closeFn.node != nil && s.closesChannelField(closeFn, field, drain)
 }
 
 func (s *nameStateSource) formatsCompletionError(block *ast.BlockStmt, processError ast.Expr, labels map[types.Object]bool) bool {
@@ -357,7 +340,7 @@ func (s *nameStateSource) completionPrefix(fn queryFunc, block *ast.BlockStmt, e
 		}
 		switch n := stmt.(type) {
 		case *ast.ExprStmt:
-			if field, method := channelMutexMethod(fn, stmt); field != "" && (method == "Lock" || method == "Unlock") {
+			if field, method := channelReceiverFieldMethodNames(fn, stmt); field != "" && (method == "Lock" || method == "Unlock") {
 				continue
 			}
 			call, ok := n.X.(*ast.CallExpr)

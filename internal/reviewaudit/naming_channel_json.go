@@ -51,13 +51,13 @@ func (g *queryGoSource) channelStandardJSON(fn queryFunc, embedded ast.Expr) boo
 			}
 		}
 	}
-	return channelDefaultJSONFields(embedded, types, custom, make(map[string]bool))
+	return channelUsesDefaultJSON(embedded, types, custom, make(map[string]bool))
 }
 
-func channelDefaultJSONFields(expr ast.Expr, types map[string][]*ast.TypeSpec, custom, active map[string]bool) bool {
+func channelUsesDefaultJSON(expr ast.Expr, types map[string][]*ast.TypeSpec, custom, active map[string]bool) bool {
 	switch expr := ast.Unparen(expr).(type) {
 	case *ast.StarExpr:
-		return channelDefaultJSONFields(expr.X, types, custom, active)
+		return channelUsesDefaultJSON(expr.X, types, custom, active)
 	case *ast.Ident:
 		name := expr.Name
 		if len(types[name]) != 1 || custom[name] || active[name] {
@@ -65,10 +65,10 @@ func channelDefaultJSONFields(expr ast.Expr, types map[string][]*ast.TypeSpec, c
 		}
 		active[name] = true
 		defer delete(active, name)
-		return channelDefaultJSONFields(types[name][0].Type, types, custom, active)
+		return channelUsesDefaultJSON(types[name][0].Type, types, custom, active)
 	case *ast.StructType:
 		for _, field := range expr.Fields.List {
-			if len(field.Names) == 0 && !channelDefaultJSONFields(field.Type, types, custom, active) {
+			if len(field.Names) == 0 && !channelUsesDefaultJSON(field.Type, types, custom, active) {
 				return false
 			}
 		}

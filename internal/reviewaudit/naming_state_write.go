@@ -141,7 +141,11 @@ func (s *nameStateSource) assignment(fn queryFunc, site NameAssignmentSite, expr
 	if err != nil || !s.reachable(fn, n) {
 		return nil, fmt.Errorf("proof.assignment.state: требуется достижимое присваивание %s = %s", site.Target, site.Value)
 	}
-	return n.(*ast.AssignStmt), nil
+	assignment, ok := n.(*ast.AssignStmt)
+	if !ok {
+		return nil, fmt.Errorf("proof.assignment.state: ожидалось присваивание; получено %T", n)
+	}
+	return assignment, nil
 }
 
 func (s *nameStateSource) guarded(fn queryFunc, operation ast.Node, at string) bool {
@@ -243,7 +247,11 @@ func (s *nameStateSource) expression(fn queryFunc, use NameCodeUse) (ast.Expr, e
 	if err != nil {
 		return nil, err
 	}
-	return n.(ast.Expr), nil
+	expressionNode, ok := n.(ast.Expr)
+	if !ok {
+		return nil, fmt.Errorf("proof.assignment.state: ожидалось выражение; получено %T", n)
+	}
+	return expressionNode, nil
 }
 
 func (s *nameStateSource) parameter(fn queryFunc, slot int) types.Object {

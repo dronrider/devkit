@@ -294,7 +294,7 @@ func (g *queryGoSource) channelLineReader(fn queryFunc, read *ast.AssignStmt) bo
 		channelStable(fn.node.Body, fn.node.Type.Params, constructor, params[0])
 }
 
-func (g *queryGoSource) channelEOF(reader queryFunc, channel *NameChannelWrite, input channelInput, pending, field, mutex string) error {
+func (g *queryGoSource) channelReadFailure(reader queryFunc, channel *NameChannelWrite, input channelInput, pending, field, mutex string) error {
 	fail, call, parents, err := g.channelMethod(reader, channel.EOF)
 	if err != nil {
 		return fmt.Errorf("write_evidence.channel EOF: %w", err)
@@ -338,7 +338,7 @@ func (g *queryGoSource) channelFailSend(fn queryFunc, at, pending, field, mutex 
 		return bad
 	}
 	if once == nil {
-		if !channelTopLevel(fn, loop) || !g.nameNestedFieldPrefix(fn, fn.node.Body, loop) || !g.channelEOFRegistry(fn, fn.node.Body, loop, mutex, pending) {
+		if !channelTopLevel(fn, loop) || !g.nameNestedFieldPrefix(fn, fn.node.Body, loop) || !g.channelReadFailureRegistry(fn, fn.node.Body, loop, mutex, pending) {
 			return bad
 		}
 		return nil
@@ -351,7 +351,7 @@ func (g *queryGoSource) channelFailSend(fn queryFunc, at, pending, field, mutex 
 	if !ok || !slices.Contains(lit.Body.List, ast.Stmt(loop)) ||
 		!g.nameNestedFieldPrefix(fn, lit.Body, loop) || !g.nameOperationReachable(fn, once) ||
 		!g.channelSyncField(fn, channelSelector(method.X, owner), "Once") ||
-		!g.channelEOFRegistry(fn, lit.Body, loop, mutex, pending) ||
+		!g.channelReadFailureRegistry(fn, lit.Body, loop, mutex, pending) ||
 		len(fn.node.Body.List) != 1 {
 		return bad
 	}
@@ -388,12 +388,12 @@ func (g *queryGoSource) channelSyncField(fn queryFunc, field, kind string) bool 
 
 // Before the EOF drain the method can acquire the registry mutex and update
 // flags of the same receiver. Other calls or map mutations can replace entries.
-func (g *queryGoSource) channelEOFPrefix(fn queryFunc, block *ast.BlockStmt, loop *ast.RangeStmt, mutex, pending string) bool {
+func (g *queryGoSource) channelReadFailurePrefix(fn queryFunc, block *ast.BlockStmt, loop *ast.RangeStmt, mutex, pending string) bool {
 	for _, stmt := range block.List {
 		if stmt == loop {
 			return true
 		}
-		if field, method := channelMutexMethod(fn, stmt); field == mutex && method == "Lock" {
+		if field, method := channelReceiverFieldMethodNames(fn, stmt); field == mutex && method == "Lock" {
 			continue
 		}
 		assign, ok := stmt.(*ast.AssignStmt)
@@ -408,8 +408,8 @@ func (g *queryGoSource) channelEOFPrefix(fn queryFunc, block *ast.BlockStmt, loo
 	return false
 }
 
-func (g *queryGoSource) channelEOFRegistry(fn queryFunc, block *ast.BlockStmt, loop *ast.RangeStmt, mutex, pending string) bool {
-	if !g.channelMutexIs(fn, block, loop, mutex) || !g.channelEOFPrefix(fn, block, loop, mutex, pending) ||
+func (g *queryGoSource) channelReadFailureRegistry(fn queryFunc, block *ast.BlockStmt, loop *ast.RangeStmt, mutex, pending string) bool {
+	if !g.channelMutexIs(fn, block, loop, mutex) || !g.channelReadFailurePrefix(fn, block, loop, mutex, pending) ||
 		!g.channelMutexIs(fn, block, nil, "") {
 		return false
 	}
@@ -426,6 +426,6 @@ func (g *queryGoSource) channelEOFRegistry(fn queryFunc, block *ast.BlockStmt, l
 		channelSelector(call.Args[0], channelReceiver(fn)) != pending {
 		return false
 	}
-	field, method := channelMutexMethod(fn, block.List[i+2])
+	field, method := channelReceiverFieldMethodNames(fn, block.List[i+2])
 	return field == mutex && method == "Unlock"
 }

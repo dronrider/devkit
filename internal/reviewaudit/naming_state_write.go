@@ -43,7 +43,7 @@ func (nameStateImports) Import(importPath string) (*types.Package, error) {
 }
 
 func (g *queryGoSource) nameStateSource(fn queryFunc) (*nameStateSource, error) {
-	files, err := g.nameHTTPGoPackage(fn)
+	files, err := g.nameGoPackage(fn)
 	if err != nil {
 		return nil, err
 	}

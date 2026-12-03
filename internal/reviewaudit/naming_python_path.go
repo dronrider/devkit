@@ -91,8 +91,8 @@ def verify_path_fixture(req, caller):
                                  and f.name == req["symbol"]), "не найден тест указанного класса")
     require(not fn.decorator_list and len(fn.args.args) == 1 and len(test_class.bases) == 1 and
             shape(test_class.bases[0]) == shape(expression("unittest.TestCase")), "не подтверждён вход unittest")
-    require(not test_class.decorator_list and not any(isinstance(f, ast.FunctionDef) and
-            (f.name.startswith("__") or f.name in {"assertEqual", "subTest", "run"}) for f in test_class.body),
+    require(not test_class.keywords and not test_class.decorator_list and not any(isinstance(f, ast.FunctionDef) and
+            (f.name.startswith("__") or f.name in {"assertEqual", "subTest", "run", "setUpClass", "skipTest", "doCleanups", "addCleanup"}) for f in test_class.body),
             "заменён механизм запуска теста")
     import_origin(caller, "unittest", "unittest")
     fixture_module_import(caller, req["import"])
@@ -144,6 +144,24 @@ def fixture_writer(req, caller, test_class, fn):
         source = source.left
     require(isinstance(source, ast.Call) and isinstance(source.func, ast.Name), "корень не получен через pathlib.Path")
     import_origin(caller, source.func.id, "pathlib", "Path")
+    require(not source.keywords and len(source.args) == 1, "неподдерживаемые аргументы pathlib.Path")
+    argument = source.args[0]
+    if not (isinstance(argument, ast.Constant) and isinstance(argument.value, str)):
+        require(isinstance(argument, ast.Attribute) and argument.attr == "name" and
+                isinstance(argument.value, ast.Attribute) and fixture_name(argument.value.value, receiver),
+                "требуется имя временного каталога")
+        temp = fixture_one((s for s in setup.body[:setup.body.index(base)] if isinstance(s, ast.Assign) and
+                            len(s.targets) == 1 and isinstance(s.targets[0],ast.Attribute) and
+                            fixture_module_name(s.targets[0]) == fixture_module_name(argument.value)),
+                           "не установлено создание временного каталога")
+        require(isinstance(temp.value,ast.Call) and fixture_module_name(temp.value.func) == "tempfile.TemporaryDirectory"
+                and not temp.value.args and not temp.value.keywords, "не установлен тип временного каталога")
+        fixture_module_import(caller, "tempfile")
+    require(not any(isinstance(n, (ast.Return, ast.Raise, ast.Assert, ast.If, ast.Try, ast.For,
+                                   ast.While, ast.With, ast.Yield, ast.YieldFrom)) or
+                    fixture_attr(n, "skipTest") for n in module_scope(setup.body)),
+            "не подтверждено завершение setUp")
+
     require(sum(1 for n in ast.walk(setup) if isinstance(n, ast.Attribute) and
                 n.attr == root.attr and fixture_name(n.value, receiver) and isinstance(n.ctx,(ast.Store,ast.Del))) == 1,
             "путь в setUp перепривязан")
@@ -222,7 +240,8 @@ def fixture_readback(req, reader, invoke, root, written_path):
     for outer in fixture_owners(reader,context):
         if isinstance(outer,ast.Try):
             require(context in outer.body, "чтение расположено в обработчике отказа")
-        require(not any(isinstance(s,(ast.Return,ast.Raise)) and s.lineno < context.lineno for s in outer.body),
+        require(not any(isinstance(s,(ast.Return,ast.Raise,ast.Assert,ast.While)) and s.lineno < context.lineno
+                        for s in module_scope(outer.body)),
                 "потребитель завершился до открытия файла")
     require(not any(isinstance(s,(ast.Return,ast.Raise)) and s.lineno < read.lineno for s in context.body),
             "потребитель завершился до чтения файла")
@@ -231,5 +250,58 @@ def fixture_readback(req, reader, invoke, root, written_path):
             written_path == fixture_path(opened.func.value, root, args), "пути записи и чтения различаются")
     require(any(n in context.body and isinstance(n, (ast.Assign, ast.Return, ast.Expr)) for n in ancestors),
             "чтение должно быть прямым действием открытого блока")
+
+    require(not read.keywords and len(read.args) <= 1 and all(isinstance(n, (ast.Constant,ast.BinOp,ast.Mult))
+            for arg in read.args for n in ast.walk(arg)), "неподдерживаемые аргументы read")
+    stmt = fixture_one((n for n in context.body if n in ancestors), "чтение должно выполняться непосредственно в with")
+    fixture_read_result(reader, context, stmt, read)
     return context, read
+
+
+def fixture_read_result(reader, context, stmt, read):
+    value = getattr(stmt, "value", None)
+    while isinstance(value,ast.Call) and isinstance(value.func,ast.Attribute) and value is not read:
+        require(value.func.attr in {"decode", "splitlines", "strip"} and
+                all(isinstance(arg, ast.Constant) for arg in value.args) and
+                all(keyword.arg and isinstance(keyword.value,ast.Constant) for keyword in value.keywords),
+                "неподдерживаемое преобразование прочитанного значения")
+        value = value.func.value
+    require(value is read and not any(isinstance(n,ast.Try) and n.finalbody for n in fixture_owners(reader,context)),
+            "не подтверждена передача чтения в результат")
+    if isinstance(stmt,ast.Return):
+        return
+    require(isinstance(stmt,ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0],ast.Name) and
+            stmt is context.body[-1], "прочитанное значение не передано потребителю")
+    name = stmt.targets[0].id
+    require(len(fixture_writes_name(reader,name)) == 1, "прочитанное значение заменено")
+    top = next(n for n in [context, *fixture_owners(reader,context)] if n in reader.body)
+    suffix = reader.body[reader.body.index(top)+1:]
+    if len(suffix) == 1 and isinstance(suffix[0],ast.Return) and fixture_name(suffix[0].value,name):
+        return
+    require(len(suffix) == 3 and isinstance(suffix[0],ast.Assign) and len(suffix[0].targets) == 1 and
+            isinstance(suffix[0].targets[0],ast.Name) and isinstance(suffix[1],ast.For) and
+            fixture_name(suffix[1].iter,name) and isinstance(suffix[1].target,ast.Name) and
+            not suffix[1].orelse and isinstance(suffix[2],ast.Return) and
+            fixture_name(suffix[2].value,suffix[0].targets[0].id),
+            "нет передачи прочитанных строк в возвращаемый результат")
+    output = suffix[0].targets[0].id
+    require(output not in {name,suffix[1].target.id} and
+            not any(isinstance(n,(ast.Return,ast.Break)) for n in module_scope(suffix[1].body)),
+            "результат обработки строк подменён")
+    # A result assigned only under a condition derived from the current row
+    # distinguishes the contents of nonempty inputs, including our control.
+    derived = {suffix[1].target.id}
+    changes = []
+    for node in module_scope(suffix[1].body):
+        if isinstance(node,ast.Assign):
+            reads = {n.id for n in ast.walk(node.value) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load)}
+            targets = {n.id for t in node.targets for n in ast.walk(t) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Store)}
+            if output in targets:
+                conditions = [p.test for p in fixture_owners(suffix[1],node) if isinstance(p,ast.If) and node.lineno <= p.body[-1].end_lineno]
+                changes.append(bool(reads & derived) or any(any(isinstance(n,ast.Name) and n.id in derived
+                                    for n in ast.walk(test)) for test in conditions))
+            derived.difference_update(targets)
+            if reads & derived:
+                derived.update(targets)
+    require(changes and all(changes), "результат не зависит от содержимого строк")
 `

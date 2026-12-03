@@ -30,6 +30,12 @@ class Case(unittest.TestCase):
 		name, from, to, diagnostic string
 	}{
 		{name: "same path"},
+		{"setup exits", "        self.root = ", "        return\n        self.root = ", "завершение setUp"},
+		{"module lifecycle skips", "    def setUp(self):", "    @classmethod\n    def setUpClass(cls):\n        raise unittest.SkipTest('skip')\n    def setUp(self):", "механизм запуска"},
+		{"invalid path keyword", `Path("example")`, `Path("example", **other)`, "аргументы pathlib"},
+		{"early conditional result", "    with (root", "    if 1 == 1:\n        return b'first'\n    with (root", "до открытия"},
+		{"ignores read", "        return stream.read()", "        stream.read()\n        return b'first'", "не передано"},
+
 		{"other argument", `parser.read(self.root, "one")`, `parser.read(self.root, "two")`, "пути записи и чтения"},
 		{"other suffix", `key + ".log"`, `key + ".bak"`, "пути записи и чтения"},
 		{"other content", `write_text(text)`, `write_text(expected)`, "значение"},

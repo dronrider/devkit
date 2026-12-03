@@ -532,7 +532,7 @@ func checkNameObject(e Evidence, word *string, words []string, observed, declara
 		return checkNameObjectProof(e, declaration, source)
 	}
 	destinationExpr := e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File != nil && e.WriteEvidence.File.Role == "destination" && isGoRef(declaration)
-	httpEffect := e.Check == "writes" && e.WriteEvidence.File == nil && e.WriteEvidence.Callback == nil && pair.Proof != nil && pair.Proof.Effect != nil &&
+	httpEffect := e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File == nil && e.WriteEvidence.Callback == nil && pair.Proof != nil && pair.Proof.Effect != nil &&
 		(pair.Proof.Effect.Kind == "http_html" || pair.Proof.Effect.Kind == "http_redirect")
 	if !destinationExpr && !httpEffect && (pair.Actual == "" || !strings.ContainsFunc(pair.Actual, unicode.IsLetter) ||
 		strings.ContainsFunc(pair.Actual, func(r rune) bool {

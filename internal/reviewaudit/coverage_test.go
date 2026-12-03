@@ -89,6 +89,7 @@ func validateInvoice() bool { return ok }
 		{name: "createInvoiceFromOrders", check: "result", actual: "files", at: "code.go:2", want: "имя \"create Invoice From Orders\" называет объект"},
 		{name: "addInvoiceAttributes", check: "writes", actual: "Orders", at: "code.go:3", reason: "Запись определена реализацией", want: "имя \"add Invoice Attributes\" называет объект"},
 		{name: "createInvoiceFromOrders", check: "result", actual: "files", at: "code.go:2", expected: []string{"Invoice"}, word: "Invoice"},
+		{name: "addInvoiceAttributes", check: "writes", actual: "Orders[]", at: "code.go:3", expected: []string{"Invoice", "Attributes"}, word: "Attributes", want: "точный идентификатор"},
 		{name: "addInvoiceAttributes", check: "writes", actual: "Orders", at: "code.go:3", expected: []string{"Invoice", "Attributes"}, word: "Attributes"},
 		{name: "validateInvoice", check: "result", actual: "ok", at: "code.go:4", want: "полный состав"},
 		{name: "validateInvoice", check: "result", actual: "ok", at: "code.go:4", reason: "Invoice обозначает вход проверки. Возвращается признак её успеха.", want: "полный состав"},

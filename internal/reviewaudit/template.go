@@ -306,8 +306,11 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 			if isNamePythonStateWriteKind(kind) {
 				entry.WriteEvidence.Python = &NamePythonWrite{Kind: kind}
 			}
-			if kind == "destination" || kind == "content" {
+			if kind == "destination" || kind == "content" || kind == "directory_set" {
 				entry.WriteEvidence.File = &NameFileWrite{Role: kind}
+				if kind == "directory_set" {
+					entry.WriteEvidence.File.Directories = []string{"имя каталога из списка"}
+				}
 				if kind == "content" {
 					entry.WriteEvidence.File.PayloadAt = "файл:строка сериализации"
 					entry.WriteEvidence.File.EncodeAt = "файл:строка кодирования"
@@ -317,7 +320,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "destination", "content", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "destination", "content", "directory_set", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {

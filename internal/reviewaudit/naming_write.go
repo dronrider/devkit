@@ -33,6 +33,10 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 		}
 	}
 
+	if f.Role == "directory_set" || f.Directories != nil {
+		return g.checkNameDirectories(e, fn)
+	}
+
 	original := fn
 	fn, err = g.nameWriteFunction(fn, w.Calls)
 	if err != nil {

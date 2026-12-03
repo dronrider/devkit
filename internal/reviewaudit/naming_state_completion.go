@@ -8,7 +8,7 @@ import (
 
 // A receive before cleanup needs a producer. Follow the returned object from
 // its factory to the worker that closes its channel on process completion.
-func (s *nameStateSource) completionChannel(writer queryFunc, stmt ast.Stmt) bool {
+func (s *nameStateSource) completionChannel(writer queryFunc, stmt ast.Stmt, drain *Evidence) bool {
 	line, ok := stmt.(*ast.ExprStmt)
 	if !ok {
 		return false
@@ -35,7 +35,7 @@ func (s *nameStateSource) completionChannel(writer queryFunc, stmt ast.Stmt) boo
 			return false
 		}
 		factory, ok := s.completionMethod(create.Fun)
-		return ok && s.channelFromFactory(factory, s.selection(field).Obj())
+		return ok && s.channelFromFactory(factory, s.selection(field).Obj(), drain)
 	}
 	return false
 }
@@ -57,7 +57,7 @@ func (s *nameStateSource) completionMethod(method ast.Expr) (queryFunc, bool) {
 	return queryFunc{}, false
 }
 
-func (s *nameStateSource) channelFromFactory(fn queryFunc, field types.Object) bool {
+func (s *nameStateSource) channelFromFactory(fn queryFunc, field types.Object, drain *Evidence) bool {
 	body := fn.node.Body.List
 	if len(body) < 3 {
 		return false
@@ -103,7 +103,7 @@ func (s *nameStateSource) channelFromFactory(fn queryFunc, field types.Object) b
 		return false
 	}
 	worker, ok := s.completionMethod(method)
-	return ok && s.workerClosesChannel(worker, field, fn, construction)
+	return ok && s.workerClosesChannel(worker, field, fn, construction, drain)
 }
 
 func (s *nameStateSource) freshChannelField(expr ast.Expr, field types.Object) bool {
@@ -130,7 +130,7 @@ func (s *nameStateSource) freshChannelField(expr ast.Expr, field types.Object) b
 	return false
 }
 
-func (s *nameStateSource) workerClosesChannel(fn queryFunc, field types.Object, factory queryFunc, construction ast.Expr) bool {
+func (s *nameStateSource) workerClosesChannel(fn queryFunc, field types.Object, factory queryFunc, construction ast.Expr, drain *Evidence) bool {
 	body := fn.node.Body.List
 	if len(body) < 2 || fn.node.Recv == nil || fn.node.Recv.NumFields() != 1 {
 		return false
@@ -198,7 +198,7 @@ func (s *nameStateSource) workerClosesChannel(fn queryFunc, field types.Object, 
 		return false
 	}
 	closeFn, ok := s.completionMethod(method)
-	return ok && s.closesChannelField(closeFn, field)
+	return ok && s.closesChannelField(closeFn, field, drain)
 }
 
 func (s *nameStateSource) formatsCompletionError(block *ast.BlockStmt, processError ast.Expr, labels map[types.Object]bool) bool {
@@ -313,7 +313,7 @@ func (s *nameStateSource) startedCommand(factory queryFunc, construction ast.Exp
 	return false
 }
 
-func (s *nameStateSource) closesChannelField(fn queryFunc, field types.Object) bool {
+func (s *nameStateSource) closesChannelField(fn queryFunc, field types.Object, drain *Evidence) bool {
 	body := fn.node.Body.List
 	if len(body) != 1 {
 		return false
@@ -335,7 +335,7 @@ func (s *nameStateSource) closesChannelField(fn queryFunc, field types.Object) b
 		return false
 	}
 	end, ok := lit.Body.List[len(lit.Body.List)-1].(*ast.ExprStmt)
-	if !ok || !s.completionPrefix(fn, lit.Body, end) {
+	if !ok || !s.completionPrefix(fn, lit.Body, end, drain) {
 		return false
 	}
 	closeCall, ok := end.X.(*ast.CallExpr)
@@ -346,7 +346,7 @@ func (s *nameStateSource) closesChannelField(fn queryFunc, field types.Object) b
 	return ok && channelSameIdent(sel.X, channelReceiver(fn)) && s.selection(sel) != nil && s.selection(sel).Obj() == field && s.stable(lit.Body, lit.Body.Pos(), end.Pos(), sel)
 }
 
-func (s *nameStateSource) completionPrefix(fn queryFunc, block *ast.BlockStmt, end ast.Stmt) bool {
+func (s *nameStateSource) completionPrefix(fn queryFunc, block *ast.BlockStmt, end ast.Stmt, drain *Evidence) bool {
 	held, balanced := s.channelMutexAt(fn, block, end)
 	if !balanced || held != "" {
 		return false
@@ -372,7 +372,8 @@ func (s *nameStateSource) completionPrefix(fn queryFunc, block *ast.BlockStmt, e
 				return false
 			}
 		case *ast.RangeStmt:
-			// A map can be empty when the process terminates without pending requests.
+			// A nonempty map must contain exclusively the buffered reply channels
+			// verified by the registration and delivery proof.
 			t := s.TypeOf(n.X)
 			if t == nil {
 				return false
@@ -382,7 +383,7 @@ func (s *nameStateSource) completionPrefix(fn queryFunc, block *ast.BlockStmt, e
 			}
 			send, ok := n.Body.List[0].(*ast.SendStmt)
 			key, hasValue := n.Value.(*ast.Ident)
-			if !ok || !hasValue || channelSelector(send.Chan, key.Obj) == "" || !s.namePointerBuiltin(fn, send.Value, "nil") {
+			if !ok || !hasValue || channelSelector(send.Chan, key.Obj) == "" || !s.namePointerBuiltin(fn, send.Value, "nil") || !s.registeredReplyDrain(fn, n, send, drain) {
 				return false
 			}
 		default:

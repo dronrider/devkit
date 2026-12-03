@@ -220,15 +220,14 @@ func (s *nameStateSource) canonicalMapUse(n ast.Node, parents []ast.Node, mapFie
 	if member != mapField && member != keyField {
 		return true
 	}
-	var skip int
-	parent := nameStateParent(parents, &skip)
+	parent, ancestors := nameStateParent(parents)
 	if member == mapField {
 		switch p := parent.(type) {
 		case *ast.IndexExpr:
 			if p == registration {
 				return true
 			}
-			return !nameStateModifiable(p, parents[:len(parents)-1-skip])
+			return !nameStateModifiable(p, ancestors)
 		case *ast.RangeStmt:
 			return ast.Unparen(p.X) == sel
 		case *ast.CallExpr:
@@ -242,8 +241,8 @@ func (s *nameStateSource) canonicalMapUse(n ast.Node, parents []ast.Node, mapFie
 }
 
 func nameStateModifiable(x ast.Expr, parents []ast.Node) bool {
-	var skip int
-	switch parent := nameStateParent(parents, &skip).(type) {
+	node, _ := nameStateParent(parents)
+	switch parent := node.(type) {
 	case *ast.AssignStmt:
 		return slices.ContainsFunc(parent.Lhs, func(lhs ast.Expr) bool { return ast.Unparen(lhs) == x })
 	case *ast.UnaryExpr:

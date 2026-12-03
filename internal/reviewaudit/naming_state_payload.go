@@ -189,12 +189,11 @@ func (s *nameStateSource) protectMap(fn queryFunc, object types.Object, key stri
 		if !matched || n.Pos() < from || s.object(id) != object {
 			return true
 		}
-		var i int
-		next := nameStateParent(parents, &i)
+		next, ancestors := nameStateParent(parents)
 		switch p := next.(type) {
 		case *ast.IndexExpr:
 			actual, constant := nameLiteralString(p.Index)
-			ok = ast.Unparen(p.X) == id && constant && actual != key && s.mapIndexDoesNotEscape(p, parents[:len(parents)-1-i])
+			ok = ast.Unparen(p.X) == id && constant && actual != key && s.mapIndexDoesNotEscape(p, ancestors)
 		case *ast.CallExpr:
 			slot := slices.Index(p.Args, ast.Expr(id))
 			next := s.localFunction(p.Fun)
@@ -207,14 +206,14 @@ func (s *nameStateSource) protectMap(fn queryFunc, object types.Object, key stri
 	return ok
 }
 
-func nameStateParent(parents []ast.Node, skipped *int) ast.Node {
+func nameStateParent(parents []ast.Node) (ast.Node, []ast.Node) {
 	for i := len(parents) - 1; i >= 0; i-- {
-		if _, ok := parents[i].(*ast.ParenExpr); !ok {
-			*skipped = len(parents) - 1 - i
-			return parents[i]
+		parent := parents[i]
+		if _, wrapped := parent.(*ast.ParenExpr); !wrapped {
+			return parent, parents[:i]
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 func (s *nameStateSource) localFunction(expr ast.Expr) queryFunc {
@@ -321,8 +320,8 @@ func (s *nameStateSource) objectIdle(fn queryFunc, object types.Object, from, to
 }
 
 func (s *nameStateSource) mapIndexDoesNotEscape(index *ast.IndexExpr, parents []ast.Node) bool {
-	var skip int
-	switch p := nameStateParent(parents, &skip).(type) {
+	parent, _ := nameStateParent(parents)
+	switch p := parent.(type) {
 	case *ast.AssignStmt:
 		return slices.ContainsFunc(p.Lhs, func(x ast.Expr) bool { return ast.Unparen(x) == index })
 	case *ast.TypeAssertExpr:

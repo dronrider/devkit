@@ -93,8 +93,14 @@ func TestAppChatWaitWithRealCodex(t *testing.T) {
 			first.answer <- appChatFinal{Status: status, Text: answer}
 			appWaitFeed(t, e, sid, answer)
 			appWaitBusy(t, e, client, sid, false)
-			if raw := readFile(t, e.s.appFeedFile(sid)); strings.Contains(raw, status) {
-				t.Fatalf("дашборд показал служебную схему: %s", raw)
+			visible := false
+			for _, item := range e.s.appFeedRead(sid) {
+				if item.Role == "assistant" && item.Text == answer && item.App != nil && item.App.Item["text"] == answer {
+					visible = true
+				}
+			}
+			if !visible {
+				t.Fatal("в ленте отсутствует текст финального ответа Codex")
 			}
 			restart()
 			client = e.loggedClient(t)

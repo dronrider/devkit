@@ -57,6 +57,9 @@ func TestAppChatWaitAfterFinal(t *testing.T) {
 				// Следующая проверка поднимает исходную нить без старого процесса.
 				e.s.appDrop(sid, "упал процесс")
 				resumed, err := e.s.appChatWaitClient(nil, sid, e.s.chatStoreRead(sid), nil)
+				if resumed != nil {
+					t.Cleanup(resumed.proc.kill)
+				}
 				if err != nil || resumed == nil || resumed == c || e.s.appLive(sid) != resumed || resumed.thread != c.thread {
 					t.Fatalf("возобновлённый клиент исходной нити не зарегистрирован: %p, %v", resumed, err)
 				}

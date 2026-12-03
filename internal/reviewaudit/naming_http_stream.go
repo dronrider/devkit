@@ -285,7 +285,7 @@ func (g *queryGoSource) nameStreamInputType(fn queryFunc, expr ast.Expr) bool {
 	if typ.Name == "string" && typ.Obj == nil && g.nameUniverseIdentifier(fn, "string") {
 		return true
 	}
-	files, err := g.nameHTTPGoPackage(fn)
+	files, err := g.nameGoPackage(fn)
 	if err != nil {
 		return false
 	}

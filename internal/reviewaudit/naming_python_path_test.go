@@ -30,6 +30,9 @@ class Case(unittest.TestCase):
 		name, from, to, diagnostic string
 	}{
 		{name: "same path"},
+		{"guard inside open", "        return stream.read()", "        if 1 == 1:\n            return b'first'\n        return stream.read()", "ветка до чтения"},
+		{"skip to end", "        return stream.read()", "        stream.seek(0, 2)\n        return stream.read()", "положение"},
+
 		{"setup exits", "        self.root = ", "        return\n        self.root = ", "завершение setUp"},
 		{"module lifecycle skips", "    def setUp(self):", "    @classmethod\n    def setUpClass(cls):\n        raise unittest.SkipTest('skip')\n    def setUp(self):", "механизм запуска"},
 		{"invalid path keyword", `Path("example")`, `Path("example", **other)`, "аргументы pathlib"},

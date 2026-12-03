@@ -29,7 +29,7 @@ func checkNameBooleanResult(e Evidence, declaration string, source *evidenceSour
 	proof, flow := pair.Proof, result.Flow
 	if proof == nil || proof.Type != "bool" || flow == nil || flow.Value != "" ||
 		flow.UseExpression == "" || flow.UseKind != "" || flow.UseField != "" || flow.Consumer != "" ||
-		flow.Projection != nil || len(flow.Forward) != 0 || pair.EquivalentAt != "" || pair.EquivalentFlow != nil ||
+		flow.Projection != nil || len(flow.Forward) > 1 || pair.EquivalentAt != "" || pair.EquivalentFlow != nil ||
 		proof.Assignment != nil || proof.API != nil || proof.CLI != nil || proof.Reference != nil || proof.SQL != nil || proof.Setting != nil || proof.Effect != nil {
 		return fmt.Errorf("булев результат: укажите полное выражение return, proof.type bool и прямое условие потребителя в flow")
 	}
@@ -51,19 +51,16 @@ func checkNameBooleanResult(e Evidence, declaration string, source *evidenceSour
 		!sameNameExpression(ret.Results[0], result.Returned) || !sameNameExpression(ret.Results[0], proof.Expression) {
 		return fmt.Errorf("булев результат: actual, returned и proof.expression должны совпадать с полным выражением return")
 	}
-	caller, err := g.nameCaller(flow.Caller)
+	caller, call, parents, err := g.nameResultCall(fn, flow.Caller, flow.CallAt, flow.ReceiverAt)
 	if err != nil {
 		return err
 	}
-	call, parents, err := g.call(caller, flow.CallAt, func(x ast.Expr) bool { return calledName(x) == fn.node.Name.Name })
-	if err != nil {
-		return err
-	}
-	if err := g.receiver(caller, fn, call, flow.ReceiverAt); err != nil {
-		return err
-	}
-	if result.Consumer != caller.node.Name.Name ||
-		!booleanResultUsed(g, caller, call, parents, result.ConsumerAt, flow.UseExpression) {
+	if len(flow.Forward) == 1 {
+		if err := g.checkNameBooleanForward(fn, ret, caller, call, result, flow.Forward[0]); err != nil {
+			return err
+		}
+	} else if condition := booleanResultCondition(g, caller, parents, result.ConsumerAt, flow.UseExpression); result.Consumer != caller.node.Name.Name ||
+		!nameBooleanOperand(condition, call) {
 		return fmt.Errorf("булев результат: покажите условие вызывающей функции, которое использует этот вызов")
 	}
 	needed := nameDependencies(fn, ret.Results[0], ret.Pos())
@@ -75,7 +72,7 @@ func checkNameBooleanResult(e Evidence, declaration string, source *evidenceSour
 	return nil
 }
 
-func booleanResultUsed(g *queryGoSource, fn queryFunc, call *ast.CallExpr, parents []ast.Node, at, expression string) bool {
+func booleanResultCondition(g *queryGoSource, fn queryFunc, parents []ast.Node, at, expression string) ast.Expr {
 	for _, node := range parents {
 		var condition ast.Expr
 		switch n := node.(type) {
@@ -85,11 +82,11 @@ func booleanResultUsed(g *queryGoSource, fn queryFunc, call *ast.CallExpr, paren
 			condition = n.Cond
 		}
 		if condition != nil && at == nameRef(fn, g.fset.Position(condition.Pos()).Line) &&
-			sameNameExpression(condition, expression) && nameBooleanOperand(condition, call) {
-			return true
+			sameNameExpression(condition, expression) {
+			return condition
 		}
 	}
-	return false
+	return nil
 }
 
 func nameBooleanOperand(expr ast.Expr, call *ast.CallExpr) bool {

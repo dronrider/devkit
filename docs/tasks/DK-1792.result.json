@@ -1,0 +1,89 @@
+[
+  {
+    "object": "internal/reviewaudit/naming_state_transition.go:134#nameStateSource.transitionExpectedValue",
+    "check": "result",
+    "result": "checked",
+    "location": "internal/reviewaudit/naming_state_transition.go:135",
+    "observation": "Признак ожидаемого операнда участвует в предикате, который возвращает transitionComparison. transitionReadInAssertion проверяет этот предикат в условии.",
+    "object_comparison": {
+      "expected": [
+        "transition",
+        "Expected",
+        "Value"
+      ],
+      "actual": "!s.transitionObservedValue(expr, read) && (s.Types[expr].Value != nil || s.object(expr) == types.Universe.Lookup(\"nil\"))",
+      "actual_at": "internal/reviewaudit/naming_state_transition.go:135",
+      "proof": {
+        "expression": "!s.transitionObservedValue(expr, read) && (s.Types[expr].Value != nil || s.object(expr) == types.Universe.Lookup(\"nil\"))",
+        "type": "bool",
+        "words": [
+          {
+            "word": "transition",
+            "role": "context",
+            "fact": {
+              "location": "internal/reviewaudit/naming_state_transition.go:135",
+              "quote": "return !s.transitionObservedValue(expr, read) && (s.Types[expr].Value != nil || s.object(expr) == types.Universe.Lookup(\"nil\"))",
+              "value": "s.Types[expr].Value",
+              "text": "Ожидаемый операнд проверяется на константное значение, отдельно допускается встроенный nil."
+            }
+          },
+          {
+            "word": "Expected",
+            "role": "context",
+            "fact": {
+              "location": "internal/reviewaudit/naming_state_transition.go:135",
+              "quote": "return !s.transitionObservedValue(expr, read) && (s.Types[expr].Value != nil || s.object(expr) == types.Universe.Lookup(\"nil\"))",
+              "value": "s.Types[expr].Value",
+              "text": "Ожидаемый операнд проверяется на константное значение, отдельно допускается встроенный nil."
+            }
+          },
+          {
+            "word": "Value",
+            "role": "context",
+            "fact": {
+              "location": "internal/reviewaudit/naming_state_transition.go:135",
+              "quote": "return !s.transitionObservedValue(expr, read) && (s.Types[expr].Value != nil || s.object(expr) == types.Universe.Lookup(\"nil\"))",
+              "value": "s.Types[expr].Value",
+              "text": "Ожидаемый операнд проверяется на константное значение, отдельно допускается встроенный nil."
+            }
+          }
+        ]
+      }
+    },
+    "result_evidence": {
+      "word": "Value",
+      "returned": "!s.transitionObservedValue(expr, read) && (s.Types[expr].Value != nil || s.object(expr) == types.Universe.Lookup(\"nil\"))",
+      "return_at": "internal/reviewaudit/naming_state_transition.go:135",
+      "consumer": "transitionReadInAssertion",
+      "consumer_at": "internal/reviewaudit/naming_state_transition.go:86",
+      "flow": {
+        "caller": "internal/reviewaudit/naming_state_transition.go:102",
+        "call_at": "internal/reviewaudit/naming_state_transition.go:114",
+        "value": "",
+        "use_expression": "s.transitionComparison(assertion.Cond, read)",
+        "forward": [
+          {
+            "return_at": "internal/reviewaudit/naming_state_transition.go:114",
+            "caller": "internal/reviewaudit/naming_state_transition.go:85",
+            "call_at": "internal/reviewaudit/naming_state_transition.go:86",
+            "value": ""
+          }
+        ]
+      },
+      "facts": [
+        {
+          "location": "internal/reviewaudit/naming_state_transition.go:114",
+          "quote": "return s.transitionObservedValue(comparison.X, read) && s.transitionExpectedValue(comparison.Y, read) ||",
+          "value": "s.transitionExpectedValue(comparison.Y, read)",
+          "text": "transitionComparison сочетает результат предиката для второго операнда с чтением первого операнда и возвращает булево выражение."
+        },
+        {
+          "location": "internal/reviewaudit/naming_state_transition.go:86",
+          "quote": "if s.transitionComparison(assertion.Cond, read) {",
+          "value": "s.transitionComparison(assertion.Cond, read)",
+          "text": "Проверка читает возвращённый предикат в условии, определяющем, найдено ли чтение в утверждении."
+        }
+      ]
+    }
+  }
+]

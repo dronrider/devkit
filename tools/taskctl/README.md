@@ -1953,23 +1953,23 @@ taskctl review audit-template STYLE-001 --check writes --kind http_redirect --ob
 
 Для `INSERT ... RETURNING id` из `Store.ExpressStart` выберите
 `audit-template STYLE-001 --check writes --kind sql` и передайте ключ объекта
-в `--object`. На строке запроса укажите `actual_at` и `write_at`.
+в `--object`. На строку `QueryRow` должны ссылаться `actual_at` и `write_at`.
 В `actual`, `target` и `proof.sql.table` укажите `express_attempts`.
-Заполните `proof.expression` полным вызовом `QueryRow`:
+В `proof.expression` укажите полный вызов `QueryRow`.
 
 ```go
 tx.QueryRow(`INSERT INTO express_attempts(user_id, route_id, questions) VALUES (?, ?, ?) RETURNING id`,
     userID, routeID, string(raw))
 ```
 
-Скопируйте строку SQL в `proof.sql.statement`, а в `proof.sql.arguments`
-запишите `["userID", "routeID", "string(raw)"]`. SQL должен перечислять
-столбцы, один набор значений с плейсхолдерами `?` и возвращаемый столбец
-`id`. Проверка читает продолжение вызова в Go. `Scan(&attemptID)` получает ID, а следующая ветка возвращает
-ошибку чтения. В последней строке `return ExpressAttempt{ID: attemptID, Questions: questions}, tx.Commit()`
-поле `ID` получает ту же переменную, а результат `Commit` той же транзакции
-становится ошибкой операции. Подайте заполненную запись через
-`review audit-record` и проверьте отчёт через `review audit-check`.
+Скопируйте SQL в `proof.sql.statement`. В `proof.sql.arguments` запишите
+`["userID", "routeID", "string(raw)"]`. SQL должен перечислять столбцы,
+один набор значений с плейсхолдерами `?` и возвращаемый столбец `id`.
+
+`Scan(&attemptID)` должен читать ID из этого вызова `QueryRow`.
+При ошибке `Scan` функция сразу возвращает её. При успехе функция возвращает
+объект с полученным ID и ошибку `Commit` той же транзакции. Запишите
+доказательство через `review audit-record`, затем запустите `review audit-check`.
 
 У `api` сверяются метод, маршрут и поле успешного ответа по
 OpenAPI, аргумент запроса, декодирование и утверждение о поле результата.

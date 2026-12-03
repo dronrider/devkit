@@ -3,6 +3,7 @@ package reviewaudit
 import (
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"slices"
@@ -187,7 +188,7 @@ func (s *nameStateSource) checkNameStateTestField(e Evidence, writer, test query
 	}
 	for value := read; value != nil; {
 		if s.transitionFieldMatches(writer, invoke, field, value) && s.transitionFixture(test, invoke, value) != nil &&
-			s.transitionGenerationGuard(writer, test, invoke, write, field, a.State.GuardAt) {
+			s.transitionGenerationGuard(writer, test, invoke, write, field, a.State.GuardAt, observed, read) {
 			return nil
 		}
 		selector, ok := ast.Unparen(value).(*ast.SelectorExpr)
@@ -253,7 +254,7 @@ func transitionRoot(expr ast.Expr) ast.Expr {
 	}
 }
 
-func (s *nameStateSource) transitionGenerationGuard(writer, test queryFunc, invoke *ast.CallExpr, write *ast.AssignStmt, field *ast.SelectorExpr, at string) bool {
+func (s *nameStateSource) transitionGenerationGuard(writer, test queryFunc, invoke *ast.CallExpr, write *ast.AssignStmt, field *ast.SelectorExpr, at string, observed *ast.IfStmt, read ast.Expr) bool {
 	guard, err := s.nameNodeAt(writer, at, func(n ast.Node) bool {
 		switch n.(type) {
 		case *ast.IfStmt, *ast.CaseClause:
@@ -291,9 +292,44 @@ func (s *nameStateSource) transitionGenerationGuard(writer, test queryFunc, invo
 	}
 	left, right := s.transitionFixtureScalar(test, invoke, s.argument(writer, invoke, s.object(transitionRoot(owner))), s.selection(owner).Obj()),
 		s.transitionFixtureScalar(test, invoke, s.argument(writer, invoke, s.object(transitionRoot(event))), s.selection(event).Obj())
-	return left != nil && right != nil && left.Kind() == right.Kind() && left.ExactString() == right.ExactString() &&
-		s.stable(writer.node.Body, writer.node.Body.Pos(), write.Pos(), owner) &&
-		s.mapFieldStable(writer.node.Body, writer.node.Body.Pos(), write.Pos(), s.selection(event).Obj())
+	if left == nil || right == nil || left.Kind() != right.Kind() || left.ExactString() != right.ExactString() ||
+		!s.stable(writer.node.Body, writer.node.Body.Pos(), write.Pos(), owner) ||
+		!s.mapFieldStable(writer.node.Body, writer.node.Body.Pos(), write.Pos(), s.selection(event).Obj()) {
+		return false
+	}
+	// A published result exposes its generation. Match the actual member
+	// checked by the test, even when another member has the same fixture value.
+	_, publishes := guard.(*ast.IfStmt)
+	return !publishes || s.transitionObservedGeneration(observed, read, s.selection(event).Obj(), right)
+}
+
+func (s *nameStateSource) transitionObservedGeneration(assertion *ast.IfStmt, read ast.Expr, member types.Object, generation constant.Value) bool {
+	binding, ok := assertion.Init.(*ast.AssignStmt)
+	if ok && binding.Tok == token.DEFINE && len(binding.Lhs) == 1 && len(binding.Rhs) == 1 && ast.Unparen(binding.Rhs[0]) == read {
+		read = binding.Lhs[0]
+	}
+	var observes func(ast.Expr) bool
+	observes = func(condition ast.Expr) bool {
+		comparison, ok := ast.Unparen(condition).(*ast.BinaryExpr)
+		if !ok {
+			return false
+		}
+		switch comparison.Op {
+		case token.LOR:
+			return observes(comparison.X) || observes(comparison.Y)
+		case token.NEQ:
+			for _, operands := range [][2]ast.Expr{{comparison.X, comparison.Y}, {comparison.Y, comparison.X}} {
+				picked := s.selection(operands[0])
+				expected := s.Types[ast.Unparen(operands[1])].Value
+				if picked != nil && picked.Obj() == member && s.transitionObservedValue(operands[0], read) &&
+					expected != nil && expected.Kind() == generation.Kind() && expected.ExactString() == generation.ExactString() {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return observes(assertion.Cond)
 }
 
 func (s *nameStateSource) transitionGenerationEquality(writer queryFunc, condition, owner ast.Expr) (*ast.BinaryExpr, ast.Expr, ast.Expr) {

@@ -152,3 +152,44 @@ func TestNameStateTestBindsFieldAndGeneration(t *testing.T) {
 		})
 	}
 }
+
+func TestNameStateTestUsesTheObservedGenerationMember(t *testing.T) {
+	const writer = `package sample
+	type packet struct{ generation, scope string }
+	type queue struct{ next, scope string; latest packet }
+	func (q *queue) publish(p packet) bool {
+		if q.next == p.generation {
+			q.latest = p
+			return true
+		}
+		return false
+	}
+	`
+	const test = `package sample
+	import "testing"
+	func TestGeneration(t *testing.T) {
+		q := &queue{next: "next", scope: "chat"}
+		if q.publish(packet{generation: "old", scope: "chat"}) { t.Fatal("replaced by old generation") }
+		if !q.publish(packet{generation: "next", scope: "chat"}) { t.Fatal("valid generation refused") }
+		if got := q.latest; got.generation != "next" { t.Fatal("unexpected generation") }
+	}
+	`
+	for _, tc := range []struct{ name, comparison, want string }{
+		{"confirmed generation", "q.next == p.generation", ""},
+		{"same scope is not the generation", "q.scope == p.scope", "того же поколения"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code := strings.Replace(writer, "q.next == p.generation", tc.comparison, 1)
+			g, src, probe := transitionProofFixture(t, code, test)
+			fn, err := g.declaration(src("func (q"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			decl := probe("func TestGeneration")
+			e := stateWriteEvidence(src("q.latest = p"), "latest", src("type queue struct"), "q.latest", "p",
+				NameCodeUse{decl, probe("if got := q.latest"), "q.latest"},
+				&NameStateWrite{Kind: "field_test", GuardAt: src(tc.comparison), Calls: []NameStateCall{{decl, probe("if !q.publish")}}})
+			assertTargetCheck(t, g.checkNameWriteProof(e, fn), tc.want)
+		})
+	}
+}

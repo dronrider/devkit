@@ -36,15 +36,19 @@ func (h *host) monitor() {
 }
 `
 	runStateWrite(t, fixture, map[string][2]string{
-		"same process":          {},
-		"unrelated nil channel": {"<-p.done", "<-h.never"},
-		"uninitialised channel": {"done:make(chan struct{})", "done:nil"},
-		"unstarted process":     {"if err:=cmd.Start();err!=nil{return nil,err}", "_ = cmd"},
-		"different process":     {"cmd:cmd", "cmd:nil"},
-		"unobserved worker":     {"h.group.Go(p.await)", "_ = p.await"},
-		"different close":       {"close(p.done)", "close(p.other)"},
-		"indefinitely blocked":  {"p.once.Do(func(){close(p.done)})", "p.once.Do(func(){select {}; close(p.done)})"},
-		"changed channel":       {"if err!=nil{return}", "if err!=nil{return};p.done=nil"},
+		"failed child skips cleanup":          {"if err!=nil {reason=err.Error()}", "if err!=nil {return}"},
+		"failed child changes notification":   {"if err!=nil {reason=err.Error()}", "if err!=nil {p.done=p.other}"},
+		"command replaced before launch":      {"h.group.Go(p.await)", "p.cmd=nil; h.group.Go(p.await)"},
+		"command field aliased before launch": {"h.group.Go(p.await)", "q:=p; q.cmd=nil; h.group.Go(p.await)"},
+		"same process":                        {},
+		"unrelated nil channel":               {"<-p.done", "<-h.never"},
+		"uninitialised channel":               {"done:make(chan struct{})", "done:nil"},
+		"unstarted process":                   {"if err:=cmd.Start();err!=nil{return nil,err}", "_ = cmd"},
+		"different process":                   {"cmd:cmd", "cmd:nil"},
+		"unobserved worker":                   {"h.group.Go(p.await)", "_ = p.await"},
+		"different close":                     {"close(p.done)", "close(p.other)"},
+		"indefinitely blocked":                {"p.once.Do(func(){close(p.done)})", "p.once.Do(func(){select {}; close(p.done)})"},
+		"changed channel":                     {"if err!=nil{return}", "if err!=nil{return};p.done=nil"},
 	}, func(g *queryGoSource, at func(string) string) error {
 		fn, err := g.declaration(at("func (h *host) monitor"))
 		if err != nil {

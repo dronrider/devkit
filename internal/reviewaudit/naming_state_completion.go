@@ -148,24 +148,30 @@ func (s *nameStateSource) workerClosesChannel(fn queryFunc, field types.Object, 
 		return false
 	}
 	cmd, ok := waitOn.X.(*ast.SelectorExpr)
-	if !ok || !channelSameIdent(cmd.X, channelReceiver(fn)) || !s.startedCommand(factory, construction, cmd.Sel.Name) {
+	if !ok || !channelSameIdent(cmd.X, channelReceiver(fn)) || !s.startedCommand(factory, construction, cmd.Sel.Name) ||
+		s.selection(cmd) == nil || !s.completionFieldsStable(s.selection(cmd).Obj(), field, s.TypeOf(cmd.X)) {
 		return false
 	}
-	// On normal exit Wait returns nil. The worker can format an error on
-	// the opposite branch without affecting the completion notification.
+	// Both success and failure must reach the notification. Only local
+	// formatting of the error is allowed between Wait and the call.
+	labels := map[types.Object]bool{}
 	for _, stmt := range body[1 : len(body)-1] {
 		switch n := stmt.(type) {
 		case *ast.AssignStmt:
 			if n.Tok != token.DEFINE || len(n.Lhs) != 1 || len(n.Rhs) != 1 {
 				return false
 			}
-			if _, ok := n.Rhs[0].(*ast.BasicLit); !ok {
+			id := s.object(n.Lhs[0])
+			lit, ok := n.Rhs[0].(*ast.BasicLit)
+			if !ok || lit.Kind != token.STRING || id == nil {
 				return false
 			}
+			labels[id] = true
 		case *ast.IfStmt:
 			test, ok := n.Cond.(*ast.BinaryExpr)
 			if !ok || n.Init != nil || n.Else != nil || test.Op != token.NEQ ||
-				!s.sameStorage(test.X, first.Lhs[0]) || !s.namePointerBuiltin(fn, test.Y, "nil") {
+				!s.sameStorage(test.X, first.Lhs[0]) || !s.namePointerBuiltin(fn, test.Y, "nil") ||
+				!s.formatsCompletionError(n.Body, first.Lhs[0], labels) {
 				return false
 			}
 		default:
@@ -193,6 +199,57 @@ func (s *nameStateSource) workerClosesChannel(fn queryFunc, field types.Object, 
 	}
 	closeFn, ok := s.completionMethod(method)
 	return ok && s.closesChannelField(closeFn, field)
+}
+
+func (s *nameStateSource) formatsCompletionError(block *ast.BlockStmt, processError ast.Expr, labels map[types.Object]bool) bool {
+	for _, stmt := range block.List {
+		set, ok := stmt.(*ast.AssignStmt)
+		if !ok || set.Tok != token.ASSIGN || len(set.Rhs) != 1 || len(set.Lhs) != 1 || !labels[s.object(set.Lhs[0])] {
+			return false
+		}
+		call, ok := set.Rhs[0].(*ast.CallExpr)
+		if !ok || len(call.Args) != 0 {
+			return false
+		}
+		method, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || method.Sel.Name != "Error" || !s.sameStorage(method.X, processError) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *nameStateSource) completionFieldsStable(cmd, signal types.Object, instance types.Type) bool {
+	changed := func(expr ast.Expr) bool {
+		if field := s.selection(expr); field != nil && (field.Obj() == cmd || field.Obj() == signal) {
+			return true
+		}
+		if ptr, ok := ast.Unparen(expr).(*ast.StarExpr); ok && types.Identical(s.TypeOf(ptr.X), instance) {
+			return true
+		}
+		return false
+	}
+	for _, tree := range s.files {
+		for n := range ast.Preorder(tree) {
+			switch n := n.(type) {
+			case *ast.AssignStmt:
+				for _, left := range n.Lhs {
+					if changed(left) {
+						return false
+					}
+				}
+			case *ast.UnaryExpr:
+				if n.Op == token.AND && changed(n.X) {
+					return false
+				}
+			case *ast.RangeStmt:
+				if changed(n.Key) || changed(n.Value) {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 // Check that the factory stores the same child process it successfully started.

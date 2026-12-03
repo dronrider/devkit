@@ -333,23 +333,28 @@ func (g *queryGoSource) channelReplyCallback(fn queryFunc, stmt ast.Stmt, slot, 
 	if field == "" {
 		return false
 	}
-	for test := branch.Cond; ; {
-		binary, ok := ast.Unparen(test).(*ast.BinaryExpr)
-		if !ok {
-			return false
-		}
-		if binary.Op != token.LAND {
-			return binary.Op == token.NEQ && channelSelector(binary.X, slot) == field &&
-				channelBuiltin(g, fn, binary.Y, "nil")
-		}
-		operand, ok := ast.Unparen(binary.Y).(*ast.BinaryExpr)
-		if !ok || (operand.Op != token.EQL && operand.Op != token.NEQ) ||
-			!channelBuiltin(g, fn, operand.Y, "nil") ||
-			(!channelSameIdent(operand.X, value) && channelSelector(operand.X, value) == "") {
-			return false
-		}
-		test = binary.X
+	// Match the short-circuit order used by the sender. The result may be
+	// nil on a failed request, including when a callback is registered.
+	test, ok := ast.Unparen(branch.Cond).(*ast.BinaryExpr)
+	if !ok || test.Op != token.LAND {
+		return false
 	}
+	if guard, compound := ast.Unparen(test.X).(*ast.BinaryExpr); compound && guard.Op == token.LAND {
+		last, ok := ast.Unparen(test.Y).(*ast.BinaryExpr)
+		if !ok || (last.Op != token.EQL && last.Op != token.NEQ) ||
+			channelSelector(last.X, value) == "" || !channelBuiltin(g, fn, last.Y, "nil") {
+			return false
+		}
+		test = guard
+	}
+	callback, ok := ast.Unparen(test.X).(*ast.BinaryExpr)
+	if !ok || callback.Op != token.NEQ || channelSelector(callback.X, slot) != field ||
+		!channelBuiltin(g, fn, callback.Y, "nil") {
+		return false
+	}
+	reply, ok := ast.Unparen(test.Y).(*ast.BinaryExpr)
+	return ok && reply.Op == token.NEQ && channelSameIdent(reply.X, value) &&
+		channelBuiltin(g, fn, reply.Y, "nil")
 }
 
 func channelMutexMethod(fn queryFunc, stmt ast.Stmt) (string, string) {

@@ -16,6 +16,7 @@ type NameAssignmentWrite struct {
 	TypeAt           string               `json:"type_at,omitempty"`
 	PointerCallAt    string               `json:"pointer_call_at,omitempty"`
 	NextCallReturnAt string               `json:"next_call_return_at,omitempty"`
+	State            *NameStateWrite      `json:"state,omitempty"`
 }
 
 type NameAssignmentSite struct {
@@ -141,6 +142,9 @@ func nameExprIn(n ast.Node, expression string) bool {
 func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) error {
 	pair, p := e.ObjectComparison, e.ObjectComparison.Proof
 	a := p.Assignment
+	if a.State != nil {
+		return g.checkNameStateWrite(e, entry, fn)
+	}
 	pointerCall, nextCall := a.PointerCallAt != "", a.NextCallReturnAt != ""
 	if pointerCall && nextCall || (pointerCall || nextCall) && len(a.Writes) != 1 {
 		return fmt.Errorf("proof.assignment: укажите один способ чтения и одно присваивание")

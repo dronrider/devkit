@@ -104,6 +104,8 @@ func (p *relay) fail(err error) {
 		{name: "same request"},
 		{"timeout constant", "return got", "return got\n\tcase <-time.After(time.Minute): return nil", ""},
 		{"timeout closes channel", "return got", "return got\n\tcase <-time.After(func() time.Duration { close(out); return time.Hour }()): return nil", "case"},
+		{"callback requires a nonnil reply", "slot.tap != nil && response != nil", "slot.tap != nil", "подмен"},
+		{"reply is checked before its field", "slot.tap != nil && response != nil", "slot.tap != nil && response.Body != nil && response != nil", "подмен"},
 		{"callback_condition_closes_channel", "slot.tap != nil && response != nil", "slot.tap != nil && func() bool { close(slot.out); return true }()", "подмен"},
 		{"review_unpublished_outbound_id", "struct { Key int64 ", "struct { key int64 ", "id"},
 		{"review_inbound_embedded_decoder_discards_id", "type waiter struct", "func (*reply) UnmarshalJSON([]byte) error { return nil }\ntype waiter struct", "id"},

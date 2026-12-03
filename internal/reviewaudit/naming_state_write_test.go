@@ -152,6 +152,8 @@ func (p *wire) deliver(method string, params any) {
 		"discarded-map":           {"return params", "return map[string]any{}"},
 		"potential-aliased-map": {`label, _ := params["label"].(string)`, `label, _ := params["label"].(map[string]any)
  label["notice"] = nil`},
+		"parenthesized nested entry": {"return params", `((params)["details"]) = nil
+ return params`},
 		"overwritten-nested-entry": {"return params", `params["details"] = nil
  return params`},
 		"wrong-stream-bytes": {"p.Write(body)", "body[0] = 0\n p.Write(body)"},

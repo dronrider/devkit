@@ -207,8 +207,8 @@ func (s *nameStateSource) fieldRetained(fn queryFunc, write *ast.AssignStmt, fie
 		if !ok || !matches || s.object(id) != root {
 			return ok
 		}
-		var skip int
-		sel, direct := nameStateParent(parents, &skip).(*ast.SelectorExpr)
+		parent, _ := nameStateParent(parents)
+		sel, direct := parent.(*ast.SelectorExpr)
 		selection := s.selection(sel)
 		ok = direct && selection != nil && selection.Kind() == types.FieldVal && ast.Unparen(sel.X) == id
 		return ok

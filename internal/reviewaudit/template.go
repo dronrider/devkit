@@ -330,7 +330,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "destination", "content", "directory_set", "atomic_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
@@ -364,6 +364,28 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 					entry.WriteEvidence.Target = "w"
 					entry.WriteEvidence.Value = `"/express"`
 					entry.WriteEvidence.WriteAt = entry.ObjectComparison.ActualAt
+				case "http_sse":
+					p.Expression = `fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, data)`
+					p.Effect = &NameSystemWrite{Kind: kind, Stream: &NameEventStream{
+						Events: []string{"имена событий по порядку"}, PayloadPath: []string{"путь к финалу"},
+					}}
+					entry.ObjectComparison.Actual = "w"
+					entry.ObjectComparison.ActualAt = "файл:строка записи кадра"
+					entry.WriteEvidence.Target = "w"
+					entry.WriteEvidence.Value = "data"
+					entry.WriteEvidence.WriteAt = entry.ObjectComparison.ActualAt
+				case "stdin_jsonl":
+					p.Expression = `p.in.Write(append(body, '\n'))`
+					p.Effect = &NameSystemWrite{Kind: kind, Stdin: &NameProcessInput{
+						Factory: "файл:строка объявления фабрики", Receiver: "client.process", Method: "request/start",
+						Params: "payload", MethodKey: "method", ParamsKey: "params",
+					}}
+					entry.ObjectComparison.Actual = "in"
+					entry.ObjectComparison.ActualAt = "файл:строка записи в stdin"
+					entry.WriteEvidence.Target = "p.in"
+					entry.WriteEvidence.Value = `append(body, '\n')`
+					entry.WriteEvidence.WriteAt = entry.ObjectComparison.ActualAt
+					entry.WriteEvidence.Calls = []NameWriteCall{{Bindings: []NameCallBinding{{"method", `"request/start"`}, {"params", "payload"}}}}
 				case "setting":
 					p.Setting = &NameSettingWrite{}
 				case "sql":

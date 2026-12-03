@@ -61,6 +61,12 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 		return errors.Join(conclusion, fmt.Errorf("writes: выберите proof.assignment, proof.api, proof.cli, proof.sql, proof.setting, proof.effect или proof.reference по фактической операции"))
 	}
 	if effect := p.Effect; effect != nil {
+		if (effect.Stdin != nil) != (effect.Kind == "stdin_jsonl") {
+			return errors.Join(conclusion, fmt.Errorf("proof.effect.stdin: укажите описание входа только для stdin_jsonl"))
+		}
+		if (effect.Stream != nil) != (effect.Kind == "http_sse") {
+			return errors.Join(conclusion, fmt.Errorf("proof.effect.stream: укажите описание потока только для http_sse"))
+		}
 		if effect.Status != "" && effect.Kind != "http_redirect" {
 			return errors.Join(conclusion, fmt.Errorf("proof.effect.status: поле применяется для http_redirect"))
 		}
@@ -71,6 +77,10 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 	switch {
 	case p.Assignment != nil:
 		err = g.checkNameAssignment(e, original, fn)
+	case p.Effect != nil && p.Effect.Kind == "stdin_jsonl":
+		err = g.checkNameProcessInput(e, original, fn)
+	case p.Effect != nil && p.Effect.Kind == "http_sse":
+		err = g.checkNameHTTPEventStream(e, fn)
 	case p.Effect != nil && p.Effect.Kind == "http_json":
 		err = g.checkNameHTTPJSONWrite(e, original, fn)
 	case p.Effect != nil && p.Effect.Kind == "http_html":

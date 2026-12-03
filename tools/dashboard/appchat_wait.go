@@ -333,7 +333,7 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 	clientID := "devkit-chat-wait-" + mark.Generation
 	if err == nil && (!known || !mark.RetryAt.IsZero()) {
 		var verified bool
-		verified, err = s.appChatWaitVerify(c, mark, clientID)
+		verified, err = s.appChatWaitReconcile(c, mark, clientID)
 		if err == nil && !verified {
 			return nil
 		}
@@ -390,7 +390,7 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 	return err
 }
 
-func (s *server) appChatWaitVerify(c *appChat, mark chatwait.Mark, clientID string) (bool, error) {
+func (s *server) appChatWaitReconcile(c *appChat, mark chatwait.Mark, clientID string) (bool, error) {
 	root, sid := c.wait.Root, c.sid
 	history, err := s.appReadConversation(c, appActiveTurn{})
 	if err != nil {

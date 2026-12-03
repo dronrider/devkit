@@ -495,6 +495,7 @@ func TestAppChatWaitChecksLastAttempt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			original := mark
 			for range 2 {
 				ok, err := chatwait.Attempt(c.wait.Root, sid, mark, now)
 				if err != nil || !ok {
@@ -530,7 +531,7 @@ func TestAppChatWaitChecksLastAttempt(t *testing.T) {
 				t.Fatal(err)
 			}
 			if outcome != "accepted" {
-				if mark.Generation == "" || !mark.RetryAt.After(e.s.now()) {
+				if mark.Generation != original.Generation || mark.Signal != "neighbor" || !mark.RetryAt.After(e.s.now()) {
 					t.Fatalf("отказ сверки снял автоматический повтор: %+v", mark)
 				}
 				appMode(t, e, "")

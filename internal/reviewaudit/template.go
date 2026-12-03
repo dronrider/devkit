@@ -330,7 +330,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
@@ -394,8 +394,11 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 					p.Reference = &NameReferenceWrite{}
 				case "assignment":
 					p.Assignment = &NameAssignmentWrite{Writes: []NameAssignmentSite{{}}}
-				case "field", "map_lookup", "map_payload", "map_delete", "map_cleanup":
+				case "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test":
 					state := &NameStateWrite{Kind: kind, GuardAt: "файл:строка условия записи", Calls: []NameStateCall{{}}}
+					if kind == "map_delete_test" {
+						state.GuardAt = ""
+					}
 					if kind == "map_lookup" || kind == "map_delete" || kind == "map_cleanup" {
 						state.ReadCallAt = "файл:строка вызова чтения"
 					}

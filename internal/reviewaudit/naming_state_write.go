@@ -95,6 +95,14 @@ func (g *queryGoSource) checkNameStateWrite(e Evidence, entry, writer queryFunc)
 	if kind == "map_delete" {
 		return s.checkNameStateDelete(e, writer, context, consumer)
 	}
+	if kind == "field_test" || kind == "map_delete_test" {
+		if err := s.checkNameStateTest(e, writer, consumer); err != nil {
+			return err
+		}
+		return checkNameWriteWordLinks(p.Words, nameWriteLines(e, map[string]bool{
+			w.WriteAt: true, pair.ActualAt: true, a.Use.At: true, a.State.GuardAt: true, a.State.Calls[0].At: true,
+		}))
+	}
 	stmt, err := s.assignment(writer, a.Writes[0], p.Expression)
 	if err != nil {
 		return err

@@ -54,7 +54,7 @@ func checkNameChannelWrite(e Evidence, declaration string, words []string, sourc
 	if err := g.channelReceive(reader, w.Channel, pending, field, mutex, writer.node.Name.Name); err != nil {
 		return err
 	}
-	if err := g.channelEOF(reader, w.Channel, input, pending, field, mutex); err != nil {
+	if err := g.channelReadFailure(reader, w.Channel, input, pending, field, mutex); err != nil {
 		return err
 	}
 	return checkNamePromisedWrite(e, reader)
@@ -150,7 +150,7 @@ func channelSelector(expr ast.Expr, owner *ast.Object) string {
 	return ""
 }
 
-func channelIndex(expr ast.Expr, owner, key *ast.Object) string {
+func channelIndexedFieldName(expr ast.Expr, owner, key *ast.Object) string {
 	if idx, ok := ast.Unparen(expr).(*ast.IndexExpr); ok && channelSameIdent(idx.Index, key) {
 		return channelSelector(idx.X, owner)
 	}
@@ -211,7 +211,7 @@ func (g *queryGoSource) channelSend(fn queryFunc, w *WriteEvidence, pair *NameOb
 		return "", "", "", fmt.Errorf("write_evidence.channel: нужен запрос из чтения карты с результатом наличия")
 	}
 	owner := channelReceiver(fn)
-	pending := channelIndex(lookup.Rhs[0], owner, params[0])
+	pending := channelIndexedFieldName(lookup.Rhs[0], owner, params[0])
 	if pending == "" {
 		return "", "", "", fmt.Errorf("write_evidence.channel: нужен поиск по тому же ключу в карте текущего экземпляра")
 	}
@@ -304,7 +304,7 @@ func (g *queryGoSource) channelSendPrefix(fn queryFunc, send *ast.SendStmt, look
 		if stmt == lookup || stmt == remove || stmt == guard {
 			continue
 		}
-		field, method := channelMutexMethod(fn, stmt)
+		field, method := channelReceiverFieldMethodNames(fn, stmt)
 		if field == mutex && (method == "Lock" || method == "Unlock") {
 			continue
 		}
@@ -357,7 +357,7 @@ func (g *queryGoSource) channelReplyCallback(fn queryFunc, stmt ast.Stmt, slot, 
 		channelBuiltin(g, fn, reply.Y, "nil")
 }
 
-func channelMutexMethod(fn queryFunc, stmt ast.Stmt) (string, string) {
+func channelReceiverFieldMethodNames(fn queryFunc, stmt ast.Stmt) (string, string) {
 	expr, ok := stmt.(*ast.ExprStmt)
 	if !ok {
 		return "", ""
@@ -379,7 +379,7 @@ func (g *queryGoSource) channelMutexAt(fn queryFunc, block *ast.BlockStmt, targe
 		if stmt == target {
 			return held, true
 		}
-		field, method := channelMutexMethod(fn, stmt)
+		field, method := channelReceiverFieldMethodNames(fn, stmt)
 		if field == "" {
 			continue
 		}

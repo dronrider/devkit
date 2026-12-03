@@ -303,7 +303,7 @@ func (g *queryGoSource) channelWriteOutcome(fn queryFunc, write *ast.AssignStmt,
 	if i < 0 || i+3 >= len(fn.node.Body.List) {
 		return false
 	}
-	field, method := channelMutexMethod(fn, fn.node.Body.List[i+1])
+	field, method := channelReceiverFieldMethodNames(fn, fn.node.Body.List[i+1])
 	if field != mutex || method != "Unlock" {
 		return false
 	}

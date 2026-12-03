@@ -85,16 +85,17 @@ func (s *nameStateSource) callCondition(callee queryFunc, call *ast.CallExpr) na
 			}
 		}
 	}
-	return func(expr ast.Expr) (bool, bool) {
+	evaluateCall := func(expr ast.Expr) (bool, bool) {
 		return s.evalCondition(expr, func(x ast.Expr) (bool, bool) {
 			value, known := bindings[s.object(x)]
 			return value, known
 		})
 	}
+	return evaluateCall
 }
 
 func (s *nameStateSource) nilCondition(object types.Object, nilValue bool) nameStateCondition {
-	return func(expr ast.Expr) (bool, bool) {
+	evaluateNil := func(expr ast.Expr) (bool, bool) {
 		return s.evalCondition(expr, func(x ast.Expr) (bool, bool) {
 			comparison, ok := x.(*ast.BinaryExpr)
 			if !ok || comparison.Op != token.EQL && comparison.Op != token.NEQ {
@@ -108,4 +109,5 @@ func (s *nameStateSource) nilCondition(object types.Object, nilValue bool) nameS
 			return false, false
 		})
 	}
+	return evaluateNil
 }

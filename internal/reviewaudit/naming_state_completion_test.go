@@ -18,6 +18,7 @@ func (h *host) start(binary string) (*process,error) {
  h.group.Go(p.await)
  return p,nil
 }
+func(p *process) finishWithoutWait() { p.finish("") }
 func(p *process) await() {
  err:=p.cmd.Wait()
  reason:=""
@@ -41,6 +42,7 @@ func (h *host) monitor() {
 		"command replaced before launch":      {"h.group.Go(p.await)", "p.cmd=nil; h.group.Go(p.await)"},
 		"command field aliased before launch": {"h.group.Go(p.await)", "q:=p; q.cmd=nil; h.group.Go(p.await)"},
 		"blocking send before close":          {"p.once.Do(func(){close(p.done)})", "pending := map[int]chan struct{}{0:nil}; p.once.Do(func(){for _, ch := range pending {ch <- struct{}{}}; close(p.done)})"},
+		"separate worker method":              {"h.group.Go(p.await)", "h.group.Go(p.finishWithoutWait)"},
 		"same process":                        {},
 		"unrelated nil channel":               {"<-p.done", "<-h.never"},
 		"uninitialised channel":               {"done:make(chan struct{})", "done:nil"},

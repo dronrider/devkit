@@ -151,7 +151,7 @@ func (s *nameStateSource) consumesRegistration(fn queryFunc, call *ast.CallExpr,
 }
 
 func (s *nameStateSource) registeredComparison(fn queryFunc, from, to ast.Node, registered ast.Expr, expected types.Object, installed bool) nameStateCondition {
-	return func(expr ast.Expr) (bool, bool) {
+	compareRegistered := func(expr ast.Expr) (bool, bool) {
 		return s.evalCondition(expr, func(expr ast.Expr) (bool, bool) {
 			x, ok := expr.(*ast.BinaryExpr)
 			if !ok || x.Op != token.EQL && x.Op != token.NEQ || x.Pos() <= from.End() || x.End() >= to.Pos() {
@@ -167,4 +167,5 @@ func (s *nameStateSource) registeredComparison(fn queryFunc, from, to ast.Node, 
 			return installed == (x.Op == token.EQL), true
 		})
 	}
+	return compareRegistered
 }

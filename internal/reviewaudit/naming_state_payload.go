@@ -26,6 +26,9 @@ func (s *nameStateSource) checkNameStatePayload(e Evidence, writer, wrapper, rea
 	if err != nil {
 		return err
 	}
+	if !s.reachableWhen(writer, write, s.callCondition(writer, call)) {
+		return fmt.Errorf("proof.assignment.state: аргументы вызова пропускают указанную запись")
+	}
 	argument := s.object(s.argument(writer, call, mapObject))
 	last := wrapper.node.Body.List[len(wrapper.node.Body.List)-1]
 	returned, ok := last.(*ast.ReturnStmt)
@@ -280,7 +283,7 @@ func (s *nameStateSource) payloadOutput(fn queryFunc, encoder *ast.CallExpr, use
 	if !ok || len(init.Rhs) != 1 || init.Rhs[0] != encoder || len(init.Lhs) != 2 || s.object(init.Lhs[0]) != s.object(sent) ||
 		s.object(sent) == nil || write == nil || !nameStateSameBlock(fn.node.Body, init, write) ||
 		!s.objectIdle(fn, s.object(sent), init.End(), write.Pos()) ||
-		!s.statePrefix(fn.node.Body, write) {
+		!s.marshalSendsOnSuccess(fn, init, output) {
 		return invalid
 	}
 	return nil
@@ -331,4 +334,14 @@ func (s *nameStateSource) mapIndexDoesNotEscape(index *ast.IndexExpr, parents []
 		return scalar
 	}
 	return false
+}
+
+func (s *nameStateSource) marshalSendsOnSuccess(fn queryFunc, init *ast.AssignStmt, output *ast.CallExpr) bool {
+	failure := s.object(init.Lhs[1])
+	if failure == nil || failure == s.object(init.Lhs[0]) || nameIdentifier(init.Lhs[1]) == "_" ||
+		!s.stable(fn.node.Body, init.End(), output.Pos(), init.Lhs[1]) {
+		return false
+	}
+	return s.reachableWhen(fn, output, s.nilCondition(failure, true)) &&
+		!s.reachableWhen(fn, output, s.nilCondition(failure, false))
 }

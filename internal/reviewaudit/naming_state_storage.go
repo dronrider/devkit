@@ -96,47 +96,22 @@ func (s *nameStateSource) checkNameStateLookup(e Evidence, entry, writer, caller
 	if len(a.State.Calls) != 1 || a.State.ReadCallAt == "" || writer.node == consumer.node {
 		return fmt.Errorf("proof.assignment.state: укажите вызовы операции и чтения в общем потребителе")
 	}
-	stored, ok := target.(*ast.IndexExpr)
-	if !ok || !s.namesField(stored.X, e.ObjectComparison.Actual, e.ObjectComparison.ActualAt) ||
-		!s.returnedBinding(writer, write, value) {
-		return fmt.Errorf("proof.assignment.state: запись должна сохранять указатель, возвращаемый после успеха")
+	stored, err := s.registeredPointer(e, writer, write, target, value)
+	if err != nil {
+		return err
 	}
 	used, err := s.expression(consumer, a.Use)
 	if err != nil {
 		return err
 	}
 	read, ok := used.(*ast.IndexExpr)
-	if !ok || !s.namesField(read.X, e.ObjectComparison.Actual, e.ObjectComparison.ActualAt) || !s.readIndex(consumer, read) {
+	if !ok || !s.namesField(read.X, e.ObjectComparison.Actual, e.ObjectComparison.ActualAt) || !s.readIndex(consumer, read) || !s.lookupReturns(consumer, read) {
 		return fmt.Errorf("proof.assignment.state.use: укажите читаемый индекс того же поля")
 	}
 
-	writeRoot := stored.X.(*ast.SelectorExpr).X
-	if !s.stable(writer.node.Body, writer.node.Body.Pos(), write.Pos(), stored.X) ||
-		!s.stable(writer.node.Body, writer.node.Body.Pos(), write.Pos(), stored.Index) ||
-		!s.indexRetained(writer, write, stored) {
-		return fmt.Errorf("proof.assignment.state: ключ и реестр не должны подменяться")
-	}
-	writeBase, writeKey := s.object(writeRoot), s.object(stored.Index)
-	for i := len(e.WriteEvidence.Calls) - 1; i >= 0; i-- {
-		parent := entry
-		if i > 0 {
-			parent, err = s.declaration(e.WriteEvidence.Calls[i-1].Declaration)
-			if err != nil {
-				return err
-			}
-		}
-		call, err := s.callSite(parent, writer, e.WriteEvidence.Calls[i].At)
-		if err != nil {
-			return err
-		}
-
-		base, key := s.argument(writer, call, writeBase), s.argument(writer, call, writeKey)
-		if base == nil || key == nil || !s.stable(parent.node.Body, parent.node.Body.Pos(), call.Pos(), base) ||
-			!s.stable(parent.node.Body, parent.node.Body.Pos(), call.Pos(), key) {
-			return fmt.Errorf("proof.assignment.state: в цепочке записи подменяется ключ или сервер")
-		}
-		writeBase, writeKey = s.object(base), s.object(key)
-		writer = parent
+	writeBase, writeKey, err := s.registrationArguments(e, entry, writer, stored)
+	if err != nil {
+		return err
 	}
 	writeCall, err := s.callSite(caller, entry, a.State.Calls[0].At)
 	if err != nil {
@@ -151,8 +126,9 @@ func (s *nameStateSource) checkNameStateLookup(e Evidence, entry, writer, caller
 	readBase := s.argument(consumer, readCall, s.object(read.X.(*ast.SelectorExpr).X))
 	readKey := s.argument(consumer, readCall, s.object(read.Index))
 
-	from, to := min(writeCall.End(), readCall.End()), max(writeCall.Pos(), readCall.Pos())
-	if baseArg == nil || keyArg == nil || !s.sameStorage(baseArg, readBase) || !s.sameStorage(keyArg, readKey) ||
+	from, to := writeCall.End(), readCall.Pos()
+	if from >= to || !nameStateSameBlock(caller.node.Body, s.controlStatement(caller, writeCall), readCall) ||
+		baseArg == nil || keyArg == nil || !s.sameStorage(baseArg, readBase) || !s.sameStorage(keyArg, readKey) ||
 		!s.stable(caller.node.Body, from, to, baseArg) || !s.stable(caller.node.Body, from, to, keyArg) ||
 		!s.mapFieldStable(caller.node.Body, from, to, s.selection(read.X).Obj()) {
 		return fmt.Errorf("proof.assignment.state.use: запись и чтение должны получить тот же реестр и ключ")
@@ -160,10 +136,49 @@ func (s *nameStateSource) checkNameStateLookup(e Evidence, entry, writer, caller
 	return nil
 }
 
+func (s *nameStateSource) registeredPointer(e Evidence, writer queryFunc, write *ast.AssignStmt, target, value ast.Expr) (*ast.IndexExpr, error) {
+	stored, ok := target.(*ast.IndexExpr)
+	if !ok || !s.namesField(stored.X, e.ObjectComparison.Actual, e.ObjectComparison.ActualAt) ||
+		!s.returnedBinding(writer, write, value) {
+		return nil, fmt.Errorf("proof.assignment.state: запись должна сохранять указатель, возвращаемый после успеха")
+	}
+	if !s.stable(writer.node.Body, writer.node.Body.Pos(), write.Pos(), stored.X) ||
+		!s.stable(writer.node.Body, writer.node.Body.Pos(), write.Pos(), stored.Index) ||
+		!s.indexRetained(writer, write, stored) {
+		return nil, fmt.Errorf("proof.assignment.state: ключ и реестр не должны подменяться")
+	}
+	return stored, nil
+}
+
+func (s *nameStateSource) registrationArguments(e Evidence, entry, writer queryFunc, index *ast.IndexExpr) (types.Object, types.Object, error) {
+	base, key := s.object(index.X.(*ast.SelectorExpr).X), s.object(index.Index)
+	for i := len(e.WriteEvidence.Calls) - 1; i >= 0; i-- {
+		parent := entry
+		if i > 0 {
+			var err error
+			parent, err = s.declaration(e.WriteEvidence.Calls[i-1].Declaration)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
+		call, err := s.callSite(parent, writer, e.WriteEvidence.Calls[i].At)
+		if err != nil {
+			return nil, nil, err
+		}
+		receiver, argument := s.argument(writer, call, base), s.argument(writer, call, key)
+		if receiver == nil || argument == nil || !s.stable(parent.node.Body, parent.node.Body.Pos(), call.Pos(), receiver) ||
+			!s.stable(parent.node.Body, parent.node.Body.Pos(), call.Pos(), argument) {
+			return nil, nil, fmt.Errorf("proof.assignment.state: в цепочке записи подменяется ключ или сервер")
+		}
+		base, key, writer = s.object(receiver), s.object(argument), parent
+	}
+	return base, key, nil
+}
+
 func (s *nameStateSource) returnedBinding(writer queryFunc, write *ast.AssignStmt, value ast.Expr) bool {
 	last := writer.node.Body.List[len(writer.node.Body.List)-1]
 	ret, ok := last.(*ast.ReturnStmt)
-	if !ok || !s.stateSuccessfulReturn(ret) || len(ret.Results) == 0 || write.End() >= ret.Pos() || !s.sameStorage(value, ret.Results[0]) ||
+	if !ok || !s.reachable(writer, ret) || !s.stateSuccessfulReturn(ret) || len(ret.Results) == 0 || write.End() >= ret.Pos() || !s.sameStorage(value, ret.Results[0]) ||
 		!s.stable(writer.node.Body, write.End(), ret.Pos(), value) {
 		return false
 	}
@@ -182,7 +197,7 @@ func (s *nameStateSource) readIndex(fn queryFunc, idx *ast.IndexExpr) bool {
 }
 
 func (s *nameStateSource) fieldRetained(fn queryFunc, write *ast.AssignStmt, field *ast.SelectorExpr, root types.Object) bool {
-	if !s.stable(fn.node.Body, fn.node.Body.Pos(), fn.node.Body.End(), field.X) ||
+	if !s.normalFieldCompletion(fn, write) || !s.stable(fn.node.Body, fn.node.Body.Pos(), fn.node.Body.End(), field.X) ||
 		!s.stable(fn.node.Body, write.End(), fn.node.Body.End(), field) {
 		return false
 	}
@@ -221,24 +236,31 @@ func (s *nameStateSource) stateSuccessfulReturn(ret *ast.ReturnStmt) bool {
 }
 
 func (s *nameStateSource) indexRetained(fn queryFunc, written *ast.AssignStmt, index *ast.IndexExpr) bool {
-	for n := range ast.Preorder(fn.node.Body) {
-		if n.Pos() < written.End() {
-			continue
-		}
-		switch node := n.(type) {
-		case *ast.AssignStmt:
-			for _, lhs := range node.Lhs {
-				if idx, ok := ast.Unparen(lhs).(*ast.IndexExpr); ok && s.sameStorage(index.X, idx.X) {
-					return false
-				}
-			}
+	return s.canonicalMapBody(fn.node.Body, s.selection(index.X).Obj(), nil, index) &&
+		s.stable(fn.node.Body, written.End(), fn.node.Body.End(), index.X)
+}
+
+func (s *nameStateSource) normalFieldCompletion(fn queryFunc, write *ast.AssignStmt) bool {
+	if !slices.Contains(fn.node.Body.List, ast.Stmt(write)) {
+		return false
+	}
+	for node := range ast.Preorder(fn.node.Body) {
+		switch n := node.(type) {
 		case *ast.CallExpr:
-			if s.object(node.Fun) == types.Universe.Lookup("delete") && len(node.Args) > 0 && s.sameStorage(index.X, node.Args[0]) {
+			callee := s.object(n.Fun)
+			if callee == types.Universe.Lookup("panic") ||
+				n.Pos() >= write.End() && callee != types.Universe.Lookup("make") {
+				return false
+			}
+		case *ast.BranchStmt, *ast.GoStmt, *ast.DeferStmt:
+			return false
+		case *ast.ForStmt, *ast.RangeStmt, *ast.SelectStmt:
+			if n.Pos() >= write.End() {
 				return false
 			}
 		}
 	}
-	return s.stable(fn.node.Body, written.End(), fn.node.Body.End(), index.X)
+	return true
 }
 
 func (s *nameStateSource) mapFieldStable(body *ast.BlockStmt, from, to token.Pos, field types.Object) bool {

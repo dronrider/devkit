@@ -130,7 +130,7 @@ func (s *nameStateSource) lookupReturns(reader queryFunc, read *ast.IndexExpr) b
 			if !s.sameStorage(ret.Results[0], stmt.Lhs[0]) || !s.stable(reader.node.Body, stmt.End(), ret.Pos(), stmt.Lhs[0]) {
 				return false
 			}
-			found = true
+			found = found || s.reachable(reader, ret)
 		}
 	}
 	return found
@@ -149,7 +149,7 @@ func (s *nameStateSource) canonicalMap(registration *NameCodeUse, mapField, keyF
 		return false
 	}
 	write, ok := nameStateSimpleAssign(n.(ast.Stmt))
-	if !ok {
+	if !ok || !s.reachable(fn, write) {
 		return false
 	}
 	index, ok := write.Lhs[0].(*ast.IndexExpr)

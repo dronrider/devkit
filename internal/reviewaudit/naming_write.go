@@ -33,6 +33,17 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 		}
 	}
 
+	if f.TemporaryAt != "" || len(f.Removals) != 0 {
+		if pair.EquivalentAt != "" || pair.EquivalentFlow != nil ||
+			pair.Proof != nil && (len(pair.Proof.Guards) != 0 || pair.Proof.Type != "") {
+			return fmt.Errorf("write_evidence.file: укажите одну форму доказательства")
+		}
+		if f.TemporaryAt != "" {
+			return g.checkNameAtomicJSON(e, fn)
+		}
+		return g.checkNameJoinedRemovals(e, fn)
+	}
+
 	original := fn
 	fn, err = g.nameWriteFunction(fn, w.Calls)
 	if err != nil {

@@ -1,0 +1,1359 @@
+{
+  "version": 1,
+  "id": "DK-1787",
+  "base_sha": "f99b88659296b554a37598aa6ac61a842fe0097d",
+  "head_sha": "4d41ff3f5b5473a790eb8bdad2ab3129b7fa4a41",
+  "code_hash": "2d7259f934f69a328c21e5e386e128e5d652384afd102ebe5ea74479b1bc75a0",
+  "task_hash": "dc9d3b51258f805e60ba84f6fa52cfa6f08eb9222a410fc57a3a0ad7aae80c92",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "architecture": {
+    "goal": "Убрать служебный JSON после подтверждения, сохранив доставку, сообщение об ошибке и текст человека.",
+    "decision": "Использовать существующую проекцию projectPanelReply в appFeedDisplay и не показывать распознанную квитанцию без текста; запись и очередь учитывают результат.",
+    "boundaries": "appCarrierTurn отправляет исходный wire агенту; appSayRecord и appTaskQueueFeed отвечают за эхо в ленте, а appFeedParse и поток проецируют сохранённые записи при чтении. Ошибка доставки возвращается вызывающему отдельно.",
+    "alternative": "Фильтр только при записи проще, но не скрывает старые сырые записи; фильтр только при чтении сохраняет лишнюю квитанцию и позволяет обработать её повторно.",
+    "justification": "Одинаковая проекция при чтении и записи устраняет симптом для новых и старых записей без изменения доставки агенту. Обычный текст и неразобранный ответ остаются доступны. На базе wire сохранялся и поступал агенту, а сырой JSON был виден в app-server ленте.",
+    "result": "checked",
+    "evidence": [
+      "tools/dashboard/appchat.go:384: Проекция проверяет ключ и результаты, затем скрывает пустую квитанцию; прежние записи разбираются appFeedParse и SSE тем же путём.",
+      "tools/dashboard/apptask_queue.go:185: Очередь не записывает скрытую квитанцию; её отправка агенту выполняется до записи ленты в apptask.go:492.",
+      "tools/dashboard/chatproposalcontext.go:320: Исходный wire передаётся appCarrierTurn; ошибка возвращается вызывающему.",
+      "tools/dashboard/appchat_test.go:1904: Проверяются пустая и текстовая квитанции, а также неразобранная ошибка."
+    ]
+  },
+  "rules": [
+    {
+      "id": "common-architecture:ARCH-001",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Лента app-server",
+          "location": "tools/dashboard/appchat.go:384",
+          "observation": "Преобразование отображения и отбор реплик остаются в appFeedDisplay; запись очереди остаётся в appTaskQueueFeed."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-002",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Проекция квитанции",
+          "location": "tools/dashboard/appchat.go:393",
+          "observation": "appFeedDisplay вызывает существующий projectPanelReply, не разбирает его внутренний формат второй реализацией."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-003",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "evidence": [
+        {
+          "object": "Проекция квитанции",
+          "location": "tools/dashboard/chatselection.go:335",
+          "observation": "Формат квитанции разбирает существующий общий projectPanelReply, его копия не добавляется."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-004",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В диффе нет нового слоя, интерфейса или зависимости; используются существующие операции ленты.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-005",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-006",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Лента и очередь",
+          "location": "tools/dashboard/apptask_queue.go:188",
+          "observation": "appFeedParse, appSayRecord и appTaskQueueFeed используют одинаковый результат отбора appFeedDisplay."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-007",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Прежняя запись ленты",
+          "location": "tools/dashboard/appchat.go:366",
+          "observation": "Чтение старой сырой записи повторно применяет проекцию; wire остаётся доступным для видимой реплики."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-008",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Лента",
+          "location": "tools/dashboard/appchat.go:356",
+          "observation": "Файл ленты читается appFeedRead; преобразованные скрытые записи не добавляются, обычные дописываются."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-009",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В изменённых функциях не создаются ресурсы и не запускаются фоновые работы.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-010",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Запись ленты",
+          "location": "tools/dashboard/appchat.go:305",
+          "observation": "appFeedAppend использует файловый замок и idx.mu; исправление не меняет порядок блокировок."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-011",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Распознавание квитанции",
+          "location": "tools/dashboard/chatselection.go:350",
+          "observation": "JSON разбирается только при нужном префиксе, непустом key и непустых results; остальной текст остаётся видимым."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-012",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Доставка квитанции",
+          "location": "tools/dashboard/chatproposalcontext.go:322",
+          "observation": "Ошибка appCarrierTurn возвращается отправителю; скрытие эха не подменяет результат доставки."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-013",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Повтор доставки",
+          "location": "tools/dashboard/apptask_recovery.go:117",
+          "observation": "Повтор очереди после принятия сверяется с thread.accepted и помечается после обработки ленты; фильтр не меняет повтор отправки."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-014",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "evidence": [
+        {
+          "object": "Ошибка доставки",
+          "location": "tools/dashboard/chatproposal.go:301",
+          "observation": "Ошибка выдаётся HTTP Bad Gateway; неразобранный ответ остаётся текстом в ленте."
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-015",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "На изменённом пути нет SQL-запросов: лента читается из файла appFeedRead.",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-016",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "На изменённом пути нет обращений к базе данных; appFeedRead читает файл.",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-017",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В правке нет транзакции БД или связанных операций изменения БД.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-018",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В цепочке appFeedDisplay и appTaskQueueFeed нет БД и запросов к драйверу; хранение — файл ленты.",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/appchat.go",
+          "reason": "Изменённые функции не вызывают БД; appFeedAppend пишет файл ленты."
+        },
+        {
+          "path": "tools/dashboard/appchat_test.go",
+          "reason": "Изменённые функции не вызывают БД; appFeedAppend пишет файл ленты."
+        },
+        {
+          "path": "tools/dashboard/apptask_queue.go",
+          "reason": "Изменённые функции не вызывают БД; appFeedAppend пишет файл ленты."
+        },
+        {
+          "path": "tools/dashboard/apptask_queue_test.go",
+          "reason": "Изменённые функции не вызывают БД; appFeedAppend пишет файл ленты."
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-019",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Правка не добавляет SQL и не меняет границы БД.",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-020",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменённый путь app-server остаётся поддерживаемым согласно docs/ARCHITECTURE.md; признака deprecated нет.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-021",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменённый путь app-server поддерживается и не обозначен как deprecated.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-022",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В диффе нет настройки поведения.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-023",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В диффе нет новой настройки или перечня в конфигурации.",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-024",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Источники конфигурации и изменяемых бизнес-данных не менялись.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-025",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Конфигурация в диффе не менялась.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-026",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новый источник или способ переопределения конфигурации не добавлен.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-027",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Параметры конфигурации и их обработка не менялись.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-028",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Настройка не добавляется и не меняется.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-001",
+      "source": "common-style",
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/appchat.go",
+          "objects": [
+            "tools/dashboard/appchat.go:384#appFeedDisplay",
+            "tools/dashboard/appchat.go:1084#server.appSayRecord"
+          ]
+        },
+        {
+          "path": "tools/dashboard/appchat_test.go",
+          "objects": [
+            "tools/dashboard/appchat_test.go:1904#TestAppFeedProjectsPreparedReceipt"
+          ]
+        },
+        {
+          "path": "tools/dashboard/apptask_queue.go",
+          "objects": [
+            "tools/dashboard/apptask_queue.go:185#server.appTaskQueueFeed"
+          ]
+        },
+        {
+          "path": "tools/dashboard/apptask_queue_test.go",
+          "objects": [
+            "tools/dashboard/apptask_queue_test.go:5#TestAppTaskQueueFeedPreparedReceipt"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/appchat.go:384#appFeedDisplay",
+          "symbol": "appFeedDisplay",
+          "location": "tools/dashboard/appchat.go:384"
+        },
+        {
+          "object": "tools/dashboard/appchat.go:1084#server.appSayRecord",
+          "symbol": "appSayRecord",
+          "location": "tools/dashboard/appchat.go:1084"
+        },
+        {
+          "object": "tools/dashboard/appchat_test.go:1904#TestAppFeedProjectsPreparedReceipt",
+          "symbol": "TestAppFeedProjectsPreparedReceipt",
+          "location": "tools/dashboard/appchat_test.go:1904"
+        },
+        {
+          "object": "tools/dashboard/apptask_queue.go:185#server.appTaskQueueFeed",
+          "symbol": "appTaskQueueFeed",
+          "location": "tools/dashboard/apptask_queue.go:185"
+        },
+        {
+          "object": "tools/dashboard/apptask_queue_test.go:5#TestAppTaskQueueFeedPreparedReceipt",
+          "symbol": "TestAppTaskQueueFeedPreparedReceipt",
+          "location": "tools/dashboard/apptask_queue_test.go:5"
+        }
+      ],
+      "objects": [
+        "tools/dashboard/appchat.go:384#appFeedDisplay",
+        "tools/dashboard/appchat.go:1084#server.appSayRecord",
+        "tools/dashboard/appchat_test.go:1904#TestAppFeedProjectsPreparedReceipt",
+        "tools/dashboard/apptask_queue.go:185#server.appTaskQueueFeed",
+        "tools/dashboard/apptask_queue_test.go:5#TestAppTaskQueueFeedPreparedReceipt"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-002",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "appTaskQueueFeed",
+          "location": "tools/dashboard/apptask_queue.go:185",
+          "observation": "Операция записывает отображаемую запись очереди в ленту либо пропускает скрытую запись."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-003",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Формат квитанции",
+          "location": "tools/dashboard/chatselection.go:350",
+          "observation": "И на чтении, и при записи используется один projectPanelReply."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-004",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменение не вводит измеряемые величины и системы отсчёта.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-005",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Локальные имена",
+          "location": "tools/dashboard/appchat.go:392",
+          "observation": "original хранит исходный Text для сравнения; it — локальная реплика."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-006",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Аргументы функций",
+          "location": "tools/dashboard/apptask_queue.go:185",
+          "observation": "sid и entry используются для идентификации и записи реплики; appFeedDisplay использует указатель it."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-007",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Возврат appFeedDisplay",
+          "location": "tools/dashboard/appchat.go:377",
+          "observation": "bool используется в appFeedParse, appSayRecord, appTaskQueueFeed и SSE для отбора отображаемых записей."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-008",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Параметры, поля результата и вычисления не удаляются.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-009",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Проекция ленты",
+          "location": "tools/dashboard/appchat.go:384",
+          "observation": "Операция преобразует реплику для отображения и возвращает признак видимости."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-010",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Условие скрытия",
+          "location": "tools/dashboard/appchat.go:394",
+          "observation": "Условие на изменённый текст, Proposal и пустой text выражено именами существующих полей."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-011",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "evidence": [
+        {
+          "object": "Запись очереди",
+          "location": "tools/dashboard/apptask_queue.go:188",
+          "observation": "Скрытая запись возвращается до appFeedAppend; ошибка записи отображаемой записи передаётся вызывающему."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-012",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Форма Go",
+          "location": "tools/dashboard/apptask_queue.go:188",
+          "observation": "Ранний возврат и проверка bool используют обычную форму Go."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-013",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Ошибка ленты",
+          "location": "tools/dashboard/apptask_queue.go:191",
+          "observation": "Ошибка appFeedAppend возвращается; nil при скрытой записи означает успешный пропуск без записи."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-014",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые сообщения об ошибках в коде не добавляются.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-015",
+      "source": "common-style",
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверен сохранённый комментарий appSayRecord; новых комментариев нет.",
+      "files": [
+        {
+          "path": "tools/dashboard/appchat.go",
+          "objects": [
+            "tools/dashboard/appchat.go:1082"
+          ]
+        },
+        {
+          "path": "tools/dashboard/appchat_test.go",
+          "reason": "В изменённом фрагменте нет комментариев."
+        },
+        {
+          "path": "tools/dashboard/apptask_queue.go",
+          "reason": "В изменённом фрагменте нет комментариев."
+        },
+        {
+          "path": "tools/dashboard/apptask_queue_test.go",
+          "reason": "В изменённом фрагменте нет комментариев."
+        }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/appchat.go:1082",
+          "symbol": "server.appSayRecord",
+          "location": "tools/dashboard/appchat.go:1082",
+          "comment_fragments": [
+            "appSayRecord кладёт реплику человека в ленту: она и есть эхо отправки, транскрипта клиента дорога не читает."
+          ]
+        }
+      ],
+      "objects": [
+        "tools/dashboard/appchat.go:1082"
+      ],
+      "evidence": [
+        {
+          "object": "tools/dashboard/appchat.go:1082",
+          "location": "tools/dashboard/appchat.go:1082",
+          "observation": "Эхо обычной реплики по-прежнему записывается в ленту, транскрипт клиента не читается; служебная квитанция не является репликой человека.",
+          "result": "checked",
+          "comment_quote": "appSayRecord кладёт реплику человека в ленту: она и есть эхо отправки, транскрипта клиента дорога не читает.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/appchat.go:1084",
+                "text": "Обычная реплика записывается через appFeedAppend.",
+                "quote": "appSayRecord кладёт реплику человека в ленту",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/appchat.go:1082",
+                "text": "Объясняет источник эха и отсутствие чтения транскрипта клиента."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-016",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменённые операции внутренние; публичные API и их описание не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-001",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Регрессионные проверки",
+          "location": "tools/dashboard/appchat_test.go:1904",
+          "observation": "Добавлены тесты чтения квитанции и ленты очереди."
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-002",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Исправление бага проверено красным тестом на исходном коде и зелёным после правки.",
+      "evidence": [
+        {
+          "object": "квитанция в очереди",
+          "location": "tools/dashboard/apptask_queue_test.go:5",
+          "observation": "Автор сообщил красный прогон на 2b7a73f и зелёный на 4d41ff3; независимый аналогичный тест на 2b7a73f действительно упал с одной лишней записью."
+        },
+        {
+          "object": "чтение старой ленты",
+          "location": "tools/dashboard/appchat_test.go:1904",
+          "observation": "Автор сообщил красный прогон на f99b886 и зелёный на 2b7a73f; независимый прогон на 2b7a73f прошёл."
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-003",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Это исправление ошибки, а не новая функциональность.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-004",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "evidence": [
+        {
+          "object": "Тест очереди",
+          "location": "tools/dashboard/apptask_queue_test.go:5",
+          "observation": "Тест использует изолированный сервер и читает реальную временную ленту; проверяет стык записи и чтения."
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-005",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": [
+        {
+          "object": "Наблюдаемая лента",
+          "location": "tools/dashboard/apptask_queue_test.go:13",
+          "observation": "Тест проверяет отсутствие служебной и сохранение обычной реплики после чтения."
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-006",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Исходная реализация является мутацией без отбора; её проверили красным тестом.",
+      "evidence": [
+        {
+          "object": "пропуск результата фильтра",
+          "location": "tools/dashboard/apptask_queue.go:188",
+          "observation": "На 2b7a73f игнорирование false привело к падению независимой проверки сохранения и чтения очереди; 4d41ff3 учитывает false."
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-007",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменённая проекция не зависит от времени, гонки или отмены.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-008",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Тонкий интерфейс не меняется, тестируются изменённые функции ленты.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-009",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Стенд",
+          "location": "tools/dashboard/apptask_queue_test.go:6",
+          "observation": "newTestEnv создаёт отдельный проект и дом, TestMain очищает переменные сессии."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-927d754447cbe51a",
+      "source": "project-architecture",
+      "text": "## Границы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Путь изменённых файлов",
+          "location": "tools/dashboard/apptask_queue_test.go:1",
+          "observation": "Новый Go-тест лежит рядом с существующим семейством dashboard."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md).",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Домены дашборда",
+          "location": "tools/dashboard/appchat.go:384",
+          "observation": "Проекция оставлена в существующем семействе appchat; новый домен не заводится."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "HTTP-маршруты и обработчики не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3795ec1243732caa",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Редактирование доски и задача taskctl не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Общий каркас internal не копируется и не меняется.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Выбор моделей и каталог моделей не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-feefa59680bc01df",
+      "source": "project-architecture",
+      "text": "## Инварианты",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`).",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Потребитель ленты",
+          "location": "tools/dashboard/appchat.go:366",
+          "observation": "appFeedParse разбирает файл ленты app-server; ответ taskctl не переписывается."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Текстовая разметка вызовов агента и parseReplies не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-746f66466c253955",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484).",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Поверхность разговора",
+          "location": "tools/dashboard/appchat.go:392",
+          "observation": "Служебная квитанция без текста убирается из ленты, пользовательские сообщения сохраняются."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Согласие на груминг",
+          "location": "tools/dashboard/chatproposalcontext.go:320",
+          "observation": "Распознанная квитанция передаётся тому же appCarrierTurn; правила ожидания не менялись."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Формы задач не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Блоки форм и сохранение мыслей не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новая память процесса или блокировки не добавляются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Запуск клиентов и профиль харнеса не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Лента app-server",
+          "location": "tools/dashboard/appchat.go:366",
+          "observation": "Файл остаётся источником ленты; appFeedParse применяет проекцию при чтении."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-3380b0e14dbf5e5c",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. После 30 минут без\n  событий текущего хода дашборд запрашивает состояние нити через\n  `thread/read`. Если Codex подтвердил завершение этого хода, дашборд\n  снимает занятость и принимает исход из ответа. Носитель включается внутри\n  дашборда для профиля `protocol=codex`; у прочих запусков остаётся `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Очередь задачи",
+          "location": "tools/dashboard/apptask_queue.go:185",
+          "observation": "Принятая очередь по-прежнему доставляется агенту, но пустая служебная квитанция не дописывается в ленту."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Сетевые операции не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-9c814a6998496b37",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые процессы не запускаются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Раскладка теста",
+          "location": "tools/dashboard/apptask_queue_test.go:1",
+          "observation": "Новый тест Go лежит рядом с apptask_queue.go."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Семейства dashboard",
+          "location": "tools/dashboard/apptask_queue.go:185",
+          "observation": "Правка в существующем семействе appTaskQueue; новый домен не создаётся."
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-414cfee6ece27659",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Подъём процесса и замок запуска не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2896dde8774e1968",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Восстановление процесса и журнал не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-ead6f9839998fd97",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Разбор старых журналов запуска не меняется.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Подтверждение подъёма и закрытие инцидента не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-8bfebc193cc45790",
+      "source": "project-style",
+      "text": "# Стиль devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2f21840e1463a01e",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-9c4dd47968139c01",
+      "source": "project-style",
+      "text": "## Ошибки и отказы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-88e50c4f780c246c",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Проверочная утилита не меняется.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2212761035e243fb",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Рубеж hook не меняется.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-41b95475184c2aef",
+      "source": "project-style",
+      "text": "## Раскладка тестов",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-519646d7d9f951be",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Тест рядом с кодом",
+          "location": "tools/dashboard/apptask_queue_test.go:1",
+          "observation": "Тест имени _test.go находится рядом с apptask_queue.go."
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-9573ef33db114342",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Тестовый стенд",
+          "location": "tools/dashboard/apptask_queue_test.go:6",
+          "observation": "newTestEnv создаёт изолированное окружение; боевое дерево не меняется."
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Регрессионный тест",
+          "location": "tools/dashboard/apptask_queue_test.go:5",
+          "observation": "По сообщению автора тест был красным на 2b7a73f и зелёным на 4d41ff3; независимая проверка старого кода также дала красный результат."
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Стенд dashboard",
+          "location": "tools/dashboard/apptask_queue_test.go:6",
+          "observation": "Тест использует newTestEnv, окружение пакета задаёт TestMain."
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-b03ef741121d44a0",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Браузерный стенд и живой браузер не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-a969903cd6ddc137",
+      "source": "project-style",
+      "text": "## Имена",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника; отдельного требования к изменённым объектам не содержит.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-c785ad31965daade",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Имя файла и функций",
+          "location": "tools/dashboard/apptask_queue.go:185",
+          "observation": "Файл и операция относятся к существующему семейству appTaskQueue."
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-b3298c360a523f07",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правило относится к затронутому пути.",
+      "evidence": [
+        {
+          "object": "Имена операций",
+          "location": "tools/dashboard/apptask_queue.go:185",
+          "observation": "appTaskQueueFeed сохраняет записи ленты очереди; подробная проверка имён оставлена в STYLE-001."
+        }
+      ]
+    }
+  ]
+}

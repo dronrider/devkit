@@ -2,9 +2,9 @@
   "version": 1,
   "id": "DK-1787",
   "base_sha": "f99b88659296b554a37598aa6ac61a842fe0097d",
-  "head_sha": "4d41ff3f5b5473a790eb8bdad2ab3129b7fa4a41",
+  "head_sha": "8d20cdbd47dfec18562a1e0f7e6248d48336cadb",
   "code_hash": "2d7259f934f69a328c21e5e386e128e5d652384afd102ebe5ea74479b1bc75a0",
-  "task_hash": "dc9d3b51258f805e60ba84f6fa52cfa6f08eb9222a410fc57a3a0ad7aae80c92",
+  "task_hash": "e9d5dd2c614736eaaa7523b7004999938da7b0a5f59357e6821615d3a69f7538",
   "sources": [
     {
       "name": "common-architecture",
@@ -86,15 +86,59 @@
       "id": "common-architecture:ARCH-003",
       "source": "common-architecture",
       "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Существующая доменная проекция используется повторно.",
       "evidence": [
         {
-          "object": "Проекция квитанции",
-          "location": "tools/dashboard/chatselection.go:335",
-          "observation": "Формат квитанции разбирает существующий общий projectPanelReply, его копия не добавляется."
+          "object": "tools/dashboard/appchat.go:393",
+          "location": "tools/dashboard/appchat.go:393",
+          "observation": "Вызов общедоменной проекции уже реализован в семействе выбора, вторая копия не добавлена.",
+          "result": "checked",
+          "symbol": "projectPanelReply",
+          "facts": {
+            "caller": [
+              {
+                "location": "tools/dashboard/appchat.go:393",
+                "text": "appFeedDisplay вызывает projectPanelReply."
+              },
+              {
+                "location": "tools/dashboard/outbox.go:145",
+                "text": "Тот же разбор используется журналом реплик."
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/appchat.go:393",
+                "text": "Вызов общей проекции добавлен к обработке ленты app-server."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/chatselection.go:335",
+                "text": "Формат ответа панели является доменной частью дашборда.",
+                "verdict": "domain"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/chatselection.go:335",
+                "text": "Существующая функция разбирает ответы панели.",
+                "quote": "func projectPanelReply(item *reply) {"
+              }
+            ],
+            "placement": [
+              {
+                "location": "tools/dashboard/chatselection.go:335",
+                "text": "Реализация находится в семействе выбора чата.",
+                "value": "tools/dashboard/chatselection.go"
+              }
+            ]
+          }
         }
+      ],
+      "objects": [
+        "tools/dashboard/appchat.go:393"
       ]
     },
     {
@@ -110,15 +154,83 @@
       "id": "common-architecture:ARCH-005",
       "source": "common-architecture",
       "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Контракт отображения квитанции сопоставлен с формой, результатом и требованием задачи.",
       "checks": [
         "schema",
         "output",
         "consumer"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "tools/dashboard/appchat.go:384",
+          "check": "schema",
+          "location": "tools/dashboard/appchat.go:384",
+          "observation": "Форма ответа содержит text, key и results; пустой text допустим.",
+          "result": "checked",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/appchat.go:384",
+                "text": "Функция отображения возвращает bool.",
+                "quote": "func appFeedDisplay(it *reply) bool {",
+                "case": "успешная квитанция без текста",
+                "forms": [
+                  "false",
+                  "true"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/appchat.go:384",
+          "check": "output",
+          "location": "tools/dashboard/appchat.go:394",
+          "observation": "Валидная квитанция с пустым текстом отфильтрована.",
+          "result": "checked",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1910",
+                "text": "Успешный ответ с пустым текстом, ключом и результатами.",
+                "case": "успешная квитанция без текста"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/appchat.go:395",
+                "text": "Возвращается false, и парсер не добавляет запись.",
+                "case": "успешная квитанция без текста",
+                "forms": [
+                  "false"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/appchat.go:384",
+          "check": "consumer",
+          "location": "task:19",
+          "observation": "Потребитель ленты не получает техническую реплику.",
+          "result": "checked",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:19",
+                "text": "Успешный ответ не показывается в ленте.",
+                "quote": "После успешного подтверждения разбора лента чата не показывает служебную реплику «Ответ панели обработан taskctl» с JSON.",
+                "case": "успешная квитанция без текста"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "tools/dashboard/appchat.go:384"
+      ]
     },
     {
       "id": "common-architecture:ARCH-006",
@@ -238,15 +350,64 @@
       "id": "common-architecture:ARCH-014",
       "source": "common-architecture",
       "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Ошибка записи ленты передаётся вызывающему без переклассификации.",
       "evidence": [
         {
-          "object": "Ошибка доставки",
-          "location": "tools/dashboard/chatproposal.go:301",
-          "observation": "Ошибка выдаётся HTTP Bad Gateway; неразобранный ответ остаётся текстом в ленте."
+          "object": "tools/dashboard/apptask_queue.go:191",
+          "location": "tools/dashboard/apptask_queue.go:191",
+          "observation": "Ошибка append возвращается без изменения вызывающему.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:191",
+                "text": "appFeedAppend возвращает ошибку файловой записи."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:191",
+                "text": "Ошибка передаётся вызывающему без изменения.",
+                "quote": "return s.appFeedAppend(sid, []reply{it})",
+                "value": "error",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:191",
+                "text": "Тип error возвращается вызывающему.",
+                "quote": "return s.appFeedAppend(sid, []reply{it})"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/apptask.go:504",
+                "text": "Ошибка прерывает выполнение очереди.",
+                "value": "error"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:191",
+                "text": "Возвращается исходная ошибка без обёртки.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/apptask.go:505",
+                "text": "Ошибка передаётся один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
         }
+      ],
+      "objects": [
+        "tools/dashboard/apptask_queue.go:191"
       ]
     },
     {
@@ -290,7 +451,7 @@
       "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике.",
       "applicability": "not_applicable",
       "result": "checked",
-      "reason": "В цепочке appFeedDisplay и appTaskQueueFeed нет БД и запросов к драйверу; хранение — файл ленты.",
+      "reason": "В цепочке appFeedDisplay и appTaskQueueFeed нет БД и запросов к драйверу; лента хранится в файле.",
       "checks": [
         "calls",
         "inputs",
@@ -420,9 +581,9 @@
       "id": "common-style:STYLE-001",
       "source": "common-style",
       "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены назначение, результат и запись пяти изменённых функций; подробные доказательства записаны по каждому объекту.",
       "checks": [
         "meaning",
         "result",
@@ -489,7 +650,641 @@
         "tools/dashboard/apptask_queue.go:185#server.appTaskQueueFeed",
         "tools/dashboard/apptask_queue_test.go:5#TestAppTaskQueueFeedPreparedReceipt"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "tools/dashboard/appchat_test.go:1904#TestAppFeedProjectsPreparedReceipt",
+          "check": "meaning",
+          "location": "tools/dashboard/appchat_test.go:1904",
+          "observation": "Тест проекции квитанции подготовленного разбора в ленте app-server сверяет видимые записи; имя соответствует поведению.",
+          "result": "checked",
+          "symbol": "TestAppFeedProjectsPreparedReceipt",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Тест запускается go test",
+              "fact": "Тест запускается go test",
+              "location": "tools/dashboard/appchat_test.go:1904",
+              "result": "checked"
+            },
+            {
+              "word": "App",
+              "meaning": "Работает с app-server",
+              "fact": "Работает с app-server",
+              "location": "tools/dashboard/appchat_test.go:1916",
+              "result": "checked"
+            },
+            {
+              "word": "Feed",
+              "meaning": "Разбирает ленту",
+              "fact": "Разбирает ленту",
+              "location": "tools/dashboard/appchat_test.go:1916",
+              "result": "checked"
+            },
+            {
+              "word": "Projects",
+              "meaning": "Проецирует результат",
+              "fact": "Проецирует результат",
+              "location": "tools/dashboard/appchat_test.go:1923",
+              "result": "checked"
+            },
+            {
+              "word": "Prepared",
+              "meaning": "Ответ подготовленного разбора",
+              "fact": "Ответ подготовленного разбора",
+              "location": "tools/dashboard/appchat_test.go:1910",
+              "result": "checked"
+            },
+            {
+              "word": "Receipt",
+              "meaning": "Вход содержит квитанцию",
+              "fact": "Вход содержит квитанцию",
+              "location": "tools/dashboard/appchat_test.go:1910",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/appchat_test.go:1904#TestAppFeedProjectsPreparedReceipt",
+          "check": "result",
+          "location": "tools/dashboard/appchat_test.go:1904",
+          "observation": "Тест не возвращает прикладной результат; исход передаётся testing.T.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/appchat_test.go:1904#TestAppFeedProjectsPreparedReceipt",
+          "check": "writes",
+          "location": "tools/dashboard/appchat_test.go:1916",
+          "observation": "Тест разбирает данные в памяти и проверяет результат.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/apptask_queue_test.go:5#TestAppTaskQueueFeedPreparedReceipt",
+          "check": "meaning",
+          "location": "tools/dashboard/apptask_queue_test.go:5",
+          "observation": "Тест ленты очереди задачи app-server с квитанцией подготовленного разбора; имя соответствует поведению.",
+          "result": "checked",
+          "symbol": "TestAppTaskQueueFeedPreparedReceipt",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Тест запускается go test",
+              "fact": "Тест запускается go test",
+              "location": "tools/dashboard/apptask_queue_test.go:5",
+              "result": "checked"
+            },
+            {
+              "word": "App",
+              "meaning": "Путь app-server",
+              "fact": "Путь app-server",
+              "location": "tools/dashboard/apptask_queue_test.go:10",
+              "result": "checked"
+            },
+            {
+              "word": "Task",
+              "meaning": "Очередь задачи",
+              "fact": "Очередь задачи",
+              "location": "tools/dashboard/apptask_queue_test.go:10",
+              "result": "checked"
+            },
+            {
+              "word": "Queue",
+              "meaning": "Элемент очереди",
+              "fact": "Элемент очереди",
+              "location": "tools/dashboard/apptask_queue_test.go:9",
+              "result": "checked"
+            },
+            {
+              "word": "Feed",
+              "meaning": "Лента читается после записи",
+              "fact": "Лента читается после записи",
+              "location": "tools/dashboard/apptask_queue_test.go:14",
+              "result": "checked"
+            },
+            {
+              "word": "Prepared",
+              "meaning": "Ответ подготовленного разбора",
+              "fact": "Ответ подготовленного разбора",
+              "location": "tools/dashboard/apptask_queue_test.go:8",
+              "result": "checked"
+            },
+            {
+              "word": "Receipt",
+              "meaning": "Вход содержит квитанцию",
+              "fact": "Вход содержит квитанцию",
+              "location": "tools/dashboard/apptask_queue_test.go:8",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/apptask_queue_test.go:5#TestAppTaskQueueFeedPreparedReceipt",
+          "check": "result",
+          "location": "tools/dashboard/apptask_queue_test.go:5",
+          "observation": "Тест не возвращает прикладной результат; исход передаётся testing.T.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/apptask_queue_test.go:5#TestAppTaskQueueFeedPreparedReceipt",
+          "check": "writes",
+          "location": "tools/dashboard/appchat.go:336",
+          "observation": "Проверка сохраняет тестовые реплики очереди во временную ленту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "App",
+              "Task",
+              "Queue",
+              "Feed",
+              "Prepared",
+              "Receipt"
+            ],
+            "actual": "file",
+            "actual_at": "tools/dashboard/appchat.go:297",
+            "proof": {
+              "expression": "f.Write(line)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue_test.go:10",
+                    "quote": "e.s.appTaskQueueFeed(sid, entry)",
+                    "value": "entry",
+                    "text": "Тест передаёт квитанцию через очередь в ленту."
+                  }
+                },
+                {
+                  "word": "App",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue_test.go:10",
+                    "quote": "e.s.appTaskQueueFeed(sid, entry)",
+                    "value": "entry",
+                    "text": "Тест передаёт квитанцию через очередь в ленту."
+                  }
+                },
+                {
+                  "word": "Task",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue_test.go:10",
+                    "quote": "e.s.appTaskQueueFeed(sid, entry)",
+                    "value": "entry",
+                    "text": "Тест передаёт квитанцию через очередь в ленту."
+                  }
+                },
+                {
+                  "word": "Queue",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue_test.go:10",
+                    "quote": "e.s.appTaskQueueFeed(sid, entry)",
+                    "value": "entry",
+                    "text": "Тест передаёт квитанцию через очередь в ленту."
+                  }
+                },
+                {
+                  "word": "Feed",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue_test.go:10",
+                    "quote": "e.s.appTaskQueueFeed(sid, entry)",
+                    "value": "entry",
+                    "text": "Тест передаёт квитанцию через очередь в ленту."
+                  }
+                },
+                {
+                  "word": "Prepared",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue_test.go:10",
+                    "quote": "e.s.appTaskQueueFeed(sid, entry)",
+                    "value": "entry",
+                    "text": "Тест передаёт квитанцию через очередь в ленту."
+                  }
+                },
+                {
+                  "word": "Receipt",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue_test.go:10",
+                    "quote": "e.s.appTaskQueueFeed(sid, entry)",
+                    "value": "entry",
+                    "text": "Тест передаёт квитанцию через очередь в ленту."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Feed",
+            "target": "file",
+            "value": "line",
+            "write_at": "tools/dashboard/appchat.go:336",
+            "file": {
+              "path": "file",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/apptask_queue_test.go:10",
+                "declaration": "tools/dashboard/apptask_queue.go:185",
+                "bindings": [
+                  {
+                    "parameter": "sid",
+                    "argument": "sid"
+                  },
+                  {
+                    "parameter": "entry",
+                    "argument": "entry"
+                  }
+                ]
+              },
+              {
+                "at": "tools/dashboard/apptask_queue.go:191",
+                "declaration": "tools/dashboard/appchat.go:296",
+                "bindings": [
+                  {
+                    "parameter": "sid",
+                    "argument": "sid"
+                  },
+                  {
+                    "parameter": "items",
+                    "argument": "[]reply{it}"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/appchat.go:384#appFeedDisplay",
+          "check": "meaning",
+          "location": "tools/dashboard/appchat.go:384",
+          "observation": "Готовит запись ленты app-server для показа и возвращает признак видимости; имя отражает назначение.",
+          "result": "checked",
+          "symbol": "appFeedDisplay",
+          "word_checks": [
+            {
+              "word": "app",
+              "meaning": "Лента app-server",
+              "fact": "Лента app-server",
+              "location": "tools/dashboard/appchat.go:384",
+              "result": "checked"
+            },
+            {
+              "word": "Feed",
+              "meaning": "Обрабатывает одну запись ленты",
+              "fact": "Обрабатывает одну запись ленты",
+              "location": "tools/dashboard/appchat.go:393",
+              "result": "checked"
+            },
+            {
+              "word": "Display",
+              "meaning": "Проецирует поля и возвращает видимость",
+              "fact": "Проецирует поля и возвращает видимость",
+              "location": "tools/dashboard/appchat.go:395",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/appchat.go:384#appFeedDisplay",
+          "check": "result",
+          "location": "tools/dashboard/appchat.go:395",
+          "observation": "Возвращает false для скрытой записи, true для отображаемой; потребитель отбирает записи.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "app",
+              "Feed",
+              "Display"
+            ],
+            "actual": "false",
+            "actual_at": "tools/dashboard/appchat.go:395",
+            "proof": {
+              "type": "bool",
+              "expression": "false",
+              "words": [
+                {
+                  "word": "app",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appchat.go:394",
+                    "quote": "if it.Text != original && it.Proposal != nil && strings.TrimSpace(it.Text) == \"\" {",
+                    "value": "it.Text",
+                    "text": "Признак зависит от текста записи."
+                  }
+                },
+                {
+                  "word": "Feed",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appchat.go:394",
+                    "quote": "if it.Text != original && it.Proposal != nil && strings.TrimSpace(it.Text) == \"\" {",
+                    "value": "it.Text",
+                    "text": "Признак зависит от текста записи."
+                  }
+                },
+                {
+                  "word": "Display",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appchat.go:394",
+                    "quote": "if it.Text != original && it.Proposal != nil && strings.TrimSpace(it.Text) == \"\" {",
+                    "value": "it.Text",
+                    "text": "Признак зависит от текста записи."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Display",
+            "returned": "false",
+            "return_at": "tools/dashboard/appchat.go:395",
+            "consumer": "appFeedParse",
+            "consumer_at": "tools/dashboard/appchat.go:377",
+            "flow": {
+              "caller": "tools/dashboard/appchat.go:366",
+              "call_at": "tools/dashboard/appchat.go:377",
+              "use_expression": "appFeedDisplay(&it)"
+            }
+          }
+        },
+        {
+          "object": "tools/dashboard/appchat.go:384#appFeedDisplay",
+          "check": "writes",
+          "location": "tools/dashboard/appchat.go:393",
+          "observation": "Проецирует поля reply для отображения.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "app",
+              "Feed",
+              "Display"
+            ],
+            "actual": "it",
+            "actual_at": "tools/dashboard/appchat.go:398",
+            "equivalent_at": "tools/dashboard/appchat.go:384"
+          },
+          "write_evidence": {
+            "word": "Display",
+            "target": "it.Text",
+            "value": "w.rest",
+            "write_at": "tools/dashboard/appchat.go:398"
+          }
+        },
+        {
+          "object": "tools/dashboard/appchat.go:1084#server.appSayRecord",
+          "check": "meaning",
+          "location": "tools/dashboard/appchat.go:1084",
+          "observation": "Записывает отображаемую реплику человека в ленту app-server, имя соответствует поведению.",
+          "result": "checked",
+          "symbol": "appSayRecord",
+          "word_checks": [
+            {
+              "word": "app",
+              "meaning": "Чат app-server",
+              "fact": "Чат app-server",
+              "location": "tools/dashboard/appchat.go:1084",
+              "result": "checked"
+            },
+            {
+              "word": "Say",
+              "meaning": "Реплика человека",
+              "fact": "Реплика человека",
+              "location": "tools/dashboard/appchat.go:1085",
+              "result": "checked"
+            },
+            {
+              "word": "Record",
+              "meaning": "Запись реплики в ленту",
+              "fact": "Запись реплики в ленту",
+              "location": "tools/dashboard/appchat.go:1089",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/appchat.go:1084#server.appSayRecord",
+          "check": "result",
+          "location": "tools/dashboard/appchat.go:1084",
+          "observation": "Функция не возвращает прикладного значения.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/appchat.go:1084#server.appSayRecord",
+          "check": "writes",
+          "location": "tools/dashboard/appchat.go:1089",
+          "observation": "Сохраняет запись реплики в ленте через appFeedAppend.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "app",
+              "Say",
+              "Record"
+            ],
+            "actual": "file",
+            "actual_at": "tools/dashboard/appchat.go:297",
+            "proof": {
+              "expression": "f.Write(line)",
+              "words": [
+                {
+                  "word": "app",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appchat.go:1089",
+                    "quote": "s.appFeedAppend(sid, []reply{it})",
+                    "value": "it",
+                    "text": "Запись реплики передаётся в ленту app-server."
+                  }
+                },
+                {
+                  "word": "Say",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appchat.go:1089",
+                    "quote": "s.appFeedAppend(sid, []reply{it})",
+                    "value": "it",
+                    "text": "Запись реплики передаётся в ленту app-server."
+                  }
+                },
+                {
+                  "word": "Record",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appchat.go:1089",
+                    "quote": "s.appFeedAppend(sid, []reply{it})",
+                    "value": "it",
+                    "text": "Запись реплики передаётся в ленту app-server."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Record",
+            "target": "file",
+            "value": "line",
+            "write_at": "tools/dashboard/appchat.go:336",
+            "file": {
+              "path": "file",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/appchat.go:1089",
+                "declaration": "tools/dashboard/appchat.go:296",
+                "bindings": [
+                  {
+                    "parameter": "sid",
+                    "argument": "sid"
+                  },
+                  {
+                    "parameter": "items",
+                    "argument": "[]reply{it}"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/apptask_queue.go:185#server.appTaskQueueFeed",
+          "check": "meaning",
+          "location": "tools/dashboard/apptask_queue.go:185",
+          "observation": "Записывает видимый элемент очереди задачи в ленту app-server; имя соответствует действию.",
+          "result": "checked",
+          "symbol": "appTaskQueueFeed",
+          "word_checks": [
+            {
+              "word": "app",
+              "meaning": "Путь app-server",
+              "fact": "Путь app-server",
+              "location": "tools/dashboard/apptask_queue.go:185",
+              "result": "checked"
+            },
+            {
+              "word": "Task",
+              "meaning": "Очередь выполнения задачи",
+              "fact": "Очередь выполнения задачи",
+              "location": "tools/dashboard/apptask_queue.go:185",
+              "result": "checked"
+            },
+            {
+              "word": "Queue",
+              "meaning": "Элемент очереди",
+              "fact": "Элемент очереди",
+              "location": "tools/dashboard/apptask_queue.go:186",
+              "result": "checked"
+            },
+            {
+              "word": "Feed",
+              "meaning": "Запись ленты",
+              "fact": "Запись ленты",
+              "location": "tools/dashboard/apptask_queue.go:191",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/apptask_queue.go:185#server.appTaskQueueFeed",
+          "check": "result",
+          "location": "tools/dashboard/apptask_queue.go:185",
+          "observation": "Прикладного результата нет; возвращается ошибка записи.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/apptask_queue.go:185#server.appTaskQueueFeed",
+          "check": "writes",
+          "location": "tools/dashboard/appchat.go:336",
+          "observation": "Обычная реплика очереди записывается в файл ленты.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "app",
+              "Task",
+              "Queue",
+              "Feed"
+            ],
+            "actual": "file",
+            "actual_at": "tools/dashboard/appchat.go:297",
+            "proof": {
+              "expression": "f.Write(line)",
+              "words": [
+                {
+                  "word": "app",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue.go:191",
+                    "quote": "return s.appFeedAppend(sid, []reply{it})",
+                    "value": "it",
+                    "text": "Элемент очереди передаётся в ленту."
+                  }
+                },
+                {
+                  "word": "Task",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue.go:191",
+                    "quote": "return s.appFeedAppend(sid, []reply{it})",
+                    "value": "it",
+                    "text": "Элемент очереди передаётся в ленту."
+                  }
+                },
+                {
+                  "word": "Queue",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue.go:191",
+                    "quote": "return s.appFeedAppend(sid, []reply{it})",
+                    "value": "it",
+                    "text": "Элемент очереди передаётся в ленту."
+                  }
+                },
+                {
+                  "word": "Feed",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/apptask_queue.go:191",
+                    "quote": "return s.appFeedAppend(sid, []reply{it})",
+                    "value": "it",
+                    "text": "Элемент очереди передаётся в ленту."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Feed",
+            "target": "file",
+            "value": "line",
+            "write_at": "tools/dashboard/appchat.go:336",
+            "file": {
+              "path": "file",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/apptask_queue.go:191",
+                "declaration": "tools/dashboard/appchat.go:296",
+                "bindings": [
+                  {
+                    "parameter": "sid",
+                    "argument": "sid"
+                  },
+                  {
+                    "parameter": "items",
+                    "argument": "[]reply{it}"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-002",
@@ -618,15 +1413,87 @@
       "id": "common-style:STYLE-011",
       "source": "common-style",
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверен поток записи в ленту очереди.",
       "evidence": [
         {
-          "object": "Запись очереди",
-          "location": "tools/dashboard/apptask_queue.go:188",
-          "observation": "Скрытая запись возвращается до appFeedAppend; ошибка записи отображаемой записи передаётся вызывающему."
+          "object": "tools/dashboard/apptask_queue.go:185",
+          "location": "tools/dashboard/apptask_queue.go:185",
+          "observation": "Фильтр останавливает запись скрытой квитанции, иначе возвращается результат записи.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:185",
+                "text": "Функция получает запись очереди и адрес ленты."
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:188",
+                "text": "appFeedDisplay возвращает признак видимости."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:188",
+                "text": "Проецировать запись и проверить видимость.",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/apptask_queue.go:191",
+                "text": "Записать видимую реплику и вернуть ошибку записи.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:188",
+                "text": "Признак определяет ветку.",
+                "related": "tools/dashboard/apptask_queue.go:188",
+                "value": "appFeedDisplay(&it)",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/apptask_queue.go:191",
+                "text": "Результат записи передаётся вызывающему.",
+                "related": "tools/dashboard/apptask_queue.go:191",
+                "value": "s.appFeedAppend(sid, []reply{it})",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:189",
+                "text": "Скрытая запись не сохраняется."
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:188",
+                "text": "Условие отделяет ранний возврат от записи."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:189",
+                "text": "Пропуск скрытой записи успешен.",
+                "value": "nil"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/dashboard/apptask_queue.go:191",
+                "text": "Ошибка append передаётся наверх.",
+                "value": "ошибка appFeedAppend"
+              }
+            ]
+          }
         }
+      ],
+      "objects": [
+        "tools/dashboard/apptask_queue.go:185"
       ]
     },
     {
@@ -711,22 +1578,23 @@
       "evidence": [
         {
           "object": "tools/dashboard/appchat.go:1082",
-          "location": "tools/dashboard/appchat.go:1082",
+          "location": "tools/dashboard/appchat.go:1089",
           "observation": "Эхо обычной реплики по-прежнему записывается в ленту, транскрипт клиента не читается; служебная квитанция не является репликой человека.",
           "result": "checked",
           "comment_quote": "appSayRecord кладёт реплику человека в ленту: она и есть эхо отправки, транскрипта клиента дорога не читает.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/appchat.go:1084",
+                "location": "tools/dashboard/appchat.go:1089",
                 "text": "Обычная реплика записывается через appFeedAppend.",
-                "quote": "appSayRecord кладёт реплику человека в ленту",
-                "verdict": "checked"
+                "quote": "appSayRecord кладёт реплику человека в ленту: она и есть эхо отправки, транскрипта клиента дорога не читает.",
+                "verdict": "checked",
+                "value": "s.appFeedAppend(sid, []reply{it})"
               }
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/appchat.go:1082",
+                "location": "tools/dashboard/appchat.go:1089",
                 "text": "Объясняет источник эха и отсутствие чтения транскрипта клиента."
               }
             ]
@@ -791,34 +1659,308 @@
       "id": "common-tests:TEST-004",
       "source": "common-tests",
       "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверен тип и отбор добавленных тестов.",
       "evidence": [
         {
-          "object": "Тест очереди",
+          "object": "tools/dashboard/appchat_test.go:1904",
+          "location": "tools/dashboard/appchat_test.go:1904",
+          "observation": "Тест запускается в стандартном пакете dashboard с заданным -run.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "TestAppFeedProjectsPreparedReceipt: devkitctl test tools/dashboard -run ^TestAppFeedProjectsPreparedReceipt$. Без build-тегов."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "Тест использует функции пакета dashboard и, для очереди, изолированный newTestEnv.",
+                "verdict": "component"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "Стандартный go test ./... включает этот тест; выделенная команда задаёт точное имя через -run."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "Отдельный build-тег или интеграционный вариант не объявлен; тот же пакет запускается командой devkitctl test tools/dashboard."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/apptask_queue_test.go:5",
           "location": "tools/dashboard/apptask_queue_test.go:5",
-          "observation": "Тест использует изолированный сервер и читает реальную временную ленту; проверяет стык записи и чтения."
+          "observation": "Тест запускается в стандартном пакете dashboard с заданным -run.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "TestAppTaskQueueFeedPreparedReceipt: devkitctl test tools/dashboard -run ^TestAppTaskQueueFeedPreparedReceipt$. Без build-тегов."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "Тест использует функции пакета dashboard и, для очереди, изолированный newTestEnv.",
+                "verdict": "component"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "Стандартный go test ./... включает этот тест; выделенная команда задаёт точное имя через -run."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "Отдельный build-тег или интеграционный вариант не объявлен; тот же пакет запускается командой devkitctl test tools/dashboard."
+              }
+            ]
+          }
         }
+      ],
+      "objects": [
+        "tools/dashboard/appchat_test.go:1904",
+        "tools/dashboard/apptask_queue_test.go:5"
       ]
     },
     {
       "id": "common-tests:TEST-005",
       "source": "common-tests",
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
-      "applicability": "pending",
-      "result": "pending",
-      "reason": "Факт сценария найден; структурированное доказательство ещё не заполнено.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены границы наблюдения и пересечение тестов на разных уровнях.",
       "checks": [
         "strength",
         "overlap"
       ],
       "evidence": [
         {
-          "object": "Наблюдаемая лента",
-          "location": "tools/dashboard/apptask_queue_test.go:13",
-          "observation": "Тест проверяет отсутствие служебной и сохранение обычной реплики после чтения."
+          "object": "tools/dashboard/appchat_test.go:1904",
+          "check": "strength",
+          "location": "tools/dashboard/appchat_test.go:1918",
+          "observation": "Утверждение проверяет полученную ленту и падает при лишней записи.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1918",
+                "text": "Проверка числа и содержимого отображаемых записей.",
+                "quote": "len(items) != 0"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1918",
+                "text": "Проверяется результат чтения ленты.",
+                "value": "видимые reply"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1918",
+                "text": "Служебная квитанция сохранена как видимая запись."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/appchat_test.go:1904",
+          "check": "overlap",
+          "kind": "cross_level",
+          "location": "tools/dashboard/appchat_test.go:1918",
+          "observation": "Парсер проверяет старую сырую запись и ошибку; очередь проверяет двойную проекцию и обычную реплику.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1918",
+                "text": "Утверждение первого теста.",
+                "related": "tools/dashboard/appchat_test.go:1904",
+                "quote": "len(items) != 0"
+              }
+            ],
+            "second": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:15",
+                "text": "Утверждение второго теста.",
+                "related": "tools/dashboard/apptask_queue_test.go:5",
+                "quote": "len(items) != 1 || items[0].Text != \"обычная реплика\" || items[0].Wire != \"обычная реплика\""
+              }
+            ],
+            "first_input": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "сырые данные квитанции"
+              }
+            ],
+            "second_input": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "квитанция и обычная реплика через запись очереди"
+              }
+            ],
+            "first_command": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "devkitctl test tools/dashboard -run с именем первого теста."
+              }
+            ],
+            "second_command": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "devkitctl test tools/dashboard -run с именем второго теста."
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "Уровень первого теста.",
+                "value": "unit"
+              }
+            ],
+            "second_level": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "Уровень второго теста.",
+                "value": "component"
+              }
+            ],
+            "common_failure": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1918",
+                "text": "Квитанция ошибочно показана в ленте."
+              }
+            ],
+            "guarantees": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "Тест очереди проверяет сохранение; тест парсера проверяет старые записи и ошибку."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/apptask_queue_test.go:5",
+          "check": "strength",
+          "location": "tools/dashboard/apptask_queue_test.go:15",
+          "observation": "Утверждение проверяет полученную ленту и падает при лишней записи.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:15",
+                "text": "Проверка числа и содержимого отображаемых записей.",
+                "quote": "len(items) != 1 || items[0].Text != \"обычная реплика\" || items[0].Wire != \"обычная реплика\""
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:15",
+                "text": "Проверяется результат чтения ленты.",
+                "value": "видимые reply"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:15",
+                "text": "Служебная квитанция сохранена как видимая запись."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/apptask_queue_test.go:5",
+          "check": "overlap",
+          "kind": "cross_level",
+          "location": "tools/dashboard/apptask_queue_test.go:15",
+          "observation": "Парсер проверяет старую сырую запись и ошибку; очередь проверяет двойную проекцию и обычную реплику.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:15",
+                "text": "Утверждение первого теста.",
+                "related": "tools/dashboard/apptask_queue_test.go:5",
+                "quote": "len(items) != 1 || items[0].Text != \"обычная реплика\" || items[0].Wire != \"обычная реплика\""
+              }
+            ],
+            "second": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1918",
+                "text": "Утверждение второго теста.",
+                "related": "tools/dashboard/appchat_test.go:1904",
+                "quote": "len(items) != 0"
+              }
+            ],
+            "first_input": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "квитанция и обычная реплика через запись очереди"
+              }
+            ],
+            "second_input": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "сырые данные квитанции"
+              }
+            ],
+            "first_command": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "devkitctl test tools/dashboard -run с именем первого теста."
+              }
+            ],
+            "second_command": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "devkitctl test tools/dashboard -run с именем второго теста."
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:5",
+                "text": "Уровень первого теста.",
+                "value": "component"
+              }
+            ],
+            "second_level": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "Уровень второго теста.",
+                "value": "unit"
+              }
+            ],
+            "common_failure": [
+              {
+                "location": "tools/dashboard/apptask_queue_test.go:15",
+                "text": "Квитанция ошибочно показана в ленте."
+              }
+            ],
+            "guarantees": [
+              {
+                "location": "tools/dashboard/appchat_test.go:1904",
+                "text": "Тест очереди проверяет сохранение; тест парсера проверяет старые записи и ошибку."
+              }
+            ]
+          }
         }
+      ],
+      "objects": [
+        "tools/dashboard/appchat_test.go:1904",
+        "tools/dashboard/apptask_queue_test.go:5"
       ]
     },
     {

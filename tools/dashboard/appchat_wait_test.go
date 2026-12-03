@@ -233,6 +233,14 @@ func TestAppChatWaitRestoresFinalFromHistory(t *testing.T) {
 				if _, err := e.s.appActiveUpdate(sid, "", nil); err != nil {
 					t.Fatal(err)
 				}
+				history := readFile(t, filepath.Join(e.proj, "fake-app-history"))
+				putDoc(t, e.proj, "fake-app-history", "[]")
+				e.s.appChatWaitTick(nil)
+				pending, err := chatwait.Read(c.wait.Root, sid)
+				if err != nil || pending.Generation != mark.Generation || !pending.RetryAt.After(now) {
+					t.Fatalf("пустая история потеряла проверку старого билета: %+v, %v", pending, err)
+				}
+				putDoc(t, e.proj, "fake-app-history", history)
 			}
 			if err := e.s.appConversationRecoveryTick(nil); err != nil {
 				t.Fatal(err)

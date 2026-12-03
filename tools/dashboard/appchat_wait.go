@@ -395,7 +395,7 @@ func (s *server) appChatWaitVerify(c *appChat, mark chatwait.Mark, clientID stri
 	if history.Status.Type != "idle" {
 		return false, fmt.Errorf("нить Codex имеет состояние %s", history.Status.Type)
 	}
-	if len(history.Turns) == 0 && mark.Confirmed {
+	if len(history.Turns) == 0 {
 		return false, errors.New("в истории нити пока нет исходного хода")
 	}
 	for _, turn := range history.Turns {

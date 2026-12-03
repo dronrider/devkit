@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -37,14 +38,19 @@ func (g *queryGoSource) checkNameAtomicJSON(e Evidence, entry queryFunc) error {
 		!literal || prefix.Kind != token.STRING {
 		return fmt.Errorf("write_evidence.file: временный файл должен создаваться в каталоге назначения")
 	}
+	pattern, err := strconv.Unquote(prefix.Value)
+	if err != nil || strings.ContainsAny(pattern, "/\\\x00") {
+		return fmt.Errorf("write_evidence.file.temporary_at: недопустимый шаблон имени временного файла")
+	}
 	pathBinding := nameFileParameter(fn, dir.Args[0])
 	if len(body) < 2 || !g.nameFileErrorExit(fn, body[1], nil, openError.Obj) {
 		return fmt.Errorf("write_evidence.file: после ошибки создания временного файла нужен немедленный выход")
 	}
 	encodeIndex := 2
-	if len(body) > encodeIndex && g.nameFileDeferredRemoval(fn, body[encodeIndex], file.Obj) {
-		encodeIndex++
+	if len(body) <= encodeIndex || !g.nameFileDeferredRemoval(fn, body[encodeIndex], file.Obj) {
+		return fmt.Errorf("write_evidence.file: до кодирования JSON запланируйте удаление того же временного файла")
 	}
+	encodeIndex++
 	if len(body) <= encodeIndex {
 		return fmt.Errorf("write_evidence.file.encode_at: укажите прямое кодирование JSON во временный файл")
 	}

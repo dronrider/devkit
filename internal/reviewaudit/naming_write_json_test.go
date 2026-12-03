@@ -35,6 +35,9 @@ func WriteJSON(path, otherPath string, data, otherData any, other *os.File) erro
 		name, old, replacement, want string
 	}{
 		{name: "atomic_json"},
+		{"invalid_directory_pattern", `".write-"`, `"invalid/prefix"`, "шаблон имени"},
+		{"missing_cleanup", "defer os.Remove(f.Name())", "", "удаление"},
+
 		{"different_directory", "filepath.Dir(path)", "filepath.Dir(otherPath)", "временный файл"},
 		{"different_format", "\"encoding/json\"", "json \"example.org/json\"", "кодирование JSON"},
 		{"different_descriptor", "json.NewEncoder(f)", "json.NewEncoder(other)", "кодирование JSON"},
@@ -46,8 +49,8 @@ func WriteJSON(path, otherPath string, data, otherData any, other *os.File) erro
 		{"wrong_destination", "Rename(f.Name(), path)", "Rename(f.Name(), otherPath)", "замену назначения"},
 		{"wrong_source", "Rename(f.Name(), path)", "Rename(other.Name(), path)", "замену назначения"},
 		{"unreachable_rename", "return os.Rename", "return nil\n return os.Rename", "замену назначения"},
-		{"substituted_descriptor", "defer os.Remove(f.Name())", "f = other\n defer os.Remove(f.Name())", "кодирование JSON"},
-		{"premature_remove", "defer os.Remove", "os.Remove", "кодирование JSON"},
+		{"substituted_descriptor", "defer os.Remove(f.Name())", "f = other\n defer os.Remove(f.Name())", "до кодирования JSON"},
+		{"premature_remove", "defer os.Remove", "os.Remove", "до кодирования JSON"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			code := fixture

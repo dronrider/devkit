@@ -45,7 +45,7 @@ func (s *nameStateSource) checkNameStateCleanup(e Evidence, entry, writer, conte
 	}
 	list := literal.Body.List
 	last, ok := list[len(list)-1].(*ast.ExprStmt)
-	if !ok || last.X != call || len(list) == 2 && !s.channelWait(list[0]) {
+	if !ok || last.X != call || len(list) == 2 && !s.completionChannel(writer, list[0]) {
 		return fmt.Errorf("proof.assignment.state: чтение должно выполняться прямо в обработчике запуска или после приёма события")
 	}
 	expression, err := s.expression(consumer, a.Use)
@@ -111,23 +111,6 @@ func (s *nameStateSource) waitGroupGo(call *ast.CallExpr) bool {
 		}
 	}
 	return false
-}
-
-func (s *nameStateSource) channelWait(stmt ast.Stmt) bool {
-	expression, ok := stmt.(*ast.ExprStmt)
-	if !ok {
-		return false
-	}
-	receive, ok := ast.Unparen(expression.X).(*ast.UnaryExpr)
-	if !ok || receive.Op != token.ARROW {
-		return false
-	}
-	signal := s.TypeOf(receive.X)
-	if signal == nil {
-		return false
-	}
-	_, channel := signal.Underlying().(*types.Chan)
-	return channel && s.selection(receive.X) != nil
 }
 
 func (s *nameStateSource) consumesRegistration(fn queryFunc, call *ast.CallExpr, read *ast.IndexExpr, value ast.Expr) bool {

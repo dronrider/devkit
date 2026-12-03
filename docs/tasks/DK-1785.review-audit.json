@@ -11,12 +11,13 @@
       "internal/reviewaudit/naming_runtime_go_result.go:21 проверяет декларацию, точный AST возврата и потребителя. Строки 36 и 96 сверяют значение целого литерала и у контроля.",
       "internal/reviewaudit/naming_runtime_go_result.go:129 принимает прямой аргумент вызова. Строки 160–224 проверяют корневой селектор по типу поля и дереву шаблона.",
       "tools/taskctl/runtime_go_result_test.go:297 сверяет две команды аудита. Строки 320–388 проверяют 11 подмен.",
-      "tools/taskctl/runtime_result_test.go:17 подтверждает совместимость действующей формы JavaScript."
+      "tools/taskctl/runtime_result_test.go:17 подтверждает совместимость действующей формы JavaScript.",
+      "После перебазирования git range-diff f4fb82699..82b3c1d55 fd24d3d7e..7a64d3df9 подтвердил совпадение девяти коммитов. Хеши кода, постановки и источников правил, а также штатные цели аудита совпали."
     ]
   },
-  "base_sha": "f4fb82699e3853e44bb665a7c7d0fffad53c4016",
+  "base_sha": "fd24d3d7e49cdc0e57cad494f829aee67c9e709c",
   "code_hash": "ce64e2885eac3a4d991224b633a0140cd468ad531ff68f3d1d7ad7bb69b15550",
-  "head_sha": "d25d073126819017b1d79339c79ed1420b315b0d",
+  "head_sha": "7a64d3df959e05f8c8dcc0c789853c0815c0e3e8",
   "id": "DK-1785",
   "rules": [
     {

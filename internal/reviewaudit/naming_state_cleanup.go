@@ -45,7 +45,7 @@ func (s *nameStateSource) checkNameStateCleanup(e Evidence, entry, writer, conte
 	}
 	list := literal.Body.List
 	last, ok := list[len(list)-1].(*ast.ExprStmt)
-	if !ok || last.X != call || len(list) == 2 && !s.completionChannel(writer, list[0]) {
+	if !ok || last.X != call || len(list) == 2 && !s.completionChannel(writer, list[0], a.State.Drain) {
 		return fmt.Errorf("proof.assignment.state: чтение должно выполняться прямо в обработчике запуска или после приёма события")
 	}
 	expression, err := s.expression(consumer, a.Use)

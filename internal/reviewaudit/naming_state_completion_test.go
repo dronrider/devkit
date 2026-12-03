@@ -40,6 +40,7 @@ func (h *host) monitor() {
 		"failed child changes notification":   {"if err!=nil {reason=err.Error()}", "if err!=nil {p.done=p.other}"},
 		"command replaced before launch":      {"h.group.Go(p.await)", "p.cmd=nil; h.group.Go(p.await)"},
 		"command field aliased before launch": {"h.group.Go(p.await)", "q:=p; q.cmd=nil; h.group.Go(p.await)"},
+		"blocking send before close":          {"p.once.Do(func(){close(p.done)})", "pending := map[int]chan struct{}{0:nil}; p.once.Do(func(){for _, ch := range pending {ch <- struct{}{}}; close(p.done)})"},
 		"same process":                        {},
 		"unrelated nil channel":               {"<-p.done", "<-h.never"},
 		"uninitialised channel":               {"done:make(chan struct{})", "done:nil"},
@@ -59,7 +60,7 @@ func (h *host) monitor() {
 			return err
 		}
 		for n := range ast.Preorder(fn.node.Body) {
-			if stmt, ok := n.(*ast.ExprStmt); ok && src.completionChannel(fn, stmt) {
+			if stmt, ok := n.(*ast.ExprStmt); ok && src.completionChannel(fn, stmt, nil) {
 				return nil
 			}
 		}

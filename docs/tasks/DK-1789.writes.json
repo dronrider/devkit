@@ -849,7 +849,59 @@
                 "at": "tools/dashboard/appchat.go:711"
               }
             ],
-            "read_call_at": "tools/dashboard/appchat.go:713"
+            "read_call_at": "tools/dashboard/appchat.go:713",
+            "drain": {
+              "object": "tools/dashboard/appserver.go:109#appServer.readOut",
+              "check": "writes",
+              "result": "checked",
+              "location": "tools/dashboard/appserver.go:109",
+              "observation": "readOut берёт числовой id и сообщение из одной строки stdout. resolve удаляет заявку с этим id и передаёт сообщение через её канал. callResultWithin регистрирует и читает этот же канал. При чужом id resolve выходит без отправки, а после EOF die передаёт nil каждой оставшейся заявке.",
+              "object_comparison": {
+                "expected": [
+                  "Out"
+                ],
+                "actual": "done",
+                "actual_at": "tools/dashboard/appserver.go:197"
+              },
+              "write_evidence": {
+                "word": "Out",
+                "target": "request.done",
+                "value": "msg",
+                "write_at": "tools/dashboard/appserver.go:197",
+                "calls": [
+                  {
+                    "at": "tools/dashboard/appserver.go:122",
+                    "declaration": "tools/dashboard/appserver.go:184",
+                    "bindings": [
+                      {
+                        "parameter": "id",
+                        "argument": "id"
+                      },
+                      {
+                        "parameter": "msg",
+                        "argument": "&msg.appMsg"
+                      }
+                    ]
+                  }
+                ],
+                "channel": {
+                  "register": "tools/dashboard/appserver.go:240",
+                  "register_at": "tools/dashboard/appserver.go:249",
+                  "receive_at": "tools/dashboard/appserver.go:267",
+                  "eof": {
+                    "at": "tools/dashboard/appserver.go:130",
+                    "declaration": "tools/dashboard/appserver.go:167",
+                    "bindings": [
+                      {
+                        "parameter": "why",
+                        "argument": "fmt.Sprintf(\"поток вывода закрылся: %v\", err)"
+                      }
+                    ]
+                  },
+                  "eof_send_at": "tools/dashboard/appserver.go:172"
+                }
+              }
+            }
           }
         }
       }

@@ -10,6 +10,7 @@ import (
 )
 
 type NameStateWrite struct {
+	Drain        *Evidence       `json:"drain,omitempty"`
 	Kind         string          `json:"kind"`
 	GuardAt      string          `json:"guard_at"`
 	Calls        []NameStateCall `json:"calls"`
@@ -70,7 +71,7 @@ func (g *queryGoSource) checkNameStateWrite(e Evidence, entry, writer queryFunc)
 		return fmt.Errorf("proof.assignment.state: укажите одну запись с совпадающими target, value и write_at")
 	}
 	kind := a.State.Kind
-	if (kind != "map_payload" && (a.State.Method != "" || a.State.Output != nil)) ||
+	if (kind != "map_cleanup" && a.State.Drain != nil) || (kind != "map_payload" && (a.State.Method != "" || a.State.Output != nil)) ||
 		(kind != "map_lookup" && kind != "map_delete" && kind != "map_cleanup" && a.State.ReadCallAt != "") ||
 		(kind != "map_delete" && (a.State.OriginAt != "" || a.State.Registration != nil)) {
 		return fmt.Errorf("proof.assignment.state: поля должны соответствовать форме доказательства")

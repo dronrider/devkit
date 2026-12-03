@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -260,5 +261,237 @@ func (s *Server) expressAnswer(w http.ResponseWriter, r *http.Request) {
 	after, readErr := os.ReadFile(report)
 	if rejected == nil || !strings.Contains(out, "proof.effect") || readErr != nil || !bytes.Equal(before, after) {
 		t.Fatalf("подмена статуса должна оставить отчёт прежним: %s %v %v", out, rejected, readErr)
+	}
+}
+
+func TestCLIRecordNameHTTPBranches(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	const id = "XR-005"
+	const (
+		choose  = `s.render(w, "express_choose.html", data)`
+		page    = `s.render(w, "express.html", data)`
+		account = "s.renderAccount(w, r, data, http.StatusOK)"
+		render  = `s.render(w, "account.html", data)`
+		execute = "s.tpl.ExecuteTemplate(w, name, data)"
+		status  = "http.StatusSeeOther"
+	)
+	const helpers = `package sample
+import ("net/http"; "html/template")
+
+type Server struct { tpl *template.Template }
+func (s *Server) render(w http.ResponseWriter, name string, data any) {
+	w.Header().Set("Cache-Control", "no-store")
+	` + execute + `
+}
+func (s *Server) renderAccount(w http.ResponseWriter, r *http.Request, data map[string]any, status int) {
+	data["CSRF"] = s.cookie(w, r)
+	if status != http.StatusOK {
+		w.WriteHeader(status)
+	}
+	` + render + `
+}
+func (s *Server) fail(w http.ResponseWriter, err error) {
+	http.Error(w, err.Error(), http.StatusInternalServerError)
+}
+func (s *Server) cookie(w http.ResponseWriter, r *http.Request) string {
+	if c, err := r.Cookie("csrf"); err == nil { return c.Value }
+	http.SetCookie(w, &http.Cookie{Name: "csrf", Value: "token"})
+	return "token"
+}
+func expressAttemptURL(role, id string) string { return "/express/" + role + "?attempt=" + id }
+`
+	const startURL = "expressAttemptURL(role, startID)"
+	const answerURL = "expressAttemptURL(role, answerID)"
+	startRedirect := "http.Redirect(w, r, " + startURL + ", " + status + ")"
+	answerRedirect := "http.Redirect(w, r, " + answerURL + ", " + status + ")"
+	handlers := []struct {
+		symbol, first, second, args, body, quote, actual string
+	}{
+		{"expressChoose", "express", "Choose", "data any, err error", `
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	` + choose, choose, "express_choose.html"},
+		{"expressPage", "express", "Page", "data map[string]any, err error", `
+	if r.URL.Query().Has("attempt") {
+		if r.URL.Query().Get("attempt") == "" {
+			http.NotFound(w, r)
+			return
+		}
+	} else if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data["CSRF"] = s.cookie(w, r)
+	` + page, page, "express.html"},
+		{"expressStart", "express", "Start", "role, startID string, err error", `
+	if startID == "" {
+		http.Redirect(w, r, "/express/"+role, http.StatusSeeOther)
+		return
+	}
+	if err != nil {
+		if role == "" { http.NotFound(w, r) } else { s.fail(w, err) }
+		return
+	}
+	` + startRedirect, startRedirect, "Location"},
+		{"expressAnswer", "express", "Answer", "role, answerID string, err error", `
+	switch {
+	case role == "":
+		http.NotFound(w, r)
+	case answerID == "":
+		http.Error(w, "invalid answer", http.StatusBadRequest)
+	case err != nil:
+		s.fail(w, err)
+	default:
+		` + answerRedirect + `
+	}`, answerRedirect, "Location"},
+		{"accountPage", "account", "Page", "data map[string]any, registered bool, err error", `
+	if !registered {
+		http.Redirect(w, r, "/register", http.StatusSeeOther)
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	` + account, render, "account.html"},
+	}
+
+	save := func(path string, body []byte) {
+		t.Helper()
+		if err := os.WriteFile(path, body, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	marshal := func(v any) []byte {
+		t.Helper()
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	base, source := helpers, helpers
+	for _, h := range handlers {
+		signature := "func (s *Server) " + h.symbol + "(w http.ResponseWriter, r *http.Request, " + h.args + ") {"
+		base += signature + "}\n"
+		source += signature + h.body + "\n}\n"
+	}
+	code := filepath.Join(root, "sample.go")
+	save(code, []byte(base))
+	gitOut(t, root, "add", "sample.go")
+	gitOut(t, root, "commit", "-qm", "helpers and previous handlers")
+	report := completeReviewAudit(t, root, id)
+	save(code, []byte(source))
+	gitOut(t, root, "add", "sample.go")
+	gitOut(t, root, "commit", "-qm", "new handler responses")
+	if out, err := runCLI(t, "-C", root, "review", "audit", id, "--refresh"); err != nil {
+		t.Fatalf("снимок аудита: %s %v", out, err)
+	}
+	fillReviewAudit(t, report)
+	load := func() reviewaudit.Report {
+		t.Helper()
+		b, err := os.ReadFile(report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var snapshot reviewaudit.Report
+		if err := json.Unmarshal(b, &snapshot); err != nil {
+			t.Fatal(err)
+		}
+		return snapshot
+	}
+	snapshot := load()
+	for i := range snapshot.Rules {
+		if rule := &snapshot.Rules[i]; rule.ID == "common-style:STYLE-001" {
+			rule.Applicability, rule.Reason = "applicable", "Проверены пять обработчиков из диффа."
+		}
+	}
+	save(report, marshal(snapshot))
+	at := func(fragment string) string {
+		t.Helper()
+		pos := strings.Index(source, fragment)
+		if pos < 0 {
+			t.Fatalf("в фикстуре отсутствует %q", fragment)
+		}
+		return fmt.Sprintf("sample.go:%d", strings.Count(source[:pos], "\n")+1)
+	}
+	renderCall := func(quote, template string) reviewaudit.NameWriteCall {
+		return reviewaudit.NameWriteCall{
+			At: at(quote), Declaration: at("func (s *Server) render("),
+			Bindings: []reviewaudit.NameCallBinding{
+				{Parameter: "w", Argument: "w"}, {Parameter: "name", Argument: fmt.Sprintf("%q", template)}, {Parameter: "data", Argument: "data"},
+			},
+		}
+	}
+
+	var entries []reviewaudit.Evidence
+	for _, h := range handlers {
+		decl := at("func (s *Server) " + h.symbol + "(")
+		object := decl + "#Server." + h.symbol
+		location := at(h.quote)
+		fact := reviewaudit.ReviewFact{Location: location, Quote: h.quote, Value: "w", Text: "Обработчик отправляет HTTP-ответ."}
+		proof := &reviewaudit.NameObjectProof{
+			Expression: execute, Effect: &reviewaudit.NameSystemWrite{Kind: "http_html"},
+			Words: []reviewaudit.NameProofWord{
+				{Word: h.first, Role: "context", Fact: fact}, {Word: h.second, Role: "context", Fact: fact},
+			},
+		}
+		write := &reviewaudit.WriteEvidence{Word: new(h.second), Target: "w", Value: "data", WriteAt: at(execute)}
+		switch h.symbol {
+		case "expressStart", "expressAnswer":
+			proof.Expression, proof.Effect = h.quote, &reviewaudit.NameSystemWrite{Kind: "http_redirect", Status: status}
+			write.WriteAt, write.Value = location, startURL
+			if h.symbol == "expressAnswer" {
+				write.Value = answerURL
+			}
+		case "accountPage":
+			write.Calls = []reviewaudit.NameWriteCall{{
+				At: at(account), Declaration: at("func (s *Server) renderAccount("),
+				Bindings: []reviewaudit.NameCallBinding{
+					{Parameter: "w", Argument: "w"}, {Parameter: "r", Argument: "r"},
+					{Parameter: "data", Argument: "data"}, {Parameter: "status", Argument: "http.StatusOK"},
+				},
+			}, renderCall(h.quote, h.actual)}
+		default:
+			write.Calls = []reviewaudit.NameWriteCall{renderCall(h.quote, h.actual)}
+		}
+		entries = append(entries, reviewaudit.Evidence{
+			Object: object, Check: "meaning", Result: "checked", Symbol: h.symbol, Location: decl, Observation: "Имя описывает маршрут и действие.",
+			WordChecks: []reviewaudit.WordCheck{
+				{Word: h.first, Meaning: "раздел курса или аккаунт", Fact: "Обработчик готовит ответ для указанного раздела.", Location: decl, Result: "checked"},
+				{Word: h.second, Meaning: "действие обработчика", Fact: "Вызов определяет ответ на действие пользователя.", Location: location, Result: "checked"},
+			},
+		}, reviewaudit.Evidence{
+			Object: object, Check: "result", Result: "not_applicable", Location: decl, Observation: "Обработчик не возвращает значения.",
+		}, reviewaudit.Evidence{
+			Object: object, Check: "writes", Result: "checked", Location: location, Observation: "Подтверждён путь HTTP-ответа.",
+			ObjectComparison: &reviewaudit.NameObjectComparison{Expected: []string{h.first, h.second}, Actual: h.actual, ActualAt: location, Proof: proof},
+			WriteEvidence:    write,
+		})
+	}
+	input := filepath.Join(t.TempDir(), "evidence.json")
+	save(input, marshal(entries))
+	if out, err := runCLI(t, "-C", root, "review", "audit-record", id, "--batch", "--input", input); err != nil {
+		t.Fatalf("запись доказательств пяти обработчиков: %s %v", out, err)
+	}
+	check := func() (string, error) { return runCLI(t, "-C", root, "review", "audit-check", id) }
+	if out, err := check(); err != nil || !strings.Contains(out, "полнота и актуальность отчёта подтверждены") {
+		t.Fatalf("повторная проверка отчёта: %s %v", out, err)
+	}
+	tampered := load()
+	for i := range tampered.Rules {
+		for j := range tampered.Rules[i].Evidence {
+			e := &tampered.Rules[i].Evidence[j]
+			if e.Check == "writes" && strings.HasSuffix(e.Object, "#Server.expressAnswer") {
+				e.WriteEvidence.Value = `"/unrelated"`
+			}
+		}
+	}
+	save(report, marshal(tampered))
+	if out, err := check(); err == nil || !strings.Contains(out, "proof.effect") {
+		t.Fatalf("изменённый адрес не должен проходить проверку отчёта: %s %v", out, err)
 	}
 }

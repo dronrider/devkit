@@ -55,10 +55,12 @@ func show(c, other *client) *int {
  return c.banner
 }
 `, map[string][2]string{
-		"accepted":          {},
-		"different-pointer": {"c.open()", "other.open()"},
-		"rebound-pointer":   {"return c.banner", "c = other\n return c.banner"},
-		"unreachable-write": {"c.banner = banner", "if false {\n c.banner = banner\n }"},
+		"accepted":             {},
+		"always-skipped-write": {"c.banner != nil", "c.banner == c.banner"},
+		"panic-before-return":  {"c.banner = banner", "c.banner = banner\n panic(\"broken\")"},
+		"different-pointer":    {"c.open()", "other.open()"},
+		"rebound-pointer":      {"return c.banner", "c = other\n return c.banner"},
+		"unreachable-write":    {"c.banner = banner", "if false {\n c.banner = banner\n }"},
 	}, func(g *queryGoSource, at func(string) string) error {
 		entry, _ := g.declaration(at("func (c *client) open"))
 		caller := at("func show")
@@ -90,13 +92,16 @@ func inspect(s, other *registry, key, different string) *client {
  return s.lookup(key)
 }
 `, map[string][2]string{
-		"accepted":            {},
-		"different-receiver":  {"return s.lookup(key)", "return other.lookup(key)"},
-		"different-key":       {"return s.lookup(key)", "return s.lookup(different)"},
-		"replaced-map":        {"return s.lookup(key)", "s.entries = other.entries\n return s.lookup(key)"},
-		"rebound-key":         {"return s.lookup(key)", "key = different\n return s.lookup(key)"},
-		"wrong-return":        {"s.entries[key] = c\n return c", "s.entries[key] = c\n return &client{}"},
-		"replace-after-write": {"s.entries[key] = c\n return c", "s.entries[key] = c\n s.entries[key] = &client{}\n return c"},
+		"accepted":                                 {},
+		"stale-read-before-registration":           {"s.register(key)\n return s.lookup(key)", "old := s.lookup(key)\n s.register(key)\n return old"},
+		"discarded-lookup-value":                   {"c := s.entries[key]\n return c", "c := s.entries[key]\n _ = c\n return &client{}"},
+		"registry-write-overwritten-through-alias": {"s.entries[key] = c\n return c", "s.entries[key] = c\n alias := s.entries\n alias[key] = &client{}\n return c"},
+		"different-receiver":                       {"return s.lookup(key)", "return other.lookup(key)"},
+		"different-key":                            {"return s.lookup(key)", "return s.lookup(different)"},
+		"replaced-map":                             {"return s.lookup(key)", "s.entries = other.entries\n return s.lookup(key)"},
+		"rebound-key":                              {"return s.lookup(key)", "key = different\n return s.lookup(key)"},
+		"wrong-return":                             {"s.entries[key] = c\n return c", "s.entries[key] = c\n return &client{}"},
+		"replace-after-write":                      {"s.entries[key] = c\n return c", "s.entries[key] = c\n s.entries[key] = &client{}\n return c"},
 	}, func(g *queryGoSource, at func(string) string) error {
 		entry, _ := g.declaration(at("func (s *registry) register"))
 		consumer := at("func (s *registry) lookup")
@@ -140,9 +145,11 @@ func (p *wire) deliver(method string, params any) {
  p.Write(body)
 }
 `, map[string][2]string{
-		"accepted":      {},
-		"different-map": {`params["details"] = details`, `params["elsewhere"] = details`},
-		"discarded-map": {"return params", "return map[string]any{}"},
+		"accepted":                {},
+		"caller-disables-write":   {"add(true, params)", "add(false, params)"},
+		"success-skips-transport": {"if err != nil", "if err == nil"},
+		"different-map":           {`params["details"] = details`, `params["elsewhere"] = details`},
+		"discarded-map":           {"return params", "return map[string]any{}"},
 		"potential-aliased-map": {`label, _ := params["label"].(string)`, `label, _ := params["label"].(map[string]any)
  label["notice"] = nil`},
 		"overwritten-nested-entry": {"return params", `params["details"] = nil
@@ -154,7 +161,7 @@ func (p *wire) deliver(method string, params any) {
 		e := stateWriteEvidence(at(`details["notice"]`), "details", at(`details["notice"]`), `details["notice"]`, "42",
 			NameCodeUse{consumer, at("body, err := json.Marshal"), "json.Marshal(struct { Method string `json:\"method\"`; Params any `json:\"params\"` }{method, params})"},
 			&NameStateWrite{Kind: "map_payload", GuardAt: at("if !enabled"), Method: "start",
-				Calls:  []NameStateCall{{at("func settings"), at("add(true")}, {at("func start"), at("p.deliver(")}},
+				Calls:  []NameStateCall{{at("func settings"), at(", params)\n label")}, {at("func start"), at("p.deliver(")}},
 				Output: &NameCodeUse{consumer, at("p.Write(body)"), "p.Write(body)"},
 			})
 		return g.checkNameWriteProof(e, entry)
@@ -192,11 +199,13 @@ func run(s, other *registry, id, different string) *client {
  return s.lookup(id)
 }
 `, map[string][2]string{
-		"accepted":           {},
-		"different-client":   {"s.recover(old)", "s.recover(&client{})"},
-		"different-receiver": {"s.recover(old)", "other.recover(old)"},
-		"different-key":      {"return s.lookup(id)", "return s.lookup(different)"},
-		"wrong-register-key": {"&client{id: id}", `&client{id: "foreign"}`},
+		"accepted":                   {},
+		"unreachable-registration":   {"s.entries[id] = client", "if false {\n  s.entries[id] = client\n }"},
+		"contradictory-delete-guard": {"if s.entries[c.id] == c", "if s.entries[c.id] == c && c.id != c.id"},
+		"different-client":           {"s.recover(old)", "s.recover(&client{})"},
+		"different-receiver":         {"s.recover(old)", "other.recover(old)"},
+		"different-key":              {"return s.lookup(id)", "return s.lookup(different)"},
+		"wrong-register-key":         {"&client{id: id}", `&client{id: "foreign"}`},
 		"extra-setter": {"s.retire(c)", `s.entries["foreign"] = c
  s.retire(c)`},
 	}, func(g *queryGoSource, at func(string) string) error {
@@ -209,6 +218,49 @@ func run(s, other *registry, id, different string) *client {
 				Registration: &NameCodeUse{at("func (s *registry) register"), at("s.entries[id] = client"), "s.entries[id] = client"},
 			})
 		e.ObjectComparison.Proof.Expression = "delete(s.entries, c.id)"
+		return g.checkNameWriteProof(e, entry)
+	})
+}
+
+func TestNameStateCleanupConsumesRegisteredPointer(t *testing.T) {
+	runStateWrite(t, `package sample
+import "sync"
+type client struct{}
+type pausedGroup struct{}
+func (pausedGroup) Go(func()) {}
+type registry struct {
+ workers sync.WaitGroup
+ entries map[string]*client
+}
+func (s *registry) register(key string) *client {
+ if s.entries[key] != nil { return nil }
+ c := &client{}
+ s.entries[key] = c
+ s.workers.Go(func() {
+  s.cleanup(key, c)
+ })
+ return c
+}
+func (s *registry) cleanup(key string, expected *client) {
+ c := s.entries[key]
+ if c != expected { return }
+ delete(s.entries, key)
+}
+`, map[string][2]string{
+		"accepted":                   {},
+		"wrong-key":                  {"s.cleanup(key, c)", `s.cleanup("other", c)`},
+		"wrong-client":               {"s.cleanup(key, c)", "s.cleanup(key, &client{})"},
+		"abandoned-callback":         {"workers sync.WaitGroup", "workers pausedGroup"},
+		"dispatched-before-write":    {"s.entries[key] = c\n s.workers.Go(func() {\n  s.cleanup(key, c)\n })", "s.workers.Go(func() {\n  s.cleanup(key, c)\n })\n s.entries[key] = c"},
+		"skips-on-matching-value":    {"if c != expected", "if c == expected"},
+		"deletes-in-either-scenario": {"if c != expected { return }", "_ = c"},
+	}, func(g *queryGoSource, at func(string) string) error {
+		registration := at("func (s *registry) register")
+		entry, _ := g.declaration(registration)
+		read := NameCodeUse{at("func (s *registry) cleanup"), at("c := s.entries[key]"), "s.entries[key]"}
+		e := stateWriteEvidence(at("s.entries[key] = c"), "entries", at("entries map"), "s.entries[key]", "c", read,
+			&NameStateWrite{Kind: "map_cleanup", GuardAt: at("if s.entries"), Calls: []NameStateCall{{registration, at("s.workers.Go(")}},
+				ReadCallAt: at("s.cleanup(")})
 		return g.checkNameWriteProof(e, entry)
 	})
 }

@@ -3,7 +3,6 @@ package reviewaudit
 import (
 	"fmt"
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"path"
@@ -72,7 +71,7 @@ func (g *queryGoSource) checkNameStateWrite(e Evidence, entry, writer queryFunc)
 	}
 	kind := a.State.Kind
 	if (kind != "map_payload" && (a.State.Method != "" || a.State.Output != nil)) ||
-		(kind != "map_lookup" && kind != "map_delete" && a.State.ReadCallAt != "") ||
+		(kind != "map_lookup" && kind != "map_delete" && kind != "map_cleanup" && a.State.ReadCallAt != "") ||
 		(kind != "map_delete" && (a.State.OriginAt != "" || a.State.Registration != nil)) {
 		return fmt.Errorf("proof.assignment.state: поля должны соответствовать форме доказательства")
 	}
@@ -108,6 +107,8 @@ func (g *queryGoSource) checkNameStateWrite(e Evidence, entry, writer queryFunc)
 		err = s.checkNameStateField(e, writer, consumer, stmt, target)
 	case "map_lookup":
 		err = s.checkNameStateLookup(e, entry, writer, context, consumer, stmt, target, value)
+	case "map_cleanup":
+		err = s.checkNameStateCleanup(e, entry, writer, context, consumer, stmt, target, value)
 	case "map_payload":
 		err = s.checkNameStatePayload(e, writer, context, consumer, stmt, target)
 	default:
@@ -155,7 +156,7 @@ func (s *nameStateSource) guarded(fn queryFunc, operation ast.Node, at string) b
 		return true
 	}
 	return guard.End() < operation.Pos() && nameStateSameBlock(fn.node.Body, guard, operation) &&
-		s.nameNestedFieldExit(fn, guard.Body) && (guard.Else == nil || !s.nameNestedFieldExit(fn, guard.Else))
+		s.stops(guard.Body, s.boolean) && !s.stops(guard.Else, s.boolean)
 }
 
 func nameStateContains(container, child ast.Node) bool {
@@ -174,11 +175,6 @@ func nameStateSameBlock(body *ast.BlockStmt, first ast.Stmt, second ast.Node) bo
 		}
 	}
 	return false
-}
-
-func (s *nameStateSource) boolean(expr ast.Expr) (bool, bool) {
-	val := s.Types[ast.Unparen(expr)].Value
-	return val != nil && val.Kind() == constant.Bool && constant.BoolVal(val), val != nil && val.Kind() == constant.Bool
 }
 
 func (s *nameStateSource) object(expr ast.Expr) types.Object {
@@ -293,26 +289,26 @@ func (s *nameStateSource) sameStorage(left, right ast.Expr) bool {
 		len(a.Index()) == 1 && len(b.Index()) == 1 && a.Obj() == b.Obj() && s.sameStorage(ls.X, rs.X)
 }
 
-func (s *nameStateSource) statePrefix(body *ast.BlockStmt, target ast.Node) bool {
+func (s *nameStateSource) statePrefix(body *ast.BlockStmt, target ast.Node, condition nameStateCondition) bool {
 	for _, stmt := range body.List {
 		if nameStateContains(stmt, target) {
 			return true
 		}
-		if s.stops(stmt) {
+		if s.stops(stmt, condition) {
 			return false
 		}
 	}
 	return false
 }
 
-func (s *nameStateSource) stops(stmt ast.Stmt) bool {
+func (s *nameStateSource) stops(stmt ast.Stmt, condition nameStateCondition) bool {
 	switch x := stmt.(type) {
 	case *ast.ReturnStmt, *ast.BranchStmt:
 		return true
 	case *ast.BlockStmt:
-		return slices.ContainsFunc(x.List, s.stops)
+		return slices.ContainsFunc(x.List, func(child ast.Stmt) bool { return s.stops(child, condition) })
 	case *ast.ForStmt:
-		if yes, known := s.boolean(x.Cond); x.Cond != nil && (!known || !yes) {
+		if yes, known := condition(x.Cond); x.Cond != nil && (!known || !yes) {
 			return false
 		}
 		return !slices.ContainsFunc(slices.Collect(ast.Preorder(x.Body)), func(n ast.Node) bool {
@@ -320,13 +316,13 @@ func (s *nameStateSource) stops(stmt ast.Stmt) bool {
 			return ok && (branch.Tok == token.BREAK || branch.Tok == token.GOTO)
 		})
 	case *ast.IfStmt:
-		if yes, known := s.boolean(x.Cond); known {
+		if yes, known := condition(x.Cond); known {
 			if yes {
-				return s.stops(x.Body)
+				return s.stops(x.Body, condition)
 			}
-			return s.stops(x.Else)
+			return s.stops(x.Else, condition)
 		}
-		return x.Else != nil && s.stops(x.Body) && s.stops(x.Else)
+		return x.Else != nil && s.stops(x.Body, condition) && s.stops(x.Else, condition)
 	case *ast.ExprStmt:
 		call, ok := x.X.(*ast.CallExpr)
 		return ok && s.object(call.Fun) == types.Universe.Lookup("panic")
@@ -335,6 +331,10 @@ func (s *nameStateSource) stops(stmt ast.Stmt) bool {
 }
 
 func (s *nameStateSource) reachable(fn queryFunc, target ast.Node) bool {
+	return s.reachableWhen(fn, target, s.boolean)
+}
+
+func (s *nameStateSource) reachableWhen(fn queryFunc, target ast.Node, condition nameStateCondition) bool {
 	valid := false
 	ast.PreorderStack(fn.node.Body, nil, func(n ast.Node, parents []ast.Node) bool {
 		if n != target {
@@ -343,11 +343,11 @@ func (s *nameStateSource) reachable(fn queryFunc, target ast.Node) bool {
 		for _, parent := range parents {
 			switch x := parent.(type) {
 			case *ast.BlockStmt:
-				if !s.statePrefix(x, n) {
+				if !s.statePrefix(x, n, condition) {
 					return false
 				}
 			case *ast.IfStmt:
-				if yes, known := s.boolean(x.Cond); known &&
+				if yes, known := condition(x.Cond); known &&
 					(nameStateContains(x.Body, n) && !yes || nameStateContains(x.Else, n) && yes) {
 					return false
 				}
@@ -358,7 +358,7 @@ func (s *nameStateSource) reachable(fn queryFunc, target ast.Node) bool {
 					return false
 				}
 			case *ast.ForStmt:
-				if yes, known := s.boolean(x.Cond); known && !yes {
+				if yes, known := condition(x.Cond); known && !yes {
 					return false
 				}
 			}

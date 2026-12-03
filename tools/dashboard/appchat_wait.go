@@ -315,8 +315,8 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 		known = mark.Confirmed && mark.Turn != "" && mark.Turn == c.turn
 		c.mu.Unlock()
 	}
-	// Record a retry before contacting Codex. Keep polling for the
-	// original message receipt when the service or its history is offline.
+	// Сохраняем срок повтора до обращения к Codex. Пока служба или история
+	// недоступна, продолжаем искать подтверждение исходного сообщения.
 	delay := 30 * time.Second
 	if mark.Attempts >= 3 {
 		delay = 5 * time.Minute
@@ -353,8 +353,8 @@ func (s *server) appChatWaitWake(stop <-chan struct{}, root, sid string) error {
 		c.mu.Unlock()
 		return err
 	}
-	// A user turn can finish while the keeper is verifying history. Only
-	// the most recent turn of this client may still request a wake.
+	// Пока читается история, новый ход пользователя может уже закончиться.
+	// Запрашивать продолжение может только последний ход этого клиента.
 	if !c.busy && c.turn != "" && current.Turn != c.turn {
 		c.mu.Unlock()
 		return chatwait.Consume(root, sid, current)

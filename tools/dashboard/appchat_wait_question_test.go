@@ -56,7 +56,7 @@ func TestAppChatWaitManualReplyWhenTimersUnavailable(t *testing.T) {
 	appFinishWithWait(t, c)
 	appWaitBusy(t, e, client, sid, false)
 
-	// Keep the old ticket, as on a temporary outage of the timer store.
+	// Сохраняем прежний билет на время отказа хранилища таймеров.
 	pending := filepath.Join(c.wait.Root, "pending")
 	saved := pending + ".unavailable"
 	if err := os.Rename(pending, saved); err != nil {

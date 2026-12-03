@@ -342,6 +342,12 @@ func (g *queryGoSource) channelReplyCallback(fn queryFunc, stmt ast.Stmt, slot, 
 			return binary.Op == token.NEQ && channelSelector(binary.X, slot) == field &&
 				channelBuiltin(g, fn, binary.Y, "nil")
 		}
+		operand, ok := ast.Unparen(binary.Y).(*ast.BinaryExpr)
+		if !ok || (operand.Op != token.EQL && operand.Op != token.NEQ) ||
+			!channelBuiltin(g, fn, operand.Y, "nil") ||
+			(!channelSameIdent(operand.X, value) && channelSelector(operand.X, value) == "") {
+			return false
+		}
 		test = binary.X
 	}
 }

@@ -101,6 +101,7 @@ func (p *relay) fail(err error) {
 `
 	for _, tc := range []struct{ name, old, new, want string }{
 		{name: "same request"},
+		{"callback_condition_closes_channel", "slot.tap != nil && response != nil", "slot.tap != nil && func() bool { close(slot.out); return true }()", "подмен"},
 		{"review_unpublished_outbound_id", "struct { Key int64 ", "struct { key int64 ", "id"},
 		{"review_inbound_embedded_decoder_discards_id", "type waiter struct", "func (*reply) UnmarshalJSON([]byte) error { return nil }\ntype waiter struct", "id"},
 		{"review_producer_double_lock", "if slot.tap != nil", "d.mu.Lock(); d.mu.Lock()\n\tif slot.tap != nil", "замок"},

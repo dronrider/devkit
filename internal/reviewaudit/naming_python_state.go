@@ -15,7 +15,7 @@ type NamePythonWrite struct {
 
 func isNamePythonStateWriteKind(kind string) bool {
 	switch kind {
-	case "imported_stage_close", "attached_stage", "context_exit":
+	case "imported_stage_close", "attached_stage", "context_exit", "path_fixture":
 		return true
 	}
 	return false
@@ -70,7 +70,8 @@ func checkNamePythonStateWrite(e Evidence, declaration string, words []string, s
 		return fmt.Errorf("write_evidence.python: location, actual_at и write_at должны указывать на одну операцию записи")
 	}
 	readFile, readLine, readBase, err := evidenceLocation(w.Python.ReadAt)
-	if err != nil || readBase != base || readFile != writeFile {
+	fixture := w.Python.Kind == "path_fixture"
+	if err != nil || readBase != base || (!fixture && readFile != writeFile) {
 		return fmt.Errorf("write_evidence.python.read_at: укажите чтение в модуле записи той же ревизии")
 	}
 	req := pythonStateWriteRequest{
@@ -79,7 +80,7 @@ func checkNamePythonStateWrite(e Evidence, declaration string, words []string, s
 		Actual: pair.Actual, Expression: p.Expression, Target: w.Target, Value: w.Value, Read: w.Python.Read,
 	}
 	if !isNamePythonStateWriteKind(req.Kind) {
-		return fmt.Errorf("write_evidence.python.kind: укажите imported_stage_close, attached_stage или context_exit")
+		return fmt.Errorf("write_evidence.python.kind: укажите imported_stage_close, attached_stage, context_exit или path_fixture")
 	}
 	switch req.Kind {
 	case "imported_stage_close", "attached_stage":
@@ -91,6 +92,18 @@ func checkNamePythonStateWrite(e Evidence, declaration string, words []string, s
 			return err
 		}
 		req.Destination, err = source.read(writeFile, base)
+		if err != nil {
+			return err
+		}
+	case "path_fixture":
+		if file != writeFile || path.Dir(file) != path.Dir(readFile) || readFile == file || path.Ext(readFile) != ".py" {
+			return fmt.Errorf("path_fixture: укажите тест и чтение в соседнем модуле Python")
+		}
+		req.Import = strings.TrimSuffix(path.Base(readFile), ".py")
+		if err := checkPythonImportPackage(file, req.Import, base, source); err != nil {
+			return err
+		}
+		req.Destination, err = source.read(readFile, base)
 		if err != nil {
 			return err
 		}
@@ -119,12 +132,15 @@ func checkNamePythonStateWrite(e Evidence, declaration string, words []string, s
 		links[prefix+file+":"+strconv.Itoa(line)] = true
 	}
 	for _, line := range verified.StateLines {
-		links[prefix+writeFile+":"+strconv.Itoa(line)] = true
+		links[prefix+readFile+":"+strconv.Itoa(line)] = true
 	}
 	if err := checkNameWriteWordLinks(p.Words, links); err != nil {
 		return err
 	}
 	objects := nameProofObjects(pair)
+	if fixture && len(objects) == 0 {
+		return nil
+	}
 	if len(objects) != 1 || !strings.EqualFold(objects[0], verified.ObjectWord) {
 		return fmt.Errorf("proof.words: подтвердите объект %q на проверенном пути записи", verified.ObjectWord)
 	}

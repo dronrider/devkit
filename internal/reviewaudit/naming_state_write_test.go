@@ -125,6 +125,7 @@ func add(enabled bool, params map[string]any) {
   params["details"] = details
  }
  details["notice"] = 42
+ params["schema"] = map[string]any{"type": "object", "values": []string{"wait"}, "strict": true}
 }
 func settings() map[string]any {
  params := map[string]any{}
@@ -152,6 +153,9 @@ func (p *wire) deliver(method string, params any) {
 		"discarded-map":           {"return params", "return map[string]any{}"},
 		"potential-aliased-map": {`label, _ := params["label"].(string)`, `label, _ := params["label"].(map[string]any)
  label["notice"] = nil`},
+		"overwrites outer key":          {`params["schema"] =`, `params["details"] =`},
+		"overwrites inner key on alias": {`params["schema"] =`, `params["notice"] =`},
+		"computed sibling":              {`"strict": true`, `"strict": func() bool { return true }()`},
 		"parenthesized nested entry": {"return params", `((params)["details"]) = nil
  return params`},
 		"overwritten-nested-entry": {"return params", `params["details"] = nil

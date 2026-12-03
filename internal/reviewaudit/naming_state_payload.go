@@ -112,13 +112,14 @@ func (s *nameStateSource) payloadAlias(fn queryFunc, write *ast.AssignStmt, targ
 	if !ok || nameIdentifier(index.X) != actual {
 		return nil, "", invalid
 	}
-	if _, ok := nameLiteralString(index.Index); !ok {
+	innerKey, ok := nameLiteralString(index.Index)
+	if !ok {
 		return nil, "", invalid
 	}
 	binding := s.object(index.X)
 	statements := fn.node.Body.List
 	i := slices.Index(statements, ast.Stmt(write))
-	if binding == nil || i < 2 || i != len(statements)-1 {
+	if binding == nil || i < 2 {
 		return nil, "", invalid
 	}
 	load, ok := statements[i-2].(*ast.AssignStmt)
@@ -166,7 +167,66 @@ func (s *nameStateSource) payloadAlias(fn queryFunc, write *ast.AssignStmt, targ
 	if dest, ok := nameLiteralString(destination.Index); !ok || dest != key {
 		return nil, "", invalid
 	}
+	// Subsequent settings may add independent literal data to the
+	// outgoing object. They must preserve both keys, including when the
+	// inner and outer maps happen to refer to the same object.
+	for _, statement := range statements[i+1:] {
+		set, ok := nameStateSimpleAssign(statement)
+		if !ok {
+			return nil, "", invalid
+		}
+		field, ok := ast.Unparen(set.Lhs[0]).(*ast.IndexExpr)
+		if !ok || s.object(field.X) != container {
+			return nil, "", invalid
+		}
+		other, literal := nameLiteralString(field.Index)
+		if !literal || other == key || other == innerKey || !s.literalJSONSetting(set.Rhs[0]) {
+			return nil, "", invalid
+		}
+	}
 	return container, key, nil
+}
+
+// Only predeclared scalars and plain containers can be encoded without
+// invoking application-defined methods or evaluating a runtime expression.
+func (s *nameStateSource) literalJSONSetting(expr ast.Expr) bool {
+	expr = ast.Unparen(expr)
+	t := s.TypeOf(expr)
+	if scalar, ok := t.(*types.Basic); ok {
+		return s.Types[expr].Value != nil && scalar.Info()&(types.IsBoolean|types.IsString|types.IsInteger|types.IsFloat) != 0
+	}
+	lit, ok := expr.(*ast.CompositeLit)
+	if !ok {
+		return false
+	}
+	switch t := t.(type) {
+	case *types.Map:
+		if !types.Identical(t.Key(), types.Typ[types.String]) ||
+			!types.Identical(t.Elem(), types.Universe.Lookup("any").Type()) && !types.Identical(t.Elem(), types.Typ[types.String]) {
+			return false
+		}
+		for _, entry := range lit.Elts {
+			field, ok := entry.(*ast.KeyValueExpr)
+			if !ok {
+				return false
+			}
+			if _, literal := nameLiteralString(field.Key); !literal || !s.literalJSONSetting(field.Value) {
+				return false
+			}
+		}
+	case *types.Slice:
+		if !types.Identical(t.Elem(), types.Typ[types.String]) {
+			return false
+		}
+		for _, value := range lit.Elts {
+			if !s.literalJSONSetting(value) {
+				return false
+			}
+		}
+	default:
+		return false
+	}
+	return true
 }
 
 func nameStateSimpleAssign(stmt ast.Stmt) (*ast.AssignStmt, bool) {

@@ -148,7 +148,7 @@ func TestNameTransportTemplates(t *testing.T) {
 					t.Fatalf("форма потока не содержит событий или пути к финалу")
 				}
 			case "stdin_jsonl":
-				if stdin := proof.Effect.Stdin; stdin == nil || stdin.Factory == "" || len(entry.WriteEvidence.Calls) == 0 {
+				if stdin := proof.Effect.Stdin; stdin == nil || stdin.Peer == nil || stdin.Peer.CommandAt == "" || len(entry.WriteEvidence.Calls) == 0 {
 					t.Fatalf("форма stdin не содержит фабрики или вызова")
 				}
 			}

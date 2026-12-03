@@ -9,15 +9,14 @@ import (
 	"strings"
 )
 
-// NameProcessInput identifies the constructor of a process transport and the
-// method and parameters sent by the audited caller in one line of JSON.
+// NameProcessInput identifies the process transport and the method and parameters sent by the audited caller in one line of JSON.
 type NameProcessInput struct {
-	Factory   string `json:"factory"`
-	Receiver  string `json:"receiver"`
-	Method    string `json:"method"`
-	Params    string `json:"params"`
-	MethodKey string `json:"method_key"`
-	ParamsKey string `json:"params_key"`
+	Receiver  string                `json:"receiver"`
+	Method    string                `json:"method"`
+	Params    string                `json:"params"`
+	MethodKey string                `json:"method_key"`
+	ParamsKey string                `json:"params_key"`
+	Peer      *NameProcessInputPeer `json:"peer,omitempty"`
 }
 
 func (g *queryGoSource) checkNameProcessInput(e Evidence, entry, writer queryFunc) error {
@@ -25,7 +24,7 @@ func (g *queryGoSource) checkNameProcessInput(e Evidence, entry, writer queryFun
 	proof := p.Effect.Stdin
 	if p.Type != "" || len(p.Guards) != 0 || p.Effect.OpenAt != "" || p.Effect.Path != "" ||
 		len(w.Calls) == 0 || proof.Method == "" || proof.MethodKey == "" || proof.ParamsKey == "" || proof.MethodKey == proof.ParamsKey {
-		return fmt.Errorf("proof.effect: укажите фабрику процесса, цепочку вызовов и метод с параметрами JSONL")
+		return fmt.Errorf("proof.effect: укажите цепочку вызовов и метод с параметрами JSONL")
 	}
 	s, err := g.nameStateSource(entry)
 	if err != nil {
@@ -35,18 +34,13 @@ func (g *queryGoSource) checkNameProcessInput(e Evidence, entry, writer queryFun
 	if err != nil || !s.reachable(writer, call) {
 		return fmt.Errorf("proof.effect: требуется достижимая запись JSONL")
 	}
-	target, input, field := s.processWireDestination(writer, call, w)
+	_, input, field := s.processWireDestination(writer, call, w)
 	if field == nil || e.ObjectComparison.Actual != field.Name() || e.ObjectComparison.ActualAt != w.WriteAt {
 		return fmt.Errorf("proof.effect: покажите JSONL на поле stdin исходного процесса")
 	}
 	if names := nameProofObjects(e.ObjectComparison); e.Result == "checked" && len(names) != 0 &&
 		!sameObjectName(names, identifierWords(field.Name())) {
 		return fmt.Errorf("proof.effect: поле stdin не соответствует объекту в имени")
-	}
-	factory, err := s.declaration(proof.Factory)
-	if err != nil || factory.base != writer.base || !s.nameSameGoPackage(writer, factory.file) ||
-		!s.processWireFactory(factory, field, s.TypeOf(target.X)) {
-		return fmt.Errorf("proof.effect: фабрика должна вернуть процесс с полем от его StdinPipe")
 	}
 	envelope, marshal, err := s.processWireEnvelope(writer, call, input)
 	if err != nil {
@@ -57,11 +51,33 @@ func (g *queryGoSource) checkNameProcessInput(e Evidence, entry, writer queryFun
 	if method == nil || params == nil {
 		return fmt.Errorf("proof.effect: метод и параметры должны входить в сериализуемый JSON")
 	}
+	receipt, hops := entry, w.Calls
+	if proof.Peer != nil {
+		receipt, err = s.declaration(proof.Peer.Receipt)
+		if err != nil || receipt.base != entry.base || !s.nameSameGoPackage(entry, receipt.file) {
+			return nameProcessPeerError("укажите объявление помощника, который проверяет квитанцию")
+		}
+		if receipt.node != entry.node {
+			if len(hops) < 2 || hops[0].Declaration != proof.Peer.Receipt {
+				return nameProcessPeerError("укажите проверку квитанции первым переходом от обёртки")
+			}
+			hops = hops[1:]
+		}
+	}
 	receiver := writer.node.Recv.List[0].Names[0]
-	if err := s.processWireChain(entry, call, receiver, method, params, w.Calls, proof); err != nil {
+	if err := s.processWireChain(receipt, call, receiver, method, params, hops, proof); err != nil {
 		return err
 	}
-	verified := map[string]bool{w.WriteAt: true, proof.Factory: true, nameRef(writer, s.fset.Position(marshal.Pos()).Line): true}
+	if proof.Peer == nil {
+		return nameProcessPeerError("нужен подтверждённый процесс, читающий команду и возвращающий квитанцию")
+	}
+	if err := s.checkProcessPeer(entry, receipt, writer, hops, w.Calls[0].At, proof, field); err != nil {
+		return err
+	}
+	verified := map[string]bool{
+		w.WriteAt: true, nameRef(writer, s.fset.Position(marshal.Pos()).Line): true,
+		proof.Peer.CallAt: true, proof.Peer.ReadAt: true, proof.Peer.HistoryAt: true, proof.Peer.HistoryCheckAt: true,
+	}
 	return checkNameWriteWordLinks(p.Words, nameWriteLines(e, verified))
 }
 
@@ -212,87 +228,6 @@ func (s *nameStateSource) processWireReceiver(fn queryFunc, expr ast.Expr) bool 
 		}
 	}
 	return false
-}
-
-func (s *nameStateSource) processWireFactory(fn queryFunc, stdin types.Object, process types.Type) bool {
-	body := fn.node.Body.List
-	if len(body) < 3 {
-		return false
-	}
-	result, ok := body[len(body)-1].(*ast.ReturnStmt)
-	if !ok || len(result.Results) != 2 || !s.stateSuccessfulReturn(result) || !types.Identical(s.TypeOf(result.Results[0]), process) {
-		return false
-	}
-	for _, stmt := range body[:len(body)-1] {
-		setup, ok := stmt.(*ast.AssignStmt)
-		if !ok || setup.Tok != token.DEFINE || len(setup.Lhs) != 1 || len(setup.Rhs) != 1 || !s.sameStorage(setup.Lhs[0], result.Results[0]) {
-			continue
-		}
-		addr, ok := ast.Unparen(setup.Rhs[0]).(*ast.UnaryExpr)
-		if !ok || addr.Op != token.AND || !s.reachable(fn, setup) ||
-			!s.stable(fn.node.Body, setup.End(), result.Pos(), result.Results[0]) {
-			return false
-		}
-		literal, ok := ast.Unparen(addr.X).(*ast.CompositeLit)
-		if !ok {
-			return false
-		}
-		var pipe *ast.KeyValueExpr
-		for _, expr := range literal.Elts {
-			field, ok := expr.(*ast.KeyValueExpr)
-			if ok && s.object(field.Key) == stdin {
-				pipe = field
-			}
-		}
-		if pipe == nil {
-			return false
-		}
-		for _, expr := range literal.Elts {
-			cmd, ok := expr.(*ast.KeyValueExpr)
-			if ok && cmd != pipe && s.processWirePipe(fn, setup, pipe.Value, cmd.Value) &&
-				s.startedCommand(fn, addr, calledName(cmd.Key)) {
-				object := s.object(cmd.Key)
-				return object != nil && s.completionFieldsStable(object, stdin, process)
-			}
-		}
-	}
-	return false
-}
-
-func (s *nameStateSource) processWirePipe(fn queryFunc, construction *ast.AssignStmt, pipe, cmd ast.Expr) bool {
-	if s.object(pipe) == nil || s.object(cmd) == nil {
-		return false
-	}
-	for i, stmt := range fn.node.Body.List {
-		if stmt.Pos() >= construction.Pos() {
-			break
-		}
-		open, ok := stmt.(*ast.AssignStmt)
-		if !ok || open.Tok != token.DEFINE || len(open.Lhs) != 2 || len(open.Rhs) != 1 || !s.sameStorage(open.Lhs[0], pipe) {
-			continue
-		}
-		call, ok := ast.Unparen(open.Rhs[0]).(*ast.CallExpr)
-		if !ok || len(call.Args) != 0 {
-			return false
-		}
-		selector, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
-		err := s.object(open.Lhs[1])
-		return ok && selector.Sel.Name == "StdinPipe" && s.sameStorage(selector.X, cmd) && s.reachable(fn, open) &&
-			err != nil && s.processWirePipeError(fn.node.Body.List[i+1], err) &&
-			s.stable(fn.node.Body, open.End(), construction.Pos(), pipe) &&
-			!s.processAlreadyStarted(fn, cmd, open)
-	}
-	return false
-}
-
-func (s *nameStateSource) processWirePipeError(stmt ast.Stmt, err types.Object) bool {
-	guard, ok := stmt.(*ast.IfStmt)
-	if !ok || guard.Init != nil || guard.Else != nil || !s.stops(guard.Body, s.boolean) {
-		return false
-	}
-	failed, failKnown := s.nilCondition(err, false)(guard.Cond)
-	success, successKnown := s.nilCondition(err, true)(guard.Cond)
-	return failKnown && failed && successKnown && !success
 }
 
 func (s *nameStateSource) processAlreadyStarted(fn queryFunc, cmd ast.Expr, before ast.Node) bool {

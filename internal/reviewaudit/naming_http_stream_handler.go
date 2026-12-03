@@ -27,7 +27,7 @@ func (g *queryGoSource) checkNameStreamHandler(sender queryFunc, proof *NameEven
 	register, parents, err := s.call(owner, proof.RegisterAt, func(expr ast.Expr) bool {
 		return s.namePackageSelector(owner, expr, "net/http/httptest", "NewServer")
 	})
-	if err != nil || len(register.Args) != 1 || !s.nameStreamTestRegistration(owner, register, parents) {
+	if err != nil || len(register.Args) != 1 || !s.nameTestCallbackReachable(owner, register, parents) {
 		return errNameStreamHandler("покажите достижимую регистрацию httptest.NewServer")
 	}
 	handler, ok := ast.Unparen(register.Args[0]).(*ast.CallExpr)
@@ -38,7 +38,7 @@ func (g *queryGoSource) checkNameStreamHandler(sender queryFunc, proof *NameEven
 	if !ok {
 		return errNameStreamHandler("укажите тело обработчика в регистрации HTTP")
 	}
-	callback := nameStreamCallback(owner, literal)
+	callback := nameProofCallback(owner, literal)
 	send, _, err := s.call(callback, proof.CallAt, func(expr ast.Expr) bool { return s.calls(sender, expr) })
 	if err != nil || len(send.Args) != 2 || !s.reachable(callback, send) {
 		return errNameStreamHandler("укажите достижимый вызов отправителя в HTTP-обработчике")
@@ -80,12 +80,12 @@ func (g *queryGoSource) nameStreamHandlerOwner(sender queryFunc, proof *NameEven
 	return owner, nil
 }
 
-func nameStreamCallback(owner queryFunc, literal *ast.FuncLit) queryFunc {
+func nameProofCallback(owner queryFunc, literal *ast.FuncLit) queryFunc {
 	owner.node = &ast.FuncDecl{Name: ast.NewIdent("callback"), Type: literal.Type, Body: literal.Body}
 	return owner
 }
 
-func (s *nameStateSource) nameStreamTestRegistration(fn queryFunc, register *ast.CallExpr, parents []ast.Node) bool {
+func (s *nameStateSource) nameTestCallbackReachable(fn queryFunc, register *ast.CallExpr, parents []ast.Node) bool {
 	for i, node := range parents {
 		literal, ok := node.(*ast.FuncLit)
 		if !ok {
@@ -100,7 +100,7 @@ func (s *nameStateSource) nameStreamTestRegistration(fn queryFunc, register *ast
 			nameTestingMethod(subtest, tester) != "Run" || !s.reachable(fn, subtest) {
 			return false
 		}
-		fn = nameStreamCallback(fn, literal)
+		fn = nameProofCallback(fn, literal)
 	}
 	return s.reachable(fn, register)
 }

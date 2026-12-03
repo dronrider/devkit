@@ -382,8 +382,17 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 				case "stdin_jsonl":
 					p.Expression = `p.in.Write(append(body, '\n'))`
 					p.Effect = &NameSystemWrite{Kind: kind, Stdin: &NameProcessInput{
-						Factory: "файл:строка объявления фабрики", Receiver: "client.process", Method: "request/start",
+						Receiver: "client.process", Method: "request/start",
 						Params: "payload", MethodKey: "method", ParamsKey: "params",
+						Peer: &NameProcessInputPeer{
+							Test: "файл:строка объявления теста", CallAt: "файл:строка запуска запроса", CommandAt: "файл:строка exec.Command",
+							StdinAt: "файл:строка StdinPipe", StdoutAt: "файл:строка StdoutPipe", StartAt: "файл:строка Start",
+							ReadAt: "файл:строка запуска чтения stdout", HistoryAt: "файл:строка чтения истории",
+							HistoryCheckAt: "файл:строка сравнения финала из истории", ModeAt: "файл:строка записи режима",
+							Reader: "файл:строка объявления чтения stdout", Receipt: "файл:строка объявления проверки квитанции",
+							Reply:   &Evidence{Check: "writes", Result: "checked", WriteEvidence: &WriteEvidence{Channel: &NameChannelWrite{}}},
+							KeepKey: "keepOpen", FinalKey: "final", StatusKey: "status", TextKey: "text", ControlMode: "имя контрольного режима",
+						},
 					}}
 					entry.ObjectComparison.Actual = "in"
 					entry.ObjectComparison.ActualAt = "файл:строка записи в stdin"

@@ -48,12 +48,10 @@ func (p *Process) transmit(method string, params any) error {
 }
 `
 	for _, tc := range []struct{ name, from, to, forward, dispatch, wire, want string }{
-		{name: "same method and params on child input"},
+		{name: "textual transport without witnessed child", want: "peer"},
 		{name: "different receiver", from: `session.process.request`, to: `session.other.request`, dispatch: `session.other.request("job/finish", map[string]any{"retain": true, "final": final})`, want: "получатель"},
 		{name: "different payload argument", from: `"retain": true`, to: `"retain": false`, dispatch: `session.process.request("job/finish", map[string]any{"retain": false, "final": final})`, want: "параметры"},
 		{name: "different method forwarded", from: forward, to: `p.transmit("job/start", params)`, forward: `p.transmit("job/start", params)`, want: "параметры"},
-		{name: "different parseable sink", from: "input: pipe", to: "backup: pipe", want: "StdinPipe"},
-		{name: "pipe belongs to a different command", from: "pipe, err := command.StdinPipe()", to: "second := exec.Command(\"second\")\n\tpipe, err := second.StdinPipe()", want: "StdinPipe"},
 		{name: "receiver input overwritten", from: "_, writeErr := ", to: "p.input = p.backup\n\t_, writeErr := ", want: "stdin"},
 		{name: "different serialized contents", from: "}{method, params})", to: "}{method, nil})", want: "параметры"},
 		{name: "different JSON key", from: `json:"params"`, to: `json:"other"`, want: "параметры"},
@@ -85,7 +83,7 @@ func (p *Process) transmit(method string, params any) error {
 			ref := at(actualWire)
 			fact := ReviewFact{Location: at(firstCall), Quote: firstCall, Value: `"job/finish"`, Text: "Отправляет процедуре команду завершения."}
 			effect := NameSystemWrite{Kind: "stdin_jsonl", Stdin: &NameProcessInput{
-				Factory: at("func open"), Receiver: "session.process", Method: "job/finish",
+				Receiver: "session.process", Method: "job/finish",
 				Params: `map[string]any{"retain": true, "final": final}`, MethodKey: "method", ParamsKey: "params",
 			}}
 

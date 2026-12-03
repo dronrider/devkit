@@ -282,10 +282,11 @@ func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) err
 					written, ok := assignedNode.(*ast.SelectorExpr)
 					return ok && g.nameCacheFieldUse(entry, fn, consumer, writeStmt, written, field, assigned, pair.ActualAt, a.NextCallReturnAt, e.WriteEvidence.Calls)
 				}
-				if written, ok := assignedNode.(*ast.SelectorExpr); ok && nameIdentifier(written.X) != "" {
-					return nameBoundFieldUse(fn, consumer, written, field) ||
-						g.nameNestedLocalFieldRead(fn, consumer, written, field) ||
-						g.nameFieldCallUse(entry, fn, consumer, written, field, e.WriteEvidence.Calls)
+				if written, ok := assignedNode.(*ast.SelectorExpr); ok {
+					return nameIdentifier(written.X) != "" &&
+						(nameBoundFieldUse(fn, consumer, written, field) ||
+							g.nameNestedLocalFieldRead(fn, consumer, written, field) ||
+							g.nameFieldCallUse(entry, fn, consumer, written, field, e.WriteEvidence.Calls))
 				}
 				return pair.ActualAt == e.WriteEvidence.WriteAt
 			}

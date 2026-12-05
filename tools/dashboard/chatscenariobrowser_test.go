@@ -60,7 +60,7 @@ func scenarioBrowser(t *testing.T, script string, realQuestion bool) {
 	putDoc(t, st.e.proj, "docs/TASKS-archive.md", "# Архив задач\n")
 	shown := st.ask(t)
 	transcript := plainTalk
-	writeQuestion := func(ask agentAsk) {
+	writeQuestion := func(ask agentAsk, at time.Time) {
 		block := ask.Text + "\n"
 		if ask.Scenario != nil {
 			block = ask.Scenario.Block
@@ -69,12 +69,12 @@ func scenarioBrowser(t *testing.T, script string, realQuestion bool) {
 				block += fmt.Sprintf("%d. %s\n", i+1, option.Text)
 			}
 		}
-		data, _ := json.Marshal(map[string]any{"type": "assistant", "timestamp": time.Now().UTC().Format(time.RFC3339Nano), "message": map[string]any{"role": "assistant", "content": block}})
+		data, _ := json.Marshal(map[string]any{"type": "assistant", "timestamp": at.UTC().Format(time.RFC3339Nano), "message": map[string]any{"role": "assistant", "content": block}})
 		transcript += string(data) + "\n"
 		writeSession(t, st.e.home, st.e.proj, "", scenarioPanelSID, transcript, time.Now())
 	}
 	if realQuestion {
-		writeQuestion(shown)
+		writeQuestion(shown, time.Now())
 	}
 	bin := buildDashboard(t)
 	if os.Getenv("DASHBOARD_ACCEPT_BIN") == "" {
@@ -162,11 +162,17 @@ func scenarioBrowser(t *testing.T, script string, realQuestion bool) {
 			st.publish(t, false)
 		case "next-real":
 			st.run(t, "--ask", "доставка", "--hint", "сокет: основной", "--option", "очередь", "куда отправлять?")
-			writeQuestion(st.publish(t, false))
+			ask := st.publish(t, false)
+			if ask.Since <= 0 {
+				http.Error(w, "next-real: missing ask timestamp", http.StatusInternalServerError)
+				return
+			}
+			// The synthetic repeat is one second newer than this question.
+			writeQuestion(ask, time.Unix(ask.Since, 0))
 		case "fresh":
 			ask := st.ask(t)
 			if realQuestion {
-				writeQuestion(ask)
+				writeQuestion(ask, time.Now())
 			}
 		}
 		if err != nil {

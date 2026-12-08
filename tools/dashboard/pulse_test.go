@@ -281,6 +281,83 @@ func TestPulseAppPlanBelongsToProject(t *testing.T) {
 	}
 }
 
+func TestPulseAppPlanSources(t *testing.T) {
+	e, client := appEnv(t)
+	sid := appStartChat(t, e, client, "основной чат")
+	other := appStartChat(t, e, client, "соседний чат")
+	appWaitBusy(t, e, client, sid, false)
+	appWaitBusy(t, e, client, other, false)
+	now := time.Now()
+	legacy := pulseTranscript(now, "Bash", "go build ./...")
+	writeSession(t, e.home, e.proj, "", "aaa-1", legacy, now)
+	writeBinds(t, e.home, bindRecord(e.home, now.Format("2006-01-02T15:04:05"), "aaa-1", "XR-1", "сосед задачи"))
+	putDoc(t, planDir(e.home), "aaa-1.json", `[{"text":"ведущий задачи","state":"completed"}]`)
+	query := "task=XR-1&sid=" + sid
+	assertPlan := func(query, text, state, template string) {
+		t.Helper()
+		got := getPulse(t, e, client, query)
+		if text == "" {
+			if len(got.Plan) != 0 || got.PlanTemplate != "" {
+				t.Fatalf("%s: ожидался пустой план, пришли %+v и %q", query, got.Plan, got.PlanTemplate)
+			}
+			return
+		}
+		if len(got.Plan) != 1 || got.Plan[0].Text != text || got.Plan[0].State != state || got.PlanTemplate != template {
+			t.Fatalf("%s: ожидались %q (%s) и шаблон %q, пришли %+v и %q", query, text, state, template, got.Plan, got.PlanTemplate)
+		}
+	}
+	panel := func(home, raw string, at time.Time) {
+		t.Helper()
+		path := planPath(home, sid)
+		putDoc(t, filepath.Dir(path), filepath.Base(path), raw)
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	native := func(id, thread, turn, raw string) {
+		t.Helper()
+		e.s.appNote(id, "turn/plan/updated", json.RawMessage(fmt.Sprintf(
+			`{"threadId":%q,"turnId":%q,"plan":%s}`, thread, turn, raw)))
+	}
+	stampNative := func(at time.Time) {
+		t.Helper()
+		if err := os.Chtimes(e.s.appPlanPath(sid), at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertPlan("task=XR-1", "ведущий задачи", "completed", "")
+	assertPlan(query, "", "", "")
+	native(other, "th-1", "turn-1", `[{"step":"соседний чат","status":"pending"}]`)
+	old := now.Add(-2 * time.Second)
+	panel(e.home, `{"template":"bug","items":[{"text":"этап панели","state":"pending"}]}`, old)
+	assertPlan(query, "этап панели", "pending", "bug")
+	native(sid, "th-1", "turn-1", `[{"step":"этап Codex","status":"inProgress"}]`)
+	stampNative(now)
+	assertPlan(query, "этап Codex", "in_progress", "")
+	panel(e.home, `{"template":"bug","items":[{"text":"этап панели","state":"in_progress"}]}`, now.Add(time.Second))
+	assertPlan(query, "этап панели", "in_progress", "bug")
+	panel(realHome(), `[{"text":"этап из дома пользователя","state":"completed"}]`, now.Add(2*time.Second))
+	assertPlan(query, "этап из дома пользователя", "completed", "")
+	panel(e.home, `{`, now.Add(3*time.Second))
+	assertPlan(query, "этап из дома пользователя", "completed", "")
+	native(sid, "th-1", "turn-1", `[]`)
+	stampNative(now.Add(3 * time.Second))
+	assertPlan(query, "этап из дома пользователя", "completed", "")
+	native(sid, "foreign-thread", "turn-1", `[{"step":"чужая нить","status":"inProgress"}]`)
+	native(sid, "th-1", "previous-turn", `[{"step":"старый ход","status":"inProgress"}]`)
+	assertPlan(query, "этап из дома пользователя", "completed", "")
+	assertPlan("task=XR-1&sid="+other, "соседний чат", "pending", "")
+	assertPlan("task=XR-1", "ведущий задачи", "completed", "")
+	panel(realHome(), `[]`, now.Add(4*time.Second))
+	native(sid, "th-1", "turn-1", `[{"step":"этап Codex","status":"completed"}]`)
+	stampNative(now.Add(3 * time.Second))
+	panel(e.home, `[]`, now.Add(4*time.Second))
+	assertPlan(query, "этап Codex", "completed", "")
+	putDoc(t, filepath.Dir(e.s.appPlanPath(sid)), filepath.Base(e.s.appPlanPath(sid)), `{`)
+	panel(e.home, `[{"text":"рабочий этап панели","state":"completed"}]`, old)
+	assertPlan(query, "рабочий этап панели", "completed", "")
+}
+
 // Живых сессий у задачи нет: кольцо пустое и числа не носит.
 func TestPulseEmpty(t *testing.T) {
 	now := time.Date(2026, 8, 20, 12, 0, 0, 0, time.Local)

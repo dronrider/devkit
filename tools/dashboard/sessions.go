@@ -4179,15 +4179,25 @@ func planFileItems(data []byte) ([]planFileItem, string, bool) {
 	return head.Items, head.Template, true
 }
 
-// readPlanFile читает план сессии из файла. Третье значение это жалоба: файл
-// лежит, а плана из него не вышло. Раньше такой случай возвращался как «плана
-// нет», и ошибка разбора была неотличима от штатной работы.
-func readPlanFile(path string) ([]planItem, string, time.Time, bool) {
-	fi, err := os.Stat(path)
+// Чтение и отметка времени относятся к одной версии при атомарной замене файла.
+func readPlanData(path string) ([]byte, time.Time, error) {
+	f, err := os.Open(path)
 	if err != nil {
-		return nil, "", time.Time{}, false
+		return nil, time.Time{}, err
 	}
-	data, err := os.ReadFile(path)
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	data, err := io.ReadAll(f)
+	return data, fi.ModTime(), err
+}
+
+// readPlanFile читает план сессии из файла. Последнее значение сообщает,
+// что файл есть, но план из его содержимого прочитать не удалось.
+func readPlanFile(path string) ([]planItem, string, time.Time, bool) {
+	data, at, err := readPlanData(path)
 	if err != nil {
 		return nil, "", time.Time{}, false
 	}
@@ -4215,7 +4225,7 @@ func readPlanFile(path string) ([]planItem, string, time.Time, bool) {
 		// вышло ни одного пункта, это всё та же нечитаемая запись.
 		return nil, "", time.Time{}, len(raw) > 0
 	}
-	return out, tpl, fi.ModTime(), false
+	return out, tpl, at, false
 }
 
 // subDoneLimit это потолок закрытых работ из журналов: у сессии, которая
@@ -4523,25 +4533,12 @@ func withSubWorks(plan []planItem, subs []subWork) []planItem {
 	return out
 }
 
-// planOf сводит три источника: файл плана сессии, последний вызов TodoWrite в
-// её транскрипте и работы из боковых журналов субагентов. Первые два это слова
-// агента, и побеждает свежий (харнес в обход разрешений TodoWrite не даёт
-// вовсе, и файл там единственная дорога, а где инструмент работает, прежний
-// способ остаётся живым). Третий это машинный след, и он не спорит со словами,
-// а дополняет их: работа, которую агент раздал и не записал, всё равно видна.
-// Второе возвращаемое значение это шаблон из шапки файла плана: кольцо и блок
-// «План агента» печатают его рядом с пунктами, «без шаблона» виден там же
-// (DK-1143). Пустая строка значит план из слов агента, шаблона у него нет.
-func planOf(home, sid, tmux, path string, now time.Time) ([]planItem, string) {
+func sessionPlanFile(home, sid, tmux string, born time.Time) ([]planItem, string, time.Time, string) {
 	var filePlan []planItem
 	var fileAt time.Time
 	var fileTpl string
 	// Имя файла, который лежит на месте, но планом не читается.
 	var badFile string
-	// Начало сессии берётся у её же журнала первой записью: по нему запасной
-	// файл плана отличает свой от чужого, оставшегося под тем же именем
-	// tmux-сессии.
-	born := subStart(path)
 	// Домов тут два: настоящий дом человека, куда правило велит писать план, и
 	// дом самого дашборда. У второго экземпляра (POC) они разные, и смотреть
 	// надо в оба: свежий файл и побеждает.
@@ -4574,6 +4571,31 @@ func planOf(home, sid, tmux, path string, now time.Time) ([]planItem, string) {
 			filePlan, fileAt, fileTpl = plan, at, atTpl
 		}
 	}
+	return filePlan, fileTpl, fileAt, badFile
+}
+
+func planFileError(path string) []planItem {
+	if path == "" {
+		return nil
+	}
+	return []planItem{{
+		Text:  "план сессии не разобран: " + filepath.Base(path),
+		State: "in_progress",
+		Src:   planSrcErr,
+	}}
+}
+
+// planOf сводит три источника: файл плана сессии, последний вызов TodoWrite в
+// её транскрипте и работы из боковых журналов субагентов. Первые два это слова
+// агента, и побеждает свежий (харнес в обход разрешений TodoWrite не даёт
+// вовсе, и файл там единственная дорога, а где инструмент работает, прежний
+// способ остаётся живым). Третий это машинный след, и он не спорит со словами,
+// а дополняет их: работа, которую агент раздал и не записал, всё равно видна.
+// Второе возвращаемое значение это шаблон из шапки файла плана: кольцо и блок
+// «План агента» печатают его рядом с пунктами, «без шаблона» виден там же
+// (DK-1143). Пустая строка значит план из слов агента, шаблона у него нет.
+func planOf(home, sid, tmux, path string, now time.Time) ([]planItem, string) {
+	filePlan, fileTpl, fileAt, badFile := sessionPlanFile(home, sid, tmux, subStart(path))
 	// Транскрипт разбирается один раз на оба вопроса: и про план из TodoWrite,
 	// и про закрытые вызовы субагентов. Разбор лежит в памяти процесса и
 	// дочитывается с прошлого места (feed.go): кольцо ходит сюда каждым тиком.
@@ -4589,12 +4611,8 @@ func planOf(home, sid, tmux, path string, now time.Time) ([]planItem, string) {
 	}
 	// Нечитаемый файл плана говорит о себе сам и только когда сказать больше
 	// нечего: слова агента, откуда бы они ни пришли, важнее жалобы на разбор.
-	if said == nil && badFile != "" {
-		said = []planItem{{
-			Text:  "план сессии не разобран: " + filepath.Base(badFile),
-			State: "in_progress",
-			Src:   planSrcErr,
-		}}
+	if said == nil {
+		said = planFileError(badFile)
 	}
 	out := withSubWorks(said, subs)
 	// Планы субагентов встают в кольцо своими пунктами, пока их работы идут:

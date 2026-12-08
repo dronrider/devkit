@@ -55,7 +55,7 @@ func TestAppPlanPersistenceAndOwnership(t *testing.T) {
 	}
 	// Новый сервер читает последнее состояние с диска без живого процесса.
 	restarted := &server{cfg: e.cfg}
-	if got := restarted.appPlanRead(sid); len(got) != 1 || got[0].Text != "Готово" {
+	if got, _ := restarted.appPlanRead(sid); len(got) != 1 || got[0].Text != "Готово" {
 		t.Fatalf("после рестарта: %+v", got)
 	}
 }
@@ -67,13 +67,13 @@ func TestAppPlanReadDiagnostics(t *testing.T) {
 	}}
 	const sid = "as-plan-test"
 	path := s.appPlanPath(sid)
-	if got := s.appPlanRead(sid); len(got) != 0 || len(logs) != 0 {
+	if got, _ := s.appPlanRead(sid); len(got) != 0 || len(logs) != 0 {
 		t.Fatalf("отсутствующий план: %+v, журнал: %v", got, logs)
 	}
 	check := func(cause string) {
 		t.Helper()
 		logs = nil
-		got := s.appPlanRead(sid)
+		got, _ := s.appPlanRead(sid)
 		if len(got) != 1 || got[0].Src != planSrcErr || got[0].Text != "План Codex не прочитался" {
 			t.Fatalf("состояние кольца: %+v", got)
 		}
@@ -147,7 +147,7 @@ func TestAppPlanWaitsForConfirmedTurn(t *testing.T) {
 			}
 			assertPlan := func(want string) {
 				t.Helper()
-				got := e.s.appPlanRead(sid)
+				got, _ := e.s.appPlanRead(sid)
 				if len(got) != 1 || got[0].Text != want {
 					t.Errorf("план %+v, жду %q", got, want)
 				}

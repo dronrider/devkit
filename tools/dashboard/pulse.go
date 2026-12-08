@@ -181,9 +181,8 @@ type Pulse struct {
 	// читался бы как вопрос к этому чату, и человек искал бы в ленте вопрос,
 	// которого там нет.
 	Own *PulseAgent `json:"own,omitempty"`
-	// Plan это план ведущей живой сессии: пункты её todo-списка целиком, как их
-	// написал сам агент. По ним кольцо и рисует деления, а подсказка список.
-	// Плана нет это обычный случай: сессия его не заводила.
+	// Plan содержит пункты ведущей сессии задачи либо открытого управляемого
+	// разговора. Кольцо рисует по ним деления и список.
 	Plan []planItem `json:"plan,omitempty"`
 	// PlanTemplate это имя шаблона из шапки файла плана: кольцо и блок «План
 	// агента» печатают его рядом с пунктами, «без шаблона» виден там же
@@ -666,7 +665,7 @@ func (s *server) handlePulse(w http.ResponseWriter, r *http.Request) {
 	}
 	if sid != "" {
 		if st := s.chatStoreRead(sid); st.Project == found.Name && st.Protocol != "" {
-			out.Plan, out.PlanTemplate = s.appPlanRead(sid), ""
+			out.Plan, out.PlanTemplate = s.appChatPlan(sid)
 		}
 	}
 	sort.SliceStable(out.Agents, func(i, j int) bool { return out.Agents[i].Since > out.Agents[j].Since })

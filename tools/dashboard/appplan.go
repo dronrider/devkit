@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/dronrider/devkit/internal/chat"
 )
@@ -90,10 +91,10 @@ func (s *server) appPlanUpdate(sid string, raw json.RawMessage) error {
 	return os.Rename(f.Name(), file)
 }
 
-func (s *server) appPlanRead(sid string) []planItem {
-	data, err := os.ReadFile(s.appPlanPath(sid))
+func (s *server) appPlanRead(sid string) ([]planItem, time.Time) {
+	data, at, err := readPlanData(s.appPlanPath(sid))
 	if os.IsNotExist(err) {
-		return nil
+		return nil, time.Time{}
 	}
 	var p appPlan
 	if err != nil {
@@ -105,7 +106,7 @@ func (s *server) appPlanRead(sid string) []planItem {
 		if s.logf != nil {
 			s.logf("план Codex %s: %v", sid, err)
 		}
-		return []planItem{{Text: "План Codex не прочитался", State: "pending", Src: planSrcErr}}
+		return []planItem{{Text: "План Codex не прочитался", State: "pending", Src: planSrcErr}}, time.Time{}
 	}
 	out := make([]planItem, 0, len(p.Plan))
 	for _, step := range p.Plan {
@@ -115,5 +116,18 @@ func (s *server) appPlanRead(sid string) []planItem {
 		}
 		out = append(out, planItem{Text: step.Text, State: state})
 	}
-	return out
+	return out, at
+}
+
+func (s *server) appChatPlan(sid string) ([]planItem, string) {
+	native, nativeAt := s.appPlanRead(sid)
+	panel, template, panelAt, badFile := sessionPlanFile(s.cfg.Home, sid, "", time.Time{})
+	// Пустой снимок или ошибка не скрывают шаги из другого источника.
+	if len(panel) > 0 && (len(native) == 0 || panelAt.After(nativeAt)) {
+		return panel, template
+	}
+	if len(native) > 0 {
+		return native, ""
+	}
+	return planFileError(badFile), ""
 }

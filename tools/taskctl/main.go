@@ -151,6 +151,11 @@ const usageText = `taskctl: механика канбан-доски docs/TASKS.
                                               JSON со stdin, признак ложится
                                               без срока и паркует задачу
                                               причиной «вопрос: ...»
+  ui set <ID> --file <путь|->                   записать классификацию UI из JSON
+  ui check <ID> [--json]                       показать основание допуска UI
+  decide <ID> --ui-present [--json]            сохранить и показать снимок UI
+  decide <ID> --ui-answer <снимок> --ui-verdict approve|reject --source <сообщение>
+      --by человек "<дословный ответ>"         записать ответ на предъявленный снимок
   decide <ID> --ask «имя» [--who человек|исполнитель] --hint "..."|--tie "..." [--option "..."] "вопрос"
                                               завести открытую развилку в
                                               разделе «Развилки» записи
@@ -520,7 +525,7 @@ func main() {
 		return
 	}
 	cliTxEnabled = cliNeedsDraftLock(args)
-	cliReadOnly = args[0] == "show" || args[0] == "elapsed"
+	cliReadOnly = args[0] == "show" || args[0] == "elapsed" || (args[0] == "ui" && len(args) > 1 && args[1] == "check")
 	cliReviewFiles = args[0] == "review"
 	logStart, logCmd = gdir, args[0]
 	if args[0] == "draft" && len(args) > 1 && draftSubs[args[1]] {
@@ -531,6 +536,7 @@ func main() {
 	}
 	var msg string
 	var err error
+	var exitCode int
 	switch args[0] {
 	case "init":
 		fs := flag.NewFlagSet("init", flag.ExitOnError)
@@ -802,10 +808,17 @@ func main() {
 		needArgs(pos, 1, 1, "ask <ID> [--question \"...\"] [--session SID]")
 		p.ID, p.Stdin = pos[0], os.Stdin
 		msg, err = cmdAsk(root(*dir), p)
+	case "ui":
+		msg, exitCode, err = runUICommand(gdir, args[1:])
 	case "decide":
 		fs := flag.NewFlagSet("decide", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")
 		var p DecideParams
+		fs.BoolVar(&p.UI.Present, "ui-present", false, "предъявить снимок проектирования UI")
+		fs.StringVar(&p.UI.Answer, "ui-answer", "", "идентификатор предъявленного снимка UI")
+		fs.StringVar(&p.UI.Verdict, "ui-verdict", "", "решение человека approve или reject")
+		fs.StringVar(&p.UI.Source, "source", "", "ссылка на сообщение или другой источник ответа человека")
+		fs.BoolVar(&p.UI.JSON, "json", false, "машинный вывод снимка UI")
 		fs.StringVar(&p.SelectionReply, "selection-reply", "", "ключ сообщения с машинным выбором")
 		fs.BoolVar(&p.SelectionRepeatOnly, "selection-repeat-only", false, "только точный повтор принятого вложения")
 		fs.StringVar(&p.Selection, "selection", "", "машинный выбор вариантов JSON, отдельно от слов человека")
@@ -826,11 +839,34 @@ func main() {
 		commitFlags(fs, &p.Commit)
 		pos := frame.ParseArgs(fs, args[1:])
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "answer" {
+			switch f.Name {
+			case "answer":
 				p.AnswerSet = true
+			case "ui-present", "ui-answer", "ui-verdict", "source", "json":
+				p.UI.Requested = true
 			}
 		})
 		switch {
+		case p.UI.active():
+			p.UI.Start = *dir
+			var unrelated string
+			fs.Visit(func(f *flag.Flag) {
+				switch f.Name {
+				case "C", "by", "m", "push", "ui-present", "ui-answer", "ui-verdict", "source", "json":
+				default:
+					unrelated = f.Name
+				}
+			})
+			if unrelated != "" {
+				fail(fmt.Errorf("параметр --%s неприменим к решению по снимку UI", unrelated))
+			}
+			if p.UI.Present {
+				needArgs(pos, 1, 1, "decide <ID> --ui-present [--json]")
+			} else {
+				needArgs(pos, 2, 2, "decide <ID> --ui-answer <снимок> --ui-verdict approve|reject --source <сообщение> --by человек «дословный ответ»")
+				p.Text = pos[1]
+			}
+			p.ID = pos[0]
 		case p.Selection != "":
 			needArgs(pos, 1, 1, "decide <ID> --selection JSON")
 			p.ID = pos[0]
@@ -1559,6 +1595,9 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	logRun(0)
+	logRun(exitCode)
 	fmt.Println(msg)
+	if exitCode != 0 {
+		os.Exit(exitCode)
+	}
 }

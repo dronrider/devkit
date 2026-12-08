@@ -18,6 +18,7 @@ import (
 
 // DecideParams это разобранные аргументы команды.
 type DecideParams struct {
+	UI                  uiDecisionParams
 	SelectionReply      string
 	SelectionRepeatOnly bool
 	Selection           string
@@ -97,6 +98,9 @@ func runDecide(root string, p DecideParams, d *askDeps, env func(string) string)
 	}
 	if p.Now.IsZero() {
 		p.Now = time.Now()
+	}
+	if p.UI.active() {
+		return runUIDecide(root, p)
 	}
 	path, kind, err := decideRecord(root, p.ID)
 	if err != nil && p.SelectionRepeatOnly && p.Selection != "" && idRe.MatchString(p.ID) {

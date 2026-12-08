@@ -42,23 +42,31 @@ var errDraftChanged = errors.New("материал изменился при в�
 // cliReadOutside runs a read-only external check without the board lock and
 // refuses to continue when a writer changed its inputs in the meantime.
 func cliReadOutside(root string, check func() error) error {
+	return cliReadOutsideWith(root, collectDocs, check)
+}
+
+func cliReadOutsideWith(root string, read func(string) (map[string]drafttx.Image, error), check func() error) error {
 	if cliTx == nil {
 		return check()
 	}
 	lock := cliTx
 	cliTx = nil
 	var err error
-	cliTx, err = draftReadOutside(root, cliMainRoot, lock, check)
+	cliTx, err = draftReadOutsideWith(root, cliMainRoot, lock, read, check)
 	return err
 }
 
 func draftReadOutside(root, main string, lock *drafttx.Lock, check func() error) (*drafttx.Lock, error) {
+	return draftReadOutsideWith(root, main, lock, collectDocs, check)
+}
+
+func draftReadOutsideWith(root, main string, lock *drafttx.Lock, read func(string) (map[string]drafttx.Image, error), check func() error) (*drafttx.Lock, error) {
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		lock.Close()
 		return nil, err
 	}
-	before, err := collectDocs(root)
+	before, err := read(root)
 	if err != nil {
 		lock.Close()
 		return nil, err
@@ -72,7 +80,7 @@ func draftReadOutside(root, main string, lock *drafttx.Lock, check func() error)
 			return nil, err
 		}
 		if mainCanonical != canonical {
-			mainBefore, err = collectDocs(main)
+			mainBefore, err = read(main)
 			if err != nil {
 				lock.Close()
 				return nil, err
@@ -100,7 +108,7 @@ func draftReadOutside(root, main string, lock *drafttx.Lock, check func() error)
 			lock.Close()
 			return nil, fmt.Errorf("%w: путь основного дерева изменился", errDraftChanged)
 		}
-		mainAfter, mainErr := collectDocs(main)
+		mainAfter, mainErr := read(main)
 		if mainErr != nil {
 			lock.Close()
 			return nil, mainErr
@@ -110,7 +118,7 @@ func draftReadOutside(root, main string, lock *drafttx.Lock, check func() error)
 			return nil, errDraftChanged
 		}
 	}
-	after, err := collectDocs(root)
+	after, err := read(root)
 	if err != nil {
 		lock.Close()
 		return nil, err
@@ -152,7 +160,7 @@ func cliNeedsDraftLock(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "add", "set", "dep", "sort", "list", "show", "id", "move", "ask", "decide", "fail", "debt", "debt-done", "arm", "plan", "chain", "file", "progress", "elapsed", "spend", "lint", "closable", "close", "batch", "slot", "pilot", "stops", "kinds", "remind":
+	case "add", "set", "dep", "sort", "list", "show", "id", "move", "ask", "decide", "ui", "fail", "debt", "debt-done", "arm", "plan", "chain", "file", "progress", "elapsed", "spend", "lint", "closable", "close", "batch", "slot", "pilot", "stops", "kinds", "remind":
 		return true
 	case "team":
 		return len(args) > 1 && args[1] == "show"

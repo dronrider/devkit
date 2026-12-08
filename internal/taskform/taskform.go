@@ -29,6 +29,7 @@ const (
 	Situation    = "## Что происходит"
 	Want         = "## Чего хотим"
 	Bounds       = "## Границы"
+	UI           = "## Проектирование UI"
 	Forks        = "## Развилки"
 	DoD          = "## DoD"
 	Rank         = "## Ранг"
@@ -45,7 +46,7 @@ const (
 // «Проверкой» потому, что раздел выката пишет слияние, а вывод прогона
 // вкладывается уже после выката.
 var Sections = []string{
-	Situation, Want, Bounds, Forks, DoD, Rank,
+	Situation, Want, Bounds, UI, Forks, DoD, Rank,
 	Acceptance, Stages, Review, Scenario, Merged, Verification,
 }
 

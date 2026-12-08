@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -111,16 +112,22 @@ func Run(root string, args []string, limit time.Duration) (string, error) {
 // обрыв больше часов. Обрыв по контексту убивает ту же группу процессов, что и
 // предел.
 func RunContext(ctx context.Context, root string, args []string, limit time.Duration) (string, error) {
-	return runContext(ctx, root, args, limit, false)
+	return runContext(ctx, root, args, limit, false, nil)
 }
 
 // RunRaw preserves stdout bytes and keeps diagnostics separate. Its deadline
 // applies to local-looking commands too: partial clones may fetch a blob.
 func RunRaw(root string, args []string, limit time.Duration) (string, error) {
-	return runContext(context.Background(), root, args, limit, true)
+	return runContext(context.Background(), root, args, limit, true, nil)
 }
 
-func runContext(ctx context.Context, root string, args []string, limit time.Duration, raw bool) (string, error) {
+// RunInput выполняет локальную Git-команду с входом и тем же пределом,
+// что у RunRaw. Вывод и диагностика остаются в отдельных потоках.
+func RunInput(root string, args []string, input io.Reader, limit time.Duration) (string, error) {
+	return runContext(context.Background(), root, args, limit, true, input)
+}
+
+func runContext(ctx context.Context, root string, args []string, limit time.Duration, raw bool, input io.Reader) (string, error) {
 	if len(args) == 0 {
 		return "", fmt.Errorf("git позван без команды")
 	}
@@ -129,6 +136,7 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 		full = append([]string{"-C", root}, args...)
 	}
 	cmd := exec.Command("git", full...)
+	cmd.Stdin = input
 	ssh := ""
 	if remoteCmds[args[0]] {
 		configArgs := []string{"config", "--get", "core.sshCommand"}

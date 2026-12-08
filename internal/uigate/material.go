@@ -1,0 +1,170 @@
+package uigate
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/dronrider/devkit/internal/gitrun"
+)
+
+// ReadMaterial fingerprints ordinary Git blobs and the same paths in the
+// current worktree. Paths are relative to the project, including in a subdir.
+func ReadMaterial(root string, material Material) (Files, error) {
+	if err := material.validate(); err != nil {
+		return Files{}, err
+	}
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return Files{}, err
+	}
+	resolved, err := gitrun.Run(root, []string{"--no-replace-objects", "rev-parse", "--verify", material.Commit + "^{commit}"}, limit)
+	if err != nil {
+		return Files{}, fmt.Errorf("Git-коммит %s недоступен: %w", material.Commit, err)
+	}
+
+	if resolved != material.Commit {
+		return Files{}, fmt.Errorf("%s не является полным хешем коммита", material.Commit)
+	}
+
+	files := slices.Clone(material.Files)
+	slices.Sort(files)
+	args := append([]string{"--no-replace-objects", "--literal-pathspecs", "ls-tree", "-rz", material.Commit, "--"}, files...)
+	tree, err := gitrun.RunRaw(root, args, limit)
+	if err != nil {
+		return Files{}, fmt.Errorf("состав комплекта в Git недоступен: %w", err)
+	}
+	blobs := make(map[string]string, len(files))
+	for row := range strings.SplitSeq(tree, "\x00") {
+		entry, name, found := strings.Cut(row, "\t")
+		if found {
+			fields := strings.Fields(entry)
+			if len(fields) == 3 && (fields[0] == "100644" || fields[0] == "100755") && fields[1] == "blob" {
+				blobs[name] = fields[2]
+			}
+		}
+	}
+	committed := make([]filePrint, 0, len(files))
+	rawWorktree := make([]filePrint, 0, len(files))
+	worktree := make([]filePrint, 0, len(files))
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return Files{}, err
+	}
+	defer dir.Close()
+	for _, name := range files {
+		blob, found := blobs[name]
+		if !found {
+			return Files{}, fmt.Errorf("выбранный путь %q отсутствует в Git-коммите %s или не является обычным файлом", name, material.Commit)
+		}
+		content, err := gitrun.RunRaw(root, []string{"--no-replace-objects", "cat-file", "blob", blob}, limit)
+		if err != nil {
+			return Files{}, fmt.Errorf("выбранный файл %q в Git недоступен: %w", name, err)
+		}
+		current, err := worktreeFile(dir, name)
+		if err != nil {
+			return Files{}, fmt.Errorf("выбранный файл %q в рабочем дереве недоступен: %w", name, err)
+		}
+		stored := filePrint{name, fileSHA([]byte(content))}
+		raw := filePrint{name, fileSHA(current)}
+		effective := raw
+		if raw != stored {
+			normalized, err := normalizedBlob(root, name, current, limit)
+			if err != nil {
+				return Files{}, err
+			}
+			if normalized == blob {
+				effective = stored
+			}
+		}
+		committed = append(committed, stored)
+		rawWorktree = append(rawWorktree, raw)
+		worktree = append(worktree, effective)
+	}
+	return Files{
+		Committed: digest("mat1-", committed), Worktree: digest("mat1-", worktree),
+		rawWorktree: digest("mat1-", rawWorktree),
+	}, nil
+}
+
+type filePrint struct {
+	Path string
+	SHA  string
+}
+
+func fileSHA(content []byte) string {
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:])
+}
+
+func normalizedBlob(root, name string, content []byte, limit time.Duration) (string, error) {
+	attrs, err := gitrun.RunRaw(root, []string{"check-attr", "-z", "filter", "--", name}, limit)
+	if err != nil {
+		return "", err
+	}
+	parts := strings.Split(attrs, "\x00")
+	if len(parts) != 4 || parts[0] != name || parts[1] != "filter" || parts[3] != "" {
+		return "", fmt.Errorf("Git не вернул атрибуты выбранного файла %q", name)
+	}
+	// A custom clean filter may execute an external command or discard
+	// changes. Only Git's built-in checkout conversions define equivalence.
+	if parts[2] != "unspecified" && parts[2] != "unset" {
+		return "", nil
+	}
+	id, err := gitrun.RunInput(root, []string{"hash-object", "--path=" + name, "--stdin"}, bytes.NewReader(content), limit)
+	return strings.TrimSpace(id), err
+}
+
+// ConfirmWorktree rechecks exact disk bytes without running Git under the
+// board lock. A concurrent rewrite requires a new read outside the lock.
+func (f Files) ConfirmWorktree(root string, material Material) error {
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	names := slices.Clone(material.Files)
+	slices.Sort(names)
+	files := make([]filePrint, 0, len(names))
+	for _, name := range names {
+		content, err := worktreeFile(dir, name)
+		if err != nil {
+			return fmt.Errorf("выбранный файл %q в рабочем дереве недоступен: %w", name, err)
+		}
+		files = append(files, filePrint{name, fileSHA(content)})
+	}
+	if digest("mat1-", files) != f.rawWorktree {
+		return fmt.Errorf("выбранные файлы изменились во время проверки. Повторите команду")
+	}
+	return nil
+}
+
+func worktreeFile(dir *os.Root, name string) ([]byte, error) {
+	components := strings.Split(name, "/")
+	for i := range components {
+		p := filepath.Join(components[:i+1]...)
+		info, err := dir.Lstat(p)
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("символическая ссылка %q", p)
+		}
+		if i == len(components)-1 && !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("%q не является обычным файлом", p)
+		}
+	}
+	file, err := dir.Open(filepath.FromSlash(name))
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return io.ReadAll(file)
+}

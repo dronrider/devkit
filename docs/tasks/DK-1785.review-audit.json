@@ -1,4 +1,42 @@
 {
+  "version": 1,
+  "id": "DK-1785",
+  "base_sha": "f91e6f1c02cd4ef1ed8aeff26b7844bf89efc8c3",
+  "head_sha": "94e3f035bdbe43b907fc4ce1bd261973ca6c0ac9",
+  "code_hash": "87a5ad023d0caa92576434fbc6cf53204cd448d8bfb8736950cb164368b739f0",
+  "task_hash": "a3b666b23384340d0a82901b5ac5893cb7769c8e4705b4d690aee95843b15fd0",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "58d345c7bb5963507781803cf68e9e9e675763ff8f7af841a247cfcb709c7650"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
   "architecture": {
     "goal": "Подтвердить вычисляемые результаты Percent и expressAttemptURL штатными командами аудита.",
     "decision": "Расширить подписанный результат версии 2 полями Go. После проверки подписи и Git-снимка разобрать Go AST, все точки возврата и точное использование результата.",
@@ -13,13 +51,11 @@
       "tools/taskctl/runtime_go_result_test.go:297 сверяет две команды аудита. Строки 320–388 проверяют 11 подмен.",
       "tools/taskctl/runtime_result_test.go:17 подтверждает совместимость действующей формы JavaScript.",
       "После перебазирования git range-diff f4fb82699..82b3c1d55 fd24d3d7e..7a64d3df9 подтвердил совпадение девяти коммитов. Хеши кода, постановки и источников правил, а также штатные цели аудита совпали.",
-      "Повторное перебазирование fd24d3d7e..dfb32277d на 3f3de7e74..86a10cff7 сохранило все десять патчей по git range-diff. Итоговые деревья отличаются только доской. Хеши кода, постановки и правил, перечни файлов и штатные цели аудита совпали."
+      "Повторное перебазирование fd24d3d7e..dfb32277d на 3f3de7e74..86a10cff7 сохранило все десять патчей по git range-diff. Итоговые деревья отличаются только доской. Хеши кода, постановки и правил, перечни файлов и штатные цели аудита совпали.",
+      "На базе f91e6f1c0 git range-diff подтвердил все 11 патчей. Четыре файла Go совпали с c02ca6442. В checkNameEntry подписанный результат по-прежнему выбирается отдельно от новых форм writes, а declaration и parseFile сохраняют прежний контракт.",
+      "Повторный regcheck TestCLIRuntimeGoResult на базе f91e6f1c0 дал красный результат на старом коде и зелёный на 94e3f035b. Целевой прогон internal подтвердил Go, JavaScript и действующие доказательства результата."
     ]
   },
-  "base_sha": "3f3de7e74b75c7edbbd210148c8723a9dd5dfd89",
-  "code_hash": "ce64e2885eac3a4d991224b633a0140cd468ad531ff68f3d1d7ad7bb69b15550",
-  "head_sha": "86a10cff74959cc8c9981d2c2d5605d5455935a3",
-  "id": "DK-1785",
   "rules": [
     {
       "applicability": "applicable",
@@ -70,7 +106,7 @@
             ],
             "caller": [
               {
-                "location": "internal/reviewaudit/naming.go:177",
+                "location": "internal/reviewaudit/naming.go:182",
                 "text": "Операция вызывается из проверки результата или потребителя."
               }
             ],
@@ -1154,7 +1190,7 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/queries_go.go:55",
+                "location": "internal/reviewaudit/queries_go.go:90",
                 "text": "Операция, которая возвращает причину или признак отказа.",
                 "quote": "func (g *queryGoSource) declaration(ref string) (queryFunc, error) {"
               }
@@ -1504,7 +1540,7 @@
             ],
             "classification_definition": [
               {
-                "location": "internal/reviewaudit/naming.go:1079",
+                "location": "internal/reviewaudit/naming.go:1087",
                 "text": "Операция, которая возвращает причину или признак отказа.",
                 "quote": "func evidenceLocation(ref string) (path string, line int, fromBase bool, err error) {"
               }
@@ -3914,7 +3950,7 @@
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1879",
+                "location": "tools/taskctl/README.md:1910",
                 "text": "Фрагмент справки.",
                 "quote": "Обычный прогон и `negative` проходят через один `return` и дают разные"
               }
@@ -3935,7 +3971,7 @@
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1892",
+                "location": "tools/taskctl/README.md:1923",
                 "text": "Фрагмент справки.",
                 "quote": "В `template_data` укажите строку объявления"
               }
@@ -3956,7 +3992,7 @@
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1898",
+                "location": "tools/taskctl/README.md:1929",
                 "text": "Фрагмент справки.",
                 "quote": "получать результат проверяемой функции напрямую в аргументе."
               }
@@ -3977,7 +4013,7 @@
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:1915",
+                "location": "tools/taskctl/README.md:1946",
                 "text": "Фрагмент справки.",
                 "quote": "taskctl review audit-record IRC-126 --rule STYLE-001"
               }
@@ -4025,7 +4061,7 @@
         {
           "object": "TEST-002 tools/taskctl/runtime_go_result_test.go:119",
           "location": "tools/taskctl/runtime_go_result_test.go:119",
-          "observation": "Красный на бинарнике a5c640d9f по запрету Go. Изолированная проба на 13b66186e воспроизвела три ложных подтверждения. На 44c4ee75c целевой CLI приводит все доказательства к ожидаемым статусам.",
+          "observation": "Красный на бинарнике a5c640d9f по запрету Go. Изолированная проба на 13b66186e воспроизвела три ложных подтверждения. На 44c4ee75c целевой CLI приводит все доказательства к ожидаемым статусам. Повторный regcheck для TestCLIRuntimeGoResult на базе f91e6f1c0 дал красный результат на старом taskctl без поддержки Go и зелёный на 94e3f035b.",
           "result": "checked"
         }
       ],
@@ -4524,6 +4560,15 @@
       "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити."
     },
     {
+      "id": "project-architecture:block-cb2e71352723d930",
+      "source": "project-architecture",
+      "text": "- Финальный ответ обычного чата Codex передаёт дашборду текст для ленты\n  и исход хода через `turn/start.outputSchema`. Только подтверждённое\n  ожидание операции сохраняет билет. Ход и поколение билета сверяются\n  с историей исходной нити при восстановлении или повторной доставке.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В docs/ARCHITECTURE.md:104 описан ответ обычного чата Codex и восстановление билета. Аудит результата получает подписанный JSON через taskctl и не использует состояние чата.",
+      "evidence": []
+    },
+    {
       "applicability": "not_applicable",
       "evidence": [],
       "id": "project-architecture:block-3380b0e14dbf5e5c",
@@ -4612,13 +4657,13 @@
       "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска."
     },
     {
-      "applicability": "not_applicable",
-      "evidence": [],
-      "id": "project-architecture:block-ead6f9839998fd97",
-      "reason": "Правило задаёт устройство дашборда или восстановление конвейера. Проверка результата в internal/reviewaudit не меняет их пути исполнения.",
-      "result": "checked",
+      "id": "project-architecture:block-94b25098e47c91a3",
       "source": "project-architecture",
-      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную."
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВ сохранённом времени старта `Z` и `+00:00` означают UTC. Оба варианта\nчитаются на системном Python 3.9.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В docs/ARCHITECTURE.md:164 описан разбор старого журнала, включая время старта в UTC. Аудит результата сверяет Git-снимок и значения подписанного прогона без чтения журнала запуска.",
+      "evidence": []
     },
     {
       "applicability": "not_applicable",
@@ -4792,8 +4837,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "block-b3298c360a523f07 tools/taskctl/README.md:1871",
-          "location": "tools/taskctl/README.md:1871",
+          "object": "block-b3298c360a523f07 tools/taskctl/README.md:1902",
+          "location": "tools/taskctl/README.md:1902",
           "observation": "Объяснены обязательные поля и ограничения примеров. Карточка после вычитки переносит описание JavaScript на самостоятельное предложение.",
           "result": "checked"
         }
@@ -4804,39 +4849,5 @@
       "source": "project-style",
       "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
     }
-  ],
-  "sources": [
-    {
-      "name": "common-architecture",
-      "path": "common:RULES.architecture.md",
-      "status": "present",
-      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
-    },
-    {
-      "name": "common-style",
-      "path": "common:RULES.style.md",
-      "status": "present",
-      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
-    },
-    {
-      "name": "common-tests",
-      "path": "common:RULES.md",
-      "status": "present",
-      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
-    },
-    {
-      "name": "project-architecture",
-      "path": "project:docs/ARCHITECTURE.md",
-      "status": "present",
-      "hash": "e23a9e4e699c2b240b99553dc8aac04d1750dfdef8a00232664a00c205d780fc"
-    },
-    {
-      "name": "project-style",
-      "path": "project:docs/STYLEGUIDE.md",
-      "status": "present",
-      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
-    }
-  ],
-  "task_hash": "a3b666b23384340d0a82901b5ac5893cb7769c8e4705b4d690aee95843b15fd0",
-  "version": 1
+  ]
 }

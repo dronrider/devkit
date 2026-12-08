@@ -97,7 +97,7 @@ func uiTaskImage(root, id string) (string, drafttx.Image, error) {
 }
 
 func saveUIRecord(root, rel string, before drafttx.Image, record uigate.Record, commit CommitOpts) (string, error) {
-	doc, err := uigate.WriteRecord(string(before.Data), record)
+	doc, err := uigate.DocumentWithRecord(string(before.Data), record)
 	if err != nil {
 		return "", err
 	}
@@ -281,7 +281,7 @@ func runUIDecide(root string, p DecideParams) (string, error) {
 	}
 	in := uiInput(root, params.Start, p.ID, rel, image, true)
 	if params.Present {
-		shown, err := uigate.Present(in)
+		shown, err := uigate.PrepareSnapshot(in)
 		if err != nil {
 			return "", err
 		}

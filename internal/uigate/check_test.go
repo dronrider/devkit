@@ -53,7 +53,7 @@ func checkCode(t *testing.T, in Input, wantStatus, wantCode string) Result {
 
 func approve(t *testing.T, in Input) *Record {
 	t.Helper()
-	shown, err := Present(in)
+	shown, err := PrepareSnapshot(in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestAnswerRequiresPresentedSubjectAndHuman(t *testing.T) {
 	in.Record.Basis, in.Record.Material = Waiver, nil
 	in.Record.Waiver = &Limits{Boundary: "Только экран заказа", Acceptance: "Проверить доступность"}
 	in.Files = Files{}
-	shown, err := Present(in)
+	shown, err := PrepareSnapshot(in)
 	if err != nil {
 		t.Fatal(err)
 	}

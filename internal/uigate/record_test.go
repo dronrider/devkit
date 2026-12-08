@@ -12,7 +12,7 @@ func TestRecordRoundTripPreservesCard(t *testing.T) {
 		"~~~markdown\n" + taskform.UI + "\n~~~\n\n## DoD\n\nГотово.\n\n## Ход работы\n\nСтрока работы.\n"
 	in := testInput(testDesign())
 	record := approve(t, in)
-	saved, err := WriteRecord(doc, *record)
+	saved, err := DocumentWithRecord(doc, *record)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestRecordRoundTripPreservesCard(t *testing.T) {
 	checkCode(t, in, Ready, "design-approved")
 
 	decoded.Verification = "Только новое поле"
-	updated, err := WriteRecord(saved, *decoded)
+	updated, err := DocumentWithRecord(saved, *decoded)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,7 +39,7 @@ func ReadRecord(doc string) (*Record, error) {
 	return &record, nil
 }
 
-func WriteRecord(doc string, record Record) (string, error) {
+func DocumentWithRecord(doc string, record Record) (string, error) {
 	first, last, _, err := section(doc)
 	if err != nil {
 		return "", err

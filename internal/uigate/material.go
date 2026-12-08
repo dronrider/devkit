@@ -76,7 +76,7 @@ func ReadMaterial(root string, material Material) (Files, error) {
 		raw := filePrint{name, fileSHA(current)}
 		effective := raw
 		if raw != stored {
-			normalized, err := normalizedBlob(root, name, current, limit)
+			normalized, err := normalizedBlobID(root, name, current, limit)
 			if err != nil {
 				return Files{}, err
 			}
@@ -104,7 +104,7 @@ func fileSHA(content []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func normalizedBlob(root, name string, content []byte, limit time.Duration) (string, error) {
+func normalizedBlobID(root, name string, content []byte, limit time.Duration) (string, error) {
 	attrs, err := gitrun.RunRaw(root, []string{"check-attr", "-z", "filter", "--", name}, limit)
 	if err != nil {
 		return "", err

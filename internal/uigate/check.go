@@ -281,7 +281,7 @@ func includes(agreed, target map[string]string) bool {
 	return true
 }
 
-func Present(in Input) (Snapshot, error) {
+func PrepareSnapshot(in Input) (Snapshot, error) {
 	if in.RecordError != nil {
 		return Snapshot{}, in.RecordError
 	}
@@ -303,7 +303,7 @@ func RecordAnswer(in Input, key, verdict, by, source, answer string, now time.Ti
 	if by != "человек" || !nonempty(source, answer) || (verdict != Approve && verdict != Reject) {
 		return Record{}, fmt.Errorf("укажите человеческого автора, источник, дословный ответ и решение approve или reject")
 	}
-	shown, err := Present(in)
+	shown, err := PrepareSnapshot(in)
 	if err != nil {
 		return Record{}, err
 	}

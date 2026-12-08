@@ -25,12 +25,12 @@ func ReadMaterial(root string, material Material) (Files, error) {
 	if err != nil {
 		return Files{}, err
 	}
-	resolved, err := gitrun.Run(root, []string{"--no-replace-objects", "rev-parse", "--verify", material.Commit + "^{commit}"}, limit)
+	resolved, err := gitrun.RunRaw(root, []string{"--no-replace-objects", "rev-parse", "--verify", material.Commit + "^{commit}"}, limit)
 	if err != nil {
 		return Files{}, fmt.Errorf("Git-коммит %s недоступен: %w", material.Commit, err)
 	}
 
-	if resolved != material.Commit {
+	if strings.TrimSpace(resolved) != material.Commit {
 		return Files{}, fmt.Errorf("%s не является полным хешем коммита", material.Commit)
 	}
 

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dronrider/devkit/internal/gitrun"
 )
 
 func gitTest(t *testing.T, root string, args ...string) string {
@@ -131,6 +133,20 @@ func TestMaterialRespectsGitCheckoutLineEndings(t *testing.T) {
 	files, err = ReadMaterial(root, m)
 	if err != nil || files.Committed == files.Worktree {
 		t.Fatalf("Git-нормализация скрыла изменение файла: %+v %v", files, err)
+	}
+}
+
+func TestMaterialDeadlineCoversCommitResolution(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(gitrun.TimeoutEnv, "100ms")
+	t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))
+	script := "#!/bin/sh\ncase \"$*\" in *rev-parse*) /bin/sleep 2 ;; esac\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(root, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ReadMaterial(root, *testDesign().Material)
+	if err == nil || !strings.Contains(err.Error(), "не кончился за") {
+		t.Fatalf("ожидался таймаут подтверждения коммита Git, получено %v", err)
 	}
 }
 

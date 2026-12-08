@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -129,5 +130,5 @@ func runAppPlanBrowser(t *testing.T, e *testEnv, sid, other string, advance func
 	if err != nil {
 		t.Fatalf("кружок плана в Chromium: %v\n%s", err, out)
 	}
-	t.Log(string(out))
+	t.Log(strings.TrimSpace(string(out)))
 }

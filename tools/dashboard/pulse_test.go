@@ -282,6 +282,8 @@ func TestPulseAppPlanBelongsToProject(t *testing.T) {
 }
 
 func TestPulseAppPlanSources(t *testing.T) {
+	machineHome := t.TempDir()
+	t.Setenv("DEVKIT_DASH_HOME", machineHome)
 	e, client := appEnv(t)
 	sid := appStartChat(t, e, client, "основной чат")
 	other := appStartChat(t, e, client, "соседний чат")
@@ -336,7 +338,7 @@ func TestPulseAppPlanSources(t *testing.T) {
 	assertPlan(query, "этап Codex", "in_progress", "")
 	panel(e.home, `{"template":"bug","items":[{"text":"этап панели","state":"in_progress"}]}`, now.Add(time.Second))
 	assertPlan(query, "этап панели", "in_progress", "bug")
-	panel(realHome(), `[{"text":"этап из дома пользователя","state":"completed"}]`, now.Add(2*time.Second))
+	panel(machineHome, `[{"text":"этап из дома пользователя","state":"completed"}]`, now.Add(2*time.Second))
 	assertPlan(query, "этап из дома пользователя", "completed", "")
 	panel(e.home, `{`, now.Add(3*time.Second))
 	assertPlan(query, "этап из дома пользователя", "completed", "")
@@ -348,7 +350,7 @@ func TestPulseAppPlanSources(t *testing.T) {
 	assertPlan(query, "этап из дома пользователя", "completed", "")
 	assertPlan("task=XR-1&sid="+other, "соседний чат", "pending", "")
 	assertPlan("task=XR-1", "ведущий задачи", "completed", "")
-	panel(realHome(), `[]`, now.Add(4*time.Second))
+	panel(machineHome, `[]`, now.Add(4*time.Second))
 	native(sid, "th-1", "turn-1", `[{"step":"этап Codex","status":"completed"}]`)
 	stampNative(now.Add(3 * time.Second))
 	panel(e.home, `[]`, now.Add(4*time.Second))

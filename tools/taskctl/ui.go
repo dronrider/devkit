@@ -343,14 +343,14 @@ func formatUIPresentation(s uigate.Snapshot) string {
 		{"Ограничения", c.Subject.Constraints}, {"Потребители", c.Subject.Consumers},
 		{"Изменения", c.Subject.Changes},
 	} {
-		writeUISubjectPart(&out, part.name, part.values)
+		out.WriteString(formatUISubjectPart(part.name, part.values))
 	}
 	if c.Material != nil {
 		fmt.Fprintf(&out, "Материал %s\nGit-коммит %s\nФайлы\n", s.MaterialID, c.Material.Commit)
 		for _, path := range c.Material.Files {
 			fmt.Fprintf(&out, "- %s\n", path)
 		}
-		writeUISubjectPart(&out, "Выбранные элементы", c.Material.Elements)
+		out.WriteString(formatUISubjectPart("Выбранные элементы", c.Material.Elements))
 		fmt.Fprintf(&out, "Просмотр редакции\n%s\n", c.Material.View)
 	} else {
 		fmt.Fprintf(&out, "Разрешение работать без макета\nГраницы\n%s\nУсловия приёмки\n%s\n", c.Waiver.Boundary, c.Waiver.Acceptance)
@@ -361,9 +361,11 @@ func formatUIPresentation(s uigate.Snapshot) string {
 	return out.String()
 }
 
-func writeUISubjectPart(out *strings.Builder, name string, values map[string]string) {
-	fmt.Fprintln(out, name)
+func formatUISubjectPart(name string, values map[string]string) string {
+	var out strings.Builder
+	fmt.Fprintln(&out, name)
 	for _, id := range slices.Sorted(maps.Keys(values)) {
-		fmt.Fprintf(out, "- %s (%s)\n", id, values[id])
+		fmt.Fprintf(&out, "- %s (%s)\n", id, values[id])
 	}
+	return out.String()
 }

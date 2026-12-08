@@ -32,8 +32,8 @@ func ReadRecord(doc string) (*Record, error) {
 	if schema.Version != 0 && schema.Version != Version {
 		return &Record{Classification: Classification{Version: schema.Version}}, nil
 	}
-	var record Record
-	if err := readJSON(data, &record); err != nil {
+	record, err := decodeJSON[Record](data)
+	if err != nil {
 		return nil, err
 	}
 	return &record, nil
@@ -85,29 +85,30 @@ func section(doc string) (first, last int, body string, err error) {
 }
 
 func ReadClassification(data []byte) (Classification, error) {
-	var c Classification
-	if err := readJSON(data, &c); err != nil {
+	c, err := decodeJSON[Classification](data)
+	if err != nil {
 		return c, err
 	}
 	return c.canonical(), nil
 }
 
-func readJSON(data []byte, out any) error {
+func decodeJSON[T any](data []byte) (T, error) {
+	var value T
 	// The standard decoder silently takes the last duplicate key. Reject the
 	// ambiguity before decoding either the current subject or a human answer.
 	tokens := json.NewDecoder(bytes.NewReader(data))
 	if err := uniqueKeys(tokens); err != nil {
-		return fmt.Errorf("раздел «Проектирование UI»: %w", err)
+		return value, fmt.Errorf("раздел «Проектирование UI»: %w", err)
 	}
 	reader := json.NewDecoder(bytes.NewReader(data))
 	reader.DisallowUnknownFields()
-	if err := reader.Decode(out); err != nil {
-		return fmt.Errorf("раздел «Проектирование UI»: %w", err)
+	if err := reader.Decode(&value); err != nil {
+		return value, fmt.Errorf("раздел «Проектирование UI»: %w", err)
 	}
 	if err := reader.Decode(new(any)); err != io.EOF {
-		return fmt.Errorf("раздел «Проектирование UI» содержит данные после JSON")
+		return value, fmt.Errorf("раздел «Проектирование UI» содержит данные после JSON")
 	}
-	return nil
+	return value, nil
 }
 
 func uniqueKeys(reader *json.Decoder) error {

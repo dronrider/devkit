@@ -57,7 +57,9 @@ func approve(t *testing.T, in Input) *Record {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in.Record.Presented = &shown
+	record := *in.Record
+	record.Presented = &shown
+	in.Record = &record
 	approved, err := RecordAnswer(in, shown.ID, Approve, "человек", "сообщение 17", "Принимаю редакцию.", time.Unix(20, 0))
 	if err != nil {
 		t.Fatal(err)

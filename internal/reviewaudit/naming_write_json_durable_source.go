@@ -44,9 +44,18 @@ func (s *nameStateSource) nameDurablePayload(expr ast.Expr, words []string, chec
 		}) >= 0 {
 			return false
 		}
-		basic, plain := field.Type().(*types.Basic)
+		fieldType := types.Unalias(field.Type())
+		basic, scalar := fieldType.(*types.Basic)
+		if scalar {
+			// NaN и бесконечность приводят к ошибке json.Marshal.
+			if basic.Info()&(types.IsBoolean|types.IsInteger|types.IsString) == 0 {
+				return false
+			}
+		} else if slice, ok := fieldType.(*types.Slice); !ok || types.Unalias(slice.Elem()) != types.Typ[types.String] {
+			return false
+		}
 		_, duplicate := keys[key]
-		keys[key] = !duplicate && plain && basic.Info()&(types.IsBoolean|types.IsInteger|types.IsFloat|types.IsString) != 0
+		keys[key] = !duplicate && scalar
 	}
 	for _, scalar := range keys {
 		if scalar {

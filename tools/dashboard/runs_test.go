@@ -1475,6 +1475,42 @@ func TestRunStartMixedAcceptClosesAfterSmoke(t *testing.T) {
 	testRunStartHumanAcceptCloses(t, "mixed", doc, `{"id": "XR-004", "intent": "check"}`)
 }
 
+func TestRunStartMixedAcceptRefusesTaskReturnedToWork(t *testing.T) {
+	e, c, gitLog := tasksEnv(t)
+	writeScript(t, e.bin, "git", gitFakeMoving(gitLog))
+	const id = "XR-004"
+	runTaskctl(t, e.proj, "set", id, "--accept", "mixed")
+	_, scenario, _ := strings.Cut(userAcceptDoc, "\n## Сценарий")
+	doc := readFile(t, filepath.Join(e.proj, taskFileRel(id))) + "\n## Сценарий" +
+		strings.Replace(scenario, "- вид: user", "- вид: mixed", 1) + mixedSmokeDeploy
+	goalDoc(t, e, id, doc)
+	runTaskctl(t, e.proj, "move", id, "check")
+	runTaskctl(t, e.proj, "debt-done", id, "пересечений нет")
+
+	// Реальный move приходит после чтения доски сервером и перед close.
+	if err := os.Remove(filepath.Join(e.bin, "taskctl")); err != nil {
+		t.Fatal(err)
+	}
+	real := shQuote(realTaskctlPath)
+	writeScript(t, e.bin, "taskctl", fmt.Sprintf(`
+if [ "$1" = close ]; then
+    %s move "$2" in-progress -C %s >/dev/null || exit $?
+fi
+exec %s "$@"`, real, shQuote(e.proj), real))
+
+	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/runs", `{"id":"XR-004","intent":"check"}`)
+	got := body(t, resp)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(got, "уже не ждёт смешанной приёмки") {
+		t.Fatalf("запоздалое подтверждение: %d %s", resp.StatusCode, got)
+	}
+	if got := runTaskctl(t, e.proj, "show", id); !strings.HasPrefix(got, id+" в in-progress") {
+		t.Fatalf("ожидалась задача в работе, ответ taskctl: %s", got)
+	}
+	if got := readFile(t, filepath.Join(e.proj, "docs", "TASKS-archive.md")); strings.Contains(got, id) {
+		t.Fatalf("отклонённое подтверждение переместило задачу в архив: %s", got)
+	}
+}
+
 func testRunStartHumanAcceptCloses(t *testing.T, accept, doc, request string) {
 	t.Helper()
 	e, c, gitLog := tasksEnv(t)

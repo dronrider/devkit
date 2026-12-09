@@ -182,8 +182,8 @@ class TestBoard(Box):
         self.assertIsNone(hook.board_row(self.board, "DK-99"))
 
     def test_archive_row_is_closed_without_price(self):
-        # У живого архива шесть колонок и цены нет: на месте шестой ссылка, и
-        # цена строки это «-», а не ссылка на файл задачи.
+        # В архивной строке старого формата шестая колонка содержит ссылку.
+        # Для цены возвращается «-».
         self.assertEqual(hook.find_row(self.tmp, "DK-704", "close"), ("close", "-"))
         self.assertIsNone(hook.find_row(self.tmp, "DK-12", "close"))
 

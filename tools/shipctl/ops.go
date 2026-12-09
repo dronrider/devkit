@@ -1308,7 +1308,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		return "", err
 	}
 	candidate := uiMergeCandidate{root: root, boardRef: boardRef, source: workDir, before: before, main: main, admission: admission}
-	defer candidate.close()
+	defer func() {
+		if candidate.cleanup != nil {
+			candidate.cleanup()
+		}
+	}()
 	testDir := workDir
 	// Ветка, уже вобравшая main слиянием, в ребейзе не нуждается: fast-forward
 	// у неё есть, а ребейз тут не бездействует, он расплющивает сшивку и

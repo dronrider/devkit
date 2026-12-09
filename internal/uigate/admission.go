@@ -516,7 +516,8 @@ func capturedInProgress(g gitSnapshot, id string, proof AdmissionProof) bool {
 		}
 		at, parent := g, g
 		at.commit, parent.commit = fields[0], fields[1]
-		if !containsReceipt(at, id, proof) || containsReceipt(parent, id, proof) {
+		if !containsReceipt(at, id, proof) ||
+			containsReceipt(parent, id, proof) {
 			continue
 		}
 		board, err := requireDoc(at.read, boardPath)

@@ -18,15 +18,6 @@ type uiCaptureCommit struct {
 	admission uigate.Admission
 }
 
-func (c *uiCaptureCommit) recordStageWrite(path string, before, after []byte) {
-	for i := range c.changes {
-		if c.changes[i].Path == path && bytes.Equal(c.changes[i].After.Data, before) {
-			c.changes[i].After.Data = after
-			return
-		}
-	}
-}
-
 func (c uiCaptureCommit) commit(root, message string, paths []string) error {
 	base, err := gitRun(root, "rev-parse", "HEAD")
 	if err != nil {

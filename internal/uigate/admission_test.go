@@ -71,7 +71,7 @@ func (r admissionRepo) activate(oid string) {
 	r.commit("активация")
 }
 
-func (r admissionRepo) setRecord(id, base string, record Record) string {
+func (r admissionRepo) writeCardWithRecord(id, base string, record Record) string {
 	r.t.Helper()
 	doc, err := DocumentWithRecord(base, record)
 	if err != nil {
@@ -164,7 +164,7 @@ func TestAdmissionPinsCommittedBasisAndRefusesPendingImplementation(t *testing.T
 	c.Basis, c.Material = Minor, nil
 	c.Minor = &Exception{"замена цвета", "поток сохранён", "контраст сохранён", "только кнопка заказа", "сверен цвет токена"}
 	record := Record{Classification: c}
-	doc := r.setRecord(testTask, admissionCard, record)
+	doc := r.writeCardWithRecord(testTask, admissionCard, record)
 	if a := LoadAdmission(r.root, "", testTask); a.Result.Code != "admission-uncommitted" {
 		t.Fatalf("незафиксированный предмет дал %+v", a.Result)
 	}
@@ -211,7 +211,7 @@ func TestAdmissionTracksPrerequisiteArchiveAndSelectedRef(t *testing.T) {
 	r.activate(material)
 	c := testDesign()
 	c.Material.Commit, c.ConsentTask = material, designTask
-	r.setRecord(testTask, admissionCard, Record{Classification: c})
+	r.writeCardWithRecord(testTask, admissionCard, Record{Classification: c})
 	d := testDesign()
 	d.Role, d.Reason, d.Verification = Preparation, "макет", "сценарий"
 	d.Material.Commit = material
@@ -268,7 +268,7 @@ func TestAdmissionRequiresReceiptInAnInProgressCommit(t *testing.T) {
 	c.Basis, c.Material = Waiver, nil
 	c.Waiver = &Limits{Boundary: "экран заказа", Acceptance: "сверить порядок полей"}
 	record := approve(t, testInput(c))
-	doc := r.setRecord(testTask, admissionCard, *record)
+	doc := r.writeCardWithRecord(testTask, admissionCard, *record)
 	r.commit("разрешение")
 	a := LoadAdmission(r.root, "", testTask)
 	if a.Proof == nil {

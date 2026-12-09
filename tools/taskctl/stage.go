@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -44,7 +45,13 @@ func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit)
 	}
 	rel := filepath.Join("docs", "tasks", id+".md")
 	if capture != nil {
-		capture.recordStageWrite(rel, data, next)
+		for i := range capture.changes {
+			change := &capture.changes[i]
+			if change.Path == rel && bytes.Equal(change.After.Data, data) {
+				change.After.Data = next
+				break
+			}
+		}
 	}
 	return rel, fmt.Sprintf(", этапов в ход работы: %d", len(lines))
 }

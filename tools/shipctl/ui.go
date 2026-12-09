@@ -81,12 +81,6 @@ func (c *uiMergeCandidate) rebase(sha string) (string, error) {
 	return c.tree, nil
 }
 
-func (c *uiMergeCandidate) close() {
-	if c.cleanup != nil {
-		c.cleanup()
-	}
-}
-
 func (c *uiMergeCandidate) confirm(base, sha string) error {
 	id := c.admission.Result.Task
 	current, err := readUIAdmission(c.root, c.boardRef, c.source, "", id, true)

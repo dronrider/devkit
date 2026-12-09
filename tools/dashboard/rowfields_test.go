@@ -61,7 +61,7 @@ func TestBoardRowCarriesEveryJSONField(t *testing.T) {
 
 	// Проверка самой фикстуры: если какое-то из необязательных полей
 	// перестало приходить, сторож молча проверяет пустое множество.
-	for _, k := range []string{"after", "held_by", "accept", "adjustments", "moved", "notes", "block", "fail", "due", "control"} {
+	for _, k := range []string{"after", "held_by", "accept", "adjustments", "moved", "notes", "block", "fail", "due", "control", "reopen_count"} {
 		if !seen[k] {
 			t.Fatalf("фикстура не подняла поле %q ответа list --json: сторож ничего не проверит", k)
 		}

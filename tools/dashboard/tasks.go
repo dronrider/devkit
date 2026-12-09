@@ -44,9 +44,10 @@ type boardAdj struct {
 // boardRow это строка доски, как её отдаёт taskctl list --json, плюс секция,
 // в которой она нашлась.
 type boardRow struct {
-	ID    string   `json:"id"`
-	Title string   `json:"title"`
-	After []string `json:"after,omitempty"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	After       []string `json:"after,omitempty"`
+	ReopenCount *int     `json:"reopen_count,omitempty"`
 	// HeldBy это неснятые рёбра строки, их считает taskctl (решение 2 LLD
 	// DK-933). Маркер after живёт до закрытия предпосылки, а ребро снимается
 	// уже её слиянием, и держит строку экран по этому полю.

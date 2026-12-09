@@ -29,7 +29,16 @@ func TestRehydrateReopenedFailureKeepsFilesAndIndex(t *testing.T) {
 	}
 	// Сбой разбора возникает после восстановления файла на проекции.
 	b.Lines[b.find("XR-004").LineIdx] = "| неверная строка |"
-	if _, err := rehydrateReopened(root, b, src, dst); err == nil {
+	moves, err := reopenMoves(root, src, dst, "XR-100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged, err := newStagingBoard(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer staged.Close()
+	if _, err := rehydrateReopened(staged, b, moves); err == nil {
 		t.Fatal("неверная строка должна сорвать пересчёт")
 	}
 	after, err := collectDocs(root)

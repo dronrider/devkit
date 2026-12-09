@@ -450,7 +450,7 @@ type AddParams struct {
 	ID, Title, Type, Rank, Cost, Link, Status, Accept, Barrier, BodyFile string
 	// Debt это метка технического долга (DK-624): её ставит груминг, когда
 	// заводит строку, после которой пользователь снаружи ничего не замечает.
-	Debt bool
+	Debt   bool
 	Commit CommitOpts
 	// OwnsReserve разрешает занять номер, закреплённый за подготовленной
 	// задачей: его ставит только подтверждение владельца резерва, явное
@@ -1550,57 +1550,56 @@ var skipDirs = map[string]bool{
 // Ссылки внутри блоков кода пропускаются.
 func findAndRewriteReferencesToFile(root, oldPath, newPath string) ([]string, error) {
 	var changed []string
-	oldPath = filepath.Clean(oldPath)
-	newPath = filepath.Clean(newPath)
-
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-
-		if info.IsDir() {
-			if skipDirs[info.Name()] {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-
-		if !strings.HasSuffix(path, ".md") {
-			return nil
-		}
-
+	moves := map[string]string{filepath.Clean(oldPath): filepath.Clean(newPath)}
+	err := walkReferenceFiles(root, false, func(path string, _ os.FileInfo) error {
 		content, err := os.ReadFile(path)
 		if err != nil {
 			return nil
 		}
-
-		fileDir := filepath.Dir(path)
-		var pathChanged bool
-
-		newContent := rewriteLinksSkippingCodeBlocks(string(content), func(linkPath string) string {
-			if filepath.Join(fileDir, linkPath) != oldPath {
-				return ""
-			}
-			newLinkPath, err := filepath.Rel(fileDir, newPath)
-			if err != nil {
-				return ""
-			}
-			pathChanged = true
-			return newLinkPath
-		})
-
-		if pathChanged {
-			if err := os.WriteFile(path, []byte(newContent), 0o644); err != nil {
-				return err
-			}
-			rel, _ := filepath.Rel(root, path)
-			changed = append(changed, rel)
+		rewritten := rewriteReferenceLinks(string(content), filepath.Dir(path), moves)
+		if rewritten == string(content) {
+			return nil
 		}
-
+		if err := os.WriteFile(path, []byte(rewritten), 0o644); err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, path)
+		changed = append(changed, rel)
 		return nil
 	})
-
 	return changed, err
+}
+
+func walkReferenceFiles(root string, skipDocs bool, visit func(string, os.FileInfo) error) error {
+	return filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return nil
+		}
+		if info.IsDir() {
+			if skipDirs[info.Name()] || (skipDocs && path == filepath.Join(root, "docs")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(path, ".md") {
+			return visit(path, info)
+		}
+		return nil
+	})
+}
+
+func rewriteReferenceLinks(text, dir string, moves map[string]string) string {
+	return rewriteLinksSkippingCodeBlocks(text, func(linkPath string) string {
+		target, ok := moves[filepath.Join(dir, linkPath)]
+		if !ok {
+			return ""
+		}
+		relative, err := filepath.Rel(dir, target)
+		if err != nil {
+			return ""
+		}
+		return relative
+	})
 }
 
 func cmdSort(root string, c CommitOpts) (string, error) {

@@ -109,11 +109,6 @@ func cmdReopen(root string, p ReopenParams) (string, error) {
 	}
 	src := filepath.Join(root, rel)
 	dst := taskFilePath(root, p.ID)
-	if src != dst {
-		if _, e := os.Stat(dst); !os.IsNotExist(e) {
-			return "", fmt.Errorf("%s уже существует: устраните дубликат перед reopen", dst)
-		}
-	}
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return "", err
@@ -129,56 +124,21 @@ func cmdReopen(root string, p ReopenParams) (string, error) {
 	if err = insertRowLine(b, b.Sects[SectBacklog], row, formatRow(row)); err != nil {
 		return "", err
 	}
-	b, err = rehydrateReopened(root, b, src, dst)
+	moves, err := reopenMoves(root, src, dst, p.ID)
 	if err != nil {
 		return "", err
 	}
-	paths := []string{"docs/TASKS.md", "docs/TASKS-archive.md"}
-	// Спутники и журнал возвращаются одним набором; коллизии проверяются до переноса.
-	sources := []string{src}
-	if src != dst {
-		matches, e := filepath.Glob(filepath.Join(filepath.Dir(src), p.ID+"-*"))
-		if e != nil {
-			return "", e
-		}
-		sources = append(sources, matches...)
-		journal := filepath.Join(filepath.Dir(src), p.ID+".review.md")
-		if _, e := os.Stat(journal); e == nil {
-			sources = append(sources, journal)
-		}
-		for _, old := range sources[1:] {
-			fi, e := os.Stat(old)
-			if e != nil {
-				return "", e
-			}
-			if fi.IsDir() {
-				return "", fmt.Errorf("спутник %s это каталог, переносите отдельно", old)
-			}
-			target := filepath.Join(filepath.Dir(dst), filepath.Base(old))
-			if _, e := os.Stat(target); !os.IsNotExist(e) {
-				return "", fmt.Errorf("%s уже существует: устраните дубликат перед reopen", target)
-			}
-		}
-		for _, old := range sources {
-			target := filepath.Join(filepath.Dir(dst), filepath.Base(old))
-			staged, e := gitMv(root, old, target)
-			if e != nil {
-				return "", e
-			}
-			oldRel, _ := filepath.Rel(root, old)
-			newRel, _ := filepath.Rel(root, target)
-			if staged {
-				paths = append(paths, oldRel)
-			}
-			paths = append(paths, newRel)
-			if filepath.Ext(target) == ".md" {
-				if e := rewriteLinksInFile(target, filepath.Dir(old), filepath.Dir(target)); e != nil {
-					return "", e
-				}
-			}
-		}
+	staged, err := newStagingBoard(root)
+	if err != nil {
+		return "", err
 	}
-	data, err = os.ReadFile(dst)
+	defer staged.Close()
+	b, err = rehydrateReopened(staged, b, moves)
+	if err != nil {
+		return "", err
+	}
+	stagedTask := taskFilePath(staged.root, p.ID)
+	data, err = os.ReadFile(stagedTask)
 	if err != nil {
 		return "", err
 	}
@@ -188,26 +148,19 @@ func cmdReopen(root string, p ReopenParams) (string, error) {
 	}
 	line := fmt.Sprintf("- Возврат из архива %s: %s (закрыта %s). <!-- taskctl:reopen -->", time.Now().Format("2006-01-02"), p.Reason, ar.Cells[4])
 	text = stage.InsertIntoSection(text, stageSection, line)
-	if err = os.WriteFile(dst, []byte(text), 0o644); err != nil {
+	if err = os.WriteFile(stagedTask, []byte(text), 0o644); err != nil {
 		return "", err
 	}
-	paths = append(paths, filepath.Join("docs", "tasks", p.ID+".md"))
 	a.Lines = append(a.Lines[:ar.LineIdx], a.Lines[ar.LineIdx+1:]...)
-	if err = os.WriteFile(a.Path, []byte(strings.Join(a.Lines, "\n")), 0o644); err != nil {
+	if err = os.WriteFile(archivePath(staged.root), []byte(strings.Join(a.Lines, "\n")), 0o644); err != nil {
 		return "", err
 	}
 	if err = b.Save(); err != nil {
 		return "", err
 	}
-	if src != dst {
-		for _, old := range sources {
-			target := filepath.Join(filepath.Dir(dst), filepath.Base(old))
-			changed, e := findAndRewriteReferencesToFile(root, old, target)
-			if e != nil {
-				return "", e
-			}
-			paths = append(paths, changed...)
-		}
+	paths, err := applyReopened(root, staged, moves)
+	if err != nil {
+		return "", err
 	}
 	tail, err := p.Commit.apply(root, paths)
 	if err != nil {

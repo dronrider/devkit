@@ -59,6 +59,40 @@ func TestReopenCLI(t *testing.T) {
 	legacy := "| XR-007 | Закрытая | bug | P1 | 2026-06-12 | `abc1234` |"
 	run(true, "close", "XR-100", "--date", "2026-10-01")
 	archive := read("docs/TASKS-archive.md")
+	archivedTask := "docs/tasks/archive/2026/XR-100.md"
+	write("README.md", "[архивная задача]("+archivedTask+")\n")
+	if !t.Run("archive-write-failure", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("запись файла с режимом 0444 требует непривилегированного пользователя")
+		}
+		archivePath := filepath.Join(root, "docs", "TASKS-archive.md")
+		archivedBefore := read(archivedTask)
+		beforeReopen := read("docs/TASKS.md")
+		indexBefore := gitOut(t, root, "ls-files", "--stage")
+		if err := os.Chmod(archivePath, 0o444); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := os.Chmod(archivePath, 0o644); err != nil {
+				t.Error(err)
+			}
+		})
+		out, err := exec.Command(bin, "-C", root, "reopen", "XR-100", "--reason", "запись архива недоступна").CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "TASKS-archive.md") {
+			t.Fatalf("ожидался отказ записи архива: %v\n%s", err, out)
+		}
+		if read("docs/TASKS.md") != beforeReopen || read("docs/TASKS-archive.md") != archive {
+			t.Fatal("отказ изменил строки доски или архива")
+		}
+		if _, err := os.Stat(filepath.Join(root, "docs", "tasks", "XR-100.md")); !os.IsNotExist(err) {
+			t.Fatalf("после отказа карточка появилась на доске: %v", err)
+		}
+		if read(archivedTask) != archivedBefore || gitOut(t, root, "ls-files", "--stage") != indexBefore {
+			t.Fatal("отказ изменил архивную карточку или индекс")
+		}
+	}) {
+		return
+	}
 	write("docs/tasks/XR-100.md", "дубликат\n")
 	if out := run(false, "reopen", "XR-100", "--reason", "коллизия"); !strings.Contains(out, "уже существует") {
 		t.Fatal(out)
@@ -86,6 +120,9 @@ func TestReopenCLI(t *testing.T) {
 	}
 	if read("docs/reference.md") != "[задача](tasks/XR-100.md)\n" {
 		t.Fatal("входящая ссылка не восстановлена")
+	}
+	if read("README.md") != "[архивная задача](docs/tasks/XR-100.md)\n" {
+		t.Fatal("входящая ссылка вне docs не восстановлена")
 	}
 	read("docs/tasks/XR-100.review.md")
 	read("docs/tasks/XR-100-smoke.sh")

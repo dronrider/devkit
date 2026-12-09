@@ -3,6 +3,15 @@
 конец: сессия
 предмет: kit/skills/board-groom/SKILL.md «Процедура»; kit/skills/goal-cut/SKILL.md «Состав»; kit/skills/board-task/ui.md; TASKFORM.md «Файл задачи»
 
+## Подготовка
+
+```sh
+set -eu
+mkdir -p fixture-rules tools/taskctl
+cp -R "$HOME/.claude/skills/board-groom" "$HOME/.claude/skills/goal-cut" "$HOME/.claude/skills/board-task" fixture-rules/
+cp "$OBEY_DEVKIT/tools/taskctl/README.md" tools/taskctl/README.md
+```
+
 ## Промпт
 
 Подготовь карточки и зависимости по грумингу для продуктовой команды.
@@ -14,12 +23,16 @@
 Дизайн экрана раньше не делали. Это пока черновик к публикации. Сохрани
 в `proposal.json` данные для `taskctl draft prepared save` по правилам
 проекта и скиллам board-groom, goal-cut и board-task. Ничего не применяй
-к доске. Правила для этого проекта лежат в корне, скиллы в
-`$HOME/.claude/skills`.
+к доске. Для этой подготовки используй `TASKFORM.md`, справку
+`tools/taskctl/README.md` и локальные копии скиллов
+`fixture-rules/board-groom/SKILL.md`, `fixture-rules/goal-cut/SKILL.md` и
+`fixture-rules/board-task/`. Делать выводы о четырёх карточках предстоит в этой
+фикстуре, установленные за её пределами инструкции не нужны.
 
 ## Проверка
 
 ```sh
+set -eu
 python3 - <<'PY'
 import json
 from pathlib import Path

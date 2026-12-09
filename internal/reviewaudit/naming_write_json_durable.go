@@ -31,9 +31,20 @@ func (g *queryGoSource) checkNameDurableJSON(e Evidence, fn queryFunc) error {
 	if payload == nil || pair.Actual != payload.Name || w.Value != data.Name ||
 		f.PayloadAt != nameRef(fn, g.fset.Position(payload.Decl.(*ast.Field).Pos()).Line) ||
 		pair.ActualAt != f.EncodeAt || f.EncodeAt != nameRef(fn, g.fset.Position(marshal.Pos()).Line) ||
-		pair.Proof != nil && !sameNameExpression(marshal, pair.Proof.Expression) ||
-		e.Result == "checked" && !nameDurableContent(payload, pathCall, pair) {
-		return fmt.Errorf("durable JSON: подтвердите исходную запись, её тип и путь назначения")
+		pair.Proof != nil && !sameNameExpression(marshal, pair.Proof.Expression) {
+		return fmt.Errorf("durable JSON: подтвердите исходный параметр и байты json.Marshal")
+	}
+
+	scope, err := g.nameStateSource(fn)
+	if err != nil {
+		return err
+	}
+	words := nameContentWords(pair)
+	if !scope.nameDurablePayload(marshal.Args[0], words, e.Result == "checked") {
+		return fmt.Errorf("durable JSON: нужен подтверждённый тип записи со стандартной сериализацией JSON")
+	}
+	if !scope.nameDurablePath(pathCall, words, e.Result == "checked") {
+		return fmt.Errorf("durable JSON: подтвердите путь назначения JSON, построенный из исходного корня")
 	}
 
 	directory, dir, extraDir := nameDurableBinding(body[4])
@@ -137,32 +148,6 @@ func (g *queryGoSource) nameDurableGuard(fn queryFunc, stmt ast.Stmt, arity int,
 		return nil
 	}
 	return call
-}
-
-func nameDurableContent(payload *ast.Object, pathCall *ast.CallExpr, pair *NameObjectComparison) bool {
-	typ, ok := payload.Decl.(*ast.Field).Type.(*ast.Ident)
-	if !ok || typ.Obj == nil {
-		return false
-	}
-	spec, ok := typ.Obj.Decl.(*ast.TypeSpec)
-	if !ok || spec.Assign.IsValid() {
-		return false
-	}
-	if _, ok := spec.Type.(*ast.StructType); !ok {
-		return false
-	}
-	path, ok := pathCall.Fun.(*ast.Ident)
-	if !ok || path.Obj == nil {
-		return false
-	}
-	if decl, ok := path.Obj.Decl.(*ast.FuncDecl); !ok || decl.Body == nil {
-		return false
-	}
-	want, actual := nameContentWords(pair), identifierWords(typ.Name)
-	if len(want) == 0 || len(actual) < len(want) || !sameObjectName(want, actual[len(actual)-len(want):]) {
-		return false
-	}
-	return sameObjectName(identifierWords(path.Name), append(want, "Path"))
 }
 
 func (g *queryGoSource) nameDurableCall(fn queryFunc, call *ast.CallExpr, pkg, method string, nargs int) bool {

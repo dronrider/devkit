@@ -1,6 +1,7 @@
 package reviewaudit
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -19,12 +20,25 @@ func TestNameDurableJSONFileContent(t *testing.T) {
 		return err
 	}
 `
+	const directPath = `	return filepath.Join(root, "ship-attempt.json"), nil
+`
+	const gitPath = `	p, err := git(root, "rev-parse", "--git-path", "devkit/ship-attempt.json")
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(root, p)
+	}
+	return p, nil
+`
 	const fixture = `package sample
 
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+
+	"github.com/dronrider/devkit/internal/gitrun"
 )
 
 type deployAttempt struct {
@@ -34,7 +48,14 @@ type deployAttempt struct {
 type unrelated struct{}
 
 func attemptPath(root string) (string, error) {
-	return filepath.Join(root, "ship-attempt.json"), nil
+` + directPath + `}
+
+func git(root string, args ...string) (string, error) {
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return "", err
+	}
+	return gitrun.Run(root, args, limit)
 }
 
 func saveAttempt(root string, a deployAttempt) error {
@@ -97,15 +118,58 @@ func saveAttempt(root string, a deployAttempt) error {
 		{"wrong_directory_open", "os.Open(dir)", "os.Open(root)", "тот же каталог"},
 		{"wrong_directory_sync", "return d.Sync()", "return f.Sync()", "тот же каталог"},
 		{"ignored_open_error", "d, err := os.Open(dir)\n\tif err != nil", "d, err := os.Open(dir)\n\tif err == nil", "тот же каталог"},
-		{"unrelated_content_type", "a deployAttempt", "a unrelated", "тип и путь назначения"},
+		{"unrelated_content_type", "a deployAttempt", "a unrelated", "стандартной сериализацией"},
+		{"ignored_payload_fields", "ID string", "ID string `json:\"-\"`", "стандартной сериализацией"},
+		{"invalid_json_tag", "ID string", "ID string `json:\"\u2603\"`\n Shadow struct{} `json:\"ID\"`", "стандартной сериализацией"},
+		{"wrong_path_helper_root", "filepath.Join(root, \"ship-attempt.json\")", "filepath.Join(os.TempDir(), \"ship-attempt.json\")", "исходного корня"},
+		{"wrong_path_helper_file", "ship-attempt.json", "unrelated.json", "исходного корня"},
+		{"path_helper_traversal", "ship-attempt.json", "../ship-attempt.json", "исходного корня"},
 		{"renamed_before_sync", syncFile + closeFile + renameFile, renameFile + syncFile + closeFile, "того же временного файла"},
 		{"omitted_directory_sync", "return d.Sync()", "return nil", "тот же каталог"},
 		{"missing_file_sync", "f.Sync()", "f.Chmod(0600)", "того же временного файла"},
-		{"unverified_path_helper", "func saveAttempt(root string, a deployAttempt) error {\n\tp, err := attemptPath(root)", "func saveAttempt(root string, a deployAttempt) error {\n\tp, err := filepath.Abs(root)", "тип и путь назначения"},
+		{"unverified_path_helper", "func saveAttempt(root string, a deployAttempt) error {\n\tp, err := attemptPath(root)", "func saveAttempt(root string, a deployAttempt) error {\n\tp, err := filepath.Abs(root)", "исходного корня"},
 		{"invalid_write_close_receiver", "f.Close()\n\t\treturn err", "os.Stderr.Close()\n\t\treturn err", "те же байты"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			code := fixture
+			if tc.old != "" {
+				if !strings.Contains(code, tc.old) {
+					t.Fatalf("cannot find %q in fixture", tc.old)
+				}
+				code = strings.Replace(code, tc.old, tc.replacement, 1)
+			}
+			source, at := nameCurrentProofFixture(t, code)
+			e := namingWire(t, wire, at)
+			assertTargetCheck(t, checkNameEntry(e, at("func saveAttempt"), []string{"Save", "Attempt"}, source), tc.want)
+		})
+	}
+
+	t.Run("custom_marshaler_other_file", func(t *testing.T) {
+		source, at := nameCurrentProofFixture(t, fixture)
+		write(t, filepath.Join(source.root, "marshal.go"), `package sample
+
+type attemptAlias = deployAttempt
+
+func (a attemptAlias) MarshalJSON() ([]byte, error) {
+	return []byte("null"), nil
+}
+`)
+		source.names["marshal.go"] = true
+		e := namingWire(t, wire, at)
+		assertTargetCheck(t, checkNameEntry(e, at("func saveAttempt"), []string{"Save", "Attempt"}, source), "стандартной сериализацией")
+	})
+
+	for _, tc := range []struct {
+		name, old, replacement, want string
+	}{
+		{name: "git_path"},
+		{"git_ignores_root", "git(root, \"rev-parse\"", "git(os.TempDir(), \"rev-parse\"", "исходного корня"},
+		{"git_wrapper_ignores_root", "gitrun.Run(root, args, limit)", "gitrun.Run(os.TempDir(), args, limit)", "исходного корня"},
+		{"git_bypasses_wrapper", "git(root, \"rev-parse\", \"--git-path\", \"devkit/ship-attempt.json\")", "filepath.Join(os.TempDir(), \"unrelated.json\"), (error)(nil)", "исходного корня"},
+		{"git_returns_other_path", "return p, nil", "return root, nil", "исходного корня"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code := strings.Replace(fixture, directPath, gitPath, 1)
 			if tc.old != "" {
 				if !strings.Contains(code, tc.old) {
 					t.Fatalf("cannot find %q in fixture", tc.old)

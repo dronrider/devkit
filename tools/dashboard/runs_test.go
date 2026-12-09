@@ -1460,20 +1460,22 @@ const userAcceptDoc = `# XR-004: Четвёртая
 // настоящий taskctl: вид приёмки живёт суффиксом строки доски, и подменять его
 // выдумкой значило бы проверять не тот путь, каким вид приезжает на самом деле.
 func TestRunStartUserAcceptClosesWithoutSession(t *testing.T) {
-	testRunStartHumanAcceptCloses(t, "user", userAcceptDoc)
+	testRunStartHumanAcceptCloses(t, "user", userAcceptDoc, `{"id": "XR-004"}`)
 }
 
-func TestRunStartMixedAcceptClosesAfterSmoke(t *testing.T) {
-	doc := strings.Replace(userAcceptDoc, "- вид: user", "- вид: mixed", 1) + `
+const mixedSmokeDeploy = `
 ## Выкат
 
 - 2026-11-18 слито: 386218499
 - smoke прогнан, 2026-11-18
 `
-	testRunStartHumanAcceptCloses(t, "mixed", doc)
+
+func TestRunStartMixedAcceptClosesAfterSmoke(t *testing.T) {
+	doc := strings.Replace(userAcceptDoc, "- вид: user", "- вид: mixed", 1) + mixedSmokeDeploy
+	testRunStartHumanAcceptCloses(t, "mixed", doc, `{"id": "XR-004", "intent": "check"}`)
 }
 
-func testRunStartHumanAcceptCloses(t *testing.T, accept, doc string) {
+func testRunStartHumanAcceptCloses(t *testing.T, accept, doc, request string) {
 	t.Helper()
 	e, c, gitLog := tasksEnv(t)
 	writeScript(t, e.bin, "git", gitFakeMoving(gitLog))
@@ -1487,7 +1489,7 @@ func testRunStartHumanAcceptCloses(t *testing.T, accept, doc string) {
 	// отметку. Хвост закрывает тот, кто сдаёт, здесь тот же шаг.
 	runTaskctl(t, e.proj, "debt-done", "XR-004", "пересечений нет")
 
-	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/runs", `{"id": "XR-004"}`)
+	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/runs", request)
 	text := body(t, resp)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("закрытие принятой задачи: %d %s", resp.StatusCode, text)
@@ -1617,16 +1619,18 @@ func TestRunStartUserAcceptClosesLLDThroughCutGate(t *testing.T) {
 // Смешанная приёмка без актуального smoke сохраняет путь запуска проверки.
 // Пользовательская строка в Backlog сохраняет путь запуска работы.
 func TestRunStartKeepsSessionBesidesUserCheck(t *testing.T) {
-	for _, tc := range []struct{ name, id, prompt, deploy string }{
-		{"mixed without smoke", "XR-005", "Закрой XR-005", ""},
+	for _, tc := range []struct{ name, id, prompt, deploy, intent string }{
+		{"mixed without smoke", "XR-005", "Закрой XR-005", "", "check"},
 		{"mixed with stale smoke", "XR-005", "Закрой XR-005", `
 ## Выкат
 
 - 2026-11-17 слито: 386218499
 - smoke прогнан, 2026-11-17
 - 2026-11-18 слито: 49e4bc2a9
-`},
-		{"user in backlog", "XR-007", "Выполни XR-007", ""},
+`, "check"},
+		{"mixed notification with smoke", "XR-005", "Закрой XR-005", mixedSmokeDeploy, ""},
+		{"mixed chat with smoke", "XR-005", "Закрой XR-005", mixedSmokeDeploy, "chat"},
+		{"user in backlog", "XR-007", "Выполни XR-007", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newTestEnv(t)
@@ -1644,7 +1648,7 @@ func TestRunStartKeepsSessionBesidesUserCheck(t *testing.T) {
 			useHeadHome(t, e)
 			c := e.loggedClient(t)
 
-			resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/runs", fmt.Sprintf(`{"id": %q}`, tc.id))
+			resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/runs", fmt.Sprintf(`{"id": %q, "intent": %q}`, tc.id, tc.intent))
 			text := body(t, resp)
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("запуск задачи: %d %s", resp.StatusCode, text)
@@ -1656,6 +1660,20 @@ func TestRunStartKeepsSessionBesidesUserCheck(t *testing.T) {
 				t.Errorf("сессия поднята не с тем заказом:\n%s\nждал %q", got, tc.prompt)
 			}
 		})
+	}
+}
+
+func TestRunStartMixedAcceptReportsUnreadableTask(t *testing.T) {
+	e := newTestEnv(t)
+	writeScript(t, e.bin, "taskctl", fmt.Sprintf("echo '%s'", acceptBoardJSON))
+	if err := os.MkdirAll(filepath.Join(e.proj, taskFileRel("XR-005")), 0755); err != nil {
+		t.Fatal(err)
+	}
+	c := e.loggedClient(t)
+	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/runs", `{"id":"XR-005","intent":"check"}`)
+	got := body(t, resp)
+	if resp.StatusCode != http.StatusBadGateway || !strings.Contains(got, "не удалось прочитать файл задачи XR-005") {
+		t.Fatalf("ошибка чтения файла задачи: %d %s", resp.StatusCode, got)
 	}
 }
 
@@ -2035,7 +2053,7 @@ func TestStaticRunButtonsEmptyHarness(t *testing.T) {
 			t.Errorf("в static/app.js кнопка запуска подставляет подписку умолчания: %q", gone)
 		}
 	}
-	for _, want := range []string{"fire(wide)", `startRun(project, row.id, harness, "", said, depth)`} {
+	for _, want := range []string{"fire(wide)", `startRun(project, row.id, harness, "", said, depth, mixedCheckIntent(row))`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("в static/app.js нет %q: без выбора человека подписка уйдёт непустой", want)
 		}

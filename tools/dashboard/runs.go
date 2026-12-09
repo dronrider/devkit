@@ -678,8 +678,8 @@ type runStartRequest struct {
 	// agentctl pick с учётом строки «Эффорт:» файла задачи.
 	Effort string `json:"effort"`
 	Text   string `json:"text"`
-	// "chat" просит начать разговор. Пустое намерение сохраняет
-	// действие кнопки карточки, в том числе приёмку в Check.
+	// "chat" начинает разговор, "check" подтверждает смешанную приёмку.
+	// Пустое намерение сохраняет обычный запуск и пользовательскую приёмку.
 	Intent      string `json:"intent"`
 	MsgID       string `json:"msg_id"`
 	ReceiptOnly bool   `json:"receipt_only"`
@@ -701,7 +701,7 @@ func (s *server) handleRunStart(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "жду JSON {\"id\": \"DK-NNN\"}"})
 		return
 	}
-	if body.Intent != "" && body.Intent != "chat" {
+	if body.Intent != "" && body.Intent != "chat" && body.Intent != "check" {
 		s.logf("запуск %s отклонён: неизвестное намерение %q", body.ID, body.Intent)
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "неизвестное действие запуска"})
 		return
@@ -748,9 +748,19 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 	// прямое закрытие доступно после smoke последнего выката. Запрос
 	// из чата сохраняет сценарий разговора со смешанной задачей.
 	closeFromCard := row.Sect == "check" && row.Accept == acceptUser
-	if row.Sect == "check" && row.Accept == "mixed" && body.Intent == "" && body.Text == "" {
+	if body.Intent == "check" {
+		if row.Sect != "check" || row.Accept != "mixed" || body.Text != "" {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "подтверждение доступно для смешанной приёмки в Check без реплики"})
+			return
+		}
 		doc, err := os.ReadFile(filepath.Join(found.Path, taskFileRel(row.ID)))
-		closeFromCard = err == nil && taskform.SmokeCovers(string(doc))
+		if err != nil {
+			s.logf("приёмка %s в %s: %v", id, found.Name, err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{
+				"error": fmt.Sprintf("не удалось прочитать файл задачи %s для проверки отметки smoke", id)})
+			return
+		}
+		closeFromCard = taskform.SmokeCovers(string(doc))
 	}
 	if closeFromCard {
 		if body.Intent == "chat" {

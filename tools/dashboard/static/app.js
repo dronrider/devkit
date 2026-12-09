@@ -724,9 +724,10 @@ function runCatchup() {
 // agentctl pick, а без вердикта подписку по умолчанию. afterOk это хэш
 // экрана этой работы: заполнен на экране задачи, пуст на строке списка,
 // где человек нарочно остаётся на доске (DK-316).
-async function startRun(project, id, harness, afterOk, tier, effort) {
+async function startRun(project, id, harness, afterOk, tier, effort, intent) {
   sayResult("запуск " + id + (harness ? " на подписке " + harness : "") + "...");
   const body = { id };
+  if (intent) body.intent = intent;
   if (harness) body.harness = harness;
   // Ярус едет только выбранный рукой: пустое поле это «как назначено», и ярус
   // тогда называет вердикт agentctl pick на стороне сервера.
@@ -1721,13 +1722,18 @@ function checkPin(row) {
   return row.harness || harnessDefault() || "";
 }
 
+function mixedCheckIntent(row) {
+  return row.sect === "check" && row.accept === "mixed" ? "check" : "";
+}
+
 function checkTip(row) {
   const pin = checkPin(row);
   const how = pin ? "Закрытие пойдёт подпиской " + pin +
     (row.harness ? " (на ней задачу и вели)." : " (подписка по умолчанию: чем вели задачу, машина не помнит).")
     : "";
   if (row.accept === "mixed") {
-    return "После smoke нажатие подтверждает вашу приёмку и закрывает задачу. До smoke запустится проверка.";
+    const mixed = "После проверки выката нажатие подтверждает вашу приёмку и закрывает задачу.";
+    return pin ? mixed + " Если проверка ещё нужна, она пойдёт подпиской " + pin + "." : mixed;
   }
   const who = row.accept === "user" ? "Нажатие подтверждает вашу приёмку и закрывает задачу."
     : "Проверку прогонит агент и закроет строку.";
@@ -2756,7 +2762,7 @@ function rowAction(project, row, sect) {
         model = null;
         effort = "";
         if (menu) menu.reset();
-        startRun(project, row.id, harness, "", said, depth)
+        startRun(project, row.id, harness, "", said, depth, mixedCheckIntent(row))
           .catch(console.error).finally(() => { main.disabled = false; });
       };
       main.addEventListener("click", (ev) => {
@@ -5423,10 +5429,12 @@ function taskActions(project, id, row) {
   // подписи кнопки это слово ушло ради ширины, и сказать о нём должно место
   // рядом. Спрашивается она по секции, а не по прикреплённой подписке: без
   // подписок на машине приколоть нечего, а закрывать строку всё равно закроют.
+  const intent = mixedCheckIntent(row);
+  const run = intent ? (harness, tier, _mode, effort) => startRun(project, id, harness, afterOk, tier, effort, intent) : null;
   out.push(runControl(project, id, (name) => barBtn("btn btn-acc", name, "i-play"), label, isGoal,
     [row.sect === "check" ? checkTip(row) : orderHint(row.order, row.accept, row.sect, id, isGoal),
       talkWarn(row)].filter(Boolean).join(" "),
-    afterOk, pin, null,
+    afterOk, pin, run,
     isGoal ? { list: harnessTiers(), now: RUN_TIER }
       : { list: [TIER_VERDICT].concat(harnessTiers()), now: TIER_VERDICT, auto: true }));
   return out;

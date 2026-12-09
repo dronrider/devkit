@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/taskhead"
 )
 
@@ -743,12 +744,15 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 	if strings.TrimSpace(text) != "" {
 		order += "\n\nРеплика человека:\n" + text
 	}
-	// Проверенная задача с пользовательской приёмкой закрывается тут же, своей
-	// командой: кнопка «Закрыть» у неё это подтверждение принятого глазами, а не
-	// заказ работы, и сессия агента ради taskctl close стоила бы минут ожидания
-	// и квоты (DK-289). Вид приёмки приезжает суффиксом строки доски, читать его
-	// больше неоткуда, и решается всё до проверок tmux: закрытие ими не связано.
-	if row.Sect == "check" && row.Accept == acceptUser {
+	// Нажатие на карточке подтверждает приёмку человеком. Для mixed
+	// прямое закрытие доступно после smoke последнего выката. Запрос
+	// из чата сохраняет сценарий разговора со смешанной задачей.
+	closeFromCard := row.Sect == "check" && row.Accept == acceptUser
+	if row.Sect == "check" && row.Accept == "mixed" && body.Intent == "" && body.Text == "" {
+		doc, err := os.ReadFile(filepath.Join(found.Path, taskFileRel(row.ID)))
+		closeFromCard = err == nil && taskform.SmokeCovers(string(doc))
+	}
+	if closeFromCard {
 		if body.Intent == "chat" {
 			msg := "Задачу с пользовательской приёмкой принимают с карточки задачи"
 			s.logf("запуск из чата %s в %s отклонён: %s", id, found.Name, msg)

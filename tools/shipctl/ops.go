@@ -1642,6 +1642,9 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		return "", err
 	}
 	defer unlock()
+	if err := guardAttempt(root); err != nil {
+		return "", err
+	}
 	main, err := preflightMain(root)
 	if err != nil {
 		return "", err
@@ -1845,6 +1848,17 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err := push("код запушен", "пуш не прошёл, выкат не запускался"); err != nil {
 		return "", err
 	}
+	var attempt deployAttempt
+	machineDeploy := len(comps) > 0 || deploy.run != ""
+	if machineDeploy {
+		attempt, err = newAttempt(root, main, train)
+		if err != nil {
+			return "", fmt.Errorf("попытка выката не создана: %w", err)
+		}
+		if err = saveAttempt(root, attempt); err != nil {
+			return "", fmt.Errorf("намерение выката не записано, установка не запускалась: %w", err)
+		}
+	}
 	switch {
 	case len(comps) > 0:
 		// Компоненты катятся по очереди в порядке конфига, первый провал
@@ -1884,22 +1898,37 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	default:
 		msg = append(msg, fmt.Sprintf("поезд собран (%s), выкат за пользователем, по плейбуку проекта", list))
 	}
+	if machineDeploy {
+		attempt.Step = "installed"
+		if err = saveAttempt(root, attempt); err != nil {
+			return "", fmt.Errorf("установка прошла, результат попытки не записан: %w", err)
+		}
+	}
 	// Тег двигается после успешных команд выката или передачи работы
 	// человеку. Поезд с этой точки копится заново. Если включён пуш,
 	// тег публикуется до правок статуса, чтобы общая точка выката
 	// была видна другому чекауту.
-	if _, err := git(root, "tag", "--no-sign", "-f", deployTag, main); err != nil {
+	tagRef := main
+	if machineDeploy {
+		tagRef = attempt.SHA
+	}
+	if _, err := git(root, "tag", "--no-sign", "-f", deployTag, tagRef); err != nil {
 		return "", err
 	}
 	if err := clearDrainFailure(root); err != nil {
 		msg = append(msg, "запись неудачного выката не удалена: "+err.Error())
 	}
+	publicationOK := true
 	if doPush {
 		// При отказе пуша тега продолжаем перевод статусов и добавляем
 		// ошибку в отчёт. Другой чекаут со старым тегом может обнаружить
 		// уже переведённые строки вне состава поезда.
 		if err := pushTag(root); err != nil {
+			publicationOK = false
 			msg = append(msg, err.Error())
+			if machineDeploy {
+				msg = append(msg, "попытка остаётся на шаге installed; перед следующим выкатом нужна сверка")
+			}
 		}
 	} else {
 		msg = append(msg, "тег "+deployTag+" сдвинут локально, при пуше руками добавить: git push -f origin "+deployTag)
@@ -1928,6 +1957,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
+
 	if len(moved) > 0 {
 		msg = append(msg, fmt.Sprintf("доска: %s в Check, коммит %s", strings.Join(moved, ", "), hash))
 	}
@@ -1937,6 +1967,12 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err := push("доска запушена",
 		"выкат и перевод в Check прошли, но пуш доски не прошёл, повторить git push руками"); err != nil {
 		return "", err
+	}
+	if machineDeploy && publicationOK {
+		attempt.Step = "complete"
+		if err = saveAttempt(root, attempt); err != nil {
+			return "", fmt.Errorf("завершение попытки не записано: %w", err)
+		}
 	}
 	// Проверяющего поднимает автономный ship --drain при успешном переходе
 	// хотя бы одной строки в Check. Разлив зовут сторожок и taskctl close.

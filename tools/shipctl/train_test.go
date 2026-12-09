@@ -69,6 +69,9 @@ func TestTrainCodeMissingFromTrainWarns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if strings.Contains(msg, "её коммиты не нашлись") {
+		t.Fatalf("распознанный откат назван потерянным коммитом: %s", msg)
+	}
 	if !strings.Contains(msg, "не попала в поезд") {
 		t.Fatalf("пропажу задачи из поезда надо называть вслух: %q", msg)
 	}

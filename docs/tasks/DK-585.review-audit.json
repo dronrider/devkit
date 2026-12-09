@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-585",
   "base_sha": "d03175db5a01c895b4b9cabc33ae308150009d26",
-  "head_sha": "b7072f024f011effe8ea0ed0699d9d42718c068d",
-  "code_hash": "e864921d454079561a10e353f22c908eb858e17fc9cf1e1e88ddbc78b7573abf",
+  "head_sha": "3e74fc396ffe800cb95d7436f10399658d1166e6",
+  "code_hash": "667ed6e0c6d17a7d3b5f487f78f1dde7074b621aa22fb37b150e8c80450a3191",
   "task_hash": "b1d0e700c6863ce9e295cf02abb2b63ecca79138692be27f2d0bd5188c2899ce",
   "sources": [
     {
@@ -55,7 +55,8 @@
       "Повтор после поздней файловой ошибки. Независимая проба с docs/tasks 0555 и последующим восстановлением прав подтвердила восстановление по pending.json и итоговую сводку 1/1. Git-коммит после такого восстановления сам не появляется. README tools/taskctl:213 называет сводку и проверку git status для этой отдельной границы.",
       "Независимый CLI на b7072f024 подтвердил ошибку чтения references/ после chmod 000, побайтовую сохранность архива и ссылки и восстановление ссылки после chmod 0755. Сводка после повторного вызова 1/1.",
       "Отказ Git merge-base с кодом 128 на b7072f024 сохраняет причину в сообщении shipctl. Архивная карточка осталась побайтно прежней; полная выборка TestSmoke на той же вершине зелёная.",
-      "Финальная обкатка двух шагов на b7072f024f01 записана доком 62ccb8bb8. Изменения после проверенной версии затронули только машинные записи карточки и аудиторский отчёт."
+      "Финальная обкатка двух шагов на b7072f024f01 записана доком 62ccb8bb8. Изменения после проверенной версии затронули только машинные записи карточки и аудиторский отчёт.",
+      "Дельта 67125d41e..a8d83744f сохраняет счётчик list --json при чтении активных строк дашборда. tools/dashboard/tasks.go:50 использует тот же *int с omitempty, что tools/taskctl/json.go:20. parseBoardSects и parseBoardRows передают поле в ответ карточки через row. Проверены ноль, положительное число и отсутствие счётчика. Полное слияние 67125d41e показало потерю ключа только в go:dashboard, остальные 18 компонентов прошли. TestBoardRowCarriesEveryJSONField в исправленной версии зелёный."
     ]
   },
   "rules": [
@@ -1516,6 +1517,125 @@
             ]
           },
           "check": "consumer"
+        },
+        {
+          "object": "tools/dashboard/tasks.go:50",
+          "location": "tools/dashboard/tasks.go:50",
+          "observation": "Кодирование активной строки дашборда сохраняет различие числового нуля, положительного значения и отсутствия. Сравнены разбор секции и JSON-выдача самой строки через parseBoardRows и json.Marshal.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/tasks.go:50",
+                "text": "Форма тега и типа значения.",
+                "quote": "ReopenCount *int     `json:\"reopen_count,omitempty\"`",
+                "case": "Значение равно нулю",
+                "forms": [
+                  "целое 0"
+                ]
+              },
+              {
+                "location": "tools/dashboard/tasks.go:50",
+                "text": "Форма тега и типа значения.",
+                "quote": "ReopenCount *int     `json:\"reopen_count,omitempty\"`",
+                "case": "Состоялось два возврата",
+                "forms": [
+                  "целое 2"
+                ]
+              },
+              {
+                "location": "tools/dashboard/tasks.go:50",
+                "text": "Форма тега и типа значения.",
+                "quote": "ReopenCount *int     `json:\"reopen_count,omitempty\"`",
+                "case": "Источник опустил ключ",
+                "forms": [
+                  "поле отсутствует"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/tasks.go:50",
+          "location": "tools/dashboard/tasks.go:894",
+          "observation": "Кодирование активной строки дашборда сохраняет различие числового нуля, положительного значения и отсутствия. Сравнены разбор секции и JSON-выдача самой строки через parseBoardRows и json.Marshal.",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/tasks.go:524",
+                "text": "Значение равно нулю",
+                "case": "Значение равно нулю"
+              },
+              {
+                "location": "tools/dashboard/tasks.go:524",
+                "text": "Состоялось два возврата",
+                "case": "Состоялось два возврата"
+              },
+              {
+                "location": "tools/dashboard/tasks.go:524",
+                "text": "Источник опустил ключ",
+                "case": "Источник опустил ключ"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/tasks.go:894",
+                "text": "целое 0",
+                "case": "Значение равно нулю",
+                "forms": [
+                  "целое 0"
+                ]
+              },
+              {
+                "location": "tools/dashboard/tasks.go:894",
+                "text": "целое 2",
+                "case": "Состоялось два возврата",
+                "forms": [
+                  "целое 2"
+                ]
+              },
+              {
+                "location": "tools/dashboard/tasks.go:894",
+                "text": "поле отсутствует",
+                "case": "Источник опустил ключ",
+                "forms": [
+                  "поле отсутствует"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/tasks.go:50",
+          "location": "tools/dashboard/tasks.go:894",
+          "observation": "Кодирование активной строки дашборда сохраняет различие числового нуля, положительного значения и отсутствия. Сравнены разбор секции и JSON-выдача самой строки через parseBoardRows и json.Marshal.",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "base@tools/dashboard/rowfields_test.go:37",
+                "text": "Существующий потребитель сверяет поля реально отдаваемого JSON со структурой активной строки.",
+                "quote": "// TestBoardRowCarriesEveryJSONField сверяет перечень полей ответа",
+                "case": "Значение равно нулю"
+              },
+              {
+                "location": "base@tools/dashboard/rowfields_test.go:37",
+                "text": "Существующий потребитель сверяет поля реально отдаваемого JSON со структурой активной строки.",
+                "quote": "// TestBoardRowCarriesEveryJSONField сверяет перечень полей ответа",
+                "case": "Состоялось два возврата"
+              },
+              {
+                "location": "base@tools/dashboard/rowfields_test.go:37",
+                "text": "Существующий потребитель сверяет поля реально отдаваемого JSON со структурой активной строки.",
+                "quote": "// TestBoardRowCarriesEveryJSONField сверяет перечень полей ответа",
+                "case": "Источник опустил ключ"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -1525,7 +1645,8 @@
         "tools/taskctl/ops.go:1577",
         "tools/taskctl/main.go:1418",
         "tools/taskctl/json.go:20",
-        "tools/shipctl/main.go:338"
+        "tools/shipctl/main.go:338",
+        "tools/dashboard/tasks.go:50"
       ]
     },
     {
@@ -1580,6 +1701,12 @@
           "object": "читатели архивных ID",
           "location": "tools/shipctl/board.go:255; tools/devkitctl/board.py:158",
           "observation": "Первые ячейки архивной строки сохранили ID и отделитель. Потребителям для проверки наличия задачи достаточно первой ячейки."
+        },
+        {
+          "object": "машинный счётчик активной строки дашборда",
+          "location": "tools/dashboard/tasks.go:50",
+          "observation": "Тег соответствует источнику taskctl, JSON-число и пропущенный ключ без потерь проходят через parseBoardSects и parseBoardRows.",
+          "result": "checked"
         }
       ]
     },
@@ -5702,6 +5829,14 @@
           "reason": "Путь относится к операциям с файлами доски, локальному Git, синтетическим тестам или их документации. Драйвер БД не задействован."
         },
         {
+          "path": "tools/dashboard/rowfields_test.go",
+          "reason": "Декларация или фикстура дашборда подключает сериализацию JSON. В данном файле нет отдельно отобранной цели правила."
+        },
+        {
+          "path": "tools/dashboard/tasks.go",
+          "reason": "Декларация или фикстура дашборда подключает сериализацию JSON. В данном файле нет отдельно отобранной цели правила."
+        },
+        {
           "path": "tools/obeycheck/scenarios/85-reopen-archived-task.md",
           "reason": "Путь относится к операциям с файлами доски, локальному Git, синтетическим тестам или их документации. Драйвер БД не задействован."
         },
@@ -5981,6 +6116,18 @@
           "reason": "Этот путь не содержит автоматически отобранных изменённых объявлений Go."
         },
         {
+          "path": "tools/dashboard/rowfields_test.go",
+          "objects": [
+            "tools/dashboard/rowfields_test.go:41#TestBoardRowCarriesEveryJSONField"
+          ]
+        },
+        {
+          "path": "tools/dashboard/tasks.go",
+          "objects": [
+            "tools/dashboard/tasks.go:50#ReopenCount"
+          ]
+        },
+        {
           "path": "tools/obeycheck/scenarios/85-reopen-archived-task.md",
           "reason": "Этот путь не содержит автоматически отобранных изменённых объявлений Go."
         },
@@ -6129,6 +6276,11 @@
         }
       ],
       "targets": [
+        {
+          "object": "tools/dashboard/rowfields_test.go:41#TestBoardRowCarriesEveryJSONField",
+          "symbol": "TestBoardRowCarriesEveryJSONField",
+          "location": "tools/dashboard/rowfields_test.go:41"
+        },
         {
           "object": "tools/shipctl/board.go:257#archiveHas",
           "symbol": "archiveHas",
@@ -6382,7 +6534,9 @@
         "tools/taskctl/reopen_prepare.go:88#reopenReferences",
         "tools/taskctl/reopen_prepare.go:142#applyReopened",
         "tools/taskctl/reopen_prepare_test.go:10#TestRehydrateReopenedFailureKeepsFilesAndIndex",
-        "tools/taskctl/reopen_test.go:14#TestReopenCLI"
+        "tools/taskctl/reopen_test.go:14#TestReopenCLI",
+        "tools/dashboard/rowfields_test.go:41#TestBoardRowCarriesEveryJSONField",
+        "tools/dashboard/tasks.go:50#ReopenCount"
       ],
       "evidence": [
         {
@@ -9922,6 +10076,237 @@
           "location": "tools/taskctl/reopen.go:201",
           "observation": "Функция читает или вычисляет значение. Файловой записи по этому пути нет.",
           "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/tasks.go:50#ReopenCount",
+          "location": "tools/dashboard/tasks.go:50",
+          "observation": "Число уже состоявшихся возвратов живой задачи, полученное из JSON taskctl.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "ReopenCount",
+          "word_checks": [
+            {
+              "word": "Reopen",
+              "meaning": "возвращение закрытой задачи",
+              "fact": "Тег reopen_count совпадает с тегом источника статистики.",
+              "location": "tools/dashboard/tasks.go:50",
+              "result": "checked"
+            },
+            {
+              "word": "Count",
+              "meaning": "количество событий",
+              "fact": "*int хранит число, включая числовой ноль, и отличает отсутствующее значение.",
+              "location": "tools/dashboard/tasks.go:50",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/tasks.go:50#ReopenCount",
+          "location": "tools/dashboard/tasks.go:50",
+          "observation": "Это поле данных, а не возвращающее значение объявление.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/tasks.go:50#ReopenCount",
+          "location": "tools/dashboard/tasks.go:50",
+          "observation": "Поле хранит значение при декодировании JSON и самостоятельно не выполняет запись данных.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/dashboard/rowfields_test.go:41#TestBoardRowCarriesEveryJSONField",
+          "location": "tools/dashboard/rowfields_test.go:41",
+          "observation": "Тест сравнивает ключи реального list --json и зарегистрированные теги типизированной строки, проверяя доставку ключа потребителю.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestBoardRowCarriesEveryJSONField",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "проверка",
+              "fact": "Определение Go-теста.",
+              "location": "tools/dashboard/rowfields_test.go:41",
+              "result": "checked"
+            },
+            {
+              "word": "Board",
+              "meaning": "доска",
+              "fact": "Синтетическая доска создаётся штатным taskctl.",
+              "location": "tools/dashboard/rowfields_test.go:42",
+              "result": "checked"
+            },
+            {
+              "word": "Row",
+              "meaning": "строка доски",
+              "fact": "Ключи собираются по строкам секций ответа.",
+              "location": "tools/dashboard/rowfields_test.go:55",
+              "result": "checked"
+            },
+            {
+              "word": "Carries",
+              "meaning": "переносит поля через границу",
+              "fact": "Тест получает теги модели дашборда.",
+              "location": "tools/dashboard/rowfields_test.go:70",
+              "result": "checked"
+            },
+            {
+              "word": "Every",
+              "meaning": "каждый представленный ключ",
+              "fact": "Цикл проверяет все фактически увиденные ключи, исключения перечислены отдельно.",
+              "location": "tools/dashboard/rowfields_test.go:72",
+              "result": "checked"
+            },
+            {
+              "word": "JSON",
+              "meaning": "JSON",
+              "fact": "Исходный JSON печатает собранный taskctl.",
+              "location": "tools/dashboard/rowfields_test.go:43",
+              "result": "checked"
+            },
+            {
+              "word": "Field",
+              "meaning": "поле строки",
+              "fact": "Об отсутствии поля сообщает отдельное утверждение.",
+              "location": "tools/dashboard/rowfields_test.go:81",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/rowfields_test.go:41#TestBoardRowCarriesEveryJSONField",
+          "location": "tools/dashboard/rowfields_test.go:41",
+          "observation": "Тест обнаруживает поломку через testing.T. Отдельного доменного результата нет.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/rowfields_test.go:41#TestBoardRowCarriesEveryJSONField",
+          "location": "tools/dashboard/readiness_test.go:36",
+          "observation": "Запись готового тела задачи во временную фикстуру при построении синтетической доски. Проверка не меняет рабочий репозиторий.",
+          "result": "checked",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Board",
+              "Row",
+              "Carries",
+              "Every",
+              "JSON",
+              "Field"
+            ],
+            "actual": "path",
+            "actual_at": "tools/dashboard/readiness_test.go:36",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/readiness_test.go:36",
+                    "text": "Запись готового тела задачи во временную фикстуру при построении синтетической доски. Проверка не меняет рабочий репозиторий.",
+                    "quote": "if err := os.WriteFile(path, []byte(readyTaskBody), 0o644); err != nil {",
+                    "value": "path"
+                  }
+                },
+                {
+                  "word": "Board",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/readiness_test.go:36",
+                    "text": "Запись готового тела задачи во временную фикстуру при построении синтетической доски. Проверка не меняет рабочий репозиторий.",
+                    "quote": "if err := os.WriteFile(path, []byte(readyTaskBody), 0o644); err != nil {",
+                    "value": "path"
+                  }
+                },
+                {
+                  "word": "Row",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/readiness_test.go:36",
+                    "text": "Запись готового тела задачи во временную фикстуру при построении синтетической доски. Проверка не меняет рабочий репозиторий.",
+                    "quote": "if err := os.WriteFile(path, []byte(readyTaskBody), 0o644); err != nil {",
+                    "value": "path"
+                  }
+                },
+                {
+                  "word": "Carries",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/readiness_test.go:36",
+                    "text": "Запись готового тела задачи во временную фикстуру при построении синтетической доски. Проверка не меняет рабочий репозиторий.",
+                    "quote": "if err := os.WriteFile(path, []byte(readyTaskBody), 0o644); err != nil {",
+                    "value": "path"
+                  }
+                },
+                {
+                  "word": "Every",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/readiness_test.go:36",
+                    "text": "Запись готового тела задачи во временную фикстуру при построении синтетической доски. Проверка не меняет рабочий репозиторий.",
+                    "quote": "if err := os.WriteFile(path, []byte(readyTaskBody), 0o644); err != nil {",
+                    "value": "path"
+                  }
+                },
+                {
+                  "word": "JSON",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/readiness_test.go:36",
+                    "text": "Запись готового тела задачи во временную фикстуру при построении синтетической доски. Проверка не меняет рабочий репозиторий.",
+                    "quote": "if err := os.WriteFile(path, []byte(readyTaskBody), 0o644); err != nil {",
+                    "value": "path"
+                  }
+                },
+                {
+                  "word": "Field",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/readiness_test.go:36",
+                    "text": "Запись готового тела задачи во временную фикстуру при построении синтетической доски. Проверка не меняет рабочий репозиторий.",
+                    "quote": "if err := os.WriteFile(path, []byte(readyTaskBody), 0o644); err != nil {",
+                    "value": "path"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Field",
+            "target": "path",
+            "value": "[]byte(readyTaskBody)",
+            "write_at": "tools/dashboard/readiness_test.go:36",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/rowfields_test.go:42",
+                "declaration": "tools/dashboard/rowfields_test.go:154",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  }
+                ]
+              },
+              {
+                "at": "tools/dashboard/rowfields_test.go:178",
+                "declaration": "tools/dashboard/readiness_test.go:33",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  }
+                ]
+              }
+            ]
+          }
         }
       ]
     },
@@ -11507,6 +11892,17 @@
           ]
         },
         {
+          "path": "tools/dashboard/rowfields_test.go",
+          "objects": [
+            "tools/dashboard/rowfields_test.go:37",
+            "tools/dashboard/rowfields_test.go:62"
+          ]
+        },
+        {
+          "path": "tools/dashboard/tasks.go",
+          "reason": "Декларация или фикстура дашборда подключает сериализацию JSON. В данном файле нет отдельно отобранной цели правила."
+        },
+        {
           "path": "tools/obeycheck/scenarios/85-reopen-archived-task.md",
           "reason": "В изменении постановка сценария и команды. Поясняющих комментариев в shell/Python-блоках нет."
         },
@@ -11649,6 +12045,22 @@
         }
       ],
       "targets": [
+        {
+          "object": "tools/dashboard/rowfields_test.go:37",
+          "symbol": "TestBoardRowCarriesEveryJSONField",
+          "location": "tools/dashboard/rowfields_test.go:37",
+          "comment_fragments": [
+            "TestBoardRowCarriesEveryJSONField сверяет перечень полей ответа taskctl list --json (jsonRow) с типом boardRow: поле, которое утилита отдаёт, а тип дашборда не читает, молча пропадает с экрана задачи, как пропадала дата правки строки до DK-1054."
+          ]
+        },
+        {
+          "object": "tools/dashboard/rowfields_test.go:62",
+          "symbol": "TestBoardRowCarriesEveryJSONField",
+          "location": "tools/dashboard/rowfields_test.go:62",
+          "comment_fragments": [
+            "Проверка самой фикстуры: если какое-то из необязательных полей перестало приходить, сторож молча проверяет пустое множество."
+          ]
+        },
         {
           "object": "tools/shipctl/board.go:252",
           "symbol": "archiveHas",
@@ -12031,7 +12443,9 @@
         "tools/taskctl/reopen_prepare_test.go:30",
         "tools/taskctl/reopen_test.go:12",
         "tools/taskctl/reopen_test.go:221",
-        "hooks/phase_budget_test.py:185"
+        "hooks/phase_budget_test.py:185",
+        "tools/dashboard/rowfields_test.go:37",
+        "tools/dashboard/rowfields_test.go:62"
       ],
       "evidence": [
         {
@@ -13164,6 +13578,54 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/dashboard/rowfields_test.go:37",
+          "location": "tools/dashboard/rowfields_test.go:72",
+          "observation": "Цикл перебирает каждое поле реального списка. Указанное в фикстуре поле сравнивается со структурой boardRow. Отсутствие подходящего тега приводит к сообщению на строке 83.",
+          "result": "checked",
+          "comment_quote": "TestBoardRowCarriesEveryJSONField сверяет перечень полей ответа taskctl list --json (jsonRow) с типом boardRow: поле, которое утилита отдаёт, а тип дашборда не читает, молча пропадает с экрана задачи, как пропадала дата правки строки до DK-1054.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:72",
+                "text": "Цикл перебирает каждое поле реального списка. Указанное в фикстуре поле сравнивается со структурой boardRow. Отсутствие подходящего тега приводит к сообщению на строке 83.",
+                "quote": "TestBoardRowCarriesEveryJSONField сверяет перечень полей ответа taskctl list --json (jsonRow) с типом boardRow: поле, которое утилита отдаёт, а тип дашборда не читает, молча пропадает с экрана задачи, как пропадала дата правки строки до DK-1054.",
+                "value": "for k := range seen",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:72",
+                "text": "Цикл перебирает каждое поле реального списка. Указанное в фикстуре поле сравнивается со структурой boardRow. Отсутствие подходящего тега приводит к сообщению на строке 83."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/rowfields_test.go:62",
+          "location": "tools/dashboard/rowfields_test.go:65",
+          "observation": "Проверка завершается ошибкой, когда в JSON фикстуры нет опорного ключа. Счётчик явно включён в перечень, поэтому бесполезный для него тест не станет зелёным.",
+          "result": "checked",
+          "comment_quote": "Проверка самой фикстуры: если какое-то из необязательных полей перестало приходить, сторож молча проверяет пустое множество.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:65",
+                "text": "Проверка завершается ошибкой, когда в JSON фикстуры нет опорного ключа. Счётчик явно включён в перечень, поэтому бесполезный для него тест не станет зелёным.",
+                "quote": "Проверка самой фикстуры: если какое-то из необязательных полей перестало приходить, сторож молча проверяет пустое множество.",
+                "value": "if !seen[k]",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:65",
+                "text": "Проверка завершается ошибкой, когда в JSON фикстуры нет опорного ключа. Счётчик явно включён в перечень, поэтому бесполезный для него тест не станет зелёным."
+              }
+            ]
+          }
         }
       ]
     },
@@ -13713,6 +14175,11 @@
           "object": "сбой процесса проверки Git",
           "location": "tools/shipctl/record.go:400",
           "observation": "На f4508e6a0 exit 128 выдавался за отсутствие предка. Проба b7072f024 сверила сохранение исходной причины и неизменные байты карточки."
+        },
+        {
+          "object": "потеря ключа дашбордом",
+          "location": "tools/dashboard/rowfields_test.go:41",
+          "observation": "Полный прогон на 67125d41e дал красный TestBoardRowCarriesEveryJSONField с отсутствующим тегом, изменение a8d83744f сделало целевой прогон зелёным."
         }
       ]
     },
@@ -14167,6 +14634,38 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/dashboard/rowfields_test.go:41",
+          "location": "tools/dashboard/rowfields_test.go:41",
+          "observation": "Интеграция dashboard и настоящего taskctl через временную доску и Git.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:41",
+                "text": "Тест реального контракта между пакетами."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:156",
+                "text": "Фикстура собирает настоящий taskctl и выполняет команды создания и чтения доски через процессы."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:42",
+                "text": "Помощник запускает Git и taskctl, поэтому тест не является юнитом. Отдельного штатного фильтра запуска только юнитов нет."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:43",
+                "text": "devkitctl test tools/dashboard -run ^TestBoardRowCarriesEveryJSONField$ выбирает проверку реального ответа и сопоставления ключей."
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -14179,7 +14678,8 @@
         "tools/taskctl/ops_test.go:927",
         "tools/taskctl/ops_test.go:954",
         "tools/taskctl/ops_test.go:1206",
-        "tools/shipctl/smoke_test.go:229"
+        "tools/shipctl/smoke_test.go:229",
+        "tools/dashboard/rowfields_test.go:41"
       ]
     },
     {
@@ -15744,6 +16244,71 @@
           },
           "check": "overlap",
           "kind": "single"
+        },
+        {
+          "object": "tools/dashboard/rowfields_test.go:41",
+          "location": "tools/dashboard/rowfields_test.go:65",
+          "observation": "Тест по отдельности обнаруживает пропуск поля в фикстуре источника и потерю ключа при типизации.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:65",
+                "text": "Фикстура обязательно содержит ключ счётчика.",
+                "quote": "if !seen[k] {"
+              },
+              {
+                "location": "tools/dashboard/rowfields_test.go:82",
+                "text": "Ни один реально увиденный ключ не потерян после сопоставления типов.",
+                "quote": "if len(missing) > 0 {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:70",
+                "text": "Сверяются реальный ответ taskctl list --json и поля структуры dashboard."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/tasks.go:50",
+                "text": "Удаление ReopenCount воспроизводит падение красного прогона go:dashboard в полном слиянии. Удаление ключа в taskctl срабатывает на обязательной проверке фикстуры."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/rowfields_test.go:41",
+          "location": "tools/dashboard/rowfields_test.go:65",
+          "observation": "Этот интеграционный тест отвечает за наличие поля на границе адаптера дашборда. Тесты taskctl проверяют свойства счёта и выдачи только в изготовителе JSON.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:65",
+                "text": "Фактическое утверждение теста.",
+                "quote": "if !seen[k] {",
+                "related": "tools/dashboard/rowfields_test.go:41"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/rowfields_test.go:41",
+                "text": "Тест запускает CLI над синтетической Git-доской.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/taskctl/archive_test.go:22",
+                "text": "Юнит счётчика проверяет исключение примеров, не доставку поля в dashboard. Поиск тестов по reopen_count в двух пакетах не нашёл юнита той же границы.",
+                "value": "unit"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -15758,7 +16323,8 @@
         "tools/taskctl/ops_test.go:1206",
         "tools/shipctl/smoke_test.go:229",
         "tools/taskctl/ops.go:1577",
-        "tools/shipctl/record.go:400"
+        "tools/shipctl/record.go:400",
+        "tools/dashboard/rowfields_test.go:41"
       ]
     },
     {

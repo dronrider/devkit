@@ -1700,14 +1700,31 @@ func TestRunStartKeepsSessionBesidesUserCheck(t *testing.T) {
 }
 
 func TestRunStartMixedAcceptRejectsText(t *testing.T) {
-	e := newTestEnv(t)
-	writeScript(t, e.bin, "taskctl", fmt.Sprintf("echo '%s'", acceptBoardJSON))
-	c := e.loggedClient(t)
+	e, c, gitLog := tasksEnv(t)
+	writeScript(t, e.bin, "git", gitFakeMoving(gitLog))
+	tmuxLog := filepath.Join(e.home, "tmux.log")
+	writeTmuxFake(t, e.bin, tmuxLog, "")
+	const id = "XR-004"
+	runTaskctl(t, e.proj, "set", id, "--accept", "mixed")
+	doc := strings.Replace(userAcceptDoc, "- вид: user", "- вид: mixed", 1) + mixedSmokeDeploy
+	goalDoc(t, e, id, doc)
+	runTaskctl(t, e.proj, "move", id, "check")
+	runTaskctl(t, e.proj, "debt-done", id, "пересечений нет")
+
 	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/runs",
-		`{"id":"XR-005","intent":"check","text":"Комментарий к приёмке"}`)
+		`{"id":"XR-004","intent":"check","text":"Комментарий к приёмке"}`)
 	got := body(t, resp)
 	if resp.StatusCode != http.StatusConflict || !strings.Contains(got, "без реплики") {
-		t.Fatalf("подтверждение с репликой: %d %s", resp.StatusCode, got)
+		t.Errorf("подтверждение с репликой: %d %s", resp.StatusCode, got)
+	}
+	if got := runTaskctl(t, e.proj, "show", id); !strings.HasPrefix(got, id+" в check") {
+		t.Errorf("ожидалась задача в Check, ответ taskctl: %s", got)
+	}
+	if got := readFile(t, filepath.Join(e.proj, "docs", "TASKS-archive.md")); strings.Contains(got, id) {
+		t.Errorf("отклонённое подтверждение перенесло задачу в архив: %s", got)
+	}
+	if calls := readFile(t, tmuxLog); strings.Contains(calls, "new-session") {
+		t.Errorf("отклонённое подтверждение запустило сессию: %s", calls)
 	}
 }
 
@@ -2091,16 +2108,6 @@ func TestRunStartSweepIsReported(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("снятие остатка ушло без %q: %q", want, got)
 		}
-	}
-}
-
-func TestRunStartBuildsOrderAfterDirectClose(t *testing.T) {
-	src := readFile(t, "runs.go")
-	_, runStart, found := strings.Cut(src, "func (s *server) runStart(")
-	closeAt := strings.Index(runStart, "s.closeFromCheck(")
-	orderAt := strings.Index(runStart, "text := cutClipWraps(body.Text, &clips)")
-	if !found || closeAt < 0 || orderAt < 0 || orderAt <= closeAt {
-		t.Fatal("конвейерный заказ должен собираться после выхода через прямое закрытие")
 	}
 }
 

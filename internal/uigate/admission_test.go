@@ -170,7 +170,7 @@ func TestAdmissionPinsCommittedBasisAndRefusesPendingImplementation(t *testing.T
 	}
 	committed := r.commit("классификация")
 	a := LoadAdmission(r.root, "", testTask)
-	if a.Result.Code != "minor" || !a.PendingImplementation() || a.Proof.Commit != committed || a.Proof.Snapshot != "" || a.Proof.Subject == "" {
+	if a.Result.Code != "minor" || !a.NeedsImplementationReceipt() || a.Proof.Commit != committed || a.Proof.Snapshot != "" || a.Proof.Subject == "" {
 		t.Fatalf("проверка мелкой правки дала %+v доказательство %+v", a.Result, a.Proof)
 	}
 	r.board("In progress")

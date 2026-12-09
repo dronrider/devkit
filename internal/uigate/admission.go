@@ -20,12 +20,12 @@ type Admission struct {
 	Result   Result
 	Proof    *AdmissionProof
 
-	record        *Record
-	legacySubject string
-	confirm       func() error
-	confirmCode   func() error
-	codeRoot      string
-	codeRef       string
+	record          *Record
+	legacySubjectID string
+	confirm         func() error
+	confirmCode     func() error
+	codeRoot        string
+	codeRef         string
 }
 
 type AdmissionProof struct {
@@ -38,7 +38,7 @@ type AdmissionProof struct {
 	Basis      string           `json:"basis,omitempty"`
 }
 
-func (a Admission) PendingImplementation() bool {
+func (a Admission) NeedsImplementationReceipt() bool {
 	return a.Proof != nil && a.Proof.Historical == nil
 }
 
@@ -58,7 +58,7 @@ func (a Admission) Require() error {
 }
 
 func (a Admission) RequireReceipt() error {
-	if a.Enforced && a.PendingImplementation() {
+	if a.Enforced && a.NeedsImplementationReceipt() {
 		return a.Result.outcome(NotReady, "admission-required", "действующий допуск к реализации ещё не записан в коммите захвата", "сохраните его через taskctl move "+a.Result.Task+" in-progress -m").Refusal()
 	}
 	return nil
@@ -98,7 +98,7 @@ func (a Admission) ConfirmPublication(boardRoot, revision string) error {
 	if err := current.Result.Refusal(); err != nil {
 		return err
 	}
-	if !current.Enforced || current.Section != "in-progress" || current.PendingImplementation() ||
+	if !current.Enforced || current.Section != "in-progress" || current.NeedsImplementationReceipt() ||
 		!reflect.DeepEqual(current.Result, a.Result) {
 		return SnapshotChanged(a.Result.Task, fmt.Errorf("в коммите захвата изменились статус или основание допуска")).Refusal()
 	}
@@ -113,7 +113,7 @@ func (a Admission) ConfirmIncoming(doc string) error {
 	}
 	record, err := ReadRecord(doc)
 	if err == nil && reflect.DeepEqual(a.record, record) &&
-		(a.legacySubject == "" || legacySubject(doc) == a.legacySubject) {
+		(a.legacySubjectID == "" || legacySubjectID(doc) == a.legacySubjectID) {
 		return nil
 	}
 	return a.Result.outcome(NotReady, "snapshot-changed", "в сливаемой ветке отличается предмет, материал или согласие", "сверьте файл задачи с действующим допуском и повторите слияние").Refusal()
@@ -345,9 +345,9 @@ func (p Project) admission(codeRoot, codeRef, id string) Admission {
 	if unclassified(in.Record) && in.RecordError == nil && row.section != "backlog" {
 		start, err := historicalStart(g, p.policy, id, doc)
 		if start != nil {
-			a.legacySubject = legacySubject(doc)
+			a.legacySubjectID = legacySubjectID(doc)
 			a.Result.Historical = start
-			proof := AdmissionProof{Version: Version, Historical: start, Subject: a.legacySubject}
+			proof := AdmissionProof{Version: Version, Historical: start, Subject: a.legacySubjectID}
 			if in.Record == nil || !slices.ContainsFunc(in.Record.Admissions, func(previous AdmissionProof) bool {
 				return reflect.DeepEqual(previous, proof)
 			}) {

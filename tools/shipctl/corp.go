@@ -225,7 +225,7 @@ func corpTicketKey(projKey, cell string) string {
 // нести префикс, и второй заход на задачу заводил бы ей вторую ветку молча.
 // Границы обе: без правой ABC-4 нашёлся бы в ABC-42, без левой в XABC-42.
 func corpBranchOfTicket(branch, key string) bool {
-	return uigate.TicketBranch(branch, key)
+	return uigate.IsTicketBranch(branch, key)
 }
 
 // corpCloneDir разворачивает ключ repo привязки, найденной в dir, в

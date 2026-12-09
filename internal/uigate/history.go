@@ -37,9 +37,9 @@ func verifyPolicy(text string) (Policy, error) {
 	return p, nil
 }
 
-// legacySubject uses the substantive parts of a card from before the UI
+// legacySubjectID uses the substantive parts of a card from before the UI
 // classification existed. Work notes, reviews and test results can still grow.
-func legacySubject(doc string) string {
+func legacySubjectID(doc string) string {
 	lines := strings.Split(taskform.VisibleText(doc), "\n")
 	fenced, _ := taskform.FenceMask(lines)
 	skip := false
@@ -86,7 +86,7 @@ func historicalStart(g gitSnapshot, p Policy, id, doc string) (*HistoricalStart,
 	if err != nil {
 		return nil, err
 	}
-	if initialRecord != nil || legacySubject(initialDoc) != legacySubject(doc) {
+	if initialRecord != nil || legacySubjectID(initialDoc) != legacySubjectID(doc) {
 		return nil, fmt.Errorf("предмет задачи изменился со времени включения политики")
 	}
 	baseBoard, err := requireDoc(base.read, boardPath)

@@ -349,7 +349,7 @@ func saveMoveWithUI(root, id string, board *Board, admission uigate.Admission, c
 		if err := lock.Apply(root, changes); err != nil {
 			return "", err
 		}
-		if commit.Msg != "" && admission.PendingImplementation() {
+		if commit.Msg != "" && admission.NeedsImplementationReceipt() {
 			commit.uiCapture = &uiCaptureCommit{changes: changes, admission: admission}
 		}
 		return cardPath, nil

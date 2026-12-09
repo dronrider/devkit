@@ -113,7 +113,7 @@ func ticketBranchPattern(ticket string) *regexp.Regexp {
 	return regexp.MustCompile(`(?i)(^|[^0-9A-Za-z])` + regexp.QuoteMeta(ticket) + `($|[^0-9])`)
 }
 
-// TicketBranch matches issue keys in a configured corporate branch name.
-func TicketBranch(branch, ticket string) bool {
+// IsTicketBranch matches issue keys in a configured corporate branch name.
+func IsTicketBranch(branch, ticket string) bool {
 	return ticket != "" && ticketBranchPattern(ticket).MatchString(branch)
 }

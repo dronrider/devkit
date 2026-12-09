@@ -18,7 +18,7 @@ func readUIAdmission(boardRoot, boardRef, codeRoot, codeRef, id string, continui
 	if err := admission.Result.Refusal(); err != nil {
 		return admission, err
 	}
-	if continuing && admission.PendingImplementation() {
+	if continuing && admission.NeedsImplementationReceipt() {
 		return admission, admission.Require()
 	}
 	return admission, nil

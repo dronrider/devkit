@@ -753,7 +753,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 			return "", err
 		}
 	}
-	if row.Sect == target && !admission.PendingImplementation() {
+	if row.Sect == target && !admission.NeedsImplementationReceipt() {
 		return "", fmt.Errorf("%s уже в %s", id, target)
 	}
 	if c.Msg == "" {

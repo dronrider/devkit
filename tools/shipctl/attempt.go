@@ -91,18 +91,10 @@ func saveAttempt(root string, a deployAttempt) error {
 	return d.Sync()
 }
 
-func newAttempt(root, main string, tasks []string) (deployAttempt, error) {
+func newAttempt(base, sha string, tasks []string) (deployAttempt, error) {
 	var a deployAttempt
 	id := make([]byte, 16)
 	if _, err := rand.Read(id); err != nil {
-		return a, err
-	}
-	base, err := git(root, "rev-parse", deployTag+"^{commit}")
-	if err != nil {
-		return a, err
-	}
-	sha, err := git(root, "rev-parse", main+"^{commit}")
-	if err != nil {
 		return a, err
 	}
 	return deployAttempt{ID: hex.EncodeToString(id), Tasks: append([]string(nil), tasks...), Base: base, SHA: sha, Step: "installing"}, nil

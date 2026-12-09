@@ -1,4 +1,42 @@
 {
+  "version": 1,
+  "id": "DK-1797",
+  "base_sha": "d53d039cc9be0894169d4134fb79e145214e4d26",
+  "head_sha": "f6573c0e5a9626f997c178c6debbe8b9d0a6896a",
+  "code_hash": "d86b1e9d17dad39f29d809f157b8a8576fc7bcdc1c75af91d2cde6eb66090306",
+  "task_hash": "6a81b307dffc2b1ba954e600d1ffe0eccdc56fd65386f8edd16dd3273ab000fa",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "58d345c7bb5963507781803cf68e9e9e675763ff8f7af841a247cfcb709c7650"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
   "architecture": {
     "goal": "Сохранить факты начатого однопроцессного выката и не повторить установку вслепую после обрыва.",
     "decision": "Под замком запись installing до установки, installed после возврата, complete после предусмотренной публикации; SHA базы и среза фиксируются до вычисления состава и сверяются после push.",
@@ -14,10 +52,6 @@
       "tools/shipctl/ops.go:1980: запись complete после публикации и переводов"
     ]
   },
-  "base_sha": "797d01c62b0cd4296423e20f9c90a5ee11997aaa",
-  "code_hash": "74f158e0858e74aba5f141fb1a635626c86212a30d34357d993f55220ef5f818",
-  "head_sha": "b02433c945a27eeb658a8d216dd1e56949cff020",
-  "id": "DK-1797",
   "rules": [
     {
       "applicability": "applicable",
@@ -1777,7 +1811,7 @@
                   "role": "object",
                   "fact": {
                     "location": "tools/shipctl/attempt.go:45",
-                    "quote": "if err = json.Unmarshal(data, \u0026a); err != nil {",
+                    "quote": "if err = json.Unmarshal(data, &a); err != nil {",
                     "value": "a",
                     "text": "Данные журнала декодируются в a."
                   }
@@ -2240,7 +2274,7 @@
             {
               "word": "Drift",
               "meaning": "хук добавляет кодовый коммит",
-              "fact": "script := \"#!/bin/sh\\nrm .git/hooks/pre-push\\necho changed \u003e drift.txt\\ngit add drift.txt\\ngit -c commit.gpgsign=false commit -m 'feat: XR-099 drift' \u003e/dev/null\\n\"",
+              "fact": "script := \"#!/bin/sh\\nrm .git/hooks/pre-push\\necho changed > drift.txt\\ngit add drift.txt\\ngit -c commit.gpgsign=false commit -m 'feat: XR-099 drift' >/dev/null\\n\"",
               "location": "tools/shipctl/attempt_drift_test.go:16",
               "result": "checked"
             }
@@ -4019,7 +4053,7 @@
             {
               "word": "Stub",
               "meaning": "собирает скрипт, подменяющий taskctl",
-              "fact": "stub := \"#!/bin/sh\\necho \\\"$@\\\" \u003e\u003e \\\"\" + callLog + \"\\\"\\n\" +",
+              "fact": "stub := \"#!/bin/sh\\necho \\\"$@\\\" >> \\\"\" + callLog + \"\\\"\\n\" +",
               "location": "tools/shipctl/ops_test.go:151",
               "result": "checked"
             }
@@ -4548,7 +4582,7 @@
             {
               "word": "Attempt",
               "meaning": "декодирует запись попытки",
-              "fact": "err = json.Unmarshal(data, \u0026a)",
+              "fact": "err = json.Unmarshal(data, &a)",
               "location": "tools/shipctl/attempt_test.go:30",
               "result": "checked"
             }
@@ -4648,14 +4682,14 @@
             {
               "word": "Ship",
               "meaning": "повтор cmdShip",
-              "fact": "_, err = cmdShip(root, ShipParams{Deploy: \"echo repeated \u003e\u003e \" + marker})",
+              "fact": "_, err = cmdShip(root, ShipParams{Deploy: \"echo repeated >> \" + marker})",
               "location": "tools/shipctl/attempt_test.go:104",
               "result": "checked"
             },
             {
               "word": "Deploy",
               "meaning": "установка пишет маркер",
-              "fact": "script := `python3 -c 'import json; a=json.load(open(\".git/devkit/ship-attempt.json\")); assert a[\"tasks\"] == [\"XR-001\", \"XR-003\"] and a[\"base\"] == \"` + base + `\" and a[\"sha\"] == \"` + sha + `\" and a[\"step\"] == \"installing\"' \u0026\u0026 echo installed \u003e\u003e \"` + marker + `\" \u0026\u0026 kill -KILL $PPID`",
+              "fact": "script := `python3 -c 'import json; a=json.load(open(\".git/devkit/ship-attempt.json\")); assert a[\"tasks\"] == [\"XR-001\", \"XR-003\"] and a[\"base\"] == \"` + base + `\" and a[\"sha\"] == \"` + sha + `\" and a[\"step\"] == \"installing\"' && echo installed >> \"` + marker + `\" && kill -KILL $PPID`",
               "location": "tools/shipctl/attempt_test.go:91",
               "result": "checked"
             },
@@ -4759,14 +4793,14 @@
             {
               "word": "Ship",
               "meaning": "cmdShip",
-              "fact": "if _, err := cmdShip(root, ShipParams{Deploy: \"echo installed \u003e\u003e \" + marker}); err != nil {",
+              "fact": "if _, err := cmdShip(root, ShipParams{Deploy: \"echo installed >> \" + marker}); err != nil {",
               "location": "tools/shipctl/attempt_test.go:147",
               "result": "checked"
             },
             {
               "word": "Deploy",
               "meaning": "успешная команда установки",
-              "fact": "if _, err := cmdShip(root, ShipParams{Deploy: \"echo installed \u003e\u003e \" + marker}); err != nil {",
+              "fact": "if _, err := cmdShip(root, ShipParams{Deploy: \"echo installed >> \" + marker}); err != nil {",
               "location": "tools/shipctl/attempt_test.go:147",
               "result": "checked"
             },
@@ -5812,7 +5846,7 @@
                   "role": "context",
                   "fact": {
                     "location": "tools/shipctl/attempt_test.go:30",
-                    "quote": "err = json.Unmarshal(data, \u0026a)",
+                    "quote": "err = json.Unmarshal(data, &a)",
                     "value": "a",
                     "text": "Возвращает декодированную запись attemptRecord и ошибку; потребитель читает шаг."
                   }
@@ -5822,7 +5856,7 @@
                   "role": "context",
                   "fact": {
                     "location": "tools/shipctl/attempt_test.go:30",
-                    "quote": "err = json.Unmarshal(data, \u0026a)",
+                    "quote": "err = json.Unmarshal(data, &a)",
                     "value": "a",
                     "text": "Возвращает декодированную запись attemptRecord и ошибку; потребитель читает шаг."
                   }
@@ -5832,7 +5866,7 @@
                   "role": "context",
                   "fact": {
                     "location": "tools/shipctl/attempt_test.go:30",
-                    "quote": "err = json.Unmarshal(data, \u0026a)",
+                    "quote": "err = json.Unmarshal(data, &a)",
                     "value": "a",
                     "text": "Возвращает декодированную запись attemptRecord и ошибку; потребитель читает шаг."
                   }
@@ -5993,7 +6027,7 @@
               "word": "validate",
               "location": "tools/shipctl/attempt.go:119",
               "meaning": "проверяет обязательные поля и перечисление шагов",
-              "fact": "if a.ID == \"\" || len(a.Tasks) == 0 || a.Base == \"\" || a.SHA == \"\" || (a.Step != \"installing\" \u0026\u0026 a.Step != \"installed\" \u0026\u0026 a.Step != \"complete\") {",
+              "fact": "if a.ID == \"\" || len(a.Tasks) == 0 || a.Base == \"\" || a.SHA == \"\" || (a.Step != \"installing\" && a.Step != \"installed\" && a.Step != \"complete\") {",
               "result": "checked"
             },
             {
@@ -6037,14 +6071,14 @@
             {
               "word": "Ship",
               "meaning": "запускает cmdShip",
-              "fact": "_, err := cmdShip(root, ShipParams{Deploy: \"echo installed \u003e\u003e \" + marker + \"; exit 1\"})",
+              "fact": "_, err := cmdShip(root, ShipParams{Deploy: \"echo installed >> \" + marker + \"; exit 1\"})",
               "location": "tools/shipctl/attempt_test.go:174",
               "result": "checked"
             },
             {
               "word": "Deploy",
               "meaning": "передаёт команду установки",
-              "fact": "_, err := cmdShip(root, ShipParams{Deploy: \"echo installed \u003e\u003e \" + marker + \"; exit 1\"})",
+              "fact": "_, err := cmdShip(root, ShipParams{Deploy: \"echo installed >> \" + marker + \"; exit 1\"})",
               "location": "tools/shipctl/attempt_test.go:174",
               "result": "checked"
             },
@@ -6058,14 +6092,14 @@
             {
               "word": "Failed",
               "meaning": "сохраняет исходную ошибку с кодом 1",
-              "fact": "if !errors.As(err, \u0026exitErr) || exitErr.ExitCode() != 1 {",
+              "fact": "if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {",
               "location": "tools/shipctl/attempt_test.go:176",
               "result": "checked"
             },
             {
               "word": "Command",
               "meaning": "ненулевой код задан в shell-команде",
-              "fact": "_, err := cmdShip(root, ShipParams{Deploy: \"echo installed \u003e\u003e \" + marker + \"; exit 1\"})",
+              "fact": "_, err := cmdShip(root, ShipParams{Deploy: \"echo installed >> \" + marker + \"; exit 1\"})",
               "location": "tools/shipctl/attempt_test.go:174",
               "result": "checked"
             }
@@ -6296,14 +6330,14 @@
             {
               "word": "Failure",
               "meaning": "команда worker завершилась с кодом 1",
-              "fact": "if !errors.As(err, \u0026exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(err.Error(), \"компонент worker упал\") {",
+              "fact": "if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(err.Error(), \"компонент worker упал\") {",
               "location": "tools/shipctl/components_test.go:291",
               "result": "checked"
             },
             {
               "word": "Preserves",
               "meaning": "errors.As извлекает исходную ошибку из возвращённой",
-              "fact": "if !errors.As(err, \u0026exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(err.Error(), \"компонент worker упал\") {",
+              "fact": "if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(err.Error(), \"компонент worker упал\") {",
               "location": "tools/shipctl/components_test.go:291",
               "result": "checked"
             },
@@ -8937,13 +8971,13 @@
           "location": "tools/shipctl/ops_test.go:131",
           "observation": "Стаб извлекает корень из -C, включая порядок в run, и сохраняет лог в .devkit корня вызова. Параллельные тесты не делят один лог.",
           "result": "checked",
-          "comment_quote": "writeFloorStub кладёт стаб taskctl на общий этаж: каталог стабов один на параллельную группу, поэтому вызовы пишутся в .devkit/calls.log корня вызова, который стаб вычитывает из аргументов (`-C \u003croot\u003e`, у run корень идёт позже), а не в файл общего каталога.",
+          "comment_quote": "writeFloorStub кладёт стаб taskctl на общий этаж: каталог стабов один на параллельную группу, поэтому вызовы пишутся в .devkit/calls.log корня вызова, который стаб вычитывает из аргументов (`-C <root>`, у run корень идёт позже), а не в файл общего каталога.",
           "facts": {
             "claim": [
               {
                 "location": "tools/shipctl/ops_test.go:131",
                 "text": "Стаб извлекает корень из -C, включая порядок в run, и сохраняет лог в .devkit корня вызова. Параллельные тесты не делят один лог.",
-                "quote": "writeFloorStub кладёт стаб taskctl на общий этаж: каталог стабов один на параллельную группу, поэтому вызовы пишутся в .devkit/calls.log корня вызова, который стаб вычитывает из аргументов (`-C \u003croot\u003e`, у run корень идёт позже), а не в файл общего каталога.",
+                "quote": "writeFloorStub кладёт стаб taskctl на общий этаж: каталог стабов один на параллельную группу, поэтому вызовы пишутся в .devkit/calls.log корня вызова, который стаб вычитывает из аргументов (`-C <root>`, у run корень идёт позже), а не в файл общего каталога.",
                 "value": "calls.log",
                 "verdict": "checked"
               }
@@ -9818,7 +9852,7 @@
           "symbol": "writeFloorStub",
           "location": "tools/shipctl/ops_test.go:120",
           "comment_fragments": [
-            "writeFloorStub кладёт стаб taskctl на общий этаж: каталог стабов один на параллельную группу, поэтому вызовы пишутся в .devkit/calls.log корня вызова, который стаб вычитывает из аргументов (`-C \u003croot\u003e`, у run корень идёт позже), а не в файл общего каталога."
+            "writeFloorStub кладёт стаб taskctl на общий этаж: каталог стабов один на параллельную группу, поэтому вызовы пишутся в .devkit/calls.log корня вызова, который стаб вычитывает из аргументов (`-C <root>`, у run корень идёт позже), а не в файл общего каталога."
           ]
         },
         {
@@ -9941,7 +9975,7 @@
       "reason": "Проверки регрессий merge, движения main и отсутствующей .devkit подтверждены двумя прогонами regcheck.",
       "result": "checked",
       "source": "common-tests",
-      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
     },
     {
       "applicability": "applicable",
@@ -11275,7 +11309,7 @@
               {
                 "location": "tools/shipctl/attempt_merge_test.go:84",
                 "text": "Ручной merge и train проходят при installed, не запуская установку.",
-                "quote": "if mode != \"completed\" \u0026\u0026 !os.IsNotExist(err) {",
+                "quote": "if mode != \"completed\" && !os.IsNotExist(err) {",
                 "related": "tools/shipctl/attempt_merge_test.go:62"
               }
             ],
@@ -11306,7 +11340,7 @@
               {
                 "location": "tools/shipctl/attempt_merge_test.go:84",
                 "text": "Ручной merge и train проходят при installed, не запуская установку.",
-                "quote": "if mode != \"completed\" \u0026\u0026 !os.IsNotExist(err) {",
+                "quote": "if mode != \"completed\" && !os.IsNotExist(err) {",
                 "related": "tools/shipctl/attempt_merge_test.go:62"
               }
             ],
@@ -11571,7 +11605,7 @@
               {
                 "location": "tools/shipctl/components_test.go:291",
                 "text": "Проверка исхода компонента.",
-                "quote": "if !errors.As(err, \u0026exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(err.Error(), \"компонент worker упал\") {"
+                "quote": "if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(err.Error(), \"компонент worker упал\") {"
               }
             ],
             "boundary": [
@@ -11602,7 +11636,7 @@
                 "location": "tools/shipctl/components_test.go:291",
                 "related": "tools/shipctl/components_test.go:269",
                 "text": "Проверка ошибки компонента.",
-                "quote": "if !errors.As(err, \u0026exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(err.Error(), \"компонент worker упал\") {"
+                "quote": "if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(err.Error(), \"компонент worker упал\") {"
               }
             ],
             "first_level": [
@@ -11864,7 +11898,7 @@
       "reason": "Предписание относится к дашборду или восстановлению его запуска; дифф меняет только shipctl, его тесты и документацию.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -\u003e runProc (`tools/dashboard/tasks.go`)."
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
     },
     {
       "applicability": "not_applicable",
@@ -12006,7 +12040,7 @@
       "reason": "Предписание относится к дашборду или восстановлению его запуска; дифф меняет только shipctl, его тесты и документацию.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
     },
     {
       "applicability": "not_applicable",
@@ -12127,7 +12161,7 @@
       "reason": "Изменённые тесты лежат в tools/shipctl рядом с реализацией. Имена с _test.go отражают семейства сценариев.",
       "result": "checked",
       "source": "project-style",
-      "text": "- Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
     },
     {
       "applicability": "applicable",
@@ -12243,39 +12277,5 @@
       "source": "project-style",
       "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
     }
-  ],
-  "sources": [
-    {
-      "name": "common-architecture",
-      "path": "common:RULES.architecture.md",
-      "status": "present",
-      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
-    },
-    {
-      "name": "common-style",
-      "path": "common:RULES.style.md",
-      "status": "present",
-      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
-    },
-    {
-      "name": "common-tests",
-      "path": "common:RULES.md",
-      "status": "present",
-      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
-    },
-    {
-      "name": "project-architecture",
-      "path": "project:docs/ARCHITECTURE.md",
-      "status": "present",
-      "hash": "58d345c7bb5963507781803cf68e9e9e675763ff8f7af841a247cfcb709c7650"
-    },
-    {
-      "name": "project-style",
-      "path": "project:docs/STYLEGUIDE.md",
-      "status": "present",
-      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
-    }
-  ],
-  "task_hash": "6a81b307dffc2b1ba954e600d1ffe0eccdc56fd65386f8edd16dd3273ab000fa",
-  "version": 1
+  ]
 }

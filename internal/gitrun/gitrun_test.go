@@ -298,3 +298,13 @@ func TestRunRawPreservesBytesAndSeparatesDiagnostics(t *testing.T) {
 		t.Fatalf("lost error context: %v", e)
 	}
 }
+
+func TestRunRawEnvPreservesPartialOutputOnTimeout(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	write(t, filepath.Join(dir, "git"), "#!/bin/sh\nprintf '  %s \n' \"$DEVKIT_GITRUN_RAW_TEST\"\nexec /bin/sleep 600\n")
+	out, err := RunRawEnv("", []string{"commit"}, []string{"DEVKIT_GITRUN_RAW_TEST=raw"}, 2*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "не кончился") || out != "  raw \n" {
+		t.Fatalf("вывод при таймауте = %q, ошибка = %v", out, err)
+	}
+}

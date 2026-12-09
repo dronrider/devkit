@@ -234,21 +234,21 @@ var errTaskAbsent = errors.New("нет на активной доске")
 func readTask(read readDoc, id string) (board, doc string, row boardRow, err error) {
 	if !taskID.MatchString(id) {
 		err = fmt.Errorf("%q не похож на ID задачи", id)
-		return
+		return board, doc, row, err
 	}
 	if board, err = requireDoc(read, boardPath); err != nil {
-		return
+		return board, doc, row, err
 	}
 	row, err = activeRow(board, id)
 	if err != nil {
-		return
+		return board, doc, row, err
 	}
 	if row.section == "" {
 		err = fmt.Errorf("%s %w", id, errTaskAbsent)
-		return
+		return board, doc, row, err
 	}
 	doc, err = requireDoc(read, taskPath(id))
-	return
+	return board, doc, row, err
 }
 
 // LoadInput loads the sources used by displaying and saving a human decision.

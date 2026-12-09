@@ -176,11 +176,14 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 	go func() { done <- cmd.Wait() }()
 	// Буфер читается только после Wait: до него в него льют горутины exec.Cmd,
 	// и чтение вперёд Wait это гонка, а не просто неполный вывод.
-	wait := func(err error) (string, error) {
-		out := buf.String()
-		if !raw {
-			out = strings.TrimSpace(out)
+	readOutput := func() string {
+		if raw {
+			return buf.String()
 		}
+		return strings.TrimSpace(buf.String())
+	}
+	wait := func(err error) (string, error) {
+		out := readOutput()
 		if err != nil {
 			return out, fmt.Errorf("git %s: %v (%s)", args[0], err, strings.TrimSpace(out+diagnostics.String()))
 		}
@@ -203,10 +206,10 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 		return wait(err)
 	case <-fired:
 		kill()
-		return strings.TrimSpace(buf.String()), hangErr(root, args, limit)
+		return readOutput(), hangErr(root, args, limit)
 	case <-ctx.Done():
 		kill()
-		return strings.TrimSpace(buf.String()), fmt.Errorf("git %s оборван: %v", args[0], ctx.Err())
+		return readOutput(), fmt.Errorf("git %s оборван: %v", args[0], ctx.Err())
 	}
 }
 

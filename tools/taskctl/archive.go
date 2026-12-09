@@ -86,6 +86,11 @@ const archiveAfterNote = "неизвестно (закрытие снимает 
 // этого порядка, лежит на прежнем месте, и оно проверяется вторым. Путь
 // отдаётся от корня проекта, как у show для живой строки.
 func archiveTaskFile(root, id, closed string) (string, bool) {
+	rel, _ := findArchiveTaskFile(root, id, closed)
+	return rel, rel != ""
+}
+
+func findArchiveTaskFile(root, id, closed string) (string, error) {
 	var rels []string
 	if len(closed) >= 4 {
 		rels = append(rels, filepath.Join("docs", "tasks", "archive", closed[:4], id+".md"))
@@ -93,10 +98,12 @@ func archiveTaskFile(root, id, closed string) (string, bool) {
 	rels = append(rels, filepath.Join("docs", "tasks", id+".md"))
 	for _, rel := range rels {
 		if _, err := os.Stat(filepath.Join(root, rel)); err == nil {
-			return filepath.ToSlash(rel), true
+			return filepath.ToSlash(rel), nil
+		} else if !os.IsNotExist(err) {
+			return "", err
 		}
 	}
-	return "", false
+	return "", nil
 }
 
 // appendArchiveRow расширяет шапку при новом формате, сохраняя старые строки.

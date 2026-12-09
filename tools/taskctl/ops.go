@@ -1545,8 +1545,8 @@ var skipDirs = map[string]bool{
 	".idea": true, ".vscode": true,
 }
 
-// findAndRewriteReferencesToFile находит все markdown-файлы со ссылками на
-// oldPath и переписывает их на newPath. Возвращает список изменённых файлов.
+// findAndRewriteReferencesToFile заменяет ссылки на oldPath ссылками на
+// newPath. Возвращает изменённые Markdown-файлы из обойдённых каталогов.
 // Ссылки внутри блоков кода пропускаются.
 func findAndRewriteReferencesToFile(root, oldPath, newPath string) ([]string, error) {
 	var changed []string

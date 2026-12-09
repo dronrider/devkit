@@ -99,6 +99,20 @@ func TestReopenCLI(t *testing.T) {
 	}) {
 		return
 	}
+	if os.Geteuid() != 0 {
+		referencePath := filepath.Join(root, "README.md")
+		if err := os.Chmod(referencePath, 0); err != nil {
+			t.Fatal(err)
+		}
+		out := run(false, "reopen", "XR-100", "--reason", "ссылка недоступна")
+		if err := os.Chmod(referencePath, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, "README.md") || read("docs/TASKS-archive.md") != archive ||
+			!strings.Contains(read(archivedTask), "Прежний результат") {
+			t.Fatalf("отказ чтения ссылки не сохранил архив: %s", out)
+		}
+	}
 	write("docs/tasks/XR-100.md", "дубликат\n")
 	if out := run(false, "reopen", "XR-100", "--reason", "коллизия"); !strings.Contains(out, "уже существует") {
 		t.Fatal(out)
@@ -124,6 +138,19 @@ func TestReopenCLI(t *testing.T) {
 	}
 	if shown["sect"] != "backlog" || shown["r"] != float64(34) || shown["cost"] != "M" || shown["accept"] != "user" || shown["reopen_count"] != float64(1) {
 		t.Fatalf("%v", shown)
+	}
+	if os.Geteuid() != 0 {
+		taskPath := taskFilePath(root, "XR-100")
+		if err := os.Chmod(taskPath, 0); err != nil {
+			t.Fatal(err)
+		}
+		out := run(false, "reopen", "stats", "--json")
+		if err := os.Chmod(taskPath, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, "XR-100.md") {
+			t.Fatalf("сводка не указала нечитаемый файл: %s", out)
+		}
 	}
 	restored := read("docs/tasks/XR-100.md")
 	for _, want := range []string{"Прежний результат сохранён.", "Первая попытка.", "[сосед](XR-005.md)", "[сценарий](XR-100-smoke.sh)", "sh docs/tasks/XR-100-smoke.sh", "закрыта 2026-10-01", "taskctl:reopen"} {

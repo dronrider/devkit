@@ -103,8 +103,11 @@ func cmdReopen(root string, p ReopenParams) (string, error) {
 	} else if p.Rank != "" || p.Size != "" || p.Accept != "" {
 		return "", fmt.Errorf("%s: метаданные есть в архиве; измените их после возврата через taskctl set", p.ID)
 	}
-	rel, ok := archiveTaskFile(root, p.ID, ar.Cells[4])
-	if !ok {
+	rel, err := findArchiveTaskFile(root, p.ID, ar.Cells[4])
+	if err != nil {
+		return "", err
+	}
+	if rel == "" {
 		return "", fmt.Errorf("%s: файл задачи отсутствует; восстановите его из git перед reopen", p.ID)
 	}
 	src := filepath.Join(root, rel)
@@ -166,17 +169,24 @@ func cmdReopen(root string, p ReopenParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s возвращена в Backlog, возвратов: %d%s\nдальше: taskctl show %s", p.ID, reopenCountFile(dst), tail, p.ID), nil
+	return fmt.Sprintf("%s возвращена в Backlog, возвратов: %d%s\nдальше: taskctl show %s", p.ID, reopenCount(text), tail, p.ID), nil
 }
 
 var reopenMarkRe = regexp.MustCompile(`(?m)^- Возврат из архива [0-9]{4}-[0-9]{2}-[0-9]{2}: [^\n]* <!-- taskctl:reopen -->$`)
 
-func reopenCountFile(path string) int {
+func reopenCountFile(path string) (int, error) {
 	data, err := os.ReadFile(path)
-	if err != nil {
-		return 0
+	if os.IsNotExist(err) {
+		return 0, nil
 	}
-	lines := strings.Split(string(data), "\n")
+	if err != nil {
+		return 0, err
+	}
+	return reopenCount(string(data)), nil
+}
+
+func reopenCount(text string) int {
+	lines := strings.Split(text, "\n")
 	mask, _ := stage.FenceMask(lines)
 	count := 0
 	inHistory := false
@@ -208,13 +218,20 @@ func cmdReopenStats(root string, jsonOut bool) (string, error) {
 		files[r.ID] = taskFilePath(root, r.ID)
 	}
 	for _, r := range a.Rows {
-		if rel, ok := archiveTaskFile(root, r.ID, r.Cells[4]); ok {
+		rel, err := findArchiveTaskFile(root, r.ID, r.Cells[4])
+		if err != nil {
+			return "", err
+		}
+		if rel != "" {
 			files[r.ID] = filepath.Join(root, rel)
 		}
 	}
 	tasks, events := 0, 0
 	for _, f := range files {
-		n := reopenCountFile(f)
+		n, err := reopenCountFile(f)
+		if err != nil {
+			return "", err
+		}
 		if n > 0 {
 			tasks++
 			events += n

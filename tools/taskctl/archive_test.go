@@ -26,8 +26,8 @@ func TestReopenCountIgnoresExamples(t *testing.T) {
 	if err := os.WriteFile(path, []byte(doc), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := reopenCountFile(path); got != 1 {
-		t.Fatalf("возвратов %d вместо 1", got)
+	if got, err := reopenCountFile(path); err != nil || got != 1 {
+		t.Fatalf("возвратов %d вместо 1: %v", got, err)
 	}
 }
 

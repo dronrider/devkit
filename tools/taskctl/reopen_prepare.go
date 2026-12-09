@@ -111,7 +111,10 @@ func reopenReferences(root string, staged *stagingBoard, moves []reopenMove) ([]
 			return nil
 		}
 		before, err := drafttx.Read(path)
-		if err != nil || !before.Exists {
+		if err != nil {
+			return err
+		}
+		if !before.Exists {
 			return nil
 		}
 		text := rewriteReferenceLinks(string(before.Data), filepath.Dir(path), targets)

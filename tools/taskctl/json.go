@@ -17,7 +17,7 @@ import (
 // суффиксы, ранг на сумму и слагаемые, дата последней правки строки лежит
 // отдельным полем, пометки list («код слит», возраст) отдельным списком.
 type jsonRow struct {
-	ReopenCount int      `json:"reopen_count"`
+	ReopenCount *int     `json:"reopen_count,omitempty"`
 	ID          string   `json:"id"`
 	Title       string   `json:"title"`
 	After       []string `json:"after,omitempty"`
@@ -136,7 +136,7 @@ func makeJSONRow(root string, r *Row, ed *edges, times map[int]int64, sv *stageV
 	base, deps, debtSuf, armSuf, _, assignSuf, dueSuf, controlSuf, acceptSuf, failSuf, blockSuf := splitTitle(r.Title)
 	control := jsonControlOf(controlSuf)
 	return jsonRow{
-		ReopenCount: reopenCountFile(taskFilePath(root, r.ID)),
+		ReopenCount: jsonReopenCount(taskFilePath(root, r.ID)),
 		ID:          r.ID,
 		Title:       strings.TrimSpace(base),
 		After:       deps,
@@ -160,6 +160,14 @@ func makeJSONRow(root string, r *Row, ed *edges, times map[int]int64, sv *stageV
 		Notes:     rowNoteParts(root, ed, r.Sect, r, times, sv),
 		jsonStage: sv.mark(r.ID),
 	}
+}
+
+func jsonReopenCount(path string) *int {
+	count, err := reopenCountFile(path)
+	if err != nil {
+		return nil
+	}
+	return &count
 }
 
 func marshal(v any) (string, error) {
@@ -269,9 +277,13 @@ func cmdShowJSON(root, id string) (string, error) {
 		if s := sides[id]; s != nil {
 			out.Blocks = s.blocks
 		}
-		if rel, ok := archiveTaskFile(root, id, r.Cells[4]); ok {
+		rel, err := findArchiveTaskFile(root, id, r.Cells[4])
+		if err != nil {
+			return "", err
+		}
+		if rel != "" {
 			out.File = rel
-			out.ReopenCount = reopenCountFile(filepath.Join(root, rel))
+			out.ReopenCount = jsonReopenCount(filepath.Join(root, rel))
 		}
 		if len(r.Cells) == 9 && r.Cells[6] != "-" {
 			row, _, e := archiveBoardRow(r)

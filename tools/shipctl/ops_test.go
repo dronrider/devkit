@@ -131,7 +131,7 @@ func writeFloorStub(t *testing.T, bin string) {
 		"if [ -n \"$root\" ]; then mkdir -p \"$root/.devkit\"; echo \"$@\" >> \"$root/.devkit/calls.log\"; fi\n" +
 		"if [ \"$1\" = run ]; then echo \"голова $2 поднята в новом окне tmux task-$2\"; " +
 		"echo 'ступень: новое окно, код '\"${TASKCTL_RUN_CODE:-0}\"; exit \"${TASKCTL_RUN_CODE:-0}\"; fi\n" +
-		"[ \"$3\" = wake ] && exit 0\nprintf '<!-- move -->\\n' >> \"$root/docs/TASKS.md\"\n"
+		"[ \"$3\" = wake ] && exit 0\n[ \"$6\" = --dry-run ] && exit 0\nprintf '<!-- move -->\\n' >> \"$root/docs/TASKS.md\"\n"
 	write(t, bin, "taskctl", stub)
 	if err := os.Chmod(filepath.Join(bin, "taskctl"), 0o755); err != nil {
 		t.Fatal(err)
@@ -151,7 +151,7 @@ func writeStandStub(t *testing.T, bin, callLog string) {
 	stub := "#!/bin/sh\necho \"$@\" >> \"" + callLog + "\"\n" +
 		"if [ \"$1\" = run ]; then echo \"голова $2 поднята в новом окне tmux task-$2\"; " +
 		"echo 'ступень: новое окно, код '\"${TASKCTL_RUN_CODE:-0}\"; exit \"${TASKCTL_RUN_CODE:-0}\"; fi\n" +
-		"[ \"$3\" = wake ] && exit 0\nprintf '<!-- move -->\\n' >> \"$2/docs/TASKS.md\"\n"
+		"[ \"$3\" = wake ] && exit 0\n[ \"$6\" = --dry-run ] && exit 0\nprintf '<!-- move -->\\n' >> \"$2/docs/TASKS.md\"\n"
 	write(t, bin, "taskctl", stub)
 	if err := os.Chmod(filepath.Join(bin, "taskctl"), 0o755); err != nil {
 		t.Fatal(err)

@@ -442,6 +442,10 @@ func commitBoard(root, msg string, ids ...string) (string, error) {
 			paths = append(paths, rel)
 		}
 	}
+	return commitPaths(root, msg, paths)
+}
+
+func commitPaths(root, msg string, paths []string) (string, error) {
 	if _, err := git(root, append([]string{"add", "--"}, paths...)...); err != nil {
 		return "", err
 	}

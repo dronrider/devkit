@@ -226,6 +226,41 @@ func TestSmokeRefusedWithoutDeploy(t *testing.T) {
 	}
 }
 
+func TestSmokeArchivedTask(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	const id = "XR-009"
+	const archived = "docs/tasks/archive/2026/XR-009.md"
+	initial := gitT(t, root, "rev-parse", "HEAD")
+	deployedCheckTask(t, root, id, "")
+	if err := os.MkdirAll(filepath.Join(root, "docs/tasks/archive/2026"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, root, "mv", taskFilePath(root, id), archived)
+	write(t, root, "docs/TASKS-archive.md", "| XR-009 | Закрытая | task | P2 | 2026-08-02 | [карточка](tasks/archive/2026/XR-009.md) |\n")
+	gitT(t, root, "add", "docs/TASKS-archive.md")
+	gitT(t, root, "commit", "-qm", "docs(tasks): архивная карточка")
+
+	gitT(t, root, "tag", "-f", deployTag, initial)
+	if _, err := cmdSmoke(root, SmokeParams{ID: id}); err == nil || !strings.Contains(err.Error(), "отметка smoke преждевременна") {
+		t.Fatalf("ожидался отказ до выката: %v", err)
+	}
+	gitT(t, root, "tag", "-f", deployTag)
+	msg, err := cmdSmoke(root, SmokeParams{ID: id})
+	if err != nil || !strings.Contains(msg, "taskctl reopen") {
+		t.Fatalf("архивная отметка: %s, %v", msg, err)
+	}
+	doc, err := os.ReadFile(filepath.Join(root, archived))
+	if err != nil || !strings.Contains(string(doc), "- "+smokeNote+", ") {
+		t.Fatalf("в архивной карточке нет отметки: %s, %v", doc, err)
+	}
+	if paths := gitT(t, root, "show", "--format=", "--name-only", "HEAD"); paths != archived {
+		t.Fatalf("изменены другие файлы: %s", paths)
+	}
+	if _, err := cmdSmoke(root, SmokeParams{ID: id}); err == nil || !strings.Contains(err.Error(), "уже отмечен") {
+		t.Fatalf("ожидался отказ повторной отметки: %v", err)
+	}
+}
+
 // TestSmokeDoneParse: разбор отметки берёт раздел «Выкат» мимо цитат и
 // прозы, и действующей считается отметка после последней строки с коммитами.
 func TestSmokeDoneParse(t *testing.T) {

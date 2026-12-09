@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -208,9 +210,8 @@ type SmokeParams struct {
 // cmdSmoke отмечает прогон агентской части сценария после выката: строка
 // «smoke прогнан, <дата>» в разделе «Выкат» файла задачи. Двухступенчатый
 // Check (LLD DK-400, решение 7): с отметкой очередь выката свободна, а
-// приёмка глазами остаётся в Check и закрытия не ждёт. Отметка ставится
-// только задаче в Check с непроверенным выкатом: поставленная до выката или
-// бескодовой задаче, она освобождала бы очередь без причины.
+// приёмка глазами остаётся в Check и закрытия не ждёт. У архивной задачи
+// отметка закрывает пробел в истории проверки и позволяет вернуть задачу.
 func cmdSmoke(root string, p SmokeParams) (string, error) {
 	primary, _, err := primaryRoot(root)
 	if err != nil {
@@ -251,44 +252,20 @@ func cmdSmoke(root string, p SmokeParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if b.sectOf(p.ID) != "check" {
-		return "", fmt.Errorf("%s не в Check: smoke отмечается после выката, пока задача ждёт приёмки", p.ID)
-	}
-	done, err := smokeDone(root, p.ID)
-	if err != nil {
-		return "", err
-	}
-	if done {
-		return "", fmt.Errorf("smoke за %s уже отмечен, действующей на последний выкат отметки достаточно одной", p.ID)
-	}
-	busy, err := checkQueue(root, main, b)
-	if err != nil {
-		return "", err
-	}
-	holds := false
-	for _, id := range busy {
-		if id == p.ID {
-			holds = true
-		}
-	}
-	if !holds {
-		if syncNote != "" {
-			return "", fmt.Errorf("за %s нет непроверенного выката: очередь она не держит, и отметка ей не нужна; %s", p.ID, syncNote)
-		}
-		return "", fmt.Errorf("за %s нет непроверенного выката: очередь она не держит, и отметка ей не нужна", p.ID)
-	}
 	path := taskFilePath(root, p.ID)
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		exec.Command("taskctl", "-C", root, "file", p.ID).Run()
+	var data []byte
+	section := b.sectOf(p.ID)
+	archived := section == ""
+	switch section {
+	case "":
+		path, data, err = archivedSmokeTarget(root, main, p.ID)
+	case "check":
+		data, err = checkSmokeTarget(root, main, b, p.ID, path, syncNote)
+	default:
+		err = noSmokeTarget(p.ID)
 	}
-	data, err := os.ReadFile(path)
 	if err != nil {
-		if !os.IsNotExist(err) {
-			return "", err
-		}
-		// taskctl file мог не завести файл (одна из его правок доски), и
-		// голый заголовок достаточен: раздел «Выкат» заведёт appendToSection.
-		data = []byte("# " + p.ID + "\n")
+		return "", err
 	}
 	line := "- " + smokeNote + ", " + time.Now().Format("2006-01-02")
 	// Сессия прогонявшего едет в отметке хвостом: smoke и этап проверки
@@ -301,11 +278,24 @@ func cmdSmoke(root string, p SmokeParams) (string, error) {
 	if err := os.WriteFile(path, []byte(appendToSection(string(data), line)), 0o644); err != nil {
 		return "", err
 	}
-	hash, err := commitBoard(root, fmt.Sprintf("docs(tasks): %s smoke прогнан", p.ID), p.ID)
+	subject := fmt.Sprintf("docs(tasks): %s smoke прогнан", p.ID)
+	var hash string
+	if archived {
+		rel, relErr := filepath.Rel(root, path)
+		if relErr != nil {
+			return "", relErr
+		}
+		hash, err = commitPaths(root, subject, []string{rel})
+	} else {
+		hash, err = commitBoard(root, subject, p.ID)
+	}
 	if err != nil {
 		return "", err
 	}
 	msg := fmt.Sprintf("smoke за %s отмечен в разделе «Выкат», очередь выката задача больше не держит; приёмка глазами остаётся в Check, коммит %s", p.ID, hash)
+	if archived {
+		msg = fmt.Sprintf("smoke за %s отмечен в архиве, коммит %s; теперь задачу можно вернуть через taskctl reopen", p.ID, hash)
+	}
 	plan, err := resolveDeploy(root, "")
 	if err != nil {
 		return "", err
@@ -320,4 +310,96 @@ func cmdSmoke(root string, p SmokeParams) (string, error) {
 		msg += "\n" + syncNote
 	}
 	return msg, nil
+}
+
+func noSmokeTarget(id string) error {
+	return fmt.Errorf("%s не в Check и не в архиве: smoke отмечается после выката", id)
+}
+
+func checkSmokeTarget(root, main string, b *board, id, path, syncNote string) ([]byte, error) {
+	done, err := smokeDone(root, id)
+	if err != nil {
+		return nil, err
+	}
+	if done {
+		return nil, fmt.Errorf("smoke за %s уже отмечен, действующей на последний выкат отметки достаточно одной", id)
+	}
+	busy, err := checkQueue(root, main, b)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(busy, id) {
+		reason := fmt.Sprintf("за %s нет непроверенного выката: очередь она не держит, и отметка ей не нужна", id)
+		if syncNote != "" {
+			reason += "; " + syncNote
+		}
+		return nil, errors.New(reason)
+	}
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		exec.Command("taskctl", "-C", root, "file", id).Run()
+		data, err = os.ReadFile(path)
+		if os.IsNotExist(err) {
+			return []byte("# " + id + "\n"), nil
+		}
+	}
+	return data, err
+}
+
+func archivedSmokeTarget(root, main, id string) (string, []byte, error) {
+	cells, err := archivedCells(root, id)
+	if err != nil {
+		return "", nil, err
+	}
+	if cells == nil {
+		return "", nil, noSmokeTarget(id)
+	}
+	if len(cells) < 6 || filepath.Base(id) != id {
+		return "", nil, fmt.Errorf("некорректная архивная строка %s", id)
+	}
+	closed, err := time.Parse("2006-01-02", strings.TrimSpace(cells[4]))
+	if err != nil {
+		return "", nil, fmt.Errorf("дата закрытия %s: %w", id, err)
+	}
+	path := filepath.Join(root, "docs", "tasks", "archive", closed.Format("2006"), id+".md")
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		path = taskFilePath(root, id)
+		data, err = os.ReadFile(path)
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := requireCleanScoped(root, []string{rel, "docs/TASKS-archive.md"}); err != nil {
+		return "", nil, err
+	}
+	doc := string(data)
+	if taskform.SmokeCovers(doc) {
+		return "", nil, fmt.Errorf("smoke за %s уже отмечен, действующей на последний выкат отметки достаточно одной", id)
+	}
+	shas := taskform.MergedShas(doc)
+	if len(shas) == 0 {
+		return "", nil, fmt.Errorf("в архивной карточке %s нет записи выката", id)
+	}
+	docsOnly, err := merged.CommitsDocsOnly(root, shas)
+	if err != nil {
+		return "", nil, err
+	}
+	if docsOnly {
+		return "", nil, fmt.Errorf("последнее слияние %s не меняло код, отметка smoke не нужна", id)
+	}
+	ref := main
+	if hasTag(root) {
+		ref = deployTag
+	}
+	for _, sha := range shas {
+		if _, err := git(root, "merge-base", "--is-ancestor", sha, ref); err != nil {
+			return "", nil, fmt.Errorf("коммит %s задачи %s отсутствует в истории %s, отметка smoke преждевременна", sha, id, ref)
+		}
+	}
+	return path, data, nil
 }

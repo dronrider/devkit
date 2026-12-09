@@ -255,12 +255,17 @@ func (b *board) sectOf(id string) string {
 // код задачи из работы, а loadBoard архив не читает вовсе. Отсутствие файла
 // архива (голая тестовая доска) не ошибка, значит id в нём просто нет.
 func archiveHas(root, id string) (bool, error) {
+	cells, err := archivedCells(root, id)
+	return cells != nil, err
+}
+
+func archivedCells(root, id string) ([]string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "docs", "TASKS-archive.md"))
 	if err != nil {
 		if os.IsNotExist(err) {
-			return false, nil
+			return nil, nil
 		}
-		return false, err
+		return nil, err
 	}
 	for _, ln := range strings.Split(string(data), "\n") {
 		t := strings.TrimSpace(ln)
@@ -269,10 +274,10 @@ func archiveHas(root, id string) (bool, error) {
 		}
 		cells := strings.Split(strings.Trim(t, "|"), "|")
 		if len(cells) > 0 && strings.TrimSpace(cells[0]) == id {
-			return true, nil
+			return cells, nil
 		}
 	}
-	return false, nil
+	return nil, nil
 }
 
 // rowOf возвращает строку задачи, nil если её нет на доске.

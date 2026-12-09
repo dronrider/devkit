@@ -155,10 +155,20 @@
 который перевёл её в In progress и добавил в карточку запись `admissions`.
 В этой записи `commit` указывает на предшествующий Git-снимок с основанием,
 а `snapshot` связывает его с предъявленной редакцией. Найти и проверить
-коммиты можно так (подставь ID, коммит захвата и `commit` из записи):
+коммиты можно так. Подставь ID в `id` и найди появление записи:
 
 ```sh
-git log --reverse -p -- docs/TASKS.md
+taskctl guard "$id"
+git log --first-parent --reverse -G '"admissions":' --format=%H -- "docs/tasks/$id.md"
+```
+
+Подставь коммит захвата в `capture` и проверь переход своей строки. Из
+записи допуска возьми `commit` в `consent`:
+
+```sh
+for rev in "${capture}^" "$capture"; do
+  git show "$rev:docs/TASKS.md" | awk -F '|' -v id="$id" '/^## / { section=$0 } $2 == " " id " " { print section; print $0 }'
+done
 git show "$capture:docs/tasks/$id.md"
 git merge-base --is-ancestor "$consent" "${capture}^"
 git show "$consent:docs/tasks/$id.md"
@@ -177,7 +187,8 @@ git show "$consent:docs/tasks/$id.md"
 дизайна:
 
 ```sh
-git show "$(git log --reverse --format=%H --grep="$id" | head -1):docs/tasks/$id.md"
+taskctl guard "$id"
+git show "$(git log --reverse --format=%H -E --grep="(^|[^[:alnum:]-])${id}([^[:alnum:]-]|$)" | head -1):docs/tasks/$id.md"
 ```
 
 Этот порядок касается сверки реализации с макетом. Приёмка самого дизайна

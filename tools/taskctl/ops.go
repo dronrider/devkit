@@ -1361,13 +1361,15 @@ func cmdClose(root string, p CloseParams) (string, error) {
 		msg += ", маркер «после» снят у: " + strings.Join(depTouched, ", ")
 	}
 	msg += movesTail(moves)
+	message := msg + tail
 	// Обход ждущих идёт раньше разлива: разлив может катить поезд минутами, а
 	// строке, ждавшей закрытия, голова нужна сразу (DK-932).
 	if cliTx != nil {
 		cliAfterUnlock = append(cliAfterUnlock, func() string { return wakeNote(root, p.Commit) + shipDrainNote(root) + "\n" + nextAfterClose() })
-		return msg + tail, nil
+		return message, nil
 	}
-	return msg + tail + wakeNote(root, p.Commit) + shipDrainNote(root) + "\n" + nextAfterClose(), nil
+	message += wakeNote(root, p.Commit) + shipDrainNote(root) + "\n" + nextAfterClose()
+	return message, nil
 }
 
 // shipDrainNote зовёт разлив поезда сразу после закрытия задачи (LLD DK-306,

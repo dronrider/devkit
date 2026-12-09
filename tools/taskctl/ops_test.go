@@ -930,6 +930,9 @@ func TestClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.HasPrefix(msg, "XR-005 закрыта 2026-07-08, строка в архиве") {
+		t.Fatalf("сообщение не подтверждает закрытие задачи: %s", msg)
+	}
 	if !strings.Contains(msg, "tasks/archive/2026/XR-005.md") {
 		t.Fatalf("сообщение без пути архива: %s", msg)
 	}

@@ -855,7 +855,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	// закрывает всё, что накопил конвейер, и ожидание начинается уже
 	// новым пакетом.
 	now := time.Now()
-	doc, stages := flushStages(root, id, now)
+	doc, stages := flushStagesWithUI(root, id, now, c.uiCapture)
 	openWait(root, id, target, reason, now)
 	paths := []string{filepath.Join("docs", "TASKS.md")}
 	if card != "" {

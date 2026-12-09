@@ -1,13 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"github.com/dronrider/devkit/internal/drafttx"
+	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/uigate"
 )
 
@@ -16,23 +17,35 @@ type uiCaptureCommit struct {
 	admission uigate.Admission
 }
 
+func (c *uiCaptureCommit) recordStageWrite(path string, before, after []byte) {
+	for i := range c.changes {
+		if c.changes[i].Path == path && bytes.Equal(c.changes[i].After.Data, before) {
+			c.changes[i].After.Data = after
+			return
+		}
+	}
+}
+
 func (c uiCaptureCommit) commit(root, message string, paths []string) error {
 	base, err := gitRun(root, "rev-parse", "HEAD")
 	if err != nil {
 		return err
 	}
 	base = strings.TrimSpace(base)
-	index, err := exec.Command("git", append([]string{"-C", root, "ls-files", "--stage", "-z", "--"}, paths...)...).Output()
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return err
+	}
+	index, err := gitrun.RunRaw(root, append([]string{"ls-files", "--stage", "-z", "--"}, paths...), limit)
 	if err != nil {
 		return fmt.Errorf("снимок индекса для коммита захвата: %w", err)
 	}
 	reverse := make([]drafttx.Change, 0, len(c.changes))
 	for _, change := range c.changes {
-		after, err := drafttx.Read(filepath.Join(root, change.Path))
-		if err != nil {
-			return err
-		}
-		reverse = append(reverse, drafttx.Change{Path: change.Path, Before: after, After: change.Before})
+		reverse = append(reverse, drafttx.Change{Path: change.Path, Before: change.After, After: change.Before})
+	}
+	if err := confirmCaptureFiles(root, c.changes); err != nil {
+		return errors.Join(err, rollbackUICapture(root, reverse, "", base, index, paths))
 	}
 	if _, err := gitRun(root, append([]string{"commit", "--only", "-m", message, "--"}, paths...)...); err != nil {
 		return errors.Join(err, rollbackUICapture(root, reverse, "", base, index, paths))
@@ -41,15 +54,39 @@ func (c uiCaptureCommit) commit(root, message string, paths []string) error {
 	if err != nil {
 		return err
 	}
-	if err := c.admission.ConfirmCode(); err != nil {
-		return errors.Join(err, rollbackUICapture(root, reverse, strings.TrimSpace(head), base, index, paths))
+	head = strings.TrimSpace(head)
+	for _, check := range []func() error{
+		c.admission.ConfirmCode,
+		func() error { return confirmCaptureFiles(root, c.changes) },
+		func() error { return c.admission.ConfirmPublication(root, head) },
+	} {
+		if err := check(); err != nil {
+			return errors.Join(err, rollbackUICapture(root, reverse, head, base, index, paths))
+		}
 	}
 	return nil
 }
 
+func confirmCaptureFiles(root string, changes []drafttx.Change) error {
+	for _, change := range changes {
+		actual, err := drafttx.Read(filepath.Join(root, change.Path))
+		if err != nil {
+			return err
+		}
+		if !captureImageMatches(actual, change.After) {
+			return fmt.Errorf("файл захвата %s изменился во время публикации", change.Path)
+		}
+	}
+	return nil
+}
+
+func captureImageMatches(a, b drafttx.Image) bool {
+	return a.Exists == b.Exists && a.Mode == b.Mode && bytes.Equal(a.Data, b.Data)
+}
+
 // rollbackUICapture restores only the images installed by this capture and
 // rewinds only its own unpublished commit. A concurrent edit wins the check.
-func rollbackUICapture(root string, reverse []drafttx.Change, commit, base string, index []byte, paths []string) error {
+func rollbackUICapture(root string, reverse []drafttx.Change, commit, base, index string, paths []string) error {
 	lock, err := drafttx.Acquire(root)
 	if err != nil {
 		return err
@@ -61,11 +98,14 @@ func rollbackUICapture(root string, reverse []drafttx.Change, commit, base strin
 			return fmt.Errorf("откат захвата: вершина изменилась, коммит %s сохранён", commit)
 		}
 	}
+	var owned []drafttx.Change
 	for _, change := range reverse {
 		current, err := drafttx.Read(filepath.Join(root, change.Path))
-		if err != nil || current.Exists != change.Before.Exists || current.Mode != change.Before.Mode ||
-			string(current.Data) != string(change.Before.Data) {
-			return fmt.Errorf("откат захвата: %s изменился, редакция сохранена", change.Path)
+		if err != nil {
+			return err
+		}
+		if captureImageMatches(current, change.Before) {
+			owned = append(owned, change)
 		}
 	}
 	if commit != "" {
@@ -76,12 +116,17 @@ func rollbackUICapture(root string, reverse []drafttx.Change, commit, base strin
 		for _, path := range paths {
 			fmt.Fprintf(&entries, "0 %s\t%s\x00", strings.Repeat("0", len(base)), path)
 		}
-		entries.Write(index)
-		command := exec.Command("git", "-C", root, "update-index", "-z", "--index-info")
-		command.Stdin = strings.NewReader(entries.String())
-		if out, err := command.CombinedOutput(); err != nil {
-			return fmt.Errorf("откат индекса захвата: %w (%s)", err, out)
+		entries.WriteString(index)
+		limit, err := gitrun.Timeout()
+		if err != nil {
+			return err
+		}
+		if _, err := gitrun.RunInput(root, []string{"update-index", "-z", "--index-info"}, strings.NewReader(entries.String()), limit); err != nil {
+			return fmt.Errorf("откат индекса захвата: %w", err)
 		}
 	}
-	return lock.Apply(root, reverse)
+	if len(owned) != 0 {
+		return lock.Apply(root, owned)
+	}
+	return nil
 }

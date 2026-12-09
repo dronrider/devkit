@@ -272,3 +272,31 @@ func TestUIMergeRefusesDeletedDesignPrerequisite(t *testing.T) {
 		t.Fatalf("ожидался отказ по входящему изменению карточки дизайна: err=%v, output=%q", err, out)
 	}
 }
+
+func TestUIMergeRefusesIncomingBoardTransition(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	enableShipUI(t, root)
+	approveShipUI(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "code.txt")
+	wt := treePath(root, "XR-001")
+	board, err := os.ReadFile(filepath.Join(wt, "docs/TASKS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Replace(string(board), rowInProg, "", 1)
+	start := strings.Index(text, "## Backlog")
+	if start < 0 {
+		t.Fatal("на доске стенда нет Backlog")
+	}
+	line := strings.IndexByte(text[start:], '\n')
+	write(t, wt, "docs/TASKS.md", text[:start+line+1]+"\n"+boardTable+rowInProg+text[start+line+1:])
+	gitT(t, wt, "commit", "-qam", "Перенести задачу в Backlog")
+	completeReviewAudit(t, wt, "XR-001", true)
+	base := gitT(t, root, "rev-parse", "main")
+	branch := gitT(t, wt, "rev-parse", "HEAD")
+	_, err = cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Train: true})
+	uiRefusal(t, err, "snapshot-changed")
+	if base != gitT(t, root, "rev-parse", "main") || branch != gitT(t, wt, "rev-parse", "HEAD") {
+		t.Fatal("отказ поменял main, ветку или дерево задачи")
+	}
+}

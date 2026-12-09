@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import runpy
+import shlex
 import subprocess
 import tempfile
 
@@ -177,6 +178,24 @@ def capture_failures(p):
     hook.unlink()
     p.refused(task, "material-changed", "taskctl", "move", task, "in-progress", "--dry-run")
     p.run("git", "update-ref", f"refs/heads/{branch}", ready, altered)
+    card = f"docs/tasks/{task}.md"
+    original = (p.root / card).read_text(encoding="utf-8")
+    changed_card = p.root.with_name("changed-card.md")
+    edited = original.replace(SUBJECT["summary"], "Другой предмет согласия")
+    assert edited != original
+    changed_card.write_text(edited, encoding="utf-8")
+    hook.write_text("#!/bin/sh\ncp " + shlex.quote(str(changed_card)) + " " + shlex.quote(card)
+                    + "\ngit add -- " + shlex.quote(card) + "\n", encoding="utf-8")
+    hook.chmod(0o755)
+    result = subprocess.run(("taskctl", "move", task, "in-progress", "-m", f"{task} старт"),
+                            cwd=p.root, env=p.env, capture_output=True, text=True, timeout=30)
+    assert result.returncode and card in result.stderr, result
+    assert before[0] == p.state(task)[0]
+    assert p.run("git", "rev-parse", "HEAD") == ready
+    assert (p.root / card).read_text(encoding="utf-8") == edited
+    assert not p.run("git", "diff", "--cached", "--name-only")
+    p.write(card, original)
+    hook.unlink()
     p.run("shipctl", "start", task)
     print(f"{task} отказ коммита и смена ref оставили захват повторяемым")
 

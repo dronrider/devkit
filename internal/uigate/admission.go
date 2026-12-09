@@ -24,6 +24,8 @@ type Admission struct {
 	legacySubject string
 	confirm       func() error
 	confirmCode   func() error
+	codeRoot      string
+	codeRef       string
 }
 
 type AdmissionProof struct {
@@ -85,6 +87,20 @@ func (a Admission) ConfirmCode() error {
 	}
 	if err := a.confirmCode(); err != nil {
 		return SnapshotChanged(a.Result.Task, err).Refusal()
+	}
+	return nil
+}
+
+// ConfirmPublication checks the board and the source of consent in the
+// unpublished Git commit. Git hooks can change what is staged for the commit.
+func (a Admission) ConfirmPublication(boardRoot, revision string) error {
+	current := LoadAdmissionFromRef(boardRoot, revision, a.codeRoot, a.codeRef, a.Result.Task)
+	if err := current.Result.Refusal(); err != nil {
+		return err
+	}
+	if !current.Enforced || current.Section != "in-progress" || current.PendingImplementation() ||
+		!reflect.DeepEqual(current.Result, a.Result) {
+		return SnapshotChanged(a.Result.Task, fmt.Errorf("в коммите захвата изменились статус или основание допуска")).Refusal()
 	}
 	return nil
 }
@@ -312,7 +328,7 @@ func (p Project) admission(codeRoot, codeRef, id string) Admission {
 	}
 	in, material := readInput(read, board, doc, p.root, codeRoot, codeRef, id, false)
 	a.Result = Check(in)
-	a.record = in.Record
+	a.record, a.codeRoot, a.codeRef = in.Record, codeRoot, codeRef
 	a.confirmCode = material.confirm
 	a.confirm = func() error {
 		if err := disk.confirm(); err != nil {

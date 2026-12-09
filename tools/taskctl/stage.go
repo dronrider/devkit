@@ -21,6 +21,10 @@ const stageSection = "## Ход работы"
 // Возврат: относительный путь файла задачи, если он изменился, и хвост для
 // сообщения команды.
 func flushStages(root, id string, now time.Time) (string, string) {
+	return flushStagesWithUI(root, id, now, nil)
+}
+
+func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit) (string, string) {
 	stages, err := stage.Flush(stage.Home(), taskMainRoot(root), id)
 	if err != nil || len(stages) == 0 {
 		return "", ""
@@ -34,10 +38,15 @@ func flushStages(root, id string, now time.Time) (string, string) {
 		return "", fmt.Sprintf(", этапы (%d) записывать некуда: %v", len(stages), err)
 	}
 	lines := stage.Lines(stages, now)
-	if err := os.WriteFile(path, []byte(stage.InsertIntoSection(string(data), stageSection, lines...)), 0o644); err != nil {
+	next := []byte(stage.InsertIntoSection(string(data), stageSection, lines...))
+	if err := os.WriteFile(path, next, 0o644); err != nil {
 		return "", fmt.Sprintf(", этапы (%d) не записаны: %v", len(stages), err)
 	}
-	return filepath.Join("docs", "tasks", id+".md"), fmt.Sprintf(", этапов в ход работы: %d", len(lines))
+	rel := filepath.Join("docs", "tasks", id+".md")
+	if capture != nil {
+		capture.recordStageWrite(rel, data, next)
+	}
+	return rel, fmt.Sprintf(", этапов в ход работы: %d", len(lines))
 }
 
 // openWait отмечает ожидание. Статусы Check и Blocked значат ровно это: работа

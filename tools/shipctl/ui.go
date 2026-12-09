@@ -100,7 +100,7 @@ func (c *uiMergeCandidate) confirm(base, sha string) error {
 	if err != nil {
 		return err
 	}
-	if !candidate.Enforced || !reflect.DeepEqual(candidate.Result, current.Result) {
+	if !candidate.Enforced || candidate.Section != current.Section || !reflect.DeepEqual(candidate.Result, current.Result) {
 		return changedUIAdmission(id, errors.New("в сливаемом коммите изменён допуск или его предпосылка"))
 	}
 	path := "docs/tasks/" + id + ".md"

@@ -30,6 +30,41 @@ func testReadAttempt(root string) (attemptRecord, error) {
 	return a, err
 }
 
+func TestShipDeployAttemptRejectsInvalidRecord(t *testing.T) {
+	valid := attemptRecord{ID: "attempt", Tasks: []string{"XR-001"}, Base: "base", SHA: "release", Step: "installing"}
+	for _, test := range []struct {
+		name   string
+		mutate func(*attemptRecord)
+	}{
+		{"id", func(a *attemptRecord) { a.ID = "" }},
+		{"tasks", func(a *attemptRecord) { a.Tasks = nil }},
+		{"base", func(a *attemptRecord) { a.Base = "" }},
+		{"sha", func(a *attemptRecord) { a.SHA = "" }},
+		{"step", func(a *attemptRecord) { a.Step = "unknown" }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			gitT(t, root, "init", "-q")
+			path := testAttemptPath(root)
+			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+				t.Fatal(err)
+			}
+			a := valid
+			test.mutate(&a)
+			data, err := json.Marshal(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := readAttempt(root); err == nil || !strings.Contains(err.Error(), "некорректная запись попытки") {
+				t.Fatalf("повреждённая запись не отклонена: %v", err)
+			}
+		})
+	}
+}
+
 func TestShipDeployAttemptHelper(t *testing.T) {
 	root := os.Getenv("SHIP_ATTEMPT_TEST_ROOT")
 	if root == "" {
@@ -78,6 +113,18 @@ func TestShipDeployAttemptCrash(t *testing.T) {
 	_, err = cmdShip(root, ShipParams{Deploy: "echo repeated >> " + marker})
 	if err == nil || !strings.Contains(err.Error(), a.ID) || !strings.Contains(err.Error(), "исход установки неизвестен") || !strings.Contains(err.Error(), sha) {
 		t.Fatalf("повтор: %v", err)
+	}
+	a.ID = ""
+	corrupt, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(testAttemptPath(root), corrupt, 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = cmdShip(root, ShipParams{Deploy: "echo repeated >> " + marker})
+	if err == nil || !strings.Contains(err.Error(), "некорректная запись попытки") {
+		t.Errorf("повреждённая попытка не отклонена: %v", err)
 	}
 	data, err := os.ReadFile(marker)
 	if err != nil || string(data) != "installed\n" {

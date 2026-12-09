@@ -1920,10 +1920,10 @@ func cmdShip(root string, p ShipParams) (string, error) {
 			}
 			if p.Drain {
 				note := failNote(root, train[0], fmt.Sprintf("компонент %s %s", failedComp.Name, short), doPush)
-				return "", fmt.Errorf("выкат поезда, компонент %s %s, задачи остаются в In progress%s:\n%s%s", failedComp.Name, full, doneNote, outSummary, note+guardNote)
+				return "", fmt.Errorf("выкат поезда, компонент %s %s, задачи остаются в In progress%s: %w\n%s%s", failedComp.Name, full, doneNote, rerr, outSummary, note+guardNote)
 			}
 			note := notify(root, train[0], fmt.Sprintf("%s: выкат поезда, компонент %s %s (%s)", filepath.Base(root), failedComp.Name, short, list), full+"\n"+outSummary)
-			return "", fmt.Errorf("выкат поезда, компонент %s %s, задачи остаются в In progress%s:\n%s%s", failedComp.Name, full, doneNote, outSummary, note+guardNote)
+			return "", fmt.Errorf("выкат поезда, компонент %s %s, задачи остаются в In progress%s: %w\n%s%s", failedComp.Name, full, doneNote, rerr, outSummary, note+guardNote)
 		}
 		msg = append(msg, fmt.Sprintf("поезд выкачен по компонентам (%s): %s", list, strings.Join(done, ", ")))
 	case deploy.run != "":
@@ -1933,10 +1933,10 @@ func cmdShip(root string, p ShipParams) (string, error) {
 			outSummary := cmdoutFrame(root, "deploy", out)
 			if p.Drain {
 				note := failNote(root, train[0], short, doPush)
-				return "", fmt.Errorf("выкат поезда %s, задачи остаются в In progress:\n%s%s", full, outSummary, note+guardNote)
+				return "", fmt.Errorf("выкат поезда %s, задачи остаются в In progress: %w\n%s%s", full, err, outSummary, note+guardNote)
 			}
 			note := notify(root, train[0], fmt.Sprintf("%s: выкат поезда %s (%s)", filepath.Base(root), short, list), full+"\n"+outSummary)
-			return "", fmt.Errorf("выкат поезда %s, задачи остаются в In progress:\n%s%s", full, outSummary, note+guardNote)
+			return "", fmt.Errorf("выкат поезда %s, задачи остаются в In progress: %w\n%s%s", full, err, outSummary, note+guardNote)
 		}
 		msg = append(msg, fmt.Sprintf("поезд выкачен (%s)", list))
 	case deploy.manual != "":

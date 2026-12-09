@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -259,6 +261,37 @@ func TestShipRunsComponentsForTrain(t *testing.T) {
 	calls, _ := os.ReadFile(callLog)
 	if !strings.Contains(string(calls), "move XR-001 check") || !strings.Contains(string(calls), "move XR-003 check") {
 		t.Fatalf("обе задачи поезда должны уйти в Check: %q", calls)
+	}
+}
+
+// TestShipComponentFailurePreservesCause проверяет причину сбоя компонента
+// при прямом выкате и автоматическом разливе поезда.
+func TestShipComponentFailurePreservesCause(t *testing.T) {
+	for _, mode := range []struct {
+		name  string
+		drain bool
+	}{
+		{"direct", false},
+		{"drain", true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			root, _ := setup(t, rowInProg, "")
+			writeDeployCfg(t, root, webWorkerCfg(root, true))
+			addRemote(t, root)
+			componentWorktree(t, root, "xr-001-fix", map[string]string{
+				"worker/a.go":      "package worker\n",
+				"worker/a_test.go": "package worker\n",
+			})
+			if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Train: true}); err != nil {
+				t.Fatal(err)
+			}
+
+			_, err := cmdShip(root, ShipParams{Drain: mode.drain})
+			var exitErr *exec.ExitError
+			if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(err.Error(), "компонент worker упал") {
+				t.Fatalf("потеряна причина сбоя компонента: %v", err)
+			}
+		})
 	}
 }
 

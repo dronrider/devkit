@@ -128,6 +128,7 @@ def verify_implementation(board, task, capture, first, design, shown):
     archive = board.run("git", "show", f"{agreement}:docs/TASKS-archive.md")
     assert design in archive and "[приёмка: user]" in archive, archive
     assert receipt["snapshot"] == shown["snapshot"] and receipt["material"] == shown["material"], receipt
+    assert receipt["subject"] != shown["subject"], receipt
     material_path = shown["classification"]["material"]["files"][0]
     material_commit = shown["classification"]["material"]["commit"]
     approved = board.run("git", "show", f"{material_commit}:{material_path}") + "\n"
@@ -164,8 +165,9 @@ def check_flow(parent):
     board.write(MOCK, APPROVED)
     board.commit(f"{design} редакция макета и нарезка")
     material = board.material()
+    broader_subject = {**SUBJECT, "scenarios": {**SUBJECT["scenarios"], "return": "Вернуться к корзине"}}
     board.configure(design, role="preparation", **PREPARATION, basis="design",
-                    subject=SUBJECT, material=material)
+                    subject=broader_subject, material=material)
     board.configure(task, role="implementation", basis="design", subject=SUBJECT,
                     material=material, consent_task=design)
     board.check(task, "not-ready", "prerequisite-open")

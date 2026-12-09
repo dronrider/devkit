@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -170,8 +171,10 @@ func TestShipDeployAttemptSuccess(t *testing.T) {
 func TestShipDeployAttemptFailedCommand(t *testing.T) {
 	root := attemptTrain(t)
 	marker := filepath.Join(root, ".git", "install-count")
-	if _, err := cmdShip(root, ShipParams{Deploy: "echo installed >> " + marker + "; exit 1"}); err == nil {
-		t.Fatal("ошибка установки не обнаружена")
+	_, err := cmdShip(root, ShipParams{Deploy: "echo installed >> " + marker + "; exit 1"})
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+		t.Fatalf("потеряна причина сбоя установки: %v", err)
 	}
 	a, err := testReadAttempt(root)
 	if err != nil || a.Step != "installing" {

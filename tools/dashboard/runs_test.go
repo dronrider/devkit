@@ -2053,7 +2053,7 @@ func TestStaticRunButtonsEmptyHarness(t *testing.T) {
 			t.Errorf("в static/app.js кнопка запуска подставляет подписку умолчания: %q", gone)
 		}
 	}
-	for _, want := range []string{"fire(wide)", `startRun(project, row.id, harness, "", said, depth, mixedCheckIntent(row))`} {
+	for _, want := range []string{"fire(wide)", `startRun(project, row.id, harness, "", said, depth, mixedCheckIntent(sect, row.accept))`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("в static/app.js нет %q: без выбора человека подписка уйдёт непустой", want)
 		}

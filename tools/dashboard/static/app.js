@@ -1722,8 +1722,8 @@ function checkPin(row) {
   return row.harness || harnessDefault() || "";
 }
 
-function mixedCheckIntent(row) {
-  return row.sect === "check" && row.accept === "mixed" ? "check" : "";
+function mixedCheckIntent(sect, accept) {
+  return sect === "check" && accept === "mixed" ? "check" : "";
 }
 
 function checkTip(row) {
@@ -2762,7 +2762,7 @@ function rowAction(project, row, sect) {
         model = null;
         effort = "";
         if (menu) menu.reset();
-        startRun(project, row.id, harness, "", said, depth, mixedCheckIntent(row))
+        startRun(project, row.id, harness, "", said, depth, mixedCheckIntent(sect, row.accept))
           .catch(console.error).finally(() => { main.disabled = false; });
       };
       main.addEventListener("click", (ev) => {
@@ -5429,7 +5429,7 @@ function taskActions(project, id, row) {
   // подписи кнопки это слово ушло ради ширины, и сказать о нём должно место
   // рядом. Спрашивается она по секции, а не по прикреплённой подписке: без
   // подписок на машине приколоть нечего, а закрывать строку всё равно закроют.
-  const intent = mixedCheckIntent(row);
+  const intent = mixedCheckIntent(row.sect, row.accept);
   const run = intent ? (harness, tier, _mode, effort) => startRun(project, id, harness, afterOk, tier, effort, intent) : null;
   out.push(runControl(project, id, (name) => barBtn("btn btn-acc", name, "i-play"), label, isGoal,
     [row.sect === "check" ? checkTip(row) : orderHint(row.order, row.accept, row.sect, id, isGoal),

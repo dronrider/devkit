@@ -1,6 +1,6 @@
 import { appPathArg, byClass, fail, makeSandbox, settle } from "./poc_dom.mjs";
 
-const row = { id: "XR-1", title: "Смешанная приёмка", sect: "check", accept: "mixed" };
+const row = { id: "XR-1", title: "Смешанная приёмка", accept: "mixed" };
 const requests = [];
 const { sandbox } = makeSandbox(appPathArg(), (path, init) => {
   if (path.endsWith("/runs") && init?.method === "POST") {
@@ -16,7 +16,7 @@ const { sandbox } = makeSandbox(appPathArg(), (path, init) => {
 
 await settle();
 const list = byClass(sandbox.rowAction("demo", row, "check"), "rmain");
-const form = sandbox.taskActions("demo", row.id, row)
+const form = sandbox.taskActions("demo", row.id, { ...row, sect: "check" })
   .map((node) => byClass(node, "btn-acc")).find(Boolean);
 for (const [place, button] of [["строка", list], ["карточка", form]]) {
   if (!button) fail("кнопка «Проверить» не найдена, " + place);

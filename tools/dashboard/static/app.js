@@ -737,7 +737,7 @@ async function startRun(project, id, harness, afterOk, tier, effort, intent) {
   if (effort) body.effort = effort;
   const r = await api("/api/projects/" + encodeURIComponent(project) + "/runs",
     { method: "POST", body });
-  const said = r.body.message || r.body.error || "";
+  const said = apiSaid(r);
   if (r.ok && afterOk && r.body.kind !== "close") {
     await goKeepingResult(afterOk);
     // Догон встаёт только на экране этой самой работы: он читает форму

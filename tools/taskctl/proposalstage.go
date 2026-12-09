@@ -76,6 +76,11 @@ func newStagingBoard(root string) (*stagingBoard, error) {
 		if err = os.WriteFile(path, img.Data, os.FileMode(img.Mode)); err != nil {
 			return fail(err)
 		}
+		// Запись нового файла пропускает режим через umask. Проекция должна
+		// повторять исходный режим, иначе сравнение примет его за правку.
+		if err = os.Chmod(path, os.FileMode(img.Mode)); err != nil {
+			return fail(err)
+		}
 	}
 	stagingRoots.Store(dir, true)
 	return &stagingBoard{root: dir, before: before}, nil

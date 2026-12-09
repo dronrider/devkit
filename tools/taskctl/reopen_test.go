@@ -29,7 +29,8 @@ func TestReopenCLI(t *testing.T) {
 	t.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
 	run := func(ok bool, args ...string) string {
 		t.Helper()
-		out, err := exec.Command(bin, append([]string{"-C", root}, args...)...).CombinedOutput()
+		command := append([]string{"-c", `umask 022; exec "$@"`, "taskctl", bin, "-C", root}, args...)
+		out, err := exec.Command("sh", command...).CombinedOutput()
 		if (err == nil) != ok {
 			t.Fatalf("%v: %v\n%s", args, err, out)
 		}
@@ -61,6 +62,11 @@ func TestReopenCLI(t *testing.T) {
 	archive := read("docs/TASKS-archive.md")
 	archivedTask := "docs/tasks/archive/2026/XR-100.md"
 	write("README.md", "[архивная задача]("+archivedTask+")\n")
+	otherDoc := filepath.Join(root, "docs", "other.md")
+	write("docs/other.md", "# Общий документ\n")
+	if err := os.Chmod(otherDoc, 0o664); err != nil {
+		t.Fatal(err)
+	}
 	if !t.Run("archive-write-failure", func(t *testing.T) {
 		if os.Geteuid() == 0 {
 			t.Skip("запись файла с режимом 0444 требует непривилегированного пользователя")
@@ -101,6 +107,13 @@ func TestReopenCLI(t *testing.T) {
 		t.Fatal(e)
 	}
 	run(true, "reopen", "XR-100", "--reason", "продолжение")
+	info, err := os.Stat(otherDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o664 {
+		t.Fatalf("возврат изменил режим чужого файла: %04o, ожидался 0664", mode)
+	}
 	if !strings.Contains(archive, "| 34 (25+5+2+0+1, M+1) | M | user |") || !strings.Contains(archive, legacy+"\n") {
 		t.Fatal(archive)
 	}

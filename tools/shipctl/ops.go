@@ -847,7 +847,14 @@ func trainTasks(root, main string, b *board) (train []string, strays []stray, er
 	if !hasTag(root) {
 		return nil, nil, nil
 	}
-	log, err := git(root, "log", deployTag+".."+main, "--format=%H%x09%s")
+	return trainTasksFrom(root, deployTag, main, b)
+}
+
+func trainTasksFrom(root, base, main string, b *board) (train []string, strays []stray, err error) {
+	if base == "" {
+		return nil, nil, nil
+	}
+	log, err := git(root, "log", base+".."+main, "--format=%H%x09%s")
 	if err != nil || log == "" {
 		return nil, nil, err
 	}
@@ -901,7 +908,7 @@ func checkQueueParts(root, main string, b *board) (hold, smoked []string, err er
 		return nil, nil, err
 	}
 	for _, id := range deployed {
-		done, err := smokeDone(root, id)
+		done, err := smokeDoneAt(root, b.ref, id)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1001,6 +1008,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	root = primary
 	if corpActive(root) {
 		return "", corpRefused("merge")
+	}
+	if p.Deploy != "" {
+		if err := os.MkdirAll(filepath.Join(root, ".devkit"), 0755); err != nil {
+			return "", fmt.Errorf("каталог замка выката не создан: %w", err)
+		}
 	}
 	// Ожидание замка отмечается этапом до самого ожидания: минуты под
 	// занятым замком это тоже ожидание очереди, и снаружи оно обязано быть
@@ -1232,6 +1244,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	var comps []deployComponent
 	if p.Deploy == "" && deploy.autonomous {
 		if comps, err = matchComponents(root, mergePaths); err != nil {
+			return "", err
+		}
+	}
+	if !p.Train && (len(comps) > 0 || deploy.run != "") {
+		if err := guardAttempt(root); err != nil {
 			return "", err
 		}
 	}
@@ -1630,6 +1647,11 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if corpActive(root) {
 		return "", corpRefused("ship")
 	}
+	if p.Deploy != "" {
+		if err := os.MkdirAll(filepath.Join(root, ".devkit"), 0755); err != nil {
+			return "", fmt.Errorf("каталог замка выката не создан: %w", err)
+		}
+	}
 	unlock, err := acquireLock(root, lockWho("ship", ""))
 	if err != nil {
 		// Занятость конвейера под --drain это состыковка с чужим заходом
@@ -1740,14 +1762,27 @@ func cmdShip(root string, p ShipParams) (string, error) {
 			return "", err
 		}
 	}
-	busy, err := checkQueue(root, main, b)
+	// Состав и допуски относятся к одному снимку после доведения DK-781.
+	shipSHA, err := git(root, "rev-parse", "refs/heads/"+main+"^{commit}")
+	if err != nil {
+		return "", err
+	}
+	baseSHA, baseErr := git(root, "rev-parse", "--verify", deployTag+"^{commit}")
+	if baseErr != nil {
+		baseSHA = ""
+	}
+	b, err = loadBoardRef(root, shipSHA)
+	if err != nil {
+		return "", err
+	}
+	busy, err := checkQueue(root, shipSHA, b)
 	if err != nil {
 		return "", err
 	}
 	if len(busy) > 0 {
 		return withTail(drainOr(p.Drain, fmt.Errorf("очередь занята: %s в Check с выкатом без отметки smoke; по RULES.board.md непроверенный выкат один, сначала прогон агентской части сценария и shipctl smoke %s либо проверка и taskctl close", strings.Join(busy, ", "), busy[0])))
 	}
-	train, strays, err := trainTasks(root, main, b)
+	train, strays, err := trainTasksFrom(root, baseSHA, shipSHA, b)
 	if err != nil {
 		return "", err
 	}
@@ -1760,7 +1795,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		}
 		return drainOr(p.Drain, fmt.Errorf("поезд пуст: после точки последнего выката нет слитых задач (копит их merge --train)"))
 	}
-	admissions, err := shipUIAdmissions(root, "", train)
+	admissions, err := shipUIAdmissions(root, shipSHA, train)
 	if err != nil {
 		return withTail("", err)
 	}
@@ -1790,7 +1825,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	// запушен и не выкачен, чинить конфиг можно тем же тиком следующего захода.
 	var comps []deployComponent
 	if p.Deploy == "" && deploy.autonomous {
-		paths, perr := mergeRangePaths(root, deployTag, main)
+		paths, perr := mergeRangePaths(root, baseSHA, shipSHA)
 		if perr != nil {
 			return "", perr
 		}
@@ -1801,7 +1836,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err := freshMain(root, main); err != nil {
 		return "", err
 	}
-	artifact, err := drainArtifact(root, main)
+	artifact, err := drainArtifact(root, shipSHA)
 	if err != nil {
 		return "", err
 	}
@@ -1848,10 +1883,21 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err := push("код запушен", "пуш не прошёл, выкат не запускался"); err != nil {
 		return "", err
 	}
+	// Пуш может вызвать внешние хуки. До установки сверяем все ссылки,
+	// по которым был выбран состав, и рабочие файлы ворот.
+	for ref, expected := range map[string]string{"HEAD^{commit}": shipSHA, "refs/heads/" + main + "^{commit}": shipSHA, deployTag + "^{commit}": baseSHA} {
+		actual, e := git(root, "rev-parse", "--verify", ref)
+		if e != nil || actual != expected {
+			return "", fmt.Errorf("%s изменился после выбора состава; выкат не запускался, повторите shipctl ship", ref)
+		}
+	}
+	if err := requireCleanShip(root, train); err != nil {
+		return "", err
+	}
 	var attempt deployAttempt
 	machineDeploy := len(comps) > 0 || deploy.run != ""
 	if machineDeploy {
-		attempt, err = newAttempt(root, main, train)
+		attempt, err = newAttempt(baseSHA, shipSHA, train)
 		if err != nil {
 			return "", fmt.Errorf("попытка выката не создана: %w", err)
 		}

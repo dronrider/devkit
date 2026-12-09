@@ -84,15 +84,14 @@ const smokeNote = taskform.SmokeNote
 
 // smokeDone говорит, действует ли на последний выкат отметка прогона smoke.
 // Файла нет значит выкат непроверенный.
-func smokeDone(root, id string) (bool, error) {
-	data, err := os.ReadFile(taskFilePath(root, id))
+func smokeDone(root, id string) (bool, error) { return smokeDoneAt(root, "", id) }
+
+func smokeDoneAt(root, ref, id string) (bool, error) {
+	doc, err := readTaskDocAt(root, ref, id)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return false, nil
-		}
 		return false, err
 	}
-	return taskform.SmokeCovers(string(data)), nil
+	return taskform.SmokeCovers(doc), nil
 }
 
 // isSha отсеивает прозу в строке записи: коммит это семь и больше знаков

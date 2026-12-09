@@ -1699,6 +1699,18 @@ func TestRunStartKeepsSessionBesidesUserCheck(t *testing.T) {
 	}
 }
 
+func TestRunStartMixedAcceptRejectsText(t *testing.T) {
+	e := newTestEnv(t)
+	writeScript(t, e.bin, "taskctl", fmt.Sprintf("echo '%s'", acceptBoardJSON))
+	c := e.loggedClient(t)
+	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/runs",
+		`{"id":"XR-005","intent":"check","text":"Комментарий к приёмке"}`)
+	got := body(t, resp)
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(got, "без реплики") {
+		t.Fatalf("подтверждение с репликой: %d %s", resp.StatusCode, got)
+	}
+}
+
 func TestRunStartMixedAcceptReportsUnreadableTask(t *testing.T) {
 	e := newTestEnv(t)
 	writeScript(t, e.bin, "taskctl", fmt.Sprintf("echo '%s'", acceptBoardJSON))
@@ -2079,6 +2091,16 @@ func TestRunStartSweepIsReported(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("снятие остатка ушло без %q: %q", want, got)
 		}
+	}
+}
+
+func TestRunStartBuildsOrderAfterDirectClose(t *testing.T) {
+	src := readFile(t, "runs.go")
+	_, runStart, found := strings.Cut(src, "func (s *server) runStart(")
+	closeAt := strings.Index(runStart, "s.closeFromCheck(")
+	orderAt := strings.Index(runStart, "text := cutClipWraps(body.Text, &clips)")
+	if !found || closeAt < 0 || orderAt < 0 || orderAt <= closeAt {
+		t.Fatal("конвейерный заказ должен собираться после выхода через прямое закрытие")
 	}
 }
 

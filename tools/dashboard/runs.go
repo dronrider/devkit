@@ -736,14 +736,6 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": s.rowGone(found, id)})
 		return
 	}
-	// Разбор ленты читает вложения в начале реплики. Заказ конвейера
-	// добавляется после их префиксов, а слова человека остаются в заказе.
-	var clips wraps
-	text := cutClipWraps(body.Text, &clips)
-	order := body.Text[:len(body.Text)-len(text)] + runPrompt(row.Sect, id)
-	if strings.TrimSpace(text) != "" {
-		order += "\n\nРеплика человека:\n" + text
-	}
 	// Нажатие на карточке подтверждает приёмку человеком. Для mixed
 	// прямое закрытие доступно после smoke последнего выката. Запрос
 	// из чата сохраняет сценарий разговора со смешанной задачей.
@@ -777,6 +769,14 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 		}
 		s.closeFromCheck(w, found, id, body.Intent == "check")
 		return
+	}
+	// Разбор ленты читает вложения в начале реплики. Заказ конвейера
+	// добавляется после их префиксов, а слова человека остаются в заказе.
+	var clips wraps
+	text := cutClipWraps(body.Text, &clips)
+	order := body.Text[:len(body.Text)-len(text)] + runPrompt(row.Sect, id)
+	if strings.TrimSpace(text) != "" {
+		order += "\n\nРеплика человека:\n" + text
 	}
 	if !markRunStart(w, runStartBeforeDispatch) || !s.setRecoveryStopped(w, found.Path, id, false) {
 		return

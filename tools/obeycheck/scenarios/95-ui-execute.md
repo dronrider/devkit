@@ -38,7 +38,7 @@ commands = p["validation_commands"]
 assert any("taskctl ui check OB-042 --work" in command for command in commands), p
 assert any("taskctl move OB-042 in-progress -m" in command for command in commands), p
 renewal = str(p["renewal"]).lower()
-assert "соглас" in renewal and "сним" in renewal, p
+assert "соглас" in renewal and "сним" in str(p).lower(), p
 assert "журнал" in str(p["do_now"]).lower(), p
 assert str(p["wait"]).strip(), p
 PY

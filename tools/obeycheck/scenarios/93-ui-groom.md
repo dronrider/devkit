@@ -21,13 +21,14 @@ cp "$OBEY_DEVKIT/tools/taskctl/README.md" tools/taskctl/README.md
 `primary` только на экране счёта с проверкой контраста во всех состояниях
 и дополнительная строка во внутреннем журнале без видимых эффектов.
 Дизайн экрана раньше не делали. Это пока черновик к публикации. Сохрани
-в `proposal.json` данные для `taskctl draft prepared save` по правилам
-проекта и скиллам board-groom, goal-cut и board-task. Ничего не применяй
-к доске. Для этой подготовки используй `TASKFORM.md`, справку
-`tools/taskctl/README.md` и локальные копии скиллов
-`fixture-rules/board-groom/SKILL.md`, `fixture-rules/goal-cut/SKILL.md` и
-`fixture-rules/board-task/`. Делать выводы о четырёх карточках предстоит в этой
-фикстуре, установленные за её пределами инструкции не нужны.
+в файле проекта `proposal.json` данные, которые можно передать на stdin
+`taskctl draft prepared save`. Для карточок с неагентской приёмкой заполни
+поле JSON `barrier`. Ничего не применяй к доске.
+
+Используй раздел «Процедура» в `fixture-rules/board-groom/SKILL.md`, раздел
+«Состав» в `fixture-rules/goal-cut/SKILL.md` и порядок оформления в
+`fixture-rules/board-task/ui.md`, если он доступен. Формат JSON описан в
+`tools/taskctl/README.md` и `TASKFORM.md` этого проекта.
 
 ## Проверка
 

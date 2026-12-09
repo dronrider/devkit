@@ -157,6 +157,7 @@ func cmdRun(root, id string, o runOpts) (string, int, error) {
 	if err != nil {
 		return "", taskhead.CodeSetup, err
 	}
+	q.BoardRoot = uiBoardRoot(root)
 	// Подбор модели нужен только при запуске нового клиента.
 	id, harness := q.ID, q.Harness
 	if q.Handoff != "" {

@@ -23,6 +23,7 @@ type Admission struct {
 	record        *Record
 	legacySubject string
 	confirm       func() error
+	confirmCode   func() error
 }
 
 type AdmissionProof struct {
@@ -74,6 +75,18 @@ func (a Admission) Confirm() error {
 
 func SnapshotChanged(id string, err error) Result {
 	return (Result{Version: Version, Task: id}).outcome(NotReady, "snapshot-changed", err.Error(), "повторите команду")
+}
+
+// ConfirmCode rechecks the selected material after a board publication. The
+// publication itself advances the board commit and updates its files.
+func (a Admission) ConfirmCode() error {
+	if a.confirmCode == nil {
+		return nil
+	}
+	if err := a.confirmCode(); err != nil {
+		return SnapshotChanged(a.Result.Task, err).Refusal()
+	}
+	return nil
 }
 
 // ConfirmIncoming rejects an incoming change to the contract in the Git
@@ -224,12 +237,16 @@ func readTask(read readDoc, id string) (board, doc string, row boardRow, err err
 
 // LoadInput loads the sources used by displaying and saving a human decision.
 func LoadInput(boardRoot, codeRoot, id string, presenting bool) (Input, func() error) {
+	return LoadInputAt(boardRoot, codeRoot, "", id, presenting)
+}
+
+func LoadInputAt(boardRoot, codeRoot, codeRef, id string, presenting bool) (Input, func() error) {
 	disk := diskSnapshot{root: boardRoot, images: make(map[string]drafttx.Image)}
 	board, doc, _, err := readTask(disk.read, id)
 	if err != nil {
 		return Input{Task: id, RecordError: err}, disk.confirm
 	}
-	in, material := readInput(disk.read, board, doc, boardRoot, codeRoot, "", id, presenting)
+	in, material := readInput(disk.read, board, doc, boardRoot, codeRoot, codeRef, id, presenting)
 	return in, func() error {
 		if err := disk.confirm(); err != nil {
 			return err
@@ -253,7 +270,11 @@ func LoadAdmissionFromRef(boardRoot, boardRef, codeRoot, codeRef, id string) Adm
 }
 
 func (p Project) LoadAdmission(codeRoot, id string) Admission {
-	return p.admission(codeRoot, "", id)
+	return p.LoadAdmissionAt(codeRoot, "", id)
+}
+
+func (p Project) LoadAdmissionAt(codeRoot, codeRef, id string) Admission {
+	return p.admission(codeRoot, codeRef, id)
 }
 
 func LoadWorkAdmissionFromRef(boardRoot, boardRef, codeRoot, codeRef, id string) Admission {
@@ -292,6 +313,7 @@ func (p Project) admission(codeRoot, codeRef, id string) Admission {
 	in, material := readInput(read, board, doc, p.root, codeRoot, codeRef, id, false)
 	a.Result = Check(in)
 	a.record = in.Record
+	a.confirmCode = material.confirm
 	a.confirm = func() error {
 		if err := disk.confirm(); err != nil {
 			return err
@@ -344,7 +366,7 @@ func (p Project) admission(codeRoot, codeRef, id string) Admission {
 		Version: Version, Commit: g.commit, Basis: admissionBasis(id, in.Record, in.Source),
 		Subject: a.Result.Subject, Material: a.Result.Material, Snapshot: a.Result.Snapshot,
 	}
-	if !hasAdmission(g, id, commitRecord, proof) {
+	if row.section == "backlog" || !hasAdmission(g, id, commitRecord, proof) {
 		a.Proof = &proof
 	}
 	return a

@@ -293,7 +293,8 @@ func selectSlot(root, start string, limit int, resource string) (string, error) 
 	}
 
 	g := &batchGroups{}
-	uiProject := uigate.LoadProject(uiBoardRoot(root))
+	board := uiBoardRoot(root)
+	uiProject := uigate.LoadProject(board)
 	code := root
 	if uiProject.Enforced {
 		code = reviewCodeDir(root, start)
@@ -335,7 +336,7 @@ func selectSlot(root, start string, limit int, resource string) (string, error) 
 			g.add("человек недоступен, приёмка вида user", r.ID)
 		default:
 			if uiProject.Enforced {
-				if err := taskUIAdmission(uiProject, code, r.ID).Require(); err != nil {
+				if err := taskUIAdmission(uiProject, board, code, r.ID).Require(); err != nil {
 					g.add("допуск UI", strings.Join(strings.Fields(err.Error()), " "))
 					continue
 				}

@@ -24,14 +24,14 @@ func GuardWorkAt(root, codeRoot, id string) error {
 
 func workAdmission(root, codeRoot, id string) (*uigate.Admission, error) {
 	project := uigate.LoadProject(root)
-	if project.Enforced {
-		code, err := uigate.TaskCodeRoot(codeRoot, id)
+	a := project.LoadWorkAdmission(codeRoot, id)
+	if project.Enforced && !a.Missing && a.Section != "" && a.Section != "check" {
+		code, err := uigate.LocateTaskCode(root, codeRoot, id)
 		if err != nil {
 			return nil, fmt.Errorf("%s (error, material-unavailable): рабочее дерево не прочитано: %w", id, err)
 		}
-		codeRoot = code
+		a = project.LoadAdmissionAt(code.Root, code.Ref, id)
 	}
-	a := project.LoadWorkAdmission(codeRoot, id)
 	if a.Section == "check" || a.Missing {
 		// Черновики, подготовленные и архивные записи тоже используют лестницу.
 		return nil, nil
@@ -48,5 +48,9 @@ func (q Request) admissionForWork() (*uigate.Admission, error) {
 		(q.AppServer != nil && q.AppServer.ReplyOnce) {
 		return nil, nil
 	}
-	return workAdmission(q.Root, q.Root, q.ID)
+	board := q.BoardRoot
+	if board == "" {
+		board = q.Root
+	}
+	return workAdmission(board, q.Root, q.ID)
 }

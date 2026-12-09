@@ -6,8 +6,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
+
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 // Привязка проекта к трекеру лежит в боковой директории и несёт ключ repo с
@@ -215,15 +216,7 @@ func corpBranchName(tpl, key, slug string) string {
 // бы в ABC-120, без левой в XABC-12. Пустой ответ значит, что строка на тикет
 // проекта не ведёт.
 func corpTicketKey(projKey, cell string) string {
-	if projKey == "" || cell == "" {
-		return ""
-	}
-	re := regexp.MustCompile(`(?i)(^|[^0-9A-Za-z])(` + regexp.QuoteMeta(projKey) + `-[0-9]+)($|[^0-9])`)
-	m := re.FindStringSubmatch(cell)
-	if m == nil {
-		return ""
-	}
-	return strings.ToUpper(m[2])
+	return uigate.TicketKey(projKey, cell)
 }
 
 // corpBranchOfTicket опознаёт ветку тикета в корп-клоне: ключ стоит в имени
@@ -232,11 +225,7 @@ func corpTicketKey(projKey, cell string) string {
 // нести префикс, и второй заход на задачу заводил бы ей вторую ветку молча.
 // Границы обе: без правой ABC-4 нашёлся бы в ABC-42, без левой в XABC-42.
 func corpBranchOfTicket(branch, key string) bool {
-	if key == "" {
-		return false
-	}
-	re := regexp.MustCompile(`(?i)(^|[^0-9A-Za-z])` + regexp.QuoteMeta(key) + `($|[^0-9])`)
-	return re.MatchString(branch)
+	return uigate.TicketBranch(branch, key)
 }
 
 // corpCloneDir разворачивает ключ repo привязки, найденной в dir, в

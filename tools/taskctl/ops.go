@@ -310,8 +310,9 @@ func allocID(root string, b *Board, a *Archive, drafts []Draft) (string, error) 
 // CommitOpts это флаги -m/--push изменяющих команд: закоммитить (и запушить)
 // ровно те файлы, которые тронула операция, не задевая чужой индекс.
 type CommitOpts struct {
-	Msg  string
-	Push bool
+	Msg       string
+	Push      bool
+	uiCapture *uiCaptureCommit
 }
 
 // validate зовётся до первой записи на диск, чтобы кривая пара флагов не
@@ -370,23 +371,29 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 		}
 		return out, nil
 	}
-	// В add идут только существующие пути: файл, уехавший через git mv, уже
-	// в индексе, а pathspec по нему упал бы. В pathspec коммита нужны все
-	// пути, тогда staged-переименование попадает в коммит, а что агент
-	// стейджил до этого, не попадает.
-	var addPaths []string
-	for _, p := range paths {
-		if _, err := os.Stat(filepath.Join(root, p)); err == nil {
-			addPaths = append(addPaths, p)
-		}
-	}
-	if len(addPaths) > 0 {
-		if _, err := git(append([]string{"add", "--"}, addPaths...)...); err != nil {
+	if c.uiCapture != nil {
+		if err := c.uiCapture.commit(root, c.Msg, paths); err != nil {
 			return "", err
 		}
-	}
-	if _, err := git(append([]string{"commit", "-m", c.Msg, "--"}, paths...)...); err != nil {
-		return "", err
+	} else {
+		// В add идут только существующие пути: файл, уехавший через git mv, уже
+		// в индексе, а pathspec по нему упал бы. В pathspec коммита нужны все
+		// пути, тогда staged-переименование попадает в коммит, а что агент
+		// стейджил до этого, не попадает.
+		var addPaths []string
+		for _, p := range paths {
+			if _, err := os.Stat(filepath.Join(root, p)); err == nil {
+				addPaths = append(addPaths, p)
+			}
+		}
+		if len(addPaths) > 0 {
+			if _, err := git(append([]string{"add", "--"}, addPaths...)...); err != nil {
+				return "", err
+			}
+		}
+		if _, err := git(append([]string{"commit", "-m", c.Msg, "--"}, paths...)...); err != nil {
+			return "", err
+		}
 	}
 	hash, err := git("rev-parse", "--short", "HEAD")
 	if err != nil {
@@ -755,7 +762,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 		}
 	}
 	if row.Sect == target {
-		card, err := saveMoveWithUI(root, id, nil, admission, context.beforeWrite)
+		card, err := saveMoveWithUI(root, id, nil, admission, &c, context.beforeWrite)
 		if err != nil {
 			return "", err
 		}
@@ -826,7 +833,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if err != nil {
 		return "", err
 	}
-	card, err := saveMoveWithUI(root, id, b2, admission, context.beforeWrite)
+	card, err := saveMoveWithUI(root, id, b2, admission, &c, context.beforeWrite)
 	if err != nil {
 		return "", err
 	}

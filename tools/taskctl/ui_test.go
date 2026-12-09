@@ -232,6 +232,12 @@ func TestUIAdmissionMoveWritesBoardAndProofInOneCommit(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(worktree, material)); err != nil || string(data) != changedDesign {
 		t.Fatalf("отказ изменил работу в ветке: %q, %v", data, err)
 	}
+	gitOut(t, worktree, "add", material)
+	gitOut(t, worktree, "commit", "-qm", "Изменён выбранный макет")
+	gitOut(t, root, "worktree", "remove", worktree)
+	run("material-changed", "move", id, "in-progress", "--dry-run")
+	run("material-changed", "ui", "check", id, "--work")
+	gitOut(t, root, "worktree", "add", worktree, "xr-004")
 
 	classification := filepath.Join(t.TempDir(), "ui.json")
 	if err := os.WriteFile(classification, []byte(`{"version":1,"role":"none","reason":"Меняется журнал","verification":"Сравнить журнал"}`), 0o644); err != nil {

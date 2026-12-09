@@ -62,11 +62,11 @@ func ReadMaterial(root string, material Material) (Files, error) {
 		raw := filePrint{name, fileSHA(current)}
 		effective := raw
 		if raw != stored {
-			normalized, err := normalizedBlobID(root, name, current, limit)
+			same, err := checkoutLineEndings(root, name, []byte(content), current, limit)
 			if err != nil {
 				return Files{}, err
 			}
-			if normalized == blob {
+			if same {
 				effective = stored
 			}
 		}
@@ -156,22 +156,37 @@ func fileSHA(content []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func normalizedBlobID(root, name string, content []byte, limit time.Duration) (string, error) {
-	attrs, err := gitrun.RunRaw(root, []string{"check-attr", "-z", "filter", "--", name}, limit)
+// checkoutLineEndings allows a uniform Git LF-to-CRLF checkout. It never
+// runs a clean filter over the material being checked.
+func checkoutLineEndings(root, name string, stored, current []byte, limit time.Duration) (bool, error) {
+	if bytes.ContainsAny(stored, "\x00\r") ||
+		!bytes.Equal(bytes.ReplaceAll(stored, []byte("\n"), []byte("\r\n")), current) {
+		return false, nil
+	}
+	attrs, err := gitrun.RunRaw(root, []string{"check-attr", "-z", "filter", "text", "eol", "--", name}, limit)
 	if err != nil {
-		return "", err
+		return false, err
 	}
 	parts := strings.Split(attrs, "\x00")
-	if len(parts) != 4 || parts[0] != name || parts[1] != "filter" || parts[3] != "" {
-		return "", fmt.Errorf("Git не вернул атрибуты выбранного файла %q", name)
+	if len(parts) != 10 || parts[0] != name || parts[1] != "filter" ||
+		parts[3] != name || parts[4] != "text" || parts[6] != name || parts[7] != "eol" {
+		return false, fmt.Errorf("Git не вернул атрибуты выбранного файла %q", name)
 	}
-	// A custom clean filter may execute an external command or discard
-	// changes. Only Git's built-in checkout conversions define equivalence.
-	if parts[2] != "unspecified" && parts[2] != "unset" {
-		return "", nil
+	if (parts[2] != "unspecified" && parts[2] != "unset") || parts[5] == "unset" {
+		return false, nil
 	}
-	id, err := gitrun.RunInput(root, []string{"hash-object", "--path=" + name, "--stdin"}, bytes.NewReader(content), limit)
-	return strings.TrimSpace(id), err
+	switch parts[8] {
+	case "crlf":
+		return true, nil
+	case "lf":
+		return false, nil
+	}
+	auto, _ := gitrun.Run(root, []string{"config", "--get", "core.autocrlf"}, limit)
+	if strings.EqualFold(auto, "true") || strings.EqualFold(auto, "yes") || auto == "1" || strings.EqualFold(auto, "on") {
+		return true, nil
+	}
+	eol, _ := gitrun.Run(root, []string{"config", "--get", "core.eol"}, limit)
+	return auto != "input" && eol == "crlf" && (parts[5] == "set" || parts[5] == "auto"), nil
 }
 
 // ConfirmWorktree rechecks exact disk bytes without running Git under the

@@ -281,7 +281,7 @@ func armedWaiters(root string, b *Board, arch *Archive) ([]waiter, []string) {
 	var ed *edges
 	var gates *armGates
 	var uiProject uigate.Project
-	var code string
+	var board, code string
 	live := map[string]bool{}
 	for _, r := range b.Rows {
 		if r.Sect != SectBacklog || !armed(r.Title) {
@@ -316,7 +316,8 @@ func armedWaiters(root string, b *Board, arch *Archive) ([]waiter, []string) {
 		}
 		if gates == nil {
 			gates = newArmGates(root, b)
-			uiProject = uigate.LoadProject(uiBoardRoot(root))
+			board = uiBoardRoot(root)
+			uiProject = uigate.LoadProject(board)
 			if uiProject.Enforced {
 				code = reviewCodeDir(root, "")
 			}
@@ -330,7 +331,7 @@ func armedWaiters(root string, b *Board, arch *Archive) ([]waiter, []string) {
 			continue
 		}
 		if uiProject.Enforced {
-			if err := taskUIAdmission(uiProject, code, r.ID).Require(); err != nil {
+			if err := taskUIAdmission(uiProject, board, code, r.ID).Require(); err != nil {
 				out = append(out, waiter{ID: r.ID, Class: classArm, Said: err.Error()})
 				notes = append(notes, err.Error())
 				continue

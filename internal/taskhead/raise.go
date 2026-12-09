@@ -108,7 +108,8 @@ type Request struct {
 	ContinueStopped bool
 	runID           string
 	ID              string // задача доски
-	Root            string // корень проекта, где живёт доска
+	Root            string // корень проекта запуска
+	BoardRoot       string // основной чекаут доски, если запуск из дерева задачи
 	Project         string // имя проекта для журналов и уведомлений
 	Home            string // дом, от которого считаются ~/.devkit и реестр
 	Devkit          string // дерево devkit: оболочка, профили, уведомитель

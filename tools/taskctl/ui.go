@@ -244,7 +244,7 @@ func readUIAdmission(root, start, id string, diagnostic bool) (uigate.Admission,
 	err := uiReadOutside(root, id, func() error {
 		project := uigate.LoadProject(board)
 		if project.Enforced || diagnostic {
-			admission = taskUIAdmission(project, reviewCodeDir(root, start), id)
+			admission = taskUIAdmission(project, board, reviewCodeDir(root, start), id)
 		} else {
 			admission = project.LoadWorkAdmission(root, id)
 		}
@@ -253,11 +253,12 @@ func readUIAdmission(root, start, id string, diagnostic bool) (uigate.Admission,
 	return admission, err
 }
 
-func taskUIAdmission(project uigate.Project, code, id string) uigate.Admission {
-	tree, err := uigate.TaskCodeRoot(code, id)
+func taskUIAdmission(project uigate.Project, board, code, id string) uigate.Admission {
+	location, err := uigate.LocateTaskCode(board, code, id)
 	if err == nil {
-		code = tree
-	} else if project.Enforced {
+		return project.LoadAdmissionAt(location.Root, location.Ref, id)
+	}
+	if project.Enforced {
 		return uigate.Admission{Enforced: true, Result: uigate.Result{Task: id, Version: uigate.Version,
 			Status: uigate.Error, Code: "material-unavailable", Reason: err.Error(),
 			Next: "восстановите доступ к рабочему дереву задачи и повторите"}}
@@ -301,7 +302,7 @@ func moveUIAdmission(root, start, id, target string) (uigate.Admission, error) {
 
 // saveMoveWithUI tracks the receipt and status in one transaction so neither
 // can be installed on its own. The ordinary move keeps its single-file path.
-func saveMoveWithUI(root, id string, board *Board, admission uigate.Admission, beforeWrite func() error) (string, error) {
+func saveMoveWithUI(root, id string, board *Board, admission uigate.Admission, commit *CommitOpts, beforeWrite func() error) (string, error) {
 	var changes []drafttx.Change
 	var cardPath string
 	lock := cliTx
@@ -345,7 +346,13 @@ func saveMoveWithUI(root, id string, board *Board, admission uigate.Admission, b
 		}
 	}
 	if len(changes) != 0 {
-		return cardPath, lock.Apply(root, changes)
+		if err := lock.Apply(root, changes); err != nil {
+			return "", err
+		}
+		if commit.Msg != "" && admission.PendingImplementation() {
+			commit.uiCapture = &uiCaptureCommit{changes: changes, admission: admission}
+		}
+		return cardPath, nil
 	}
 	return "", board.Save()
 }
@@ -368,12 +375,13 @@ func runUIDecide(root string, p DecideParams) (string, error) {
 	var confirm func() error
 	if err := uiReadOutside(root, p.ID, func() error {
 		code := reviewCodeDir(root, params.Start)
-		if tree, err := uigate.TaskCodeRoot(code, p.ID); err == nil {
-			code = tree
+		if location, err := uigate.LocateTaskCode(root, code, p.ID); err == nil {
+			in, confirm = uigate.LoadInputAt(root, location.Root, location.Ref, p.ID, true)
 		} else if code != root {
 			return err
+		} else {
+			in, confirm = uigate.LoadInput(root, code, p.ID, true)
 		}
-		in, confirm = uigate.LoadInput(root, code, p.ID, true)
 		return nil
 	}); err != nil {
 		return "", err

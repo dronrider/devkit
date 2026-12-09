@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 // Изоляция параллельных сессий: у каждой задачи своё рабочее дерево.
@@ -446,6 +447,23 @@ func cmdStart(root string, p StartParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	verified := []uigate.Admission{admission}
+	if admission.Enforced {
+		location, err := uigate.LocateTaskCode(root, codeRoot, p.ID)
+		if err != nil {
+			return "", fmt.Errorf("%s (error, material-unavailable): %w", p.ID, err)
+		}
+		if !samePath(location.Root, codeTree) || location.Ref != codeRef {
+			return "", changedUIAdmission(p.ID, fmt.Errorf("рабочее дерево или ветка задачи изменились"))
+		}
+		if !exists {
+			base, err := readUIAdmission(root, "", codeRoot, "refs/heads/"+main, p.ID, sect == "in-progress")
+			if err != nil {
+				return "", err
+			}
+			verified = append(verified, base)
+		}
+	}
 	if live != nil && !(p.Tree != "" && samePath(live.Path, p.Tree)) {
 		busy := fmt.Sprintf("%s уже в работе: ветка %s в worktree %s", p.ID, live.Branch, live.Path)
 		if p.Tree != "" {
@@ -493,7 +511,7 @@ func cmdStart(root string, p StartParams) (string, error) {
 			mvArgs = append(mvArgs, "--push")
 		}
 	}
-	if err := confirmUIAdmissions(root, admission); err != nil {
+	if err := confirmUIAdmissions(root, verified...); err != nil {
 		return "", err
 	}
 	if mvArgs != nil {
@@ -502,6 +520,15 @@ func cmdStart(root string, p StartParams) (string, error) {
 			return "", fmt.Errorf("taskctl move: %v (%s)", err, strings.TrimSpace(string(out)))
 		}
 		msg = append(msg, "доска: "+strings.TrimSpace(string(out)))
+	}
+	if admission.Enforced {
+		latest, err := readUIAdmission(root, "", codeTree, codeRef, p.ID, true)
+		if err != nil {
+			return "", err
+		}
+		if err := confirmUIAdmissions(root, latest); err != nil {
+			return "", err
+		}
 	}
 	if stale != nil {
 		if _, err := git(codeRoot, "worktree", "prune"); err != nil {

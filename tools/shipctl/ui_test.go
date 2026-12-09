@@ -207,3 +207,68 @@ func TestUIQueueSkipsBlockedAdmission(t *testing.T) {
 		t.Fatal("очередь изменила ветку без допуска")
 	}
 }
+
+func TestUIMergeRefusesDeletedDesignPrerequisite(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	enableShipUI(t, root)
+	approveShipUI(t, root)
+	targetPath := filepath.Join(root, "docs/tasks/XR-001.md")
+	old, err := os.ReadFile(targetPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := uigate.ReadRecord(string(old))
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := uigate.Record{Classification: target.Classification}
+	source.Role = uigate.Preparation
+	source.Reason = "Подготовить макет"
+	source.Verification = "Проверить выбранные состояния"
+	files, err := uigate.ReadMaterial(root, *source.Material)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := uigate.Input{Task: "XR-999", Record: &source, Files: files}
+	snapshot, err := uigate.PrepareSnapshot(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source.Presented = &snapshot
+	source, err = uigate.RecordAnswer(input, snapshot.ID, uigate.Approve, "человек", "реплика 15", "Согласен", time.Unix(20, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := uigate.DocumentWithRecord("## Приёмка\n\n- вид: user\n- барьер «согласие»:\n", source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, root, "docs/tasks/XR-999.md", doc)
+	write(t, root, "docs/TASKS-archive.md", "| XR-999 | Макет [приёмка: user] | task | P2 | 2026-01-01 | [tasks/XR-999.md](tasks/XR-999.md) |\n")
+	gitT(t, root, "add", "docs")
+	gitT(t, root, "commit", "-qm", "Закрыть макет")
+	target.ConsentTask = "XR-999"
+	target.Presented, target.Decisions, target.Admissions = nil, nil, nil
+	writeShipUI(t, root, "XR-001", *target)
+	allowed := uigate.LoadAdmission(root, root, "XR-001")
+	if !allowed.Result.AllowsWork() || allowed.Proof == nil {
+		t.Fatalf("приёмка макета не прошла: %v", allowed.Result)
+	}
+	target.Admissions = []uigate.AdmissionProof{*allowed.Proof}
+	writeShipUI(t, root, "XR-001", *target)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "code.txt")
+	wt := treePath(root, "XR-001")
+	base := gitT(t, root, "rev-parse", "main")
+	gitT(t, wt, "rm", "docs/tasks/XR-999.md")
+	gitT(t, wt, "commit", "-qm", "Убрать файл согласованного дизайна")
+	completeReviewAudit(t, wt, "XR-001", true)
+	out, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Train: true})
+	after := gitT(t, root, "rev-parse", "main")
+	gate := uigate.LoadAdmission(root, root, "XR-001")
+	if after != base {
+		t.Fatalf("merge изменил main с %s на %s: err=%v, output=%q; после слияния %s", base, after, err, out, gate.Result.Code)
+	}
+	if err == nil || !strings.Contains(err.Error(), "prerequisite-unavailable") {
+		t.Fatalf("ожидался отказ по входящему изменению карточки дизайна: err=%v, output=%q", err, out)
+	}
+}

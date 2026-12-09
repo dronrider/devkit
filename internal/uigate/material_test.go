@@ -136,6 +136,20 @@ func TestMaterialRespectsGitCheckoutLineEndings(t *testing.T) {
 	}
 }
 
+func TestMaterialDoesNotTreatIdentRewriteAsApproved(t *testing.T) {
+	r := newAdmissionRepo(t)
+	r.write(".gitattributes", "*.html ident\n")
+	r.write("mock.html", "<button>$Id$</button>\n")
+	commit := r.commit("Согласованный макет")
+	m := Material{Commit: commit, Files: []string{"mock.html"},
+		Elements: map[string]string{"button": "mock.html#button"}, View: "Макет из Git"}
+	r.write("mock.html", "<button>$Id: Оплатить заказ $</button>\n")
+	files, err := ReadMaterial(r.root, m)
+	if err != nil || files.Committed == files.Worktree {
+		t.Fatalf("Git ident скрыл изменение видимого текста: %+v %v", files, err)
+	}
+}
+
 func TestMaterialDeadlineCoversCommitResolution(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(gitrun.TimeoutEnv, "100ms")

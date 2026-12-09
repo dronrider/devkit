@@ -3481,6 +3481,7 @@ class TestRecoveryOwnership(unittest.TestCase):
                 "DEVKIT_TASK_RUN_ID": "owned-run"}), unittest.mock.patch.object(task_run, "HOME_DIR", devhome):
             pipe = task_run.Pipeline(task_run.parse_args(
                 ["DK-1", "-C", self.stand.root, "--order", "Работай", "--", "claude"]))
+            pipe.guard_work = unittest.mock.Mock()
             pipe.lock = lock
             pipe.handoff_pass = True
             env = dict(os.environ)

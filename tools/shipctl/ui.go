@@ -96,9 +96,12 @@ func (c *uiMergeCandidate) confirm(base, sha string) error {
 	if !current.Enforced || !reflect.DeepEqual(current.Result, c.admission.Result) || current.Section != "in-progress" {
 		return changedUIAdmission(id, errors.New("действующий допуск или статус задачи изменились"))
 	}
-	candidate, err := readUIAdmission(c.root, c.boardRef, c.source, sha, id, true)
+	candidate, err := readUIAdmission(c.root, sha, c.source, sha, id, true)
 	if err != nil {
 		return err
+	}
+	if !candidate.Enforced || !reflect.DeepEqual(candidate.Result, current.Result) {
+		return changedUIAdmission(id, errors.New("в сливаемом коммите изменён допуск или его предпосылка"))
 	}
 	path := "docs/tasks/" + id + ".md"
 	changes, err := git(c.root, "diff", "--name-only", base, sha, "--", path)

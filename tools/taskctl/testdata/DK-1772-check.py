@@ -128,6 +128,9 @@ def design_flow(p):
     assert root.is_dir(), root
     receipt = p.committed_admission(task)
     assert receipt["commit"] == agreement and receipt["snapshot"] == shown["snapshot"], receipt
+    p.run("git", "-C", str(root), "commit", "--allow-empty", "-qm", "Рабочий коммит")
+    p.refused(task, "профил", "taskctl", "-C", str(root), "run", task,
+              "--harness", "dk1772-test-missing")
     (root / MOCK).write_text(CHANGED, encoding="utf-8")
     for argv in (
         ("shipctl", "start", task),
@@ -139,6 +142,43 @@ def design_flow(p):
         assert (root / MOCK).read_text(encoding="utf-8") == CHANGED
     (root / MOCK).unlink()
     p.refused(task, "material-unavailable", "shipctl", "start", task)
+
+
+def capture_failures(p):
+    p.activate()
+    task = p.add("Старт согласованного экрана")
+    p.configure(task, role="implementation", basis="design", subject=SUBJECT, material=p.material())
+    p.approve(task)
+    ready = p.commit("Согласованный снимок")
+    branch = task.lower()
+    p.run("git", "branch", branch)
+    fixture = p.root.with_name("changed")
+    p.run("git", "worktree", "add", "--detach", str(fixture), ready)
+    (fixture / MOCK).write_text(CHANGED, encoding="utf-8")
+    p.run("git", "-C", str(fixture), "commit", "-qam", "Изменённый макет")
+    altered = p.run("git", "-C", str(fixture), "rev-parse", "HEAD")
+    p.run("git", "worktree", "remove", str(fixture))
+    hook = p.root / ".git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\nexit 13\n", encoding="utf-8")
+    hook.chmod(0o755)
+    p.refused(task, "commit", "taskctl", "move", task, "in-progress", "-m", f"{task} старт")
+    assert not p.run("git", "status", "--porcelain", "--untracked-files=no")
+    before = p.state(task)
+    hook.write_text(f"#!/bin/sh\ngit update-ref refs/heads/{branch} {altered} {ready}\n",
+                    encoding="utf-8")
+    result = subprocess.run(("shipctl", "start", task), cwd=p.root, env=p.env,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode and "snapshot-changed" in result.stderr, result
+    after = p.state(task)
+    assert before[:2] == after[:2] and before[3] == after[3], (before, after)
+    assert p.run("git", "rev-parse", "HEAD") == ready
+    assert p.run("git", "rev-parse", branch) == altered
+    assert not p.run("git", "status", "--porcelain", "--untracked-files=no")
+    hook.unlink()
+    p.refused(task, "material-changed", "taskctl", "move", task, "in-progress", "--dry-run")
+    p.run("git", "update-ref", f"refs/heads/{branch}", ready, altered)
+    p.run("shipctl", "start", task)
+    print(f"{task} отказ коммита и смена ref оставили захват повторяемым")
 
 
 def other_bases(p):
@@ -219,7 +259,7 @@ def history(p):
 
 
 if __name__ == "__main__":
-    for scenario in (design_flow, other_bases, history):
+    for scenario in (design_flow, capture_failures, other_bases, history):
         with tempfile.TemporaryDirectory(prefix="dk1772-check-") as directory:
             scenario(Board(Path(directory)))
     print("DK-1772: ворота UI и исходы перехода проверены")

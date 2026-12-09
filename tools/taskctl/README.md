@@ -486,7 +486,10 @@ rehearse <ID> [--step "команда"] [--timeout 10m]
                                             отметка для ворот move check
 close <ID> [--commit sha1,sha2] [--date ГГГГ-ММ-ДД] [--link "..."] [--mixed-check]
                                             --mixed-check сверяет Check, вид mixed
-                                            и актуальный smoke под замком доски
+                                            и актуальный smoke под замком доски.
+                                            Если условия не выполнены или файл
+                                            нельзя прочитать, доска и архив
+                                            остаются без изменений.
 run <ID> [--harness имя] [--model ярус] [--order "..."|--reply] [--again "..."] [--hidden] [--continue-stopped]
                                             поднять голову задачи лестницей
                                             носителей, раздел «Подъём головы

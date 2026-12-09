@@ -1666,6 +1666,8 @@ func TestRunStartKeepsSessionBesidesUserCheck(t *testing.T) {
 func TestRunStartMixedAcceptReportsUnreadableTask(t *testing.T) {
 	e := newTestEnv(t)
 	writeScript(t, e.bin, "taskctl", fmt.Sprintf("echo '%s'", acceptBoardJSON))
+	tmuxLog := filepath.Join(e.home, "tmux.log")
+	writeTmuxFake(t, e.bin, tmuxLog, "")
 	if err := os.MkdirAll(filepath.Join(e.proj, taskFileRel("XR-005")), 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -1674,6 +1676,9 @@ func TestRunStartMixedAcceptReportsUnreadableTask(t *testing.T) {
 	got := body(t, resp)
 	if resp.StatusCode != http.StatusBadGateway || !strings.Contains(got, "не удалось прочитать файл задачи XR-005") {
 		t.Fatalf("ошибка чтения файла задачи: %d %s", resp.StatusCode, got)
+	}
+	if calls := readFile(t, tmuxLog); strings.Contains(calls, "new-session") {
+		t.Fatalf("ошибка чтения запустила сессию: %s", calls)
 	}
 }
 

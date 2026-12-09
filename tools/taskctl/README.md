@@ -427,7 +427,9 @@ rehearse <ID> [--step "команда"] [--timeout 10m]
                                             обкатать сценарий в свежем дереве и
                                             с временным HOME: вывод в «Проверку»,
                                             отметка для ворот move check
-close <ID> [--commit sha1,sha2] [--date ГГГГ-ММ-ДД] [--link "..."]
+close <ID> [--commit sha1,sha2] [--date ГГГГ-ММ-ДД] [--link "..."] [--mixed-check]
+                                            --mixed-check сверяет Check, вид mixed
+                                            и актуальный smoke под замком доски
 run <ID> [--harness имя] [--model ярус] [--order "..."|--reply] [--again "..."] [--hidden] [--continue-stopped]
                                             поднять голову задачи лестницей
                                             носителей, раздел «Подъём головы

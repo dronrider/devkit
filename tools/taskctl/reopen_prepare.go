@@ -90,7 +90,10 @@ func reopenReferences(root string, staged *stagingBoard, moves []reopenMove) ([]
 		return nil, nil
 	}
 	stagedTargets := reopenLinkTargets(staged.root, moves)
-	if err := walkReferenceFiles(staged.root, false, func(path string, _ os.FileInfo) error {
+	if err := walkReferenceFiles(staged.root, false, func(path string, _ os.FileInfo, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
@@ -106,7 +109,10 @@ func reopenReferences(root string, staged *stagingBoard, moves []reopenMove) ([]
 
 	targets := reopenLinkTargets(root, moves)
 	var changes []drafttx.Change
-	err := walkReferenceFiles(root, true, func(path string, info os.FileInfo) error {
+	err := walkReferenceFiles(root, true, func(path string, info os.FileInfo, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
 		if !info.Mode().IsRegular() {
 			return nil
 		}

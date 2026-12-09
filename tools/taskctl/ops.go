@@ -1551,7 +1551,10 @@ var skipDirs = map[string]bool{
 func findAndRewriteReferencesToFile(root, oldPath, newPath string) ([]string, error) {
 	var changed []string
 	moves := map[string]string{filepath.Clean(oldPath): filepath.Clean(newPath)}
-	err := walkReferenceFiles(root, false, func(path string, _ os.FileInfo) error {
+	err := walkReferenceFiles(root, false, func(path string, _ os.FileInfo, walkErr error) error {
+		if walkErr != nil {
+			return nil
+		}
 		content, err := os.ReadFile(path)
 		if err != nil {
 			return nil
@@ -1570,19 +1573,16 @@ func findAndRewriteReferencesToFile(root, oldPath, newPath string) ([]string, er
 	return changed, err
 }
 
-func walkReferenceFiles(root string, skipDocs bool, visit func(string, os.FileInfo) error) error {
+func walkReferenceFiles(root string, skipDocs bool, visit func(string, os.FileInfo, error) error) error {
 	return filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if info != nil && info.IsDir() && (skipDirs[info.Name()] || (skipDocs && path == filepath.Join(root, "docs"))) {
+			return filepath.SkipDir
+		}
 		if err != nil {
-			return nil
+			return visit(path, info, err)
 		}
-		if info.IsDir() {
-			if skipDirs[info.Name()] || (skipDocs && path == filepath.Join(root, "docs")) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if strings.HasSuffix(path, ".md") {
-			return visit(path, info)
+		if !info.IsDir() && strings.HasSuffix(path, ".md") {
+			return visit(path, info, nil)
 		}
 		return nil
 	})

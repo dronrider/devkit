@@ -62,6 +62,10 @@ func TestReopenCLI(t *testing.T) {
 	archive := read("docs/TASKS-archive.md")
 	archivedTask := "docs/tasks/archive/2026/XR-100.md"
 	write("README.md", "[архивная задача]("+archivedTask+")\n")
+	if err := os.Mkdir(filepath.Join(root, "references"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write("references/link.md", "[архивная задача](../"+archivedTask+")\n")
 	otherDoc := filepath.Join(root, "docs", "other.md")
 	write("docs/other.md", "# Общий документ\n")
 	if err := os.Chmod(otherDoc, 0o664); err != nil {
@@ -100,17 +104,23 @@ func TestReopenCLI(t *testing.T) {
 		return
 	}
 	if os.Geteuid() != 0 {
-		referencePath := filepath.Join(root, "README.md")
-		if err := os.Chmod(referencePath, 0); err != nil {
-			t.Fatal(err)
-		}
-		out := run(false, "reopen", "XR-100", "--reason", "ссылка недоступна")
-		if err := os.Chmod(referencePath, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(out, "README.md") || read("docs/TASKS-archive.md") != archive ||
-			!strings.Contains(read(archivedTask), "Прежний результат") {
-			t.Fatalf("отказ чтения ссылки не сохранил архив: %s", out)
+		for _, rel := range []string{"README.md", "references"} {
+			path := filepath.Join(root, rel)
+			info, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(path, 0); err != nil {
+				t.Fatal(err)
+			}
+			out := run(false, "reopen", "XR-100", "--reason", "ссылка недоступна")
+			if err := os.Chmod(path, info.Mode().Perm()); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out, rel) || read("docs/TASKS-archive.md") != archive ||
+				!strings.Contains(read(archivedTask), "Прежний результат") {
+				t.Fatalf("отказ чтения ссылки из %s не сохранил архив: %s", rel, out)
+			}
 		}
 	}
 	write("docs/tasks/XR-100.md", "дубликат\n")
@@ -163,6 +173,9 @@ func TestReopenCLI(t *testing.T) {
 	}
 	if read("README.md") != "[архивная задача](docs/tasks/XR-100.md)\n" {
 		t.Fatal("входящая ссылка вне docs не восстановлена")
+	}
+	if read("references/link.md") != "[архивная задача](../docs/tasks/XR-100.md)\n" {
+		t.Fatal("входящая ссылка во внешнем подкаталоге не восстановлена")
 	}
 	read("docs/tasks/XR-100.review.md")
 	read("docs/tasks/XR-100-smoke.sh")

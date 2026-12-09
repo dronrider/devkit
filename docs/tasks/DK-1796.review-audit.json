@@ -1,9 +1,9 @@
 {
   "version": 1,
   "id": "DK-1796",
-  "base_sha": "3f9efd95eec2ad920c7b012033bc2feaea05875c",
-  "head_sha": "037919dd4907da6b2a4c266a7db07ea6fb9b8ab7",
-  "code_hash": "1a8ba77c20cf3c8c4e7a9ec8d247d7324f6261bf007d1a9111e90010a7d65637",
+  "base_sha": "c34bc8314198358c08ecc131067ea0039a9f9580",
+  "head_sha": "3c1f43bf7a027b3e5a2ce115be888f96f49329f2",
+  "code_hash": "78b4c4256c10eb4747bc91fe9d0fc2d7348c67e578cb2edf62063d3bdaa95876",
   "task_hash": "ee5b6756f17e3e2864a578496f9a1f75b57d61e3ad7d4dc89959195b48d413ce",
   "sources": [
     {
@@ -47,10 +47,11 @@
     "evidence": [
       "tools/dashboard/static/app.js:1725,2765,5432 \u2014 \u043e\u0431\u0430 \u0432\u0445\u043e\u0434\u0430 \u043f\u0435\u0440\u0435\u0434\u0430\u044e\u0442 check \u0442\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f mixed Check",
       "tools/dashboard/runs.go:742 \u2014 \u0434\u043e smoke \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0435\u0442\u0441\u044f \u043f\u0443\u0442\u044c \u0437\u0430\u043f\u0443\u0441\u043a\u0430, \u043f\u043e\u0441\u043b\u0435 smoke \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442\u0441\u044f closeFromCheck",
-      "tools/dashboard/tasks.go:1098 \u2014 \u0434\u043e\u0431\u0430\u0432\u043b\u044f\u0435\u0442 --mixed-check \u0438 \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442 taskctl close",
-      "tools/taskctl/main.go:497,527,1403 \u2014 root \u0437\u0430\u0445\u0432\u0430\u0442\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u043c\u043e\u043a \u0434\u043e cmdClose",
+      "tools/dashboard/tasks.go:1099 \u2014 \u0434\u043e\u0431\u0430\u0432\u043b\u044f\u0435\u0442 --mixed-check \u0438 \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442 taskctl close",
+      "tools/taskctl/main.go:499,527,1403 \u2014 root \u0437\u0430\u0445\u0432\u0430\u0442\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u043c\u043e\u043a \u0434\u043e cmdClose",
       "tools/taskctl/ops.go:1153 \u2014 \u0441\u0442\u0430\u0442\u0443\u0441, \u0432\u0438\u0434 \u0438 smoke \u043f\u0435\u0440\u0435\u043f\u0440\u043e\u0432\u0435\u0440\u044f\u044e\u0442\u0441\u044f \u0434\u043e \u043e\u0431\u044b\u0447\u043d\u044b\u0445 \u0432\u043e\u0440\u043e\u0442 \u0438 \u0437\u0430\u043f\u0438\u0441\u0438",
-      "tools/taskctl/ops_test.go:957 \u2014 \u043f\u044f\u0442\u044c \u043e\u0442\u043a\u0430\u0437\u043e\u0432 \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u044e\u0442 \u0434\u043e\u0441\u043a\u0443 \u0438 \u0430\u0440\u0445\u0438\u0432"
+      "tools/taskctl/ops_test.go:957 \u2014 \u043f\u044f\u0442\u044c \u043e\u0442\u043a\u0430\u0437\u043e\u0432 \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u044e\u0442 \u0434\u043e\u0441\u043a\u0443 \u0438 \u0430\u0440\u0445\u0438\u0432",
+      "\u041f\u043e\u0441\u043b\u0435 \u0440\u0435\u0431\u0435\u0439\u0437\u0430 cmdClose \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0432 \u0430\u0440\u0445\u0438\u0432 \u0434\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0435 R, \u0446\u0435\u043d\u0443 \u0438 \u0432\u0438\u0434; appendArchiveRow \u0440\u0430\u0441\u0448\u0438\u0440\u044f\u0435\u0442 \u0437\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a, TestClose \u0438 TestAppendArchive \u043f\u0440\u043e\u0448\u043b\u0438 \u043d\u0430 \u043d\u043e\u0432\u043e\u0439 \u0431\u0430\u0437\u0435."
     ]
   },
   "rules": [
@@ -89,8 +90,8 @@
       "reason": "\u0421\u0432\u0435\u0440\u0435\u043d\u044b \u043e\u0442\u043c\u0435\u0447\u0435\u043d\u043d\u044b\u0435 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0438 \u0438 \u0438\u0445 \u0433\u0440\u0430\u043d\u0438\u0446\u044b.",
       "evidence": [
         {
-          "object": "tools/dashboard/tasks.go:1098",
-          "location": "tools/dashboard/tasks.go:1098",
+          "object": "tools/dashboard/tasks.go:1099",
+          "location": "tools/dashboard/tasks.go:1099",
           "observation": "\u0414\u0430\u0448\u0431\u043e\u0440\u0434 \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442 taskctl close \u0447\u0435\u0440\u0435\u0437 taskctlWrite; \u0432\u043d\u0443\u0442\u0440\u0435\u043d\u043d\u0438\u0435 \u0441\u0442\u0440\u0443\u043a\u0442\u0443\u0440\u044b \u0434\u043e\u0441\u043a\u0438 \u043d\u0435 \u043c\u0435\u043d\u044f\u0435\u0442.",
           "result": "checked"
         },
@@ -102,7 +103,7 @@
         }
       ],
       "objects": [
-        "tools/dashboard/tasks.go:1098",
+        "tools/dashboard/tasks.go:1099",
         "internal/taskform/taskform.go:216"
       ]
     },
@@ -138,7 +139,7 @@
                 "text": "\u0412\u043e\u0440\u043e\u0442\u0430 taskctl \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u044e\u0442 \u0442\u043e\u0442 \u0436\u0435 \u0440\u0430\u0437\u0431\u043e\u0440."
               },
               {
-                "location": "tools/shipctl/record.go:81",
+                "location": "tools/shipctl/record.go:83",
                 "text": "shipctl \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u0442 \u0442\u043e\u0442 \u0436\u0435 \u0440\u0430\u0437\u0431\u043e\u0440."
               },
               {
@@ -235,7 +236,7 @@
         {
           "object": "tools/dashboard/runs.go:683#intent-close",
           "check": "output",
-          "location": "tools/dashboard/tasks.go:1109",
+          "location": "tools/dashboard/tasks.go:1110",
           "observation": "\u0424\u0430\u043a\u0442\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u0432\u0435\u0442\u043a\u0430 \u043e\u0431\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a\u0430.",
           "result": "checked",
           "facts": {
@@ -248,7 +249,7 @@
             ],
             "output": [
               {
-                "location": "tools/dashboard/tasks.go:1109",
+                "location": "tools/dashboard/tasks.go:1110",
                 "text": "HTTP 200: id, kind=close, message, \u0432\u043e\u0437\u043c\u043e\u0436\u0435\u043d note",
                 "case": "close",
                 "forms": [
@@ -487,7 +488,7 @@
         {
           "object": "tools/dashboard/runs.go:683#intent-stale-under-lock",
           "check": "output",
-          "location": "tools/dashboard/tasks.go:608",
+          "location": "tools/dashboard/tasks.go:609",
           "observation": "\u0424\u0430\u043a\u0442\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u0432\u0435\u0442\u043a\u0430 \u043e\u0431\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a\u0430.",
           "result": "checked",
           "facts": {
@@ -500,7 +501,7 @@
             ],
             "output": [
               {
-                "location": "tools/dashboard/tasks.go:608",
+                "location": "tools/dashboard/tasks.go:609",
                 "text": "HTTP 400 \u0441 \u043e\u0448\u0438\u0431\u043a\u043e\u0439 taskctl",
                 "case": "stale-under-lock",
                 "forms": [
@@ -965,11 +966,11 @@
           "object": "tools/taskctl/ops.go:1159",
           "location": "tools/taskctl/ops.go:1159",
           "result": "checked",
-          "observation": "CLI \u0431\u0435\u0440\u0451\u0442 drafttx \u0434\u043b\u044f close/move/set (clitx.go:158\u2013163, main.go:497\u2013502) \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 \u0434\u043e \u0437\u0430\u043f\u0438\u0441\u0438. TestCloseMixedCheckRefusesChangedTask \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u043e\u0442\u043a\u0430\u0437 \u0438 \u043d\u0435\u0438\u0437\u043c\u0435\u043d\u043d\u043e\u0441\u0442\u044c \u0434\u043e\u0441\u043a\u0438/\u0430\u0440\u0445\u0438\u0432\u0430."
+          "observation": "CLI \u0431\u0435\u0440\u0451\u0442 drafttx \u0434\u043b\u044f close/move/set (clitx.go:158\u2013163, main.go:497\u2013502) \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 \u0434\u043e \u0437\u0430\u043f\u0438\u0441\u0438. TestCloseMixedCheckRefusesChangedTask \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u043e\u0442\u043a\u0430\u0437 \u0438 \u043d\u0435\u0438\u0437\u043c\u0435\u043d\u043d\u043e\u0441\u0442\u044c \u0434\u043e\u0441\u043a\u0438/\u0430\u0440\u0445\u0438\u0432\u0430. \u041f\u043e\u0441\u043b\u0435 \u0440\u0435\u0431\u0435\u0439\u0437\u0430 reopen \u0442\u0430\u043a\u0436\u0435 \u0432\u043a\u043b\u044e\u0447\u0451\u043d \u0432 cliNeedsDraftLock (clitx.go:163), \u043e\u0431\u0449\u0438\u0439 \u0437\u0430\u043c\u043e\u043a \u0441\u043e\u0445\u0440\u0430\u043d\u0451\u043d."
         },
         {
-          "object": "tools/shipctl/ops.go:1125",
-          "location": "tools/shipctl/ops.go:1125",
+          "object": "tools/shipctl/ops.go:1129",
+          "location": "tools/shipctl/ops.go:1129",
           "result": "checked",
           "observation": "\u0428\u0442\u0430\u0442\u043d\u044b\u0439 merge \u0434\u043e\u043f\u0443\u0441\u043a\u0430\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e In progress, recordMerge \u0432 ops.go:1372 \u0437\u0430\u043f\u0438\u0441\u044b\u0432\u0430\u0435\u0442 \u043a\u043e\u043c\u043c\u0438\u0442\u044b \u0434\u043e \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0430 \u0432 Check. Smoke \u0432 record.go:257\u2013262 \u0434\u043e\u0431\u0430\u0432\u043b\u044f\u0435\u0442 \u043f\u043e\u043b\u043e\u0436\u0438\u0442\u0435\u043b\u044c\u043d\u0443\u044e \u043e\u0442\u043c\u0435\u0442\u043a\u0443 \u0442\u043e\u043b\u044c\u043a\u043e \u043a\u043e\u0433\u0434\u0430 \u0430\u043a\u0442\u0443\u0430\u043b\u044c\u043d\u043e\u0439 \u0435\u0449\u0451 \u043d\u0435\u0442. Shipctl \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u0442 \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u044b\u0439 \u0437\u0430\u043c\u043e\u043a; \u0433\u0430\u0440\u0430\u043d\u0442\u0438\u044f \u043e\u0434\u043d\u043e\u0433\u043e \u0437\u0430\u043c\u043a\u0430 \u043d\u0430 \u0432\u0441\u0435 \u0437\u0430\u043f\u0438\u0441\u0438 \u0444\u0430\u0439\u043b\u0430 \u043d\u0435 \u0437\u0430\u044f\u0432\u043b\u044f\u0435\u0442\u0441\u044f."
         }
@@ -1108,7 +1109,7 @@
             ],
             "classification": [
               {
-                "location": "tools/dashboard/tasks.go:1106",
+                "location": "tools/dashboard/tasks.go:1107",
                 "text": "\u041a\u043e\u0434 \u0438 \u043f\u0440\u0438\u0447\u0438\u043d\u0430 \u0438\u0437 taskctlWrite \u043f\u0435\u0440\u0435\u0434\u0430\u044e\u0442\u0441\u044f \u043d\u0430\u043f\u0440\u044f\u043c\u0443\u044e.",
                 "quote": "writeJSON(w, code, map[string]string{\"error\": err.Error()})",
                 "value": "code",
@@ -1117,28 +1118,28 @@
             ],
             "classification_definition": [
               {
-                "location": "tools/dashboard/tasks.go:1103",
+                "location": "tools/dashboard/tasks.go:1104",
                 "text": "\u041a\u043e\u0434 \u043f\u043e\u043b\u0443\u0447\u0435\u043d \u0438\u0437 taskctlWrite \u0438 \u043f\u0435\u0440\u0435\u0434\u0430\u043d \u0431\u0435\u0437 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u044f.",
                 "quote": "out, code, err := s.taskctlWrite(found.Path, args...)"
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/tasks.go:1106",
+                "location": "tools/dashboard/tasks.go:1107",
                 "text": "HTTP code 400 \u043b\u0438\u0431\u043e 502.",
                 "value": "code"
               }
             ],
             "cause": [
               {
-                "location": "tools/dashboard/tasks.go:1106",
+                "location": "tools/dashboard/tasks.go:1107",
                 "text": "err.Error() \u043f\u0435\u0440\u0435\u0434\u0430\u043d \u0431\u0435\u0437 \u043f\u043e\u0432\u0442\u043e\u0440\u043d\u043e\u0433\u043e \u0437\u0430\u0432\u043e\u0440\u0430\u0447\u0438\u0432\u0430\u043d\u0438\u044f.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "tools/dashboard/tasks.go:1106",
+                "location": "tools/dashboard/tasks.go:1107",
                 "text": "\u041e\u0434\u043d\u0430 \u043e\u0448\u0438\u0431\u043a\u0430 \u0432 JSON, \u0434\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u043e \u0436\u0443\u0440\u043d\u0430\u043b\u0438\u0440\u0443\u0435\u0442\u0441\u044f.",
                 "verdict": "once"
               }
@@ -1146,20 +1147,20 @@
           }
         },
         {
-          "object": "tools/dashboard/tasks.go:1103",
-          "location": "tools/dashboard/tasks.go:1103",
+          "object": "tools/dashboard/tasks.go:1104",
+          "location": "tools/dashboard/tasks.go:1104",
           "result": "checked",
           "observation": "taskctlWrite: \u043e\u0442\u043a\u0430\u0437 \u043a\u043e\u043c\u0430\u043d\u0434\u044b \u043b\u0438\u0431\u043e \u043d\u0435\u0438\u0441\u043f\u0440\u0430\u0432\u043d\u043e\u0441\u0442\u044c \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u0430.",
           "facts": {
             "origin": [
               {
-                "location": "tools/dashboard/tasks.go:1103",
+                "location": "tools/dashboard/tasks.go:1104",
                 "text": "taskctlWrite: \u043e\u0442\u043a\u0430\u0437 \u043a\u043e\u043c\u0430\u043d\u0434\u044b \u043b\u0438\u0431\u043e \u043d\u0435\u0438\u0441\u043f\u0440\u0430\u0432\u043d\u043e\u0441\u0442\u044c \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u0430."
               }
             ],
             "classification": [
               {
-                "location": "tools/dashboard/tasks.go:1106",
+                "location": "tools/dashboard/tasks.go:1107",
                 "text": "taskctlWrite \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 code \u0438\u0437 taskctlDo: 400 \u043f\u0440\u0438 \u043e\u0442\u043a\u0430\u0437\u0435 CLI \u0438 502 \u043f\u0440\u0438 \u043e\u0448\u0438\u0431\u043a\u0435 \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u0430 (tasks.go:603\u2013608).",
                 "quote": "writeJSON(w, code, map[string]string{\"error\": err.Error()})",
                 "value": "code",
@@ -1168,19 +1169,19 @@
             ],
             "classification_definition": [
               {
-                "location": "tools/dashboard/tasks.go:1103",
+                "location": "tools/dashboard/tasks.go:1104",
                 "text": "\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043d\u043e\u0433\u043e code \u0438 err \u2014 taskctlWrite.",
                 "quote": "out, code, err := s.taskctlWrite(found.Path, args...)"
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/tasks.go:1106",
+                "location": "tools/dashboard/tasks.go:1107",
                 "text": "\u041a\u043e\u0434 \u0438 \u0442\u0435\u043a\u0441\u0442 \u0434\u043e\u0445\u043e\u0434\u044f\u0442 \u0434\u043e \u0432\u044b\u0437\u044b\u0432\u0430\u044e\u0449\u0435\u0433\u043e.",
                 "value": "400"
               },
               {
-                "location": "tools/dashboard/tasks.go:1106",
+                "location": "tools/dashboard/tasks.go:1107",
                 "text": "\u041e\u0448\u0438\u0431\u043a\u0430 \u0437\u0430\u043f\u0443\u0441\u043a\u0430 taskctl \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442\u0441\u044f \u043a\u043b\u0438\u0435\u043d\u0442\u0443.",
                 "value": "502"
               }
@@ -1194,7 +1195,7 @@
             ],
             "message": [
               {
-                "location": "tools/dashboard/tasks.go:1106",
+                "location": "tools/dashboard/tasks.go:1107",
                 "text": "\u041f\u0440\u0438\u0447\u0438\u043d\u0430 \u0432\u043a\u043b\u044e\u0447\u0435\u043d\u0430 \u043e\u0434\u0438\u043d \u0440\u0430\u0437.",
                 "verdict": "once"
               }
@@ -1256,7 +1257,7 @@
       "objects": [
         "tools/dashboard/runs.go:748",
         "tools/dashboard/runs.go:770",
-        "tools/dashboard/tasks.go:1103",
+        "tools/dashboard/tasks.go:1104",
         "tools/dashboard/runs.go:744"
       ]
     },
@@ -1505,7 +1506,7 @@
         {
           "path": "tools/dashboard/tasks.go",
           "objects": [
-            "tools/dashboard/tasks.go:1098#server.closeFromCheck"
+            "tools/dashboard/tasks.go:1099#server.closeFromCheck"
           ]
         },
         {
@@ -1523,7 +1524,7 @@
         {
           "path": "tools/taskctl/main.go",
           "objects": [
-            "tools/taskctl/main.go:508#main"
+            "tools/taskctl/main.go:510#main"
           ]
         },
         {
@@ -1593,14 +1594,14 @@
           "location": "tools/dashboard/runs_test.go:2117"
         },
         {
-          "object": "tools/dashboard/tasks.go:1098#server.closeFromCheck",
+          "object": "tools/dashboard/tasks.go:1099#server.closeFromCheck",
           "symbol": "closeFromCheck",
-          "location": "tools/dashboard/tasks.go:1098"
+          "location": "tools/dashboard/tasks.go:1099"
         },
         {
-          "object": "tools/taskctl/main.go:508#main",
+          "object": "tools/taskctl/main.go:510#main",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:508"
+          "location": "tools/taskctl/main.go:510"
         },
         {
           "object": "tools/taskctl/ops.go:1137#cmdClose",
@@ -1629,8 +1630,8 @@
         "tools/dashboard/runs_test.go:1700#TestRunStartMixedAcceptRejectsText",
         "tools/dashboard/runs_test.go:1729#TestRunStartMixedAcceptReportsUnreadableTask",
         "tools/dashboard/runs_test.go:2117#TestStaticRunButtonsEmptyHarness",
-        "tools/dashboard/tasks.go:1098#server.closeFromCheck",
-        "tools/taskctl/main.go:508#main",
+        "tools/dashboard/tasks.go:1099#server.closeFromCheck",
+        "tools/taskctl/main.go:510#main",
         "tools/taskctl/ops.go:1137#cmdClose",
         "tools/taskctl/ops_test.go:927#TestClose",
         "tools/taskctl/ops_test.go:957#TestCloseMixedCheckRefusesChangedTask",
@@ -1737,16 +1738,16 @@
           "observation": "\u041e\u0431\u044a\u044f\u0432\u043b\u0435\u043d\u0438\u0435 \u043d\u0435 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u043c\u044b\u0445 Go-\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0439; \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0438 \u0438\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u0440\u0430\u0436\u0430\u0435\u0442\u0441\u044f \u0447\u0435\u0440\u0435\u0437 \u043e\u0442\u0432\u0435\u0442, \u043f\u043e\u0431\u043e\u0447\u043d\u044b\u0435 \u044d\u0444\u0444\u0435\u043a\u0442\u044b \u0438\u043b\u0438 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 testing.T."
         },
         {
-          "object": "tools/dashboard/tasks.go:1098#server.closeFromCheck",
+          "object": "tools/dashboard/tasks.go:1099#server.closeFromCheck",
           "check": "result",
-          "location": "tools/dashboard/tasks.go:1098",
+          "location": "tools/dashboard/tasks.go:1099",
           "result": "not_applicable",
           "observation": "\u041e\u0431\u044a\u044f\u0432\u043b\u0435\u043d\u0438\u0435 \u043d\u0435 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u043c\u044b\u0445 Go-\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0439; \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0438 \u0438\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u0440\u0430\u0436\u0430\u0435\u0442\u0441\u044f \u0447\u0435\u0440\u0435\u0437 \u043e\u0442\u0432\u0435\u0442, \u043f\u043e\u0431\u043e\u0447\u043d\u044b\u0435 \u044d\u0444\u0444\u0435\u043a\u0442\u044b \u0438\u043b\u0438 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 testing.T."
         },
         {
-          "object": "tools/taskctl/main.go:508#main",
+          "object": "tools/taskctl/main.go:510#main",
           "check": "result",
-          "location": "tools/taskctl/main.go:508",
+          "location": "tools/taskctl/main.go:510",
           "result": "not_applicable",
           "observation": "\u041e\u0431\u044a\u044f\u0432\u043b\u0435\u043d\u0438\u0435 \u043d\u0435 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u043c\u044b\u0445 Go-\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0439; \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0438 \u0438\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u0440\u0430\u0436\u0430\u0435\u0442\u0441\u044f \u0447\u0435\u0440\u0435\u0437 \u043e\u0442\u0432\u0435\u0442, \u043f\u043e\u0431\u043e\u0447\u043d\u044b\u0435 \u044d\u0444\u0444\u0435\u043a\u0442\u044b \u0438\u043b\u0438 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 testing.T."
         },
@@ -1782,9 +1783,9 @@
           ]
         },
         {
-          "object": "tools/dashboard/tasks.go:1098#server.closeFromCheck",
+          "object": "tools/dashboard/tasks.go:1099#server.closeFromCheck",
           "check": "meaning",
-          "location": "tools/dashboard/tasks.go:1098",
+          "location": "tools/dashboard/tasks.go:1099",
           "symbol": "closeFromCheck",
           "result": "checked",
           "observation": "closeFromCheck \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442 taskctl close \u0438 \u043a\u043e\u043c\u043c\u0438\u0442\u0438\u0442 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b \u043f\u043e\u0441\u043b\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u044f \u0441 \u043a\u0430\u0440\u0442\u043e\u0447\u043a\u0438 Check; \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u043e\u0442\u0440\u0430\u0436\u0430\u0435\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u0438 \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a.",
@@ -1793,7 +1794,7 @@
               "word": "close",
               "meaning": "\u0437\u0430\u043a\u0440\u044b\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443",
               "fact": "\u0444\u043e\u0440\u043c\u0438\u0440\u0443\u0435\u0442 \u043a\u043e\u043c\u0430\u043d\u0434\u0443 close \u0438 \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0435\u0451 taskctlWrite",
-              "location": "tools/dashboard/tasks.go:1099",
+              "location": "tools/dashboard/tasks.go:1100",
               "result": "checked"
             },
             {
@@ -1824,7 +1825,7 @@
               "word": "cmd",
               "meaning": "\u043a\u043e\u043c\u0430\u043d\u0434\u0430 CLI",
               "fact": "\u0432\u0435\u0442\u043a\u0430 close \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442 cmdClose",
-              "location": "tools/taskctl/main.go:1412",
+              "location": "tools/taskctl/main.go:1432",
               "result": "checked"
             },
             {
@@ -1837,9 +1838,9 @@
           ]
         },
         {
-          "object": "tools/taskctl/main.go:508#main",
+          "object": "tools/taskctl/main.go:510#main",
           "check": "meaning",
-          "location": "tools/taskctl/main.go:508",
+          "location": "tools/taskctl/main.go:510",
           "symbol": "main",
           "result": "checked",
           "observation": "main \u044d\u0442\u043e \u043e\u0431\u044f\u0437\u0430\u0442\u0435\u043b\u044c\u043d\u0430\u044f \u0442\u043e\u0447\u043a\u0430 \u0432\u0445\u043e\u0434\u0430 \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u044b Go: \u0440\u0430\u0437\u0431\u0438\u0440\u0430\u0435\u0442 \u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u044b \u0438 \u0432\u044b\u0431\u0438\u0440\u0430\u0435\u0442 \u043a\u043e\u043c\u0430\u043d\u0434\u0443.",
@@ -1848,7 +1849,7 @@
               "word": "main",
               "meaning": "\u0442\u043e\u0447\u043a\u0430 \u0432\u0445\u043e\u0434\u0430 \u0438\u0441\u043f\u043e\u043b\u043d\u044f\u0435\u043c\u043e\u0439 \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u044b Go",
               "fact": "\u0433\u043b\u0430\u0432\u043d\u0430\u044f \u0444\u0443\u043d\u043a\u0446\u0438\u044f \u0432\u044b\u0431\u0438\u0440\u0430\u0435\u0442 \u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u044b \u0438 \u0432\u0435\u0442\u043a\u0443 \u043a\u043e\u043c\u0430\u043d\u0434\u044b",
-              "location": "tools/taskctl/main.go:512",
+              "location": "tools/taskctl/main.go:514",
               "result": "checked"
             }
           ]
@@ -2740,7 +2741,7 @@
               "Start"
             ],
             "actual": "resp",
-            "actual_at": "tools/dashboard/tasks.go:1109",
+            "actual_at": "tools/dashboard/tasks.go:1110",
             "proof": {
               "expression": "resp",
               "words": [
@@ -2768,14 +2769,14 @@
               "assignment": {
                 "writes": [
                   {
-                    "at": "tools/dashboard/tasks.go:1109",
+                    "at": "tools/dashboard/tasks.go:1110",
                     "target": "resp",
                     "value": "map[string]string{\"id\": id, \"kind\": \"close\", \"message\": out}"
                   }
                 ],
                 "use": {
-                  "declaration": "tools/dashboard/tasks.go:1098",
-                  "at": "tools/dashboard/tasks.go:1116",
+                  "declaration": "tools/dashboard/tasks.go:1099",
+                  "at": "tools/dashboard/tasks.go:1117",
                   "expression": "resp"
                 }
               }
@@ -2785,11 +2786,11 @@
             "word": "Start",
             "target": "resp",
             "value": "map[string]string{\"id\": id, \"kind\": \"close\", \"message\": out}",
-            "write_at": "tools/dashboard/tasks.go:1109",
+            "write_at": "tools/dashboard/tasks.go:1110",
             "calls": [
               {
                 "at": "tools/dashboard/runs.go:770",
-                "declaration": "tools/dashboard/tasks.go:1098",
+                "declaration": "tools/dashboard/tasks.go:1099",
                 "bindings": [
                   {
                     "parameter": "w",
@@ -2825,7 +2826,7 @@
               "Start"
             ],
             "actual": "resp",
-            "actual_at": "tools/dashboard/tasks.go:1109",
+            "actual_at": "tools/dashboard/tasks.go:1110",
             "proof": {
               "expression": "resp",
               "words": [
@@ -2863,14 +2864,14 @@
               "assignment": {
                 "writes": [
                   {
-                    "at": "tools/dashboard/tasks.go:1109",
+                    "at": "tools/dashboard/tasks.go:1110",
                     "target": "resp",
                     "value": "map[string]string{\"id\": id, \"kind\": \"close\", \"message\": out}"
                   }
                 ],
                 "use": {
-                  "declaration": "tools/dashboard/tasks.go:1098",
-                  "at": "tools/dashboard/tasks.go:1116",
+                  "declaration": "tools/dashboard/tasks.go:1099",
+                  "at": "tools/dashboard/tasks.go:1117",
                   "expression": "resp"
                 }
               }
@@ -2880,7 +2881,7 @@
             "word": "Start",
             "target": "resp",
             "value": "map[string]string{\"id\": id, \"kind\": \"close\", \"message\": out}",
-            "write_at": "tools/dashboard/tasks.go:1109",
+            "write_at": "tools/dashboard/tasks.go:1110",
             "calls": [
               {
                 "at": "tools/dashboard/runs.go:717",
@@ -2902,7 +2903,7 @@
               },
               {
                 "at": "tools/dashboard/runs.go:770",
-                "declaration": "tools/dashboard/tasks.go:1098",
+                "declaration": "tools/dashboard/tasks.go:1099",
                 "bindings": [
                   {
                     "parameter": "w",
@@ -3950,9 +3951,9 @@
           }
         },
         {
-          "object": "tools/dashboard/tasks.go:1098#server.closeFromCheck",
+          "object": "tools/dashboard/tasks.go:1099#server.closeFromCheck",
           "check": "writes",
-          "location": "tools/dashboard/tasks.go:1098",
+          "location": "tools/dashboard/tasks.go:1099",
           "result": "checked",
           "observation": "closeFromCheck \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442 taskctl close, \u0437\u0430\u0442\u0435\u043c \u0444\u043e\u0440\u043c\u0438\u0440\u0443\u0435\u0442 \u043e\u0442\u0432\u0435\u0442 \u043e \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u0438 \u0438 \u0432\u044b\u0434\u0430\u0451\u0442 \u0435\u0433\u043e \u043a\u043b\u0438\u0435\u043d\u0442\u0443; note \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0432\u043e\u0437\u043c\u043e\u0436\u043d\u044b\u0439 \u043e\u0442\u043a\u0430\u0437 git.",
           "object_comparison": {
@@ -3960,7 +3961,7 @@
               "close"
             ],
             "actual": "resp",
-            "actual_at": "tools/dashboard/tasks.go:1109",
+            "actual_at": "tools/dashboard/tasks.go:1110",
             "proof": {
               "expression": "resp",
               "words": [
@@ -3968,7 +3969,7 @@
                   "word": "close",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/tasks.go:1109",
+                    "location": "tools/dashboard/tasks.go:1110",
                     "quote": "resp := map[string]string{\"id\": id, \"kind\": \"close\", \"message\": out}",
                     "value": "resp",
                     "text": "\u0424\u043e\u0440\u043c\u0438\u0440\u0443\u0435\u043c\u044b\u0439 \u043e\u0442\u0432\u0435\u0442 \u0441\u043e\u043e\u0431\u0449\u0430\u0435\u0442 \u043e \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u0438."
@@ -3978,14 +3979,14 @@
               "assignment": {
                 "writes": [
                   {
-                    "at": "tools/dashboard/tasks.go:1109",
+                    "at": "tools/dashboard/tasks.go:1110",
                     "target": "resp",
                     "value": "map[string]string{\"id\": id, \"kind\": \"close\", \"message\": out}"
                   }
                 ],
                 "use": {
-                  "declaration": "tools/dashboard/tasks.go:1098",
-                  "at": "tools/dashboard/tasks.go:1116",
+                  "declaration": "tools/dashboard/tasks.go:1099",
+                  "at": "tools/dashboard/tasks.go:1117",
                   "expression": "resp"
                 }
               }
@@ -3995,7 +3996,7 @@
             "word": "close",
             "target": "resp",
             "value": "map[string]string{\"id\": id, \"kind\": \"close\", \"message\": out}",
-            "write_at": "tools/dashboard/tasks.go:1109"
+            "write_at": "tools/dashboard/tasks.go:1110"
           }
         },
         {
@@ -4371,8 +4372,8 @@
               ],
               "runtime": {
                 "runner": "dk1796-independent",
-                "payload": "{\n  \"version\": 2,\n  \"task\": \"DK-1796\",\n  \"commit\": \"037919dd4907da6b2a4c266a7db07ea6fb9b8ab7\",\n  \"object\": \"tools/dashboard/static/app.js:1725#mixedCheckIntent\",\n  \"declaration\": \"tools/dashboard/static/app.js:1725\",\n  \"actual\": \"sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\"\",\n  \"expected\": [\n    \"mixed\",\n    \"Check\",\n    \"Intent\"\n  ],\n  \"words\": [\n    {\n      \"word\": \"mixed\",\n      \"role\": \"condition\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:1726\",\n        \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n        \"value\": \"accept === \\\"mixed\\\"\",\n        \"text\": \"\u0417\u043d\u0430\u0447\u0435\u043d\u0438\u0435 mixed \u0437\u0430\u0434\u0430\u0451\u0442 \u0443\u0441\u043b\u043e\u0432\u0438\u0435 \u0432\u044b\u0434\u0430\u0447\u0438 \u043d\u0430\u043c\u0435\u0440\u0435\u043d\u0438\u044f.\"\n      }\n    },\n    {\n      \"word\": \"Check\",\n      \"role\": \"condition\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:1726\",\n        \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n        \"value\": \"sect === \\\"check\\\"\",\n        \"text\": \"Check \u043e\u0433\u0440\u0430\u043d\u0438\u0447\u0438\u0432\u0430\u0435\u0442 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 \u0432\u044b\u0434\u0430\u0447\u0438 \u043d\u0430\u043c\u0435\u0440\u0435\u043d\u0438\u044f.\"\n      }\n    },\n    {\n      \"word\": \"Intent\",\n      \"role\": \"object\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:1726\",\n        \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n        \"value\": \"\\\"check\\\"\",\n        \"text\": \"\u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0451\u043d\u043d\u0430\u044f \u0441\u0442\u0440\u043e\u043a\u0430 \u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u0441\u044f \u043d\u0430\u043c\u0435\u0440\u0435\u043d\u0438\u0435\u043c \u0437\u0430\u043f\u0440\u043e\u0441\u0430.\"\n      }\n    }\n  ],\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-intent-observe.mjs\",\n    \"mixed\"\n  ],\n  \"returned\": {\n    \"at\": \"tools/dashboard/static/app.js:1726\",\n    \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n    \"expression\": \"sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\"\",\n    \"identity\": \"mixed-check-intent\",\n    \"value\": \"check\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:2765\",\n    \"quote\": \"startRun(project, row.id, harness, \\\"\\\", said, depth, mixedCheckIntent(sect, row.accept))\",\n    \"expression\": \"mixedCheckIntent(sect, row.accept)\",\n    \"identity\": \"mixed-check-intent\",\n    \"value\": \"check\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-intent-observe.mjs\",\n      \"user\"\n    ],\n    \"returned\": {\n      \"at\": \"tools/dashboard/static/app.js:1726\",\n      \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n      \"expression\": \"sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\"\",\n      \"identity\": \"mixed-check-intent\",\n      \"value\": \"\"\n    },\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:2765\",\n      \"quote\": \"startRun(project, row.id, harness, \\\"\\\", said, depth, mixedCheckIntent(sect, row.accept))\",\n      \"expression\": \"mixedCheckIntent(sect, row.accept)\",\n      \"identity\": \"mixed-check-intent\",\n      \"value\": \"\"\n    }\n  }\n}\n",
-                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgy1v5G4HuhvVJoQfWf+qG9a56Yg\nsWPpMUbNf/xhnIAhcAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEBxqfmG+y7dRRUi7VChpkI+vqpZOF3GDRIfR6WYqqb7L6Z9hp\nNBMNmzTVhdzqen6nHs+rP4cB+I6u/50AHa2iQN\n-----END SSH SIGNATURE-----\n"
+                "payload": "{\n  \"version\": 2,\n  \"task\": \"DK-1796\",\n  \"commit\": \"3c1f43bf7a027b3e5a2ce115be888f96f49329f2\",\n  \"object\": \"tools/dashboard/static/app.js:1725#mixedCheckIntent\",\n  \"declaration\": \"tools/dashboard/static/app.js:1725\",\n  \"actual\": \"sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\"\",\n  \"expected\": [\n    \"mixed\",\n    \"Check\",\n    \"Intent\"\n  ],\n  \"words\": [\n    {\n      \"word\": \"mixed\",\n      \"role\": \"condition\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:1726\",\n        \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n        \"value\": \"accept === \\\"mixed\\\"\",\n        \"text\": \"\u0417\u043d\u0430\u0447\u0435\u043d\u0438\u0435 mixed \u0437\u0430\u0434\u0430\u0451\u0442 \u0443\u0441\u043b\u043e\u0432\u0438\u0435 \u0432\u044b\u0434\u0430\u0447\u0438 \u043d\u0430\u043c\u0435\u0440\u0435\u043d\u0438\u044f.\"\n      }\n    },\n    {\n      \"word\": \"Check\",\n      \"role\": \"condition\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:1726\",\n        \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n        \"value\": \"sect === \\\"check\\\"\",\n        \"text\": \"Check \u043e\u0433\u0440\u0430\u043d\u0438\u0447\u0438\u0432\u0430\u0435\u0442 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 \u0432\u044b\u0434\u0430\u0447\u0438 \u043d\u0430\u043c\u0435\u0440\u0435\u043d\u0438\u044f.\"\n      }\n    },\n    {\n      \"word\": \"Intent\",\n      \"role\": \"object\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:1726\",\n        \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n        \"value\": \"\\\"check\\\"\",\n        \"text\": \"\u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0451\u043d\u043d\u0430\u044f \u0441\u0442\u0440\u043e\u043a\u0430 \u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u0441\u044f \u043d\u0430\u043c\u0435\u0440\u0435\u043d\u0438\u0435\u043c \u0437\u0430\u043f\u0440\u043e\u0441\u0430.\"\n      }\n    }\n  ],\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-intent-observe.mjs\",\n    \"mixed\"\n  ],\n  \"returned\": {\n    \"at\": \"tools/dashboard/static/app.js:1726\",\n    \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n    \"expression\": \"sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\"\",\n    \"identity\": \"mixed-check-intent\",\n    \"value\": \"check\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:2765\",\n    \"quote\": \"startRun(project, row.id, harness, \\\"\\\", said, depth, mixedCheckIntent(sect, row.accept))\",\n    \"expression\": \"mixedCheckIntent(sect, row.accept)\",\n    \"identity\": \"mixed-check-intent\",\n    \"value\": \"check\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-intent-observe.mjs\",\n      \"user\"\n    ],\n    \"returned\": {\n      \"at\": \"tools/dashboard/static/app.js:1726\",\n      \"quote\": \"return sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\";\",\n      \"expression\": \"sect === \\\"check\\\" && accept === \\\"mixed\\\" ? \\\"check\\\" : \\\"\\\"\",\n      \"identity\": \"mixed-check-intent\",\n      \"value\": \"\"\n    },\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:2765\",\n      \"quote\": \"startRun(project, row.id, harness, \\\"\\\", said, depth, mixedCheckIntent(sect, row.accept))\",\n      \"expression\": \"mixedCheckIntent(sect, row.accept)\",\n      \"identity\": \"mixed-check-intent\",\n      \"value\": \"\"\n    }\n  }\n}\n",
+                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAglOqAna6B+ovHxRQeeyWCl/IzkP\nRumetWQl47uom0OXgAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAECSnS4MNMjDzngdXzdiGlgHFCUBboH0W/d05g9yJkQY2lvipQ\nwpfrcniaoScADXYdJwKDaS+8son5Sqbum8xTcC\n-----END SSH SIGNATURE-----\n"
               }
             }
           },
@@ -4423,8 +4424,8 @@
               ],
               "runtime": {
                 "runner": "dk1796-independent",
-                "payload": "{\n  \"version\": 2,\n  \"task\": \"DK-1796\",\n  \"commit\": \"037919dd4907da6b2a4c266a7db07ea6fb9b8ab7\",\n  \"object\": \"tools/dashboard/static/app.js:1729#checkTip\",\n  \"declaration\": \"tools/dashboard/static/app.js:1729\",\n  \"actual\": \"pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed\",\n  \"expected\": [\n    \"check\",\n    \"Tip\"\n  ],\n  \"words\": [\n    {\n      \"word\": \"check\",\n      \"role\": \"condition\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:5435\",\n        \"quote\": \"[row.sect === \\\"check\\\" ? checkTip(row) : orderHint(row.order, row.accept, row.sect, id, isGoal),\",\n        \"value\": \"row.sect === \\\"check\\\"\",\n        \"text\": \"\u041f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b\u044c \u043f\u043e\u043a\u0430\u0437\u044b\u0432\u0430\u0435\u0442 \u043f\u043e\u0434\u0441\u043a\u0430\u0437\u043a\u0443 \u0432 \u0441\u0435\u043a\u0446\u0438\u0438 Check.\"\n      }\n    },\n    {\n      \"word\": \"Tip\",\n      \"role\": \"object\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:1736\",\n        \"quote\": \"return pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed;\",\n        \"value\": \"mixed\",\n        \"text\": \"\u0424\u0443\u043d\u043a\u0446\u0438\u044f \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442 \u0442\u0435\u043a\u0441\u0442 \u043f\u043e\u0434\u0441\u043a\u0430\u0437\u043a\u0438 \u0434\u043b\u044f \u0441\u043c\u0435\u0448\u0430\u043d\u043d\u043e\u0439 \u043f\u0440\u0438\u0451\u043c\u043a\u0438.\"\n      }\n    }\n  ],\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-tip-observe.mjs\",\n    \"alpha\"\n  ],\n  \"returned\": {\n    \"at\": \"tools/dashboard/static/app.js:1736\",\n    \"quote\": \"return pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed;\",\n    \"expression\": \"pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed\",\n    \"identity\": \"check-tip\",\n    \"value\": \"\u041f\u043e\u0441\u043b\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u043a\u0430\u0442\u0430 \u043d\u0430\u0436\u0430\u0442\u0438\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u0430\u0448\u0443 \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u0438 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u0434\u0430\u0447\u0443. \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 alpha.\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:5435\",\n    \"quote\": \"[row.sect === \\\"check\\\" ? checkTip(row) : orderHint(row.order, row.accept, row.sect, id, isGoal),\",\n    \"expression\": \"checkTip(row)\",\n    \"identity\": \"check-tip\",\n    \"value\": \"\u041f\u043e\u0441\u043b\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u043a\u0430\u0442\u0430 \u043d\u0430\u0436\u0430\u0442\u0438\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u0430\u0448\u0443 \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u0438 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u0434\u0430\u0447\u0443. \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 alpha.\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-tip-observe.mjs\",\n      \"beta\"\n    ],\n    \"returned\": {\n      \"at\": \"tools/dashboard/static/app.js:1736\",\n      \"quote\": \"return pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed;\",\n      \"expression\": \"pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed\",\n      \"identity\": \"check-tip\",\n      \"value\": \"\u041f\u043e\u0441\u043b\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u043a\u0430\u0442\u0430 \u043d\u0430\u0436\u0430\u0442\u0438\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u0430\u0448\u0443 \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u0438 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u0434\u0430\u0447\u0443. \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 beta.\"\n    },\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:5435\",\n      \"quote\": \"[row.sect === \\\"check\\\" ? checkTip(row) : orderHint(row.order, row.accept, row.sect, id, isGoal),\",\n      \"expression\": \"checkTip(row)\",\n      \"identity\": \"check-tip\",\n      \"value\": \"\u041f\u043e\u0441\u043b\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u043a\u0430\u0442\u0430 \u043d\u0430\u0436\u0430\u0442\u0438\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u0430\u0448\u0443 \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u0438 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u0434\u0430\u0447\u0443. \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 beta.\"\n    }\n  }\n}\n",
-                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgy1v5G4HuhvVJoQfWf+qG9a56Yg\nsWPpMUbNf/xhnIAhcAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEBAnNfHrgq/xS/sqaH0q4RlDVf/y+pnnow/4ly3yzQJx1qYKQ\nfcoP8FAuyLWJ8FQPKMPC0C8B7HUGgjc65fpHIK\n-----END SSH SIGNATURE-----\n"
+                "payload": "{\n  \"version\": 2,\n  \"task\": \"DK-1796\",\n  \"commit\": \"3c1f43bf7a027b3e5a2ce115be888f96f49329f2\",\n  \"object\": \"tools/dashboard/static/app.js:1729#checkTip\",\n  \"declaration\": \"tools/dashboard/static/app.js:1729\",\n  \"actual\": \"pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed\",\n  \"expected\": [\n    \"check\",\n    \"Tip\"\n  ],\n  \"words\": [\n    {\n      \"word\": \"check\",\n      \"role\": \"condition\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:5435\",\n        \"quote\": \"[row.sect === \\\"check\\\" ? checkTip(row) : orderHint(row.order, row.accept, row.sect, id, isGoal),\",\n        \"value\": \"row.sect === \\\"check\\\"\",\n        \"text\": \"\u041f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b\u044c \u043f\u043e\u043a\u0430\u0437\u044b\u0432\u0430\u0435\u0442 \u043f\u043e\u0434\u0441\u043a\u0430\u0437\u043a\u0443 \u0432 \u0441\u0435\u043a\u0446\u0438\u0438 Check.\"\n      }\n    },\n    {\n      \"word\": \"Tip\",\n      \"role\": \"object\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:1736\",\n        \"quote\": \"return pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed;\",\n        \"value\": \"mixed\",\n        \"text\": \"\u0424\u0443\u043d\u043a\u0446\u0438\u044f \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442 \u0442\u0435\u043a\u0441\u0442 \u043f\u043e\u0434\u0441\u043a\u0430\u0437\u043a\u0438 \u0434\u043b\u044f \u0441\u043c\u0435\u0448\u0430\u043d\u043d\u043e\u0439 \u043f\u0440\u0438\u0451\u043c\u043a\u0438.\"\n      }\n    }\n  ],\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-tip-observe.mjs\",\n    \"alpha\"\n  ],\n  \"returned\": {\n    \"at\": \"tools/dashboard/static/app.js:1736\",\n    \"quote\": \"return pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed;\",\n    \"expression\": \"pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed\",\n    \"identity\": \"check-tip\",\n    \"value\": \"\u041f\u043e\u0441\u043b\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u043a\u0430\u0442\u0430 \u043d\u0430\u0436\u0430\u0442\u0438\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u0430\u0448\u0443 \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u0438 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u0434\u0430\u0447\u0443. \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 alpha.\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:5435\",\n    \"quote\": \"[row.sect === \\\"check\\\" ? checkTip(row) : orderHint(row.order, row.accept, row.sect, id, isGoal),\",\n    \"expression\": \"checkTip(row)\",\n    \"identity\": \"check-tip\",\n    \"value\": \"\u041f\u043e\u0441\u043b\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u043a\u0430\u0442\u0430 \u043d\u0430\u0436\u0430\u0442\u0438\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u0430\u0448\u0443 \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u0438 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u0434\u0430\u0447\u0443. \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 alpha.\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-tip-observe.mjs\",\n      \"beta\"\n    ],\n    \"returned\": {\n      \"at\": \"tools/dashboard/static/app.js:1736\",\n      \"quote\": \"return pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed;\",\n      \"expression\": \"pin ? mixed + \\\" \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 \\\" + pin + \\\".\\\" : mixed\",\n      \"identity\": \"check-tip\",\n      \"value\": \"\u041f\u043e\u0441\u043b\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u043a\u0430\u0442\u0430 \u043d\u0430\u0436\u0430\u0442\u0438\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u0430\u0448\u0443 \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u0438 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u0434\u0430\u0447\u0443. \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 beta.\"\n    },\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:5435\",\n      \"quote\": \"[row.sect === \\\"check\\\" ? checkTip(row) : orderHint(row.order, row.accept, row.sect, id, isGoal),\",\n      \"expression\": \"checkTip(row)\",\n      \"identity\": \"check-tip\",\n      \"value\": \"\u041f\u043e\u0441\u043b\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u0432\u044b\u043a\u0430\u0442\u0430 \u043d\u0430\u0436\u0430\u0442\u0438\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u0430\u0448\u0443 \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u0438 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u0434\u0430\u0447\u0443. \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0435\u0449\u0451 \u043d\u0443\u0436\u043d\u0430, \u043e\u043d\u0430 \u043f\u043e\u0439\u0434\u0451\u0442 \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u043e\u0439 beta.\"\n    }\n  }\n}\n",
+                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAglOqAna6B+ovHxRQeeyWCl/IzkP\nRumetWQl47uom0OXgAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEAoge8HT4JdjrrXYoSXE9gIa+TBYYpLOuOpVtZ5Oatj3d3E/X\nkKcB5H/Zi+NTrJiUMlFARV0AaPyKpn94GkyHwG\n-----END SSH SIGNATURE-----\n"
               }
             }
           },
@@ -4475,8 +4476,8 @@
               ],
               "runtime": {
                 "runner": "dk1796-independent",
-                "payload": "{\n  \"version\": 2,\n  \"task\": \"DK-1796\",\n  \"commit\": \"037919dd4907da6b2a4c266a7db07ea6fb9b8ab7\",\n  \"object\": \"tools/dashboard/static/app.js:2652#rowAction\",\n  \"declaration\": \"tools/dashboard/static/app.js:2652\",\n  \"actual\": \"grp\",\n  \"expected\": [\n    \"row\",\n    \"Action\"\n  ],\n  \"words\": [\n    {\n      \"word\": \"row\",\n      \"role\": \"source\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:2935\",\n        \"quote\": \"meta.append(rowAction(project, row, sect));\",\n        \"value\": \"row\",\n        \"text\": \"\u041f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0441\u0442\u0440\u043e\u043a\u0443, \u0434\u043b\u044f \u043a\u043e\u0442\u043e\u0440\u043e\u0439 \u0441\u0442\u0440\u043e\u044f\u0442\u0441\u044f \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f.\"\n      }\n    },\n    {\n      \"word\": \"Action\",\n      \"role\": \"object\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:2863\",\n        \"quote\": \"return grp;\",\n        \"value\": \"grp\",\n        \"text\": \"\u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0451\u043d\u043d\u0430\u044f \u0433\u0440\u0443\u043f\u043f\u0430 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f \u0441\u0442\u0440\u043e\u043a\u0438.\"\n      }\n    }\n  ],\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-row-observe.mjs\",\n    \"check\"\n  ],\n  \"returned\": {\n    \"at\": \"tools/dashboard/static/app.js:2863\",\n    \"quote\": \"return grp;\",\n    \"expression\": \"grp\",\n    \"identity\": \"row-action-node\",\n    \"value\": \"{\\\"className\\\":\\\"racts\\\",\\\"label\\\":\\\"\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c\\\",\\\"dotsDisabled\\\":false}\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:2935\",\n    \"quote\": \"meta.append(rowAction(project, row, sect));\",\n    \"expression\": \"rowAction(project, row, sect)\",\n    \"identity\": \"row-action-node\",\n    \"value\": \"{\\\"className\\\":\\\"racts\\\",\\\"label\\\":\\\"\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c\\\",\\\"dotsDisabled\\\":false}\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-row-observe.mjs\",\n      \"backlog\"\n    ],\n    \"returned\": {\n      \"at\": \"tools/dashboard/static/app.js:2863\",\n      \"quote\": \"return grp;\",\n      \"expression\": \"grp\",\n      \"identity\": \"row-action-node\",\n      \"value\": \"{\\\"className\\\":\\\"racts\\\",\\\"label\\\":\\\"\u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c\\\",\\\"dotsDisabled\\\":false}\"\n    },\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:2935\",\n      \"quote\": \"meta.append(rowAction(project, row, sect));\",\n      \"expression\": \"rowAction(project, row, sect)\",\n      \"identity\": \"row-action-node\",\n      \"value\": \"{\\\"className\\\":\\\"racts\\\",\\\"label\\\":\\\"\u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c\\\",\\\"dotsDisabled\\\":false}\"\n    }\n  }\n}\n",
-                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgy1v5G4HuhvVJoQfWf+qG9a56Yg\nsWPpMUbNf/xhnIAhcAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAECAA1XSRIKRfNvUf7DEr9mbV+PRLGfBGPwspAzUEM47eFipaE\nG1MM42TgIMIYvJlmSUnFlRDPGNaiUKgDjbz7UD\n-----END SSH SIGNATURE-----\n"
+                "payload": "{\n  \"version\": 2,\n  \"task\": \"DK-1796\",\n  \"commit\": \"3c1f43bf7a027b3e5a2ce115be888f96f49329f2\",\n  \"object\": \"tools/dashboard/static/app.js:2652#rowAction\",\n  \"declaration\": \"tools/dashboard/static/app.js:2652\",\n  \"actual\": \"grp\",\n  \"expected\": [\n    \"row\",\n    \"Action\"\n  ],\n  \"words\": [\n    {\n      \"word\": \"row\",\n      \"role\": \"source\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:2935\",\n        \"quote\": \"meta.append(rowAction(project, row, sect));\",\n        \"value\": \"row\",\n        \"text\": \"\u041f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0441\u0442\u0440\u043e\u043a\u0443, \u0434\u043b\u044f \u043a\u043e\u0442\u043e\u0440\u043e\u0439 \u0441\u0442\u0440\u043e\u044f\u0442\u0441\u044f \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f.\"\n      }\n    },\n    {\n      \"word\": \"Action\",\n      \"role\": \"object\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:2863\",\n        \"quote\": \"return grp;\",\n        \"value\": \"grp\",\n        \"text\": \"\u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0451\u043d\u043d\u0430\u044f \u0433\u0440\u0443\u043f\u043f\u0430 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f \u0441\u0442\u0440\u043e\u043a\u0438.\"\n      }\n    }\n  ],\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-row-observe.mjs\",\n    \"check\"\n  ],\n  \"returned\": {\n    \"at\": \"tools/dashboard/static/app.js:2863\",\n    \"quote\": \"return grp;\",\n    \"expression\": \"grp\",\n    \"identity\": \"row-action-node\",\n    \"value\": \"{\\\"className\\\":\\\"racts\\\",\\\"label\\\":\\\"\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c\\\",\\\"dotsDisabled\\\":false}\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:2935\",\n    \"quote\": \"meta.append(rowAction(project, row, sect));\",\n    \"expression\": \"rowAction(project, row, sect)\",\n    \"identity\": \"row-action-node\",\n    \"value\": \"{\\\"className\\\":\\\"racts\\\",\\\"label\\\":\\\"\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c\\\",\\\"dotsDisabled\\\":false}\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-row-observe.mjs\",\n      \"backlog\"\n    ],\n    \"returned\": {\n      \"at\": \"tools/dashboard/static/app.js:2863\",\n      \"quote\": \"return grp;\",\n      \"expression\": \"grp\",\n      \"identity\": \"row-action-node\",\n      \"value\": \"{\\\"className\\\":\\\"racts\\\",\\\"label\\\":\\\"\u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c\\\",\\\"dotsDisabled\\\":false}\"\n    },\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:2935\",\n      \"quote\": \"meta.append(rowAction(project, row, sect));\",\n      \"expression\": \"rowAction(project, row, sect)\",\n      \"identity\": \"row-action-node\",\n      \"value\": \"{\\\"className\\\":\\\"racts\\\",\\\"label\\\":\\\"\u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c\\\",\\\"dotsDisabled\\\":false}\"\n    }\n  }\n}\n",
+                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAglOqAna6B+ovHxRQeeyWCl/IzkP\nRumetWQl47uom0OXgAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEAGDJxUnTKpgLxa2uaXVSw/DStUO+hEL/Rd9Td4pTXnJYN0xv\ngz4V3cRI7m3OiEv6rD18zgvUDWb7wr11RaWYoA\n-----END SSH SIGNATURE-----\n"
               }
             }
           },
@@ -4527,8 +4528,8 @@
               ],
               "runtime": {
                 "runner": "dk1796-independent",
-                "payload": "{\n  \"version\": 2,\n  \"task\": \"DK-1796\",\n  \"commit\": \"037919dd4907da6b2a4c266a7db07ea6fb9b8ab7\",\n  \"object\": \"tools/dashboard/static/app.js:5326#taskActions\",\n  \"declaration\": \"tools/dashboard/static/app.js:5326\",\n  \"actual\": \"out\",\n  \"expected\": [\n    \"task\",\n    \"Actions\"\n  ],\n  \"words\": [\n    {\n      \"word\": \"task\",\n      \"role\": \"source\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:6410\",\n        \"quote\": \"actions: taskActions(project, id, row),\",\n        \"value\": \"row\",\n        \"text\": \"\u041f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0441\u0442\u0440\u043e\u043a\u0443 \u0437\u0430\u0434\u0430\u0447\u0438.\"\n      }\n    },\n    {\n      \"word\": \"Actions\",\n      \"role\": \"object\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:5440\",\n        \"quote\": \"return out;\",\n        \"value\": \"out\",\n        \"text\": \"\u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0451\u043d\u043d\u044b\u0439 \u043c\u0430\u0441\u0441\u0438\u0432 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f \u0437\u0430\u0434\u0430\u0447\u0438.\"\n      }\n    }\n  ],\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-actions-observe.mjs\",\n    \"check\"\n  ],\n  \"returned\": {\n    \"at\": \"tools/dashboard/static/app.js:5440\",\n    \"quote\": \"return out;\",\n    \"expression\": \"out\",\n    \"identity\": \"task-actions\",\n    \"value\": \"{\\\"count\\\":1,\\\"text\\\":[\\\"   \u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c     \u041c\u043e\u0434\u0435\u043b\u044c  \u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438   \u043f\u043e\u0434\u043f\u0438\u0441\u043e\u043a \u043d\u0430 \u043c\u0430\u0448\u0438\u043d\u0435 \u043d\u0435\u0442 \u0413\u043b\u0443\u0431\u0438\u043d\u0430 \u0440\u0430\u0437\u043c\u044b\u0448\u043b\u0435\u043d\u0438\u044f   low medium high xhigh max         \\\"]}\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:6410\",\n    \"quote\": \"actions: taskActions(project, id, row),\",\n    \"expression\": \"taskActions(project, id, row)\",\n    \"identity\": \"task-actions\",\n    \"value\": \"{\\\"count\\\":1,\\\"text\\\":[\\\"   \u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c     \u041c\u043e\u0434\u0435\u043b\u044c  \u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438   \u043f\u043e\u0434\u043f\u0438\u0441\u043e\u043a \u043d\u0430 \u043c\u0430\u0448\u0438\u043d\u0435 \u043d\u0435\u0442 \u0413\u043b\u0443\u0431\u0438\u043d\u0430 \u0440\u0430\u0437\u043c\u044b\u0448\u043b\u0435\u043d\u0438\u044f   low medium high xhigh max         \\\"]}\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-actions-observe.mjs\",\n      \"backlog\"\n    ],\n    \"returned\": {\n      \"at\": \"tools/dashboard/static/app.js:5440\",\n      \"quote\": \"return out;\",\n      \"expression\": \"out\",\n      \"identity\": \"task-actions\",\n      \"value\": \"{\\\"count\\\":1,\\\"text\\\":[\\\"   \u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c     \u041c\u043e\u0434\u0435\u043b\u044c  \u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438   \u043f\u043e\u0434\u043f\u0438\u0441\u043e\u043a \u043d\u0430 \u043c\u0430\u0448\u0438\u043d\u0435 \u043d\u0435\u0442 \u0413\u043b\u0443\u0431\u0438\u043d\u0430 \u0440\u0430\u0437\u043c\u044b\u0448\u043b\u0435\u043d\u0438\u044f   low medium high xhigh max         \\\"]}\"\n    },\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:6410\",\n      \"quote\": \"actions: taskActions(project, id, row),\",\n      \"expression\": \"taskActions(project, id, row)\",\n      \"identity\": \"task-actions\",\n      \"value\": \"{\\\"count\\\":1,\\\"text\\\":[\\\"   \u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c     \u041c\u043e\u0434\u0435\u043b\u044c  \u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438   \u043f\u043e\u0434\u043f\u0438\u0441\u043e\u043a \u043d\u0430 \u043c\u0430\u0448\u0438\u043d\u0435 \u043d\u0435\u0442 \u0413\u043b\u0443\u0431\u0438\u043d\u0430 \u0440\u0430\u0437\u043c\u044b\u0448\u043b\u0435\u043d\u0438\u044f   low medium high xhigh max         \\\"]}\"\n    }\n  }\n}\n",
-                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgy1v5G4HuhvVJoQfWf+qG9a56Yg\nsWPpMUbNf/xhnIAhcAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAECqB8fQVqJzZJgdQPuJDp+gIzVZQCT3JKcrNHzE4wtWMJiuPq\nL8S+jcR6A4YiSodhdqPlyIE/fbHkxVsE5KUN0N\n-----END SSH SIGNATURE-----\n"
+                "payload": "{\n  \"version\": 2,\n  \"task\": \"DK-1796\",\n  \"commit\": \"3c1f43bf7a027b3e5a2ce115be888f96f49329f2\",\n  \"object\": \"tools/dashboard/static/app.js:5326#taskActions\",\n  \"declaration\": \"tools/dashboard/static/app.js:5326\",\n  \"actual\": \"out\",\n  \"expected\": [\n    \"task\",\n    \"Actions\"\n  ],\n  \"words\": [\n    {\n      \"word\": \"task\",\n      \"role\": \"source\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:6410\",\n        \"quote\": \"actions: taskActions(project, id, row),\",\n        \"value\": \"row\",\n        \"text\": \"\u041f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0441\u0442\u0440\u043e\u043a\u0443 \u0437\u0430\u0434\u0430\u0447\u0438.\"\n      }\n    },\n    {\n      \"word\": \"Actions\",\n      \"role\": \"object\",\n      \"fact\": {\n        \"location\": \"tools/dashboard/static/app.js:5440\",\n        \"quote\": \"return out;\",\n        \"value\": \"out\",\n        \"text\": \"\u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0451\u043d\u043d\u044b\u0439 \u043c\u0430\u0441\u0441\u0438\u0432 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f \u0437\u0430\u0434\u0430\u0447\u0438.\"\n      }\n    }\n  ],\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-actions-observe.mjs\",\n    \"check\"\n  ],\n  \"returned\": {\n    \"at\": \"tools/dashboard/static/app.js:5440\",\n    \"quote\": \"return out;\",\n    \"expression\": \"out\",\n    \"identity\": \"task-actions\",\n    \"value\": \"{\\\"count\\\":1,\\\"text\\\":[\\\"   \u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c     \u041c\u043e\u0434\u0435\u043b\u044c  \u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438   \u043f\u043e\u0434\u043f\u0438\u0441\u043e\u043a \u043d\u0430 \u043c\u0430\u0448\u0438\u043d\u0435 \u043d\u0435\u0442 \u0413\u043b\u0443\u0431\u0438\u043d\u0430 \u0440\u0430\u0437\u043c\u044b\u0448\u043b\u0435\u043d\u0438\u044f   low medium high xhigh max         \\\"]}\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:6410\",\n    \"quote\": \"actions: taskActions(project, id, row),\",\n    \"expression\": \"taskActions(project, id, row)\",\n    \"identity\": \"task-actions\",\n    \"value\": \"{\\\"count\\\":1,\\\"text\\\":[\\\"   \u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c     \u041c\u043e\u0434\u0435\u043b\u044c  \u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438   \u043f\u043e\u0434\u043f\u0438\u0441\u043e\u043a \u043d\u0430 \u043c\u0430\u0448\u0438\u043d\u0435 \u043d\u0435\u0442 \u0413\u043b\u0443\u0431\u0438\u043d\u0430 \u0440\u0430\u0437\u043c\u044b\u0448\u043b\u0435\u043d\u0438\u044f   low medium high xhigh max         \\\"]}\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-actions-observe.mjs\",\n      \"backlog\"\n    ],\n    \"returned\": {\n      \"at\": \"tools/dashboard/static/app.js:5440\",\n      \"quote\": \"return out;\",\n      \"expression\": \"out\",\n      \"identity\": \"task-actions\",\n      \"value\": \"{\\\"count\\\":1,\\\"text\\\":[\\\"   \u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c     \u041c\u043e\u0434\u0435\u043b\u044c  \u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438   \u043f\u043e\u0434\u043f\u0438\u0441\u043e\u043a \u043d\u0430 \u043c\u0430\u0448\u0438\u043d\u0435 \u043d\u0435\u0442 \u0413\u043b\u0443\u0431\u0438\u043d\u0430 \u0440\u0430\u0437\u043c\u044b\u0448\u043b\u0435\u043d\u0438\u044f   low medium high xhigh max         \\\"]}\"\n    },\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:6410\",\n      \"quote\": \"actions: taskActions(project, id, row),\",\n      \"expression\": \"taskActions(project, id, row)\",\n      \"identity\": \"task-actions\",\n      \"value\": \"{\\\"count\\\":1,\\\"text\\\":[\\\"   \u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c     \u041c\u043e\u0434\u0435\u043b\u044c  \u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438   \u043f\u043e\u0434\u043f\u0438\u0441\u043e\u043a \u043d\u0430 \u043c\u0430\u0448\u0438\u043d\u0435 \u043d\u0435\u0442 \u0413\u043b\u0443\u0431\u0438\u043d\u0430 \u0440\u0430\u0437\u043c\u044b\u0448\u043b\u0435\u043d\u0438\u044f   low medium high xhigh max         \\\"]}\"\n    }\n  }\n}\n",
+                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAglOqAna6B+ovHxRQeeyWCl/IzkP\nRumetWQl47uom0OXgAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAECvi2UJ5PnI6n1NSpiz2sfrJawnoIVzutOS/Tb20o90Uqo1pn\nHVPtqKoiLMsVLgJBK1ZC3fk6AyLb1OQnPL6lkL\n-----END SSH SIGNATURE-----\n"
               }
             }
           },
@@ -4568,8 +4569,8 @@
               ],
               "runtime": {
                 "runner": "dk1796-independent",
-                "payload": "{\n  \"version\": 1,\n  \"task\": \"DK-1796\",\n  \"commit\": \"037919dd4907da6b2a4c266a7db07ea6fb9b8ab7\",\n  \"object\": \"tools/dashboard/static/app.js:727#startRun\",\n  \"declaration\": \"tools/dashboard/static/app.js:727\",\n  \"actual\": \"body\",\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-request-observe.mjs\",\n    \"mixed\"\n  ],\n  \"write\": {\n    \"at\": \"tools/dashboard/static/app.js:730\",\n    \"quote\": \"if (intent) body.intent = intent;\",\n    \"expression\": \"body.intent\",\n    \"identity\": \"request-XR-1\",\n    \"value\": \"check\",\n    \"source_value\": \"intent\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:739\",\n    \"quote\": \"{ method: \\\"POST\\\", body });\",\n    \"expression\": \"body\",\n    \"identity\": \"request-XR-1\",\n    \"value\": \"check\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-request-observe.mjs\",\n      \"user\"\n    ],\n    \"target_writes\": 0,\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:739\",\n      \"quote\": \"{ method: \\\"POST\\\", body });\",\n      \"expression\": \"body\",\n      \"identity\": \"request-XR-1\",\n      \"value\": \"absent\"\n    }\n  }\n}\n",
-                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgy1v5G4HuhvVJoQfWf+qG9a56Yg\nsWPpMUbNf/xhnIAhcAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAECtUv85LG0tEtrxVkS+gWBGpQs8GynzL7kU35QkDn1FU4iP0W\n16RWFDgIRnAQq1xWM5mfxMVE3eyBi93gQDGqEL\n-----END SSH SIGNATURE-----\n"
+                "payload": "{\n  \"version\": 1,\n  \"task\": \"DK-1796\",\n  \"commit\": \"3c1f43bf7a027b3e5a2ce115be888f96f49329f2\",\n  \"object\": \"tools/dashboard/static/app.js:727#startRun\",\n  \"declaration\": \"tools/dashboard/static/app.js:727\",\n  \"actual\": \"body\",\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-request-observe.mjs\",\n    \"mixed\"\n  ],\n  \"write\": {\n    \"at\": \"tools/dashboard/static/app.js:730\",\n    \"quote\": \"if (intent) body.intent = intent;\",\n    \"expression\": \"body.intent\",\n    \"identity\": \"request-XR-1\",\n    \"value\": \"check\",\n    \"source_value\": \"intent\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:739\",\n    \"quote\": \"{ method: \\\"POST\\\", body });\",\n    \"expression\": \"body\",\n    \"identity\": \"request-XR-1\",\n    \"value\": \"check\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-request-observe.mjs\",\n      \"user\"\n    ],\n    \"target_writes\": 0,\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:739\",\n      \"quote\": \"{ method: \\\"POST\\\", body });\",\n      \"expression\": \"body\",\n      \"identity\": \"request-XR-1\",\n      \"value\": \"absent\"\n    }\n  }\n}\n",
+                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAglOqAna6B+ovHxRQeeyWCl/IzkP\nRumetWQl47uom0OXgAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAECILsiZvvIfuGHiMgrXDvpNyIl7Ynz4VaFTbk6icsrVqE4kpn\nPbRt+oosYyKgb3P5PTOoEGI3ZMDqf5dOszHNIO\n-----END SSH SIGNATURE-----\n"
               }
             }
           },
@@ -4608,8 +4609,8 @@
               ],
               "runtime": {
                 "runner": "dk1796-independent",
-                "payload": "{\n  \"version\": 1,\n  \"task\": \"DK-1796\",\n  \"commit\": \"037919dd4907da6b2a4c266a7db07ea6fb9b8ab7\",\n  \"object\": \"tools/dashboard/static/app.js:5433#run\",\n  \"declaration\": \"tools/dashboard/static/app.js:5433\",\n  \"actual\": \"body\",\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-request-observe.mjs\",\n    \"mixed\"\n  ],\n  \"write\": {\n    \"at\": \"tools/dashboard/static/app.js:730\",\n    \"quote\": \"if (intent) body.intent = intent;\",\n    \"expression\": \"body.intent\",\n    \"identity\": \"request-XR-1\",\n    \"value\": \"check\",\n    \"source_value\": \"intent\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:739\",\n    \"quote\": \"{ method: \\\"POST\\\", body });\",\n    \"expression\": \"body\",\n    \"identity\": \"request-XR-1\",\n    \"value\": \"check\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-request-observe.mjs\",\n      \"user\"\n    ],\n    \"target_writes\": 0,\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:739\",\n      \"quote\": \"{ method: \\\"POST\\\", body });\",\n      \"expression\": \"body\",\n      \"identity\": \"request-XR-1\",\n      \"value\": \"absent\"\n    }\n  }\n}\n",
-                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgy1v5G4HuhvVJoQfWf+qG9a56Yg\nsWPpMUbNf/xhnIAhcAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEBICZ9Mv4GsxoKOJoWiMwUAjw/TmXjGy+/yK4camm3QGIszsp\nc7A0CIjWzVxXgODQ9BUfRlJBIvgs3U+F4m+XYE\n-----END SSH SIGNATURE-----\n"
+                "payload": "{\n  \"version\": 1,\n  \"task\": \"DK-1796\",\n  \"commit\": \"3c1f43bf7a027b3e5a2ce115be888f96f49329f2\",\n  \"object\": \"tools/dashboard/static/app.js:5433#run\",\n  \"declaration\": \"tools/dashboard/static/app.js:5433\",\n  \"actual\": \"body\",\n  \"command\": [\n    \"/usr/bin/env\",\n    \"-u\",\n    \"SSH_AUTH_SOCK\",\n    \"node\",\n    \"/private/tmp/dk1796-request-observe.mjs\",\n    \"mixed\"\n  ],\n  \"write\": {\n    \"at\": \"tools/dashboard/static/app.js:730\",\n    \"quote\": \"if (intent) body.intent = intent;\",\n    \"expression\": \"body.intent\",\n    \"identity\": \"request-XR-1\",\n    \"value\": \"check\",\n    \"source_value\": \"intent\"\n  },\n  \"read\": {\n    \"at\": \"tools/dashboard/static/app.js:739\",\n    \"quote\": \"{ method: \\\"POST\\\", body });\",\n    \"expression\": \"body\",\n    \"identity\": \"request-XR-1\",\n    \"value\": \"check\"\n  },\n  \"negative\": {\n    \"command\": [\n      \"/usr/bin/env\",\n      \"-u\",\n      \"SSH_AUTH_SOCK\",\n      \"node\",\n      \"/private/tmp/dk1796-request-observe.mjs\",\n      \"user\"\n    ],\n    \"target_writes\": 0,\n    \"read\": {\n      \"at\": \"tools/dashboard/static/app.js:739\",\n      \"quote\": \"{ method: \\\"POST\\\", body });\",\n      \"expression\": \"body\",\n      \"identity\": \"request-XR-1\",\n      \"value\": \"absent\"\n    }\n  }\n}\n",
+                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAglOqAna6B+ovHxRQeeyWCl/IzkP\nRumetWQl47uom0OXgAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEAYY/NzMiYHcBEJUcLnl/nN32grctFXvcUXcPy7bgNGpHkuQ3\nMVwBQGN4zM21ZQucL+d7ijNhR+iHxByPE7D0UF\n-----END SSH SIGNATURE-----\n"
               }
             }
           },
@@ -4623,7 +4624,7 @@
         {
           "object": "tools/taskctl/ops.go:1137#cmdClose",
           "check": "writes",
-          "location": "tools/taskctl/archive.go:114",
+          "location": "tools/taskctl/archive.go:146",
           "observation": "\u0412 \u0432\u0435\u0442\u0432\u0438 close CLI \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u043c\u0443\u044e \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 cmdClose, \u043a\u043e\u0442\u043e\u0440\u044b\u0439 \u0441\u043e\u0431\u0438\u0440\u0430\u0435\u0442 \u043a\u043b\u0435\u0442\u043a\u0438 \u0430\u0440\u0445\u0438\u0432\u043d\u043e\u0439 \u0441\u0442\u0440\u043e\u043a\u0438 \u0438 \u0434\u043e\u043f\u0438\u0441\u044b\u0432\u0430\u0435\u0442 \u0435\u0451 \u0432 \u0444\u0430\u0439\u043b \u0430\u0440\u0445\u0438\u0432\u0430; \u0437\u0430\u043f\u0438\u0441\u044c \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0435\u0442 appendArchiveRow. \u0421\u043b\u043e\u0432\u0430 \u0438\u043c\u0435\u043d\u0438 \u0437\u0430\u0434\u0430\u044e\u0442 \u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0438, path \u2014 \u043f\u0443\u0442\u044c \u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u044f.",
           "result": "checked",
           "object_comparison": {
@@ -4632,7 +4633,7 @@
               "Close"
             ],
             "actual": "path",
-            "actual_at": "tools/taskctl/archive.go:114",
+            "actual_at": "tools/taskctl/archive.go:146",
             "proof": {
               "expression": "os.WriteFile(path, []byte(s), 0o644)",
               "words": [
@@ -4640,7 +4641,7 @@
                   "word": "cmd",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/archive.go:114",
+                    "location": "tools/taskctl/archive.go:146",
                     "quote": "return os.WriteFile(path, []byte(s), 0o644)",
                     "value": "path",
                     "text": "\u0417\u0430\u043f\u0438\u0441\u044c \u0444\u0430\u0439\u043b\u0430 \u0430\u0440\u0445\u0438\u0432\u0430 \u2014 \u043f\u043e\u0431\u043e\u0447\u043d\u044b\u0439 \u044d\u0444\u0444\u0435\u043a\u0442 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f CLI \u0438 \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u044f; \u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442 \u043e\u043f\u0440\u0435\u0434\u0435\u043b\u0451\u043d \u043f\u0435\u0440\u0435\u0445\u043e\u0434\u0430\u043c\u0438 \u0432\u044b\u0437\u043e\u0432\u043e\u0432."
@@ -4650,7 +4651,7 @@
                   "word": "Close",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/archive.go:114",
+                    "location": "tools/taskctl/archive.go:146",
                     "quote": "return os.WriteFile(path, []byte(s), 0o644)",
                     "value": "path",
                     "text": "\u0417\u0430\u043f\u0438\u0441\u044c \u0444\u0430\u0439\u043b\u0430 \u0430\u0440\u0445\u0438\u0432\u0430 \u2014 \u043f\u043e\u0431\u043e\u0447\u043d\u044b\u0439 \u044d\u0444\u0444\u0435\u043a\u0442 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f CLI \u0438 \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u044f; \u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442 \u043e\u043f\u0440\u0435\u0434\u0435\u043b\u0451\u043d \u043f\u0435\u0440\u0435\u0445\u043e\u0434\u0430\u043c\u0438 \u0432\u044b\u0437\u043e\u0432\u043e\u0432."
@@ -4663,7 +4664,7 @@
             "word": "Close",
             "target": "path",
             "value": "[]byte(s)",
-            "write_at": "tools/taskctl/archive.go:114",
+            "write_at": "tools/taskctl/archive.go:146",
             "file": {
               "path": "path",
               "role": "destination"
@@ -4671,7 +4672,7 @@
             "calls": [
               {
                 "at": "tools/taskctl/ops.go:1299",
-                "declaration": "tools/taskctl/archive.go:104",
+                "declaration": "tools/taskctl/archive.go:110",
                 "bindings": [
                   {
                     "parameter": "path",
@@ -4687,9 +4688,9 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:508#main",
+          "object": "tools/taskctl/main.go:510#main",
           "check": "writes",
-          "location": "tools/taskctl/archive.go:114",
+          "location": "tools/taskctl/archive.go:146",
           "observation": "\u0412 \u0432\u0435\u0442\u0432\u0438 close CLI \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u043c\u0443\u044e \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 cmdClose, \u043a\u043e\u0442\u043e\u0440\u044b\u0439 \u0441\u043e\u0431\u0438\u0440\u0430\u0435\u0442 \u043a\u043b\u0435\u0442\u043a\u0438 \u0430\u0440\u0445\u0438\u0432\u043d\u043e\u0439 \u0441\u0442\u0440\u043e\u043a\u0438 \u0438 \u0434\u043e\u043f\u0438\u0441\u044b\u0432\u0430\u0435\u0442 \u0435\u0451 \u0432 \u0444\u0430\u0439\u043b \u0430\u0440\u0445\u0438\u0432\u0430; \u0437\u0430\u043f\u0438\u0441\u044c \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0435\u0442 appendArchiveRow. \u0421\u043b\u043e\u0432\u0430 \u0438\u043c\u0435\u043d\u0438 \u0437\u0430\u0434\u0430\u044e\u0442 \u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0438, path \u2014 \u043f\u0443\u0442\u044c \u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u044f.",
           "result": "checked",
           "object_comparison": {
@@ -4697,7 +4698,7 @@
               "main"
             ],
             "actual": "path",
-            "actual_at": "tools/taskctl/archive.go:114",
+            "actual_at": "tools/taskctl/archive.go:146",
             "proof": {
               "expression": "os.WriteFile(path, []byte(s), 0o644)",
               "words": [
@@ -4705,7 +4706,7 @@
                   "word": "main",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/archive.go:114",
+                    "location": "tools/taskctl/archive.go:146",
                     "quote": "return os.WriteFile(path, []byte(s), 0o644)",
                     "value": "path",
                     "text": "\u0417\u0430\u043f\u0438\u0441\u044c \u0444\u0430\u0439\u043b\u0430 \u0430\u0440\u0445\u0438\u0432\u0430 \u2014 \u043f\u043e\u0431\u043e\u0447\u043d\u044b\u0439 \u044d\u0444\u0444\u0435\u043a\u0442 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f CLI \u0438 \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u044f; \u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442 \u043e\u043f\u0440\u0435\u0434\u0435\u043b\u0451\u043d \u043f\u0435\u0440\u0435\u0445\u043e\u0434\u0430\u043c\u0438 \u0432\u044b\u0437\u043e\u0432\u043e\u0432."
@@ -4718,14 +4719,14 @@
             "word": "main",
             "target": "path",
             "value": "[]byte(s)",
-            "write_at": "tools/taskctl/archive.go:114",
+            "write_at": "tools/taskctl/archive.go:146",
             "file": {
               "path": "path",
               "role": "destination"
             },
             "calls": [
               {
-                "at": "tools/taskctl/main.go:1412",
+                "at": "tools/taskctl/main.go:1432",
                 "declaration": "tools/taskctl/ops.go:1137",
                 "bindings": [
                   {
@@ -4740,7 +4741,7 @@
               },
               {
                 "at": "tools/taskctl/ops.go:1299",
-                "declaration": "tools/taskctl/archive.go:104",
+                "declaration": "tools/taskctl/archive.go:110",
                 "bindings": [
                   {
                     "parameter": "path",
@@ -4821,7 +4822,7 @@
       "evidence": [
         {
           "object": "closeFromCheck",
-          "location": "tools/dashboard/tasks.go:1103",
+          "location": "tools/dashboard/tasks.go:1104",
           "observation": "\u0418\u043c\u044f \u043d\u0430\u0437\u044b\u0432\u0430\u0435\u0442 \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u0435 \u0438\u0437 Check; \u0444\u0443\u043d\u043a\u0446\u0438\u044f \u0437\u0430\u043f\u0443\u0441\u043a\u0430\u0435\u0442 taskctl close \u0438 \u0437\u0430\u0442\u0435\u043c \u043a\u043e\u043c\u043c\u0438\u0442 \u0434\u043e\u0441\u043a\u0438 (:1099\u20131116), \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0439 \u043a\u043e\u043c\u043c\u0438\u0442 \u043e\u0431\u043e\u0437\u043d\u0430\u0447\u0435\u043d \u0435\u0451 \u043a\u043e\u043d\u0442\u0440\u0430\u043a\u0442\u043d\u044b\u043c \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0435\u043c :1095\u20131097.",
           "result": "checked"
         },
@@ -4915,7 +4916,7 @@
       "evidence": [
         {
           "object": "mixed",
-          "location": "tools/dashboard/tasks.go:1100",
+          "location": "tools/dashboard/tasks.go:1101",
           "observation": "\u041f\u0430\u0440\u0430\u043c\u0435\u0442\u0440 mixed \u043e\u043f\u0440\u0435\u0434\u0435\u043b\u044f\u0435\u0442 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u0438\u0435 --mixed-check \u0438, \u0441\u043b\u0435\u0434\u043e\u0432\u0430\u0442\u0435\u043b\u044c\u043d\u043e, \u043f\u043e\u0432\u0442\u043e\u0440\u043d\u0443\u044e \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443 \u0432 cmdClose; \u0432\u044b\u0437\u044b\u0432\u0430\u044e\u0449\u0438\u0439 \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 body.Intent == check (runs.go:770).",
           "result": "checked"
         },
@@ -4954,7 +4955,7 @@
         },
         {
           "object": "taskctlWrite",
-          "location": "tools/dashboard/tasks.go:1103",
+          "location": "tools/dashboard/tasks.go:1104",
           "observation": "out \u0444\u043e\u0440\u043c\u0438\u0440\u0443\u0435\u0442 message, code \u0438 err \u0444\u043e\u0440\u043c\u0438\u0440\u0443\u044e\u0442 \u043e\u0442\u043a\u0430\u0437, \u0432\u0441\u0435 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u044b \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u044e\u0442\u0441\u044f (:1104\u20131109).",
           "result": "checked"
         },
@@ -5017,7 +5018,7 @@
       "evidence": [
         {
           "object": "mixed-check",
-          "location": "tools/taskctl/main.go:1407",
+          "location": "tools/taskctl/main.go:1427",
           "observation": "\u0418\u043c\u0435\u043d\u043e\u0432\u0430\u043d\u043d\u044b\u0439 \u0444\u043b\u0430\u0433 \u0438 \u043f\u043e\u043b\u0435 MixedCheck \u0443\u043a\u0430\u0437\u044b\u0432\u0430\u044e\u0442 \u043d\u0430 \u043f\u043e\u0432\u0442\u043e\u0440\u043d\u0443\u044e \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443; \u0442\u043e\u0447\u043d\u043e\u0435 \u0443\u0441\u043b\u043e\u0432\u0438\u0435 \u0438 \u043e\u0442\u043a\u0430\u0437 \u0432\u0438\u0434\u043d\u044b ops.go:1159\u20131168.",
           "result": "checked"
         },
@@ -5076,12 +5077,12 @@
                 "failure": true
               },
               {
-                "location": "tools/dashboard/tasks.go:1103",
+                "location": "tools/dashboard/tasks.go:1104",
                 "text": "\u0417\u0430\u043f\u0443\u0441\u043a taskctl close --mixed-check",
                 "failure": true
               },
               {
-                "location": "tools/dashboard/tasks.go:1110",
+                "location": "tools/dashboard/tasks.go:1111",
                 "text": "\u041a\u043e\u043c\u043c\u0438\u0442 \u0434\u043e\u0441\u043a\u0438 \u043f\u043e\u0441\u043b\u0435 close",
                 "failure": false
               }
@@ -5102,49 +5103,49 @@
                 "verdict": "used"
               },
               {
-                "location": "tools/dashboard/tasks.go:1116",
+                "location": "tools/dashboard/tasks.go:1117",
                 "text": "\u0420\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u0448\u0430\u0433\u0430 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u0442\u0441\u044f \u0437\u0434\u0435\u0441\u044c \u0434\u043b\u044f \u0432\u044b\u0431\u043e\u0440\u0430 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0435\u0439 \u0432\u0435\u0442\u0432\u0438 \u0438\u043b\u0438 \u043e\u0442\u0432\u0435\u0442\u0430.",
                 "related": "tools/dashboard/runs.go:770",
                 "value": "resp",
                 "verdict": "used"
               },
               {
-                "location": "tools/dashboard/tasks.go:1104",
+                "location": "tools/dashboard/tasks.go:1105",
                 "text": "\u0420\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u0448\u0430\u0433\u0430 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u0442\u0441\u044f \u0437\u0434\u0435\u0441\u044c \u0434\u043b\u044f \u0432\u044b\u0431\u043e\u0440\u0430 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0435\u0439 \u0432\u0435\u0442\u0432\u0438 \u0438\u043b\u0438 \u043e\u0442\u0432\u0435\u0442\u0430.",
-                "related": "tools/dashboard/tasks.go:1103",
+                "related": "tools/dashboard/tasks.go:1104",
                 "value": "err",
                 "verdict": "used"
               },
               {
-                "location": "tools/dashboard/tasks.go:1112",
+                "location": "tools/dashboard/tasks.go:1113",
                 "text": "\u0420\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u0448\u0430\u0433\u0430 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u0442\u0441\u044f \u0437\u0434\u0435\u0441\u044c \u0434\u043b\u044f \u0432\u044b\u0431\u043e\u0440\u0430 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0435\u0439 \u0432\u0435\u0442\u0432\u0438 \u0438\u043b\u0438 \u043e\u0442\u0432\u0435\u0442\u0430.",
-                "related": "tools/dashboard/tasks.go:1110",
+                "related": "tools/dashboard/tasks.go:1111",
                 "value": "note",
                 "verdict": "used"
               }
             ],
             "outcome": [
               {
-                "location": "tools/dashboard/tasks.go:1110",
+                "location": "tools/dashboard/tasks.go:1111",
                 "text": "\u041f\u043e\u0441\u043b\u0435 \u0443\u0441\u043f\u0435\u0448\u043d\u043e\u0433\u043e CLI \u043e\u0442\u0432\u0435\u0442 HTTP 200 kind=close; \u0432\u043e\u0437\u043c\u043e\u0436\u043d\u043e\u0435 \u0437\u0430\u043c\u0435\u0447\u0430\u043d\u0438\u0435 \u043a\u043e\u043c\u043c\u0438\u0442\u0430 \u043f\u043e\u043f\u0430\u0434\u0430\u0435\u0442 \u0432 note."
               }
             ],
             "control": [
               {
-                "location": "tools/dashboard/tasks.go:1110",
+                "location": "tools/dashboard/tasks.go:1111",
                 "text": "closeFromCheck \u0437\u0430\u0432\u0435\u0440\u0448\u0430\u0435\u0442 \u0437\u0430\u043f\u0438\u0441\u044c \u043e\u0442\u0432\u0435\u0442\u0430, \u043f\u043e\u0441\u043b\u0435 \u043d\u0435\u0433\u043e caller \u0441\u0440\u0430\u0437\u0443 return."
               }
             ],
             "return_value": [
               {
-                "location": "tools/dashboard/tasks.go:1116",
+                "location": "tools/dashboard/tasks.go:1117",
                 "text": "HTTP 200 kind=close",
                 "value": "HTTP 200, resp \u0441 kind=close"
               }
             ],
             "return_error": [
               {
-                "location": "tools/dashboard/tasks.go:1106",
+                "location": "tools/dashboard/tasks.go:1107",
                 "text": "\u041f\u0440\u0438 \u043e\u0448\u0438\u0431\u043a\u0435 CLI \u043e\u0442\u0432\u0435\u0442 code/error, \u043a\u043e\u043c\u043c\u0438\u0442 \u043d\u0435 \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0435\u0442\u0441\u044f.",
                 "value": "code \u0438 error \u0438\u0437 taskctl"
               }
@@ -5527,7 +5528,7 @@
         {
           "path": "tools/dashboard/tasks.go",
           "objects": [
-            "tools/dashboard/tasks.go:1095"
+            "tools/dashboard/tasks.go:1096"
           ]
         },
         {
@@ -5541,12 +5542,12 @@
         {
           "path": "tools/taskctl/main.go",
           "objects": [
-            "tools/taskctl/main.go:559",
-            "tools/taskctl/main.go:764",
-            "tools/taskctl/main.go:1122",
-            "tools/taskctl/main.go:1145",
-            "tools/taskctl/main.go:1256",
-            "tools/taskctl/main.go:1503"
+            "tools/taskctl/main.go:561",
+            "tools/taskctl/main.go:766",
+            "tools/taskctl/main.go:1124",
+            "tools/taskctl/main.go:1147",
+            "tools/taskctl/main.go:1258",
+            "tools/taskctl/main.go:1523"
           ]
         },
         {
@@ -5829,59 +5830,59 @@
           ]
         },
         {
-          "object": "tools/dashboard/tasks.go:1095",
+          "object": "tools/dashboard/tasks.go:1096",
           "symbol": "server.closeFromCheck",
-          "location": "tools/dashboard/tasks.go:1095",
+          "location": "tools/dashboard/tasks.go:1096",
           "comment_fragments": [
             "closeFromCheck \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043d\u0443\u044e \u0437\u0430\u0434\u0430\u0447\u0443 \u043f\u0440\u044f\u043c\u043e \u0441 \u044d\u043a\u0440\u0430\u043d\u0430: taskctl close \u0438 \u043a\u043e\u043c\u043c\u0438\u0442 \u0434\u043e\u0441\u043a\u0438, \u0431\u0435\u0437 \u0441\u0435\u0441\u0441\u0438\u0438 \u0430\u0433\u0435\u043d\u0442\u0430.",
             "\u042d\u0442\u043e\u0442 \u043f\u0443\u0442\u044c \u043e\u0431\u0441\u043b\u0443\u0436\u0438\u0432\u0430\u0435\u0442 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c\u0441\u043a\u0443\u044e \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u0438 \u0441\u043c\u0435\u0448\u0430\u043d\u043d\u0443\u044e \u043f\u0440\u0438\u0451\u043c\u043a\u0443 \u043f\u043e\u0441\u043b\u0435 smoke."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:559",
+          "object": "tools/taskctl/main.go:561",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:559",
+          "location": "tools/taskctl/main.go:561",
           "comment_fragments": [
             "\u041f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0443\u0437\u043d\u0430\u0451\u0442\u0441\u044f \u0442\u043e\u0447\u043d\u044b\u043c \u0441\u043e\u0432\u043f\u0430\u0434\u0435\u043d\u0438\u0435\u043c \u043f\u0435\u0440\u0432\u043e\u0433\u043e \u043f\u043e\u0437\u0438\u0446\u0438\u043e\u043d\u043d\u043e\u0433\u043e \u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u0430; \u0442\u0430\u043a defer \u043d\u0435 \u043f\u0440\u0435\u0432\u0440\u0430\u0449\u0430\u0435\u0442\u0441\u044f \u0432 \u0442\u0435\u043a\u0441\u0442 \u043d\u043e\u0432\u043e\u0433\u043e \u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a\u0430."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:764",
+          "object": "tools/taskctl/main.go:766",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:764",
+          "location": "tools/taskctl/main.go:766",
           "comment_fragments": [
             "\u0421\u0442\u0440\u0430\u0436 \u0441\u0442\u043e\u0438\u0442 \u0434\u043e \u0441\u0447\u0451\u0442\u0430 \u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u043e\u0432: \u0443 \u00abdraft add \"\u0442\u0435\u043a\u0441\u0442\"\u00bb \u043b\u0438\u0448\u043d\u0438\u0439 \u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442 \u0435\u0441\u0442\u044c, \u043d\u043e \u0441\u043a\u0430\u0437\u0430\u0442\u044c \u043f\u0440\u043e \u043d\u0435\u0433\u043e \u043d\u0430\u0434\u043e \u043d\u0435 \u00ab\u043b\u0438\u0448\u043d\u0438\u0439\u00bb, \u0430 \u0447\u0442\u043e \u043f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u044b add \u0443 draft \u043d\u0435\u0442."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1122",
+          "object": "tools/taskctl/main.go:1124",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1122",
+          "location": "tools/taskctl/main.go:1124",
           "comment_fragments": [
             "\u041f\u0440\u0438 CodeBusy \u043f\u0440\u0438\u0447\u0438\u043d\u0430 \u0438\u0434\u0451\u0442 \u0432 stderr.",
             "\u0422\u0438\u043a \u043e\u0442\u043a\u043b\u0430\u0434\u044b\u0432\u0430\u0435\u0442 \u043f\u043e\u0434\u044a\u0451\u043c \u0438 \u043e\u0431\u0440\u0430\u0431\u0430\u0442\u044b\u0432\u0430\u0435\u0442 \u044d\u0442\u043e\u0442 \u0441\u043b\u0443\u0447\u0430\u0439 \u043f\u043e \u043a\u043e\u0434\u0443 \u0432\u044b\u0445\u043e\u0434\u0430."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1145",
+          "object": "tools/taskctl/main.go:1147",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1145",
+          "location": "tools/taskctl/main.go:1147",
           "comment_fragments": [
             "\u0421\u0442\u0440\u043e\u043a\u0430, \u043e\u0441\u0442\u0430\u0432\u0448\u0430\u044f\u0441\u044f \u0441\u0442\u043e\u044f\u0442\u044c, \u044d\u0442\u043e \u043a\u043e\u0434 1: \u0442\u0438\u043a \u043f\u043e \u043d\u0435\u043c\u0443 \u043d\u0435 \u0441\u0447\u0438\u0442\u0430\u0435\u0442 \u0435\u0451 \u0440\u0430\u0437\u0431\u0443\u0436\u0435\u043d\u043d\u043e\u0439 \u0438 \u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u043c \u0437\u0430\u0445\u043e\u0434\u043e\u043c."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1256",
+          "object": "tools/taskctl/main.go:1258",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1256",
+          "location": "tools/taskctl/main.go:1258",
           "comment_fragments": [
             "\u0411\u0435\u0437 \u043f\u043e\u0437\u0438\u0446\u0438\u043e\u043d\u043d\u043e\u0433\u043e \u0442\u0435\u043a\u0441\u0442\u0430 \u0437\u0430\u043c\u0435\u0447\u0430\u043d\u0438\u0435 \u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044f \u0441\u043e stdin (DK-452): bash \u0440\u0430\u0437\u0432\u043e\u0440\u0430\u0447\u0438\u0432\u0430\u0435\u0442 \u043e\u0431\u0440\u0430\u0442\u043d\u044b\u0435 \u043a\u0430\u0432\u044b\u0447\u043a\u0438 \u0432\u043d\u0443\u0442\u0440\u0438 \u0434\u0432\u043e\u0439\u043d\u044b\u0445 \u043a\u0430\u0432\u044b\u0447\u0435\u043a, \u0430 heredoc \u0441 \u043a\u0430\u0432\u044b\u0447\u043a\u0430\u043c\u0438 \u0443 \u043c\u0430\u0440\u043a\u0435\u0440\u0430 \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0442\u0430\u043a\u043e\u0439 \u0442\u0435\u043a\u0441\u0442 \u0434\u043e\u0441\u043b\u043e\u0432\u043d\u043e."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1503",
+          "object": "tools/taskctl/main.go:1523",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1503",
+          "location": "tools/taskctl/main.go:1523",
           "comment_fragments": [
             "\u041f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0441\u0440\u0435\u0437\u0430\u0435\u0442\u0441\u044f \u043f\u043e \u0441\u044b\u0440\u043e\u0439 \u0441\u0442\u0440\u043e\u043a\u0435, \u0444\u043b\u0430\u0433\u0438 \u0440\u0430\u0437\u0431\u0438\u0440\u0430\u0435\u0442 \u0441\u0432\u043e\u044f \u0432\u0435\u0442\u043a\u0430: \u043e\u0431\u0449\u0438\u0439 \u0440\u0430\u0437\u0431\u043e\u0440 \u043d\u0435 \u0437\u043d\u0430\u0435\u0442 --kind \u0438 --role, \u0430 \u043f\u0435\u0440\u0435\u043d\u043e\u0441\u0438\u0442\u044c \u0438\u0445 \u043d\u0430\u0432\u0435\u0440\u0445 \u0437\u043d\u0430\u0447\u0438\u043b\u043e \u0431\u044b \u0440\u0430\u0437\u0434\u0443\u0442\u044c \u0448\u0430\u043f\u043a\u0443 \u043a\u043e\u043c\u0430\u043d\u0434\u044b \u0440\u0430\u0434\u0438 \u043e\u0434\u043d\u043e\u0439 \u043f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u044b."
           ]
@@ -6041,13 +6042,13 @@
         "tools/dashboard/runs_test.go:1653",
         "tools/dashboard/runs_test.go:1679",
         "tools/dashboard/runs_test.go:2112",
-        "tools/dashboard/tasks.go:1095",
-        "tools/taskctl/main.go:559",
-        "tools/taskctl/main.go:764",
-        "tools/taskctl/main.go:1122",
-        "tools/taskctl/main.go:1145",
-        "tools/taskctl/main.go:1256",
-        "tools/taskctl/main.go:1503",
+        "tools/dashboard/tasks.go:1096",
+        "tools/taskctl/main.go:561",
+        "tools/taskctl/main.go:766",
+        "tools/taskctl/main.go:1124",
+        "tools/taskctl/main.go:1147",
+        "tools/taskctl/main.go:1258",
+        "tools/taskctl/main.go:1523",
         "tools/taskctl/ops.go:1156",
         "tools/taskctl/ops.go:1174",
         "tools/taskctl/ops.go:1180",
@@ -6173,15 +6174,15 @@
           }
         },
         {
-          "object": "tools/dashboard/tasks.go:1095",
-          "location": "tools/dashboard/tasks.go:1103",
+          "object": "tools/dashboard/tasks.go:1096",
+          "location": "tools/dashboard/tasks.go:1104",
           "observation": "\u0423\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u0435 \u0441\u043e\u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043d\u043e\u043c\u0443 \u043f\u0443\u0442\u0438; \u041e\u043f\u0438\u0441\u044b\u0432\u0430\u0435\u0442 \u043f\u0440\u044f\u043c\u043e\u0439 \u043f\u0443\u0442\u044c \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u044f \u0438 \u0435\u0433\u043e \u043f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b\u0435\u0439.",
           "result": "checked",
           "comment_quote": "closeFromCheck \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043d\u0443\u044e \u0437\u0430\u0434\u0430\u0447\u0443 \u043f\u0440\u044f\u043c\u043e \u0441 \u044d\u043a\u0440\u0430\u043d\u0430: taskctl close \u0438 \u043a\u043e\u043c\u043c\u0438\u0442 \u0434\u043e\u0441\u043a\u0438, \u0431\u0435\u0437 \u0441\u0435\u0441\u0441\u0438\u0438 \u0430\u0433\u0435\u043d\u0442\u0430.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/tasks.go:1103",
+                "location": "tools/dashboard/tasks.go:1104",
                 "text": "taskctlWrite \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442 close; commitDocs \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0435\u0442\u0441\u044f \u043d\u0430 1110, \u043f\u043e\u0434\u044a\u0451\u043c\u0430 \u0441\u0435\u0441\u0441\u0438\u0438 \u043d\u0435\u0442.",
                 "quote": "closeFromCheck \u0437\u0430\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043d\u0443\u044e \u0437\u0430\u0434\u0430\u0447\u0443 \u043f\u0440\u044f\u043c\u043e \u0441 \u044d\u043a\u0440\u0430\u043d\u0430: taskctl close \u0438 \u043a\u043e\u043c\u043c\u0438\u0442 \u0434\u043e\u0441\u043a\u0438, \u0431\u0435\u0437 \u0441\u0435\u0441\u0441\u0438\u0438 \u0430\u0433\u0435\u043d\u0442\u0430.",
                 "value": "s.taskctlWrite(found.Path, args...)",
@@ -6197,7 +6198,7 @@
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/tasks.go:1103",
+                "location": "tools/dashboard/tasks.go:1104",
                 "text": "\u041e\u043f\u0438\u0441\u044b\u0432\u0430\u0435\u0442 \u043f\u0440\u044f\u043c\u043e\u0439 \u043f\u0443\u0442\u044c \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u044f \u0438 \u0435\u0433\u043e \u043f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b\u0435\u0439. \u0421\u0432\u044f\u0437\u044c \u0441 \u043f\u043e\u0432\u0435\u0434\u0435\u043d\u0438\u0435\u043c \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u0430 \u043f\u043e \u0443\u043a\u0430\u0437\u0430\u043d\u043d\u043e\u043c\u0443 \u043a\u043e\u0434\u0443."
               }
             ]
@@ -6427,15 +6428,15 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:1503",
-          "location": "tools/taskctl/main.go:1510",
+          "object": "tools/taskctl/main.go:1523",
+          "location": "tools/taskctl/main.go:1530",
           "observation": "\u041f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043e \u043f\u043e CLI; \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0439 \u043e\u0431\u044a\u044f\u0441\u043d\u044f\u0435\u0442 \u0432\u044b\u0431\u043e\u0440 \u0440\u0430\u0437\u0431\u043e\u0440\u0430 \u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u043e\u0432.",
           "result": "checked",
           "comment_quote": "\u041f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0441\u0440\u0435\u0437\u0430\u0435\u0442\u0441\u044f \u043f\u043e \u0441\u044b\u0440\u043e\u0439 \u0441\u0442\u0440\u043e\u043a\u0435, \u0444\u043b\u0430\u0433\u0438 \u0440\u0430\u0437\u0431\u0438\u0440\u0430\u0435\u0442 \u0441\u0432\u043e\u044f \u0432\u0435\u0442\u043a\u0430: \u043e\u0431\u0449\u0438\u0439 \u0440\u0430\u0437\u0431\u043e\u0440 \u043d\u0435 \u0437\u043d\u0430\u0435\u0442 --kind \u0438 --role, \u0430 \u043f\u0435\u0440\u0435\u043d\u043e\u0441\u0438\u0442\u044c \u0438\u0445 \u043d\u0430\u0432\u0435\u0440\u0445 \u0437\u043d\u0430\u0447\u0438\u043b\u043e \u0431\u044b \u0440\u0430\u0437\u0434\u0443\u0442\u044c \u0448\u0430\u043f\u043a\u0443 \u043a\u043e\u043c\u0430\u043d\u0434\u044b \u0440\u0430\u0434\u0438 \u043e\u0434\u043d\u043e\u0439 \u043f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u044b.",
           "facts": {
             "claim": [
               {
-                "location": "tools/taskctl/main.go:1510",
+                "location": "tools/taskctl/main.go:1530",
                 "text": "team \u0432\u044b\u0431\u0438\u0440\u0430\u0435\u0442 \u043f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u0443 \u0438\u0437 \u0441\u044b\u0440\u043e\u0433\u043e args[1], \u0430 \u0432\u0435\u0442\u043a\u0430 add \u0441\u043e\u0437\u0434\u0430\u0451\u0442 \u0441\u043e\u0431\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0439 FlagSet \u0438 \u043f\u0440\u0438\u043d\u0438\u043c\u0430\u0435\u0442 kind/role (:1515\u20131523). \u041e\u0431\u044a\u044f\u0441\u043d\u0435\u043d\u0438\u0435 \u0432\u044b\u0431\u043e\u0440\u0430 \u043d\u0435 \u043f\u0435\u0440\u0435\u0441\u043a\u0430\u0437\u044b\u0432\u0430\u0435\u0442 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u044e.",
                 "quote": "\u041f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0441\u0440\u0435\u0437\u0430\u0435\u0442\u0441\u044f \u043f\u043e \u0441\u044b\u0440\u043e\u0439 \u0441\u0442\u0440\u043e\u043a\u0435, \u0444\u043b\u0430\u0433\u0438 \u0440\u0430\u0437\u0431\u0438\u0440\u0430\u0435\u0442 \u0441\u0432\u043e\u044f \u0432\u0435\u0442\u043a\u0430: \u043e\u0431\u0449\u0438\u0439 \u0440\u0430\u0437\u0431\u043e\u0440 \u043d\u0435 \u0437\u043d\u0430\u0435\u0442 --kind \u0438 --role, \u0430 \u043f\u0435\u0440\u0435\u043d\u043e\u0441\u0438\u0442\u044c \u0438\u0445 \u043d\u0430\u0432\u0435\u0440\u0445 \u0437\u043d\u0430\u0447\u0438\u043b\u043e \u0431\u044b \u0440\u0430\u0437\u0434\u0443\u0442\u044c \u0448\u0430\u043f\u043a\u0443 \u043a\u043e\u043c\u0430\u043d\u0434\u044b \u0440\u0430\u0434\u0438 \u043e\u0434\u043d\u043e\u0439 \u043f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u044b.",
                 "value": "switch args[1]",
@@ -6444,7 +6445,7 @@
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:1510",
+                "location": "tools/taskctl/main.go:1530",
                 "text": "\u041e\u0431\u044a\u044f\u0441\u043d\u044f\u0435\u0442 \u043f\u043e\u0447\u0435\u043c\u0443 \u0441\u043f\u0435\u0446\u0438\u0444\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u0444\u043b\u0430\u0433\u0438 \u0440\u0430\u0437\u0431\u0438\u0440\u0430\u044e\u0442\u0441\u044f \u0432\u0435\u0442\u043a\u043e\u0439 team add."
               }
             ]
@@ -6561,7 +6562,7 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:764",
+          "object": "tools/taskctl/main.go:766",
           "location": "tools/taskctl/draft.go:98",
           "observation": "\u0423\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u044f \u0441\u043e\u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u044e\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043d\u043e\u043c\u0443 \u043f\u0443\u0442\u0438; \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0439 \u043e\u0431\u044a\u044f\u0441\u043d\u044f\u0435\u0442 \u043f\u0440\u0438\u0447\u0438\u043d\u0443 \u0438 \u0443\u0441\u043b\u043e\u0432\u0438\u044f.",
           "result": "checked",
@@ -7084,15 +7085,15 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:1122",
-          "location": "tools/taskctl/main.go:1125",
+          "object": "tools/taskctl/main.go:1124",
+          "location": "tools/taskctl/main.go:1127",
           "observation": "\u041a\u043e\u0434 \u0432\u044b\u0445\u043e\u0434\u0430 \u0438 \u043e\u0431\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a \u0442\u0438\u043a\u0430 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u044b \u043f\u043e \u0432\u044b\u0437\u044b\u0432\u0430\u044e\u0449\u0435\u0439 \u0446\u0435\u043f\u043e\u0447\u043a\u0435.",
           "result": "checked",
           "comment_quote": "\u041f\u0440\u0438 CodeBusy \u043f\u0440\u0438\u0447\u0438\u043d\u0430 \u0438\u0434\u0451\u0442 \u0432 stderr.",
           "facts": {
             "claim": [
               {
-                "location": "tools/taskctl/main.go:1125",
+                "location": "tools/taskctl/main.go:1127",
                 "text": "CodeBusy \u043d\u0430\u043f\u0440\u0430\u0432\u043b\u044f\u0435\u0442 out \u0432 stderr \u0438 os.Exit(code) \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u0435\u0442 \u043a\u043e\u0434 (:1132).",
                 "quote": "\u041f\u0440\u0438 CodeBusy \u043f\u0440\u0438\u0447\u0438\u043d\u0430 \u0438\u0434\u0451\u0442 \u0432 stderr.",
                 "value": "fmt.Fprint(os.Stderr, out)",
@@ -7108,14 +7109,14 @@
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:1125",
+                "location": "tools/taskctl/main.go:1127",
                 "text": "\u041e\u0431\u044a\u044f\u0441\u043d\u044f\u0435\u0442 \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u044b\u0439 \u0432\u044b\u0432\u043e\u0434 \u043f\u0440\u0438\u0447\u0438\u043d\u044b \u0437\u0430\u043d\u044f\u0442\u043e\u0433\u043e \u0437\u0430\u043c\u043a\u0430 \u0438 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435 \u043a\u043e\u0434\u0430 \u0442\u0438\u043a\u043e\u043c."
               }
             ]
           }
         },
         {
-          "object": "tools/taskctl/main.go:1145",
+          "object": "tools/taskctl/main.go:1147",
           "location": "tools/devkitctl/watch.py:1670",
           "observation": "\u041a\u043e\u0434 \u0432\u044b\u0445\u043e\u0434\u0430 \u0438 \u043e\u0431\u0440\u0430\u0431\u043e\u0442\u0447\u0438\u043a \u0442\u0438\u043a\u0430 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u044b \u043f\u043e \u0432\u044b\u0437\u044b\u0432\u0430\u044e\u0449\u0435\u0439 \u0446\u0435\u043f\u043e\u0447\u043a\u0435.",
           "result": "checked",
@@ -7261,21 +7262,21 @@
         },
         {
           "object": "tools/dashboard/runs_test.go:1545",
-          "location": "tools/dashboard/tasks.go:1110",
+          "location": "tools/dashboard/tasks.go:1111",
           "observation": "\u041f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u044b \u043f\u043e\u0440\u044f\u0434\u043e\u043a \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u044f \u0438 \u043a\u043e\u043c\u043c\u0438\u0442\u0430 \u0438 \u043e\u0431\u0430 \u043f\u0443\u0442\u0438 \u043f\u0435\u0440\u0435\u0438\u043c\u0435\u043d\u043e\u0432\u0430\u043d\u0438\u044f.",
           "result": "checked",
           "comment_quote": "\u041a\u043e\u043c\u043c\u0438\u0442 \u0434\u043e\u0441\u043a\u0438 \u0438\u0434\u0451\u0442 \u0441\u043b\u0435\u0434\u043e\u043c \u0437\u0430 \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u0435\u043c: \u0434\u043e\u0441\u043a\u0430 \u044d\u0442\u043e \u043e\u0431\u0449\u0438\u0439 \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a \u043f\u0440\u0430\u0432\u0434\u044b, \u0438 \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u0435, \u043e\u0441\u0442\u0430\u0432\u0448\u0435\u0435\u0441\u044f \u043d\u0435\u043a\u043e\u043c\u043c\u0438\u0447\u0435\u043d\u043d\u044b\u043c, \u0440\u0430\u0437\u044a\u0435\u0437\u0436\u0430\u0435\u0442\u0441\u044f \u0441 remote.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/tasks.go:1110",
+                "location": "tools/dashboard/tasks.go:1111",
                 "text": "\u041f\u043e\u0441\u043b\u0435 \u0443\u0441\u043f\u0435\u0448\u043d\u043e\u0433\u043e taskctl close (:1103\u20131108) commitDocs \u0444\u043e\u0440\u043c\u0438\u0440\u0443\u0435\u0442 \u043a\u043e\u043c\u043c\u0438\u0442; test \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u0435\u0433\u043e subject (runs_test.go:1550\u20131552). \u0418\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u044f \u0434\u043e\u0441\u043a\u0438 \u0431\u0435\u0437 \u043a\u043e\u043c\u043c\u0438\u0442\u0430 \u0432 \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u043e\u0439 \u043a\u043e\u043f\u0438\u0438 \u043d\u0435 \u0432\u0445\u043e\u0434\u044f\u0442 \u0432 remote \u0434\u043e \u043f\u0443\u0431\u043b\u0438\u043a\u0430\u0446\u0438\u0438.",
                 "quote": "\u041a\u043e\u043c\u043c\u0438\u0442 \u0434\u043e\u0441\u043a\u0438 \u0438\u0434\u0451\u0442 \u0441\u043b\u0435\u0434\u043e\u043c \u0437\u0430 \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u0435\u043c: \u0434\u043e\u0441\u043a\u0430 \u044d\u0442\u043e \u043e\u0431\u0449\u0438\u0439 \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a \u043f\u0440\u0430\u0432\u0434\u044b, \u0438 \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u0435, \u043e\u0441\u0442\u0430\u0432\u0448\u0435\u0435\u0441\u044f \u043d\u0435\u043a\u043e\u043c\u043c\u0438\u0447\u0435\u043d\u043d\u044b\u043c, \u0440\u0430\u0437\u044a\u0435\u0437\u0436\u0430\u0435\u0442\u0441\u044f \u0441 remote.",
                 "value": "commitDocs",
                 "verdict": "checked"
               },
               {
-                "location": "tools/dashboard/tasks.go:1090",
+                "location": "tools/dashboard/tasks.go:1091",
                 "text": "closedTaskPaths \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0441\u0442\u0430\u0440\u044b\u0439 \u0438 \u0430\u0440\u0445\u0438\u0432\u043d\u044b\u0439 \u043f\u0443\u0442\u0438, \u0442\u0435\u0441\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u043e\u0431\u0430 (runs_test.go:1554); \u0438\u0437\u043e\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u0430\u044f \u043f\u0440\u043e\u0431\u0430 git mv \u0441 \u043a\u043e\u043c\u043c\u0438\u0442\u043e\u043c \u0442\u043e\u043b\u044c\u043a\u043e board \u043e\u0441\u0442\u0430\u0432\u0438\u043b\u0430 \u043f\u0435\u0440\u0435\u0438\u043c\u0435\u043d\u043e\u0432\u0430\u043d\u0438\u0435 staged (git status --short: R review.md -> archived.md).",
                 "quote": "\u0412 pathspec \u043a\u043e\u043c\u043c\u0438\u0442\u0430 \u043e\u0431\u0430 \u043a\u043e\u043d\u0446\u0430 \u043f\u0435\u0440\u0435\u0435\u0437\u0434\u0430 \u0444\u0430\u0439\u043b\u0430, \u0438\u043d\u0430\u0447\u0435 \u0432 \u043d\u0435\u0433\u043e \u043f\u043e\u043f\u0430\u043b\u0430 \u0431\u044b \u0435\u0433\u043e \u043f\u043e\u043b\u043e\u0432\u0438\u043d\u0430.",
                 "value": "append(paths, taskFileRel(id), filepath.ToSlash(rel))",
@@ -7284,7 +7285,7 @@
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/tasks.go:1090",
+                "location": "tools/dashboard/tasks.go:1091",
                 "text": "\u041e\u0431\u044a\u044f\u0441\u043d\u044f\u0435\u0442 \u043d\u0435\u043e\u0431\u0445\u043e\u0434\u0438\u043c\u043e\u0441\u0442\u044c \u043a\u043e\u043c\u043c\u0438\u0442\u0430 \u0434\u043e\u0441\u043a\u0438 \u0438 \u043e\u0431\u043e\u0438\u0445 \u043f\u0443\u0442\u0435\u0439 \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0451\u043d\u043d\u043e\u0439 \u0437\u0430\u0434\u0430\u0447\u0438."
               }
             ]
@@ -7367,15 +7368,15 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:559",
-          "location": "tools/taskctl/main.go:562",
+          "object": "tools/taskctl/main.go:561",
+          "location": "tools/taskctl/main.go:564",
           "observation": "\u0424\u0440\u0430\u0433\u043c\u0435\u043d\u0442\u044b \u0441\u043e\u043f\u043e\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u044b \u0441 \u043f\u0443\u0442\u0451\u043c \u0438\u0441\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f \u0438 \u0435\u0433\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u043e\u043c.",
           "result": "checked",
           "comment_quote": "\u041f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0443\u0437\u043d\u0430\u0451\u0442\u0441\u044f \u0442\u043e\u0447\u043d\u044b\u043c \u0441\u043e\u0432\u043f\u0430\u0434\u0435\u043d\u0438\u0435\u043c \u043f\u0435\u0440\u0432\u043e\u0433\u043e \u043f\u043e\u0437\u0438\u0446\u0438\u043e\u043d\u043d\u043e\u0433\u043e \u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u0430; \u0442\u0430\u043a defer \u043d\u0435 \u043f\u0440\u0435\u0432\u0440\u0430\u0449\u0430\u0435\u0442\u0441\u044f \u0432 \u0442\u0435\u043a\u0441\u0442 \u043d\u043e\u0432\u043e\u0433\u043e \u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a\u0430.",
           "facts": {
             "claim": [
               {
-                "location": "tools/taskctl/main.go:562",
+                "location": "tools/taskctl/main.go:564",
                 "text": "\u041d\u0430 \u0432\u0445\u043e\u0434\u0435 draft defer \u043f\u0435\u0440\u0432\u044b\u043c \u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u043e\u043c defer \u0441\u0432\u0435\u0440\u044f\u0435\u0442\u0441\u044f \u043f\u043e map draftSubs; map \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442 defer (draft.go:82), \u0434\u0430\u043b\u0435\u0435 switch \u0432\u044b\u0431\u0438\u0440\u0430\u0435\u0442 \u0432\u0435\u0442\u043a\u0443 defer, \u0430 \u043d\u0435 default.",
                 "quote": "\u041f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0443\u0437\u043d\u0430\u0451\u0442\u0441\u044f \u0442\u043e\u0447\u043d\u044b\u043c \u0441\u043e\u0432\u043f\u0430\u0434\u0435\u043d\u0438\u0435\u043c \u043f\u0435\u0440\u0432\u043e\u0433\u043e \u043f\u043e\u0437\u0438\u0446\u0438\u043e\u043d\u043d\u043e\u0433\u043e \u0430\u0440\u0433\u0443\u043c\u0435\u043d\u0442\u0430; \u0442\u0430\u043a defer \u043d\u0435 \u043f\u0440\u0435\u0432\u0440\u0430\u0449\u0430\u0435\u0442\u0441\u044f \u0432 \u0442\u0435\u043a\u0441\u0442 \u043d\u043e\u0432\u043e\u0433\u043e \u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a\u0430.",
                 "value": "draftSubs[args[1]]",
@@ -7384,22 +7385,22 @@
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:562",
+                "location": "tools/taskctl/main.go:564",
                 "text": "\u041e\u0431\u044a\u044f\u0441\u043d\u044f\u0435\u0442 \u0442\u043e\u0447\u043d\u043e\u0435 \u0440\u0430\u0441\u043f\u043e\u0437\u043d\u0430\u0432\u0430\u043d\u0438\u0435 \u043f\u043e\u0434\u043a\u043e\u043c\u0430\u043d\u0434\u044b, \u043f\u0440\u0435\u0434\u043e\u0442\u0432\u0440\u0430\u0449\u0430\u044e\u0449\u0435\u0435 \u043f\u0440\u0438\u043d\u044f\u0442\u0438\u0435 \u0438\u043c\u0435\u043d\u0438 \u0437\u0430 \u0442\u0435\u043a\u0441\u0442."
               }
             ]
           }
         },
         {
-          "object": "tools/taskctl/main.go:1256",
-          "location": "tools/taskctl/main.go:1264",
+          "object": "tools/taskctl/main.go:1258",
+          "location": "tools/taskctl/main.go:1266",
           "observation": "\u0424\u0440\u0430\u0433\u043c\u0435\u043d\u0442\u044b \u0441\u043e\u043f\u043e\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u044b \u0441 \u043f\u0443\u0442\u0451\u043c \u0438\u0441\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f \u0438 \u0435\u0433\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u043e\u043c.",
           "result": "checked",
           "comment_quote": "\u0411\u0435\u0437 \u043f\u043e\u0437\u0438\u0446\u0438\u043e\u043d\u043d\u043e\u0433\u043e \u0442\u0435\u043a\u0441\u0442\u0430 \u0437\u0430\u043c\u0435\u0447\u0430\u043d\u0438\u0435 \u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044f \u0441\u043e stdin (DK-452): bash \u0440\u0430\u0437\u0432\u043e\u0440\u0430\u0447\u0438\u0432\u0430\u0435\u0442 \u043e\u0431\u0440\u0430\u0442\u043d\u044b\u0435 \u043a\u0430\u0432\u044b\u0447\u043a\u0438 \u0432\u043d\u0443\u0442\u0440\u0438 \u0434\u0432\u043e\u0439\u043d\u044b\u0445 \u043a\u0430\u0432\u044b\u0447\u0435\u043a, \u0430 heredoc \u0441 \u043a\u0430\u0432\u044b\u0447\u043a\u0430\u043c\u0438 \u0443 \u043c\u0430\u0440\u043a\u0435\u0440\u0430 \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0442\u0430\u043a\u043e\u0439 \u0442\u0435\u043a\u0441\u0442 \u0434\u043e\u0441\u043b\u043e\u0432\u043d\u043e.",
           "facts": {
             "claim": [
               {
-                "location": "tools/taskctl/main.go:1264",
+                "location": "tools/taskctl/main.go:1266",
                 "text": "\u041f\u0440\u0438 review add \u0441 \u043e\u0434\u043d\u0438\u043c \u043f\u043e\u0437\u0438\u0446\u0438\u043e\u043d\u043d\u044b\u043c ID \u0437\u0430\u043c\u0435\u0447\u0430\u043d\u0438\u0435 \u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044f \u0441\u043e stdin; \u0441 \u0434\u0432\u0443\u043c\u044f \u0431\u0435\u0440\u0451\u0442\u0441\u044f pos[1] (:1259\u20131264). \u0418\u0437\u043e\u043b\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u0430\u044f bash-\u043f\u0440\u043e\u0431\u0430 \u043f\u043e\u043a\u0430\u0437\u0430\u043b\u0430 \u0440\u0430\u0437\u0432\u0451\u0440\u0442\u044b\u0432\u0430\u043d\u0438\u0435 backticks \u0432 \u0434\u0432\u043e\u0439\u043d\u044b\u0445 \u043a\u0430\u0432\u044b\u0447\u043a\u0430\u0445 \u0438 \u0431\u0443\u043a\u0432\u0430\u043b\u044c\u043d\u0443\u044e \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0443 \u0432 heredoc \u0441 \u043e\u0434\u0438\u043d\u0430\u0440\u043d\u044b\u043c \u0438\u043b\u0438 \u0434\u0432\u043e\u0439\u043d\u044b\u043c \u043a\u0430\u0432\u044b\u0447\u0435\u043d\u0438\u0435\u043c \u043c\u0430\u0440\u043a\u0435\u0440\u0430.",
                 "quote": "\u0411\u0435\u0437 \u043f\u043e\u0437\u0438\u0446\u0438\u043e\u043d\u043d\u043e\u0433\u043e \u0442\u0435\u043a\u0441\u0442\u0430 \u0437\u0430\u043c\u0435\u0447\u0430\u043d\u0438\u0435 \u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044f \u0441\u043e stdin (DK-452): bash \u0440\u0430\u0437\u0432\u043e\u0440\u0430\u0447\u0438\u0432\u0430\u0435\u0442 \u043e\u0431\u0440\u0430\u0442\u043d\u044b\u0435 \u043a\u0430\u0432\u044b\u0447\u043a\u0438 \u0432\u043d\u0443\u0442\u0440\u0438 \u0434\u0432\u043e\u0439\u043d\u044b\u0445 \u043a\u0430\u0432\u044b\u0447\u0435\u043a, \u0430 heredoc \u0441 \u043a\u0430\u0432\u044b\u0447\u043a\u0430\u043c\u0438 \u0443 \u043c\u0430\u0440\u043a\u0435\u0440\u0430 \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0442\u0430\u043a\u043e\u0439 \u0442\u0435\u043a\u0441\u0442 \u0434\u043e\u0441\u043b\u043e\u0432\u043d\u043e.",
                 "value": "readStdinAs",
@@ -7408,7 +7409,7 @@
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:1264",
+                "location": "tools/taskctl/main.go:1266",
                 "text": "\u041e\u0431\u044a\u044f\u0441\u043d\u044f\u0435\u0442 \u0431\u0435\u0437\u043e\u043f\u0430\u0441\u043d\u044b\u0439 \u0441\u043f\u043e\u0441\u043e\u0431 \u0434\u043e\u0441\u043b\u043e\u0432\u043d\u043e\u0439 \u043f\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0442\u0435\u043a\u0441\u0442\u0430 \u0437\u0430\u043c\u0435\u0447\u0430\u043d\u0438\u044f \u0441 \u043e\u0431\u0440\u0430\u0442\u043d\u044b\u043c\u0438 \u043a\u0430\u0432\u044b\u0447\u043a\u0430\u043c\u0438."
               }
             ]
@@ -7767,7 +7768,7 @@
       "evidence": [
         {
           "object": "tools/dashboard/README.md:1117",
-          "location": "tools/dashboard/tasks.go:1109",
+          "location": "tools/dashboard/tasks.go:1110",
           "result": "checked",
           "observation": "\u041e\u0442\u0432\u0435\u0442 \u043f\u0440\u044f\u043c\u043e\u0433\u043e \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u044f \u0443\u043a\u0430\u0437\u0430\u043d \u0431\u0435\u0437 wire.",
           "facts": {
@@ -7780,7 +7781,7 @@
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/tasks.go:1109",
+                "location": "tools/dashboard/tasks.go:1110",
                 "quote": "resp := map[string]string{\"id\": id, \"kind\": \"close\", \"message\": out}",
                 "text": "\u041f\u0440\u0438 \u043f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0438 commitDocs \u0434\u043e\u0431\u0430\u0432\u043b\u044f\u0435\u0442\u0441\u044f note \u043d\u0430 1112."
               }
@@ -7802,7 +7803,7 @@
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/tasks.go:1101",
+                "location": "tools/dashboard/tasks.go:1102",
                 "quote": "args = append(args, \"--mixed-check\")",
                 "text": "\u0421\u0435\u0440\u0432\u0435\u0440 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 SmokeCovers \u043d\u0430 runs.go:755 \u0438 \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0444\u043b\u0430\u0433 \u043f\u0440\u0438 intent check; guard taskctl \u043d\u0430 ops.go:1159."
               }
@@ -7810,14 +7811,14 @@
           }
         },
         {
-          "object": "tools/taskctl/README.md:431",
+          "object": "tools/taskctl/README.md:488",
           "location": "tools/taskctl/ops.go:1160",
           "result": "checked",
           "observation": "\u0424\u043b\u0430\u0433 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u0441\u0435\u043a\u0446\u0438\u044e, \u0432\u0438\u0434 \u0438 smoke.",
           "facts": {
             "statement": [
               {
-                "location": "tools/taskctl/README.md:431",
+                "location": "tools/taskctl/README.md:488",
                 "quote": "--mixed-check \u0441\u0432\u0435\u0440\u044f\u0435\u0442 Check, \u0432\u0438\u0434 mixed",
                 "text": "\u0424\u043b\u0430\u0433 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u0441\u0435\u043a\u0446\u0438\u044e, \u0432\u0438\u0434 \u0438 smoke."
               }
@@ -7835,7 +7836,7 @@
       "objects": [
         "tools/dashboard/README.md:1117",
         "tools/dashboard/README.md:1167",
-        "tools/taskctl/README.md:431"
+        "tools/taskctl/README.md:488"
       ]
     },
     {
@@ -7925,13 +7926,13 @@
         {
           "object": "tools/dashboard/runs_test.go:1460",
           "location": "tools/dashboard/runs_test.go:1460",
-          "observation": "\u041f\u0440\u0435\u0436\u043d\u0438\u0439 TestRunStartUserAcceptClosesWithoutSession \u0432\u044b\u043d\u0435\u0441\u0435\u043d \u0432 \u043e\u0431\u0449\u0438\u0439 testRunStartHumanAcceptCloses: \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u043f\u0440\u0435\u0436\u043d\u0438\u0435 response, tmux, \u0434\u043e\u0441\u043a\u0443, \u0430\u0440\u0445\u0438\u0432 \u0438 pathspec \u0434\u043b\u044f user (1528\u20131554); devkitctl test tools/dashboard -run TestRunStartUserAcceptClosesWithoutSession.",
+          "observation": "\u041f\u0440\u0435\u0436\u043d\u0438\u0439 TestRunStartUserAcceptClosesWithoutSession \u0432\u044b\u043d\u0435\u0441\u0435\u043d \u0432 \u043e\u0431\u0449\u0438\u0439 testRunStartHumanAcceptCloses: \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u0442 \u043f\u0440\u0435\u0436\u043d\u0438\u0435 response, tmux, \u0434\u043e\u0441\u043a\u0443, \u0430\u0440\u0445\u0438\u0432 \u0438 pathspec \u0434\u043b\u044f user (1526\u20131552); devkitctl test tools/dashboard -run TestRunStartUserAcceptClosesWithoutSession.",
           "result": "checked"
         },
         {
           "object": "tools/dashboard/runs_test.go:1655",
           "location": "tools/dashboard/runs_test.go:1655",
-          "observation": "\u041f\u0440\u0435\u0436\u043d\u0438\u0435 XR-005 \u0431\u0435\u0437 smoke \u0438 XR-007 \u0432 Backlog \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u044e\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 kind task \u0438 tmux order (1659,1669,1692\u20131696), \u0434\u043e\u043f\u043e\u043b\u043d\u0435\u043d\u044b stale smoke, chat \u0438 \u0443\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435\u043c; devkitctl test tools/dashboard -run TestRunStartKeepsSessionBesidesUserCheck.",
+          "observation": "\u041f\u0440\u0435\u0436\u043d\u0438\u0435 XR-005 \u0431\u0435\u0437 smoke \u0438 XR-007 \u0432 Backlog \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u044e\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 kind task \u0438 tmux order (1657,1667,1690\u20131694), \u0434\u043e\u043f\u043e\u043b\u043d\u0435\u043d\u044b stale smoke, chat \u0438 \u0443\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435\u043c; devkitctl test tools/dashboard -run TestRunStartKeepsSessionBesidesUserCheck.",
           "result": "checked"
         },
         {
@@ -8579,8 +8580,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/tasks.go:1101",
-          "location": "tools/dashboard/tasks.go:1101",
+          "object": "tools/dashboard/tasks.go:1102",
+          "location": "tools/dashboard/tasks.go:1102",
           "observation": "\u041f\u0440\u043e\u043f\u0430\u0432\u0448\u0438\u0439 \u043f\u043e\u0431\u043e\u0447\u043d\u044b\u0439 \u044d\u0444\u0444\u0435\u043a\u0442: \u0443\u0434\u0430\u043b\u0451\u043d \u0444\u043b\u0430\u0433 --mixed-check, \u043d\u0430\u0441\u0442\u043e\u044f\u0449\u0438\u0439 move \u043f\u0440\u0438\u0432\u0451\u043b \u043a \u0437\u0430\u043a\u0440\u044b\u0442\u0438\u044e \u0438 \u0442\u0435\u0441\u0442 TestRunStartMixedAcceptRefusesTaskReturnedToWork \u043a\u0440\u0430\u0441\u043d\u044b\u0439; .devkit/DK-1796-guard-mutations.log.",
           "result": "checked"
         },
@@ -8593,7 +8594,7 @@
         {
           "object": "tools/dashboard/runs.go:744#text",
           "location": "tools/dashboard/runs.go:744",
-          "observation": "\u0423\u0434\u0430\u043b\u0451\u043d guard \u043d\u0435\u043f\u0443\u0441\u0442\u043e\u0439 \u0440\u0435\u043f\u043b\u0438\u043a\u0438; \u043d\u0430 HEAD 1f321b06 TestRunStartMixedAcceptRejectsText \u043f\u043e\u043b\u0443\u0447\u0438\u043b HTTP 200 \u0438 \u0441\u0442\u0440\u043e\u043a\u0430 \u0443\u0435\u0445\u0430\u043b\u0430 \u0432 \u0430\u0440\u0445\u0438\u0432, /private/tmp/dk1796-text-mutation-1f.log, exit 1.",
+          "observation": "\u041f\u043e\u0441\u043b\u0435 \u0440\u0435\u0431\u0435\u0439\u0437\u0430 \u043d\u0430 3c1f43bf \u0441\u043d\u044f\u0442\u0438\u0435 guard \u043d\u0435\u043f\u0443\u0441\u0442\u043e\u0439 \u0440\u0435\u043f\u043b\u0438\u043a\u0438 \u043f\u0440\u0438\u0432\u0435\u043b\u043e \u043a HTTP 200 \u0438 \u0440\u0435\u0430\u043b\u044c\u043d\u043e\u043c\u0443 \u043f\u0435\u0440\u0435\u043d\u043e\u0441\u0443 \u0432 \u0430\u0440\u0445\u0438\u0432; TestRunStartMixedAcceptRejectsText \u043a\u0440\u0430\u0441\u043d\u044b\u0439, /private/tmp/dk1796-rebase-mutation.log, exit 1.",
           "result": "checked"
         }
       ],
@@ -8601,7 +8602,7 @@
         "tools/dashboard/static/app.js:1726",
         "tools/dashboard/runs.go:755",
         "tools/dashboard/runs.go:744",
-        "tools/dashboard/tasks.go:1101",
+        "tools/dashboard/tasks.go:1102",
         "tools/dashboard/static/app.js:1726#empty",
         "tools/dashboard/runs.go:744#text"
       ]
@@ -8763,14 +8764,14 @@
       "reason": "Dashboard \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 close \u0432 taskctlWrite; \u043f\u0435\u0440\u0435\u043d\u043e\u0441 \u0434\u043e\u0441\u043a\u0438 \u0438 \u0430\u0440\u0445\u0438\u0432\u0430 \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0435\u0442\u0441\u044f cmdClose, \u0430 \u043d\u0435 \u043f\u0440\u044f\u043c\u043e\u0439 \u0437\u0430\u043f\u0438\u0441\u044c\u044e dashboard.",
       "evidence": [
         {
-          "object": "tools/dashboard/tasks.go:1103",
-          "location": "tools/dashboard/tasks.go:1103",
+          "object": "tools/dashboard/tasks.go:1104",
+          "location": "tools/dashboard/tasks.go:1104",
           "observation": "Dashboard \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 close \u0432 taskctlWrite; \u043f\u0435\u0440\u0435\u043d\u043e\u0441 \u0434\u043e\u0441\u043a\u0438 \u0438 \u0430\u0440\u0445\u0438\u0432\u0430 \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0435\u0442\u0441\u044f cmdClose, \u0430 \u043d\u0435 \u043f\u0440\u044f\u043c\u043e\u0439 \u0437\u0430\u043f\u0438\u0441\u044c\u044e dashboard.",
           "result": "checked"
         }
       ],
       "objects": [
-        "tools/dashboard/tasks.go:1103"
+        "tools/dashboard/tasks.go:1104"
       ]
     },
     {
@@ -8819,14 +8820,14 @@
       "reason": "taskctlWrite \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u043a\u043e\u043c\u0430\u043d\u0434\u0443 \u0432 taskctlDo; \u043e\u0442\u043a\u0430\u0437 \u0438 \u0443\u0441\u043f\u0435\u0445 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u044e\u0442\u0441\u044f writeJSON \u043d\u0430 1106 \u0438 1116.",
       "evidence": [
         {
-          "object": "tools/dashboard/tasks.go:1103",
-          "location": "tools/dashboard/tasks.go:1103",
+          "object": "tools/dashboard/tasks.go:1104",
+          "location": "tools/dashboard/tasks.go:1104",
           "observation": "taskctlWrite \u043f\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u043a\u043e\u043c\u0430\u043d\u0434\u0443 \u0432 taskctlDo; \u043e\u0442\u043a\u0430\u0437 \u0438 \u0443\u0441\u043f\u0435\u0445 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u044e\u0442\u0441\u044f writeJSON \u043d\u0430 1106 \u0438 1116.",
           "result": "checked"
         }
       ],
       "objects": [
-        "tools/dashboard/tasks.go:1103"
+        "tools/dashboard/tasks.go:1104"
       ]
     },
     {
@@ -8948,14 +8949,14 @@
       "reason": "\u041f\u043e\u0441\u043b\u0435 \u0443\u0441\u043f\u0435\u0448\u043d\u043e\u0433\u043e close \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442\u0441\u044f \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u044e\u0449\u0438\u0439 commitDocs; \u043d\u043e\u0432\u044b\u0445 \u0441\u0435\u0442\u0435\u0432\u044b\u0445 \u0432\u044b\u0437\u043e\u0432\u043e\u0432 \u0434\u0438\u0444\u0444 \u043d\u0435 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442.",
       "evidence": [
         {
-          "object": "tools/dashboard/tasks.go:1110",
-          "location": "tools/dashboard/tasks.go:1110",
+          "object": "tools/dashboard/tasks.go:1111",
+          "location": "tools/dashboard/tasks.go:1111",
           "observation": "\u041f\u043e\u0441\u043b\u0435 \u0443\u0441\u043f\u0435\u0448\u043d\u043e\u0433\u043e close \u0432\u044b\u0437\u044b\u0432\u0430\u0435\u0442\u0441\u044f \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u044e\u0449\u0438\u0439 commitDocs; \u043d\u043e\u0432\u044b\u0445 \u0441\u0435\u0442\u0435\u0432\u044b\u0445 \u0432\u044b\u0437\u043e\u0432\u043e\u0432 \u0434\u0438\u0444\u0444 \u043d\u0435 \u0441\u043e\u0434\u0435\u0440\u0436\u0438\u0442.",
           "result": "checked"
         }
       ],
       "objects": [
-        "tools/dashboard/tasks.go:1110"
+        "tools/dashboard/tasks.go:1111"
       ]
     },
     {

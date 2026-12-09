@@ -304,8 +304,12 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 			case "channel":
 				entry.WriteEvidence.Channel = &NameChannelWrite{}
 				entry.WriteEvidence.Calls = []NameWriteCall{{}}
-			case "atomic_json":
+			case "atomic_json", "durable_json":
 				entry.WriteEvidence.File = &NameFileWrite{Role: "content", TemporaryAt: "файл:строка создания временного файла", EncodeAt: "файл:строка кодирования"}
+				if kind == "durable_json" {
+					entry.WriteEvidence.File.PayloadAt = "файл:строка объявления исходного параметра"
+					entry.WriteEvidence.File.EncodeAt = "файл:строка json.Marshal"
+				}
 			case "joined_removals":
 				entry.WriteEvidence.File = &NameFileWrite{Role: "destination", Removals: []NameFileRemoval{{}, {}}}
 			}
@@ -330,10 +334,12 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
+				case "durable_json":
+					p.Expression = "полный вызов json.Marshal"
 				case "boolean":
 					p.Type = "bool"
 				case "guard":

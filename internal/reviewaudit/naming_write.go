@@ -45,6 +45,9 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 			return fmt.Errorf("write_evidence.file: укажите одну форму доказательства")
 		}
 		if f.TemporaryAt != "" {
+			if f.PayloadAt != "" {
+				return g.checkNameDurableJSON(e, fn)
+			}
 			return g.checkNameAtomicJSON(e, fn)
 		}
 		return g.checkNameJoinedRemovals(e, fn)

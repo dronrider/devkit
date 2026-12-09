@@ -376,11 +376,11 @@ func runUIDecide(root string, p DecideParams) (string, error) {
 	if err := uiReadOutside(root, p.ID, func() error {
 		code := reviewCodeDir(root, params.Start)
 		if location, err := uigate.LocateTaskCode(root, code, p.ID); err == nil {
-			in, confirm = uigate.LoadInputAt(root, location.Root, location.Ref, p.ID, true)
+			in, confirm = uigate.LoadInputAt(root, location.Root, location.Ref, p.ID)
 		} else if code != root {
 			return err
 		} else {
-			in, confirm = uigate.LoadInput(root, code, p.ID, true)
+			in, confirm = uigate.LoadInput(root, code, p.ID)
 		}
 		return nil
 	}); err != nil {

@@ -1717,7 +1717,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		case tailNote == "":
 			return out, err
 		case err != nil:
-			return "", fmt.Errorf("%s\n%v", tailNote, err)
+			return "", fmt.Errorf("%s\n%w", tailNote, err)
 		case out == "":
 			return tailNote, nil
 		}

@@ -817,10 +817,10 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 		moved.Title = joinTitle(base, deps, debtSuf, "", planSuf, assignSuf, dueSuf, controlSuf, acceptSuf, failSuf, blockSuf)
 		disarmed = ", взвод снят"
 	}
-	// Перевод в Check гасит признак провала проверки сам: задача снова ждёт
-	// проверки на живом проде, значит прод починен. Именно этот move зовут
-	// shipctl merge и ship после удачного выката, поэтому дочищать признак
-	// руками после починки не приходится.
+	// После перехода в Check задача ждёт нового прогона. Снимаем отметку
+	// прошлого провала вместе с переводом строки. Ту же команду вызывают
+	// shipctl merge и ship после выката, поэтому отдельная правка доски
+	// им не нужна.
 	quenched := ""
 	if base, deps, debtSuf, armSuf, planSuf, assignSuf, dueSuf, controlSuf, acceptSuf, failSuf, blockSuf := splitTitle(moved.Title); target == SectCheck && failSuf != "" {
 		moved.Title = joinTitle(base, deps, debtSuf, armSuf, planSuf, assignSuf, dueSuf, controlSuf, acceptSuf, "", blockSuf)

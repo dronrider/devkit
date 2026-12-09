@@ -130,6 +130,17 @@ def design_flow(p):
     receipt = p.committed_admission(task)
     assert receipt["commit"] == agreement and receipt["snapshot"] == shown["snapshot"], receipt
     p.run("git", "-C", str(root), "commit", "--allow-empty", "-qm", "Рабочий коммит")
+    blob = p.run("git", "rev-parse", f"{material['commit']}:{MOCK}")
+    trace = root.parent / "git-trace.jsonl"
+    p.env["GIT_TRACE2_EVENT"] = str(trace)
+    try:
+        p.run("taskctl", "ui", "check", task, "--work")
+    finally:
+        del p.env["GIT_TRACE2_EVENT"]
+    commands = (json.loads(line).get("argv", []) for line in trace.read_text().splitlines())
+    reads = [argv for argv in commands if argv[-3:] == ["cat-file", "blob", blob]]
+    assert len(reads) == 1, reads
+    assert Path(reads[0][reads[0].index("-C") + 1]).resolve() == root.resolve(), reads
     p.refused(task, "профил", "taskctl", "-C", str(root), "run", task,
               "--harness", "dk1772-test-missing")
     (root / MOCK).write_text(CHANGED, encoding="utf-8")

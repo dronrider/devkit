@@ -252,17 +252,19 @@ func readTask(read readDoc, id string) (board, doc string, row boardRow, err err
 }
 
 // LoadInput loads the sources used by displaying and saving a human decision.
-func LoadInput(boardRoot, codeRoot, id string, presenting bool) (Input, func() error) {
-	return LoadInputAt(boardRoot, codeRoot, "", id, presenting)
+func LoadInput(boardRoot, codeRoot, id string) (Input, func() error) {
+	return LoadInputAt(boardRoot, codeRoot, "", id)
 }
 
-func LoadInputAt(boardRoot, codeRoot, codeRef, id string, presenting bool) (Input, func() error) {
+func LoadInputAt(boardRoot, codeRoot, codeRef, id string) (Input, func() error) {
 	disk := diskSnapshot{root: boardRoot, images: make(map[string]drafttx.Image)}
 	board, doc, _, err := readTask(disk.read, id)
 	if err != nil {
 		return Input{Task: id, RecordError: err}, disk.confirm
 	}
-	in, material := readInput(disk.read, board, doc, boardRoot, codeRoot, codeRef, id, presenting)
+	// A decision may present the selected files of a preparation task.
+	const includePreparation = true
+	in, material := readInput(disk.read, board, doc, boardRoot, codeRoot, codeRef, id, includePreparation)
 	return in, func() error {
 		if err := disk.confirm(); err != nil {
 			return err
@@ -282,7 +284,7 @@ func LoadAdmissionAt(boardRoot, codeRoot, codeRef, id string) Admission {
 // LoadAdmissionFromRef reads the current task contract and selected material.
 // An explicit ref substitutes a Git snapshot for the corresponding worktree.
 func LoadAdmissionFromRef(boardRoot, boardRef, codeRoot, codeRef, id string) Admission {
-	return loadProject(boardRoot, boardRef).admission(codeRoot, codeRef, id)
+	return loadProject(boardRoot, boardRef).admission(codeRoot, codeRef, id, nil)
 }
 
 func (p Project) LoadAdmission(codeRoot, id string) Admission {
@@ -290,25 +292,28 @@ func (p Project) LoadAdmission(codeRoot, id string) Admission {
 }
 
 func (p Project) LoadAdmissionAt(codeRoot, codeRef, id string) Admission {
-	return p.admission(codeRoot, codeRef, id)
+	return p.admission(codeRoot, codeRef, id, nil)
 }
 
 func LoadWorkAdmissionFromRef(boardRoot, boardRef, codeRoot, codeRef, id string) Admission {
-	return loadProject(boardRoot, boardRef).workAdmission(codeRoot, codeRef, id)
+	return loadProject(boardRoot, boardRef).workAdmission(codeRoot, codeRef, id, nil)
 }
 
+// LoadWorkAdmission locates the task checkout after reading the board section.
 func (p Project) LoadWorkAdmission(codeRoot, id string) Admission {
-	return p.workAdmission(codeRoot, "", id)
+	return p.workAdmission(codeRoot, "", id, func() (CodeLocation, error) {
+		return LocateTaskCode(p.root, codeRoot, id)
+	})
 }
 
-func (p Project) workAdmission(codeRoot, codeRef, id string) Admission {
+func (p Project) workAdmission(codeRoot, codeRef, id string, locateCode func() (CodeLocation, error)) Admission {
 	if !p.Enforced {
 		return Admission{Result: Result{Version: Version, Task: id}, confirm: p.Confirm}
 	}
-	return p.admission(codeRoot, codeRef, id)
+	return p.admission(codeRoot, codeRef, id, locateCode)
 }
 
-func (p Project) admission(codeRoot, codeRef, id string) Admission {
+func (p Project) admission(codeRoot, codeRef, id string, locateCode func() (CodeLocation, error)) Admission {
 	g := p.git
 	disk := diskSnapshot{root: p.root, images: make(map[string]drafttx.Image)}
 	a := Admission{Enforced: p.Enforced, Result: Result{Version: Version, Task: id}}
@@ -325,6 +330,16 @@ func (p Project) admission(codeRoot, codeRef, id string) Admission {
 	if taskErr != nil {
 		a.Result = Check(Input{Task: id, RecordError: taskErr})
 		return a
+	}
+	if locateCode != nil {
+		if a.Section == "check" {
+			return a
+		}
+		code, err := locateCode()
+		if err != nil {
+			return a.fail("material-unavailable", "рабочее дерево не прочитано: "+err.Error(), "восстановите доступ к рабочему дереву задачи и повторите")
+		}
+		codeRoot, codeRef = code.Root, code.Ref
 	}
 	in, material := readInput(read, board, doc, p.root, codeRoot, codeRef, id, false)
 	a.Result = Check(in)

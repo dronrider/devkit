@@ -111,7 +111,7 @@ func (c *uiMergeCandidate) confirm(base, sha string) error {
 	if changes != "" {
 		doc, err := git(c.root, "show", sha+":"+path)
 		if err != nil {
-			return changedUIAdmission(id, fmt.Errorf("файл задачи %s отсутствует в сливаемой ветке", path))
+			return fmt.Errorf("в сливаемом коммите не прочитан файл задачи %s: %w", path, err)
 		}
 		if err := current.ConfirmIncoming(doc); err != nil {
 			return err
@@ -156,7 +156,11 @@ func (c *uiMergeCandidate) merge(sha string, fromPrimary bool) (preSha, mergedSH
 		}
 		catchUps++
 	}
-	if head, err := git(c.source, "rev-parse", "HEAD"); err != nil || head != c.before {
+	head, err := git(c.source, "rev-parse", "HEAD")
+	if err != nil {
+		return "", "", catchUps, fmt.Errorf("вершина ветки задачи не прочитана: %w", err)
+	}
+	if head != c.before {
 		return "", "", catchUps, changedUIAdmission(c.admission.Result.Task, errors.New("ветка задачи изменилась во время проверки"))
 	}
 	if err = c.confirm(preSha, sha); err != nil {

@@ -300,3 +300,41 @@ func TestUIMergeRefusesIncomingBoardTransition(t *testing.T) {
 		t.Fatal("отказ поменял main, ветку или дерево задачи")
 	}
 }
+
+func TestUIShipKeepsCheckoutOnRefusalForRecordedSHA(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	enableShipUI(t, root)
+	gitT(t, root, "tag", deployTag)
+	gitT(t, root, "branch", "side-before-train")
+	write(t, root, "new-feature.txt", "код задачи без ID в subject\n")
+	gitT(t, root, "add", "new-feature.txt")
+	gitT(t, root, "commit", "-qm", "feat: изменить поведение")
+	sha := gitT(t, root, "rev-parse", "HEAD")
+	if _, err := recordMerge(root, "XR-001", []string{sha[:12]}); err != nil {
+		t.Fatal(err)
+	}
+	board, err := loadBoardRef(root, "refs/heads/main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if train, _, err := trainTasks(root, "main", board); err != nil || (len(train) != 1 || train[0] != "XR-001") {
+		t.Fatalf("main должен прочитать запись SHA: %v, %v", train, err)
+	}
+	main, tag := gitT(t, root, "rev-parse", "main"), gitT(t, root, "rev-parse", deployTag)
+	gitT(t, root, "checkout", "-q", "side-before-train")
+	if train, _, err := trainTasks(root, "main", board); err != nil || len(train) != 1 || train[0] != "XR-001" {
+		t.Fatalf("состав поезда из main зависит от текущего чекаута: %v, %v", train, err)
+	}
+	marker := filepath.Join(t.TempDir(), "deploy-ran")
+	_, err = cmdShip(root, ShipParams{Deploy: fmt.Sprintf("touch %q", marker)})
+	uiRefusal(t, err, "classification-required")
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("выкат запущен после отказа: %v", err)
+	}
+	if gitT(t, root, "rev-parse", "main") != main || gitT(t, root, "rev-parse", deployTag) != tag {
+		t.Fatal("main или тег изменились после отказа")
+	}
+	if got := gitT(t, root, "branch", "--show-current"); got != "side-before-train" {
+		t.Fatalf("UI-отказ после переключения: ветка %q вместо side-before-train", got)
+	}
+}

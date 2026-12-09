@@ -53,16 +53,28 @@ func taskFilePath(root, id string) string {
 // или раздела значит «записи нет», и это не ошибка: так живут все задачи,
 // слитые до появления раздела.
 func mergedShas(root, id string) ([]string, error) {
-	data, err := os.ReadFile(taskFilePath(root, id))
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
+	return mergedShasAt(root, "", id)
+}
+
+func mergedShasAt(root, ref, id string) ([]string, error) {
+	doc, err := readTaskDocAt(root, ref, id)
+	return taskform.MergedShas(doc), err
+}
+
+func readTaskDocAt(root, ref, id string) (string, error) {
+	if ref != "" {
+		rel := "docs/tasks/" + id + ".md"
+		paths, err := git(root, "ls-tree", "--name-only", ref, "--", rel)
+		if err != nil || paths == "" {
+			return "", err
 		}
-		return nil, err
+		return git(root, "show", ref+":"+rel)
 	}
-	// Разбор записи общий с признаком «слита» (internal/merged): чем shipctl
-	// находит работу задачи, тем её находят ожидание и рёбра доски.
-	return taskform.MergedShas(string(data)), nil
+	data, err := os.ReadFile(taskFilePath(root, id))
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	return string(data), err
 }
 
 // smokeNote это начало строки отметки прогона smoke в разделе «Выкат». Разбор
@@ -161,24 +173,9 @@ func movePending(root, id string) (reason string, pending bool, err error) {
 }
 
 func movePendingAt(root, ref, id string) (reason string, pending bool, err error) {
-	var doc string
-	if ref == "" {
-		data, err := os.ReadFile(taskFilePath(root, id))
-		if err != nil {
-			if os.IsNotExist(err) {
-				return "", false, nil
-			}
-			return "", false, err
-		}
-		doc = string(data)
-	} else {
-		rel := "docs/tasks/" + id + ".md"
-		if paths, err := git(root, "ls-tree", "--name-only", ref, "--", rel); err != nil || paths == "" {
-			return "", false, err
-		}
-		if doc, err = git(root, "show", ref+":"+rel); err != nil {
-			return "", false, err
-		}
+	doc, err := readTaskDocAt(root, ref, id)
+	if err != nil {
+		return "", false, err
 	}
 	for _, ln := range taskform.SectionLines(doc, mergedSection) {
 		t := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "- "))

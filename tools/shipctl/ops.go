@@ -854,7 +854,7 @@ func trainTasks(root, main string, b *board) (train []string, strays []stray, er
 	lines := strings.Split(log, "\n") // новые первыми
 	for _, sect := range []string{"in-progress", "check", "blocked", "backlog"} {
 		for _, r := range b.sects[sect] {
-			rec, err := mergedShas(root, r.ID)
+			rec, err := mergedShasAt(root, b.ref, r.ID)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -1054,7 +1054,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// Ветка задачи бывает в трёх местах: чекаут основного дерева (запуск с
 	// фичеветки, как раньше), worktree запуска и worktree, найденный по ID
 	// (запуск с main при работе через shipctl start). Дальше wt != "" значит
-	// «ветка в отдельном дереве»: ребейз и тесты идут там, слияние в основном.
+	// «ветка в отдельном дереве». Это её исходный чекаут; слияние идёт в основном.
 	wt := ""
 	switch {
 	case fromWT != "":
@@ -1205,8 +1205,8 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// worktree читать его надо там, основной чекаут на main этих правок не видит.
 	// Оборванный файл задачи проверяется до ревью: за незакрытым ограждением
 	// не видно ни замечаний, ни записи «Выкат», и слияние прошло бы «чисто»
-	// ровно потому, что читать было нечего. Отказ тут ничего не успел
-	// поменять, а чинится он одной строкой в файле задачи.
+	// ровно потому, что читать было нечего. Отказ сохраняет ветку задачи.
+	// Локальный тег deployed к этому моменту уже мог обновиться.
 	if at := cutTaskFile(reviewRoot, p.ID); at > 0 {
 		return "", fmt.Errorf("%s; закрыть ограждение и повторить, иначе запись слияния уйдёт туда же и очередь её не увидит", cutTaskFileNote(p.ID, at))
 	}
@@ -1238,11 +1238,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err := freshMain(root, main); err != nil {
 		return "", err
 	}
-	// Ворота готовности правки. Это предусловия, а не подсказки: пропуск шага
-	// ловится здесь, а не вниманием ревьювера. Каждое гасится либо правкой, либо
-	// пометкой-исключением в файле задачи (читается в дереве ветки, как и ревью:
-	// писать исключение туда же). Действуют в обоих режимах, одиночном и
-	// поездном: они про готовность правки, а не про то, кто жмёт слияние.
+	// Ворота готовности проверяются до изменения ветки, в обоих режимах
+	// слияния. Отдельные проверки допускают исключение из файла задачи.
+	// У обязательного отчёта ревью своё условие: он должен пройти валидацию.
+	// Файл задачи и отчёт читаются из чекаута исходной ветки.
+	// Так отказ не запускает ребейз и прогон общего тест-набора.
 	// Дифф ветки против main осмыслен до ребейза, поэтому ворота идут здесь.
 	taskDoc := readTaskDoc(reviewRoot, p.ID)
 	docsBranch, err := rangeDocsOnly(root, main, branch)
@@ -1269,8 +1269,8 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err := trace.Stand(root, main, branch, p.ID, taskDoc); err != nil {
 		return "", err
 	}
-	// Обкатка спрашивается в дереве ветки: HEAD там это её вершина, и отметка
-	// ручается ровно за тот код, который сейчас поедет в main.
+	// Отметка обкатки относится к исходной вершине ветки до ребейза.
+	// Ребейзнутый кандидат проходит отдельный тестовый прогон ниже.
 	if err := rehearsalGate(reviewRoot, p.ID, b.rowOf(p.ID).Title, taskDoc); err != nil {
 		return "", err
 	}
@@ -1293,8 +1293,8 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if deploy.warn != "" && p.Train {
 		warn += "предупреждение: " + deploy.warn + "\n"
 	}
-	// Ребейз и тесты идут там, где ветка стоит в чекауте: в worktree задачи
-	// либо в основном дереве (старый путь без worktree).
+	// workDir держит исходную вершину задачи. При включённой политике UI
+	// ребейз готовит временного кандидата, тесты берут отдельное свежее дерево.
 	before, err := git(workDir, "rev-parse", "HEAD")
 	if err != nil {
 		return "", err
@@ -1654,7 +1654,10 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	}
 	boardRef := ""
 	if current != main {
-		boardRef = "refs/heads/" + main
+		boardRef, err = git(root, "rev-parse", "refs/heads/"+main)
+		if err != nil {
+			return "", err
+		}
 	}
 	b, err := loadBoardRef(root, boardRef)
 	if err != nil {
@@ -1684,6 +1687,13 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		return "", err
 	}
 	if boardRef != "" {
+		tip, err := git(root, "rev-parse", "refs/heads/"+main)
+		if err != nil {
+			return "", err
+		}
+		if tip != boardRef {
+			return "", fmt.Errorf("ветка %s изменилась перед выкатом. Повторите shipctl ship", main)
+		}
 		if _, err := git(root, "checkout", main); err != nil {
 			return "", err
 		}

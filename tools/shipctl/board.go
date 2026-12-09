@@ -47,6 +47,7 @@ var boardPrefixRe = regexp.MustCompile(`\(префикс ([A-ZА-Я]+)\)`)
 type board struct {
 	sects  map[string][]row
 	prefix string
+	ref    string
 }
 
 // prefixOr возвращает префикс доски: из шапки, а без неё из первой попавшейся
@@ -105,7 +106,9 @@ func loadBoardRef(root, ref string) (*board, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseBoard(data), nil
+	board := parseBoard(data)
+	board.ref = ref
+	return board, nil
 }
 
 func parseBoard(data string) *board {

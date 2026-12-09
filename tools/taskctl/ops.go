@@ -726,7 +726,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if row.Sect == target && target != SectInProgress {
 		return "", fmt.Errorf("%s уже в %s", id, target)
 	}
-	// Ворота старта стоят только на выходе из Backlog (решение 2 LLD DK-933).
+	// Рёбра предпосылок проверяются при старте из Backlog (решение 2 LLD DK-933).
 	// Ребро начатой строки может вернуться откатом или провалом предпосылки, и
 	// такую строку держат ворота слияния shipctl. Возврат из Check и выход из
 	// Blocked рёбер не проверяют, иначе зависимую, чей код уже в main, не

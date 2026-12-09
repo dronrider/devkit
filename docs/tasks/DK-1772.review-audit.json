@@ -19,9 +19,9 @@
       "tools/shipctl/ops.go:1670: состав защищаемого поезда читает карточки и доску из одной ревизии main. Set checkout защищён повторной сверкой вершины; TestUIShipKeepsCheckoutOnRefusalForRecordedSHA на 10d91963e прошёл в двух независимых стендах. Финальная правка 16ec16abd меняет сообщения, без изменения этой проверки."
     ]
   },
-  "base_sha": "c34bc8314198358c08ecc131067ea0039a9f9580",
-  "code_hash": "cb4605e7ae4e9f0764a2c59be4c97490a48481e542b91c5365bba9e752bb7842",
-  "head_sha": "b423c77461dfa89ae84acdc46dc60510950cf4e8",
+  "base_sha": "c439e2f74112a966ee6efd60eedbafc527a4f4d7",
+  "code_hash": "15c9bfdc88cc3729eb47be4f2145dd7b6449dd56f43c45ea6b79fd3d29336245",
+  "head_sha": "126498defd8a3abaf22b764295127846693a65b2",
   "id": "DK-1772",
   "rules": [
     {
@@ -6692,7 +6692,7 @@
               "word": "cli",
               "meaning": "завершение команды taskctl",
               "fact": "Главный диспетчер завершает транзакцию после выполнения подкоманды.",
-              "location": "tools/taskctl/main.go:1609",
+              "location": "tools/taskctl/main.go:1607",
               "result": "checked"
             },
             {
@@ -6874,7 +6874,7 @@
               "word": "cmd",
               "meaning": "командный обработчик",
               "fact": "Ветка run передаёт cmdRun параметры команды и разбирает три ответа.",
-              "location": "tools/taskctl/main.go:1122",
+              "location": "tools/taskctl/main.go:1120",
               "result": "checked"
             },
             {
@@ -8707,16 +8707,16 @@
             "returned": "fmt.Sprintf(\"%s: %s -> %s%s%s%s%s%s\\n%s%s\", id, row.Sect, target, quenched, disarmed, stages, tail, note, hint, nextAfterMove(root, id, target))",
             "return_at": "tools/taskctl/ops.go:903",
             "consumer": "CLI сохраняет возвращаемое сообщение в msg и печатает его.",
-            "consumer_at": "tools/taskctl/main.go:1623",
+            "consumer_at": "tools/taskctl/main.go:1621",
             "facts": [
               {
-                "location": "tools/taskctl/main.go:802",
+                "location": "tools/taskctl/main.go:800",
                 "quote": "msg, err = moveTask(root(*dir), pos[0], pos[1], *reason, c, moveContext{start: *dir})",
                 "value": "moveTask",
                 "text": "Команда передаёт сообщение в msg."
               },
               {
-                "location": "tools/taskctl/main.go:1623",
+                "location": "tools/taskctl/main.go:1621",
                 "quote": "fmt.Println(msg)",
                 "value": "msg",
                 "text": "Итоговое сообщение печатается в stdout."
@@ -8769,10 +8769,10 @@
             "returned": "res.Code",
             "return_at": "tools/taskctl/run.go:172",
             "consumer": "Код результата запуска поступает в вызов os.Exit.",
-            "consumer_at": "tools/taskctl/main.go:1138",
+            "consumer_at": "tools/taskctl/main.go:1136",
             "flow": {
               "caller": "tools/taskctl/main.go:510",
-              "call_at": "tools/taskctl/main.go:1122",
+              "call_at": "tools/taskctl/main.go:1120",
               "value": "code",
               "use_expression": "os.Exit(code)"
             }
@@ -8877,16 +8877,16 @@
             "returned": "strings.Join(out, \"\\n\")",
             "return_at": "tools/taskctl/slot.go:411",
             "consumer": "CLI сохраняет результат как msg и печатает отчёт.",
-            "consumer_at": "tools/taskctl/main.go:1623",
+            "consumer_at": "tools/taskctl/main.go:1621",
             "facts": [
               {
-                "location": "tools/taskctl/main.go:1512",
+                "location": "tools/taskctl/main.go:1510",
                 "quote": "msg, err = selectSlot(root(*dir), *dir, *limit, *resource)",
                 "value": "selectSlot",
                 "text": "Команда передаёт сообщение в msg."
               },
               {
-                "location": "tools/taskctl/main.go:1623",
+                "location": "tools/taskctl/main.go:1621",
                 "quote": "fmt.Println(msg)",
                 "value": "msg",
                 "text": "Итоговое сообщение печатается в stdout."
@@ -8939,16 +8939,16 @@
             "returned": "flushStagesWithUI(root, id, now, nil)",
             "return_at": "tools/taskctl/stage.go:25",
             "consumer": "Закрытие сохраняет второй элемент результата в stagesTail и включает его в отчёт.",
-            "consumer_at": "tools/taskctl/ops.go:1382",
+            "consumer_at": "tools/taskctl/ops.go:1393",
             "facts": [
               {
-                "location": "tools/taskctl/ops.go:1254",
+                "location": "tools/taskctl/ops.go:1266",
                 "quote": "_, stagesTail := flushStages(root, p.ID, time.Now())",
                 "value": "stagesTail",
                 "text": "Закрытие читает второй элемент результата."
               },
               {
-                "location": "tools/taskctl/ops.go:1382",
+                "location": "tools/taskctl/ops.go:1393",
                 "quote": "msg := fmt.Sprintf(\"%s закрыта %s, строка в архиве%s%s\", p.ID, date, stagesTail, spendTail)",
                 "value": "stagesTail",
                 "text": "Закрытие включает отчёт о числе этапов и возможной ошибке."
@@ -10507,16 +10507,16 @@
             "returned": "fmt.Sprintf(\"%s: взвод стоит, рёбра сняты, поднимет ближайший обход%s\", id, tail)",
             "return_at": "tools/taskctl/arm.go:525",
             "consumer": "Возвращается сообщение с ID и новым состоянием взвода. CLI использует его в общем stdout, тест проверяет ограничения.",
-            "consumer_at": "tools/taskctl/main.go:1623",
+            "consumer_at": "tools/taskctl/main.go:1621",
             "facts": [
               {
-                "location": "tools/taskctl/main.go:950",
+                "location": "tools/taskctl/main.go:948",
                 "quote": "msg, err = armTask(root(*dir), *dir, pos[0], *at, *off, c)",
                 "value": "armTask",
                 "text": "CLI сохраняет текст в msg."
               },
               {
-                "location": "tools/taskctl/main.go:1623",
+                "location": "tools/taskctl/main.go:1621",
                 "quote": "fmt.Println(msg)",
                 "value": "msg",
                 "text": "Печать итогового отчёта."
@@ -10569,16 +10569,16 @@
             "returned": "tails",
             "return_at": "tools/taskctl/clitx.go:358",
             "consumer": "Главный CLI дописывает хвосты публикации и отложенных вызовов к тексту команды. При сбое получает отдельно ошибку.",
-            "consumer_at": "tools/taskctl/main.go:1617",
+            "consumer_at": "tools/taskctl/main.go:1615",
             "facts": [
               {
-                "location": "tools/taskctl/main.go:1609",
+                "location": "tools/taskctl/main.go:1607",
                 "quote": "tail, finishErr := cliFinishDraftLock(err == nil)",
                 "value": "cliFinishDraftLock(err == nil)",
                 "text": "Штатный выход CLI запускает финализацию."
               },
               {
-                "location": "tools/taskctl/main.go:1617",
+                "location": "tools/taskctl/main.go:1615",
                 "quote": "msg += tail",
                 "value": "tail",
                 "text": "Сообщение дополняется возвращённым хвостом."
@@ -10718,16 +10718,16 @@
             "returned": "fmt.Sprintf(\"%s: ворота перевода в %s пройдены, строка не двигалась%s\", id, target, stageReport(stages))",
             "return_at": "tools/taskctl/gate.go:228",
             "consumer": "Путь --dry-run получает отчёт с ID, целевой секцией и результатом этапов. Проверяемое состояние остаётся прежним.",
-            "consumer_at": "tools/taskctl/main.go:1623",
+            "consumer_at": "tools/taskctl/main.go:1621",
             "facts": [
               {
-                "location": "tools/taskctl/main.go:800",
+                "location": "tools/taskctl/main.go:798",
                 "quote": "msg, err = moveDry(root(*dir), *dir, pos[0], pos[1])",
                 "value": "moveDry",
                 "text": "Флаг сухого прогона направляет к этому вызову."
               },
               {
-                "location": "tools/taskctl/main.go:1623",
+                "location": "tools/taskctl/main.go:1621",
                 "quote": "fmt.Println(msg)",
                 "value": "msg",
                 "text": "Вывод проходит в stdout."
@@ -10780,16 +10780,16 @@
             "returned": "msg",
             "return_at": "tools/taskctl/ui.go:90",
             "consumer": "В главном CLI принимаются сообщение, код и ошибка. Сообщение штатного диагностического пути пишется в stdout.",
-            "consumer_at": "tools/taskctl/main.go:1623",
+            "consumer_at": "tools/taskctl/main.go:1621",
             "facts": [
               {
-                "location": "tools/taskctl/main.go:814",
+                "location": "tools/taskctl/main.go:812",
                 "quote": "msg, exitCode, err = runUICommand(gdir, args[1:])",
                 "value": "runUICommand",
                 "text": "Ветка ui делегирует диспетчеру."
               },
               {
-                "location": "tools/taskctl/main.go:1623",
+                "location": "tools/taskctl/main.go:1621",
                 "quote": "fmt.Println(msg)",
                 "value": "msg",
                 "text": "Печатает собранный отчёт."
@@ -12354,7 +12354,7 @@
             },
             "calls": [
               {
-                "at": "tools/taskctl/main.go:814",
+                "at": "tools/taskctl/main.go:812",
                 "declaration": "tools/taskctl/ui.go:43",
                 "bindings": [
                   {
@@ -28940,31 +28940,31 @@
         },
         {
           "object": "tools/taskctl/main.go:561",
-          "location": "tools/taskctl/main.go:566",
-          "observation": "Предотвращает превращение распознанной подкоманды и её аргументов в произвольный текст нового черновика.",
+          "location": "tools/taskctl/main.go:564",
+          "observation": "Объясняет выбор между подкомандой и текстом нового черновика.",
           "result": "checked",
-          "comment_quote": "Подкоманда узнаётся точным совпадением первого позиционного аргумента, тем же способом, каким узнавался list: иначе «draft defer XR-008 причина» завёл бы черновик с текстом «defer», выбросив ID и причину.",
+          "comment_quote": "Подкоманда узнаётся точным совпадением первого позиционного аргумента; так defer не превращается в текст нового черновика.",
           "facts": {
             "claim": [
               {
-                "quote": "Подкоманда узнаётся точным совпадением первого позиционного аргумента, тем же способом, каким узнавался list: иначе «draft defer XR-008 причина» завёл бы черновик с текстом «defer», выбросив ID и причину.",
-                "location": "tools/taskctl/main.go:566",
+                "quote": "Подкоманда узнаётся точным совпадением первого позиционного аргумента; так defer не превращается в текст нового черновика.",
+                "location": "tools/taskctl/main.go:564",
                 "value": "draftSubs[args[1]]",
-                "text": "Первый аргумент проверяется точным попаданием в карту известных подкоманд до перехода к switch sub.",
+                "text": "Точное совпадение args[1] с ключом defer в карте tools/taskctl/draft.go:82 устанавливает sub до switch, поэтому управление идёт в ветку defer.",
                 "verdict": "checked"
               }
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:566",
-                "text": "Предотвращает превращение распознанной подкоманды и её аргументов в произвольный текст нового черновика."
+                "location": "tools/taskctl/main.go:564",
+                "text": "Объясняет выбор между подкомандой и текстом нового черновика."
               }
             ]
           }
         },
         {
-          "object": "tools/taskctl/main.go:768",
-          "location": "tools/taskctl/main.go:772",
+          "object": "tools/taskctl/main.go:766",
+          "location": "tools/taskctl/main.go:770",
           "observation": "Сохраняет точную причину ошибки неизвестной подкоманды, даже если позиционных слов больше одного.",
           "result": "checked",
           "comment_quote": "Страж стоит до счёта аргументов: у «draft add \"текст\"» лишний аргумент есть, но сказать про него надо не «лишний», а что подкоманды add у draft нет.",
@@ -28972,7 +28972,7 @@
             "claim": [
               {
                 "quote": "Страж стоит до счёта аргументов: у «draft add \"текст\"» лишний аргумент есть, но сказать про него надо не «лишний», а что подкоманды add у draft нет.",
-                "location": "tools/taskctl/main.go:772",
+                "location": "tools/taskctl/main.go:770",
                 "value": "draftTextGuard(pos[0])",
                 "text": "draftTextGuard проверяет первый аргумент раньше needArgs на 776; ошибка add не маскируется диагностикой числа аргументов.",
                 "verdict": "checked"
@@ -28980,15 +28980,15 @@
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:772",
+                "location": "tools/taskctl/main.go:770",
                 "text": "Сохраняет точную причину ошибки неизвестной подкоманды, даже если позиционных слов больше одного."
               }
             ]
           }
         },
         {
-          "object": "tools/taskctl/main.go:1130",
-          "location": "tools/taskctl/main.go:1133",
+          "object": "tools/taskctl/main.go:1128",
+          "location": "tools/taskctl/main.go:1131",
           "observation": "Разделяет сообщение о занятом запуске и код выхода, который используется при повторном подъёме.",
           "result": "checked",
           "comment_quote": "При CodeBusy причина идёт в stderr.",
@@ -28996,7 +28996,7 @@
             "claim": [
               {
                 "quote": "При CodeBusy причина идёт в stderr.",
-                "location": "tools/taskctl/main.go:1133",
+                "location": "tools/taskctl/main.go:1131",
                 "value": "fmt.Fprint(os.Stderr, out)",
                 "text": "После получения code == taskhead.CodeBusy отчёт out направляется в stderr; остальные исходы идут в stdout.",
                 "verdict": "checked"
@@ -29011,15 +29011,15 @@
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:1133",
+                "location": "tools/taskctl/main.go:1131",
                 "text": "Разделяет сообщение о занятом запуске и код выхода, который используется при повторном подъёме."
               }
             ]
           }
         },
         {
-          "object": "tools/taskctl/main.go:1153",
-          "location": "tools/taskctl/main.go:1157",
+          "object": "tools/taskctl/main.go:1151",
+          "location": "tools/taskctl/main.go:1155",
           "observation": "Код ошибки даёт периодическому вызову возможность повторить ожидающие строки вместе со следующим обходом.",
           "result": "checked",
           "comment_quote": "Строка, оставшаяся стоять, это код 1: тик по нему не считает её разбуженной и повторит следующим заходом.",
@@ -29027,7 +29027,7 @@
             "claim": [
               {
                 "quote": "Строка, оставшаяся стоять, это код 1: тик по нему не считает её разбуженной и повторит следующим заходом.",
-                "location": "tools/taskctl/main.go:1157",
+                "location": "tools/taskctl/main.go:1155",
                 "value": "os.Exit(1)",
                 "text": "При failed команда wake завершает процесс кодом 1. Тик по p.returncode != 0 в tools/devkitctl/watch.py:1670 сообщает о повторе сохранившихся ожидающих строк.",
                 "verdict": "checked"
@@ -29035,39 +29035,39 @@
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:1157",
+                "location": "tools/taskctl/main.go:1155",
                 "text": "Код ошибки даёт периодическому вызову возможность повторить ожидающие строки вместе со следующим обходом."
               }
             ]
           }
         },
         {
-          "object": "tools/taskctl/main.go:1264",
-          "location": "tools/taskctl/main.go:1273",
-          "observation": "Передача через stdin защищает Markdown с обратными кавычками от подстановки на стороне командной оболочки.",
+          "object": "tools/taskctl/main.go:1262",
+          "location": "tools/taskctl/main.go:1270",
+          "observation": "Подсказывает способ передать Markdown с обратными кавычками без обработки оболочкой.",
           "result": "checked",
-          "comment_quote": "Без позиционного текста замечание читается со stdin (DK-452): текст с обратными кавычками, переданный аргументом, bash разворачивает подстановкой, а heredoc с одинарными кавычками довозит его дословно.",
+          "comment_quote": "Без позиционного текста замечание читается со stdin (DK-452): bash разворачивает обратные кавычки внутри двойных кавычек, а heredoc с кавычками у маркера передаёт такой текст дословно.",
           "facts": {
             "claim": [
               {
-                "quote": "Без позиционного текста замечание читается со stdin (DK-452): текст с обратными кавычками, переданный аргументом, bash разворачивает подстановкой, а heredoc с одинарными кавычками довозит его дословно.",
-                "location": "tools/taskctl/main.go:1273",
+                "quote": "Без позиционного текста замечание читается со stdin (DK-452): bash разворачивает обратные кавычки внутри двойных кавычек, а heredoc с кавычками у маркера передаёт такой текст дословно.",
+                "location": "tools/taskctl/main.go:1270",
                 "value": "readStdinAs(",
-                "text": "Если позиционный список содержит только ID, текст берётся из stdin, подсказка показывает heredoc с одинарными кавычками.",
+                "text": "При единственном позиционном аргументе readStdinAs читает текст со stdin. Подсказка приводит heredoc с одинарными кавычками у маркера. Проба bash подтвердила подстановку внутри двойных кавычек и буквальный ввод из heredoc.",
                 "verdict": "checked"
               }
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:1273",
-                "text": "Передача через stdin защищает Markdown с обратными кавычками от подстановки на стороне командной оболочки."
+                "location": "tools/taskctl/main.go:1270",
+                "text": "Подсказывает способ передать Markdown с обратными кавычками без обработки оболочкой."
               }
             ]
           }
         },
         {
-          "object": "tools/taskctl/main.go:1529",
-          "location": "tools/taskctl/main.go:1546",
+          "object": "tools/taskctl/main.go:1527",
+          "location": "tools/taskctl/main.go:1544",
           "observation": "Изолирует флаги отдельной команды team от остальных веток общей CLI.",
           "result": "checked",
           "comment_quote": "Подкоманда срезается по сырой строке, флаги разбирает своя ветка: общий разбор не знает --kind и --role, а переносить их наверх значило бы раздуть шапку команды ради одной подкоманды.",
@@ -29075,7 +29075,7 @@
             "claim": [
               {
                 "quote": "Подкоманда срезается по сырой строке, флаги разбирает своя ветка: общий разбор не знает --kind и --role, а переносить их наверх значило бы раздуть шапку команды ради одной подкоманды.",
-                "location": "tools/taskctl/main.go:1546",
+                "location": "tools/taskctl/main.go:1544",
                 "value": "frame.ParseArgs(af, args[2:])",
                 "text": "После dispatch по args[1] создаётся свой FlagSet для team add, в нём зарегистрированы kind и role на 1540 и 1544; разбирается только хвост args[2:].",
                 "verdict": "checked"
@@ -29083,7 +29083,7 @@
             ],
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:1546",
+                "location": "tools/taskctl/main.go:1544",
                 "text": "Изолирует флаги отдельной команды team от остальных веток общей CLI."
               }
             ]
@@ -31159,7 +31159,7 @@
               },
               {
                 "location": "tools/devkitctl/watch.py:1792",
-                "text": "Сторожок и taskctl close через tools/taskctl/ops.go:1409 вызывают именно разлив.",
+                "text": "Сторожок и taskctl close через tools/taskctl/ops.go:1422 вызывают именно разлив.",
                 "quote": "Разлив зовут сторожок и taskctl close.",
                 "value": "\"ship\", \"--drain\"",
                 "verdict": "checked"
@@ -31927,7 +31927,7 @@
                 "verdict": "checked"
               },
               {
-                "location": "tools/taskctl/ops.go:1254",
+                "location": "tools/taskctl/ops.go:1266",
                 "text": "Закрытие переносит этапы в карточку до архивации. Переход делает то же на 858.",
                 "quote": "При смене статуса и закрытии задачи переносим накопленные записи в карточку.",
                 "value": "flushStages(root, p.ID, time.Now())",
@@ -32287,11 +32287,11 @@
           "path": "tools/taskctl/main.go",
           "objects": [
             "tools/taskctl/main.go:561",
-            "tools/taskctl/main.go:768",
-            "tools/taskctl/main.go:1130",
-            "tools/taskctl/main.go:1153",
-            "tools/taskctl/main.go:1264",
-            "tools/taskctl/main.go:1529"
+            "tools/taskctl/main.go:766",
+            "tools/taskctl/main.go:1128",
+            "tools/taskctl/main.go:1151",
+            "tools/taskctl/main.go:1262",
+            "tools/taskctl/main.go:1527"
           ]
         },
         {
@@ -32501,11 +32501,11 @@
         "tools/taskctl/clitx.go:296",
         "tools/taskctl/gate.go:182",
         "tools/taskctl/main.go:561",
-        "tools/taskctl/main.go:768",
-        "tools/taskctl/main.go:1130",
-        "tools/taskctl/main.go:1153",
-        "tools/taskctl/main.go:1264",
-        "tools/taskctl/main.go:1529",
+        "tools/taskctl/main.go:766",
+        "tools/taskctl/main.go:1128",
+        "tools/taskctl/main.go:1151",
+        "tools/taskctl/main.go:1262",
+        "tools/taskctl/main.go:1527",
         "tools/taskctl/ops.go:334",
         "tools/taskctl/ops.go:379",
         "tools/taskctl/ops.go:729",
@@ -33674,46 +33674,46 @@
           "symbol": "main",
           "location": "tools/taskctl/main.go:561",
           "comment_fragments": [
-            "Подкоманда узнаётся точным совпадением первого позиционного аргумента, тем же способом, каким узнавался list: иначе «draft defer XR-008 причина» завёл бы черновик с текстом «defer», выбросив ID и причину."
+            "Подкоманда узнаётся точным совпадением первого позиционного аргумента; так defer не превращается в текст нового черновика."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:768",
+          "object": "tools/taskctl/main.go:766",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:768",
+          "location": "tools/taskctl/main.go:766",
           "comment_fragments": [
             "Страж стоит до счёта аргументов: у «draft add \"текст\"» лишний аргумент есть, но сказать про него надо не «лишний», а что подкоманды add у draft нет."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1130",
+          "object": "tools/taskctl/main.go:1128",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1130",
+          "location": "tools/taskctl/main.go:1128",
           "comment_fragments": [
             "При CodeBusy причина идёт в stderr.",
             "Тик откладывает подъём и обрабатывает этот случай по коду выхода."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1153",
+          "object": "tools/taskctl/main.go:1151",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1153",
+          "location": "tools/taskctl/main.go:1151",
           "comment_fragments": [
             "Строка, оставшаяся стоять, это код 1: тик по нему не считает её разбуженной и повторит следующим заходом."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1264",
+          "object": "tools/taskctl/main.go:1262",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1264",
+          "location": "tools/taskctl/main.go:1262",
           "comment_fragments": [
-            "Без позиционного текста замечание читается со stdin (DK-452): текст с обратными кавычками, переданный аргументом, bash разворачивает подстановкой, а heredoc с одинарными кавычками довозит его дословно."
+            "Без позиционного текста замечание читается со stdin (DK-452): bash разворачивает обратные кавычки внутри двойных кавычек, а heredoc с кавычками у маркера передаёт такой текст дословно."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1529",
+          "object": "tools/taskctl/main.go:1527",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1529",
+          "location": "tools/taskctl/main.go:1527",
           "comment_fragments": [
             "Подкоманда срезается по сырой строке, флаги разбирает своя ветка: общий разбор не знает --kind и --role, а переносить их наверх значило бы раздуть шапку команды ради одной подкоманды."
           ]
@@ -35558,8 +35558,8 @@
       "evidence": [
         {
           "object": "block-76ff3ff8f504faa3-1",
-          "location": "tools/dashboard/runs.go:586",
-          "observation": "Точка входа дашборда остаётся в taskhead.Raise. В списке изменённых файлов нет tools/dashboard. Новые проверки лежат в общем internal/uigate и taskhead, вызов между доменами дашборда не добавлен.",
+          "location": "tools/dashboard/runs.go:587",
+          "observation": "Для запуска и продолжения дашборд задаёт AutomaticContinuation в startTaskSession и вызывает общий taskhead.Raise. DK-1796 добавляет подтверждение смешанной приёмки через отдельную ветвь runStart, которая передаёт закрытие в taskctl. Новые правила запуска DK-1772 остаются в общем internal/uigate и taskhead.",
           "result": "checked"
         }
       ],

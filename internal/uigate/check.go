@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -15,18 +16,19 @@ const (
 )
 
 type Result struct {
-	Version          int    `json:"version"`
-	Task             string `json:"task"`
-	Status           string `json:"status"`
-	Code             string `json:"code"`
-	Reason           string `json:"reason"`
-	Next             string `json:"next"`
-	Subject          string `json:"subject,omitempty"`
-	Material         string `json:"material,omitempty"`
-	PreviousSubject  string `json:"previous_subject,omitempty"`
-	PreviousMaterial string `json:"previous_material,omitempty"`
-	ConsentTask      string `json:"consent_task,omitempty"`
-	Snapshot         string `json:"snapshot,omitempty"`
+	Version          int              `json:"version"`
+	Task             string           `json:"task"`
+	Status           string           `json:"status"`
+	Code             string           `json:"code"`
+	Reason           string           `json:"reason"`
+	Next             string           `json:"next"`
+	Subject          string           `json:"subject,omitempty"`
+	Material         string           `json:"material,omitempty"`
+	PreviousSubject  string           `json:"previous_subject,omitempty"`
+	PreviousMaterial string           `json:"previous_material,omitempty"`
+	ConsentTask      string           `json:"consent_task,omitempty"`
+	Snapshot         string           `json:"snapshot,omitempty"`
+	Historical       *HistoricalStart `json:"historical,omitempty"`
 }
 
 func (r Result) outcome(status, code, reason, next string) Result {
@@ -36,6 +38,38 @@ func (r Result) outcome(status, code, reason, next string) Result {
 
 func (r Result) AllowsWork() bool {
 	return r.Status == Ready || r.Status == PreparationReady
+}
+
+func (r Result) String() string {
+	var out strings.Builder
+	fmt.Fprintf(&out, "%s (%s, %s)\n%s\n", r.Task, r.Status, r.Code, r.Reason)
+	for _, value := range []struct{ label, id string }{
+		{"Предмет", r.Subject}, {"Материал", r.Material},
+		{"Прежний предмет", r.PreviousSubject}, {"Прежний материал", r.PreviousMaterial},
+		{"Задача дизайна", r.ConsentTask}, {"Снимок", r.Snapshot},
+	} {
+		if value.id != "" {
+			fmt.Fprintf(&out, "%s %s\n", value.label, value.id)
+		}
+	}
+	if h := r.Historical; h != nil {
+		fmt.Fprintf(&out, "Исторический переход %s (%s -> %s)\nИсходный коммит доски %s\n", h.Transition, h.From, h.To, h.BoardCommit)
+	}
+	fmt.Fprintf(&out, "Дальше\n%s", r.Next)
+	return out.String()
+}
+
+type RefusalError struct {
+	Result Result
+}
+
+func (e RefusalError) Error() string { return e.Result.String() }
+
+func (r Result) Refusal() error {
+	if r.AllowsWork() {
+		return nil
+	}
+	return RefusalError{Result: r}
 }
 
 type Files struct {

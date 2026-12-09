@@ -1069,7 +1069,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			return "", fmt.Errorf("в worktree %s стоит ветка %s, а сливается %s: запускать merge из дерева задачи или из основного чекаута", wt, branch, p.ID)
 		}
 	case branch == main:
-		l, err := taskWorktree(root, p.ID)
+		l, _, err := lookupTaskWorktree(root, func(branch string) bool { return branchOfTask(branch, p.ID) })
 		if err != nil {
 			return "", err
 		}
@@ -1104,6 +1104,18 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if cur != main {
 			return "", fmt.Errorf("ветка задачи в worktree %s, а основной чекаут стоит на %s: перевести его на %s и повторить", wt, cur, main)
 		}
+	}
+	workDir, boardRef := root, ""
+	if wt != "" {
+		workDir = wt
+	} else {
+		boardRef = "refs/heads/" + main
+	}
+	admission, err := readUIAdmission(root, boardRef, workDir, "", p.ID, true)
+	if err != nil {
+		return "", err
+	}
+	if wt != "" {
 		st, err := git(wt, "status", "--porcelain", "--untracked-files=no")
 		if err != nil {
 			return "", err
@@ -1122,7 +1134,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err := requireCleanScoped(root, mergePaths); err != nil {
 		return "", err
 	}
-	b, err := loadBoard(root)
+	checkBoardRef := ""
+	if admission.Enforced {
+		checkBoardRef = boardRef
+	}
+	b, err := loadBoardRef(root, checkBoardRef)
 	if err != nil {
 		return "", err
 	}
@@ -1279,10 +1295,6 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	}
 	// Ребейз и тесты идут там, где ветка стоит в чекауте: в worktree задачи
 	// либо в основном дереве (старый путь без worktree).
-	workDir := root
-	if wt != "" {
-		workDir = wt
-	}
 	before, err := git(workDir, "rev-parse", "HEAD")
 	if err != nil {
 		return "", err
@@ -1292,24 +1304,35 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		stageOpen(root, p.ID, stage.Merge, "shipctl merge")
 		defer stageClose(root, p.ID, stage.Merge)
 	}
+	if err := confirmUIAdmissions(root, admission); err != nil {
+		return "", err
+	}
+	candidate := uiMergeCandidate{root: root, boardRef: boardRef, source: workDir, before: before, main: main, admission: admission}
+	defer candidate.close()
+	testDir := workDir
 	// Ветка, уже вобравшая main слиянием, в ребейзе не нуждается: fast-forward
 	// у неё есть, а ребейз тут не бездействует, он расплющивает сшивку и
 	// возвращает разведённые конфликты по одному на коммит. На длинной ветке
 	// это отказ навсегда: развести их заново нечем, и слияние упирается
 	// намертво (DK-637).
 	if _, err := git(workDir, "merge-base", "--is-ancestor", main, "HEAD"); err != nil {
-		if out, err := git(workDir, "rebase", main); err != nil {
+		if admission.Enforced {
+			testDir, err = candidate.rebase(before)
+			if err != nil {
+				return "", err
+			}
+		} else if out, err := git(workDir, "rebase", main); err != nil {
 			git(workDir, "rebase", "--abort")
 			return "", fmt.Errorf("%w: ребейз на %s не прошёл, разбирать руками:\n%s", errRebaseConflict, main, cmdoutFrame(workDir, "git-rebase", out))
 		}
 	}
-	if err := reviewAuditGate(workDir, p.ID, true, ""); err != nil {
+	if err := reviewAuditGate(testDir, p.ID, true, ""); err != nil {
 		return "", fmt.Errorf("после ребейза: %w", err)
 	}
 	// Тесты идут не в workDir, а в свежем дереве на ребейзнутом коммите и в
 	// собранном окружении: прогретый чекаут и живые HOME с PATH прячут
 	// дефекты класса «зелено у исполнителя, красно на чужой машине».
-	sha, err := git(workDir, "rev-parse", "HEAD")
+	sha, err := git(testDir, "rev-parse", "HEAD")
 	if err != nil {
 		return "", err
 	}
@@ -1335,12 +1358,18 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			sha[:min(len(sha), 12)], verdict, why, cmdoutFrame(workDir, "test", out))
 		return "", &redError{Own: own, Load: load, Why: verdict, base: main, before: before, tested: sha, err: full}
 	}
-	if wt == "" {
-		if _, err := git(root, "checkout", main); err != nil {
-			return "", err
+	var preSha, mergedSHA string
+	var catchUps int
+	if admission.Enforced {
+		preSha, mergedSHA, catchUps, err = candidate.merge(sha, wt == "")
+	} else {
+		if wt == "" {
+			if _, err := git(root, "checkout", main); err != nil {
+				return "", err
+			}
 		}
+		preSha, catchUps, err = ffCatchUp(root, workDir, wt, main, branch)
 	}
-	preSha, catchUps, err := ffCatchUp(root, workDir, wt, main, branch)
 	if err != nil {
 		return "", err
 	}
@@ -1354,7 +1383,13 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		}
 	}
 	var wtNote string
-	if wt != "" {
+	var cleanupErr error
+	if admission.Enforced {
+		cleanupErr = candidate.prepareCleanup(branch, wt, mergedSHA)
+	}
+	if cleanupErr != nil {
+		wtNote = fmt.Sprintf("ветка %s осталась после слияния: %v", branch, cleanupErr)
+	} else if wt != "" {
 		// Копия окна не сносится: в ней живёт окно редактора, и удалённая
 		// директория убивает окно вместе с сессией (DK-192). Дерево на задачу
 		// одноразовое, у него хозяин субагент, и уборка там нужное свойство.
@@ -1607,19 +1642,21 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := requireCleanShip(root, nil); err != nil {
-		return "", err
-	}
 	// Тег точки выката подтягивается до расчёта очереди и состава поезда,
 	// под уже взятым замком: чужой выкат в origin по отставшему тегу считался
 	// бы ждущим и ронял бы ship воротами strays либо занятой очередью (DK-1251).
 	if err := syncDeployTag(root); err != nil {
 		return "", err
 	}
-	if _, err := git(root, "checkout", main); err != nil {
+	current, err := git(root, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil {
 		return "", err
 	}
-	b, err := loadBoard(root)
+	boardRef := ""
+	if current != main {
+		boardRef = "refs/heads/" + main
+	}
+	b, err := loadBoardRef(root, boardRef)
 	if err != nil {
 		return "", err
 	}
@@ -1628,7 +1665,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		return "", err
 	}
 	for _, row := range b.sects["in-progress"] {
-		_, pending, err := movePending(root, row.ID)
+		_, pending, err := movePendingAt(root, boardRef, row.ID)
 		if err != nil {
 			return "", err
 		}
@@ -1636,8 +1673,20 @@ func cmdShip(root string, p ShipParams) (string, error) {
 			protected = append(protected, row.ID)
 		}
 	}
+	initial, err := shipUIAdmissions(root, boardRef, protected)
+	if err != nil {
+		return "", err
+	}
 	if err := requireCleanShip(root, protected); err != nil {
 		return "", err
+	}
+	if err := confirmUIAdmissions(root, initial...); err != nil {
+		return "", err
+	}
+	if boardRef != "" {
+		if _, err := git(root, "checkout", main); err != nil {
+			return "", err
+		}
 	}
 	var msg []string
 	// Хвост прошлого выката доводится раньше всего остального: строка с
@@ -1694,6 +1743,10 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		}
 		return drainOr(p.Drain, fmt.Errorf("поезд пуст: после точки последнего выката нет слитых задач (копит их merge --train)"))
 	}
+	admissions, err := shipUIAdmissions(root, "", train)
+	if err != nil {
+		return withTail("", err)
+	}
 	for _, id := range train {
 		if err := failureGate(b, id); err != nil {
 			return withTail(drainOr(p.Drain, fmt.Errorf("состав поезда (%s) заблокирован: %w", strings.Join(train, ", "), err)))
@@ -1743,6 +1796,9 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		if failed.Artifact == artifact {
 			return withTail(drainOr(true, fmt.Errorf("выкат того же артефакта (%s) ранее не прошёл: %s; повтор вручную: shipctl ship", strings.Join(failed.Tasks, ", "), failed.Reason)))
 		}
+	}
+	if err := confirmUIAdmissions(root, admissions...); err != nil {
+		return withTail("", err)
 	}
 	rememberFailure := func(reason string) string {
 		if err := saveDrainFailure(root, drainFailure{Artifact: artifact, Tasks: train, Reason: reason}); err != nil {

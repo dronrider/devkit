@@ -16,6 +16,7 @@ import (
 	"github.com/dronrider/devkit/internal/merged"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/trace"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 // Очередь слияний (DK-1218, третья строка DoD цели DK-1084).
@@ -227,6 +228,7 @@ type queueItem struct {
 	Wait    string
 	Diff    string
 	Confirm bool
+	UIWait  *uigate.RefusalError
 }
 
 // queueRows собирает состав очереди: строки In progress с веткой, по
@@ -275,12 +277,18 @@ func queueRows(root string, b *board) ([]queueItem, error) {
 		// Слияние берёт ветку дерева задачи или текущую, а список веток отдаёт
 		// первую по алфавиту: готовность обязана мерить ту же ветку, что уедет
 		// в main.
+		boardRef, codeRoot, codeRef := "", root, "refs/heads/"+codeBranch
+		if current != main {
+			boardRef = "refs/heads/" + main
+		}
 		if current != main && branchOfTask(current, r.ID) {
 			codeBranch = current
-		} else if wt, werr := taskWorktree(root, r.ID); werr != nil {
+			codeRef = ""
+		} else if wt, _, werr := lookupTaskWorktree(root, func(branch string) bool { return branchOfTask(branch, r.ID) }); werr != nil {
 			return nil, werr
 		} else if wt != nil {
 			codeBranch = wt.Branch
+			codeRoot, codeRef = wt.Path, ""
 		}
 		mark := *st.mark(r.ID)
 		if mark.Code != "" {
@@ -304,6 +312,14 @@ func queueRows(root string, b *board) ([]queueItem, error) {
 					mark = queueMark{Block: mark.Block, RegcheckPending: mark.RegcheckPending, Ready: mark.Ready}
 				}
 			}
+		}
+		if _, err := readUIAdmission(root, boardRef, codeRoot, codeRef, r.ID, true); err != nil {
+			var uiWait uigate.RefusalError
+			if errors.As(err, &uiWait) {
+				items = append(items, queueItem{ID: r.ID, Title: r.Title, Rank: r.Rank, Mark: mark, Wait: firstLine(err.Error()), UIWait: &uiWait})
+				continue
+			}
+			return nil, err
 		}
 		why, diff, confirm := queueReadiness(root, main, codeBranch, r.ID, b.rowOf(r.ID).Type, code, mark)
 		items = append(items, queueItem{ID: r.ID, Title: r.Title, Rank: r.Rank, Mark: mark, Wait: why, Diff: diff, Confirm: confirm})
@@ -767,6 +783,17 @@ func queueTry(root string, item queueItem, p QueueParams) (merged bool, note str
 	if say == nil {
 		say = func(string) {}
 	}
+	waitForUI := func(wait uigate.RefusalError) string {
+		report.Failed, report.Waiting = false, true
+		block, changed := queueSetBlock(root, id, queueBlock{
+			Code: wait.Result.Code, Reason: wait.Result.Reason, Owner: "исполнитель " + id, Resume: wait.Result.Next,
+		})
+		report.Block, report.Changed = &block, changed
+		return wait.Error()
+	}
+	if item.UIWait != nil {
+		return false, "", false, waitForUI(*item.UIWait)
+	}
 	if item.Wait != "" {
 		// Готовность спрашивается до заказа слияния (DK-1650): ворота merge
 		// и так отказали бы неготовой строке, но попытка оставляла бы след в
@@ -810,12 +837,15 @@ func queueTry(root string, item queueItem, p QueueParams) (merged bool, note str
 	var red *redError
 	var waiting *dependencyWait
 	var regcheck *trace.RegcheckPending
+	var uiWait uigate.RefusalError
 	saveBlock := func(block queueBlock) {
 		block.Owner = "исполнитель " + id
 		block, report.Changed = queueSetBlock(root, id, block)
 		report.Block = &block
 	}
 	switch {
+	case errors.As(mergeErr, &uiWait):
+		return false, "", false, waitForUI(uiWait)
 	case errors.As(mergeErr, &regcheck):
 		report.Failed, report.Waiting = false, true
 		reason := "нет зелёного regcheck от " + regcheck.Since.Format(time.RFC3339)

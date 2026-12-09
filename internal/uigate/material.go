@@ -36,20 +36,9 @@ func ReadMaterial(root string, material Material) (Files, error) {
 
 	files := slices.Clone(material.Files)
 	slices.Sort(files)
-	args := append([]string{"--no-replace-objects", "--literal-pathspecs", "ls-tree", "-rz", material.Commit, "--"}, files...)
-	tree, err := gitrun.RunRaw(root, args, limit)
+	blobs, err := materialBlobs(root, material.Commit, files, limit)
 	if err != nil {
-		return Files{}, fmt.Errorf("состав комплекта в Git недоступен: %w", err)
-	}
-	blobs := make(map[string]string, len(files))
-	for row := range strings.SplitSeq(tree, "\x00") {
-		entry, name, found := strings.Cut(row, "\t")
-		if found {
-			fields := strings.Fields(entry)
-			if len(fields) == 3 && (fields[0] == "100644" || fields[0] == "100755") && fields[1] == "blob" {
-				blobs[name] = fields[2]
-			}
-		}
+		return Files{}, err
 	}
 	committed := make([]filePrint, 0, len(files))
 	rawWorktree := make([]filePrint, 0, len(files))
@@ -60,10 +49,7 @@ func ReadMaterial(root string, material Material) (Files, error) {
 	}
 	defer dir.Close()
 	for _, name := range files {
-		blob, found := blobs[name]
-		if !found {
-			return Files{}, fmt.Errorf("выбранный путь %q отсутствует в Git-коммите %s или не является обычным файлом", name, material.Commit)
-		}
+		blob := blobs[name]
 		content, err := gitrun.RunRaw(root, []string{"--no-replace-objects", "cat-file", "blob", blob}, limit)
 		if err != nil {
 			return Files{}, fmt.Errorf("выбранный файл %q в Git недоступен: %w", name, err)
@@ -92,6 +78,72 @@ func ReadMaterial(root string, material Material) (Files, error) {
 		Committed: digest("mat1-", committed), Worktree: digest("mat1-", worktree),
 		rawWorktree: digest("mat1-", rawWorktree),
 	}, nil
+}
+
+// readMaterialAt compares bytes for selected files in two immutable trees.
+func readMaterialAt(root string, material Material, at string) (Files, error) {
+	if err := material.validate(); err != nil {
+		return Files{}, err
+	}
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return Files{}, err
+	}
+	resolved, err := gitrun.RunRaw(root, []string{"--no-replace-objects", "rev-parse", "--verify", material.Commit + "^{commit}"}, limit)
+	if err != nil || strings.TrimSpace(resolved) != material.Commit {
+		return Files{}, fmt.Errorf("Git-коммит %s недоступен", material.Commit)
+	}
+	names := slices.Clone(material.Files)
+	slices.Sort(names)
+	committed, err := materialBlobs(root, material.Commit, names, limit)
+	if err != nil {
+		return Files{}, err
+	}
+	current, err := materialBlobs(root, at, names, limit)
+	if err != nil {
+		return Files{}, err
+	}
+	var expected, actual []filePrint
+	for _, name := range names {
+		content, err := gitrun.RunRaw(root, []string{"--no-replace-objects", "cat-file", "blob", committed[name]}, limit)
+		if err != nil {
+			return Files{}, err
+		}
+		effective := content
+		if current[name] != committed[name] {
+			effective, err = gitrun.RunRaw(root, []string{"--no-replace-objects", "cat-file", "blob", current[name]}, limit)
+			if err != nil {
+				return Files{}, err
+			}
+		}
+		expected = append(expected, filePrint{name, fileSHA([]byte(content))})
+		actual = append(actual, filePrint{name, fileSHA([]byte(effective))})
+	}
+	return Files{Committed: digest("mat1-", expected), Worktree: digest("mat1-", actual)}, nil
+}
+
+func materialBlobs(root, ref string, names []string, limit time.Duration) (map[string]string, error) {
+	args := append([]string{"--no-replace-objects", "--literal-pathspecs", "ls-tree", "-rz", ref, "--"}, names...)
+	tree, err := gitrun.RunRaw(root, args, limit)
+	if err != nil {
+		return nil, fmt.Errorf("состав комплекта в Git недоступен: %w", err)
+	}
+	blobs := make(map[string]string, len(names))
+	for row := range strings.SplitSeq(tree, "\x00") {
+		entry, name, found := strings.Cut(row, "\t")
+		if found {
+			fields := strings.Fields(entry)
+			if len(fields) == 3 && (fields[0] == "100644" || fields[0] == "100755") && fields[1] == "blob" {
+				blobs[name] = fields[2]
+			}
+		}
+	}
+	for _, name := range names {
+		if blobs[name] == "" {
+			return nil, fmt.Errorf("выбранный путь %q отсутствует в Git-коммите %s или не является обычным файлом", name, ref)
+		}
+	}
+	return blobs, nil
 }
 
 type filePrint struct {

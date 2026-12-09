@@ -12,6 +12,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/attime"
 	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/uigate"
 	"github.com/dronrider/devkit/internal/works"
 )
 
@@ -279,6 +280,8 @@ func armedWaiters(root string, b *Board, arch *Archive) ([]waiter, []string) {
 	var notes []string
 	var ed *edges
 	var gates *armGates
+	var uiProject uigate.Project
+	var code string
 	live := map[string]bool{}
 	for _, r := range b.Rows {
 		if r.Sect != SectBacklog || !armed(r.Title) {
@@ -313,6 +316,10 @@ func armedWaiters(root string, b *Board, arch *Archive) ([]waiter, []string) {
 		}
 		if gates == nil {
 			gates = newArmGates(root, b)
+			uiProject = uigate.LoadProject(uiBoardRoot(root))
+			if uiProject.Enforced {
+				code = reviewCodeDir(root, "")
+			}
 		}
 		if why := gates.pass(r.ID); why != "" {
 			id := r.ID
@@ -321,6 +328,13 @@ func armedWaiters(root string, b *Board, arch *Archive) ([]waiter, []string) {
 			}
 			out = append(out, waiter{ID: r.ID, Class: classArm, Said: why})
 			continue
+		}
+		if uiProject.Enforced {
+			if err := taskUIAdmission(uiProject, code, r.ID).Require(); err != nil {
+				out = append(out, waiter{ID: r.ID, Class: classArm, Said: err.Error()})
+				notes = append(notes, err.Error())
+				continue
+			}
 		}
 		// Ворота пропустили: прошлый отказ больше не правда, и файл уходит,
 		// не дожидаясь старта строки.
@@ -417,6 +431,10 @@ func armState(root string, ed *edges, r *Row) *armView {
 // незакрытой цели взвод не получают (решение 1). Аргумент --at ставит часовое
 // условие (решение 6): строка стартует не раньше назначенного местного часа.
 func cmdArm(root, id, at string, off bool, c CommitOpts) (string, error) {
+	return armTask(root, "", id, at, off, c)
+}
+
+func armTask(root, start, id, at string, off bool, c CommitOpts) (string, error) {
 	if err := c.validate(); err != nil {
 		return "", err
 	}
@@ -471,6 +489,9 @@ func cmdArm(root, id, at string, off bool, c CommitOpts) (string, error) {
 		}
 		ed, err = newEdgesChecked(root, b, arch)
 		if err != nil {
+			return "", err
+		}
+		if err := checkUIWork(root, start, id); err != nil {
 			return "", err
 		}
 	}

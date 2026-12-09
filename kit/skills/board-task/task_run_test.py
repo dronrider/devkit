@@ -3385,6 +3385,22 @@ class TestStartupRecovery(unittest.TestCase):
             self.assertIn('неизвестная команда "guard"', f.read())
         self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
 
+    def test_ui_refusal_stops_launch_and_next_work_order(self):
+        for entry in ("launch", "next-order"):
+            with self.subTest(entry=entry):
+                refused = subprocess.CompletedProcess([], 1, "", "DK-1 (not-ready, material-changed)")
+                self.pipe.guard_material = unittest.mock.Mock()
+                with unittest.mock.patch.object(task_run.subprocess, "run", return_value=refused) as run, \
+                        unittest.mock.patch.object(task_run.subprocess, "Popen") as launch:
+                    with self.assertRaises(SystemExit):
+                        if entry == "launch":
+                            self.pipe.launch_client(["client"], {})
+                        else:
+                            self.pipe.send_order("Продолжай выполнение DK-1")
+                launch.assert_not_called()
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual(run.call_args.args[0], ["taskctl", "ui", "check", "DK-1", "--work"])
+
     def test_dead_initial_client_keeps_terminal_output(self):
         self.pipe.preflight = lambda: "in-progress"
         self.pipe.raise_head = unittest.mock.Mock()

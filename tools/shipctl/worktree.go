@@ -141,23 +141,12 @@ func taskWorktree(root, id string) (*worktreeInfo, error) {
 // упирались бы в несуществующий путь.
 func taskWorktreeBy(root string, match func(string) bool) (*worktreeInfo, error) {
 	for attempt := 0; ; attempt++ {
-		_, linked, err := worktrees(root)
+		live, stale, err := lookupTaskWorktree(root, match)
 		if err != nil {
 			return nil, err
 		}
-		var stale *worktreeInfo
-		for i := range linked {
-			if !match(linked[i].Branch) {
-				continue
-			}
-			if _, err := os.Stat(linked[i].Path); err == nil {
-				return &linked[i], nil
-			}
-			stale = &linked[i]
-			break
-		}
-		if stale == nil {
-			return nil, nil
+		if live != nil || stale == nil {
+			return live, nil
 		}
 		if attempt > 0 {
 			return nil, fmt.Errorf("worktree %s числится в git, но директории нет и prune запись не снял", stale.Path)
@@ -166,6 +155,23 @@ func taskWorktreeBy(root string, match func(string) bool) (*worktreeInfo, error)
 			return nil, err
 		}
 	}
+}
+
+func lookupTaskWorktree(root string, match func(string) bool) (live, stale *worktreeInfo, err error) {
+	_, linked, err := worktrees(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, tree := range linked {
+		if !match(tree.Branch) {
+			continue
+		}
+		if _, err := os.Stat(tree.Path); err == nil {
+			return &tree, stale, nil
+		}
+		stale = &tree
+	}
+	return nil, stale, nil
 }
 
 // samePath сравнивает две директории по канону: git отдаёт пути развёрнутыми,
@@ -259,6 +265,8 @@ type StartParams struct {
 	// задачу. Ветка при этом заводится одинаково, различается только место: у
 	// задачи не должно появиться второго способа получить ветку.
 	Tree string
+
+	createWindow bool
 }
 
 // switchable проверяет, можно ли переключать готовое дерево на ветку задачи.
@@ -410,23 +418,17 @@ func cmdStart(root string, p StartParams) (string, error) {
 	if ticket != "" && codeRoot != root {
 		isTaskBranch = func(name string) bool { return corpBranchOfTicket(name, ticket) }
 	}
-	if l, err := taskWorktreeBy(codeRoot, isTaskBranch); err != nil {
+	live, stale, err := lookupTaskWorktree(codeRoot, isTaskBranch)
+	if err != nil {
 		return "", err
-	} else if l != nil && !(p.Tree != "" && samePath(l.Path, p.Tree)) {
-		busy := fmt.Sprintf("%s уже в работе: ветка %s в worktree %s", p.ID, l.Branch, l.Path)
-		if p.Tree != "" {
-			// Второе окно на занятой ветке: выложить её дважды git не даёт, и
-			// звать это надо своим именем. Ревьюверу ветка нужна на чтение, и
-			// берётся она detached, а замечания едут в файл задачи.
-			busy += "; выложить её вторым деревом нельзя, на чтение брать detached (git -C " + p.Tree + " checkout --detach " + l.Branch + "), коммиты в ветку идут только из занявшего дерева"
-		}
-		return "", fmt.Errorf("%s", busy)
 	}
 	// Второй заход на задачу: ветка осталась с прошлого раза, worktree
 	// заводится на неё, а не на новую от main. Уцелевшая ветка сильнее
 	// --slug, иначе у задачи молча появлялась бы вторая ветка.
 	exists := false
-	if names, err := git(codeRoot, "branch", "--list", "--format=%(refname:short)"); err == nil {
+	if live != nil {
+		branch, exists = live.Branch, true
+	} else if names, err := git(codeRoot, "branch", "--list", "--format=%(refname:short)"); err == nil {
 		for _, n := range strings.Split(names, "\n") {
 			if isTaskBranch(n) {
 				branch, exists = n, true
@@ -434,19 +436,50 @@ func cmdStart(root string, p StartParams) (string, error) {
 			}
 		}
 	}
+	codeTree, codeRef := codeRoot, ""
+	if live != nil {
+		codeTree = live.Path
+	} else if exists {
+		codeRef = "refs/heads/" + branch
+	}
+	admission, err := readUIAdmission(root, "", codeTree, codeRef, p.ID, sect == "in-progress")
+	if err != nil {
+		return "", err
+	}
+	if live != nil && !(p.Tree != "" && samePath(live.Path, p.Tree)) {
+		busy := fmt.Sprintf("%s уже в работе: ветка %s в worktree %s", p.ID, live.Branch, live.Path)
+		if p.Tree != "" {
+			// Второе окно на занятой ветке: выложить её дважды git не даёт, и
+			// звать это надо своим именем. Ревьюверу ветка нужна на чтение, и
+			// берётся она detached, а замечания едут в файл задачи.
+			busy += "; выложить её вторым деревом нельзя, на чтение брать detached (git -C " + p.Tree + " checkout --detach " + live.Branch + "), коммиты в ветку идут только из занявшего дерева"
+		}
+		return "", fmt.Errorf("%s", busy)
+	}
 	wtPath := treePath(codeRoot, low)
 	place := "worktree"
+	newWindow := false
 	if p.Tree != "" {
 		wtPath, place = p.Tree, "копии окна"
+		if p.createWindow {
+			tree, exists, err := findWindowTree(root)
+			if err != nil {
+				return "", err
+			}
+			wtPath, newWindow = tree, !exists
+		}
 		// Чистота проверяется до перевода доски: отказ тогда ничего не успел
 		// поменять, а перевод в In progress пришлось бы откатывать руками.
-		if err := switchable(wtPath, branch); err != nil {
-			return "", err
+		if !newWindow {
+			if err := switchable(wtPath, branch); err != nil {
+				return "", err
+			}
 		}
 	} else if _, err := os.Stat(wtPath); err == nil {
 		return "", fmt.Errorf("директория %s уже существует, сначала прибрать её", wtPath)
 	}
 	msg := []string{fmt.Sprintf("ветка %s в %s %s", branch, place, wtPath)}
+	var mvArgs []string
 	// Перевод доски коммитится раньше создания worktree: ветка тогда ветвится
 	// от main уже с коммитом перевода, и правки доски в дереве задачи не
 	// конфликтуют при ребейзе на merge.
@@ -455,15 +488,37 @@ func cmdStart(root string, p StartParams) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		mvArgs := []string{"-C", root, "move", p.ID, "in-progress", "-m", "docs(tasks): " + p.ID + " в работу"}
+		mvArgs = []string{"-C", root, "move", p.ID, "in-progress", "-m", "docs(tasks): " + p.ID + " в работу"}
 		if p.Push || plan.autonomous {
 			mvArgs = append(mvArgs, "--push")
 		}
+	}
+	if err := confirmUIAdmissions(root, admission); err != nil {
+		return "", err
+	}
+	if mvArgs != nil {
 		out, err := exec.Command("taskctl", mvArgs...).CombinedOutput()
 		if err != nil {
-			return "", fmt.Errorf("taskctl move: %v (%s); дочинить руками: taskctl move %s in-progress", err, strings.TrimSpace(string(out)), p.ID)
+			return "", fmt.Errorf("taskctl move: %v (%s)", err, strings.TrimSpace(string(out)))
 		}
 		msg = append(msg, "доска: "+strings.TrimSpace(string(out)))
+	}
+	if stale != nil {
+		if _, err := git(codeRoot, "worktree", "prune"); err != nil {
+			return "", err
+		}
+	}
+	if newWindow {
+		tree, note, err := ensureWindowTree(root)
+		if err != nil {
+			return "", err
+		}
+		wtPath = tree
+		if note != "" {
+			msg = append(msg, note)
+		}
+	} else if p.createWindow {
+		msg = append(msg, "копия окна: "+wtPath)
 	}
 	// Готовое дерево переключается на ветку, своё заводится вместе с ней.
 	where, args := codeRoot, []string{"worktree", "add", wtPath}

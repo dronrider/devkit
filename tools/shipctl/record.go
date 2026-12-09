@@ -157,14 +157,30 @@ func recordMoveDone(root, id string) error { return appendRecord(root, id, moveD
 // Файла или раздела нет значит не висит: так живут все задачи, слитые до
 // появления пометки.
 func movePending(root, id string) (reason string, pending bool, err error) {
-	data, err := os.ReadFile(taskFilePath(root, id))
-	if err != nil {
-		if os.IsNotExist(err) {
-			return "", false, nil
+	return movePendingAt(root, "", id)
+}
+
+func movePendingAt(root, ref, id string) (reason string, pending bool, err error) {
+	var doc string
+	if ref == "" {
+		data, err := os.ReadFile(taskFilePath(root, id))
+		if err != nil {
+			if os.IsNotExist(err) {
+				return "", false, nil
+			}
+			return "", false, err
 		}
-		return "", false, err
+		doc = string(data)
+	} else {
+		rel := "docs/tasks/" + id + ".md"
+		if paths, err := git(root, "ls-tree", "--name-only", ref, "--", rel); err != nil || paths == "" {
+			return "", false, err
+		}
+		if doc, err = git(root, "show", ref+":"+rel); err != nil {
+			return "", false, err
+		}
 	}
-	for _, ln := range taskform.SectionLines(string(data), mergedSection) {
+	for _, ln := range taskform.SectionLines(doc, mergedSection) {
 		t := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ln), "- "))
 		switch {
 		case strings.Contains(t, movePendingNote):

@@ -152,7 +152,7 @@ const usageText = `taskctl: механика канбан-доски docs/TASKS.
                                               без срока и паркует задачу
                                               причиной «вопрос: ...»
   ui set <ID> --file <путь|->                   записать классификацию UI из JSON
-  ui check <ID> [--json]                       показать основание допуска UI
+  ui check <ID> [--json | --work]              показать основание допуска UI или проверить право продолжить
   decide <ID> --ui-present [--json]            сохранить и показать снимок UI
   decide <ID> --ui-answer <снимок> --ui-verdict approve|reject --source <сообщение>
       --by человек "<дословный ответ>"         записать ответ на предъявленный снимок
@@ -795,9 +795,9 @@ func main() {
 		pos := frame.ParseArgs(fs, args[1:])
 		needArgs(pos, 2, 2, "move <ID> <статус> [--reason ...] [--dry-run]")
 		if *dry {
-			msg, err = cmdMoveDry(root(*dir), pos[0], pos[1])
+			msg, err = moveDry(root(*dir), *dir, pos[0], pos[1])
 		} else {
-			msg, err = cmdMove(root(*dir), pos[0], pos[1], *reason, c)
+			msg, err = moveTask(root(*dir), pos[0], pos[1], *reason, c, moveContext{start: *dir})
 		}
 	case "ask":
 		fs := flag.NewFlagSet("ask", flag.ExitOnError)
@@ -901,7 +901,11 @@ func main() {
 				p.Name = pos[1]
 			}
 		}
-		msg, err = cmdDecide(root(*dir), p)
+		if p.UI.active() {
+			msg, err = cmdDecide(uiMutationRoot(*dir), p)
+		} else {
+			msg, err = cmdDecide(root(*dir), p)
+		}
 	case "fail":
 		fs := flag.NewFlagSet("fail", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")
@@ -941,7 +945,7 @@ func main() {
 		commitFlags(fs, &c)
 		pos := frame.ParseArgs(fs, args[1:])
 		needArgs(pos, 1, 1, "arm <ID> [--at <время>] [--off] [-m ... --push]")
-		msg, err = cmdArm(root(*dir), pos[0], *at, *off, c)
+		msg, err = armTask(root(*dir), *dir, pos[0], *at, *off, c)
 	case "plan":
 		fs := flag.NewFlagSet("plan", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")
@@ -1137,7 +1141,7 @@ func main() {
 		noCommit := fs.Bool("no-commit", false, "не коммитить перевод строк")
 		quiet := fs.Bool("quiet", false, "молчать, когда будить некого")
 		pos := frame.ParseArgs(fs, args[1:])
-		out, failed, werr := cmdWake(root(*dir), pos, wakeOpts{commit: !*noCommit, push: *push, quiet: *quiet})
+		out, failed, werr := cmdWake(root(*dir), pos, wakeOpts{start: *dir, commit: !*noCommit, push: *push, quiet: *quiet})
 		if werr != nil {
 			fail(werr)
 		}
@@ -1503,7 +1507,7 @@ func main() {
 		limit := fs.Int("limit", batchDefaultLimit, "потолок пачки из agentctl budget")
 		resource := fs.String("resource", "slot", "дефицитный ресурс: slot или quota")
 		needArgs(frame.ParseArgs(fs, args[1:]), 0, 0, "slot [--limit N] [--resource slot|quota]")
-		msg, err = cmdSlot(root(*dir), *limit, *resource)
+		msg, err = selectSlot(root(*dir), *dir, *limit, *resource)
 	case "closable":
 		fs := flag.NewFlagSet("closable", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

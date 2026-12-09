@@ -70,8 +70,9 @@ type Material struct {
 
 type Record struct {
 	Classification
-	Presented *Snapshot  `json:"presented,omitempty"`
-	Decisions []Decision `json:"decisions,omitempty"`
+	Presented  *Snapshot        `json:"presented,omitempty"`
+	Decisions  []Decision       `json:"decisions,omitempty"`
+	Admissions []AdmissionProof `json:"admissions,omitempty"`
 }
 
 type Snapshot struct {

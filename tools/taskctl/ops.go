@@ -681,6 +681,15 @@ func mustNum(id string) int {
 var blockSufRe = regexp.MustCompile(`\s*\[блок: [^|\[]*\]\s*$`)
 
 func cmdMove(root, id, target, reason string, c CommitOpts) (string, error) {
+	return moveTask(root, id, target, reason, c, moveContext{})
+}
+
+type moveContext struct {
+	start       string
+	beforeWrite func() error
+}
+
+func moveTask(root, id, target, reason string, c CommitOpts, context moveContext) (string, error) {
 	if err := c.validate(); err != nil {
 		return "", err
 	}
@@ -707,7 +716,7 @@ func cmdMove(root, id, target, reason string, c CommitOpts) (string, error) {
 			return "", err
 		}
 	}
-	if row.Sect == target {
+	if row.Sect == target && target != SectInProgress {
 		return "", fmt.Errorf("%s уже в %s", id, target)
 	}
 	// Ворота старта стоят только на выходе из Backlog (решение 2 LLD DK-933).
@@ -728,10 +737,30 @@ func cmdMove(root, id, target, reason string, c CommitOpts) (string, error) {
 			return "", fmt.Errorf("%s ждёт предпосылку: %s; ребро «после» снимает слияние её работы в main либо закрытие, нельзя перевести в in-progress", id, edgeWords(held))
 		}
 	}
+	admission, err := moveUIAdmission(root, context.start, id, target)
+	if err != nil {
+		return "", err
+	}
 	if target == SectCheck {
 		if err := checkGate(root, row); err != nil {
 			return "", err
 		}
+	}
+	if row.Sect == target && !admission.PendingImplementation() {
+		return "", fmt.Errorf("%s уже в %s", id, target)
+	}
+	if c.Msg == "" {
+		if err := admission.RequireReceipt(); err != nil {
+			return "", err
+		}
+	}
+	if row.Sect == target {
+		card, err := saveMoveWithUI(root, id, nil, admission, context.beforeWrite)
+		if err != nil {
+			return "", err
+		}
+		tail, err := c.apply(root, []string{card})
+		return fmt.Sprintf("%s: допуск UI записан, строка в %s%s", id, target, tail), err
 	}
 	// Вопрос человеку паркует строку из любого статуса (RULES.board.md,
 	// «Трекинг задач» п. 4): ждать ответа может и нетронутая строка, и
@@ -779,7 +808,6 @@ func cmdMove(root, id, target, reason string, c CommitOpts) (string, error) {
 	disarmed := ""
 	if base, deps, debtSuf, armSuf, planSuf, assignSuf, dueSuf, controlSuf, acceptSuf, failSuf, blockSuf := splitTitle(moved.Title); row.Sect == SectBacklog && armSuf != "" {
 		moved.Title = joinTitle(base, deps, debtSuf, "", planSuf, assignSuf, dueSuf, controlSuf, acceptSuf, failSuf, blockSuf)
-		dropArmRefusal(root, id)
 		disarmed = ", взвод снят"
 	}
 	// Перевод в Check гасит признак провала проверки сам: задача снова ждёт
@@ -798,8 +826,12 @@ func cmdMove(root, id, target, reason string, c CommitOpts) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := b2.Save(); err != nil {
+	card, err := saveMoveWithUI(root, id, b2, admission, context.beforeWrite)
+	if err != nil {
 		return "", err
+	}
+	if disarmed != "" {
+		dropArmRefusal(root, id)
 	}
 	// Задача доехала до Check или встала на блокере: повод громкий, и звучит
 	// он тут же, где меняется статус, а не в shipctl или где-то ещё, кто бы
@@ -819,7 +851,10 @@ func cmdMove(root, id, target, reason string, c CommitOpts) (string, error) {
 	doc, stages := flushStages(root, id, now)
 	openWait(root, id, target, reason, now)
 	paths := []string{filepath.Join("docs", "TASKS.md")}
-	if doc != "" {
+	if card != "" {
+		paths = append(paths, card)
+	}
+	if doc != "" && doc != card {
 		paths = append(paths, doc)
 	}
 	// Сдача в Check открывает отметку долга (DK-1356): хвост разбора виден
@@ -829,7 +864,7 @@ func cmdMove(root, id, target, reason string, c CommitOpts) (string, error) {
 	if target == SectCheck {
 		if p, err := openDebtMark(root, id, now); err != nil {
 			note += fmt.Sprintf("\n%s: отметка долга не записана: %v", id, err)
-		} else if p != "" && p != doc {
+		} else if p != "" && p != doc && p != card {
 			paths = append(paths, p)
 		}
 	}

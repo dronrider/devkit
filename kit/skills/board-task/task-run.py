@@ -1527,7 +1527,19 @@ class Pipeline:
                                      (binary, p.returncode,
                                       (p.stderr or p.stdout or "материал не проверен").strip()))
 
+    def guard_work(self):
+        if self.duty() or self.reply_once or self.replying():
+            return
+        try:
+            p = subprocess.run(["taskctl", "ui", "check", self.id, "--work"], cwd=self.proj,
+                               capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            self.startup_failure("допуск UI перед запуском не проверен: %s" % e)
+        if p.returncode:
+            self.startup_failure((p.stderr or p.stdout or "допуск UI не проверен").strip())
+
     def launch_client(self, cmd, env):
+        self.guard_work()
         if not self.handoff_pass:
             return subprocess.Popen(cmd, cwd=self.proj, env=env)
         owner = os.getpid()
@@ -1592,6 +1604,7 @@ class Pipeline:
         клиент отправляет первую строку, а остальные разбирает отдельными
         репликами."""
         self.guard_material()
+        self.guard_work()
         body = "\033[200~" + text + "\033[201~" if "\n" in text else text
         target = "=" + self.name + ":"
         try:

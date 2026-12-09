@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -13,11 +14,31 @@ import (
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/frame"
-	"github.com/dronrider/devkit/internal/trace"
+	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/uigate"
 )
 
-const uiUsage = "ui set <ID> --file <путь|-> [-m ...] | ui check <ID> [--json]"
+const uiUsage = "ui set <ID> --file <путь|-> [-m ...] | ui check <ID> [--json | --work]"
+
+func uiBoardRoot(root string) string {
+	if linkedWorktree(root) {
+		return taskMainRoot(root)
+	}
+	return root
+}
+
+// Lock the canonical board before changing the card that gates future work.
+func uiMutationRoot(start string) string {
+	board, err := findRoot(start)
+	if err != nil {
+		fail(err)
+	}
+	board = uiBoardRoot(board)
+	if err := cliTakeDraftLock(board); err != nil {
+		fail(err)
+	}
+	return board
+}
 
 func runUICommand(gdir string, args []string) (string, int, error) {
 	if len(args) == 0 {
@@ -39,13 +60,25 @@ func runUICommand(gdir string, args []string) (string, int, error) {
 		if err != nil {
 			return "", 0, err
 		}
-		msg, err := cmdUISet(root(*dir), pos[0], classification, commit)
+		msg, err := cmdUISet(uiMutationRoot(*dir), pos[0], classification, commit)
 		return msg, 0, err
 	case "check":
 		jsonOut := fs.Bool("json", false, "машинный вывод JSON")
+		work := fs.Bool("work", false, "проверить допуск к началу или продолжению работы")
 		pos := frame.ParseArgs(fs, args[1:])
-		needArgs(pos, 1, 1, "ui check <ID> [--json]")
-		result := cmdUICheck(root(*dir), *dir, pos[0])
+		needArgs(pos, 1, 1, "ui check <ID> [--json | --work]")
+		if *work && *jsonOut {
+			return "", 0, fmt.Errorf("--work и --json несовместимы")
+		}
+		board := root(*dir)
+		if *work {
+			main := uiBoardRoot(board)
+			err := uiReadOutside(board, pos[0], func() error {
+				return taskhead.GuardWorkAt(main, reviewCodeDir(board, *dir), pos[0])
+			})
+			return "", 0, err
+		}
+		result := cmdUICheck(board, *dir, pos[0])
 		msg, err := formatUIResult(result, *jsonOut)
 		status := 0
 		if !result.AllowsWork() {
@@ -163,53 +196,32 @@ func cmdUISet(root, id string, classification uigate.Classification, commit Comm
 }
 
 func cmdUICheck(root, start, id string) uigate.Result {
-	rel, image, err := uiTaskImage(root, id)
+	admission, err := readUIAdmission(root, start, id, true)
 	if err != nil {
+		if errors.Is(err, errDraftChanged) {
+			return uigate.SnapshotChanged(id, err)
+		}
 		return uigate.Check(uigate.Input{Task: id, RecordError: err})
 	}
-	in := uiInput(root, start, id, rel, image, false)
-	return uigate.Check(in)
+	if admission.Result.AllowsWork() {
+		if err := admission.Confirm(); err != nil {
+			var refusal uigate.RefusalError
+			if errors.As(err, &refusal) {
+				return refusal.Result
+			}
+			return uigate.SnapshotChanged(id, err)
+		}
+	}
+	return admission.Result
 }
 
-func uiInput(root, start, id, rel string, image drafttx.Image, presenting bool) uigate.Input {
-	in := uigate.Input{Task: id}
-	in.Record, in.RecordError = uigate.ReadRecord(string(image.Data))
-	r := in.Record
-	if in.RecordError != nil || r == nil || r.Validate() != nil || r.Material == nil ||
-		(!presenting && r.Role == uigate.Preparation) || r.ConsentTask == id {
-		return in
+func uiReadOutside(root, id string, read func() error) error {
+	if !idRe.MatchString(id) {
+		return fmt.Errorf("%q не похож на ID задачи", id)
 	}
-	paths := []string{rel, filepath.Join("docs", "TASKS.md")}
-	if r.ConsentTask != "" {
-		in.Source, paths = uiReadPrerequisite(root, r.ConsentTask, paths)
-	}
-	var codeRoot string
-	check := func() error {
-		codeRoot = reviewCodeDir(root, start)
-		if codeRoot != root {
-			codeRoot, in.MaterialError = gitRun(codeRoot, "rev-parse", "--show-toplevel")
-			if in.MaterialError != nil {
-				return nil
-			}
-		}
-		in.Files, in.MaterialError = uigate.ReadMaterial(codeRoot, *r.Material)
-		source := in.Source
-		if in.MaterialError == nil && source != nil && source.Err == nil && source.Record != nil &&
-			source.Record.Validate() == nil && source.Record.Material != nil {
-			source.Files, source.Err = uigate.ReadMaterial(codeRoot, *source.Record.Material)
-		}
-		return nil
-	}
-	if err := cliReadOutsideWith(root, uiCapture(paths), check); err != nil {
-		in.RecordError = err
-		return in
-	}
-	if presenting && in.MaterialError == nil {
-		// Git reads run outside the common lock. Recheck only the worktree
-		// paths before writing the presented revision or the human response.
-		in.MaterialError = in.Files.ConfirmWorktree(codeRoot, *r.Material)
-	}
-	return in
+	paths := []string{filepath.Join("docs", "tasks", id+".md"), filepath.Join("docs", "TASKS.md"),
+		filepath.Join("docs", "TASKS-archive.md"), uigate.PolicyPath}
+	return cliReadOutsideWith(root, uiCapture(paths), read)
 }
 
 func uiCapture(paths []string) func(string) (map[string]drafttx.Image, error) {
@@ -226,43 +238,116 @@ func uiCapture(paths []string) func(string) (map[string]drafttx.Image, error) {
 	}
 }
 
-func uiReadPrerequisite(root, id string, paths []string) (*uigate.Prerequisite, []string) {
-	source := &uigate.Prerequisite{Task: id}
-	boardRoot := taskMainRoot(root)
-	board, err := LoadBoard(boardPath(boardRoot))
-	if err != nil || board.find(id) != nil {
-		source.Err = err
-		return source, paths
+func readUIAdmission(root, start, id string, diagnostic bool) (uigate.Admission, error) {
+	var admission uigate.Admission
+	board := uiBoardRoot(root)
+	err := uiReadOutside(root, id, func() error {
+		project := uigate.LoadProject(board)
+		if project.Enforced || diagnostic {
+			admission = taskUIAdmission(project, reviewCodeDir(root, start), id)
+		} else {
+			admission = project.LoadWorkAdmission(root, id)
+		}
+		return nil
+	})
+	return admission, err
+}
+
+func taskUIAdmission(project uigate.Project, code, id string) uigate.Admission {
+	tree, err := uigate.TaskCodeRoot(code, id)
+	if err == nil {
+		code = tree
+	} else if project.Enforced {
+		return uigate.Admission{Enforced: true, Result: uigate.Result{Task: id, Version: uigate.Version,
+			Status: uigate.Error, Code: "material-unavailable", Reason: err.Error(),
+			Next: "восстановите доступ к рабочему дереву задачи и повторите"}}
 	}
-	paths = append(paths, filepath.Join("docs", "TASKS-archive.md"))
-	archive, err := LoadArchive(archivePath(boardRoot))
+	return project.LoadAdmission(code, id)
+}
+
+func checkUIWork(root, start, id string) error {
+	admission, err := readUIAdmission(root, start, id, false)
+	if errors.Is(err, errDraftChanged) {
+		return uigate.SnapshotChanged(id, err).Refusal()
+	}
 	if err != nil {
-		source.Err = err
-		return source, paths
+		return err
 	}
-	row := archive.find(id)
-	if row == nil {
-		source.Err = fmt.Errorf("задачи дизайна %s нет на доске и в архиве", id)
-		return source, paths
+	if !admission.Enforced {
+		return admission.Confirm()
 	}
-	source.Closed = true
-	source.UserAcceptance = acceptOf(row.Cells[1]) == acceptUser
-	rel, ok := archiveTaskFile(boardRoot, id, row.Cells[4])
-	if !ok {
-		source.Err = fmt.Errorf("файл закрытой задачи дизайна %s недоступен", id)
-		return source, paths
+	return admission.Require()
+}
+
+func moveUIAdmission(root, start, id, target string) (uigate.Admission, error) {
+	if target != SectInProgress && target != SectCheck {
+		return uigate.Admission{}, nil
 	}
-	paths = append(paths, rel)
-	data, err := os.ReadFile(filepath.Join(boardRoot, rel))
-	if err != nil {
-		source.Err = err
-		return source, paths
+	admission, err := readUIAdmission(root, start, id, false)
+	if errors.Is(err, errDraftChanged) {
+		return admission, uigate.SnapshotChanged(id, err).Refusal()
 	}
-	acceptance, _, _ := readSectionFromText(string(data), acceptanceHeading)
-	barrier, _ := trace.Acceptance(acceptance)
-	source.ConsentBarrier = barrier == "согласие"
-	source.Record, source.Err = uigate.ReadRecord(string(data))
-	return source, paths
+	if err != nil || !admission.Enforced {
+		return admission, err
+	}
+	if err := admission.Result.Refusal(); err != nil {
+		return admission, err
+	}
+	if target == SectCheck {
+		return admission, admission.RequireReceipt()
+	}
+	return admission, nil
+}
+
+// saveMoveWithUI tracks the receipt and status in one transaction so neither
+// can be installed on its own. The ordinary move keeps its single-file path.
+func saveMoveWithUI(root, id string, board *Board, admission uigate.Admission, beforeWrite func() error) (string, error) {
+	var changes []drafttx.Change
+	var cardPath string
+	lock := cliTx
+	if admission.Proof != nil && admission.Enforced {
+		if lock == nil {
+			var err error
+			lock, err = drafttx.Acquire(root)
+			if err != nil {
+				return "", err
+			}
+			defer lock.Close()
+		}
+		cardPath = filepath.Join("docs", "tasks", id+".md")
+		before, err := drafttx.Read(filepath.Join(root, cardPath))
+		if err != nil {
+			return "", err
+		}
+		next, err := uigate.DocumentWithAdmission(string(before.Data), *admission.Proof)
+		if err != nil {
+			return "", err
+		}
+		after := before
+		after.Data = []byte(next)
+		changes = append(changes, drafttx.Change{Path: cardPath, Before: before, After: after})
+		if board != nil {
+			before, err := drafttx.Read(board.Path)
+			if err != nil {
+				return "", err
+			}
+			after := before
+			after.Data = []byte(strings.Join(board.Lines, "\n"))
+			changes = append(changes, drafttx.Change{Path: filepath.Join("docs", "TASKS.md"), Before: before, After: after})
+		}
+	}
+	if err := admission.Confirm(); err != nil {
+		return "", err
+	}
+	if beforeWrite != nil {
+		if err := beforeWrite(); err != nil {
+			return "", err
+		}
+	}
+	if len(changes) != 0 {
+		return cardPath, lock.Apply(root, changes)
+	}
+	return "", board.Save()
 }
 
 func runUIDecide(root string, p DecideParams) (string, error) {
@@ -279,7 +364,23 @@ func runUIDecide(root string, p DecideParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	in := uiInput(root, params.Start, p.ID, rel, image, true)
+	var in uigate.Input
+	var confirm func() error
+	if err := uiReadOutside(root, p.ID, func() error {
+		code := reviewCodeDir(root, params.Start)
+		if tree, err := uigate.TaskCodeRoot(code, p.ID); err == nil {
+			code = tree
+		} else if code != root {
+			return err
+		}
+		in, confirm = uigate.LoadInput(root, code, p.ID, true)
+		return nil
+	}); err != nil {
+		return "", err
+	}
+	if err := confirm(); err != nil {
+		return "", err
+	}
 	if params.Present {
 		shown, err := uigate.PrepareSnapshot(in)
 		if err != nil {
@@ -310,19 +411,7 @@ func formatUIResult(r uigate.Result, asJSON bool) (string, error) {
 		data, err := json.Marshal(r)
 		return string(data), err
 	}
-	var out strings.Builder
-	fmt.Fprintf(&out, "%s (%s, %s)\n%s\n", r.Task, r.Status, r.Code, r.Reason)
-	for _, value := range []struct{ label, id string }{
-		{"Предмет", r.Subject}, {"Материал", r.Material},
-		{"Прежний предмет", r.PreviousSubject}, {"Прежний материал", r.PreviousMaterial},
-		{"Задача дизайна", r.ConsentTask}, {"Снимок", r.Snapshot},
-	} {
-		if value.id != "" {
-			fmt.Fprintf(&out, "%s %s\n", value.label, value.id)
-		}
-	}
-	fmt.Fprintf(&out, "Дальше\n%s", r.Next)
-	return out.String(), nil
+	return r.String(), nil
 }
 
 func formatUIPresentation(s uigate.Snapshot) string {

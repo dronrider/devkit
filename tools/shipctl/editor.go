@@ -194,22 +194,32 @@ func windowTitle(primary string) string {
 	return "[" + strings.ToUpper(windowSuffix()) + "] " + filepath.Base(primary)
 }
 
+func findWindowTree(primary string) (path string, exists bool, err error) {
+	tree := windowTree(primary)
+	_, linked, err := worktrees(primary)
+	if err != nil {
+		return "", false, err
+	}
+	for _, l := range linked {
+		if samePath(l.Path, tree) {
+			return l.Path, true, nil
+		}
+	}
+	if _, err := os.Stat(tree); err == nil {
+		return "", false, fmt.Errorf("директория %s есть, а git не считает её рабочим деревом: разобрать её и убрать, копия окна заводится на это место", tree)
+	} else if !os.IsNotExist(err) {
+		return "", false, err
+	}
+	return tree, false, nil
+}
+
 // ensureWindowTree заводит копию окна, если её ещё нет, и отдаёт её путь.
 // Копия стоит detached: ветку в неё кладёт переключение задачи, и заведённая
 // на ветке копия занимала бы её ещё до того, как задача выбрана.
 func ensureWindowTree(primary string) (string, string, error) {
-	tree := windowTree(primary)
-	_, linked, err := worktrees(primary)
-	if err != nil {
-		return "", "", err
-	}
-	for _, l := range linked {
-		if samePath(l.Path, tree) {
-			return l.Path, "", nil
-		}
-	}
-	if _, err := os.Stat(tree); err == nil {
-		return "", "", fmt.Errorf("директория %s есть, а git не считает её рабочим деревом: разобрать её и убрать, копия окна заводится на это место", tree)
+	tree, exists, err := findWindowTree(primary)
+	if err != nil || exists {
+		return tree, "", err
 	}
 	main, err := mainBranch(primary)
 	if err != nil {
@@ -491,25 +501,19 @@ func cmdCode(root string, p CodeParams) (string, error) {
 			"копия окна: "+tree+" ("+state+")",
 			"ветка задачи "+strings.ToLower(p.ID)+" переключается внутри копии (тем же путём, что shipctl start)")
 	} else {
-		t, note, err := ensureWindowTree(primary)
+		out, err := cmdStart(primary, StartParams{ID: p.ID, Tree: tree, createWindow: true})
 		if err != nil {
 			return "", err
 		}
-		tree = t
-		if note == "" {
-			note = "копия окна: " + tree
+		if real, err := filepath.EvalSymlinks(tree); err == nil {
+			tree = real
 		}
-		msg = append(msg, note)
+		msg = append(msg, out)
 		notes, err := syncWindowFiles(primary, tree, a)
 		if err != nil {
 			return "", err
 		}
 		msg = append(msg, notes...)
-		out, err := cmdStart(primary, StartParams{ID: p.ID, Tree: tree})
-		if err != nil {
-			return "", err
-		}
-		msg = append(msg, out)
 	}
 	msg = append(msg,
 		"машинный слой: "+a.Settings,

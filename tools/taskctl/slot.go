@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/trace"
+	"github.com/dronrider/devkit/internal/uigate"
 	"github.com/dronrider/devkit/internal/works"
 )
 
@@ -245,9 +246,17 @@ func rowIdleHours(root string, r *Row, times map[int]int64) float64 {
 // Ворота булевы, порядок фиксированный (LLD DK-400, решение 3), строка идёт
 // в отказ по первой непройденной и ровно в одну группу, как у batch.
 func cmdSlot(root string, limit int, resource string) (string, error) {
+	return selectSlot(root, "", limit, resource)
+}
+
+func selectSlot(root, start string, limit int, resource string) (string, error) {
 	if cliTx != nil {
 		var out string
-		err := cliReadOutside(root, func() error { var err error; out, err = cmdSlot(root, limit, resource); return err })
+		err := cliReadOutside(root, func() error {
+			var err error
+			out, err = selectSlot(root, start, limit, resource)
+			return err
+		})
 		return out, err
 	}
 	rates, ok := slotRates[resource]
@@ -284,6 +293,11 @@ func cmdSlot(root string, limit int, resource string) (string, error) {
 	}
 
 	g := &batchGroups{}
+	uiProject := uigate.LoadProject(uiBoardRoot(root))
+	code := root
+	if uiProject.Enforced {
+		code = reviewCodeDir(root, start)
+	}
 	byLink := map[string]string{}
 	var picks []slotPick
 	treeFull := false
@@ -320,6 +334,12 @@ func cmdSlot(root string, limit int, resource string) (string, error) {
 		case acceptOf(r.Title) == acceptUser && humanAway:
 			g.add("человек недоступен, приёмка вида user", r.ID)
 		default:
+			if uiProject.Enforced {
+				if err := taskUIAdmission(uiProject, code, r.ID).Require(); err != nil {
+					g.add("допуск UI", strings.Join(strings.Fields(err.Error()), " "))
+					continue
+				}
+			}
 			p, err := progressOfBoard(root, r.ID, b, arch)
 			if err != nil {
 				g.add("рубеж не читается", fmt.Sprintf("%s (%v)", r.ID, err))

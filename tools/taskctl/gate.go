@@ -187,6 +187,10 @@ func amongStr(list []string, v string) bool {
 // в поезд ровно те строки, на которых move потом отказывает. Замок worktree
 // (boardGuard) тут не спрашивается: сухой прогон ничего не пишет.
 func cmdMoveDry(root, id, target string) (string, error) {
+	return moveDry(root, "", id, target)
+}
+
+func moveDry(root, start, id, target string) (string, error) {
 	b, err := LoadBoard(boardPath(root))
 	if err != nil {
 		return "", err
@@ -207,14 +211,21 @@ func cmdMoveDry(root, id, target string) (string, error) {
 			return "", err
 		}
 	}
+	admission, err := moveUIAdmission(root, start, id, target)
+	if err != nil {
+		return "", err
+	}
+	var stages []stageVerdict
 	if target == SectCheck {
-		stages, err := gatePass(root, row, trace.GateCheck, "move")
+		stages, err = gatePass(root, row, trace.GateCheck, "move")
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("%s: ворота перевода в %s пройдены, строка не двигалась%s", id, target, stageReport(stages)), nil
 	}
-	return fmt.Sprintf("%s: ворота перевода в %s пройдены, строка не двигалась", id, target), nil
+	if err := admission.Confirm(); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s: ворота перевода в %s пройдены, строка не двигалась%s", id, target, stageReport(stages)), nil
 }
 
 // stageReport печатает этапы со следами, по которым ворота решили, что они

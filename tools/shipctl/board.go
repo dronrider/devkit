@@ -94,9 +94,24 @@ func loadBoard(root string) (*board, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseBoard(string(data)), nil
+}
+
+func loadBoardRef(root, ref string) (*board, error) {
+	if ref == "" {
+		return loadBoard(root)
+	}
+	data, err := git(root, "show", ref+":docs/TASKS.md")
+	if err != nil {
+		return nil, err
+	}
+	return parseBoard(data), nil
+}
+
+func parseBoard(data string) *board {
 	b := &board{sects: map[string][]row{}}
 	sect, table := "", 0
-	for _, ln := range strings.Split(string(data), "\n") {
+	for _, ln := range strings.Split(data, "\n") {
 		if strings.HasPrefix(ln, "## ") {
 			sect, table = "", 0
 			for _, sp := range sectByPrefix {
@@ -147,7 +162,7 @@ func loadBoard(root string) (*board, error) {
 		}
 		b.sects[sect] = append(b.sects[sect], r)
 	}
-	return b, nil
+	return b
 }
 
 // failSufRe вытаскивает причину из пометки провала проверки в заголовке

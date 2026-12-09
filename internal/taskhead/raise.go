@@ -199,6 +199,15 @@ func Raise(q Request) (Result, error) {
 	if err := draftmeta.GuardRecord(q.Root, q.ID); err != nil {
 		return res, err
 	}
+	admission, err := q.admissionForWork()
+	if err != nil {
+		return res, err
+	}
+	if admission != nil {
+		if err := admission.Confirm(); err != nil {
+			return res, err
+		}
+	}
 	head, err := q.readHead()
 	if err != nil {
 		return res, err
@@ -221,6 +230,11 @@ func Raise(q Request) (Result, error) {
 		return res, fmt.Errorf("диагностика инцидента несовместима с явным продолжением")
 	}
 	if q.ContinueStopped && q.ExpectedRun == "" {
+		if admission != nil {
+			if err := admission.Confirm(); err != nil {
+				return res, err
+			}
+		}
 		state.State.Stopped = false
 		state.State.Run = nil
 		if err = state.Save(); err != nil {
@@ -301,6 +315,12 @@ func Raise(q Request) (Result, error) {
 		tx.Close()
 		return res, err
 	}
+	if admission != nil {
+		if err := admission.Confirm(); err != nil {
+			tx.Close()
+			return res, err
+		}
+	}
 	if err := Take(lock, me); err != nil {
 		tx.Close()
 		if busy, ok := err.(*BusyError); ok {
@@ -331,6 +351,11 @@ func Raise(q Request) (Result, error) {
 		}
 	}
 
+	if admission != nil {
+		if err := admission.Confirm(); err != nil {
+			return res, err
+		}
+	}
 	tmux, _ := exec.LookPath("tmux")
 	if q.AppServer != nil {
 		tmux = ""

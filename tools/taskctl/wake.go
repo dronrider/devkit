@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/dronrider/devkit/internal/merged"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskhead"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 // Обход ждущих (DK-932). Строка ждёт соседа причиной Blocked с машинным
@@ -181,6 +183,7 @@ func parkedWaiters(root string, b *Board, arch *Archive) ([]waiter, []string) {
 // метит голову, поднятую без человека (DK-847), quiet гасит отчёт, когда будить
 // некого.
 type wakeOpts struct {
+	start                       string
 	commit, push, hidden, quiet bool
 }
 
@@ -308,6 +311,9 @@ func wakeRow(root string, w waiter, o wakeOpts) (string, bool) {
 			return nil
 		})
 		if err != nil {
+			if errors.Is(err, errDraftChanged) {
+				err = uigate.SnapshotChanged(w.ID, err).Refusal()
+			}
 			return fmt.Sprintf("%s: %s, а голову поднять нечем, строка стоит в %s: %v", w.ID, w.cause(), row.Sect, err), false
 		}
 	}
@@ -315,29 +321,41 @@ func wakeRow(root string, w waiter, o wakeOpts) (string, bool) {
 	// строку увели парковкой вопроса (DK-839). Старый признак без секции
 	// возвращает строку в In progress, как и было.
 	to := SectInProgress
+	var beforeWrite func() error
 	if w.Class == classAsk {
 		if a, ok := chat.ReadAsk(chat.AskPath(taskMainRoot(root), chat.TaskName(w.ID))); ok && a.From != "" {
 			to = a.From
 		}
-		if err := dropWakeAsks(w.ID, asks); err != nil {
-			return fmt.Sprintf("%s: вопрос изменился при подъёме: %v", w.ID, err), false
+		beforeWrite = func() error {
+			if err := dropWakeAsks(w.ID, asks); err != nil {
+				return fmt.Errorf("вопрос изменился при подъёме: %w", err)
+			}
+			return nil
 		}
 	}
-	moved := row.Sect != to
-	if moved {
-		if _, err := cmdMove(root, w.ID, to, "", CommitOpts{}); err != nil {
+	if row.Sect != to {
+		var commit CommitOpts
+		if o.commit {
+			commit = CommitOpts{Msg: fmt.Sprintf("docs(tasks): %s %s", w.ID, wakeWords(w.Class)), Push: o.push}
+		}
+		if _, err := moveTask(root, w.ID, to, "", commit, moveContext{start: o.start, beforeWrite: beforeWrite}); err != nil {
 			return fmt.Sprintf("%s: %s, а строка из %s не вышла: %v", w.ID, w.cause(), row.Sect, err), false
+		}
+	} else {
+		if to == SectInProgress && !goal {
+			if err := checkUIWork(root, o.start, w.ID); err != nil {
+				return fmt.Sprintf("%s: %s, строка остаётся в %s: %v", w.ID, w.cause(), to, err), false
+			}
+		}
+		if beforeWrite != nil {
+			if err := beforeWrite(); err != nil {
+				return fmt.Sprintf("%s: %v", w.ID, err), false
+			}
 		}
 	}
 	tail, err := cliFinishDraftLock(true)
 	if err != nil {
 		return fmt.Sprintf("%s: %v", w.ID, err), false
-	}
-	if moved && o.commit {
-		c := CommitOpts{Msg: fmt.Sprintf("docs(tasks): %s %s", w.ID, wakeWords(w.Class)), Push: o.push}
-		if _, err := c.apply(root, []string{filepath.Join("docs", "TASKS.md")}); err != nil {
-			return fmt.Sprintf("%s: применено, публикация не завершена: %v", w.ID, err), false
-		}
 	}
 
 	if goal {

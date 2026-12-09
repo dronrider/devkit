@@ -241,7 +241,7 @@ func TestSmokeArchivedTask(t *testing.T) {
 	gitT(t, root, "commit", "-qm", "docs(tasks): архивная карточка")
 
 	gitT(t, root, "tag", "-f", deployTag, initial)
-	if _, err := cmdSmoke(root, SmokeParams{ID: id}); err == nil || !strings.Contains(err.Error(), "отметка smoke преждевременна") {
+	if _, err := cmdSmoke(root, SmokeParams{ID: id}); err == nil || !strings.Contains(err.Error(), "не подтверждён по deployed") {
 		t.Fatalf("ожидался отказ до выката: %v", err)
 	}
 	gitT(t, root, "tag", "-f", deployTag)

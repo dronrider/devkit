@@ -398,7 +398,7 @@ func archivedSmokeTarget(root, main, id string) (string, []byte, error) {
 	}
 	for _, sha := range shas {
 		if _, err := git(root, "merge-base", "--is-ancestor", sha, ref); err != nil {
-			return "", nil, fmt.Errorf("коммит %s задачи %s отсутствует в истории %s, отметка smoke преждевременна", sha, id, ref)
+			return "", nil, fmt.Errorf("выкат коммита %s задачи %s не подтверждён по %s: %w", sha, id, ref, err)
 		}
 	}
 	return path, data, nil

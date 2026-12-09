@@ -1460,13 +1460,28 @@ const userAcceptDoc = `# XR-004: Четвёртая
 // настоящий taskctl: вид приёмки живёт суффиксом строки доски, и подменять его
 // выдумкой значило бы проверять не тот путь, каким вид приезжает на самом деле.
 func TestRunStartUserAcceptClosesWithoutSession(t *testing.T) {
+	testRunStartHumanAcceptCloses(t, "user", userAcceptDoc)
+}
+
+func TestRunStartMixedAcceptClosesAfterSmoke(t *testing.T) {
+	doc := strings.Replace(userAcceptDoc, "- вид: user", "- вид: mixed", 1) + `
+## Выкат
+
+- 2026-11-18 слито: 386218499
+- smoke прогнан, 2026-11-18
+`
+	testRunStartHumanAcceptCloses(t, "mixed", doc)
+}
+
+func testRunStartHumanAcceptCloses(t *testing.T, accept, doc string) {
+	t.Helper()
 	e, c, gitLog := tasksEnv(t)
 	writeScript(t, e.bin, "git", gitFakeMoving(gitLog))
 	tmuxLog := filepath.Join(e.home, "tmux.log")
 	writeTmuxFake(t, e.bin, tmuxLog, "")
 	writeScript(t, e.bin, "claude", "exit 0")
-	runTaskctl(t, e.proj, "set", "XR-004", "--accept", "user")
-	goalDoc(t, e, "XR-004", userAcceptDoc)
+	runTaskctl(t, e.proj, "set", "XR-004", "--accept", accept)
+	goalDoc(t, e, "XR-004", doc)
 	runTaskctl(t, e.proj, "move", "XR-004", "check")
 	// Отметку долга открывает сам перевод в Check, а close держит открытую
 	// отметку. Хвост закрывает тот, кто сдаёт, здесь тот же шаг.
@@ -1599,17 +1614,23 @@ func TestRunStartUserAcceptClosesLLDThroughCutGate(t *testing.T) {
 
 // regcheck:test-end
 
-// Закрытие мимо сессии включается ровно для пользовательской приёмки в Check:
-// смешанной закрытие ещё предстоит агентской частью, а пользовательская строка
-// в Backlog это работа, которую никто не проверял.
+// Смешанная приёмка без актуального smoke сохраняет путь запуска проверки.
+// Пользовательская строка в Backlog сохраняет путь запуска работы.
 func TestRunStartKeepsSessionBesidesUserCheck(t *testing.T) {
-	for _, tc := range []struct{ id, prompt string }{
-		{"XR-005", "Закрой XR-005"},
-		{"XR-007", "Выполни XR-007"},
+	for _, tc := range []struct{ name, id, prompt, deploy string }{
+		{"mixed without smoke", "XR-005", "Закрой XR-005", ""},
+		{"mixed with stale smoke", "XR-005", "Закрой XR-005", `
+## Выкат
+
+- 2026-11-17 слито: 386218499
+- smoke прогнан, 2026-11-17
+- 2026-11-18 слито: 49e4bc2a9
+`},
+		{"user in backlog", "XR-007", "Выполни XR-007", ""},
 	} {
-		t.Run(tc.id, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			e := newTestEnv(t)
-			putDoc(t, e.proj, "docs/tasks/"+tc.id+".md", "# "+tc.id+": тест\n")
+			putDoc(t, e.proj, "docs/tasks/"+tc.id+".md", "# "+tc.id+": тест\n"+tc.deploy)
 			writeScript(t, e.bin, "taskctl", fmt.Sprintf("echo '%s'", acceptBoardJSON))
 			tmuxLog := filepath.Join(e.home, "tmux.log")
 			writeTmuxFake(t, e.bin, tmuxLog, "")

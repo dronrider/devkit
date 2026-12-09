@@ -737,7 +737,7 @@ async function startRun(project, id, harness, afterOk, tier, effort) {
   const r = await api("/api/projects/" + encodeURIComponent(project) + "/runs",
     { method: "POST", body });
   const said = r.body.message || r.body.error || "";
-  if (r.ok && afterOk) {
+  if (r.ok && afterOk && r.body.kind !== "close") {
     await goKeepingResult(afterOk);
     // Догон встаёт только на экране этой самой работы: он читает форму
     // задачи, и заводить его ради строки списка (afterOk пуст) незачем.
@@ -1726,8 +1726,11 @@ function checkTip(row) {
   const how = pin ? "Закрытие пойдёт подпиской " + pin +
     (row.harness ? " (на ней задачу и вели)." : " (подписка по умолчанию: чем вели задачу, машина не помнит).")
     : "";
-  const who = row.accept === "agent" ? "Проверку прогонит агент и закроет строку."
-    : "Нажатие это ваша приёмка: дальше агент прогонит проверку и закроет строку.";
+  if (row.accept === "mixed") {
+    return "После smoke нажатие подтверждает вашу приёмку и закрывает задачу. До smoke запустится проверка.";
+  }
+  const who = row.accept === "user" ? "Нажатие подтверждает вашу приёмку и закрывает задачу."
+    : "Проверку прогонит агент и закроет строку.";
   return how ? who + " " + how : who;
 }
 

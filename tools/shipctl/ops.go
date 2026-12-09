@@ -1762,7 +1762,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 			return "", err
 		}
 	}
-	// Состав и допуски относятся к одному снимку после доведения DK-781.
+	// Состав и UI-допуски берутся из одного снимка после доведения DK-781.
 	shipSHA, err := git(root, "rev-parse", "refs/heads/"+main+"^{commit}")
 	if err != nil {
 		return "", err
@@ -1981,8 +1981,8 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	}
 	// Перевод идёт построчно после машинного выката или передачи его человеку.
 	// Если одна строка осталась в In progress, остальные всё равно переводятся.
-	// Отказ сохраняется в разделе «Выкат», по этой отметке следующий ship
-	// доведёт переход в Check (DK-781).
+	// Отказ сохраняется в разделе «Выкат». Следующий ship доведёт переход
+	// после завершения или ручной сверки попытки (DK-781).
 	var moved, stuck []string
 	for _, id := range train {
 		if _, err := taskMove(root, id, "check"); err != nil {

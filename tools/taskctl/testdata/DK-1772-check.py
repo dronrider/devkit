@@ -162,7 +162,7 @@ def capture_failures(p):
     hook = p.root / ".git/hooks/pre-commit"
     hook.write_text("#!/bin/sh\nexit 13\n", encoding="utf-8")
     hook.chmod(0o755)
-    p.refused(task, "commit", "taskctl", "move", task, "in-progress", "-m", f"{task} старт")
+    p.refused(task, "коммит захвата UI", "taskctl", "move", task, "in-progress", "-m", f"{task} старт")
     assert not p.run("git", "status", "--porcelain", "--untracked-files=no")
     before = p.state(task)
     hook.write_text(f"#!/bin/sh\ngit update-ref refs/heads/{branch} {altered} {ready}\n",
@@ -198,6 +198,28 @@ def capture_failures(p):
     hook.unlink()
     p.run("shipctl", "start", task)
     print(f"{task} отказ коммита и смена ref оставили захват повторяемым")
+
+
+def capture_ownership(p):
+    p.activate()
+    task = p.add("Согласованная задача")
+    p.configure(task, role="implementation", basis="design", subject=SUBJECT, material=p.material())
+    p.approve(task)
+    base = p.commit("Согласованный снимок")
+    fixture = p.root.with_name("neighbour")
+    p.run("git", "worktree", "add", "--detach", str(fixture), base)
+    p.run("git", "-C", str(fixture), "commit", "--allow-empty", "-qm", "Коммит соседней операции")
+    other = p.run("git", "-C", str(fixture), "rev-parse", "HEAD")
+    p.run("git", "worktree", "remove", str(fixture))
+    hook = p.root / ".git/hooks/post-commit"
+    hook.write_text(f'#!/bin/sh\ngit update-ref -m "соседняя операция" HEAD {other}\n',
+                    encoding="utf-8")
+    hook.chmod(0o755)
+    result = subprocess.run(("taskctl", "move", task, "in-progress", "-m", f"{task} старт"),
+                            cwd=p.root, env=p.env, capture_output=True, text=True, timeout=30)
+    assert result.returncode and "вершина Git изменилась" in result.stderr, result
+    assert p.run("git", "rev-parse", "HEAD") == other
+    print(f"{task} при отказе сохранён коммит соседней операции")
 
 
 def other_bases(p):
@@ -278,7 +300,7 @@ def history(p):
 
 
 if __name__ == "__main__":
-    for scenario in (design_flow, capture_failures, other_bases, history):
+    for scenario in (design_flow, capture_failures, capture_ownership, other_bases, history):
         with tempfile.TemporaryDirectory(prefix="dk1772-check-") as directory:
             scenario(Board(Path(directory)))
     print("DK-1772: ворота UI и исходы перехода проверены")

@@ -121,13 +121,18 @@ func RunRaw(root string, args []string, limit time.Duration) (string, error) {
 	return runContext(context.Background(), root, args, limit, true, nil)
 }
 
+// RunRawEnv applies process-local environment entries to a raw Git call.
+func RunRawEnv(root string, args, env []string, limit time.Duration) (string, error) {
+	return runContext(context.Background(), root, args, limit, true, nil, env...)
+}
+
 // RunInput выполняет локальную Git-команду с входом и тем же пределом,
 // что у RunRaw. Вывод и диагностика остаются в отдельных потоках.
 func RunInput(root string, args []string, input io.Reader, limit time.Duration) (string, error) {
 	return runContext(context.Background(), root, args, limit, true, input)
 }
 
-func runContext(ctx context.Context, root string, args []string, limit time.Duration, raw bool, input io.Reader) (string, error) {
+func runContext(ctx context.Context, root string, args []string, limit time.Duration, raw bool, input io.Reader, extraEnv ...string) (string, error) {
 	if len(args) == 0 {
 		return "", fmt.Errorf("git позван без команды")
 	}
@@ -148,7 +153,7 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 			ssh = strings.TrimSpace(string(out))
 		}
 	}
-	cmd.Env = sshEnv(args, ssh)
+	cmd.Env = append(sshEnv(args, ssh), extraEnv...)
 	// Убивается вся группа процессов, а не один git: помощник учётки это его
 	// потомок, и смерть одного git оставила бы висеть спящий помощник вместе с
 	// диалогом связки ключей.

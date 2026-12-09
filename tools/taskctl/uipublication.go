@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -47,14 +48,26 @@ func (c uiCaptureCommit) commit(root, message string, paths []string) error {
 	if err := confirmCaptureFiles(root, c.changes); err != nil {
 		return errors.Join(err, rollbackUICapture(root, reverse, "", base, index, paths))
 	}
-	if _, err := gitRun(root, append([]string{"commit", "--only", "-m", message, "--"}, paths...)...); err != nil {
-		return errors.Join(err, rollbackUICapture(root, reverse, "", base, index, paths))
+	action := "devkit-ui-capture-" + rand.Text()
+	args := append([]string{"-c", "core.logAllRefUpdates=true", "commit", "--only", "-m", message, "--"}, paths...)
+	_, commitErr := gitrun.RunRawEnv(root, args, []string{"GIT_REFLOG_ACTION=" + action}, limit)
+	if commitErr != nil {
+		commitErr = fmt.Errorf("коммит захвата UI: %w", commitErr)
 	}
 	head, err := gitRun(root, "rev-parse", "HEAD")
 	if err != nil {
-		return err
+		return errors.Join(commitErr, err)
 	}
 	head = strings.TrimSpace(head)
+	if commitErr != nil && head == base {
+		return errors.Join(commitErr, rollbackUICapture(root, reverse, "", base, index, paths))
+	}
+	if err := confirmOwnedCapture(root, action, head); err != nil {
+		return errors.Join(commitErr, err)
+	}
+	if commitErr != nil {
+		return errors.Join(commitErr, rollbackUICapture(root, reverse, head, base, index, paths))
+	}
 	for _, check := range []func() error{
 		c.admission.ConfirmCode,
 		func() error { return confirmCaptureFiles(root, c.changes) },
@@ -65,6 +78,22 @@ func (c uiCaptureCommit) commit(root, message string, paths []string) error {
 		}
 	}
 	return nil
+}
+
+// confirmOwnedCapture proves that this invocation wrote the current HEAD.
+// A same-parent commit made by an unrelated Git process is insufficient.
+func confirmOwnedCapture(root, action, head string) error {
+	log, err := gitRun(root, "reflog", "-n", "32", "--format=%H%x00%gs", "HEAD")
+	if err != nil {
+		return err
+	}
+	entries := strings.Split(log, "\n")
+	first := strings.SplitN(entries[0], "\x00", 2)
+	if len(first) == 2 && first[0] == head && strings.HasPrefix(first[1], action+": ") &&
+		strings.Count(log, "\x00"+action+": ") == 1 {
+		return nil
+	}
+	return fmt.Errorf("захват не опубликован: вершина Git изменилась, коммит %s сохранён", head)
 }
 
 func confirmCaptureFiles(root string, changes []drafttx.Change) error {
@@ -96,6 +125,11 @@ func rollbackUICapture(root string, reverse []drafttx.Change, commit, base, inde
 		parent, err := gitRun(root, "rev-parse", commit+"^")
 		if err != nil || strings.TrimSpace(parent) != base {
 			return fmt.Errorf("откат захвата: вершина изменилась, коммит %s сохранён", commit)
+		}
+	} else {
+		head, err := gitRun(root, "rev-parse", "HEAD")
+		if err != nil || strings.TrimSpace(head) != base {
+			return fmt.Errorf("откат захвата: вершина изменилась, текущая редакция сохранена")
 		}
 	}
 	var owned []drafttx.Change

@@ -208,6 +208,13 @@ func TestFailureDrainStopsSameArtifact(t *testing.T) {
 			if _, err := cmdShip(root, ShipParams{Deploy: deploy, Drain: true}); err == nil {
 				t.Fatal("ожидался провал выката")
 			}
+			if _, err := cmdShip(root, ShipParams{Deploy: deploy, Drain: true}); err == nil || !strings.Contains(err.Error(), "исход установки неизвестен") {
+				t.Fatalf("неизвестный исход не остановил повтор: %v", err)
+			}
+			// Среду сверили вручную, после этого действует прежняя защита разлива.
+			if err := os.Remove(testAttemptPath(root)); err != nil {
+				t.Fatal(err)
+			}
 			// taskctl-стенд регистрирует fail; фиксируем пометку коммитом как настоящая команда.
 			data, _ := os.ReadFile(filepath.Join(root, "docs/TASKS.md"))
 			write(t, root, "docs/TASKS.md", strings.Replace(string(data), "| Починка бага |", "| Починка бага [провал: выкат упал] |", 1))

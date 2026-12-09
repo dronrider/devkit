@@ -31,34 +31,24 @@ func testReadAttempt(root string) (attemptRecord, error) {
 }
 
 func TestShipDeployAttemptRejectsInvalidRecord(t *testing.T) {
-	valid := attemptRecord{ID: "attempt", Tasks: []string{"XR-001"}, Base: "base", SHA: "release", Step: "installing"}
+	valid := deployAttempt{ID: "attempt", Tasks: []string{"XR-001"}, Base: "base", SHA: "release", Step: "installing"}
+	if err := validateAttempt(valid); err != nil {
+		t.Fatal(err)
+	}
 	for _, test := range []struct {
 		name   string
-		mutate func(*attemptRecord)
+		mutate func(*deployAttempt)
 	}{
-		{"id", func(a *attemptRecord) { a.ID = "" }},
-		{"tasks", func(a *attemptRecord) { a.Tasks = nil }},
-		{"base", func(a *attemptRecord) { a.Base = "" }},
-		{"sha", func(a *attemptRecord) { a.SHA = "" }},
-		{"step", func(a *attemptRecord) { a.Step = "unknown" }},
+		{"id", func(a *deployAttempt) { a.ID = "" }},
+		{"tasks", func(a *deployAttempt) { a.Tasks = nil }},
+		{"base", func(a *deployAttempt) { a.Base = "" }},
+		{"sha", func(a *deployAttempt) { a.SHA = "" }},
+		{"step", func(a *deployAttempt) { a.Step = "unknown" }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			root := t.TempDir()
-			gitT(t, root, "init", "-q")
-			path := testAttemptPath(root)
-			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-				t.Fatal(err)
-			}
 			a := valid
 			test.mutate(&a)
-			data, err := json.Marshal(a)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(path, data, 0600); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := readAttempt(root); err == nil || !strings.Contains(err.Error(), "некорректная запись попытки") {
+			if err := validateAttempt(a); err == nil || !strings.Contains(err.Error(), "некорректная запись попытки") {
 				t.Fatalf("повреждённая запись не отклонена: %v", err)
 			}
 		})

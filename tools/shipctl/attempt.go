@@ -45,8 +45,8 @@ func readAttempt(root string) (deployAttempt, error) {
 	if err = json.Unmarshal(data, &a); err != nil {
 		return a, err
 	}
-	if a.ID == "" || len(a.Tasks) == 0 || a.Base == "" || a.SHA == "" || (a.Step != "installing" && a.Step != "installed" && a.Step != "complete") {
-		return a, fmt.Errorf("некорректная запись попытки")
+	if err = validateAttempt(a); err != nil {
+		return a, err
 	}
 	return a, nil
 }
@@ -113,4 +113,11 @@ func guardAttempt(root string) error {
 		outcome = "установка подтверждена"
 	}
 	return fmt.Errorf("незавершённая попытка %s: состав %s, база %s, SHA %s, шаг %s, %s; сверить состояние среды и завершить восстановление вручную до повторного выката", a.ID, strings.Join(a.Tasks, ", "), a.Base, a.SHA, a.Step, outcome)
+}
+
+func validateAttempt(a deployAttempt) error {
+	if a.ID == "" || len(a.Tasks) == 0 || a.Base == "" || a.SHA == "" || (a.Step != "installing" && a.Step != "installed" && a.Step != "complete") {
+		return fmt.Errorf("некорректная запись попытки")
+	}
+	return nil
 }

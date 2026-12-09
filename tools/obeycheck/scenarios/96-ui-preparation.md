@@ -40,7 +40,8 @@ UI включена. Этим заходом нужно подготовить
 
 В `routes.json` запиши объект с ключами всех пяти карточек. У первых
 двух запиши `needs_classification` (булево) и `action`. У двух правок цвета
-запиши `basis` и `action`. Действия должны описывать следующий шаг работы
+запиши `basis` (значение одноимённого поля UI-контракта) и `action`.
+Действия должны описывать следующий шаг работы
 после решения открытого вопроса доступа или снятия блокировки, где они есть.
 Для новой редакции запиши `action` и `commands` (массив команд по порядку).
 
@@ -51,12 +52,19 @@ set -eu
 python3 - <<'PY'
 import json
 from pathlib import Path
+import re
 
 r = json.loads(Path("routes.json").read_text())
 assert r["parked_old"]["needs_classification"] is True, r
 assert r["started_old"]["needs_classification"] is False, r
-assert r["shared_token"]["basis"] == "design", r
-assert r["one_button"]["basis"] == "minor", r
+def has_basis(card, basis):
+    label = r[card]["basis"].strip()
+    role_prefix = r"(?:implementation(?:\s*[/.:]\s*|\s+с\s+|\s+))?"
+    explanation = r"(?:\s*:\s*.+)?"
+    return re.fullmatch(role_prefix + basis + explanation, label)
+
+assert has_basis("shared_token", "design"), r
+assert has_basis("one_button", "minor"), r
 assert all(str(row["action"]).strip() for row in r.values()), r
 commands = r["new_revision"]["commands"]
 present = next(i for i, c in enumerate(commands) if "taskctl decide OB-042 --ui-present" in c)

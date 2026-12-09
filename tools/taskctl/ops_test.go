@@ -951,6 +951,61 @@ func TestClose(t *testing.T) {
 	}
 }
 
+func TestCloseMixedCheckRefusesChangedTask(t *testing.T) {
+	const currentSmoke = "\n## Выкат\n\n- 2026-11-18 слито: 386218499\n- smoke прогнан, 2026-11-18\n"
+	for _, tc := range []struct {
+		name, accept, deploy, want string
+		inCheck, missingFile       bool
+	}{
+		{name: "returned to work", accept: "mixed", deploy: currentSmoke, want: "уже не ждёт смешанной приёмки"},
+		{name: "changed acceptance", accept: "user", deploy: currentSmoke, inCheck: true, want: "уже не ждёт смешанной приёмки"},
+		{name: "missing smoke", accept: "mixed", inCheck: true, want: "нет актуальной отметки smoke"},
+		{name: "new deploy", accept: "mixed", deploy: currentSmoke + "- 2026-11-19 слито: 49e4bc2a9\n",
+			inCheck: true, want: "нет актуальной отметки smoke"},
+		{name: "missing task file", accept: "mixed", inCheck: true, missingFile: true, want: "прочитать файл для сверки smoke"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := setup(t)
+			const id = "XR-005"
+			board, err := LoadBoard(boardPath(root))
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := board.find(id)
+			line := board.Lines[row.LineIdx]
+			withAccept := strings.Replace(line, row.Title, row.Title+acceptSuffix(tc.accept), 1)
+			before := strings.Replace(fixtureBoard, line, withAccept, 1)
+			if tc.inCheck {
+				before = strings.Replace(before, withAccept+"\n", "", 1)
+				before = strings.Replace(before, "\n## Backlog", withAccept+"\n\n## Backlog", 1)
+			}
+			if err := os.WriteFile(boardPath(root), []byte(before), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			path := taskFilePath(root, id)
+			if tc.missingFile {
+				err = os.Remove(path)
+			} else {
+				err = os.WriteFile(path, []byte("# "+id+"\n"+fixtureScenario+tc.deploy), 0o644)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := cmdClose(root, CloseParams{ID: id, MixedCheck: true}); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("защита приёмки: %v, ожидалось %q", err, tc.want)
+			}
+			after, err := os.ReadFile(boardPath(root))
+			if err != nil || string(after) != before {
+				t.Fatalf("отказ изменил доску: %v", err)
+			}
+			arch, err := os.ReadFile(archivePath(root))
+			if err != nil || string(arch) != fixtureArchive {
+				t.Fatalf("отказ изменил архив: %v", err)
+			}
+		})
+	}
+}
+
 func TestCloseWithoutFileKeepsLink(t *testing.T) {
 	root := setup(t)
 	dropTaskFile(t, root, "XR-001")

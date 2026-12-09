@@ -1130,6 +1130,7 @@ var commitRe = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
 
 type CloseParams struct {
 	ID, Commits, Date, Link string
+	MixedCheck              bool
 	Commit                  CommitOpts
 }
 
@@ -1151,6 +1152,21 @@ func cmdClose(root string, p CloseParams) (string, error) {
 	row := b.find(p.ID)
 	if row == nil {
 		return "", fmt.Errorf("%s нет на доске", p.ID)
+	}
+	// Подтверждение с дашборда могло прийти после возврата строки в работу
+	// или нового выката. CLI держит тот же замок, под которым доску меняют
+	// move и set, поэтому сверяем состояние до любых изменений.
+	if p.MixedCheck {
+		if row.Sect != SectCheck || acceptOf(row.Title) != acceptMixed {
+			return "", fmt.Errorf("%s уже не ждёт смешанной приёмки в Check", p.ID)
+		}
+		doc, err := os.ReadFile(taskFilePath(root, p.ID))
+		if err != nil {
+			return "", fmt.Errorf("%s: прочитать файл для сверки smoke: %w", p.ID, err)
+		}
+		if !taskform.SmokeCovers(string(doc)) {
+			return "", fmt.Errorf("%s: нет актуальной отметки smoke, обновите карточку и запустите проверку", p.ID)
+		}
 	}
 	if arch.has(p.ID) {
 		return "", fmt.Errorf("%s уже есть в архиве", p.ID)

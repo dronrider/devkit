@@ -775,7 +775,7 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 			// чтобы выбор не выглядел потерянным.
 			s.logf("закрытие %s в %s: выбранная подписка %s не понадобилась, сессии агента тут нет", id, found.Name, body.Harness)
 		}
-		s.closeFromCheck(w, found, id)
+		s.closeFromCheck(w, found, id, body.Intent == "check")
 		return
 	}
 	if !markRunStart(w, runStartBeforeDispatch) || !s.setRecoveryStopped(w, found.Path, id, false) {

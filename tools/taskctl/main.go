@@ -1427,6 +1427,7 @@ func main() {
 		fs.StringVar(&p.Commits, "commit", "", "хеши коммитов через запятую")
 		fs.StringVar(&p.Date, "date", "", "дата закрытия, по умолчанию сегодня")
 		fs.StringVar(&p.Link, "link", "", "ячейка ссылки в архиве, по умолчанию собирается сама")
+		fs.BoolVar(&p.MixedCheck, "mixed-check", false, "закрыть смешанную задачу только из Check с актуальным smoke")
 		commitFlags(fs, &p.Commit)
 		pos := frame.ParseArgs(fs, args[1:])
 		needArgs(pos, 1, 1, "close <ID> [--commit ...] [--date ...]")

@@ -1096,8 +1096,12 @@ func closedTaskPaths(dir, id string) []string {
 // closeFromCheck закрывает проверенную задачу прямо с экрана: taskctl close и
 // коммит доски, без сессии агента. Этот путь обслуживает пользовательскую
 // приёмку и смешанную приёмку после smoke.
-func (s *server) closeFromCheck(w http.ResponseWriter, found *Project, id string) {
-	out, code, err := s.taskctlWrite(found.Path, "close", id)
+func (s *server) closeFromCheck(w http.ResponseWriter, found *Project, id string, mixed bool) {
+	args := []string{"close", id}
+	if mixed {
+		args = append(args, "--mixed-check")
+	}
+	out, code, err := s.taskctlWrite(found.Path, args...)
 	if err != nil {
 		s.logf("закрытие %s в %s не удалось: %v", id, found.Name, err)
 		writeJSON(w, code, map[string]string{"error": err.Error()})

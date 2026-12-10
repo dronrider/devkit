@@ -1,27 +1,29 @@
 {
   "architecture": {
     "goal": "На открытой главной свежий Codex виден по ближайшему тику. При отказе пользователь видит доступные данные и причину.",
-    "decision": "Демон независимо запускает частый съём и обычный обход. Agentctl записывает снимки и передаёт причины. Свежий кеш Claude заменяет панель, просроченный служит резервом с исходным временем. Браузер перечитывает существующую ручку. При двух отказах agentctl берёт название снимка из уже принятого решения keepNewer. Поле reason и полная диагностика используют один текст этапа записи.",
+    "decision": "Демон независимо запускает частый съём и обычный обход. Agentctl записывает снимки и передаёт причины. Свежий кеш Claude заменяет панель, просроченный служит резервом с исходным временем. Браузер перечитывает существующую ручку. При двух отказах agentctl берёт название снимка из уже принятого решения keepNewer. Поле reason и полная диагностика используют один текст этапа записи. Сообщение съёмщика теперь описывает доступность кеша до выбора снимка.",
     "boundaries": "Agentctl выбирает источник, владеет записью и знает отказ панели. Дашборд принимает структурированную причину, хранит итоги частей тика, выдаёт краткую причину и журналирует исходную. Браузер отображает проценты и держит раскрытие. keepNewer выбирает снимок по времени. captureQuota вызывает существующую атомарную запись и применяет тот же выбор к причине отказа. API получает прежнюю схему.",
     "alternative": "Для текста достаточно уже возвращаемого признака отката. Отдельный тип результата, дополнительное чтение диска и новый контракт с дашбордом здесь не требуются.",
-    "justification": "Независимая частая часть даёт Codex отдельный срок и замок. Обычный обход сохраняет порог соседних подписок. Код agentctl владеет выбором и записью снимка, поэтому связывает обе исходные ошибки до передачи результата.",
+    "justification": "Независимая частая часть даёт Codex отдельный срок и замок. Обычный обход сохраняет порог соседних подписок. Код agentctl владеет выбором и записью снимка, поэтому связывает обе исходные ошибки до передачи результата. Исправление сообщения сохраняет один выбор по времени. Прежний снимок из будущего исключён из сравнения.",
     "result": "checked",
     "evidence": [
       "tools/dashboard/quota.go:844 и tools/dashboard/quota_recovery_test.go:161. Частая и обычная части работают одновременно. API показал 24% до освобождения соседа.",
-      "tools/agentctl/usage.go:546 и tools/agentctl/README.md:695. Обычный обход сохраняет порог. TestQuotaDashboardCLI и TestQuotaRefreshAllDashboardKeepsFreshnessThreshold прошли.",
+      "tools/agentctl/usage.go:546 и tools/agentctl/README.md:696. Обычный обход сохраняет порог. TestQuotaDashboardCLI и TestQuotaRefreshAllDashboardKeepsFreshnessThreshold прошли.",
       "tools/dashboard/static/app.js:21616 и tools/dashboard/testdata/poc_quotafail.mjs. Опрос не ждёт перезагрузки. Обкатка кода 73cceb58fd проверила обе ширины.",
       "base@tools/agentctl/usagecache.go:289 и tools/agentctl/quota.go:701. Резерв с собственным временем и сторож отката уже были, формат и право записи не менялись.",
-      "tools/agentctl/usagecache.go:298, tools/agentctl/usage.go:503 и tools/dashboard/quota_recovery_test.go:489. Три часа в кеше Claude, четыре часа у предыдущего снимка. Штатный тик записал 18% с исходным временем, передал этап отказа в API и сообщение tmux в журнал. На f59aa0d93d подтест stale красный.",
+      "tools/agentctl/usagecache.go:297, tools/agentctl/usage.go:503 и tools/dashboard/quota_recovery_test.go:489. Три часа в кеше Claude, четыре часа у предыдущего снимка. Штатный тик записал 18% с исходным временем, передал этап отказа в API и сообщение tmux в журнал. На f59aa0d93d подтест stale красный.",
       "tools/agentctl/usage.go:415, tools/agentctl/usage.go:426 и tools/dashboard/quota.go:865. Штатный тик с отказом tmux и запретом записи сохранил прежние 12% с исходной давностью. API назвал этапы отказа панели и записи; в журнале есть DK1802-TMUX, код 9 и permission denied.",
       "tools/agentctl/quota.go:704 и tools/agentctl/usage.go:411-427. При кеше 18% пятичасовой давности и снимке 12% четырёхчасовой давности keepNewer выбрал прежний снимок. После отказа записи API и журнал сообщили об отказе записи прежнего снимка. При кеше трёхчасовой давности они сообщили об отказе записи резервного снимка. В обоих случаях API сохранил 12% и время, а в журнале остались DK1802-TMUX и permission denied.",
       "tools/dashboard/quota_recovery_test.go:340 и tools/dashboard/quota_recovery_test.go:489. Все пять сценариев прошли с -race на 494d296451. Regcheck для blocked-older красный на d3ca5daf31.",
-      "tools/agentctl/usagecache.go:298 и tools/agentctl/quota.go:712. При доступной записи пятичасового кеша проверочный проход сохранил 12% с четырёхчасовым временем, отказ панели остался виден.",
-      "tools/dashboard/quota_test.go:792. Обкатка кода 996b4d0128 прошла на ширинах 390 и 1280. Повторный дифф не меняет браузерные файлы."
+      "tools/agentctl/usagecache.go:297 и tools/agentctl/quota.go:712. При доступной записи пятичасового кеша проверочный проход сохранил 12% с четырёхчасовым временем, отказ панели остался виден.",
+      "tools/dashboard/quota_test.go:792. Обкатка точного кода 7472a3bb9d прошла на ширинах 390 и 1280. Коммит 539bb79c82 меняет только карточку задачи.",
+      "tools/agentctl/usagecache.go:296-297, tools/agentctl/usage.go:411-415. Текст сообщает о доступном резерве. Выбор и запись остались у captureQuota.",
+      "tools/agentctl/quota.go:704-713, tools/dashboard/quota_recovery_test.go:340. Штатный тик с временной подменой теста проверил три варианта дат. При исправной записи сохранил 12% с четырёхчасовым временем, заменил их на 18% с трёхчасовым временем при более новом кеше и заменил снимок из будущего тем же кешем. Во всех случаях API показал этап отказа, а журнал сохранил сообщение tmux."
     ]
   },
   "base_sha": "43e904d150c74c6ccb92546528e0cf4d70111a65",
-  "code_hash": "0b6280d30e33d342021e3cca9de32b8e1b193492a599b8333c1cbe42abfe823a",
-  "head_sha": "494d296451e39f22a816f076eec7de094225e20e",
+  "code_hash": "97e1ccc9b3f2fe39eb6c42129f5a528939a8d2384bd391f086ef8e073deb1eb8",
+  "head_sha": "539bb79c82d3f470444f403883b8129e3ce7b8c9",
   "id": "DK-1802",
   "rules": [
     {
@@ -1353,7 +1355,7 @@
         },
         {
           "object": "Резервный снимок Claude",
-          "location": "tools/agentctl/usagecache.go:298",
+          "location": "tools/agentctl/usagecache.go:297",
           "observation": "Представление снимка и JSON прежние. Дашборд получает две причины в прежнем текстовом поле. В обычном CLI при той же ошибке записи сохраняется код отказа; текст дополнен причиной панели.",
           "result": "checked",
           "facts": {}
@@ -2786,7 +2788,7 @@
             ],
             "classification": [
               {
-                "location": "tools/agentctl/usagecache.go:298",
+                "location": "tools/agentctl/usagecache.go:297",
                 "text": "Резерв записан. API показывает 18%, исходную давность и этап отказа; журнал содержит сообщение tmux.",
                 "quote": "return c, notes, perr, nil",
                 "value": "error",
@@ -2810,7 +2812,7 @@
             ],
             "cause": [
               {
-                "location": "tools/agentctl/usagecache.go:298",
+                "location": "tools/agentctl/usagecache.go:297",
                 "text": "Резерв записан. API показывает 18%, исходную давность и этап отказа; журнал содержит сообщение tmux.",
                 "verdict": "preserved"
               }
@@ -5368,7 +5370,7 @@
               "word": "snap",
               "meaning": "получить снимок",
               "fact": "После отказа панели возвращает снимок из ранее прочитанного резерва.",
-              "location": "tools/agentctl/usagecache.go:298",
+              "location": "tools/agentctl/usagecache.go:297",
               "result": "checked"
             },
             {
@@ -6873,37 +6875,34 @@
         {
           "object": "tools/dashboard/quota.go:844#server.quotaRefresh",
           "location": "tools/dashboard/quota.go:844",
-          "observation": "Какое наблюдаемое действие или значение обозначает quotaRefresh во всех ветвях вызова?",
-          "result": "pending",
-          "symbol": "quotaRefresh",
           "check": "meaning",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
-              {
-                "text": "Какое наблюдаемое действие или значение обозначает quotaRefresh во всех ветвях вызова?",
-                "location": "tools/dashboard/quota.go:844"
-              }
-            ]
-          },
-          "kind": "contract"
+          "symbol": "quotaRefresh",
+          "result": "checked",
+          "observation": "Проводит полный тик обновления квоты, запускает обе его части и ждёт окончания.",
+          "word_checks": [
+            {
+              "word": "quota",
+              "meaning": "квота подписок",
+              "location": "tools/dashboard/quota.go:845",
+              "fact": "Получает каталог, в котором можно штатно запускать съёмщики квоты.",
+              "result": "checked"
+            },
+            {
+              "word": "Refresh",
+              "meaning": "обновление за один тик",
+              "location": "tools/dashboard/quota.go:847",
+              "fact": "Частый обход начинается в отдельной горутине. Обычный обход выполняется параллельно, после чего метод ждёт обе части.",
+              "result": "checked"
+            }
+          ]
         },
         {
           "object": "tools/dashboard/quota.go:844#server.quotaRefresh",
           "location": "tools/dashboard/quota.go:844",
-          "observation": "Какой получатель использует полный результат quotaRefresh в ветке отказа или отмены?",
-          "result": "pending",
           "check": "result",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
-              {
-                "text": "Какой получатель использует полный результат quotaRefresh в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota.go:844"
-              }
-            ]
-          },
-          "kind": "contract"
+          "result": "not_applicable",
+          "observation": "Сигнатура не объявляет результатов. Возврат после Wait означает завершение обеих попыток. Данные читаются через сохранённые снимки и исходы частей тика.",
+          "symbol": "quotaRefresh"
         },
         {
           "object": "tools/dashboard/quota.go:844#server.quotaRefresh",
@@ -6925,37 +6924,41 @@
         {
           "object": "tools/dashboard/quota.go:852#server.quotaRefreshOne",
           "location": "tools/dashboard/quota.go:852",
-          "observation": "Какое наблюдаемое действие или значение обозначает quotaRefreshOne во всех ветвях вызова?",
-          "result": "pending",
-          "symbol": "quotaRefreshOne",
           "check": "meaning",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
-              {
-                "text": "Какое наблюдаемое действие или значение обозначает quotaRefreshOne во всех ветвях вызова?",
-                "location": "tools/dashboard/quota.go:852"
-              }
-            ]
-          },
-          "kind": "contract"
+          "symbol": "quotaRefreshOne",
+          "result": "checked",
+          "observation": "Запускает одну указанную часть тика и публикует итог. Часть может охватывать несколько подписок.",
+          "word_checks": [
+            {
+              "word": "quota",
+              "meaning": "квота подписок",
+              "location": "tools/dashboard/quota.go:853",
+              "fact": "Использует профильный запуск программы обновления квоты.",
+              "result": "checked"
+            },
+            {
+              "word": "Refresh",
+              "meaning": "одна попытка обновления",
+              "location": "tools/dashboard/quota.go:864",
+              "fact": "При отказе публикует подробность и диагностику, при успехе очищает прежнюю ошибку этой части.",
+              "result": "checked"
+            },
+            {
+              "word": "One",
+              "meaning": "одна часть тика по параметру part",
+              "location": "tools/dashboard/quota.go:853",
+              "fact": "Параметр part передаётся в единственную попытку. Полный тик вызывает метод отдельно для частой и обычной частей.",
+              "result": "checked"
+            }
+          ]
         },
         {
           "object": "tools/dashboard/quota.go:852#server.quotaRefreshOne",
           "location": "tools/dashboard/quota.go:852",
-          "observation": "Какой получатель использует полный результат quotaRefreshOne в ветке отказа или отмены?",
-          "result": "pending",
           "check": "result",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
-              {
-                "text": "Какой получатель использует полный результат quotaRefreshOne в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota.go:852"
-              }
-            ]
-          },
-          "kind": "contract"
+          "result": "not_applicable",
+          "observation": "Сигнатура не объявляет результатов. При отказе используется пустой return после публикации, при успехе метод доходит до конца после сохранения исхода.",
+          "symbol": "quotaRefreshOne"
         },
         {
           "object": "tools/dashboard/quota.go:852#server.quotaRefreshOne",
@@ -7980,18 +7983,133 @@
         {
           "object": "tools/dashboard/quota.go:649#runQuotaRefresh",
           "location": "tools/dashboard/quota.go:649",
-          "observation": "Как передача результата runQuotaRefresh через подменяемую quotaRefreshRun описывается для всех исходов, включая запуск без отчёта?",
-          "result": "pending",
           "check": "result",
-          "kind": "contract",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "observation": "Команда возвращает три значения. detail служит строкой отказа для панели, diagnostic содержит исходный stdout разбираемого отчёта, err различает успех, отказ запуска, отказ съёма, ошибку формата и истечение срока.",
+          "object_comparison": {
+            "expected": [
+              "run",
+              "Quota",
+              "Refresh"
+            ],
+            "actual": "detail",
+            "actual_at": "tools/dashboard/quota.go:685",
+            "proof": {
+              "expression": "detail",
+              "type": "string",
+              "words": [
+                {
+                  "word": "run",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota.go:651",
+                    "quote": "out, err := runProcQuietWithin(ctx, realHome(), dir, true, limit, quotaRefreshStopGrace, \u0026stderr, bin,",
+                    "value": "runProcQuietWithin",
+                    "text": "Запускает заданный бинарь в рабочем каталоге с ограничением времени и захватом stderr."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota.go:651",
+                    "quote": "out, err := runProcQuietWithin(ctx, realHome(), dir, true, limit, quotaRefreshStopGrace, \u0026stderr, bin,",
+                    "value": "out",
+                    "text": "stdout из команды quota refresh разбирается как отчёт квоты."
+                  }
+                },
+                {
+                  "word": "Refresh",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/dashboard/quota.go:678",
+                    "quote": "detail, replyErr := quotaRefreshDetail(out, err != nil)",
+                    "value": "quotaRefreshDetail(out, err != nil)",
+                    "text": "Из отчёта обновления формирует возвращаемую подробность."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Refresh",
+            "returned": "detail",
+            "return_at": "tools/dashboard/quota.go:685",
+            "consumer": "Штатная реализация quotaRefreshRun прямо передаёт результат, а quotaRefreshOne раскладывает тройку и публикует исход нужной части.",
+            "consumer_at": "tools/dashboard/quota.go:646",
+            "facts": [
               {
-                "location": "tools/dashboard/quota.go:649",
-                "text": "Как передача результата runQuotaRefresh через подменяемую quotaRefreshRun описывается для всех исходов, включая запуск без отчёта?"
+                "location": "tools/dashboard/quota.go:645",
+                "quote": "var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (string, string, error) {",
+                "text": "Подменяемая переменная имеет ту же тройку результатов."
+              },
+              {
+                "location": "tools/dashboard/quota.go:652",
+                "quote": "\"quota\", \"refresh\", \"--all\", \"--if-stale\", \"--dashboard\", \"--dashboard-part=\"+string(part), \"--dashboard-json\")",
+                "text": "Штатно запускается команда quota refresh с названием части и JSON вывода."
+              },
+              {
+                "location": "tools/dashboard/quota.go:653",
+                "quote": "if errors.Is(err, context.DeadlineExceeded) {",
+                "text": "Распознаётся истечение срока."
+              },
+              {
+                "location": "tools/dashboard/quota.go:664",
+                "quote": "return detail, string(out), err",
+                "text": "Отчёт до отмены при возможности даёт детали плюс строку истечения срока. Возвращаются stdout и ошибка."
+              },
+              {
+                "location": "tools/dashboard/quota.go:668",
+                "quote": "return fmt.Sprintf(\"agentctl не запустился: %v\", pathErr.Err), \"\", err",
+                "text": "Для отказа запуска возвращается сообщение с причиной и пустая диагностика."
+              },
+              {
+                "location": "tools/dashboard/quota.go:675",
+                "quote": "return \"\", \"\", err",
+                "text": "Необычный код, ошибка другого типа или пустой stdout дают две пустые строки и ошибку."
+              },
+              {
+                "location": "tools/dashboard/quota.go:681",
+                "quote": "return replyErr.Error(), \"\", fmt.Errorf(\"%v: %s\", replyErr, procErr(err))",
+                "text": "При негодном отчёте после отказа возвращается ошибка разбора вместе с причиной исходного отказа."
+              },
+              {
+                "location": "tools/dashboard/quota.go:683",
+                "quote": "return \"\", \"\", replyErr",
+                "text": "При негодном отчёте после успешного завершения возвращается ошибка разбора."
+              },
+              {
+                "location": "tools/dashboard/quota.go:853",
+                "quote": "if detail, diagnostic, err := quotaRefreshRun(dir, bin, part); err != nil {",
+                "text": "quotaRefreshOne получает тройку от установленной реализации."
+              },
+              {
+                "location": "tools/dashboard/quota.go:864",
+                "quote": "if s.quotaOutcome(part, detail, diagnostic) {",
+                "text": "Два текста идут в запись исхода отказа."
+              },
+              {
+                "location": "tools/dashboard/quota.go:869",
+                "quote": "if s.quotaOutcome(part, \"\", \"\") {",
+                "text": "Отсутствие ошибки очищает прежний отказ этой части."
+              },
+              {
+                "location": "tools/dashboard/quota_test.go:771",
+                "quote": "if got := s.quotaFail(); got == nil || !strings.Contains(got.Detail, \"no such file or directory\") {",
+                "text": "Проверка отсутствующего бинаря видит причину запуска в состоянии панели."
+              },
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:327",
+                "quote": "if after.Fail == nil || !strings.Contains(after.Fail.Detail, timeout) ||",
+                "text": "Проверка срока видит сохранённую причину из отчёта и добавленную причину истечения срока."
               }
-            ]
+            ],
+            "flow": {
+              "caller": "tools/dashboard/quota.go:645",
+              "call_at": "tools/dashboard/quota.go:646",
+              "value": "",
+              "use_expression": "runQuotaRefresh(context.Background(), dir, bin, part, quotaRefreshTimeout)"
+            }
           }
         },
         {
@@ -11451,7 +11569,7 @@
                 "verdict": "checked"
               },
               {
-                "location": "tools/agentctl/usagecache.go:298",
+                "location": "tools/agentctl/usagecache.go:297",
                 "text": "При отказе панели доступный просроченный кеш передаётся дальше. Обычный вызов учитывает его как оставленный.",
                 "quote": "Ручная команда также оставляет просроченный кеш, если панель отказала.",
                 "value": "return c, notes, perr, nil",
@@ -12649,52 +12767,6 @@
             "question": [
               {
                 "location": "tools/agentctl/usagecache_test.go:255",
-                "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
-              }
-            ]
-          }
-        },
-        {
-          "object": "tools/agentctl/usagecache_test.go:265",
-          "location": "",
-          "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
-          "comment_quote": "Ни tmux, ни клиента в стенде нет: панель отказывает, и видно, что съёмщик до неё дошёл.",
-          "facts": {
-            "claim": [
-              {
-                "quote": "Ни tmux, ни клиента в стенде нет: панель отказывает, и видно, что съёмщик до неё дошёл.",
-                "text": "Для этого комментария осталась сверка утверждений по строкам реализации.",
-                "verdict": "pending"
-              }
-            ],
-            "question": [
-              {
-                "location": "tools/agentctl/usagecache_test.go:265",
-                "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
-              }
-            ]
-          }
-        },
-        {
-          "object": "tools/agentctl/usagecache_test.go:282",
-          "location": "",
-          "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
-          "comment_quote": "Панель не далась, и в файл едет кеш со своим моментом снятия: он честно скажет и корректору, и человеку, что цифрам четыре часа.",
-          "facts": {
-            "claim": [
-              {
-                "quote": "Панель не далась, и в файл едет кеш со своим моментом снятия: он честно скажет и корректору, и человеку, что цифрам четыре часа.",
-                "text": "Для этого комментария осталась сверка утверждений по строкам реализации.",
-                "verdict": "pending"
-              }
-            ],
-            "question": [
-              {
-                "location": "tools/agentctl/usagecache_test.go:282",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
@@ -14078,47 +14150,6 @@
           }
         },
         {
-          "object": "tools/agentctl/usagecache.go:294",
-          "location": "tools/agentctl/quota.go:712",
-          "observation": "Комментарий обещает запись кеша сразу после возврата из snapClaudeUsage. При доступной записи keepNewer может выбрать прежний снимок.",
-          "result": "violated",
-          "facts": {
-            "claim": [
-              {
-                "location": "tools/agentctl/usagecache.go:287",
-                "text": "Ветка выполняется только после отказа панели. При ошибке чтения кеша отдельно возвращается отказ.",
-                "quote": "Панель отказала, а протухший кеш есть.",
-                "verdict": "checked",
-                "value": "perr"
-              },
-              {
-                "location": "tools/agentctl/quota.go:712",
-                "text": "При кеше 18% пятичасовой давности и сохранённом снимке 12% четырёхчасовой давности штатный тик с доступной записью оставил 12% и прежнее время.",
-                "quote": "Он и уезжает в файл: свой момент снятия он везёт с собой, и возраст цифр виден и корректору, и человеку.",
-                "verdict": "violated",
-                "value": "return old"
-              },
-              {
-                "location": "tools/agentctl/usage.go:411",
-                "text": "В том же входе кеш старше снимка на диске. Возврат кандидата не означает, что прежний снимок был ещё старше.",
-                "quote": "Отказать тут значило бы оставить на диске снимок ещё старше.",
-                "verdict": "violated",
-                "value": "keepNewer"
-              }
-            ],
-            "contradiction": [
-              {
-                "location": "tools/agentctl/quota.go:712",
-                "text": "При кеше 18% пятичасовой давности и сохранённом снимке 12% четырёхчасовой давности штатный тик с доступной записью оставил 12% и прежнее время.",
-                "quote": "return old, fmt.Sprintf("
-              }
-            ]
-          },
-          "comment_quote": "Он и уезжает в файл: свой момент снятия он везёт с собой, и возраст цифр виден и корректору, и человеку.",
-          "kind": "contradiction",
-          "heading": "### Комментарий обещает запись кеша"
-        },
-        {
           "object": "tools/agentctl/usagecache.go:263",
           "location": "tools/agentctl/usagecache.go:276",
           "observation": "Какие версии клиента гарантируют одинаковое содержимое кеша и экрана, а также описанную частоту его записи? Съёмщик только читает файл клиента.",
@@ -14167,7 +14198,7 @@
                 "value": "notes"
               },
               {
-                "location": "tools/agentctl/usagecache.go:298",
+                "location": "tools/agentctl/usagecache.go:297",
                 "text": "Панель может вернуть ошибку одновременно со снимком из резерва.",
                 "quote": "snapClaudeUsage возвращает ошибку панели отдельно, если вместо неё взят кеш.",
                 "verdict": "checked",
@@ -14182,6 +14213,91 @@
             ]
           },
           "heading": "### Открытые проверки по правилам"
+        },
+        {
+          "object": "tools/agentctl/usagecache.go:294",
+          "location": "tools/agentctl/quota.go:709",
+          "observation": "При отказе панели возвращается резерв со своим временем. Если на диске снимок из будущего, он уступает резерву, хотя время на диске позднее. Штатный тик записал 18% трёхчасовой давности поверх 12% с датой на час вперёд.",
+          "result": "violated",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/usagecache.go:297",
+                "text": "Возвращается кеш c и отказ панели perr.",
+                "quote": "После отказа панели предлагаем кеш с исходным временем.",
+                "verdict": "checked",
+                "value": "return c, notes, perr, nil"
+              },
+              {
+                "location": "tools/agentctl/quota.go:709",
+                "text": "Снимок из будущего не участвует в защите от отката.",
+                "quote": "Сторож отката оставит снимок на диске, если он новее кеша.",
+                "verdict": "violated",
+                "value": "old.Taken.After(now)"
+              }
+            ],
+            "contradiction": [
+              {
+                "location": "tools/agentctl/quota.go:709",
+                "text": "Ветка для прежнего снимка из будущего возвращает входной резерв с пустой причиной отката.",
+                "quote": "if old.Taken.After(now) || !old.Taken.After(fresh.Taken) {"
+              }
+            ]
+          },
+          "comment_quote": "Сторож отката оставит снимок на диске, если он новее кеша.",
+          "kind": "contradiction",
+          "heading": "### Условия выбора снимка в описаниях"
+        },
+        {
+          "object": "tools/agentctl/usagecache_test.go:282",
+          "location": "tools/agentctl/usagecache_test.go:284",
+          "observation": "Тест вызывает snapClaudeUsage напрямую и проверяет s.Taken. Запись файла выполняет вызывающая функция captureQuota после keepNewer. Выбор и запись выходят за границу этого теста.",
+          "result": "violated",
+          "heading": "### Условия выбора снимка в описаниях",
+          "comment_quote": "Панель не далась, и в файл едет кеш со своим моментом снятия: он честно скажет и корректору, и человеку, что цифрам четыре часа.",
+          "facts": {
+            "claim": [
+              {
+                "quote": "Панель не далась, и в файл едет кеш со своим моментом снятия: он честно скажет и корректору, и человеку, что цифрам четыре часа.",
+                "text": "Сравнивается время возвращённого снимка.",
+                "verdict": "violated",
+                "location": "tools/agentctl/usagecache_test.go:284",
+                "value": "!s.Taken.Equal(stale)"
+              }
+            ],
+            "contradiction": [
+              {
+                "location": "tools/agentctl/usagecache_test.go:268",
+                "quote": "s, notes, fallbackErr, err := snapClaudeUsage(context.Background(), q, testNow)",
+                "text": "Тест получает снимок напрямую от съёмщика, а файл пишет captureQuota на usage.go:415."
+              }
+            ]
+          },
+          "kind": "contradiction"
+        },
+        {
+          "object": "tools/agentctl/usagecache_test.go:265",
+          "location": "tools/agentctl/usagecache_test.go:272",
+          "observation": "Временный пустой PATH делает запуск tmux недоступным. Тест проверяет отдельную причину отказа панели.",
+          "result": "checked",
+          "comment_quote": "Ни tmux, ни клиента в стенде нет: панель отказывает, и видно, что съёмщик до неё дошёл.",
+          "facts": {
+            "claim": [
+              {
+                "quote": "Ни tmux, ни клиента в стенде нет: панель отказывает, и видно, что съёмщик до неё дошёл.",
+                "text": "Отдельная ошибка должна содержать причину отказа загрузки панели.",
+                "verdict": "checked",
+                "location": "tools/agentctl/usagecache_test.go:272",
+                "value": "tmux в PATH нет"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/usagecache_test.go:267",
+                "text": "Комментарий объясняет, как стенд вызывает отказ без внешнего процесса."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -14524,7 +14640,7 @@
         "tools/dashboard/quota_test.go:690",
         "tools/dashboard/quota_test.go:740"
       ],
-      "reason": "Комментарий к возврату кеша не учитывает последующий выбор по времени снимков. Остальные открытые фрагменты перечислены в итоге.",
+      "reason": "Комментарий пропускает исключение для дат из будущего. Соседний комментарий к тесту описывает запись файла, хотя проверяет только возвращённый снимок. Остальные открытые фрагменты перечислены в итоге.",
       "result": "violated",
       "source": "common-style",
       "targets": [
@@ -15199,9 +15315,8 @@
           "symbol": "snapClaudeUsage",
           "location": "tools/agentctl/usagecache.go:294",
           "comment_fragments": [
-            "Панель отказала, а протухший кеш есть.",
-            "Он и уезжает в файл: свой момент снятия он везёт с собой, и возраст цифр виден и корректору, и человеку.",
-            "Отказать тут значило бы оставить на диске снимок ещё старше."
+            "После отказа панели предлагаем кеш с исходным временем.",
+            "Сторож отката оставит снимок на диске, если он новее кеша."
           ]
         },
         {
@@ -16050,31 +16165,6 @@
           }
         },
         {
-          "object": "tools/agentctl/README.md:691",
-          "location": "tools/agentctl/README.md:691",
-          "observation": "Три часа в кеше Claude, четыре часа у предыдущего снимка. Штатный тик записал 18% с исходным временем, передал этап отказа в API и сообщение tmux в журнал. На f59aa0d93d подтест stale красный.",
-          "result": "checked",
-          "facts": {
-            "statement": [
-              {
-                "location": "tools/agentctl/README.md:691",
-                "text": "Режим тика сохраняет причину при выборе резерва.",
-                "quote": "В отчёте тика для дашборда при этом остаётся отказ панели."
-              }
-            ],
-            "implementation": [
-              {
-                "location": "tools/agentctl/usage.go:503",
-                "text": "Успешная запись оставляет fallbackErr для отчёта."
-              },
-              {
-                "location": "tools/dashboard/quota_recovery_test.go:489",
-                "text": "Проверены возраст 18%, причина API и текст tmux."
-              }
-            ]
-          }
-        },
-        {
           "object": "cmdQuotaRefreshAll, описание исхода",
           "location": "tools/agentctl/usage.go:473",
           "observation": "Комментарий теперь описывает резерв при отказе дашборда. Классификация обычного обхода определяется dashboard, а при отказе записи в обоих режимах учитывается r.err.",
@@ -16098,6 +16188,102 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/agentctl/README.md:692",
+          "location": "tools/agentctl/README.md:692",
+          "observation": "Три часа в кеше Claude, четыре часа у предыдущего снимка. Штатный тик записал 18% с исходным временем, передал этап отказа в API и сообщение tmux в журнал. На f59aa0d93d подтест stale красный.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/agentctl/README.md:690",
+                "text": "Кеш служит запасным источником с собственным временем.",
+                "quote": "Если панель отказала, команда может взять просроченный кеш с исходным временем."
+              },
+              {
+                "location": "tools/agentctl/README.md:691",
+                "quote": "В отчёте тика для дашборда остаётся",
+                "text": "Отдельная причина сохраняется в отчёте тика."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/agentctl/usage.go:503",
+                "text": "Успешная запись оставляет fallbackErr для отчёта."
+              },
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:489",
+                "text": "Проверены возраст 18%, причина API и текст tmux."
+              }
+            ]
+          }
+        },
+        {
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/agentctl/quota.go:712",
+                "text": "После отказа панели при кеше старше пригодного файла штатный тик сохранил прежние 12% с исходным временем."
+              }
+            ],
+            "statement": [
+              {
+                "location": "tools/agentctl/README.md:428",
+                "quote": "Отказала и панель, а протухший кеш есть, значит в файл идёт кеш со своим",
+                "text": "Описание выбора файла."
+              }
+            ]
+          },
+          "heading": "### Условия выбора снимка в описаниях",
+          "location": "tools/agentctl/README.md:428",
+          "object": "tools/agentctl/README.md:428",
+          "observation": "После отказа панели при кеше старше пригодного файла штатный тик сохранил прежние 12% с исходным временем.",
+          "result": "violated"
+        },
+        {
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/agentctl/quota.go:712",
+                "text": "Возраст остаётся исходным у выбранного снимка. При наличии пригодного снимка новее кеша запись сохраняет прежние данные."
+              }
+            ],
+            "statement": [
+              {
+                "location": "tools/agentctl/README.md:436",
+                "quote": "Кеш недельной давности пишется как есть, со своим",
+                "text": "Описание выбора файла."
+              }
+            ]
+          },
+          "heading": "### Условия выбора снимка в описаниях",
+          "location": "tools/agentctl/README.md:436",
+          "object": "tools/agentctl/README.md:436",
+          "observation": "Возраст остаётся исходным у выбранного снимка. При наличии пригодного снимка новее кеша запись сохраняет прежние данные.",
+          "result": "violated"
+        },
+        {
+          "object": "tools/agentctl/README.md:691",
+          "location": "tools/agentctl/README.md:691",
+          "observation": "Штатный тик заменил снимок из будущего с 12% на 18% из трёхчасового кеша.",
+          "result": "violated",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/agentctl/README.md:691",
+                "text": "Описание выбора файла.",
+                "quote": "Более новый снимок на диске сохраняется."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/agentctl/quota.go:709",
+                "text": "Штатный тик заменил снимок из будущего с 12% на 18% из трёхчасового кеша."
+              }
+            ]
+          },
+          "heading": "### Условия выбора снимка в описаниях"
         }
       ],
       "id": "common-style:STYLE-016",
@@ -16125,11 +16311,14 @@
         "Диагностика неподтверждённого отказа",
         "Отказ отправки без кеша",
         "tools/dashboard/README.md:2752",
-        "tools/agentctl/README.md:691",
-        "cmdQuotaRefreshAll, описание исхода"
+        "cmdQuotaRefreshAll, описание исхода",
+        "tools/agentctl/README.md:692",
+        "tools/agentctl/README.md:428",
+        "tools/agentctl/README.md:436",
+        "tools/agentctl/README.md:691"
       ],
-      "reason": "Описание отказа без кеша и обе причины при ошибке записи подтверждены штатным тиком.",
-      "result": "checked",
+      "reason": "Два абзаца обещают запись просроченного кеша, а описание сохранения более нового файла пропускает снимок из будущего.",
+      "result": "violated",
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях."
     },
@@ -16291,9 +16480,18 @@
           "location": "tools/dashboard/quota_recovery_test.go:489",
           "observation": "Regcheck с переносом quota_recovery_test.go и фильтром TestQuotaPanelFailureWithFallback/blocked-older красный на d3ca5daf31 и зелёный на 494d296451. DOM-регрессия красная на 43e904d150 и зелёная на вершине.",
           "result": "checked"
+        },
+        {
+          "location": "tools/agentctl/usagecache_test.go:279",
+          "object": "Сообщение о доступном кеше",
+          "observation": "Regcheck с базой 494d296451 и переносом usagecache_test.go в отдельном клоне красный на старой фразе и зелёный на 539bb79c82.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-002",
+      "objects": [
+        "Сообщение о доступном кеше"
+      ],
       "reason": "Regcheck с переносом quota_recovery_test.go и фильтром TestQuotaPanelFailureWithFallback/blocked-older красный на d3ca5daf31 и зелёный на 494d296451. DOM-регрессия красная на 43e904d150 и зелёная на вершине.",
       "result": "checked",
       "source": "common-tests",
@@ -16380,9 +16578,18 @@
           "location": "tools/dashboard/quota_recovery_test.go:489",
           "observation": "Тест агента проверяет отдельную ошибку и время при выборе резерва. Штатный тик запускает собранный agentctl и проверяет 18%, исходное время, текст причины HTTP и журнал.",
           "result": "checked"
+        },
+        {
+          "location": "tools/agentctl/usagecache_test.go:279",
+          "object": "Утверждение о доступном кеше",
+          "observation": "Старое утверждение требовало возраст кеша. Новое требует тот же возраст внутри фразы о доступном кеше. Логика возвращаемого снимка и время по-прежнему проверяются, запись и причины проверены на штатном тике.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-003",
+      "objects": [
+        "Утверждение о доступном кеше"
+      ],
       "reason": "TestQuotaPanelFailureWithFallback/blocked запускает собранный agentctl через штатный тик. Проверяет значение и время снимка, точный fail.detail и обе причины в журнале.",
       "result": "checked",
       "source": "common-tests",
@@ -17801,7 +18008,7 @@
             ],
             "common_failure": [
               {
-                "location": "tools/agentctl/usagecache.go:298",
+                "location": "tools/agentctl/usagecache.go:297",
                 "text": "Причина панели потеряна при передаче резервного снимка."
               }
             ],
@@ -17916,6 +18123,66 @@
             ]
           },
           "kind": "cross_level"
+        },
+        {
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/agentctl/usagecache_test.go:279",
+                "quote": "if !strings.Contains(said, \"доступен кеш клиента возрастом 4ч 0м назад\") {",
+                "text": "Старая проверка возраста теперь требует окружающую фразу."
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/agentctl/usagecache_test.go:268",
+                "text": "Прямой вызов съёмщика с временным кешем и пустым PATH, заметки до captureQuota."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/agentctl/usagecache.go:296",
+                "text": "Фраза о записи кеша вместо доступности. Красный regcheck на 494d296451."
+              }
+            ]
+          },
+          "location": "tools/agentctl/usagecache_test.go:279",
+          "object": "Сообщение о доступном кеше",
+          "observation": "Проверяется текст заметки до выбора снимка. Прежняя фраза о записи кеша даёт красный прогон.",
+          "result": "checked"
+        },
+        {
+          "check": "overlap",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/agentctl/usagecache_test.go:279",
+                "quote": "if !strings.Contains(said, \"доступен кеш клиента возрастом 4ч 0м назад\") {",
+                "related": "tools/agentctl/usagecache_test.go:260",
+                "text": "Текст заметок съёмщика."
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/agentctl/usagecache_test.go:264",
+                "text": "Компонентный тест с временным файлом кеша.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:489",
+                "text": "В интеграционном тесте другие утверждения: выданный снимок, fail.detail и сообщение tmux.",
+                "value": "integration"
+              }
+            ]
+          },
+          "kind": "single",
+          "location": "tools/agentctl/usagecache_test.go:279",
+          "object": "Сообщение о доступном кеше",
+          "observation": "Интеграционный тест проверяет выбранный снимок, причину в API и stderr tmux в журнале. Он не проверяет текст заметки для обычного вызова CLI.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-005",
@@ -17934,7 +18201,8 @@
         "TestUsagePanelRetryReport/один кадр",
         "TestUsagePanelRetryReport/ошибка отправки повтора",
         "TestQuotaPanelFailureWithFallback/stale",
-        "TestQuotaPanelFailureWithFallback/blocked-older"
+        "TestQuotaPanelFailureWithFallback/blocked-older",
+        "Сообщение о доступном кеше"
       ],
       "reason": "Сопоставлены утверждения CLI, тестов дашборда и Chromium. У каждой границы есть самостоятельная проверка.",
       "result": "checked",

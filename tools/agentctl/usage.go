@@ -332,12 +332,51 @@ func tmuxRun(ctx context.Context, args ...string) (string, error) {
 // считать такой исход снятым нельзя (DK-633): периодический съём успокаивался
 // бы на нём, а снимок старел бы бесконечно.
 func cmdQuotaRefresh(ctx context.Context, q *quotaSpec, now time.Time, ifStale bool) (string, bool, error) {
+	r := refreshQuotaSpec(ctx, q, now, time.Now(), ifStale)
+	return r.out, r.skipped || r.freshened, r.err
+}
+
+type quotaRefreshResult struct {
+	out       string
+	err       error
+	freshened bool
+	skipped   bool
+}
+
+func quotaFreshMessage(q *quotaSpec, now time.Time) string {
+	s, err := q.read()
+	if err != nil || s.empty() || !s.fresh(now) {
+		return ""
+	}
+	return fmt.Sprintf("снимок свежий (возраст %s при пороге %s), не снимаем",
+		humanAge(now.Sub(s.Taken)), humanAge(snapshotMaxAge))
+}
+
+func refreshQuotaSpec(ctx context.Context, q *quotaSpec, now, started time.Time, ifStale bool) quotaRefreshResult {
 	if ifStale {
-		s, err := q.read()
-		if err == nil && !s.empty() && s.fresh(now) {
-			return fmt.Sprintf("снимок свежий (возраст %s при пороге %s), не снимаем",
-				humanAge(now.Sub(s.Taken)), humanAge(snapshotMaxAge)), true, nil
+		if out := quotaFreshMessage(q, now); out != "" {
+			return quotaRefreshResult{out: out, skipped: true}
 		}
+	}
+	if q.Harness == "codex" {
+		lock, err := lockCodexQuota(ctx)
+		if err != nil {
+			return quotaRefreshResult{err: err}
+		}
+		defer lock.Close()
+		if ifStale {
+			if out := quotaFreshMessage(q, now.Add(time.Since(started))); out != "" {
+				return quotaRefreshResult{out: out, skipped: true}
+			}
+		}
+	}
+	out, freshened, err := captureQuota(ctx, q, now.Add(time.Since(started)))
+	return quotaRefreshResult{out: out, freshened: freshened, err: err}
+}
+
+func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) (string, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return "", false, fmt.Errorf("съём квоты отменён: %w", err)
 	}
 	var snap snapshot
 	var notes []string
@@ -380,11 +419,12 @@ func cmdQuotaRefresh(ctx context.Context, q *quotaSpec, now time.Time, ifStale b
 
 // cmdQuotaRefreshAll освежает снимки всех подписок машины разом: на этом
 // режиме стоит периодический съём (тик сторожка цикла цели и демон дашборда),
-// которому активный харнес не указ. Замок общий с SessionStart-хуком
+// которому активный харнес не указ. Замок обычного обхода общий с SessionStart-хуком
 // (hooks/quota-refresh.sh): съём первой подписки поднимает клиента, старт
-// клиента дёргает хук, и без замка вышла бы воронка. Отказ одной подписки не
-// глушит остальные: снятое пишется, а причины собираются в общий разбор, и в
-// нём отказы идут первыми, чтобы читателю плашки досталась причина, а не счёт.
+// клиента дёргает хук, и без замка вышла бы воронка. Дашборд снимает
+// Codex параллельно обходу под отдельным замком, общим для всех съёмов Codex.
+// Снимки записываются по мере съёма. Причины отказов идут первыми в отчёте,
+// чтобы читателю плашки досталась причина, а не счёт.
 // При успехе первая строка это счёт исходов: по ней тик решает, писать ли
 // прогон в свой журнал.
 //
@@ -396,25 +436,86 @@ func cmdQuotaRefresh(ctx context.Context, q *quotaSpec, now time.Time, ifStale b
 // --if-stale и делает. Codex на тике должен обновиться при любом возрасте
 // снимка, поэтому прежний снимок для него считается отказом.
 func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, ifStale, dashboard bool) (string, error) {
+	forced := -1
+	if dashboard {
+		forced = slices.IndexFunc(specs, func(q *quotaSpec) bool { return q.Harness == "codex" })
+	}
+	results := make([]quotaRefreshResult, len(specs))
+	var refresh sync.WaitGroup
+	if forced >= 0 {
+		refresh.Go(func() {
+			results[forced] = refreshQuotaSpec(ctx, specs[forced], now, time.Now(), false)
+		})
+	}
+	skip, ordinaryErr := refreshOrdinaryQuotaSpecs(ctx, specs, results, now, ifStale, dashboard, forced)
+	refresh.Wait()
+	if skip != "" || (forced < 0 && ordinaryErr != nil) {
+		return skip, ordinaryErr
+	}
+
+	var oks, fails []string
+	var snapped, fresh, kept int
+	for i, r := range results {
+		if i != forced && ordinaryErr != nil {
+			continue
+		}
+		name := specs[i].Harness
+		switch {
+		case r.err != nil:
+			fails = append(fails, fmt.Sprintf("харнес %s: %v", name, r.err))
+		case r.skipped:
+			fresh++
+			oks = append(oks, fmt.Sprintf("харнес %s: %s", name, r.out))
+		case r.freshened:
+			snapped++
+			oks = append(oks, fmt.Sprintf("харнес %s:\n%s", name, r.out))
+		case i == forced:
+			fails = append(fails, fmt.Sprintf("харнес %s: снимок не посвежел, съём будет повторён следующим тиком\n%s", name, r.out))
+		default:
+			kept++
+			oks = append(oks, fmt.Sprintf("харнес %s: снимок не посвежел, съём будет повторён следующим тиком\n%s", name, r.out))
+		}
+	}
+	refused := len(fails)
+	if ordinaryErr != nil {
+		fails = append(fails, ordinaryErr.Error())
+		refused += len(specs) - 1
+	}
+	head := fmt.Sprintf("подписок %d: снято %d, свежих %d, оставлено %d, отказов %d",
+		len(specs), snapped, fresh, kept, refused)
+	if len(fails) > 0 {
+		return "", errors.New(strings.Join(append(append(fails, head), oks...), "\n"))
+	}
+	return strings.Join(append([]string{head}, oks...), "\n"), nil
+}
+
+func refreshOrdinaryQuotaSpecs(ctx context.Context, specs []*quotaSpec, results []quotaRefreshResult, now time.Time, ifStale, dashboard bool, forced int) (string, error) {
+	if forced >= 0 && len(specs) == 1 {
+		return "", nil
+	}
 	lock := refreshLockPath()
 	if !takeRefreshLock(lock, now) {
 		if !dashboard {
 			return fmt.Sprintf("съём уже идёт (замок %s), второй раз не снимаем", lock), nil
 		}
 		if err := waitQuotaRefreshLock(ctx, lock); err != nil {
+			if forced >= 0 {
+				err = fmt.Errorf("остальные подписки: %w", err)
+			}
 			return "", err
 		}
 		now = timeNow()
 	}
 	defer os.Remove(lock)
-	forced := -1
-	if dashboard {
-		forced = slices.IndexFunc(specs, func(q *quotaSpec) bool { return q.Harness == "codex" })
+	started := time.Now()
+	for i, q := range specs {
+		if i != forced {
+			results[i] = refreshQuotaSpec(ctx, q, now, started, ifStale)
+		}
 	}
-	return refreshQuotaSpecs(ctx, specs, now, ifStale, forced)
+	return "", nil
 }
 
-// Штатный съём панели уже может занимать 70 секунд без учёта повторов.
 const quotaRefreshLockWait = 2 * time.Minute
 
 func waitQuotaRefreshLock(ctx context.Context, lock string) error {
@@ -436,67 +537,43 @@ func waitQuotaRefreshLock(ctx context.Context, lock string) error {
 	}
 }
 
-func refreshQuotaSpecs(ctx context.Context, specs []*quotaSpec, now time.Time, ifStale bool, forced int) (string, error) {
-	type result struct {
-		out       string
-		err       error
-		freshened bool
-		skipped   bool
+// Файл не удаляется: flock освобождается при закрытии дескриптора или выходе
+// процесса. У всех съёмщиков Codex остаётся один и тот же замок.
+func lockCodexQuota(ctx context.Context) (*os.File, error) {
+	path := filepath.Join(filepath.Dir(refreshLockPath()), "quota-refresh-codex.lock")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, fmt.Errorf("не удалось открыть замок съёма Codex: %w", err)
 	}
-	results := make([]result, len(specs))
-	started := time.Now()
-	var refresh sync.WaitGroup
-	if forced >= 0 {
-		// Отдельный съём не расходует срок соседних подписок. Общий замок
-		// держится до записи всех снимков.
-		refresh.Go(func() {
-			r := &results[forced]
-			r.out, r.freshened, r.err = cmdQuotaRefresh(ctx, specs[forced], now, false)
-		})
+	lock, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("не удалось открыть замок съёма Codex: %w", err)
 	}
-	for i, q := range specs {
-		if i == forced {
+	deadline := time.NewTimer(quotaRefreshLockWait)
+	defer deadline.Stop()
+	retry := time.NewTicker(time.Second)
+	defer retry.Stop()
+	for {
+		if err = ctx.Err(); err != nil {
+			break
+		}
+		err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return lock, nil
+		}
+		if err != syscall.EWOULDBLOCK && err != syscall.EINTR {
+			break
+		}
+		select {
+		case <-ctx.Done():
 			continue
-		}
-		r := &results[i]
-		if ifStale {
-			if s, err := q.read(); err == nil && !s.empty() && s.fresh(now) {
-				r.skipped = true
-				r.out = fmt.Sprintf("снимок свежий (возраст %s при пороге %s), не снимаем",
-					humanAge(now.Sub(s.Taken)), humanAge(snapshotMaxAge))
-				continue
-			}
-		}
-		r.out, r.freshened, r.err = cmdQuotaRefresh(ctx, q, now.Add(time.Since(started)), false)
-	}
-	refresh.Wait()
-
-	var oks, fails []string
-	var snapped, fresh, kept int
-	for i, r := range results {
-		name := specs[i].Harness
-		switch {
-		case r.err != nil:
-			fails = append(fails, fmt.Sprintf("харнес %s: %v", name, r.err))
-		case r.skipped:
-			fresh++
-			oks = append(oks, fmt.Sprintf("харнес %s: %s", name, r.out))
-		case r.freshened:
-			snapped++
-			oks = append(oks, fmt.Sprintf("харнес %s:\n%s", name, r.out))
-		case i == forced:
-			fails = append(fails, fmt.Sprintf("харнес %s: снимок не посвежел, съём будет повторён следующим тиком\n%s", name, r.out))
-		default:
-			kept++
-			oks = append(oks, fmt.Sprintf("харнес %s: снимок не посвежел, съём будет повторён следующим тиком\n%s", name, r.out))
+		case <-deadline.C:
+			lock.Close()
+			return nil, fmt.Errorf("не удалось получить замок съёма Codex за %s (%s)", quotaRefreshLockWait, path)
+		case <-retry.C:
 		}
 	}
-	head := fmt.Sprintf("подписок %d: снято %d, свежих %d, оставлено %d, отказов %d",
-		len(specs), snapped, fresh, kept, len(fails))
-	if len(fails) > 0 {
-		return "", errors.New(strings.Join(append(append(fails, head), oks...), "\n"))
-	}
-	return strings.Join(append([]string{head}, oks...), "\n"), nil
+	lock.Close()
+	return nil, fmt.Errorf("не удалось получить замок съёма Codex (%s): %w", path, err)
 }
 
 // snapByScript зовёт сменный съёмщик из kit/harness/snap/. Контракт разобран в

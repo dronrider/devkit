@@ -468,6 +468,12 @@ func main() {
 		if *asJSON && (len(pos) > 0 || *all || *ifStale) {
 			fail(fmt.Errorf("флаг --json только читает готовый снимок: с refresh, --all и --if-stale он не работает"))
 		}
+		ctx := context.Background()
+		if len(pos) > 0 {
+			var stop context.CancelFunc
+			ctx, stop = signal.NotifyContext(ctx, syscall.SIGTERM, os.Interrupt)
+			defer stop()
+		}
 		if *all {
 			if *name != "" {
 				fail(fmt.Errorf("флаги --all и --harness вместе не работают: --all и так обходит все включённые харнесы"))
@@ -478,12 +484,6 @@ func main() {
 			specs, serr := quotaSpecsAll(gdir)
 			if serr != nil {
 				fail(serr)
-			}
-			ctx := context.Background()
-			if *dashboard {
-				var stop context.CancelFunc
-				ctx, stop = signal.NotifyContext(ctx, syscall.SIGTERM, os.Interrupt)
-				defer stop()
 			}
 			msg, err = cmdQuotaRefreshAll(ctx, specs, timeNow(), *ifStale, *dashboard)
 			break
@@ -503,7 +503,7 @@ func main() {
 			msg, err = cmdQuota(q, timeNow())
 			break
 		}
-		msg, _, err = cmdQuotaRefresh(context.Background(), q, timeNow(), *ifStale)
+		msg, _, err = cmdQuotaRefresh(ctx, q, timeNow(), *ifStale)
 	case "harness":
 		fs := flag.NewFlagSet("harness", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

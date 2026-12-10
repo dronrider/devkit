@@ -383,6 +383,14 @@ printf '%s' '`+updated+`'
 			_ = syscall.Kill(child, syscall.SIGKILL)
 			t.Fatalf("дочерний процесс не открыл трубу: %q, %v", ready, err)
 		}
+		lock, err := os.OpenFile(filepath.Join(home, ".devkit", "quota-refresh-codex.lock"), os.O_RDWR, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer lock.Close()
+		if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != syscall.EWOULDBLOCK {
+			t.Fatalf("у запущенного съёмщика должен быть замок Codex: %v", err)
+		}
 		if err := writer.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -396,9 +404,11 @@ printf '%s' '`+updated+`'
 			_ = syscall.Kill(child, syscall.SIGKILL)
 			t.Fatalf("дочерний процесс не закрыл трубу: %v", err)
 		}
-		lock := filepath.Join(home, ".devkit", "quota-refresh.lock")
-		if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 			t.Fatalf("после отмены замок должен быть свободен: %v", err)
+		}
+		if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); err != nil {
+			t.Fatal(err)
 		}
 		sameFile(t, snapshot, []byte(initial))
 		if out, err := tick().CombinedOutput(); err != nil || !strings.Contains(string(out), "снято 1") {

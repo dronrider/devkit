@@ -624,10 +624,10 @@ func (s *server) quotaRefreshDir() string {
 	return dir
 }
 
-// Две минуты на ожидание замка в agentctl и ещё две на съём.
+// Ожидание замков входит в общий срок съёма.
 const quotaRefreshTimeout = 4 * time.Minute
 
-// После SIGTERM agentctl останавливает съёмщики и освобождает замок.
+// После SIGTERM agentctl останавливает съёмщики и освобождает их замки.
 const quotaRefreshStopGrace = 5 * time.Second
 
 // Тест подставляет вызов обновления без подъёма клиента.

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -1698,46 +1699,130 @@ func TestQuotaRefreshAllDashboardKeepsFreshnessThreshold(t *testing.T) {
 	}
 }
 
-func TestQuotaRefreshAllDashboardWaitsForLock(t *testing.T) {
+func TestQuotaRefreshAllDashboardWithBusyOrdinaryLock(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	synctest.Test(t, func(t *testing.T) {
 		lock := refreshLockPath()
 		if !takeRefreshLock(lock, time.Now()) {
 			t.Fatal("не удалось занять замок стенда")
 		}
-		q := scriptSpec(t, "#!/bin/sh\nprintf '%s\\n' 'taken = "+at(time.Now())+"' 'week_all = 24%'\n")
-		q.Harness = "codex"
-		initial := seedSnapshot(t, q, "taken = "+at(time.Now().Add(-10*time.Minute))+"\nweek_all = 12%\n")
-		_, err := cmdQuotaRefreshAll(context.Background(), []*quotaSpec{q}, time.Now(), true, true)
-		if err == nil || !strings.Contains(err.Error(), "не удалось получить замок съёма квоты") {
-			t.Fatalf("ожидали отказ после срока ожидания замка: %v", err)
-		}
-		sameFile(t, q.Path, initial)
+		tick := time.Now()
+		updated := "taken = " + at(tick) + "\nweek_all = 24%\n"
+		codex := scriptSpec(t, "#!/bin/sh\nprintf '%s' '"+updated+"'\n")
+		codex.Harness = "codex"
+		seedSnapshot(t, codex, "taken = "+at(tick.Add(-10*time.Minute))+"\nweek_all = 12%\n")
+		other := scriptSpec(t, "#!/bin/sh\nexit 1\n")
+		otherBefore := seedSnapshot(t, other, "taken = "+at(tick.Add(-2*time.Hour))+"\nweek_all = 16%\n")
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
 		done := make(chan error, 1)
 		go func() {
-			_, err := cmdQuotaRefreshAll(context.Background(), []*quotaSpec{q}, time.Now(), true, true)
+			_, err := cmdQuotaRefreshAll(ctx, []*quotaSpec{other, codex}, tick, true, true)
 			done <- err
 		}()
 		synctest.Wait()
-		time.Sleep(65 * time.Second)
+		sameFile(t, codex.Path, []byte(updated))
+		sameFile(t, other.Path, otherBefore)
+		time.Sleep(125 * time.Second)
 		synctest.Wait()
+		var err error
 		select {
-		case err := <-done:
-			t.Fatalf("тик завершился до освобождения замка: %v", err)
+		case err = <-done:
 		default:
+			t.Fatal("тик не завершил ожидание общего замка")
+		}
+		if err == nil || !strings.Contains(err.Error(), "остальные подписки: не удалось получить замок съёма квоты") ||
+			!strings.Contains(err.Error(), "снято 1, свежих 0, оставлено 0, отказов 1") {
+			t.Fatalf("тик должен записать Codex и сообщить, чего ждала остальная квота: %v", err)
 		}
 		if err := os.Remove(lock); err != nil {
-			t.Fatal(err)
-		}
-		if err := <-done; err != nil {
-			t.Fatal(err)
-		}
-		snap, err := q.read()
-		week, ok := snap.bucket("week_all")
-		if err != nil || !ok || week.Used != 0.24 {
-			t.Fatalf("снимок после освобождения замка: %+v, %v", snap, err)
+			t.Fatalf("тик снял замок соседнего съёмщика: %v", err)
 		}
 	})
+}
+
+func TestQuotaRefreshWaitsForCodexLock(t *testing.T) {
+	tick := func(ctx context.Context, q *quotaSpec) error {
+		_, err := cmdQuotaRefreshAll(ctx, []*quotaSpec{q}, time.Now(), true, true)
+		return err
+	}
+	manual := func(ctx context.Context, q *quotaSpec) error {
+		_, _, err := cmdQuotaRefresh(ctx, q, time.Now(), false)
+		return err
+	}
+	for _, scenario := range []struct {
+		name   string
+		run    func(context.Context, *quotaSpec) error
+		cancel bool
+		wait   time.Duration
+		want   string
+	}{
+		{name: "тот же тик после освобождения", run: tick, wait: time.Minute},
+		{name: "зависший владелец", run: tick, wait: 125 * time.Second, want: "не удалось получить замок съёма Codex за 2m0s"},
+		{name: "отмена ручного съёма", run: manual, wait: time.Minute, cancel: true, want: context.Canceled.Error()},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			dir := filepath.Join(home, ".devkit")
+			if err := os.Mkdir(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			lock, err := os.OpenFile(filepath.Join(dir, "quota-refresh-codex.lock"), os.O_RDWR|os.O_CREATE, 0o600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer lock.Close()
+			if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+				t.Fatal(err)
+			}
+			synctest.Test(t, func(t *testing.T) {
+				tick := time.Now()
+				updated := "taken = " + at(tick) + "\nweek_all = 24%\n"
+				q := scriptSpec(t, "#!/bin/sh\nprintf '%s' '"+updated+"'\n")
+				q.Harness = "codex"
+				initial := seedSnapshot(t, q, "taken = "+at(tick.Add(-10*time.Minute))+"\nweek_all = 12%\n")
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				done := make(chan error, 1)
+				go func() {
+					done <- scenario.run(ctx, q)
+				}()
+				time.Sleep(scenario.wait)
+				synctest.Wait()
+				sameFile(t, q.Path, initial)
+				switch {
+				case scenario.cancel:
+					cancel()
+				case scenario.want == "":
+					if err := lock.Close(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				var err error
+				if scenario.want != "" && !scenario.cancel {
+					select {
+					case err = <-done:
+					default:
+						t.Fatal("тик не завершил ожидание замка Codex")
+					}
+				} else {
+					err = <-done
+				}
+				if scenario.want != "" {
+					if err == nil || !strings.Contains(err.Error(), scenario.want) {
+						t.Fatalf("ожидали %q, получили %v", scenario.want, err)
+					}
+					sameFile(t, q.Path, initial)
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				sameFile(t, q.Path, []byte(updated))
+			})
+		})
+	}
 }
 
 // TestPanelDir: клиент для съёма панели поднимается в каталоге, которому он

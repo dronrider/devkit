@@ -828,10 +828,10 @@ type quotaRefreshOutcome struct {
 	at         time.Time
 }
 
-// quotaOutcome помнит исход обновления и отвечает, сменился ли он. По этому
+// recordQuotaOutcome сохраняет исход обновления и отвечает, сменился ли он. По этому
 // ответу пишется журнал. Диагностика может измениться при прежней причине
 // в плашке, например, если профиль указывает на другой файл съёмщика.
-func (s *server) quotaOutcome(part quotaRefreshPart, reason, diagnostic string) bool {
+func (s *server) recordQuotaOutcome(part quotaRefreshPart, reason, diagnostic string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, exists := s.quotaOutcomes[part]
@@ -861,12 +861,12 @@ func (s *server) quotaRefreshOne(dir, bin string, part quotaRefreshPart) {
 		if diagnostic == "" {
 			diagnostic = full
 		}
-		if s.quotaOutcome(part, detail, diagnostic) {
+		if s.recordQuotaOutcome(part, detail, diagnostic) {
 			s.logf("снимок квоты не обновился (%s, каталог %q): %s", part, dir, full)
 		}
 		return
 	}
-	if s.quotaOutcome(part, "", "") {
+	if s.recordQuotaOutcome(part, "", "") {
 		s.logf("снимок квоты обновляется тиком демона (%s, каталог %q)", part, dir)
 	}
 }

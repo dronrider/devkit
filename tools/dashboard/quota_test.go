@@ -358,14 +358,14 @@ func TestQuotaFailKeepsOrdinaryOutcomeAfterFrequentRecovery(t *testing.T) {
 	swapClientHome(t, home)
 	s := newServer(&Config{Home: home}, nil, nil)
 	s.now = func() time.Time { return quotaNow }
-	s.quotaOutcome(quotaFrequent, "частый съём не завершился", "")
+	s.recordQuotaOutcome(quotaFrequent, "частый съём не завершился", "")
 	s.now = func() time.Time { return quotaNow.Add(2 * time.Minute) }
-	s.quotaOutcome(quotaOrdinary, "обычный обход не завершился", "")
+	s.recordQuotaOutcome(quotaOrdinary, "обычный обход не завершился", "")
 	s.now = func() time.Time { return quotaNow.Add(4 * time.Minute) }
 	if got := s.quotaFail(); got == nil || got.Detail != "частый съём не завершился\nобычный обход не завершился" || got.Age != "2м" {
 		t.Fatalf("ждали оба отказа с давностью последнего: %+v", got)
 	}
-	s.quotaOutcome(quotaFrequent, "", "")
+	s.recordQuotaOutcome(quotaFrequent, "", "")
 	if got := s.quotaFail(); got == nil || got.Detail != "обычный обход не завершился" || got.Age != "2м" {
 		t.Fatalf("ждали прежний отказ обычного обхода с его давностью: %+v", got)
 	}
@@ -835,11 +835,11 @@ exit 1
 					http.Error(w, err.Error(), http.StatusInternalServerError)
 					return
 				}
-				e.s.quotaOutcome(quotaFrequent, "", "")
+				e.s.recordQuotaOutcome(quotaFrequent, "", "")
 				w.WriteHeader(http.StatusNoContent)
 			})
 			mux.HandleFunc("POST /test-quota/recover-ordinary", func(w http.ResponseWriter, r *http.Request) {
-				e.s.quotaOutcome(quotaOrdinary, "", "")
+				e.s.recordQuotaOutcome(quotaOrdinary, "", "")
 				w.WriteHeader(http.StatusNoContent)
 			})
 			srv := httptest.NewServer(mux)

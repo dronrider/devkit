@@ -339,7 +339,7 @@ waitForStall:
 
 func TestQuotaPanelFailureWithFallback(t *testing.T) {
 	bin := buildQuotaTestAgentctl(t)
-	for _, cache := range []string{"missing", "stale", "fresh", "blocked", "blocked-older"} {
+	for _, cache := range []string{"missing", "stale", "fresh", "older", "future", "blocked", "blocked-older"} {
 		t.Run(cache, func(t *testing.T) {
 			home, kit, stub := t.TempDir(), t.TempDir(), t.TempDir()
 			t.Setenv("DEVKIT_DASH_HOME", home)
@@ -376,11 +376,15 @@ spend_max = ["week_all"]
 `, 0o644)
 			write(filepath.Join(home, ".devkit/harness.local"), "default = \"claude\"\nenabled = [\"claude\"]\n", 0o644)
 			now := time.Now()
-			writeQuota(t, home, "claude", fmt.Sprintf("taken = %s\nweek_all = 12%%\n", now.Add(-4*time.Hour).Format(quotaTimeLayout)))
-			fetched := now.Add(-4 * time.Hour)
+			previous := now.Add(-4 * time.Hour)
+			if cache == "future" {
+				previous = now.Add(time.Hour)
+			}
+			writeQuota(t, home, "claude", fmt.Sprintf("taken = %s\nweek_all = 12%%\n", previous.Format(quotaTimeLayout)))
+			fetched := previous
 			if cache != "missing" {
 				fetched = now.Add(-3 * time.Hour)
-				if cache == "blocked-older" {
+				if cache == "older" || cache == "blocked-older" {
 					fetched = now.Add(-5 * time.Hour)
 				}
 				if cache == "fresh" {
@@ -473,7 +477,10 @@ exit 0
 			}
 			stage := "не удалось повторить запрос панели /usage"
 			want := 12
-			if cache == "stale" {
+			switch cache {
+			case "older":
+				fetched = previous
+			case "stale", "future":
 				want = 18
 			}
 			if cache == "blocked" || cache == "blocked-older" {

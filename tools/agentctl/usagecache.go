@@ -292,7 +292,8 @@ func snapClaudeUsage(ctx context.Context, q *quotaSpec, now time.Time) (snap sna
 			return snapshot{}, notes, nil, fmt.Errorf("%w Кеш клиента до этого тоже не дался: %v.", perr, err)
 		}
 		// После отказа панели предлагаем кеш с исходным временем.
-		// Сторож отката оставит снимок на диске, если он новее кеша.
+		// Сторож отката оставит более новый пригодный снимок.
+		// Снимок с датой из будущего обновлению не мешает.
 		notes = append(notes, fmt.Sprintf("панель не далась (%v), доступен кеш клиента возрастом %s", perr, cacheAge(c, now)))
 		return c, notes, perr, nil
 	}

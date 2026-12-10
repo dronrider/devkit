@@ -60,7 +60,9 @@ try {
     let releaseHarness;
     delayHarness = new Promise((resolve) => { releaseHarness = resolve; });
     const requested = page.waitForRequest((r) => r.url().endsWith("/api/harnesses"));
-    await page.evaluate(({ loadHarnesses }) => loadHarnesses(), harnessModule);
+    await page.evaluate(({ loadHarnesses }) => {
+      void loadHarnesses();
+    }, harnessModule);
     await requested;
     await why.focus();
     const focused = await why.elementHandle();

@@ -184,9 +184,8 @@ func refreshLockPath() string {
 	return filepath.Join(home, ".devkit", "quota-refresh.lock")
 }
 
-// takeRefreshLock берёт замок. Брошенный замок старше десяти минут снимается:
-// весь цикл съёма укладывается в минуту, а сессия, умершая с замком в руке,
-// иначе выключила бы освежение навсегда.
+// takeRefreshLock берёт замок. Через десять минут замок можно забрать у
+// аварийно завершившегося съёма, иначе его пропустили бы все следующие тики.
 func takeRefreshLock(path string, now time.Time) bool {
 	if fi, err := os.Stat(path); err == nil {
 		if now.Sub(fi.ModTime()) < refreshLockStale {

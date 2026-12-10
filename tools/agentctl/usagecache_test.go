@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -215,7 +216,7 @@ func TestSnapUsageCache(t *testing.T) {
 func TestSnapClaudeUsageFallsBack(t *testing.T) {
 	q := cacheSpec(t, "")
 	t.Setenv("PATH", t.TempDir())
-	_, notes, err := snapClaudeUsage(q, testNow)
+	_, notes, err := snapClaudeUsage(context.Background(), q, testNow)
 	if err == nil {
 		t.Fatal("без кеша и без клиента снимать нечем, а отказа нет")
 	}
@@ -264,7 +265,7 @@ func TestSnapClaudeUsageStaleCache(t *testing.T) {
 		// Ни tmux, ни клиента в стенде нет: панель отказывает, и видно, что
 		// съёмщик до неё дошёл.
 		t.Setenv("PATH", t.TempDir())
-		s, notes, err := snapClaudeUsage(q, testNow)
+		s, notes, err := snapClaudeUsage(context.Background(), q, testNow)
 		if err != nil {
 			t.Fatalf("протухший кеш есть, отказывать нечему: %v", err)
 		}
@@ -286,7 +287,7 @@ func TestSnapClaudeUsageStaleCache(t *testing.T) {
 		fresh := testNow.Add(-10 * time.Minute).Truncate(time.Minute)
 		q := cacheSpec(t, cacheAt(fresh, weekAllLimit(79)))
 		t.Setenv("PATH", t.TempDir())
-		s, notes, err := snapClaudeUsage(q, testNow)
+		s, notes, err := snapClaudeUsage(context.Background(), q, testNow)
 		if err != nil {
 			t.Fatalf("свежий кеш разобран не был: %v", err)
 		}

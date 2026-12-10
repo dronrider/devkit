@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -29,7 +30,7 @@ func TestSnapUsagePanelNamesDir(t *testing.T) {
 	q := specAt(t, filepath.Join(home, ".devkit", "quota", "claude-code.local"))
 	q.Home = home
 
-	if _, err := snapUsagePanel(q, testNow); err == nil {
+	if _, err := snapUsagePanel(context.Background(), q, testNow); err == nil {
 		t.Fatal("стенд оборвал подъём, а съёмщик отказа не вернул")
 	}
 	raw, err := os.ReadFile(raise)
@@ -74,7 +75,7 @@ func TestSnapUsagePanelRaisesClientPath(t *testing.T) {
 	q := specAt(t, filepath.Join(home, ".devkit", "quota", "claude-code.local"))
 	q.Home = home
 
-	if _, err := snapUsagePanel(q, testNow); err == nil {
+	if _, err := snapUsagePanel(context.Background(), q, testNow); err == nil {
 		t.Fatal("стенд оборвал подъём, а съёмщик отказа не вернул")
 	}
 	raw, err := os.ReadFile(raise)
@@ -122,7 +123,7 @@ func TestSnapUsagePanelRaisesClientPathRelative(t *testing.T) {
 	// стоит на cwd пакета, и временный каталог сбил бы поиск до старта.
 	t.Chdir(root)
 
-	_, snapErr := snapUsagePanel(q, testNow)
+	_, snapErr := snapUsagePanel(context.Background(), q, testNow)
 	raw, err := os.ReadFile(raise)
 	if err != nil {
 		t.Fatalf("доводы подъёма не записались, отказ съёмщика %q: %v", snapErr, err)
@@ -168,7 +169,7 @@ func TestSnapByScriptNamesDir(t *testing.T) {
 	side := filepath.Join(t.TempDir(), "side")
 	q := scriptSpec(t, "#!/bin/sh\npwd > "+side+"\nprintf 'taken = %s\\nweek_all = 40%% сброс %s\\n' \""+
 		at(testNow)+"\" \""+at(testNow.Add(halfWindow))+"\"\n")
-	if _, err := snapByScript(q, testNow); err != nil {
+	if _, err := snapByScript(context.Background(), q, testNow); err != nil {
 		t.Fatalf("съёмщик отказал: %v", err)
 	}
 	raw, err := os.ReadFile(side)

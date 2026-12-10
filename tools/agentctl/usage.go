@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -310,8 +312,10 @@ func parseClock(line string) (hour, min int, ok bool) {
 	return 0, 0, false
 }
 
-func tmuxRun(args ...string) (string, error) {
-	out, err := exec.Command("tmux", args...).CombinedOutput()
+func tmuxRun(ctx context.Context, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "tmux", args...)
+	cmd.WaitDelay = time.Second
+	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -327,7 +331,7 @@ func tmuxRun(args ...string) (string, error) {
 // цифры прежними, выходят без ошибки, но свежего снимка после них нет, и
 // считать такой исход снятым нельзя (DK-633): периодический съём успокаивался
 // бы на нём, а снимок старел бы бесконечно.
-func cmdQuotaRefresh(q *quotaSpec, now time.Time, ifStale bool) (string, bool, error) {
+func cmdQuotaRefresh(ctx context.Context, q *quotaSpec, now time.Time, ifStale bool) (string, bool, error) {
 	if ifStale {
 		s, err := q.read()
 		if err == nil && !s.empty() && s.fresh(now) {
@@ -341,11 +345,14 @@ func cmdQuotaRefresh(q *quotaSpec, now time.Time, ifStale bool) (string, bool, e
 	started := time.Now()
 	switch q.Snap {
 	case snapUsagePane:
-		snap, notes, err = snapClaudeUsage(q, now)
+		snap, notes, err = snapClaudeUsage(ctx, q, now)
 	case snapScript:
-		snap, err = snapByScript(q, now)
+		snap, err = snapByScript(ctx, q, now)
 	default:
 		err = fmt.Errorf("харнес %s объявил snap = %q, снимать таким способом devkit не умеет", q.Harness, q.Snap)
+	}
+	if ctx.Err() != nil {
+		return "", false, fmt.Errorf("съём квоты отменён: %w", ctx.Err())
 	}
 	if err != nil {
 		return "", false, err
@@ -386,14 +393,15 @@ func cmdQuotaRefresh(q *quotaSpec, now time.Time, ifStale bool) (string, bool, e
 // панель не далась и источником был протухший кеш либо сторож отката оставил
 // цифры прежними. Считать такое за «снято» значило бы врать журналу: снимок
 // при этом протух по-прежнему, и следующий тик обязан переснимать, что он по
-// --if-stale и делает.
-func cmdQuotaRefreshAll(specs []*quotaSpec, now time.Time, ifStale, dashboard bool) (string, error) {
+// --if-stale и делает. Codex на тике должен обновиться при любом возрасте
+// снимка, поэтому прежний снимок для него считается отказом.
+func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, ifStale, dashboard bool) (string, error) {
 	lock := refreshLockPath()
 	if !takeRefreshLock(lock, now) {
 		if !dashboard {
 			return fmt.Sprintf("съём уже идёт (замок %s), второй раз не снимаем", lock), nil
 		}
-		if err := waitQuotaRefreshLock(lock, time.Minute); err != nil {
+		if err := waitQuotaRefreshLock(ctx, lock); err != nil {
 			return "", err
 		}
 		now = timeNow()
@@ -403,18 +411,23 @@ func cmdQuotaRefreshAll(specs []*quotaSpec, now time.Time, ifStale, dashboard bo
 	if dashboard {
 		forced = slices.IndexFunc(specs, func(q *quotaSpec) bool { return q.Harness == "codex" })
 	}
-	return refreshQuotaSpecs(specs, now, ifStale, forced)
+	return refreshQuotaSpecs(ctx, specs, now, ifStale, forced)
 }
 
-func waitQuotaRefreshLock(lock string, wait time.Duration) error {
-	deadline := time.NewTimer(wait)
+// Штатный съём панели уже может занимать 70 секунд без учёта повторов.
+const quotaRefreshLockWait = 2 * time.Minute
+
+func waitQuotaRefreshLock(ctx context.Context, lock string) error {
+	deadline := time.NewTimer(quotaRefreshLockWait)
 	defer deadline.Stop()
 	retry := time.NewTicker(time.Second)
 	defer retry.Stop()
 	for {
 		select {
+		case <-ctx.Done():
+			return fmt.Errorf("ожидание замка съёма квоты отменено: %w", ctx.Err())
 		case <-deadline.C:
-			return fmt.Errorf("не удалось получить замок съёма квоты за %s (%s)", wait, lock)
+			return fmt.Errorf("не удалось получить замок съёма квоты за %s (%s)", quotaRefreshLockWait, lock)
 		case <-retry.C:
 			if takeRefreshLock(lock, time.Now()) {
 				return nil
@@ -423,7 +436,7 @@ func waitQuotaRefreshLock(lock string, wait time.Duration) error {
 	}
 }
 
-func refreshQuotaSpecs(specs []*quotaSpec, now time.Time, ifStale bool, forced int) (string, error) {
+func refreshQuotaSpecs(ctx context.Context, specs []*quotaSpec, now time.Time, ifStale bool, forced int) (string, error) {
 	type result struct {
 		out       string
 		err       error
@@ -438,7 +451,7 @@ func refreshQuotaSpecs(specs []*quotaSpec, now time.Time, ifStale bool, forced i
 		// держится до записи всех снимков.
 		refresh.Go(func() {
 			r := &results[forced]
-			r.out, r.freshened, r.err = cmdQuotaRefresh(specs[forced], now, false)
+			r.out, r.freshened, r.err = cmdQuotaRefresh(ctx, specs[forced], now, false)
 		})
 	}
 	for i, q := range specs {
@@ -454,7 +467,7 @@ func refreshQuotaSpecs(specs []*quotaSpec, now time.Time, ifStale bool, forced i
 				continue
 			}
 		}
-		r.out, r.freshened, r.err = cmdQuotaRefresh(q, now.Add(time.Since(started)), false)
+		r.out, r.freshened, r.err = cmdQuotaRefresh(ctx, q, now.Add(time.Since(started)), false)
 	}
 	refresh.Wait()
 
@@ -493,7 +506,7 @@ func refreshQuotaSpecs(specs []*quotaSpec, now time.Time, ifStale bool, forced i
 // stderr. Файл пишет не скрипт: вывод разбирается тем же парсером, которым
 // читается снимок, и негодный отказывает громко, оставляя прежний снимок на
 // месте.
-func snapByScript(q *quotaSpec, now time.Time) (snapshot, error) {
+func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, error) {
 	path := filepath.Join(q.Dir, q.Script)
 	if _, err := os.Stat(path); err != nil {
 		return snapshot{}, fmt.Errorf("съёмщика %s нет (%v), снимок не тронут", path, err)
@@ -502,7 +515,19 @@ func snapByScript(q *quotaSpec, now time.Time) (snapshot, error) {
 		return snapshot{}, fmt.Errorf("расход харнеса %s считается в деньгах, а бюджета в машинном конфиге нет; вписать budget в секцию [%s] файла %s",
 			q.Harness, q.Harness, machineConfigPath())
 	}
-	cmd := exec.Command(path)
+	cmd := exec.CommandContext(ctx, path)
+	if ctx.Done() != nil {
+		// Скрипт может ждать дочерний клиент, поэтому отмена снимает всю группу.
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.Cancel = func() error {
+			err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			if errors.Is(err, syscall.ESRCH) {
+				return os.ErrProcessDone
+			}
+			return err
+		}
+		cmd.WaitDelay = time.Second
+	}
 	// Каталог съёмщика называется тем же правилом, что и каталог панели
 	// (panelDir): доверенное дерево, иначе служебный пустой каталог под домом.
 	// Наследуемый каталог раньше уходил скрипту молча, а launchd-обёртка
@@ -596,7 +621,7 @@ func reapUsageOrphans(run func(args ...string) (string, error), alive func(pid i
 
 // snapUsagePanel это встроенный съёмщик Claude Code: одноразовая tmux-сессия с
 // клиентом, панель /usage, capture-pane.
-func snapUsagePanel(q *quotaSpec, now time.Time) (snapshot, error) {
+func snapUsagePanel(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, error) {
 	path := q.Path
 	if _, err := exec.LookPath("tmux"); err != nil {
 		return snapshot{}, fmt.Errorf("tmux в PATH нет, снимать панель /usage нечем; снимок пишется и руками: %s", path)
@@ -618,7 +643,8 @@ func snapUsagePanel(q *quotaSpec, now time.Time) (snapshot, error) {
 		return snapshot{}, fmt.Errorf("клиент %s не готов к съёму: путь не приведён к абсолютному (%v), снимок не тронут", client, err)
 	}
 	client = absClient
-	reapUsageOrphans(tmuxRun, ownerAlive)
+	run := func(args ...string) (string, error) { return tmuxRun(ctx, args...) }
+	reapUsageOrphans(run, ownerAlive)
 	session := fmt.Sprintf("agentctl-usage-%d", os.Getpid())
 	args := []string{"new-session", "-d", "-s", session, "-x", strconv.Itoa(usagePaneCols), "-y", strconv.Itoa(usagePaneRows)}
 	// Каталог подъёма называется всегда (panelDir): доверенное дерево, иначе
@@ -630,13 +656,17 @@ func snapUsagePanel(q *quotaSpec, now time.Time) (snapshot, error) {
 		return snapshot{}, fmt.Errorf("каталог подъёма клиента не выбран (%v), снимок не тронут", err)
 	}
 	args = append(args, "-c", dir)
-	if out, err := tmuxRun(append(args, client)...); err != nil {
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		tmuxRun(cleanup, "kill-session", "-t", session)
+	}()
+	if out, err := run(append(args, client)...); err != nil {
 		return snapshot{}, fmt.Errorf("tmux не поднял сессию: %v %s", err, out)
 	}
-	defer tmuxRun("kill-session", "-t", session)
 
 	var pane string
-	if err := waitPane(session, usageReadyTimeout, func(text string) bool {
+	if err := waitPane(ctx, session, usageReadyTimeout, func(text string) bool {
 		pane = text
 		return paneReady(text) || paneBlocker(text) != ""
 	}); err != nil {
@@ -645,19 +675,19 @@ func snapUsagePanel(q *quotaSpec, now time.Time) (snapshot, error) {
 	if why := paneBlocker(pane); why != "" {
 		return snapshot{}, errors.New(why)
 	}
-	if _, err := tmuxRun("send-keys", "-t", session, "-l", usageCommand); err != nil {
+	if _, err := run("send-keys", "-t", session, "-l", usageCommand); err != nil {
 		return snapshot{}, fmt.Errorf("не удалось набрать команду: %v", err)
 	}
 	// Enter уходит только после того, как набранное видно в панели. Слэш
 	// открывает список команд, и в пустой список Enter попал бы мимо; а на
 	// незнакомом экране, который перехватил ввод, он подтвердил бы подсвеченное
 	// там, что бы это ни было.
-	if err := waitPane(session, usageEchoTimeout, func(text string) bool {
+	if err := waitPane(ctx, session, usageEchoTimeout, func(text string) bool {
 		return strings.Contains(text, usageCommand)
 	}); err != nil {
 		return snapshot{}, fmt.Errorf("клиент не принял набранное %s за %s: Enter не отправлен, снимок не тронут", usageCommand, usageEchoTimeout)
 	}
-	if _, err := tmuxRun("send-keys", "-t", session, "Enter"); err != nil {
+	if _, err := run("send-keys", "-t", session, "Enter"); err != nil {
 		return snapshot{}, fmt.Errorf("не удалось отправить команду: %v", err)
 	}
 
@@ -670,7 +700,7 @@ func snapUsagePanel(q *quotaSpec, now time.Time) (snapshot, error) {
 	// значит держать ту же очередь, из-за которой отказ и пришёл.
 	for attempt := 0; ; attempt++ {
 		w = panelWaiter{}
-		err = waitPane(session, usagePanelTimeout, func(text string) bool {
+		err = waitPane(ctx, session, usagePanelTimeout, func(text string) bool {
 			pane = text
 			// Отказ клиента ждать бессмысленно, он держится до нажатия «r», так
 			// что ожидание обрывается на нём и не съедает весь свой потолок.
@@ -690,8 +720,10 @@ func snapUsagePanel(q *quotaSpec, now time.Time) (snapshot, error) {
 		if !panelRateLimited(pane) || attempt >= len(usageRetryPauses) {
 			break
 		}
-		time.Sleep(usageRetryPauses[attempt])
-		if _, e := tmuxRun("send-keys", "-t", session, usageRetryKey); e != nil {
+		if err := pauseQuotaPanel(ctx, usageRetryPauses[attempt]); err != nil {
+			return snapshot{}, err
+		}
+		if _, e := run("send-keys", "-t", session, usageRetryKey); e != nil {
 			break
 		}
 	}
@@ -945,21 +977,30 @@ func panelNoBreakdown(pane string) string {
 	return ""
 }
 
-func capturePane(session string) (string, error) {
-	return tmuxRun("capture-pane", "-p", "-t", session)
-}
-
-func waitPane(session string, limit time.Duration, ready func(string) bool) error {
+func waitPane(ctx context.Context, session string, limit time.Duration, ready func(string) bool) error {
 	deadline := time.Now().Add(limit)
 	for {
-		text, err := capturePane(session)
+		text, err := tmuxRun(ctx, "capture-pane", "-p", "-t", session)
 		if err == nil && ready(text) {
 			return nil
 		}
 		if time.Now().After(deadline) {
 			return fmt.Errorf("не дождались панели")
 		}
-		time.Sleep(usagePollEvery)
+		if err := pauseQuotaPanel(ctx, usagePollEvery); err != nil {
+			return err
+		}
+	}
+}
+
+func pauseQuotaPanel(ctx context.Context, pause time.Duration) error {
+	timer := time.NewTimer(pause)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
 	}
 }
 

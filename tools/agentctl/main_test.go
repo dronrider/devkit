@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -296,6 +299,112 @@ done
 				t.Errorf("%v: %v\n%s", tc.args, err, out)
 			}
 		}
+	})
+
+	t.Run("отмена освобождает замок", func(t *testing.T) {
+		home, dk := t.TempDir(), t.TempDir()
+		root := filepath.Join(dk, "kit", "harness")
+		writeFile(t, root, "codex.toml", profile+"script = \"snap/codex.sh\"\n")
+		writeFile(t, home, ".devkit/harness.local", "default = \"codex\"\nenabled = [\"codex\"]\n")
+		now := time.Now()
+		initial := "taken = " + at(now.Add(-10*time.Minute)) + "\nweek_all = 12%\n"
+		updated := "taken = " + at(now) + "\nweek_all = 24%\n"
+		snapshot := writeFile(t, home, ".devkit/quota/codex.local", initial)
+		pipe := filepath.Join(home, "child.pipe")
+		if err := syscall.Mkfifo(pipe, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		reader, err := syscall.Open(pipe, syscall.O_RDONLY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer syscall.Close(reader)
+		writer, err := os.OpenFile(pipe, os.O_WRONLY|syscall.O_NONBLOCK, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer writer.Close()
+		script := writeFile(t, root, "snap/codex.sh", `#!/bin/sh
+if [ ! -f "$HOME/child.pid" ]; then
+    (printf .; exec sleep 60) > "$HOME/child.pipe" &
+    printf '%s\n' "$!" > "$HOME/child.pid"
+    wait
+fi
+printf '%s' '`+updated+`'
+`)
+		if err := os.Chmod(script, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		tick := func() *exec.Cmd {
+			cmd := exec.CommandContext(ctx, bin, "quota", "refresh", "--all", "--if-stale", "--dashboard")
+			cmd.Env = append(os.Environ(), "HOME="+home, "DEVKIT_HOME="+dk, "DEVKIT_HARNESS=", "PATH=/usr/bin:/bin")
+			cmd.WaitDelay = time.Second
+			return cmd
+		}
+		cmd := tick()
+		var diagnostics bytes.Buffer
+		cmd.Stderr = &diagnostics
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		var child int
+		for child <= 0 {
+			if data, err := os.ReadFile(filepath.Join(home, "child.pid")); err == nil {
+				child, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+			}
+			select {
+			case err := <-done:
+				t.Fatalf("тик завершился до сигнала: %v, %s", err, &diagnostics)
+			case <-ctx.Done():
+				<-done
+				t.Fatal("съёмщик не запустил дочерний процесс")
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+		var ready [1]byte
+		readPipe := func() (int, error) {
+			for {
+				n, err := syscall.Read(reader, ready[:])
+				if err != syscall.EAGAIN && err != syscall.EINTR {
+					return n, err
+				}
+				select {
+				case <-ctx.Done():
+					return 0, ctx.Err()
+				case <-time.After(10 * time.Millisecond):
+				}
+			}
+		}
+		if n, err := readPipe(); err != nil || n != 1 || ready[0] != '.' {
+			_ = syscall.Kill(child, syscall.SIGKILL)
+			t.Fatalf("дочерний процесс не открыл трубу: %q, %v", ready, err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err == nil || !strings.Contains(diagnostics.String(), "съём квоты отменён") {
+			t.Errorf("причина отмены тика: %v, %s", err, &diagnostics)
+		}
+		if n, err := readPipe(); n != 0 || err != nil {
+			_ = syscall.Kill(child, syscall.SIGKILL)
+			t.Fatalf("дочерний процесс не закрыл трубу: %v", err)
+		}
+		lock := filepath.Join(home, ".devkit", "quota-refresh.lock")
+		if _, err := os.Stat(lock); !os.IsNotExist(err) {
+			t.Fatalf("после отмены замок должен быть свободен: %v", err)
+		}
+		sameFile(t, snapshot, []byte(initial))
+		if out, err := tick().CombinedOutput(); err != nil || !strings.Contains(string(out), "снято 1") {
+			t.Fatalf("следующий тик: %v\n%s", err, out)
+		}
+		sameFile(t, snapshot, []byte(updated))
 	})
 }
 

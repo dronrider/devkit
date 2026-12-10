@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -584,7 +585,7 @@ func TestCmdQuotaRefreshIfStale(t *testing.T) {
 	if err := q.write(fresh); err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := cmdQuotaRefresh(q, testNow, true)
+	out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, true)
 	if err != nil {
 		t.Fatalf("свежий снимок не должен ронять refresh: %v", err)
 	}
@@ -597,7 +598,7 @@ func TestCmdQuotaRefreshIfStale(t *testing.T) {
 	if err := q.write(stale); err != nil {
 		t.Fatal(err)
 	}
-	out, _, err = cmdQuotaRefresh(q, testNow, true)
+	out, _, err = cmdQuotaRefresh(context.Background(), q, testNow, true)
 	if err == nil && strings.Contains(out, "не снимаем") {
 		t.Fatalf("протухший снимок не пошёл на съём панели: %q", out)
 	}
@@ -628,7 +629,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 
 	t.Run("валидный вывод ложится в файл", func(t *testing.T) {
 		q := scriptSpec(t, "#!/bin/sh\nprintf '%s' \""+snapText+"\"\n")
-		out, _, err := cmdQuotaRefresh(q, testNow, false)
+		out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)
 		if err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
@@ -651,7 +652,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 			"printf 'taken = %s\\n' \""+at(testNow)+"\"\n"+
 			"printf 'week_all = %s%% сброс %s\\n' \"$DEVKIT_QUOTA_BUDGET\" \""+at(testNow.Add(halfWindow))+"\"\n")
 		q.BudgetBased, q.Budget = true, 20
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
 		data, err := os.ReadFile(q.Path)
@@ -671,7 +672,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 		q := scriptSpec(t, "#!/bin/sh\n[ \"$DEVKIT_HARNESS_HOME\" = \""+home+"\" ] || { echo \"каталог харнеса не доехал: $DEVKIT_HARNESS_HOME\" >&2; exit 1; }\n"+
 			"printf '%s' \""+snapText+"\"\n")
 		q.Home = home
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
 	})
@@ -679,7 +680,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 	t.Run("бюджет не задан", func(t *testing.T) {
 		q := scriptSpec(t, "#!/bin/sh\nprintf '%s' \""+snapText+"\"\n")
 		q.BudgetBased = true
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "бюджета в машинном конфиге нет") {
 			t.Fatalf("расход в деньгах без бюджета прошёл молча: %v", err)
 		}
@@ -688,7 +689,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 	t.Run("мусор на stdout файл не трогает", func(t *testing.T) {
 		q := scriptSpec(t, "#!/bin/sh\necho 'Traceback (most recent call last):'\n")
 		before := seedSnapshot(t, q, snapText)
-		_, _, err := cmdQuotaRefresh(q, testNow, false)
+		_, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)
 		if err == nil || !strings.Contains(err.Error(), "не разобран") {
 			t.Fatalf("мусор принят за снимок: %v", err)
 		}
@@ -698,7 +699,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 	t.Run("вывод без обязательного бакета файл не трогает", func(t *testing.T) {
 		q := scriptSpec(t, "#!/bin/sh\nprintf 'taken = %s\\n' \""+at(testNow)+"\"\n")
 		before := seedSnapshot(t, q, snapText)
-		_, _, err := cmdQuotaRefresh(q, testNow, false)
+		_, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)
 		if err == nil || !strings.Contains(err.Error(), "нет обязательного бакета week_all") {
 			t.Fatalf("снимок без общего бакета принят: %v", err)
 		}
@@ -710,7 +711,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 		// принять такой от съёмщика значит молча потерять половину его работы.
 		q := scriptSpec(t, "#!/bin/sh\nprintf 'week_all = 40%% сброс %s\\n' \""+at(testNow.Add(halfWindow))+"\"\n")
 		before := seedSnapshot(t, q, snapText)
-		_, _, err := cmdQuotaRefresh(q, testNow, false)
+		_, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)
 		if err == nil || !strings.Contains(err.Error(), "нет момента снятия") {
 			t.Fatalf("снимок без момента снятия принят: %v", err)
 		}
@@ -721,7 +722,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 		q := scriptSpec(t, "#!/bin/sh\necho 'токен протух, обновить: sometool login' >&2\n"+
 			"printf '%s'\nexit 3\n")
 		before := seedSnapshot(t, q, snapText)
-		_, _, err := cmdQuotaRefresh(q, testNow, false)
+		_, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)
 		if err == nil {
 			t.Fatal("отказ съёмщика прошёл как успех")
 		}
@@ -736,7 +737,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 		// скрипт, ждущий ввода, повесил бы её.
 		q := scriptSpec(t, "#!/bin/sh\nif [ -n \"$(cat)\" ]; then echo 'мне дали stdin' >&2; exit 1; fi\n"+
 			"printf '%s' \""+snapText+"\"\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
 	})
@@ -744,7 +745,7 @@ func TestQuotaRefreshScript(t *testing.T) {
 	t.Run("съёмщика нет на месте", func(t *testing.T) {
 		q := scriptSpec(t, "#!/bin/sh\nexit 0\n")
 		q.Script = filepath.Join("snap", "нет-такого.sh")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "снимок не тронут") {
 			t.Fatalf("пропавший съёмщик прошёл молча: %v", err)
 		}
@@ -785,7 +786,7 @@ func TestGlmCodeSnapScript(t *testing.T) {
 	}
 
 	t.Run("живой ответ ложится в снимок обеими шкалами", func(t *testing.T) {
-		snap, err := snapByScript(quotaHome(t, token), testNow)
+		snap, err := snapByScript(context.Background(), quotaHome(t, token), testNow)
 		if err != nil {
 			t.Fatalf("съёмщик отказал: %v", err)
 		}
@@ -820,7 +821,7 @@ func TestGlmCodeSnapScript(t *testing.T) {
 		q := glmSpec(t, filepath.Join(t.TempDir(), "quota", "glm-code.local"))
 		q.Home = home
 
-		snap, err := snapByScript(q, testNow)
+		snap, err := snapByScript(context.Background(), q, testNow)
 		if err != nil {
 			t.Fatalf("нетронутое окно уронило весь снимок: %v", err)
 		}
@@ -846,7 +847,7 @@ func TestGlmCodeSnapScript(t *testing.T) {
 	t.Run("чужой токен это отказ, файл не тронут", func(t *testing.T) {
 		q := quotaHome(t, "не-тот-токен")
 		before := seedSnapshot(t, q, "taken = 2026-08-01T10:00\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "не прошёл") {
 			t.Fatalf("отказ эндпоинта прошёл как снимок: %v", err)
 		}
@@ -862,7 +863,7 @@ func TestGlmCodeSnapScript(t *testing.T) {
 		defer func() { body = kept }()
 		q := quotaHome(t, token)
 		before := seedSnapshot(t, q, "taken = 2026-08-01T10:00\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "незнакомое окно") {
 			t.Fatalf("незнакомая разметка принята за снимок: %v", err)
 		}
@@ -877,7 +878,7 @@ func TestGlmCodeSnapScript(t *testing.T) {
 		defer func() { body = kept }()
 		q := quotaHome(t, token)
 		before := seedSnapshot(t, q, "taken = 2026-08-01T10:00\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "дважды") {
 			t.Fatalf("повтор окна принят за снимок: %v", err)
 		}
@@ -901,7 +902,7 @@ func TestGlmCodeSnapScript(t *testing.T) {
 
 	t.Run("нетронутое окно снимок не уносит", func(t *testing.T) {
 		defer untouched(t)()
-		snap, err := snapByScript(quotaHome(t, token), testNow)
+		snap, err := snapByScript(context.Background(), quotaHome(t, token), testNow)
 		if err != nil {
 			t.Fatalf("окно без трат уронило снимок целиком: %v", err)
 		}
@@ -928,7 +929,7 @@ func TestGlmCodeSnapScript(t *testing.T) {
 		defer func() { body = kept }()
 		q := quotaHome(t, token)
 		before := seedSnapshot(t, q, "taken = 2026-08-01T10:00\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "window5h_all") {
 			t.Fatalf("окно с тратами и без сброса разобралось молча: %v", err)
 		}
@@ -995,7 +996,7 @@ home = "` + home + `"
 
 	t.Run("живой ответ ложится в снимок долей бюджета", func(t *testing.T) {
 		q := routeraiHome(t, token, "budget = 400\n")
-		snap, err := snapByScript(q, testNow)
+		snap, err := snapByScript(context.Background(), q, testNow)
 		if err != nil {
 			t.Fatalf("съёмщик отказал: %v", err)
 		}
@@ -1021,7 +1022,7 @@ home = "` + home + `"
 	// эндпоинт помнит только текущий баланс.
 	t.Run("рублёвые строки окна и остатка", func(t *testing.T) {
 		q := routeraiHome(t, token, "budget = 400\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("съёмщик отказал: %v", err)
 		}
 		// Истории нет, окно честно нулевое; остаток это сам баланс 130.5.
@@ -1056,7 +1057,7 @@ home = "` + home + `"
 			t.Fatal(err)
 		}
 		q := routeraiHome(t, token, "budget = 400\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("съёмщик отказал: %v", err)
 		}
 		// Окно это база минус текущий баланс: 350 - 130.5 = 219.5, с округлением.
@@ -1079,7 +1080,7 @@ home = "` + home + `"
 		keptBody := body
 		body = strings.Replace(keptBody, `"credits":130.5`, `"credits":420`, 1)
 		defer func() { body = keptBody }()
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("съёмщик отказал: %v", err)
 		}
 		file, err = os.ReadFile(q.Path)
@@ -1094,7 +1095,7 @@ home = "` + home + `"
 	t.Run("чужой токен это отказ, файл не тронут", func(t *testing.T) {
 		q := routeraiHome(t, "не-тот-токен", "budget = 400\n")
 		before := seedSnapshot(t, q, "taken = 2026-08-01T10:00\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "не прошёл") {
 			t.Fatalf("отказ эндпоинта прошёл как снимок: %v", err)
 		}
@@ -1110,7 +1111,7 @@ home = "` + home + `"
 		defer func() { body = kept }()
 		q := routeraiHome(t, token, "budget = 400\n")
 		before := seedSnapshot(t, q, "taken = 2026-08-01T10:00\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "не похож на баланс") {
 			t.Fatalf("чужая разметка принята за снимок: %v", err)
 		}
@@ -1126,7 +1127,7 @@ home = "` + home + `"
 		for credits, want := range map[string]float64{`-12.5`: 1, `550`: 0} {
 			body = strings.Replace(kept, `"credits":130.5`, `"credits":`+credits, 1)
 			q := routeraiHome(t, token, "budget = 400\n")
-			snap, err := snapByScript(q, testNow)
+			snap, err := snapByScript(context.Background(), q, testNow)
 			if err != nil {
 				t.Fatalf("баланс %s уронил съёмщик: %v", credits, err)
 			}
@@ -1140,7 +1141,7 @@ home = "` + home + `"
 	t.Run("без бюджета в машинном слое съёмщик не зовётся", func(t *testing.T) {
 		q := routeraiHome(t, token, "")
 		before := seedSnapshot(t, q, "taken = 2026-08-01T10:00\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "бюджета в машинном конфиге нет") {
 			t.Fatalf("отсутствие бюджета прошло как снимок: %v", err)
 		}
@@ -1192,7 +1193,7 @@ func TestMimoSnapScript(t *testing.T) {
 
 	t.Run("живой ответ ложится в снимок кредитами", func(t *testing.T) {
 		q := mimoHome(t)
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("съёмщик отказал: %v", err)
 		}
 		file, err := os.ReadFile(q.Path)
@@ -1232,7 +1233,7 @@ func TestMimoSnapScript(t *testing.T) {
 			t.Fatal(err)
 		}
 		q := mimoHome(t)
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("съёмщик отказал: %v", err)
 		}
 		file, err := os.ReadFile(q.Path)
@@ -1256,7 +1257,7 @@ func TestMimoSnapScript(t *testing.T) {
 		keptBody := body
 		body = strings.Replace(keptBody, `"used":653456789`, `"used":590000000`, 1)
 		defer func() { body = keptBody }()
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("съёмщик отказал: %v", err)
 		}
 		file, err = os.ReadFile(q.Path)
@@ -1276,7 +1277,7 @@ func TestMimoSnapScript(t *testing.T) {
 		writeFile(t, filepath.Join(home, ".devkit"), "quota.local", "mimo-cabinet = "+expired.URL+"\n")
 		q := mimoHome(t)
 		before := seedSnapshot(t, q, "taken = 2026-08-01T10:00\n")
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err == nil ||
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err == nil ||
 			!strings.Contains(err.Error(), "сессия кабинета истекла") {
 			t.Fatalf("истёкшая сессия прошла как снимок: %v", err)
 		}
@@ -1464,7 +1465,7 @@ func TestQuotaRefreshKeepsNewer(t *testing.T) {
 		if err := q.write(snapOf(0, bucketAt("week_all", 82, halfWindow))); err != nil {
 			t.Fatalf("прежний снимок не лёг: %v", err)
 		}
-		out, _, err := cmdQuotaRefresh(q, testNow, false)
+		out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)
 		if err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
@@ -1488,7 +1489,7 @@ func TestQuotaRefreshKeepsNewer(t *testing.T) {
 		if err := q.write(snapOf(2*time.Hour, bucketAt("week_all", 82, halfWindow))); err != nil {
 			t.Fatalf("прежний снимок не лёг: %v", err)
 		}
-		out, _, err := cmdQuotaRefresh(q, testNow, false)
+		out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)
 		if err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
@@ -1511,7 +1512,7 @@ func TestQuotaRefreshKeepsNewer(t *testing.T) {
 		if err := q.write(snapOf(-3*time.Hour, bucketAt("week_all", 82, halfWindow))); err != nil {
 			t.Fatalf("прежний снимок не лёг: %v", err)
 		}
-		if _, _, err := cmdQuotaRefresh(q, testNow, false); err != nil {
+		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
 		s, err := q.read()
@@ -1585,7 +1586,7 @@ while True:
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	q := specAt(t, filepath.Join(t.TempDir(), "quota.local"))
-	s, err := snapUsagePanel(q, testNow)
+	s, err := snapUsagePanel(context.Background(), q, testNow)
 	if err != nil {
 		t.Fatalf("съёмщик ушёл с отказа по частоте обращений, не пережав его: %v", err)
 	}
@@ -1606,7 +1607,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 		stale := "taken = " + at(testNow.Add(-2*time.Hour)) +
 			"\nweek_all = 40% сброс " + at(testNow.Add(halfWindow)) + "\n"
 		q := scriptSpec(t, "#!/bin/sh\nprintf '%s' \""+stale+"\"\n")
-		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, false)
+		out, err := cmdQuotaRefreshAll(context.Background(), []*quotaSpec{q}, testNow, false, false)
 		if err != nil {
 			t.Fatalf("оставленный исход не отказ: %v", err)
 		}
@@ -1630,7 +1631,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 		if err := os.WriteFile(q.Path, []byte(disk), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, false)
+		out, err := cmdQuotaRefreshAll(context.Background(), []*quotaSpec{q}, testNow, false, false)
 		if err != nil {
 			t.Fatalf("оставленный исход не отказ: %v", err)
 		}
@@ -1650,7 +1651,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 		fresh := "taken = " + at(testNow) +
 			"\nweek_all = 40% сброс " + at(testNow.Add(halfWindow)) + "\n"
 		q := scriptSpec(t, "#!/bin/sh\nprintf '%s' \""+fresh+"\"\n")
-		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, false)
+		out, err := cmdQuotaRefreshAll(context.Background(), []*quotaSpec{q}, testNow, false, false)
 		if err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
@@ -1671,12 +1672,12 @@ func TestQuotaRefreshAllDashboardKeepsFreshnessThreshold(t *testing.T) {
 	otherBefore := seedSnapshot(t, other, initial)
 	specs := []*quotaSpec{codex, other}
 
-	if _, err := cmdQuotaRefreshAll(specs, tick, true, false); err != nil {
+	if _, err := cmdQuotaRefreshAll(context.Background(), specs, tick, true, false); err != nil {
 		t.Fatal(err)
 	}
 	sameFile(t, codex.Path, []byte(initial))
 
-	out, err := cmdQuotaRefreshAll(specs, tick, true, true)
+	out, err := cmdQuotaRefreshAll(context.Background(), specs, tick, true, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1707,16 +1708,18 @@ func TestQuotaRefreshAllDashboardWaitsForLock(t *testing.T) {
 		q := scriptSpec(t, "#!/bin/sh\nprintf '%s\\n' 'taken = "+at(time.Now())+"' 'week_all = 24%'\n")
 		q.Harness = "codex"
 		initial := seedSnapshot(t, q, "taken = "+at(time.Now().Add(-10*time.Minute))+"\nweek_all = 12%\n")
-		_, err := cmdQuotaRefreshAll([]*quotaSpec{q}, time.Now(), true, true)
+		_, err := cmdQuotaRefreshAll(context.Background(), []*quotaSpec{q}, time.Now(), true, true)
 		if err == nil || !strings.Contains(err.Error(), "не удалось получить замок съёма квоты") {
 			t.Fatalf("ожидали отказ после срока ожидания замка: %v", err)
 		}
 		sameFile(t, q.Path, initial)
 		done := make(chan error, 1)
 		go func() {
-			_, err := cmdQuotaRefreshAll([]*quotaSpec{q}, time.Now(), true, true)
+			_, err := cmdQuotaRefreshAll(context.Background(), []*quotaSpec{q}, time.Now(), true, true)
 			done <- err
 		}()
+		synctest.Wait()
+		time.Sleep(65 * time.Second)
 		synctest.Wait()
 		select {
 		case err := <-done:

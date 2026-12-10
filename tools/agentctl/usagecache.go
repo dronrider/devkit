@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -270,7 +271,7 @@ func cacheBucketName(l usageCacheLimit) (name, why string) {
 // там, где кеша нет вовсе: клиент туда ещё не ходил, дом другой, формат файла
 // сменился. Почему дорога сменилась, съёмщик говорит словами: молча уехавший на
 // панель снимок от кешевого не отличить.
-func snapClaudeUsage(q *quotaSpec, now time.Time) (snapshot, []string, error) {
+func snapClaudeUsage(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, []string, error) {
 	c, notes, err := snapUsageCache(q)
 	if err == nil && c.fresh(now) {
 		return c, notes, nil
@@ -281,7 +282,7 @@ func snapClaudeUsage(q *quotaSpec, now time.Time) (snapshot, []string, error) {
 		notes = append(notes, fmt.Sprintf("кеш клиента снят %s при пороге %s и обновится, только когда клиент сам сходит за расходом; снимаем панелью %s",
 			cacheAge(c, now), humanAge(snapshotMaxAge), usageCommand))
 	}
-	p, perr := snapUsagePanel(q, now)
+	p, perr := snapUsagePanel(ctx, q, now)
 	if perr != nil {
 		if err != nil {
 			return snapshot{}, notes, fmt.Errorf("%v Кеш клиента до этого тоже не дался: %v.", perr, err)

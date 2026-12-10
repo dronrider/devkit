@@ -624,12 +624,15 @@ func (s *server) quotaRefreshDir() string {
 	return dir
 }
 
-// Потолок включает ожидание общего замка и сам съём.
-const quotaRefreshTimeout = 2 * time.Minute
+// Две минуты на ожидание замка в agentctl и ещё две на съём.
+const quotaRefreshTimeout = 4 * time.Minute
+
+// После SIGTERM agentctl останавливает съёмщики и освобождает замок.
+const quotaRefreshStopGrace = 5 * time.Second
 
 // Тест подставляет вызов обновления без подъёма клиента.
 var quotaRefreshRun = func(dir, bin string) error {
-	_, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, bin, "quota", "refresh", "--all", "--if-stale", "--dashboard")
+	_, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, quotaRefreshStopGrace, bin, "quota", "refresh", "--all", "--if-stale", "--dashboard")
 	return err
 }
 

@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/dronrider/devkit/internal/frame"
@@ -476,7 +479,13 @@ func main() {
 			if serr != nil {
 				fail(serr)
 			}
-			msg, err = cmdQuotaRefreshAll(specs, timeNow(), *ifStale, *dashboard)
+			ctx := context.Background()
+			if *dashboard {
+				var stop context.CancelFunc
+				ctx, stop = signal.NotifyContext(ctx, syscall.SIGTERM, os.Interrupt)
+				defer stop()
+			}
+			msg, err = cmdQuotaRefreshAll(ctx, specs, timeNow(), *ifStale, *dashboard)
 			break
 		}
 		q, qerr := quotaSpecFor(gdir, *name)
@@ -494,7 +503,7 @@ func main() {
 			msg, err = cmdQuota(q, timeNow())
 			break
 		}
-		msg, _, err = cmdQuotaRefresh(q, timeNow(), *ifStale)
+		msg, _, err = cmdQuotaRefresh(context.Background(), q, timeNow(), *ifStale)
 	case "harness":
 		fs := flag.NewFlagSet("harness", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

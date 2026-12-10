@@ -714,6 +714,22 @@ func TestQuotaRefreshRunCoversAllSubscriptions(t *testing.T) {
 	}
 }
 
+func TestQuotaRefreshDeadlineAllowsCleanup(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "agentctl")
+	writeScript(t, dir, "agentctl", `
+trap 'touch cleanup; exit 1' TERM
+while :; do sleep 0.05; done
+`)
+	_, err := runProcQuietWithin(dir, dir, true, time.Second, quotaRefreshStopGrace, bin)
+	if err == nil || !strings.Contains(err.Error(), "снят по сроку") {
+		t.Fatalf("ожидали отказ по сроку: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cleanup")); err != nil {
+		t.Fatalf("агент не завершил уборку после сигнала: %v", err)
+	}
+}
+
 func TestQuotaHomeRefreshBrowser(t *testing.T) {
 	chrome := findChrome()
 	if chrome == "" {

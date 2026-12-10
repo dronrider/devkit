@@ -391,8 +391,15 @@ func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) (string, boo
 	default:
 		err = fmt.Errorf("харнес %s объявил snap = %q, снимать таким способом devkit не умеет", q.Harness, q.Snap)
 	}
-	if ctx.Err() != nil {
-		return "", false, fmt.Errorf("съём квоты отменён: %w", ctx.Err())
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		cancelled := fmt.Errorf("съём квоты отменён: %w", ctxErr)
+		if err == nil {
+			return "", false, cancelled
+		}
+		return "", false, &quotaScriptError{
+			err:    fmt.Errorf("%w\n%w", cancelled, err),
+			reason: cancelled.Error(),
+		}
 	}
 	if err != nil {
 		return "", false, err

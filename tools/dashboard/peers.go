@@ -444,14 +444,14 @@ func runProcQuiet(dir string, silent bool, name string, args ...string) ([]byte,
 // вставали на имя дашборда (DK-1163). Наследовать тут нечего, и пустой каталог
 // это отказ с причиной.
 func runProcQuietAt(home, dir string, silent bool, name string, args ...string) ([]byte, error) {
-	return runProcQuietWithin(home, dir, silent, procTimeout, 0, nil, name, args...)
+	return runProcQuietWithin(context.Background(), home, dir, silent, procTimeout, 0, nil, name, args...)
 }
 
-func runProcQuietWithin(home, dir string, silent bool, limit, stopGrace time.Duration, stderr io.Writer, name string, args ...string) ([]byte, error) {
+func runProcQuietWithin(parent context.Context, home, dir string, silent bool, limit, stopGrace time.Duration, stderr io.Writer, name string, args ...string) ([]byte, error) {
 	if err := clientdir.Check(dir, ""); err != nil {
 		return nil, fmt.Errorf("%s не поднят: %v", name, err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
@@ -468,7 +468,7 @@ func runProcQuietWithin(home, dir string, silent bool, limit, stopGrace time.Dur
 	if ctx.Err() != nil {
 		if stopGrace > 0 {
 			// Обработчик SIGTERM ещё может дописать отчёт перед выходом.
-			return out, fmt.Errorf("%s не ответил за %s и снят по сроку: %w", name, limit, ctx.Err())
+			return out, fmt.Errorf("%s не ответил за %s и снят по сроку: %w", name, limit, context.Cause(ctx))
 		}
 		return nil, fmt.Errorf("%s не ответил за %s и снят по сроку", name, limit)
 	}

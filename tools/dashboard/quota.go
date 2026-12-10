@@ -643,12 +643,12 @@ const (
 
 // Тест подставляет вызов обновления без подъёма клиента.
 var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (string, string, error) {
-	return runQuotaRefresh(dir, bin, part, quotaRefreshTimeout)
+	return runQuotaRefresh(context.Background(), dir, bin, part, quotaRefreshTimeout)
 }
 
-func runQuotaRefresh(dir, bin string, part quotaRefreshPart, limit time.Duration) (detail, diagnostic string, err error) {
+func runQuotaRefresh(ctx context.Context, dir, bin string, part quotaRefreshPart, limit time.Duration) (detail, diagnostic string, err error) {
 	var stderr bytes.Buffer
-	out, err := runProcQuietWithin(realHome(), dir, true, limit, quotaRefreshStopGrace, &stderr, bin,
+	out, err := runProcQuietWithin(ctx, realHome(), dir, true, limit, quotaRefreshStopGrace, &stderr, bin,
 		"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part="+string(part), "--dashboard-json")
 	if errors.Is(err, context.DeadlineExceeded) {
 		timeout := fmt.Sprintf("agentctl не ответил за %s и снят по сроку", limit)

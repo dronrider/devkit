@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -264,26 +265,68 @@ recovered:
 	write(filepath.Join(home, ".devkit", "harness.local"), "default = \"other\"\nenabled = [\"codex\", \"other\", \"stall\"]\n")
 	write(filepath.Join(root, "stall.toml"), profile+"script = \"snap/stall\"\n")
 	writeScript(t, filepath.Join(root, "snap"), "other", "echo 'отказ до таймаута' >&2\nexit 1\n")
-	writeScript(t, filepath.Join(root, "snap"), "stall", "exec sleep 30\n")
+	writeQuota(t, home, "stall", snapshot(now.Add(-2*time.Hour), 18))
+	writeScript(t, filepath.Join(root, "snap"), "stall", `
+printf '%s\n' 'диагностика отменённого съёмщика' >&2
+: > "$HOME/stall-started"
+exec sleep 30
+`)
+	ctx, cancel := context.WithCancelCause(t.Context())
 	was := quotaRefreshRun
 	t.Cleanup(func() { quotaRefreshRun = was })
 	quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (string, string, error) {
 		if part == quotaOrdinary {
-			return runQuotaRefresh(dir, bin, part, 2*time.Second)
+			return runQuotaRefresh(ctx, dir, bin, part, 30*time.Second)
 		}
 		return was(dir, bin, part)
 	}
 	log.Reset()
-	s.quotaRefresh(bin)
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		s.quotaRefresh(bin)
+	}()
+	t.Cleanup(func() {
+		cancel(context.DeadlineExceeded)
+		<-finished
+	})
+	ready := filepath.Join(home, "stall-started")
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	watchdog := time.NewTimer(20 * time.Second)
+	defer watchdog.Stop()
+waitForStall:
+	for {
+		select {
+		case <-tick.C:
+			if _, err := os.Stat(ready); err == nil {
+				cancel(context.DeadlineExceeded)
+				break waitForStall
+			}
+		case <-finished:
+			t.Fatal("тик завершился до готовности второго съёмщика")
+		case <-watchdog.C:
+			t.Fatal("второй съёмщик не сообщил о готовности")
+		}
+	}
+	select {
+	case <-finished:
+	case <-watchdog.C:
+		t.Fatal("тик не завершился после отмены")
+	}
+
 	after := read()
 	const confirmed = "харнес other: отказ до таймаута"
 	const timeout = "снят по сроку"
 	if after.Fail == nil || !strings.Contains(after.Fail.Detail, timeout) ||
 		!strings.Contains(after.Fail.Detail, confirmed) ||
-		after.Harnesses[0].Buckets[0].Used != 24 || after.Harnesses[1].Buckets[0].Used != 20 {
+		len(after.Harnesses) != 3 || after.Harnesses[0].Buckets[0].Used != 24 ||
+		after.Harnesses[1].Buckets[0].Used != 20 || after.Harnesses[2].Buckets[0].Used != 18 {
 		t.Errorf("после таймаута ожидались таймаут, подтверждённый отказ и прежние снимки: %+v, %+v", after.Fail, after.Harnesses)
 	}
-	if !strings.Contains(log.String(), timeout) || !strings.Contains(log.String(), "отказ до таймаута") {
-		t.Error("журнал потерял таймаут или отчёт завершившегося съёмщика")
+	for _, want := range []string{timeout, "отказ до таймаута", "диагностика отменённого съёмщика"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("журнал потерял %q", want)
+		}
 	}
 }

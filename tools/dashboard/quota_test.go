@@ -780,7 +780,7 @@ func TestQuotaRefreshDeadlineAllowsCleanup(t *testing.T) {
 trap 'touch cleanup; exit 1' TERM
 while :; do sleep 0.05; done
 `)
-	_, err := runProcQuietWithin(dir, dir, true, time.Second, quotaRefreshStopGrace, nil, bin)
+	_, err := runProcQuietWithin(context.Background(), dir, dir, true, time.Second, quotaRefreshStopGrace, nil, bin)
 	if err == nil || !strings.Contains(err.Error(), "снят по сроку") {
 		t.Fatalf("ожидали отказ по сроку: %v", err)
 	}

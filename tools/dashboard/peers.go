@@ -443,10 +443,14 @@ func runProcQuiet(dir string, silent bool, name string, args ...string) ([]byte,
 // вставали на имя дашборда (DK-1163). Наследовать тут нечего, и пустой каталог
 // это отказ с причиной.
 func runProcQuietAt(home, dir string, silent bool, name string, args ...string) ([]byte, error) {
+	return runProcQuietWithin(home, dir, silent, procTimeout, name, args...)
+}
+
+func runProcQuietWithin(home, dir string, silent bool, limit time.Duration, name string, args ...string) ([]byte, error) {
 	if err := clientdir.Check(dir, ""); err != nil {
 		return nil, fmt.Errorf("%s не поднят: %v", name, err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), procTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
@@ -456,7 +460,7 @@ func runProcQuietAt(home, dir string, silent bool, name string, args ...string) 
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
-		return nil, fmt.Errorf("%s не ответил за %s и снят по сроку", name, procTimeout)
+		return nil, fmt.Errorf("%s не ответил за %s и снят по сроку", name, limit)
 	}
 	return out, err
 }

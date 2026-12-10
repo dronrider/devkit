@@ -694,6 +694,9 @@ func getQuotaRaw(t *testing.T, e *testEnv) string {
 // Тик переснимает Codex, даже если снимок ещё годится. Остальные подписки
 // переснимаются по порогу свежести.
 func TestQuotaRefreshRunCoversAllSubscriptions(t *testing.T) {
+	old := procTimeout
+	procTimeout = 0
+	t.Cleanup(func() { procTimeout = old })
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "agentctl")
 	got := filepath.Join(dir, "args")
@@ -706,7 +709,7 @@ func TestQuotaRefreshRunCoversAllSubscriptions(t *testing.T) {
 		t.Fatalf("подставной бинарь не позван: %v", err)
 	}
 	args := string(data)
-	if want := "quota refresh --all --if-stale --always-refresh codex"; strings.TrimSpace(args) != want {
+	if want := "quota refresh --all --if-stale --dashboard"; strings.TrimSpace(args) != want {
 		t.Fatalf("аргументы тика %q, ждали %q", args, want)
 	}
 }

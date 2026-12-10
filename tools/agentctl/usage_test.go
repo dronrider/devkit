@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/dronrider/devkit/internal/clientdir"
@@ -1605,7 +1606,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 		stale := "taken = " + at(testNow.Add(-2*time.Hour)) +
 			"\nweek_all = 40% сброс " + at(testNow.Add(halfWindow)) + "\n"
 		q := scriptSpec(t, "#!/bin/sh\nprintf '%s' \""+stale+"\"\n")
-		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, "")
+		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, false)
 		if err != nil {
 			t.Fatalf("оставленный исход не отказ: %v", err)
 		}
@@ -1629,7 +1630,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 		if err := os.WriteFile(q.Path, []byte(disk), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, "")
+		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, false)
 		if err != nil {
 			t.Fatalf("оставленный исход не отказ: %v", err)
 		}
@@ -1649,7 +1650,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 		fresh := "taken = " + at(testNow) +
 			"\nweek_all = 40% сброс " + at(testNow.Add(halfWindow)) + "\n"
 		q := scriptSpec(t, "#!/bin/sh\nprintf '%s' \""+fresh+"\"\n")
-		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, "")
+		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, false)
 		if err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
@@ -1659,7 +1660,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 	})
 }
 
-func TestQuotaRefreshAllAlwaysRefresh(t *testing.T) {
+func TestQuotaRefreshAllDashboardKeepsFreshnessThreshold(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	tick := testNow.Add(10 * time.Minute)
 	codex := scriptSpec(t, "#!/bin/sh\nprintf '%s\\n' 'taken = "+at(tick)+"' 'week_all = 24%'\n")
@@ -1670,12 +1671,12 @@ func TestQuotaRefreshAllAlwaysRefresh(t *testing.T) {
 	otherBefore := seedSnapshot(t, other, initial)
 	specs := []*quotaSpec{codex, other}
 
-	if _, err := cmdQuotaRefreshAll(specs, tick, true, ""); err != nil {
+	if _, err := cmdQuotaRefreshAll(specs, tick, true, false); err != nil {
 		t.Fatal(err)
 	}
 	sameFile(t, codex.Path, []byte(initial))
 
-	out, err := cmdQuotaRefreshAll(specs, tick, true, "codex")
+	out, err := cmdQuotaRefreshAll(specs, tick, true, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1694,6 +1695,46 @@ func TestQuotaRefreshAllAlwaysRefresh(t *testing.T) {
 	if !snap.fresh(tick.Add(30 * time.Minute)) {
 		t.Fatal("снимок Codex должен быть пригоден для подбора модели через полчаса")
 	}
+}
+
+func TestQuotaRefreshAllDashboardWaitsForLock(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	synctest.Test(t, func(t *testing.T) {
+		lock := refreshLockPath()
+		if !takeRefreshLock(lock, time.Now()) {
+			t.Fatal("не удалось занять замок стенда")
+		}
+		q := scriptSpec(t, "#!/bin/sh\nprintf '%s\\n' 'taken = "+at(time.Now())+"' 'week_all = 24%'\n")
+		q.Harness = "codex"
+		initial := seedSnapshot(t, q, "taken = "+at(time.Now().Add(-10*time.Minute))+"\nweek_all = 12%\n")
+		_, err := cmdQuotaRefreshAll([]*quotaSpec{q}, time.Now(), true, true)
+		if err == nil || !strings.Contains(err.Error(), "не удалось получить замок съёма квоты") {
+			t.Fatalf("ожидали отказ после срока ожидания замка: %v", err)
+		}
+		sameFile(t, q.Path, initial)
+		done := make(chan error, 1)
+		go func() {
+			_, err := cmdQuotaRefreshAll([]*quotaSpec{q}, time.Now(), true, true)
+			done <- err
+		}()
+		synctest.Wait()
+		select {
+		case err := <-done:
+			t.Fatalf("тик завершился до освобождения замка: %v", err)
+		default:
+		}
+		if err := os.Remove(lock); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		snap, err := q.read()
+		week, ok := snap.bucket("week_all")
+		if err != nil || !ok || week.Used != 0.24 {
+			t.Fatalf("снимок после освобождения замка: %+v, %v", snap, err)
+		}
+	})
 }
 
 // TestPanelDir: клиент для съёма панели поднимается в каталоге, которому он

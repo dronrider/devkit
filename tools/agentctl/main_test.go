@@ -197,6 +197,108 @@ func TestQuotaWithoutSpec(t *testing.T) {
 	}
 }
 
+func TestQuotaDashboardCLI(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "agentctl")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("сборка бинаря: %v\n%s", err, out)
+	}
+	const profile = `[detect]
+env = "QUOTA_CLI_TEST"
+value = "1"
+bin = "stub"
+[rules]
+mode = "embed"
+[delegate]
+mode = "native"
+[hooks]
+[quota]
+snap = "script"
+buckets = ["week_all"]
+required = "week_all"
+spend_mini = ["week_all"]
+spend_base = ["week_all"]
+spend_pro = ["week_all"]
+spend_max = ["week_all"]
+`
+	const rendezvous = `
+: > "$HOME/$DEVKIT_HARNESS.started"
+for attempt in $(seq 100); do
+    [ -f "$HOME/$1.started" ] && break
+    sleep 0.05
+done
+[ -f "$HOME/$1.started" ] || { echo 'соседний съём не начался' >&2; exit 1; }
+`
+	for _, tc := range []struct {
+		name, enabled, codex, other, want string
+	}{
+		{"Codex первым", `"codex", "other"`, "set -- other\n" + rendezvous, "set -- codex\n" + rendezvous, "снято 2"},
+		{"Codex вторым", `"other", "codex"`, "set -- other\n" + rendezvous, "set -- codex\n" + rendezvous, "снято 2"},
+		{"отказ Codex", `"codex", "other"`, "echo 'источник Codex недоступен' >&2\nexit 1\n", "", "источник Codex недоступен"},
+		{"Codex выключен", `"other"`, "exit 1\n", "", "снято 1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home, dk := t.TempDir(), t.TempDir()
+			root := filepath.Join(dk, "kit", "harness")
+			for _, name := range []string{"codex", "other"} {
+				writeFile(t, root, name+".toml", profile+"script = \"snap/"+name+".sh\"\n")
+			}
+			writeFile(t, home, ".devkit/harness.local", "default = \"other\"\nenabled = ["+tc.enabled+"]\n")
+			now := time.Now()
+			newSnap := "taken = " + at(now) + "\nweek_all = 24%\n"
+			for name, script := range map[string]string{"codex": tc.codex, "other": tc.other} {
+				p := writeFile(t, root, "snap/"+name+".sh", "#!/bin/sh\n"+script+"printf '%s' '"+newSnap+"'\n")
+				if err := os.Chmod(p, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			initial := "taken = " + at(now.Add(-10*time.Minute)) + "\nweek_all = 12%\n"
+			codex := writeFile(t, home, ".devkit/quota/codex.local", initial)
+			other := writeFile(t, home, ".devkit/quota/other.local", "taken = "+at(now.Add(-2*time.Hour))+"\nweek_all = 16%\n")
+			run := func(args ...string) (string, error) {
+				cmd := exec.Command(bin, args...)
+				cmd.Env = append(os.Environ(), "HOME="+home, "DEVKIT_HOME="+dk, "DEVKIT_HARNESS=", "PATH=/usr/bin:/bin")
+				out, err := cmd.CombinedOutput()
+				return string(out), err
+			}
+			out, err := run("quota", "refresh", "--all", "--if-stale", "--dashboard")
+			refused := tc.name == "отказ Codex"
+			if (err != nil) != refused || !strings.Contains(out, tc.want) {
+				t.Fatalf("тик: %v\n%s", err, out)
+			}
+			wantCodex := newSnap
+			if refused || tc.name == "Codex выключен" {
+				wantCodex = initial
+			}
+			for path, want := range map[string]string{codex: wantCodex, other: newSnap} {
+				got, err := os.ReadFile(path)
+				if err != nil || string(got) != want {
+					t.Errorf("снимок %s: %q, %v, ждали %q", path, got, err, want)
+				}
+			}
+		})
+	}
+
+	t.Run("границы флагов", func(t *testing.T) {
+		home := t.TempDir()
+		writeFile(t, home, ".devkit/harness.local", "default = \"codex\"\nenabled = [\"codex\"]\n")
+		writeFile(t, home, ".devkit/quota/codex.local", "taken = "+at(time.Now())+"\nweek_all = 12%\n")
+		for _, tc := range []struct {
+			args []string
+			want string
+		}{
+			{[]string{"quota", "refresh", "--all", "--if-stale", "--always-refresh", "codxe"}, "flag provided but not defined: -always-refresh"},
+			{[]string{"quota", "--always-refresh="}, "flag provided but not defined: -always-refresh"},
+			{[]string{"quota", "--dashboard"}, "--dashboard идёт вместе с refresh --all --if-stale"},
+		} {
+			cmd := exec.Command(bin, tc.args...)
+			cmd.Env = append(os.Environ(), "HOME="+home, "DEVKIT_HOME="+repoRoot(t))
+			if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), tc.want) {
+				t.Errorf("%v: %v\n%s", tc.args, err, out)
+			}
+		}
+	})
+}
+
 // TestQuotaHarnessFlag: снимок второй подписки читается флагом --harness из
 // чужой сессии. Активной glm-code бывает только внутри собственного подпроцесса,
 // и без флага его остаток из сессии первой подписки недосягаем. Гоняется

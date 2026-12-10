@@ -94,8 +94,8 @@ const usageText = `agentctl: выбор исполнителя под задач
                           обходит все включённые харнесы с объявленной квотой,
                           на этом режиме стоит периодический съём (тик
                           сторожка цикла цели и демон дашборда);
-                          --always-refresh <имя> снимает указанную включённую
-                          подписку на каждом вызове refresh --all --if-stale;
+                          --dashboard включает режим тика дашборда для
+                          refresh --all --if-stale;
                           --json печатает
                           машинный вердикт по готовому снимку без съёма:
                           свежесть, полнота, возможность запуска
@@ -450,17 +450,17 @@ func main() {
 		name := fs.String("harness", "", "имя харнеса, чей остаток читает команда, перебивает детект")
 		ifStale := fs.Bool("if-stale", false, "снимать, только если снимок протух")
 		all := fs.Bool("all", false, "снять остаток всех включённых харнесов с объявленной квотой")
-		alwaysRefresh := fs.String("always-refresh", "", "снимать эту включённую подписку даже при свежем снимке")
+		dashboard := fs.Bool("dashboard", false, "снимать в режиме тика дашборда")
 		asJSON := fs.Bool("json", false, "машинный вердикт по готовому снимку JSON-ом, только чтение")
 		pos := frame.ParseArgs(fs, args[1:])
 		if *asJSON {
 			logCmd = ""
 		}
 		if len(pos) > 1 || (len(pos) == 1 && pos[0] != "refresh") {
-			fail(fmt.Errorf("жду: quota [refresh] [--harness <имя>] [--if-stale] [--all] [--always-refresh <имя>] [--json]"))
+			fail(fmt.Errorf("жду: quota [refresh] [--harness <имя>] [--if-stale] [--all] [--dashboard] [--json]"))
 		}
-		if *alwaysRefresh != "" && (len(pos) == 0 || !*all || !*ifStale) {
-			fail(fmt.Errorf("флаг --always-refresh идёт вместе с refresh --all --if-stale"))
+		if *dashboard && (len(pos) == 0 || !*all || !*ifStale) {
+			fail(fmt.Errorf("флаг --dashboard идёт вместе с refresh --all --if-stale"))
 		}
 		if *asJSON && (len(pos) > 0 || *all || *ifStale) {
 			fail(fmt.Errorf("флаг --json только читает готовый снимок: с refresh, --all и --if-stale он не работает"))
@@ -476,7 +476,7 @@ func main() {
 			if serr != nil {
 				fail(serr)
 			}
-			msg, err = cmdQuotaRefreshAll(specs, timeNow(), *ifStale, *alwaysRefresh)
+			msg, err = cmdQuotaRefreshAll(specs, timeNow(), *ifStale, *dashboard)
 			break
 		}
 		q, qerr := quotaSpecFor(gdir, *name)

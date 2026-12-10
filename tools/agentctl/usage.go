@@ -8,8 +8,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -336,6 +338,7 @@ func cmdQuotaRefresh(q *quotaSpec, now time.Time, ifStale bool) (string, bool, e
 	var snap snapshot
 	var notes []string
 	var err error
+	started := time.Now()
 	switch q.Snap {
 	case snapUsagePane:
 		snap, notes, err = snapClaudeUsage(q, now)
@@ -346,6 +349,10 @@ func cmdQuotaRefresh(q *quotaSpec, now time.Time, ifStale bool) (string, bool, e
 	}
 	if err != nil {
 		return "", false, err
+	}
+	// Скрипт ставит время по полученному ответу, в том числе после смены минуты.
+	if q.Snap == snapScript {
+		now = now.Add(time.Since(started))
 	}
 	snap, back := q.keepNewer(snap, now)
 	if back != "" {
@@ -361,7 +368,7 @@ func cmdQuotaRefresh(q *quotaSpec, now time.Time, ifStale bool) (string, bool, e
 	if len(notes) > 0 {
 		out = strings.Join(notes, "\n") + "\n" + out
 	}
-	return out, snap.fresh(now), nil
+	return out, back == "" && snap.fresh(now), nil
 }
 
 // cmdQuotaRefreshAll освежает снимки всех подписок машины разом: на этом
@@ -380,35 +387,96 @@ func cmdQuotaRefresh(q *quotaSpec, now time.Time, ifStale bool) (string, bool, e
 // цифры прежними. Считать такое за «снято» значило бы врать журналу: снимок
 // при этом протух по-прежнему, и следующий тик обязан переснимать, что он по
 // --if-stale и делает.
-func cmdQuotaRefreshAll(specs []*quotaSpec, now time.Time, ifStale bool, alwaysRefresh string) (string, error) {
+func cmdQuotaRefreshAll(specs []*quotaSpec, now time.Time, ifStale, dashboard bool) (string, error) {
 	lock := refreshLockPath()
 	if !takeRefreshLock(lock, now) {
-		return fmt.Sprintf("съём уже идёт (замок %s), второй раз не снимаем", lock), nil
+		if !dashboard {
+			return fmt.Sprintf("съём уже идёт (замок %s), второй раз не снимаем", lock), nil
+		}
+		if err := waitQuotaRefreshLock(lock, time.Minute); err != nil {
+			return "", err
+		}
+		now = timeNow()
 	}
 	defer os.Remove(lock)
-	var oks, fails []string
-	var snapped, fresh, kept int
-	for _, q := range specs {
-		if ifStale && q.Harness != alwaysRefresh {
+	forced := -1
+	if dashboard {
+		forced = slices.IndexFunc(specs, func(q *quotaSpec) bool { return q.Harness == "codex" })
+	}
+	return refreshQuotaSpecs(specs, now, ifStale, forced)
+}
+
+func waitQuotaRefreshLock(lock string, wait time.Duration) error {
+	deadline := time.NewTimer(wait)
+	defer deadline.Stop()
+	retry := time.NewTicker(time.Second)
+	defer retry.Stop()
+	for {
+		select {
+		case <-deadline.C:
+			return fmt.Errorf("не удалось получить замок съёма квоты за %s (%s)", wait, lock)
+		case <-retry.C:
+			if takeRefreshLock(lock, time.Now()) {
+				return nil
+			}
+		}
+	}
+}
+
+func refreshQuotaSpecs(specs []*quotaSpec, now time.Time, ifStale bool, forced int) (string, error) {
+	type result struct {
+		out       string
+		err       error
+		freshened bool
+		skipped   bool
+	}
+	results := make([]result, len(specs))
+	started := time.Now()
+	var refresh sync.WaitGroup
+	if forced >= 0 {
+		// Отдельный съём не расходует срок соседних подписок. Общий замок
+		// держится до записи всех снимков.
+		refresh.Go(func() {
+			r := &results[forced]
+			r.out, r.freshened, r.err = cmdQuotaRefresh(specs[forced], now, false)
+		})
+	}
+	for i, q := range specs {
+		if i == forced {
+			continue
+		}
+		r := &results[i]
+		if ifStale {
 			if s, err := q.read(); err == nil && !s.empty() && s.fresh(now) {
-				fresh++
-				oks = append(oks, fmt.Sprintf("харнес %s: снимок свежий (возраст %s при пороге %s), не снимаем",
-					q.Harness, humanAge(now.Sub(s.Taken)), humanAge(snapshotMaxAge)))
+				r.skipped = true
+				r.out = fmt.Sprintf("снимок свежий (возраст %s при пороге %s), не снимаем",
+					humanAge(now.Sub(s.Taken)), humanAge(snapshotMaxAge))
 				continue
 			}
 		}
-		out, freshened, err := cmdQuotaRefresh(q, now, false)
-		if err != nil {
-			fails = append(fails, fmt.Sprintf("харнес %s: %v", q.Harness, err))
-			continue
-		}
-		if !freshened {
+		r.out, r.freshened, r.err = cmdQuotaRefresh(q, now.Add(time.Since(started)), false)
+	}
+	refresh.Wait()
+
+	var oks, fails []string
+	var snapped, fresh, kept int
+	for i, r := range results {
+		name := specs[i].Harness
+		switch {
+		case r.err != nil:
+			fails = append(fails, fmt.Sprintf("харнес %s: %v", name, r.err))
+		case r.skipped:
+			fresh++
+			oks = append(oks, fmt.Sprintf("харнес %s: %s", name, r.out))
+		case r.freshened:
+			snapped++
+			oks = append(oks, fmt.Sprintf("харнес %s:\n%s", name, r.out))
+		case i == forced:
+			fails = append(fails, fmt.Sprintf("харнес %s: снимок не посвежел, съём будет повторён следующим тиком\n%s", name, r.out))
+		default:
 			kept++
-			oks = append(oks, fmt.Sprintf("харнес %s: снимок не посвежел, съём будет повторён следующим тиком\n%s", q.Harness, out))
-			continue
+			oks = append(oks, fmt.Sprintf("харнес %s: снимок не посвежел, съём будет повторён следующим тиком\n%s", name, r.out))
 		}
-		snapped++
-		oks = append(oks, fmt.Sprintf("харнес %s:\n%s", q.Harness, out))
 	}
 	head := fmt.Sprintf("подписок %d: снято %d, свежих %d, оставлено %d, отказов %d",
 		len(specs), snapped, fresh, kept, len(fails))

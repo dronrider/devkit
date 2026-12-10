@@ -624,14 +624,12 @@ func (s *server) quotaRefreshDir() string {
 	return dir
 }
 
-// quotaRefreshRun это шов вызова обновления: в работе подпроцесс agentctl, а
-// тест смотрит, из какого каталога и с какими флагами зовут, не поднимая
-// клиента вовсе. Флаг --all обходит обе подписки (DK-633): без него тик
-// освежал только активный харнес, и снимок второй подписки стоял часами при
-// живом демоне. Codex снимается на каждом тике. Для остальных подписок
-// действует порог свежести agentctl.
+// Потолок включает ожидание общего замка и сам съём.
+const quotaRefreshTimeout = 2 * time.Minute
+
+// Тест подставляет вызов обновления без подъёма клиента.
 var quotaRefreshRun = func(dir, bin string) error {
-	_, err := runProcQuiet(dir, true, bin, "quota", "refresh", "--all", "--if-stale", "--always-refresh", "codex")
+	_, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, bin, "quota", "refresh", "--all", "--if-stale", "--dashboard")
 	return err
 }
 

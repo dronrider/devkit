@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -165,7 +166,7 @@ const agentctlMissingNote = "agentctl не нашёлся ни рядом с б�
 // readHarnesses спрашивает раскладку подписок у agentctl. Отказ утилиты это
 // причина в Note, а не ошибка ручки: выбор подписки штука необязательная, и
 // уронить из-за неё кнопку запуска было бы дороже, чем остаться без выбора.
-func readHarnesses() HarnessView {
+func readHarnesses(ctx context.Context) HarnessView {
 	view := HarnessView{Harnesses: []Harness{}, ExecRotateTokens: execRotateFallback}
 	bin := binPath(agentctlBin)
 	if bin == "" {
@@ -175,7 +176,7 @@ func readHarnesses() HarnessView {
 	// Настоящий дом обязателен: под подложным HOME демона agentctl читал бы
 	// машинный конфиг из каталога демона и разворачивал в нём тильду ключа
 	// home, а CLAUDE_CONFIG_DIR второй подписки указывал бы в пустой каталог.
-	out, err := runProcHome(bin, "harness", "--json")
+	out, err := runProcHomeContext(ctx, bin, "harness", "--json")
 	if err != nil {
 		view.Note = fmt.Sprintf("agentctl harness --json не ответил (%s): запуск идёт на подписке по умолчанию", procErr(err))
 		return view
@@ -343,9 +344,8 @@ func (v HarnessView) byDefault() *Harness {
 	return nil
 }
 
-// harnessTTL это срок памяти процесса на раскладку подписок. Спрашивается она
-// на каждой сборке экрана и на каждом запуске, а меняется правкой конфига
-// руками, поэтому подпроцесс за ней ходит не чаще раза в полминуты.
+// harnessTTL это срок, в течение которого запросы могут взять из кеша
+// раскладку с непустым списком запуска.
 const harnessTTL = 30 * time.Second
 
 // harnesses отдаёт раскладку, свежую или из памяти. При ошибке чтения или
@@ -357,23 +357,29 @@ func (s *server) harnesses() HarnessView {
 		s.mu.Unlock()
 		return *v
 	}
-	s.harnRead++
-	read := s.harnRead
+	version := s.harnVersion
 	s.mu.Unlock()
 
-	got := readHarnesses()
-	if got.QuotaProfiles == nil {
-		return got
+	ctx, cancel := context.WithTimeout(context.Background(), procTimeout)
+	defer cancel()
+	for {
+		got := readHarnesses(ctx)
+		if got.QuotaProfiles == nil {
+			return got
+		}
+		s.mu.Lock()
+		if version == s.harnVersion {
+			s.harn, s.harnBorn = &got, now
+			s.harnVersion++
+			s.mu.Unlock()
+			return got
+		}
+		// Порядок чтения конфига внутри подпроцессов неизвестен. После
+		// обновления кеша перечитываем раскладку в пределах исходного срока.
+		version = s.harnVersion
+		s.mu.Unlock()
+		now = s.now()
 	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	// Даже при пустом списке запуска успешное чтение задаёт порядок ответов.
-	if read < s.harnAccepted {
-		return *s.harn
-	}
-	s.harn, s.harnBorn, s.harnAccepted = &got, now, read
-	return got
 }
 
 func (s *server) handleHarnesses(w http.ResponseWriter, r *http.Request) {

@@ -131,10 +131,9 @@ type server struct {
 	stamp string
 	// Раскладка подписок машины (harnesses.go): её спрашивает и экран, и
 	// каждый запуск, а стоит она подпроцесса agentctl.
-	harn         *HarnessView
-	harnBorn     time.Time
-	harnRead     uint64
-	harnAccepted uint64
+	harn        *HarnessView
+	harnBorn    time.Time
+	harnVersion uint64
 	// Исход последнего обновления снимка квоты (quota.go). Причина отказа едет
 	// в плашку квоты: молчание оставляло человека со старым снимком и без
 	// объяснения, а в журнале та же строка повторялась каждым тиком.

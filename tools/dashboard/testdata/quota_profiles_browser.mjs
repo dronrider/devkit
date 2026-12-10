@@ -98,6 +98,11 @@ try {
     assert.ok(await box.getByText("47%", { exact: true }).isVisible());
     assert.ok(await why.evaluate((node) => node === document.activeElement),
       `${width}: смена состава подписок сбросила фокус`);
+
+    profiles = [active, missing, paused];
+    await refresh("Профиль снова отключён");
+    await box.getByText("снимок 3ч 14м назад", { exact: true }).waitFor({ state: "detached" });
+    assert.deepEqual(await names(), initial, `${width}: отключение без перезагрузки`);
     await context.close();
     console.log(`${width}: отключение, сбой списка, повторное включение и фокус прошли`);
   }

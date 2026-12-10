@@ -419,11 +419,17 @@ func procHomeEnv(home string) []string {
 // своего логина. Каталог служебный: подпроцесс сам поднимает клиента, и
 // каталог этот достаётся клиенту рабочим.
 func runProcHome(name string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), procTimeout)
+	defer cancel()
+	return runProcHomeContext(ctx, name, args...)
+}
+
+func runProcHomeContext(ctx context.Context, name string, args ...string) ([]byte, error) {
 	dir, err := serviceDir("")
 	if err != nil {
 		return nil, err
 	}
-	return runProcQuietAt(realHome(), dir, false, name, args...)
+	return runProcQuietAtContext(ctx, realHome(), dir, false, name, args...)
 }
 
 // runProcQuiet это тот же запуск, помеченный служебным: хуки devkit на нём
@@ -443,11 +449,15 @@ func runProcQuiet(dir string, silent bool, name string, args ...string) ([]byte,
 // вставали на имя дашборда (DK-1163). Наследовать тут нечего, и пустой каталог
 // это отказ с причиной.
 func runProcQuietAt(home, dir string, silent bool, name string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), procTimeout)
+	defer cancel()
+	return runProcQuietAtContext(ctx, home, dir, silent, name, args...)
+}
+
+func runProcQuietAtContext(ctx context.Context, home, dir string, silent bool, name string, args ...string) ([]byte, error) {
 	if err := clientdir.Check(dir, ""); err != nil {
 		return nil, fmt.Errorf("%s не поднят: %v", name, err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), procTimeout)
-	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
 	if env := homeEnvAt(home, silent); env != nil {

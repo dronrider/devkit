@@ -133,7 +133,9 @@ func TestReadHarnessQuotaProfiles(t *testing.T) {
 		{"name": "disabled", "enabled": false, "bin": "client"},
 		{"name": "unknown", "bin": "client"}
 	]}`)
-	view := readHarnesses()
+	now := time.Now()
+	s := &server{now: func() time.Time { return now }}
+	view := s.harnesses()
 	want := []quotaProfile{{Name: "active", Enabled: true}, {Name: "no-client", Enabled: true}, {Name: "disabled"}}
 	if !slices.Equal(view.QuotaProfiles, want) {
 		t.Errorf("профили квоты: %+v, жду %+v", view.QuotaProfiles, want)
@@ -142,32 +144,51 @@ func TestReadHarnessQuotaProfiles(t *testing.T) {
 		t.Errorf("подписки для запуска: %+v, жду active", view.Harnesses)
 	}
 	writeAgentctlFake(t, bin, `{"harnesses": []}`)
-	if profiles := readHarnesses().QuotaProfiles; profiles == nil || len(profiles) != 0 {
+	now = now.Add(harnessTTL)
+	if profiles := s.harnesses().QuotaProfiles; profiles == nil || len(profiles) != 0 {
 		t.Errorf("пустая раскладка: %+v, жду пустой список профилей", profiles)
 	}
 	writeScript(t, bin, "agentctl", "exit 1")
-	if profiles := readHarnesses().QuotaProfiles; profiles != nil {
+	if profiles := s.harnesses().QuotaProfiles; profiles != nil {
 		t.Errorf("ошибка чтения: %+v, жду null", profiles)
 	}
 }
 
 func TestHarnessesCacheKeepsNewerProfiles(t *testing.T) {
-	for _, otherEnabled := range []bool{true, false} {
-		t.Run(fmt.Sprintf("другой_профиль_включён=%t", otherEnabled), func(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		beforeRead   bool
+		otherEnabled bool
+	}{
+		{name: "до_чтения_с_ручным_выбором", beforeRead: true, otherEnabled: true},
+		{name: "до_чтения_без_ручного_выбора", beforeRead: true},
+		{name: "после_чтения_с_ручным_выбором", otherEnabled: true},
+		{name: "после_чтения_без_ручного_выбора"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			bin := t.TempDir()
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			work := t.TempDir()
 			swapClientHome(t, work)
 			started := filepath.Join(work, "started")
 			finish := filepath.Join(work, "finish")
-			layout := func(enabled bool) string {
-				return fmt.Sprintf(`{"harnesses":[{"name":"paused","enabled":%t,"bin":"client"},
-				{"name":"other","enabled":%t,"bin":"client"}]}`, enabled, otherEnabled)
+			config := filepath.Join(work, "layout.json")
+			writeLayout := func(enabled bool) {
+				t.Helper()
+				layout := fmt.Sprintf(`{"harnesses":[{"name":"paused","enabled":%t,"bin":"client"},
+				{"name":"other","enabled":%t,"bin":"client"}]}`, enabled, tc.otherEnabled)
+				if err := os.WriteFile(config, []byte(layout), 0o600); err != nil {
+					t.Fatal(err)
+				}
 			}
-			slow := blockingScript(started, finish, fmt.Sprintf("echo '%s'", layout(true)))
-			writeScript(t, bin, "agentctl", fmt.Sprintf("if [ ! -f %q ]; then\n%s\nelse\necho '%s'\nfi",
-				started, slow, layout(false)))
-			t.Cleanup(func() { release(t, finish) })
+			writeLayout(true)
+			read := fmt.Sprintf("cat %q", config)
+			slow := fmt.Sprintf("saved=$(%s)\n%s", read, blockingScript(started, finish, "printf '%s' \"$saved\""))
+			if tc.beforeRead {
+				slow = blockingScript(started, finish, read)
+			}
+			writeScript(t, bin, "agentctl", fmt.Sprintf("if [ ! -f %q ]; then\n%s\nelse\n%s\nfi",
+				started, slow, read))
 			now := time.Now()
 			s := &server{now: func() time.Time { return now }}
 			request := func() *httptest.ResponseRecorder {
@@ -175,19 +196,27 @@ func TestHarnessesCacheKeepsNewerProfiles(t *testing.T) {
 				s.handleHarnesses(w, httptest.NewRequest("GET", "/api/harnesses", nil))
 				return w
 			}
-			check := func(w *httptest.ResponseRecorder) {
+			check := func(w *httptest.ResponseRecorder, enabled bool) {
 				t.Helper()
 				var v HarnessView
 				if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil || w.Code != http.StatusOK {
 					t.Fatalf("ответ /api/harnesses: %d %s (%v)", w.Code, w.Body, err)
 				}
-				want := []quotaProfile{{Name: "paused"}, {Name: "other", Enabled: otherEnabled}}
+				want := []quotaProfile{{Name: "paused", Enabled: enabled}, {Name: "other", Enabled: tc.otherEnabled}}
 				if !slices.Equal(v.QuotaProfiles, want) {
-					t.Errorf("профили квоты: %+v, жду %+v", v.QuotaProfiles, want)
+					t.Fatalf("профили квоты: %+v, жду %+v", v.QuotaProfiles, want)
 				}
 			}
 			first := make(chan *httptest.ResponseRecorder, 1)
-			go func() { first <- request() }()
+			done := make(chan struct{})
+			t.Cleanup(func() {
+				release(t, finish)
+				<-done
+			})
+			go func() {
+				defer close(done)
+				first <- request()
+			}()
 			for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 				if _, err := os.Stat(started); err == nil {
 					break
@@ -196,11 +225,19 @@ func TestHarnessesCacheKeepsNewerProfiles(t *testing.T) {
 					t.Fatal("первое чтение раскладки не началось")
 				}
 			}
-			check(request())
+			if !tc.beforeRead {
+				writeLayout(false)
+			}
+			check(request(), tc.beforeRead)
+			if tc.beforeRead {
+				writeLayout(false)
+			}
 			release(t, finish)
-			late := <-first
-			check(request())
-			check(late)
+			check(<-first, false)
+			if tc.otherEnabled {
+				writeScript(t, bin, "agentctl", "exit 1")
+			}
+			check(request(), false)
 		})
 	}
 }

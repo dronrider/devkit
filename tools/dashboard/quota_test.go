@@ -1,14 +1,17 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -688,11 +691,8 @@ func getQuotaRaw(t *testing.T, e *testEnv) string {
 	return body(t, resp)
 }
 
-// Тик демона обходит обе подписки и снимает только протухшее (DK-633): без
-// --all он освежал лишь активный харнес, и снимок второй подписки стоял
-// часами при живом демоне, а без --if-stale дёргал панель /usage каждые
-// десять минут. Проверяется настоящий quotaRefreshRun с подставным бинарём,
-// который записывает свои аргументы вместо подъёма клиента.
+// Тик переснимает Codex, даже если снимок ещё годится. Остальные подписки
+// переснимаются по порогу свежести.
 func TestQuotaRefreshRunCoversAllSubscriptions(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "agentctl")
@@ -706,10 +706,56 @@ func TestQuotaRefreshRunCoversAllSubscriptions(t *testing.T) {
 		t.Fatalf("подставной бинарь не позван: %v", err)
 	}
 	args := string(data)
-	for _, part := range []string{"quota", "refresh", "--all", "--if-stale"} {
-		if !strings.Contains(args, part) {
-			t.Fatalf("в аргументах тика нет %q: %q", part, args)
-		}
+	if want := "quota refresh --all --if-stale --always-refresh codex"; strings.TrimSpace(args) != want {
+		t.Fatalf("аргументы тика %q, ждали %q", args, want)
+	}
+}
+
+func TestQuotaHomeRefreshBrowser(t *testing.T) {
+	chrome := findChrome()
+	if chrome == "" {
+		t.Fatal("для проверки обновления квоты нужен браузер стенда")
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !needPlaywright(t, node) {
+		t.Fatal("для проверки обновления квоты нужен Playwright")
+	}
+	for _, width := range []string{"390", "1280"} {
+		t.Run(width, func(t *testing.T) {
+			e := newTestEnv(t)
+			var elapsed atomic.Int64
+			e.s.now = func() time.Time { return quotaNow.Add(time.Duration(elapsed.Load()) * time.Minute) }
+			writeQuota(t, e.home, "codex", "taken = 2026-08-11T13:30\nweek_all = 12%\n")
+			mux := http.NewServeMux()
+			mux.Handle("/", e.s.handler())
+			mux.HandleFunc("POST /test-quota/fail", func(w http.ResponseWriter, r *http.Request) {
+				elapsed.Add(10)
+				e.s.quotaOutcome("источник квоты недоступен")
+				w.WriteHeader(http.StatusNoContent)
+			})
+			mux.HandleFunc("POST /test-quota/recover", func(w http.ResponseWriter, r *http.Request) {
+				elapsed.Add(10)
+				if err := os.WriteFile(filepath.Join(quotaDir(e.home), "codex.local"),
+					[]byte("taken = 2026-08-11T14:00\nweek_all = 24%\n"), 0o644); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+				e.s.quotaOutcome("")
+				w.WriteHeader(http.StatusNoContent)
+			})
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+			ctx, stop := context.WithTimeout(context.Background(), 30*time.Second)
+			defer stop()
+			out, err := exec.CommandContext(ctx, node, "testdata/quota_home_browser.mjs",
+				srv.URL, chrome, e.cfg.Token, width).CombinedOutput()
+			if err != nil {
+				t.Fatalf("открытая главная с квотой: %v\n%s", err, out)
+			}
+		})
 	}
 }
 

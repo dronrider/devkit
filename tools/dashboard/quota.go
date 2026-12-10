@@ -542,9 +542,6 @@ func (s *server) handleQuota(w http.ResponseWriter, r *http.Request) {
 // час назад». Тик редкий и служебный: agentctl сам умеет и замок, и атомарную
 // запись, поверх них тут ничего не строится.
 
-// quotaTick это шаг пробуждения, а не съёма: когда снимать, решает порог
-// свежести внутри agentctl (--if-stale), тику остаётся будить его достаточно
-// часто, чтобы протухший снимок не стоял до следующего часа.
 const quotaTick = 10 * time.Minute
 
 // Доверие каталогу клиент харнеса помнит у себя в конфиге, и спрашивается оно
@@ -631,10 +628,10 @@ func (s *server) quotaRefreshDir() string {
 // тест смотрит, из какого каталога и с какими флагами зовут, не поднимая
 // клиента вовсе. Флаг --all обходит обе подписки (DK-633): без него тик
 // освежал только активный харнес, и снимок второй подписки стоял часами при
-// живом демоне. Флаг --if-stale отдаёт порог свежести agentctl: панель /usage
-// и кабинет z.ai дёргаются по протуханию снимка, а не каждые десять минут.
+// живом демоне. Codex снимается на каждом тике. Для остальных подписок
+// действует порог свежести agentctl.
 var quotaRefreshRun = func(dir, bin string) error {
-	_, err := runProcQuiet(dir, true, bin, "quota", "refresh", "--all", "--if-stale")
+	_, err := runProcQuiet(dir, true, bin, "quota", "refresh", "--all", "--if-stale", "--always-refresh", "codex")
 	return err
 }
 
@@ -781,9 +778,9 @@ func (s *server) quotaKeeper(stop <-chan struct{}) {
 	// Первый снимок снимается сразу: демон перезапускается каждой пересборкой,
 	// и ждать десять минут значило бы держать на экране снимок, который к этому
 	// времени уже протух.
-	s.quotaRefresh(bin)
 	t := time.NewTicker(quotaTick)
 	defer t.Stop()
+	s.quotaRefresh(bin)
 	for {
 		select {
 		case <-stop:

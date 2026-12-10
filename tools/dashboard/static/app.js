@@ -21515,6 +21515,8 @@ function quotaEvery(view) {
 // перерисовывается на каждом ответе ручки, и раскрытое человеком схлопывалось бы
 // у него под рукой.
 let quotaWhyOpen = false;
+const QUOTA_POLL = 30000;
+let quotaRequest = null;
 
 // quotaFailNodes собирает отказ обновления. На экране несколько слов, причина
 // приходит нажатием: тот, кто отказал, пишет человеку в терминал целым абзацем,
@@ -21601,16 +21603,25 @@ function quotaNodes(view, withHead) {
 // экраном, карточка живёт только на главной и несёт свой заголовок, потому что
 // шапки раздела колонки на ней нет.
 function paintQuota() {
-  const col = document.getElementById("quota");
-  if (col) col.replaceChildren(...quotaNodes(quotaView, false));
-  const card = document.getElementById("quota-card");
-  if (card) card.replaceChildren(...quotaNodes(quotaView, true));
+  const active = document.activeElement;
+  for (const id of ["quota", "quota-card"]) {
+    const block = document.getElementById(id);
+    if (!block) continue;
+    const restoreFocus = active && block.querySelector(".qwhy-b") === active;
+    block.replaceChildren(...quotaNodes(quotaView, id === "quota-card"));
+    if (restoreFocus) block.querySelector(".qwhy-b")?.focus({ preventScroll: true });
+  }
 }
 
-async function refreshQuota() {
-  const r = await api("/api/quota");
-  quotaView = r.body;
-  paintQuota();
+function refreshQuota() {
+  if (!quotaRequest) {
+    quotaRequest = api("/api/quota").then((r) => {
+      if (!r.ok) return;
+      quotaView = r.body;
+      paintQuota();
+    }).finally(() => { quotaRequest = null; });
+  }
+  return quotaRequest;
 }
 
 // Ресурсы машины (DK-1388): кольца процессора и памяти у иконки dk, раздел
@@ -22564,6 +22575,7 @@ wireNewKey();
 // колонки читалась бы как «подписок нет». Ресурсы и их кольца живут той же
 // жизнью, а опрос их стоит над всеми экранами: колонка не зависит от таба.
 paintQuota();
+pollEvery(QUOTA_POLL, refreshQuota);
 paintResources();
 pollEvery(RES_POLL, pollResources);
 pollResources().catch(console.error);

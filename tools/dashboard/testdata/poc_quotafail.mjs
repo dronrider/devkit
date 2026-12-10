@@ -15,7 +15,7 @@
 //
 // Зовётся: node testdata/poc_quotafail.mjs static/app.js
 
-import { makeSandbox, settle, dump, byClass, deepBtn, fail, appPathArg } from "./poc_dom.mjs";
+import { makeSandbox, settle, dump, byClass, deepBtn, fail, appPathArg, focused } from "./poc_dom.mjs";
 
 const app = appPathArg();
 
@@ -40,7 +40,7 @@ let quota = {
   fail: { reason: "снимок не обновился", detail, dir: "/Users/rider", age: "4м" },
 };
 
-const { sandbox, byId } = makeSandbox(app, (path) => {
+const { sandbox, byId, timers, asked } = makeSandbox(app, (path) => {
   if (path === "/api/quota") return quota;
   return {};
 });
@@ -81,6 +81,7 @@ if (!String(bad.title).includes("частоту обращений") ||
 // Нажатием причина разворачивается целиком.
 const why = deepBtn(plate, "почему");
 if (!why) fail("причину отказа нечем спросить: " + said);
+why.focus();
 why.onclick();
 await settle();
 const opened = dump(byId.get("quota"));
@@ -95,6 +96,9 @@ await settle();
 if (!dump(byId.get("quota")).includes("частоту обращений")) {
   fail("развёрнутая причина схлопнулась перерисовкой плашки");
 }
+if (focused() !== deepBtn(plate, "скрыть")) {
+  fail("фокус ушёл с кнопки после обновления квоты");
+}
 
 // Обновление прошло: строка отказа уходит целиком, а не остаётся висеть.
 quota = Object.assign({}, quota, { fail: null });
@@ -106,6 +110,22 @@ if (after.includes("снимок не обновился") || after.includes("ч
 }
 if (!after.includes("3ч 12м назад")) {
   fail("вместе с отказом из плашки ушёл и снимок: " + after);
+}
+
+const tick = timers.find((timer) => timer.ms === 30000);
+if (!tick) fail("блок квоты не завёл опрос раз в 30 секунд");
+const next = { ...quota.harnesses[0], taken: "2026-08-29T22:03", age: "0м",
+  buckets: [{ name: "week_all", used_pct: 64 }] };
+quota = { ...quota, harnesses: [next] };
+const beforeTick = asked.length;
+tick.fn();
+await settle();
+const refreshed = dump(plate);
+if (!refreshed.includes("64%") || !refreshed.includes("снимок от 22:03")) {
+  fail("плашка не показала новый снимок по таймеру: " + refreshed);
+}
+if (asked.slice(beforeTick).join(",") !== "/api/quota") {
+  fail("таймер квоты перечитал соседние данные");
 }
 
 console.log("poc_quotafail: ok");

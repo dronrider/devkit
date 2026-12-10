@@ -200,6 +200,7 @@ function viewBack(snap) {
 async function api(path, opts) {
   const init = {};
   if (opts && opts.method) init.method = opts.method;
+  if (opts && opts.signal) init.signal = opts.signal;
   if (opts && opts.body !== undefined) {
     init.headers = { "Content-Type": "application/json" };
     init.body = JSON.stringify(opts.body);
@@ -21516,6 +21517,7 @@ function quotaEvery(view) {
 // у него под рукой.
 let quotaWhyOpen = false;
 const QUOTA_POLL = 30000;
+const QUOTA_READ_MS = 10000;
 let quotaRequest = null;
 
 // quotaFailNodes собирает отказ обновления. На экране несколько слов, причина
@@ -21613,9 +21615,28 @@ function paintQuota() {
   }
 }
 
+async function readQuota() {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), QUOTA_READ_MS);
+  try {
+    return await api("/api/quota", { signal: controller.signal });
+  } catch (err) {
+    if (!controller.signal.aborted) throw err;
+    return null;
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
 function refreshQuota() {
   if (!quotaRequest) {
-    quotaRequest = api("/api/quota").then((r) => {
+    // После зависшего ответа повторяем сразу. С лишней паузой в 30 секунд
+    // свежий снимок мог бы появиться больше чем через минуту после записи.
+    quotaRequest = readQuota().then((r) => {
+      if (r || hiddenTab()) return r;
+      return readQuota();
+    }).then((r) => {
+      if (!r) throw new Error("истёк срок чтения квоты");
       if (!r.ok) return;
       quotaView = r.body;
       paintQuota();

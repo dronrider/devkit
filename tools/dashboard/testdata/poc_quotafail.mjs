@@ -128,4 +128,62 @@ if (asked.slice(beforeTick).join(",") !== "/api/quota") {
   fail("таймер квоты перечитал соседние данные");
 }
 
+async function checkStalledQuota(stall) {
+  const old = { ...quota, harnesses: [{ ...next, buckets: [{ name: "week_all", used_pct: 12 }] }] };
+  const { sandbox, byId, timers } = makeSandbox(app, (path) => path === "/api/quota" ? old : {});
+  await settle();
+  await sandbox.refreshQuota();
+  const plate = byId.get("quota");
+  const poll = timers.find((timer) => timer.ms === 30000);
+  if (!poll || !dump(plate).includes("12%")) fail(stall + ": исходный снимок не показан");
+
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const oldResponse = { ok: true, status: 200, text: () => Promise.resolve(JSON.stringify(old)) };
+  const newResponse = { ok: true, status: 200, text: () => Promise.resolve(JSON.stringify(quota)) };
+  const fetch = sandbox.fetch;
+  const signals = [];
+  sandbox.fetch = (path, init) => {
+    if (path !== "/api/quota") return fetch(path, init);
+    const signal = init?.signal;
+    signals.push(signal);
+    if (signals.length > 1) return Promise.resolve(newResponse);
+    const wait = new Promise((resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      held.then(resolve);
+    });
+    if (stall === "заголовки") return wait.then(() => oldResponse);
+    return Promise.resolve({ ...oldResponse, text: () => wait.then(() => oldResponse.text()) });
+  };
+
+  const beforePoll = timers.length;
+  poll.fn();
+  await settle();
+  const shared = sandbox.refreshQuota();
+  if (signals.length !== 1 || !dump(plate).includes("12%")) {
+    fail(stall + ": запросы не объединились или прежний снимок исчез");
+  }
+  const deadline = timers[beforePoll];
+  if (!deadline || poll.ms + deadline.ms > 60000) {
+    fail(stall + ": зависший запрос не ограничен сроком в минуту от записи снимка");
+  }
+  deadline.fn();
+  await settle();
+  if (signals.length !== 2 || !signals[0]?.aborted || signals[1]?.aborted) {
+    fail(stall + ": зависший запрос не отменён с немедленным повтором");
+  }
+  const retryDeadline = timers[beforePoll + 1];
+  if (!retryDeadline || poll.ms + deadline.ms + retryDeadline.ms > 60000) {
+    fail(stall + ": опрос с повтором не укладывается в минуту");
+  }
+  await shared;
+  if (!dump(plate).includes("64%")) fail(stall + ": свежий снимок не показан в исходном опросе");
+
+  release();
+  await settle();
+  if (!dump(plate).includes("64%")) fail(stall + ": поздний ответ вернул прежний процент");
+}
+
+for (const stall of ["заголовки", "тело"]) await checkStalledQuota(stall);
+
 console.log("poc_quotafail: ok");

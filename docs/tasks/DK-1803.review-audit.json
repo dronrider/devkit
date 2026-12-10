@@ -2,7 +2,7 @@
   "version": 1,
   "id": "DK-1803",
   "base_sha": "12a82bab6374c19cd92d5c0989875be6fe65c3f5",
-  "head_sha": "9e15239eac6fa9b730822b7dea6027412ac2bac3",
+  "head_sha": "280eb7859ebb290adf3b72389c7c90eb119ef171",
   "code_hash": "3162ac366dde5585110be3d47bbfc448917b1349235b97b78a07e2d647aadc9f",
   "task_hash": "eb61c7f7579abba0e6637f6f43b4892d7b1ac5ac1e794afa11474f3644856be3",
   "sources": [
@@ -3515,22 +3515,112 @@
           ]
         },
         {
+          "object": "tools/dashboard/peers.go:457#runProcQuietAtContext",
           "check": "result",
-          "facts": {
-            "question": [
+          "location": "tools/dashboard/peers.go:457",
+          "result": "checked",
+          "observation": "Возвращает stdout и ошибку Output. Ошибка проверки рабочего каталога и завершённый контекст возвращают nil и отдельную диагностическую ошибку.",
+          "object_comparison": {
+            "expected": [
+              "run",
+              "Proc",
+              "Quiet",
+              "At",
+              "Context"
+            ],
+            "actual": "out",
+            "actual_at": "tools/dashboard/peers.go:471",
+            "proof": {
+              "expression": "out",
+              "type": "[]byte",
+              "words": [
+                {
+                  "word": "run",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/peers.go:467",
+                    "quote": "out, err := cmd.Output()",
+                    "value": "cmd.Output()",
+                    "text": "Output запускает собранную команду, дожидается завершения и возвращает stdout и ошибку."
+                  }
+                },
+                {
+                  "word": "Proc",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/dashboard/peers.go:461",
+                    "quote": "cmd := exec.CommandContext(ctx, name, args...)",
+                    "value": "exec.CommandContext(ctx, name, args...)",
+                    "text": "Данные получают от подпроцесса с переданным именем и аргументами."
+                  }
+                },
+                {
+                  "word": "Quiet",
+                  "role": "condition",
+                  "fact": {
+                    "location": "tools/dashboard/peers.go:463",
+                    "quote": "if env := homeEnvAt(home, silent); env != nil {",
+                    "value": "homeEnvAt(home, silent)",
+                    "text": "Настройка silent входит в окружение запуска; stdout собирается через Output."
+                  }
+                },
+                {
+                  "word": "At",
+                  "role": "condition",
+                  "fact": {
+                    "location": "tools/dashboard/peers.go:462",
+                    "quote": "cmd.Dir = dir",
+                    "value": "cmd.Dir",
+                    "text": "Команда работает в заданном каталоге."
+                  }
+                },
+                {
+                  "word": "Context",
+                  "role": "condition",
+                  "fact": {
+                    "location": "tools/dashboard/peers.go:461",
+                    "quote": "cmd := exec.CommandContext(ctx, name, args...)",
+                    "value": "ctx",
+                    "text": "Команда получает контекст отмены."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Context",
+            "returned": "out",
+            "return_at": "tools/dashboard/peers.go:471",
+            "consumer": "Обе обёртки прямо возвращают пару. readHarnesses получает её через runProcHomeContext и разбирает stdout после проверки ошибки.",
+            "consumer_at": "tools/dashboard/harnesses.go:187",
+            "facts": [
+              {
+                "location": "tools/dashboard/peers.go:432",
+                "quote": "return runProcQuietAtContext(ctx, realHome(), dir, false, name, args...)",
+                "text": "Прямой возврат по пути домашнего окружения."
+              },
+              {
+                "location": "tools/dashboard/peers.go:454",
+                "quote": "return runProcQuietAtContext(ctx, home, dir, silent, name, args...)",
+                "text": "Прямой возврат по пути служебного запуска."
+              },
+              {
+                "location": "tools/dashboard/peers.go:459",
+                "quote": "return nil, fmt.Errorf(\"%s не поднят: %v\", name, err)",
+                "text": "Отказ проверки каталога."
+              },
+              {
+                "location": "tools/dashboard/peers.go:469",
+                "quote": "return nil, fmt.Errorf(\"%s не ответил за %s и снят по сроку\", name, procTimeout)",
+                "text": "Диагностика завершённого контекста."
+              },
               {
                 "location": "tools/dashboard/peers.go:471",
-                "text": "Нужна структурированная запись ветвей возврата stdout и ошибки, включая срок, для обоих вызывающих путей."
+                "quote": "return out, err",
+                "text": "Результат Output возвращается без подмены ошибки."
               }
             ]
-          },
-          "heading": "### Открытые подпроверки имён",
-          "kind": "contract",
-          "location": "tools/dashboard/peers.go:457",
-          "object": "tools/dashboard/peers.go:457#runProcQuietAtContext",
-          "observation": "Строки 459,469 и 471 различают отказ проверки каталога, срыв срока и обычный вывод.",
-          "result": "pending",
-          "symbol": "runProcQuietAtContext"
+          }
         },
         {
           "check": "writes",
@@ -3672,22 +3762,69 @@
           ]
         },
         {
+          "object": "tools/dashboard/harnesses_test.go:158#recordHarnesses",
           "check": "result",
-          "facts": {
-            "question": [
+          "location": "tools/dashboard/harnesses_test.go:158",
+          "result": "checked",
+          "observation": "Возвращает объект записи HTTP-ответа обработчика раскладки. Обёртка передаёт его по каналу, тест декодирует тело как HarnessView и проверяет код 200.",
+          "object_comparison": {
+            "expected": [
+              "record",
+              "Harnesses"
+            ],
+            "actual": "w",
+            "actual_at": "tools/dashboard/harnesses_test.go:161",
+            "proof": {
+              "expression": "w",
+              "type": "*httptest.ResponseRecorder",
+              "words": [
+                {
+                  "word": "record",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:159",
+                    "quote": "w := httptest.NewRecorder()",
+                    "value": "httptest.NewRecorder()",
+                    "text": "Создаёт Recorder для заголовков, кода и тела ответа."
+                  }
+                },
+                {
+                  "word": "Harnesses",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:160",
+                    "quote": "s.handleHarnesses(w, httptest.NewRequest(\"GET\", \"/api/harnesses\", nil))",
+                    "value": "w",
+                    "text": "Этот же Recorder получает обработчик GET /api/harnesses, поэтому результат содержит его ответ."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Harnesses",
+            "returned": "w",
+            "return_at": "tools/dashboard/harnesses_test.go:161",
+            "consumer": "Подтест передаёт ответ в decodeHarnesses, который декодирует тело в HarnessView и проверяет код.",
+            "consumer_at": "tools/dashboard/harnesses_test.go:167",
+            "facts": [
               {
-                "location": "tools/dashboard/harnesses_test.go:161",
-                "text": "Подтверждён переход через w. Возвращаемый w имеет тип *httptest.ResponseRecorder. Как записать передачу результата в HTTP-фикстуру и разбор JSON в decodeHarnesses?",
-                "value": "w"
+                "location": "tools/dashboard/harnesses_test.go:190",
+                "quote": "result <- recordHarnesses(s)",
+                "text": "Ответ попадает в канал."
+              },
+              {
+                "location": "tools/dashboard/harnesses_test.go:219",
+                "quote": "return [2]*httptest.ResponseRecorder{<-first, <-second}",
+                "text": "Вызов возвращает оба ответа."
+              },
+              {
+                "location": "tools/dashboard/harnesses_test.go:276",
+                "quote": "check(decodeHarnesses(t, response), !tc.beforeRead)",
+                "text": "Тест разбирает каждый из возвращённых ответов."
               }
             ]
-          },
-          "heading": "### Открытые подпроверки имён",
-          "kind": "flow",
-          "location": "tools/dashboard/harnesses_test.go:158",
-          "object": "tools/dashboard/harnesses_test.go:158#recordHarnesses",
-          "observation": "Подтверждён переход через w. Возвращаемый w имеет тип *httptest.ResponseRecorder. Как записать передачу результата в HTTP-фикстуру и разбор JSON в decodeHarnesses?",
-          "result": "pending"
+          }
         },
         {
           "check": "writes",

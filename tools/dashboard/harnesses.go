@@ -94,6 +94,9 @@ type HarnessModel struct {
 type HarnessView struct {
 	ProfileDir string    `json:"-"`
 	Harnesses  []Harness `json:"harnesses"`
+	// При ошибке чтения quota_profiles равно null. Пустой список означает,
+	// что раскладка прочитана и в ней нет профилей.
+	QuotaProfiles []quotaProfile `json:"quota_profiles"`
 	// ExecRotateTokens это порог ротации исполнителя-субагента: суммарный
 	// контекст, после которого диспетчер отдаёт следующее задание свежему
 	// субагенту. Число целиком считает agentctl (ключ exec_rotate_tokens
@@ -105,13 +108,18 @@ type HarnessView struct {
 	Warns            []string `json:"warns,omitempty"`
 }
 
+type quotaProfile struct {
+	Name    string `json:"name"`
+	Enabled bool   `json:"enabled"`
+}
+
 // agentctlHarnesses это машинный вид agentctl: разбирается ровно он, поле в
 // поле.
 type agentctlHarnesses struct {
 	ProfileDir string `json:"profile_dir"`
 	Harnesses  []struct {
 		Name    string   `json:"name"`
-		Enabled bool     `json:"enabled"`
+		Enabled *bool    `json:"enabled"`
 		Default bool     `json:"default"`
 		Auto    *bool    `json:"auto"`
 		Bin     string   `json:"bin"`
@@ -182,12 +190,17 @@ func readHarnesses() HarnessView {
 	if raw.ExecRotateTokens > 0 {
 		view.ExecRotateTokens = raw.ExecRotateTokens
 	}
+	view.QuotaProfiles = make([]quotaProfile, 0, len(raw.Harnesses))
 	for _, h := range raw.Harnesses {
+		if h.Enabled == nil {
+			continue
+		}
+		view.QuotaProfiles = append(view.QuotaProfiles, quotaProfile{Name: h.Name, Enabled: *h.Enabled})
 		// Показываются только включённые: невключённому devkit не раскладывает
 		// правила, хуки и скиллы, и поднимать на нём работу нечестно. Харнес без
 		// клиента пропускается по той же причине: поднимать его нечем, и строка
 		// списка обещала бы запуск, которого не будет.
-		if !h.Enabled || h.Bin == "" {
+		if !*h.Enabled || h.Bin == "" {
 			continue
 		}
 		hh := Harness{Name: h.Name, Default: h.Default, Auto: autoAdmitted(h.Auto, h.Default), Bin: h.Bin, Home: h.Home, Env: h.Env, HooksGap: h.HooksGap, Protocol: h.Protocol}

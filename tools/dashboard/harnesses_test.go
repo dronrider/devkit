@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -118,6 +119,33 @@ func TestHarnessesFromAgentctl(t *testing.T) {
 	}
 	if v.Note != "" {
 		t.Errorf("при живом списке приписка лишняя: %s", v.Note)
+	}
+}
+
+func TestReadHarnessQuotaProfiles(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	writeAgentctlFake(t, bin, `{"harnesses": [
+		{"name": "active", "enabled": true, "auto": false, "bin": "client"},
+		{"name": "no-client", "enabled": true},
+		{"name": "disabled", "enabled": false, "bin": "client"},
+		{"name": "unknown", "bin": "client"}
+	]}`)
+	view := readHarnesses()
+	want := []quotaProfile{{Name: "active", Enabled: true}, {Name: "no-client", Enabled: true}, {Name: "disabled"}}
+	if !slices.Equal(view.QuotaProfiles, want) {
+		t.Errorf("профили квоты: %+v, жду %+v", view.QuotaProfiles, want)
+	}
+	if len(view.Harnesses) != 1 || view.Harnesses[0].Name != "active" {
+		t.Errorf("подписки для запуска: %+v, жду active", view.Harnesses)
+	}
+	writeAgentctlFake(t, bin, `{"harnesses": []}`)
+	if profiles := readHarnesses().QuotaProfiles; profiles == nil || len(profiles) != 0 {
+		t.Errorf("пустая раскладка: %+v, жду пустой список профилей", profiles)
+	}
+	writeScript(t, bin, "agentctl", "exit 1")
+	if profiles := readHarnesses().QuotaProfiles; profiles != nil {
+		t.Errorf("ошибка чтения: %+v, жду null", profiles)
 	}
 }
 

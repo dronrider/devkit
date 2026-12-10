@@ -578,6 +578,36 @@ func TestQuotaFailWords(t *testing.T) {
 	}
 }
 
+func TestStaticQuotaProfiles(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node не найден")
+	}
+	out, err := exec.Command(node, "testdata/poc_quota_profiles.mjs", "static/app.js").CombinedOutput()
+	if err != nil {
+		t.Fatalf("профили в блоке подписок: %v\n%s", err, out)
+	}
+}
+
+func TestQuotaProfileVisibilityBrowser(t *testing.T) {
+	chrome := findChrome()
+	if chrome == "" {
+		t.Skip("браузер стенда не найден; задать DASHBOARD_CHROME")
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node не найден")
+	}
+	if !needPlaywright(t, node) {
+		t.Skip("playwright недоступен; задать NODE_PATH")
+	}
+	out, err := exec.Command(node, "testdata/quota_profiles_browser.mjs", chrome).CombinedOutput()
+	if err != nil {
+		t.Fatalf("профили в блоке подписок: %v\n%s", err, out)
+	}
+	t.Log(strings.TrimSpace(string(out)))
+}
+
 // Экран плашки квоты сторожит стенд testdata/poc_quotafail.mjs: строка отказа
 // короткая, причина приходит нажатием, час снимка стоит рядом с давностью.
 func TestStaticQuotaFailLine(t *testing.T) {

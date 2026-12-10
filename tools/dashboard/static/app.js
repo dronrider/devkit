@@ -1643,19 +1643,25 @@ const SECT_WORD = {
 // agentctl. Имён харнесов в клиенте нет ни одного, как и в сервере: третья
 // подписка появится в списке сама, стоит ей включиться на машине.
 let harnessView = null;
+let quotaProfiles = null;
 
-// Список читается на каждой сборке экрана, а не один раз на загрузку: своего
-// состояния клиент между обновлениями не держит нигде, и включённая на машине
-// подписка обязана появиться в кнопке без перезагрузки страницы. Стоит это
+// Список читается на каждой сборке экрана. Включённая на машине подписка
+// появляется в кнопке запуска без перезагрузки страницы. Стоит это
 // одного запроса, подпроцесс за ним держит память процесса на стороне сервера.
 // Ждёт его экран только в первый раз, когда показать всё равно нечего: дальше
 // список перечитывается в стороне, а кнопка собирается тем, что было верно
 // мгновение назад. Ожидание на каждом переходе стоило человеку круга по сети
 // перед формой задачи (замер poc_bench_task).
 async function loadHarnesses() {
-  const going = api("/api/harnesses").then((r) => {
-    harnessView = r.ok ? r.body
+  const going = api("/api/harnesses").catch((err) => ({
+    ok: false, body: { error: String(err) },
+  })).then((r) => {
+    harnessView = r.ok && r.body ? r.body
       : { harnesses: [], note: r.body.error || "список подписок не прочитан (" + r.status + ")" };
+    if (Array.isArray(harnessView.quota_profiles)) {
+      quotaProfiles = harnessView.quota_profiles;
+    }
+    paintQuota();
   });
   if (harnessView) {
     going.catch(console.error);
@@ -21491,19 +21497,12 @@ function quotaRow(b) {
   return row;
 }
 
-// quotaNodes собирает узлы блока. Пустота тут говорит словами, какая она:
-// каталога снимков нет, каталог пуст и снимок без бакетов это три разных
-// причины, и молчащий блок был бы неотличим от отработавшего.
-// Все подписки машины со снимками и без: снимки приходят ответом ручки, а
-// список подписок тем же ответом, из которого собрана кнопка запуска. Подписка
-// без снимка это не пропуск строки, а неизвестный остаток, и сказано это
-// словами (замечание пользователя: цифры подписки без съёмщика выглядели
-// такими же свежими, как у снимаемой тиком демона).
-function quotaEvery(view) {
-  const list = ((view && view.harnesses) || []).slice();
+function quotaEvery(view, profiles = harnesses()) {
+  const disabled = new Set(profiles.filter((p) => p.enabled === false).map((p) => p.name));
+  const list = ((view && view.harnesses) || []).filter((h) => !disabled.has(h.name));
   const seen = new Set(list.map((h) => h.name));
-  for (const h of harnesses()) {
-    if (seen.has(h.name)) continue;
+  for (const h of profiles) {
+    if (disabled.has(h.name) || seen.has(h.name)) continue;
     list.push({ name: h.name, missing: true, buckets: [],
       note: "снимка нет: остаток неизвестен, снять командой agentctl quota refresh" });
   }
@@ -21550,7 +21549,7 @@ function quotaTook(taken) {
 function quotaNodes(view, withHead) {
   // Заголовок нужен карточке на главной, а в колонке его несёт шапка раздела.
   const out = withHead ? [el("h4", "", "Подписки")] : [];
-  if (!view) {
+  if (!view || !harnessView) {
     out.push(el("div", "qnote", "снимки читаются..."));
     return out;
   }
@@ -21562,7 +21561,7 @@ function quotaNodes(view, withHead) {
   if (view.fail && view.fail.reason) {
     out.push(...quotaFailNodes(view.fail));
   }
-  for (const h of quotaEvery(view)) {
+  for (const h of quotaEvery(view, quotaProfiles || harnesses())) {
     out.push(el("div", "qsub", h.plan ? h.name + " (Token Plan)" : h.name));
     // Подписка без снимка стоит строкой со словами, а не пропуском: список
     // снимков собирается по файлам каталога, и подписка без съёмщика не

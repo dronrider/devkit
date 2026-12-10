@@ -95,8 +95,9 @@ type HarnessModel struct {
 type HarnessView struct {
 	ProfileDir string    `json:"-"`
 	Harnesses  []Harness `json:"harnesses"`
-	// При ошибке чтения quota_profiles равно null. Пустой список означает,
-	// что раскладка прочитана и в ней нет профилей с известным состоянием.
+	// quota_profiles равно null, когда чтение не дало раскладки для ответа.
+	// Пустой список означает, что в прочитанной раскладке нет профилей
+	// с известным состоянием.
 	QuotaProfiles []quotaProfile `json:"quota_profiles"`
 	// ExecRotateTokens это порог ротации исполнителя-субагента: суммарный
 	// контекст, после которого диспетчер отдаёт следующее задание свежему
@@ -348,8 +349,9 @@ func (v HarnessView) byDefault() *Harness {
 // раскладку с непустым списком запуска.
 const harnessTTL = 30 * time.Second
 
-// harnesses отдаёт раскладку, свежую или из памяти. При ошибке чтения или
-// пустом списке запуска следующий запрос снова читает agentctl.
+// Если другой запрос успел обновить кеш, порядок чтения конфига неизвестен.
+// Тогда перечитываем раскладку в пределах исходного срока. При отказе
+// возвращаем принятую раскладку без продления срока её хранения.
 func (s *server) harnesses() HarnessView {
 	now := s.now()
 	s.mu.Lock()
@@ -362,10 +364,19 @@ func (s *server) harnesses() HarnessView {
 
 	ctx, cancel := context.WithTimeout(context.Background(), procTimeout)
 	defer cancel()
-	for {
+	for retry := false; ; retry = true {
 		got := readHarnesses(ctx)
 		if got.QuotaProfiles == nil {
-			return got
+			if !retry {
+				return got
+			}
+			s.mu.Lock()
+			cached := *s.harn
+			s.mu.Unlock()
+			if s.logf != nil {
+				s.logf("повторное чтение раскладки сорвалось, возвращаем сохранённую: %s", got.Note)
+			}
+			return cached
 		}
 		s.mu.Lock()
 		if version == s.harnVersion {
@@ -374,8 +385,6 @@ func (s *server) harnesses() HarnessView {
 			s.mu.Unlock()
 			return got
 		}
-		// Порядок чтения конфига внутри подпроцессов неизвестен. После
-		// обновления кеша перечитываем раскладку в пределах исходного срока.
 		version = s.harnVersion
 		s.mu.Unlock()
 		now = s.now()

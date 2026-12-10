@@ -242,6 +242,99 @@ func TestHarnessesCacheKeepsNewerProfiles(t *testing.T) {
 	}
 }
 
+// Если повтор после пересечения чтений вернёт пустую раскладку, API и ручное
+// назначение потеряют подписку, которую уже принял сервер.
+func TestHarnessesCacheSurvivesRetryFailure(t *testing.T) {
+	oldTimeout := procTimeout
+	procTimeout = 3 * time.Second
+	t.Cleanup(func() { procTimeout = oldTimeout })
+	for _, tc := range []struct {
+		name    string
+		failure string
+		manual  bool
+	}{
+		{name: "список_при_ошибке", failure: "exit 1"},
+		{name: "список_по_сроку", failure: "exec sleep 60"},
+		{name: "запуск_при_ошибке", failure: "exit 1", manual: true},
+		{name: "запуск_по_сроку", failure: "exec sleep 60", manual: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bin, work := t.TempDir(), t.TempDir()
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			swapClientHome(t, work)
+			started := filepath.Join(work, "started")
+			finish := filepath.Join(work, "finish")
+			retried := filepath.Join(work, "retried")
+			read := "/bin/cat <<'JSON'\n" + harnessTiersFixture + "\nJSON"
+			writeScript(t, bin, "agentctl", fmt.Sprintf(`if [ "$1" = pick ]; then
+  echo 'tier: pro'
+elif [ ! -f %q ]; then
+%s
+elif [ -f %q ]; then
+  echo вызов >> %q
+  %s
+else
+%s
+fi`, started, blockingScript(started, finish, read), finish, retried, tc.failure, read))
+			s := &server{now: time.Now}
+			request := func() *httptest.ResponseRecorder {
+				w := httptest.NewRecorder()
+				s.handleHarnesses(w, httptest.NewRequest("GET", "/api/harnesses", nil))
+				return w
+			}
+			check := func(w *httptest.ResponseRecorder) {
+				t.Helper()
+				var v HarnessView
+				if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil || w.Code != http.StatusOK {
+					t.Fatalf("ответ /api/harnesses: %d %s (%v)", w.Code, w.Body, err)
+				}
+				if len(v.Harnesses) != 2 || v.Harnesses[1].Name != "втораяtest" ||
+					!slices.Equal(v.QuotaProfiles, []quotaProfile{{Name: "перваяtest", Enabled: true}, {Name: "втораяtest", Enabled: true}}) {
+					t.Fatalf("жду сохранённую раскладку: %+v", v)
+				}
+			}
+			var response *httptest.ResponseRecorder
+			var harness *Harness
+			var why string
+			done := make(chan struct{})
+			t.Cleanup(func() {
+				release(t, finish)
+				<-done
+			})
+			go func() {
+				defer close(done)
+				if tc.manual {
+					harness, _, _, why = s.runAssign(work, "DK-1803", "pro", "втораяtest", false)
+					return
+				}
+				response = request()
+			}()
+			for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(started); err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("первое чтение раскладки не началось")
+				}
+			}
+			check(request())
+			release(t, finish)
+			<-done
+			if calls, err := os.ReadFile(retried); err != nil || string(calls) != "вызов\n" {
+				t.Fatalf("жду одно повторное чтение: %q (%v)", calls, err)
+			}
+			if tc.manual {
+				if harness == nil || harness.Name != "втораяtest" || why != "" {
+					t.Fatalf("ручное назначение: подписка %+v, причина %q", harness, why)
+				}
+			} else {
+				check(response)
+			}
+			check(request())
+		})
+	}
+}
+
 // protocolFixture это раскладка с подпиской чужого протокола: agentctl называет
 // её протокол и (устаревший бинарь ещё так умеет) находку отсутствующих хуков.
 // Находка у чужого протокола гасится: настроек хуков формата claude-code у

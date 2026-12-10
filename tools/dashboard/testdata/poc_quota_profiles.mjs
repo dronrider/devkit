@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allByClass, appPathArg, dump, focusDrop, makeSandbox, settle } from "./poc_dom.mjs";
+import { allByClass, appPathArg, byClass, dump, focusDrop, makeSandbox, settle } from "./poc_dom.mjs";
 
 const active = { name: "active", enabled: true };
 const missing = { name: "missing", enabled: true };
@@ -11,7 +11,10 @@ const snapshots = [
   { name: "unlisted", age: "4ч", buckets: [] },
 ];
 const disabled = {
-  harnesses: [{ name: "active", auto: false }, { name: "missing" }],
+  harnesses: [
+    { name: "active", auto: false, models: [{ tier: "pro", model: "active-pro" }] },
+    { name: "missing" },
+  ],
   quota_profiles: [active, missing, paused],
 };
 const enabled = {
@@ -19,6 +22,8 @@ const enabled = {
   quota_profiles: [active, missing, { ...paused, enabled: true }],
 };
 const initial = ["active", "missing", "unlisted"];
+const withPaused = ["active", "missing", "paused", "unlisted"];
+const agentctlFailure = { harnesses: [], quota_profiles: null, note: "agentctl не ответил" };
 
 async function screen(readHarnesses) {
   focusDrop();
@@ -44,7 +49,7 @@ test("снимок скрывается при отключении и возв�
   assert.deepEqual(names(), initial);
   assert.match(dump(box), /снимка нет: остаток неизвестен/);
 
-  layout = { harnesses: [], quota_profiles: null, note: "agentctl не ответил" };
+  layout = agentctlFailure;
   await sandbox.loadHarnesses();
   await settle();
   await sandbox.refreshQuota();
@@ -57,21 +62,43 @@ test("снимок скрывается при отключении и возв�
   assert.match(dump(box), /снимок 3ч назад/);
 });
 
-test("поздний ответ не возвращает отключённую подписку", async () => {
-  let layout = enabled;
+test("поводы обновить список во время запроса ждут одного повторного чтения", async () => {
   const pending = [];
-  const { sandbox, names } = await screen(() => layout);
-  layout = new Promise((resolve) => pending.push(resolve));
+  let read = () => enabled;
+  const { sandbox, names } = await screen(() => read());
+  read = () => new Promise((resolve) => pending.push(resolve));
   await sandbox.loadHarnesses();
-  layout = new Promise((resolve) => pending.push(resolve));
   await sandbox.loadHarnesses();
-  pending[1](disabled);
-  await settle();
-  assert.deepEqual(names(), initial);
+  await sandbox.loadHarnesses();
+  assert.equal(pending.length, 1, "следующий запрос может обогнать первый по дороге к серверу");
+
   pending[0](enabled);
   await settle();
+  assert.equal(pending.length, 2, "пропущено повторное чтение");
+  pending[1](disabled);
+  await settle();
+  assert.equal(pending.length, 2, "поводы обновиться породили лишние запросы");
   assert.deepEqual(names(), initial);
   assert.deepEqual(Array.from(sandbox.harnesses(), (h) => h.name), ["active", "missing"]);
+});
+
+test("отказ agentctl убирает ручной выбор и показывает причину, квота остаётся", async () => {
+  let layout = disabled;
+  const { sandbox, names } = await screen(() => layout);
+  function menu() {
+    const action = sandbox.rowAction("demo", { id: "XR-001", title: "Задача" }, "backlog");
+    byClass(action, "rdots").handlers.click({ stopPropagation() {} });
+    return byClass(action, "rmenu");
+  }
+  assert.match(dump(menu()), /active-pro/);
+
+  layout = agentctlFailure;
+  await sandbox.loadHarnesses();
+  await settle();
+  const after = menu();
+  assert.equal(allByClass(after, "hrow").length, 0, "меню предлагает модель из прежней раскладки");
+  assert.deepEqual(allByClass(after, "mwhy").map((n) => n.textContent), [agentctlFailure.note]);
+  assert.deepEqual(names(), initial);
 });
 
 test("сетевой сбой оставляет квоту и выбор ручного запуска", async () => {
@@ -85,39 +112,28 @@ test("сетевой сбой оставляет квоту и выбор руч
   assert.deepEqual(Array.from(sandbox.harnesses(), (h) => h.name), ["active", "missing"]);
 });
 
-for (const { title, before, after, failure } of [
-  {
-    title: "более новый сетевой сбой не отбрасывает отключение",
-    before: enabled,
-    after: disabled,
-    failure: () => Promise.reject(new Error("сеть недоступна")),
-  },
-  {
-    title: "более новый отказ agentctl не отбрасывает включение",
-    before: disabled,
-    after: enabled,
-    failure: () => ({ harnesses: [], quota_profiles: null, note: "agentctl не ответил" }),
-  },
+for (const { title, failure, reject, before, after, expectedNames } of [
+  { title: "после сетевого сбоя", failure: new Error("сеть недоступна"), reject: true,
+    before: enabled, after: disabled, expectedNames: initial },
+  { title: "после отказа agentctl", failure: agentctlFailure, reject: false,
+    before: disabled, after: enabled, expectedNames: withPaused },
 ]) {
-  test(title, async () => {
+  test("повторное чтение проходит " + title, async () => {
     let read = () => before;
     const { sandbox, names } = await screen(() => read());
-    const launchNames = () => Array.from(sandbox.harnesses(), (h) => h.name);
-    let respond;
-    const pending = new Promise((resolve) => { respond = resolve; });
-    read = () => pending;
+    let finish;
+    read = () => new Promise((resolve, rejectRequest) => {
+      finish = () => (reject ? rejectRequest(failure) : resolve(failure));
+    });
     await sandbox.loadHarnesses();
 
-    read = failure;
+    read = () => after;
     await sandbox.loadHarnesses();
-    await settle();
-    const launchAfterFailure = launchNames();
 
-    respond(after);
+    finish();
     await settle();
-    assert.deepEqual(names(), after === disabled ? initial : ["active", "missing", "paused", "unlisted"]);
-    assert.deepEqual(launchAfterFailure, before.harnesses.map((h) => h.name));
-    assert.deepEqual(launchNames(), after.harnesses.map((h) => h.name));
+    assert.deepEqual(names(), expectedNames);
+    assert.deepEqual(Array.from(sandbox.harnesses(), (h) => h.name), after.harnesses.map((h) => h.name));
   });
 }
 

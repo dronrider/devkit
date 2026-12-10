@@ -1643,8 +1643,8 @@ const SECT_WORD = {
 // agentctl. Имён харнесов в клиенте нет ни одного, как и в сервере: третья
 // подписка появится в списке сама, стоит ей включиться на машине.
 let harnessView = null;
-let harnessRequest = 0;
-let lastHarnessSuccess = 0;
+let harnessLoading = null;
+let harnessReload = false;
 let quotaProfiles = [];
 
 // Список читается на каждой сборке экрана. Включённая на машине подписка
@@ -1655,34 +1655,47 @@ let quotaProfiles = [];
 // мгновение назад. Ожидание на каждом переходе стоило человеку круга по сети
 // перед формой задачи (замер poc_bench_task).
 async function loadHarnesses() {
-  const request = ++harnessRequest;
-  const going = api("/api/harnesses").catch((err) => ({
-    ok: false, body: { error: String(err) },
-  })).then(({ ok, status, body }) => {
-    if (request < lastHarnessSuccess) return;
-    const first = !harnessView;
-    const profiles = body?.quota_profiles;
-    if (!ok || !Array.isArray(body?.harnesses) || (profiles !== undefined && !Array.isArray(profiles))) {
-      const note = body?.error || body?.note || "список подписок не прочитан (" + status + ")";
-      if (first) {
-        harnessView = { harnesses: [], note };
-        paintQuota();
-      } else {
-        console.error(note);
-      }
-      return;
-    }
-    lastHarnessSuccess = request;
-    harnessView = body;
-    // Старый сервер отдаёт только список запуска.
-    const changed = updateQuotaProfiles(profiles ?? body.harnesses.map(({ name }) => ({ name, enabled: true })));
-    if (first || changed) paintQuota();
+  if (harnessLoading) {
+    harnessReload = true;
+  } else {
+    startHarnessRead();
+  }
+  if (!harnessView) await harnessLoading;
+}
+
+// Запросы одной вкладки доходят до сервера по очереди. Фокус окна и возврат
+// на вкладку могут попросить один повтор, пока первый запрос идёт.
+function startHarnessRead() {
+  harnessReload = false;
+  harnessLoading = readHarnessView();
+  harnessLoading.catch(console.error).finally(() => {
+    harnessLoading = null;
+    if (harnessReload) startHarnessRead();
   });
-  if (harnessView) {
-    going.catch(console.error);
+}
+
+async function readHarnessView() {
+  const { ok, status, body } = await api("/api/harnesses").catch((err) => ({
+    ok: false, body: { error: String(err) },
+  }));
+  const first = !harnessView;
+  const profiles = body?.quota_profiles;
+  if (!ok || !Array.isArray(body?.harnesses)) {
+    const note = body?.error || body?.note || "список подписок не прочитан (" + status + ")";
+    if (first) {
+      harnessView = { harnesses: [], note };
+      paintQuota();
+    } else {
+      console.error(note);
+    }
     return;
   }
-  await going;
+  harnessView = body;
+  // При отказе agentctl меню получает причину из note, а квота держит
+  // прежние профили. Старый сервер отдаёт только список запуска.
+  const changed = Array.isArray(profiles) ? updateQuotaProfiles(profiles)
+    : profiles === undefined && updateQuotaProfiles(body.harnesses.map(({ name }) => ({ name, enabled: true })));
+  if (first || changed) paintQuota();
 }
 
 function updateQuotaProfiles(profiles) {

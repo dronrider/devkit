@@ -481,12 +481,14 @@ func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, 
 		name := specs[i].Harness
 		switch {
 		case r.err != nil:
-			fails = append(fails, fmt.Sprintf("харнес %s: %v", name, r.err))
-			reason := r.err.Error()
+			diagnostic := r.err.Error()
+			fails = append(fails, fmt.Sprintf("харнес %s: %s", name, diagnostic))
+			failure := quotareport.Failure{Harness: name, Reason: diagnostic}
 			if scriptErr, ok := errors.AsType[*quotaScriptError](r.err); ok {
-				reason = scriptErr.reason
+				failure.Reason = scriptErr.reason
+				failure.Diagnostic = diagnostic
 			}
-			failures = append(failures, quotareport.Failure{Harness: name, Reason: reason})
+			failures = append(failures, failure)
 		case r.skipped:
 			fresh++
 			oks = append(oks, fmt.Sprintf("харнес %s: %s", name, r.out))

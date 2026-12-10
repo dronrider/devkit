@@ -640,26 +640,26 @@ const (
 )
 
 // Тест подставляет вызов обновления без подъёма клиента.
-var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (string, error) {
+var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (detail, diagnostic string, err error) {
 	out, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, quotaRefreshStopGrace, bin,
 		"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part="+string(part), "--dashboard-json")
 	if err != nil {
 		if pathErr, ok := errors.AsType[*os.PathError](err); ok {
-			return fmt.Sprintf("agentctl не запустился: %v", pathErr.Err), err
+			return fmt.Sprintf("agentctl не запустился: %v", pathErr.Err), "", err
 		}
 		exitErr, ok := errors.AsType[*exec.ExitError](err)
 		if !ok || exitErr.ExitCode() != 1 || len(out) == 0 {
-			return "", err
+			return "", "", err
 		}
 	}
 	detail, replyErr := quotaRefreshDetail(out, err != nil)
 	if replyErr != nil {
 		if err != nil {
-			return replyErr.Error(), fmt.Errorf("%v: %s", replyErr, procErr(err))
+			return replyErr.Error(), "", fmt.Errorf("%v: %s", replyErr, procErr(err))
 		}
-		return "", replyErr
+		return "", "", replyErr
 	}
-	return detail, err
+	return detail, string(out), err
 }
 
 // quotaFailMin это длина фразы, которой хватает на причину: разрез идёт по
@@ -800,19 +800,20 @@ func (s *server) quotaFail() *QuotaFail {
 }
 
 type quotaRefreshOutcome struct {
-	reason string
-	at     time.Time
+	reason     string
+	diagnostic string
+	at         time.Time
 }
 
 // quotaOutcome помнит исход обновления и отвечает, сменился ли он. По этому
-// ответу пишется журнал: одинаковая строка раз в десять минут топит его, ничего
-// не добавляя, а смена исхода это как раз то, что стоит прочитать.
-func (s *server) quotaOutcome(part quotaRefreshPart, reason string) bool {
+// ответу пишется журнал. Диагностика может измениться при прежней причине
+// в плашке, например, если профиль указывает на другой файл съёмщика.
+func (s *server) quotaOutcome(part quotaRefreshPart, reason, diagnostic string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, exists := s.quotaOutcomes[part]
-	s.quotaOutcomes[part] = quotaRefreshOutcome{reason: reason, at: s.now()}
-	return !exists || old.reason != reason
+	s.quotaOutcomes[part] = quotaRefreshOutcome{reason: reason, diagnostic: diagnostic, at: s.now()}
+	return !exists || old.reason != reason || old.diagnostic != diagnostic
 }
 
 // quotaRefresh ведёт обе части тика одновременно. Каждая обновляет свой
@@ -826,7 +827,7 @@ func (s *server) quotaRefresh(bin string) {
 }
 
 func (s *server) quotaRefreshOne(dir, bin string, part quotaRefreshPart) {
-	if detail, err := quotaRefreshRun(dir, bin, part); err != nil {
+	if detail, diagnostic, err := quotaRefreshRun(dir, bin, part); err != nil {
 		full := procErr(err)
 		if detail == "" {
 			detail = quotaFailWords(full)
@@ -834,12 +835,15 @@ func (s *server) quotaRefreshOne(dir, bin string, part quotaRefreshPart) {
 				detail = err.Error()
 			}
 		}
-		if s.quotaOutcome(part, detail) {
+		if diagnostic == "" {
+			diagnostic = full
+		}
+		if s.quotaOutcome(part, detail, diagnostic) {
 			s.logf("снимок квоты не обновился (%s, каталог %q): %s", part, dir, full)
 		}
 		return
 	}
-	if s.quotaOutcome(part, "") {
+	if s.quotaOutcome(part, "", "") {
 		s.logf("снимок квоты обновляется тиком демона (%s, каталог %q)", part, dir)
 	}
 }

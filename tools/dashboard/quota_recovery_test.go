@@ -220,4 +220,19 @@ recovered:
 	if !strings.Contains(log.String(), codexScript) {
 		t.Fatalf("в журнале нет пути отсутствующего съёмщика: %s", &log)
 	}
+
+	log.Reset()
+	s.quotaRefresh(bin)
+	if log.Len() != 0 {
+		t.Fatalf("повтор того же отказа записан: %s", &log)
+	}
+	const nextScript = "snap/codex-moved"
+	write(filepath.Join(root, "codex.toml"), profile+"script = \""+nextScript+"\"\n")
+	s.quotaRefresh(bin)
+	if !strings.Contains(log.String(), filepath.Join(root, nextScript)) {
+		t.Fatalf("в журнале нет нового пути отсутствующего съёмщика: %s", &log)
+	}
+	if afterMove := read(); afterMove.Fail == nil || afterMove.Fail.Detail != wantMissing {
+		t.Fatalf("после смены пути ожидалась та же причина: %+v", afterMove.Fail)
+	}
 }

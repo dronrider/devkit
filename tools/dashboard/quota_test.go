@@ -345,9 +345,9 @@ func quotaCatch(t *testing.T, err error) *string {
 	t.Helper()
 	dir := new(string)
 	was := quotaRefreshRun
-	quotaRefreshRun = func(got, _ string, _ quotaRefreshPart) (string, error) {
+	quotaRefreshRun = func(got, _ string, _ quotaRefreshPart) (string, string, error) {
 		*dir = got
-		return "", err
+		return "", "", err
 	}
 	t.Cleanup(func() { quotaRefreshRun = was })
 	return dir
@@ -358,14 +358,14 @@ func TestQuotaFailKeepsOrdinaryOutcomeAfterFrequentRecovery(t *testing.T) {
 	swapClientHome(t, home)
 	s := newServer(&Config{Home: home}, nil, nil)
 	s.now = func() time.Time { return quotaNow }
-	s.quotaOutcome(quotaFrequent, "частый съём не завершился")
+	s.quotaOutcome(quotaFrequent, "частый съём не завершился", "")
 	s.now = func() time.Time { return quotaNow.Add(2 * time.Minute) }
-	s.quotaOutcome(quotaOrdinary, "обычный обход не завершился")
+	s.quotaOutcome(quotaOrdinary, "обычный обход не завершился", "")
 	s.now = func() time.Time { return quotaNow.Add(4 * time.Minute) }
 	if got := s.quotaFail(); got == nil || got.Detail != "частый съём не завершился\nобычный обход не завершился" || got.Age != "2м" {
 		t.Fatalf("ждали оба отказа с давностью последнего: %+v", got)
 	}
-	s.quotaOutcome(quotaFrequent, "")
+	s.quotaOutcome(quotaFrequent, "", "")
 	if got := s.quotaFail(); got == nil || got.Detail != "обычный обход не завершился" || got.Age != "2м" {
 		t.Fatalf("ждали прежний отказ обычного обхода с его давностью: %+v", got)
 	}
@@ -748,7 +748,7 @@ func TestQuotaRefreshRunCoversAllSubscriptions(t *testing.T) {
 	got := filepath.Join(dir, "args")
 	writeScript(t, dir, "agentctl", "printf '%s ' \"$@\" > "+got+"\nprintf '%s\\n' '{\"failures\":[]}'")
 	for _, part := range []quotaRefreshPart{quotaFrequent, quotaOrdinary} {
-		if detail, err := quotaRefreshRun(dir, bin, part); detail != "" || err != nil {
+		if detail, _, err := quotaRefreshRun(dir, bin, part); detail != "" || err != nil {
 			t.Fatalf("вызов подставного бинаря: %q, %v", detail, err)
 		}
 		data, err := os.ReadFile(got)
@@ -835,11 +835,11 @@ exit 1
 					http.Error(w, err.Error(), http.StatusInternalServerError)
 					return
 				}
-				e.s.quotaOutcome(quotaFrequent, "")
+				e.s.quotaOutcome(quotaFrequent, "", "")
 				w.WriteHeader(http.StatusNoContent)
 			})
 			mux.HandleFunc("POST /test-quota/recover-ordinary", func(w http.ResponseWriter, r *http.Request) {
-				e.s.quotaOutcome(quotaOrdinary, "")
+				e.s.quotaOutcome(quotaOrdinary, "", "")
 				w.WriteHeader(http.StatusNoContent)
 			})
 			srv := httptest.NewServer(mux)

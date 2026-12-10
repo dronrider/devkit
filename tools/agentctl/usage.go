@@ -775,6 +775,10 @@ func reapUsageOrphans(run func(args ...string) (string, error), alive func(pid i
 // snapUsagePanel это встроенный съёмщик Claude Code: одноразовая tmux-сессия с
 // клиентом, панель /usage, capture-pane.
 func snapUsagePanel(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, error) {
+	return snapUsagePanelWithin(ctx, q, now, usagePanelTimeout)
+}
+
+func snapUsagePanelWithin(ctx context.Context, q *quotaSpec, now time.Time, panelTimeout time.Duration) (snapshot, error) {
 	path := q.Path
 	if _, err := exec.LookPath("tmux"); err != nil {
 		return snapshot{}, fmt.Errorf("tmux в PATH нет, снимать панель /usage нечем; снимок пишется и руками: %s", path)
@@ -858,8 +862,8 @@ func snapUsagePanel(ctx context.Context, q *quotaSpec, now time.Time) (snapshot,
 	// человек застывшим экраном. Пауза растёт, попыток немного: жать без конца
 	// значит держать ту же очередь, из-за которой отказ и пришёл.
 	for attempt := 0; ; attempt++ {
-		w = panelWaiter{}
-		err = waitPane(ctx, session, usagePanelTimeout, func(text string) bool {
+		w, pane, why = panelWaiter{}, "", nil
+		err = waitPane(ctx, session, panelTimeout, func(text string) bool {
 			pane = text
 			// Отказ клиента ждать бессмысленно, он держится до нажатия «r», так
 			// что ожидание обрывается на нём и не съедает весь свой потолок.
@@ -879,7 +883,7 @@ func snapUsagePanel(ctx context.Context, q *quotaSpec, now time.Time) (snapshot,
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return snapshot{}, fmt.Errorf("ожидание данных панели %s отменено: %w", usageCommand, ctxErr)
 		}
-		if !panelRateLimited(pane) || attempt >= len(usageRetryPauses) {
+		if err != nil || !panelRateLimited(pane) || attempt >= len(usageRetryPauses) {
 			break
 		}
 		if err := pauseQuotaPanel(ctx, usageRetryPauses[attempt]); err != nil {
@@ -890,16 +894,19 @@ func snapUsagePanel(ctx context.Context, q *quotaSpec, now time.Time) (snapshot,
 		}
 	}
 	if panelBlocked(pane) != "" {
-		return snapshot{}, panelFailure(q, pane, why)
+		if err != nil {
+			why = err
+		}
+		return snapshot{}, panelFailure(q, pane, why, panelTimeout)
 	}
 	if err != nil {
 		// Панель так и не досчитала за отпущенное время. Разобранный кадр с
 		// общим бакетом всё равно лучше отказа: без снимка корректор выключен
 		// целиком, а про неполноту снимок теперь говорит сам.
 		if len(w.snap.Buckets) == 0 {
-			return snapshot{}, panelFailure(q, pane, why)
+			return snapshot{}, panelFailure(q, pane, why, panelTimeout)
 		}
-		return w.snap.markPartial(q, fmt.Sprintf("панель не досчитала разбивку за %s", usagePanelTimeout)), nil
+		return w.snap.markPartial(q, fmt.Sprintf("панель не досчитала разбивку за %s", panelTimeout)), nil
 	}
 	return w.snap.markPartial(q, w.gap(pane)), nil
 }
@@ -916,17 +923,19 @@ func snapUsagePanel(ctx context.Context, q *quotaSpec, now time.Time) (snapshot,
 // захода реконструкции ушли на то, что отказ назвал одну версию из четырёх
 // как установленную. Сообщение поэтому перечисляет версии, а разбор по кадру
 // уже выбирает между ними.
-func panelFailure(q *quotaSpec, pane string, why error) error {
+func panelFailure(q *quotaSpec, pane string, why error, limit time.Duration) error {
 	var b strings.Builder
 	switch blocked := panelBlocked(pane); {
+	case blocked != "" && errors.Is(why, context.DeadlineExceeded):
+		fmt.Fprintf(&b, "истёк срок чтения данных панели %s за %s, отказ не подтвердился вторым кадром.", usageCommand, limit)
 	case blocked != "":
 		b.WriteString(blocked)
 	case !panelSeen(pane):
-		fmt.Fprintf(&b, "панель %s не подала ни одного знакомого слова за %s. Причина не установлена, версий несколько: разметка панели могла смениться, отрисовка не успела уложиться в срок, экран перехватило что-то ещё, либо Enter не долетел до клиента.", usageCommand, usagePanelTimeout)
+		fmt.Fprintf(&b, "панель %s не подала ни одного знакомого слова за %s. Причина не установлена, версий несколько: разметка панели могла смениться, отрисовка не успела уложиться в срок, экран перехватило что-то ещё, либо Enter не долетел до клиента.", usageCommand, limit)
 	case why == nil:
-		fmt.Fprintf(&b, "панель %s открылась, но так и не устоялась за %s.", usageCommand, usagePanelTimeout)
+		fmt.Fprintf(&b, "панель %s открылась, но так и не устоялась за %s.", usageCommand, limit)
 	default:
-		fmt.Fprintf(&b, "панель %s открылась, но за %s разобрать её не вышло, потому что %v.", usageCommand, usagePanelTimeout, why)
+		fmt.Fprintf(&b, "панель %s открылась, но за %s разобрать её не вышло, потому что %v.", usageCommand, limit, why)
 	}
 	if panelCropped(pane) {
 		b.WriteString(" Верх панели не поместился в окно съёмщика, и строки бакетов ушли выше видимой части.")
@@ -1086,7 +1095,10 @@ func (w *panelWaiter) miss(pane string) {
 
 func (w *panelWaiter) blocked(pane string) bool {
 	w.hear(pane)
-	return w.confirm("blocked")
+	if panelRateLimited(pane) {
+		return w.confirm("rate-limited")
+	}
+	return w.confirm("stale")
 }
 
 // gap объясняет, почему в снимке может не хватать разбивки по моделям. Слова

@@ -382,6 +382,17 @@ func TestPanelConfirm(t *testing.T) {
 		}
 	})
 
+	t.Run("согласованы два кадра с одной причиной", func(t *testing.T) {
+		rate := readFixture(t, "usage-panel-ratelimit.txt")
+		var w panelWaiter
+		if w.blocked(stale) || w.blocked(rate) {
+			t.Fatal("причина подтверждена кадрами о разных отказах")
+		}
+		if !w.blocked(rate) {
+			t.Fatal("второй одинаковый отказ не подтвердил причину")
+		}
+	})
+
 	t.Run("разовый отказной кадр посреди готовых счёта не даёт", func(t *testing.T) {
 		var w panelWaiter
 		w.accept(snap, full)
@@ -1349,7 +1360,7 @@ func TestPanelFailure(t *testing.T) {
 		if err == nil {
 			t.Fatal("срезанная панель разобралась, тест бесполезен")
 		}
-		msg := panelFailure(q, pane, err).Error()
+		msg := panelFailure(q, pane, err, usagePanelTimeout).Error()
 		for _, want := range []string{"week_all", "не поместился в окно", framePath, "Снимок не тронут"} {
 			if !strings.Contains(msg, want) {
 				t.Fatalf("в отказе нет %q: %s", want, msg)
@@ -1366,7 +1377,7 @@ func TestPanelFailure(t *testing.T) {
 
 	t.Run("клиент упёрся в частоту обращений", func(t *testing.T) {
 		pane := readFixture(t, "usage-panel-ratelimit.txt")
-		msg := panelFailure(specAt(t, snapPath), pane, nil).Error()
+		msg := panelFailure(specAt(t, snapPath), pane, nil, usagePanelTimeout).Error()
 		if !strings.Contains(msg, "частоту обращений") {
 			t.Fatalf("отказ не называет причину: %s", msg)
 		}
@@ -1406,7 +1417,7 @@ func TestPanelFailure(t *testing.T) {
 		// DK-457: тот же симптом даёт и смена разметки, и медленная отрисовка,
 		// и перехвативший экран, и недолетевший Enter. Отказ не вправе называть
 		// один из них фактом, разбор по кадру выбирает между версиями сам.
-		msg := panelFailure(specAt(t, snapPath), readFixture(t, "pane-ready.txt"), nil).Error()
+		msg := panelFailure(specAt(t, snapPath), readFixture(t, "pane-ready.txt"), nil, usagePanelTimeout).Error()
 		for _, want := range []string{"версий несколько", "разметка", "отрисовка", "перехватило", "Enter"} {
 			if !strings.Contains(msg, want) {
 				t.Fatalf("в отказе нет версии %q: %s", want, msg)
@@ -1426,7 +1437,7 @@ func TestPanelFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 		q := specAt(t, filepath.Join(blocker, "sub", "claude-code.local"))
-		msg := panelFailure(q, readFixture(t, "pane-ready.txt"), nil).Error()
+		msg := panelFailure(q, readFixture(t, "pane-ready.txt"), nil, usagePanelTimeout).Error()
 		if !strings.Contains(msg, "Кадр панели сохранить не удалось") {
 			t.Fatalf("отказ сохранить кадр прошёл молча: %s", msg)
 		}
@@ -1593,6 +1604,65 @@ while True:
 	}
 	if _, ok := s.bucket("week_all"); !ok {
 		t.Fatalf("после повтора панель разобралась не до бакетов: %+v", s.Buckets)
+	}
+}
+
+func TestUsagePanelDoesNotRetryUnconfirmedRateLimit(t *testing.T) {
+	bin := t.TempDir()
+	q := specAt(t, filepath.Join(t.TempDir(), "quota.local"))
+	initial := "taken = " + at(testNow) + "\nweek_all = 12%\n"
+	writeFile(t, filepath.Dir(q.Path), filepath.Base(q.Path), initial)
+	writeFile(t, bin, "ready", readFixture(t, "pane-ready.txt"))
+	for name, body := range map[string]string{
+		"claude": "#!/bin/sh\nexit 0\n",
+		"tmux": `#!/bin/sh
+case "$1" in
+  send-keys)
+    for key do
+      case "$key" in
+        -l) : > "$PANEL_TEST_DIR/typed";;
+        Enter) : > "$PANEL_TEST_DIR/entered";;
+        r) : > "$PANEL_TEST_DIR/retried";;
+      esac
+    done;;
+  capture-pane)
+    if [ -f "$PANEL_TEST_DIR/retried" ]; then
+      echo 'Showing last-known usage'
+    elif [ ! -f "$PANEL_TEST_DIR/entered" ]; then
+      cat "$PANEL_TEST_DIR/ready"
+      if [ -f "$PANEL_TEST_DIR/typed" ]; then echo /usage; fi
+    elif [ ! -f "$PANEL_TEST_DIR/rate-shown" ]; then
+      : > "$PANEL_TEST_DIR/rate-shown"
+      echo 'Usage endpoint is rate limited'
+    else
+      : > "$PANEL_TEST_DIR/capture-blocked"
+      exec sleep 15
+    fi;;
+esac
+`,
+	} {
+		p := writeFile(t, bin, name, body)
+		if err := os.Chmod(p, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin:/bin")
+	t.Setenv("PANEL_TEST_DIR", bin)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	_, err := snapUsagePanelWithin(ctx, q, testNow, 2*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "истёк срок чтения данных") || ctx.Err() != nil {
+		t.Errorf("ждали истечения срока этапа чтения: %v, тик: %v", err, ctx.Err())
+	}
+	if _, err := os.Stat(filepath.Join(bin, "capture-blocked")); err != nil {
+		t.Errorf("второй захват не начался: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(bin, "retried")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("по одному отказному кадру отправлен повтор: %v", err)
+	}
+	got, err := os.ReadFile(q.Path)
+	if err != nil || string(got) != initial {
+		t.Fatalf("прежний снимок изменился: %q, %v", got, err)
 	}
 }
 

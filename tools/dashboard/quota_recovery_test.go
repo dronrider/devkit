@@ -15,13 +15,19 @@ import (
 	"time"
 )
 
-func TestQuotaRecoveryWhileOrdinaryRefreshRuns(t *testing.T) {
+func buildQuotaTestAgentctl(t *testing.T) string {
+	t.Helper()
 	bin := filepath.Join(t.TempDir(), "agentctl")
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".")
 	build.Dir = "../agentctl"
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("сборка agentctl: %v\n%s", err, out)
 	}
+	return bin
+}
+
+func TestQuotaRecoveryWhileOrdinaryRefreshRuns(t *testing.T) {
+	bin := buildQuotaTestAgentctl(t)
 	for _, tc := range []struct{ name, dir string }{
 		{"обычный путь", "kit"},
 		{"перенос строки", "kit\narchive"},
@@ -328,5 +334,136 @@ waitForStall:
 		if !strings.Contains(log.String(), want) {
 			t.Errorf("журнал потерял %q", want)
 		}
+	}
+}
+
+func TestQuotaPanelFailureWithFallback(t *testing.T) {
+	bin := buildQuotaTestAgentctl(t)
+	for _, cache := range []string{"missing", "stale", "fresh"} {
+		t.Run(cache, func(t *testing.T) {
+			home, kit, stub := t.TempDir(), t.TempDir(), t.TempDir()
+			t.Setenv("DEVKIT_DASH_HOME", home)
+			t.Setenv("DEVKIT_HOME", kit)
+			t.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("PANEL_TEST_DIR", stub)
+			swapClientHome(t, home)
+			write := func(path, data string, mode os.FileMode) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(data), mode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(filepath.Join(kit, "kit/harness/claude.toml"), `[detect]
+env = "QUOTA_TEST"
+value = "1"
+bin = "claude"
+[rules]
+mode = "embed"
+[delegate]
+mode = "native"
+[hooks]
+[quota]
+snap = "usage-pane"
+buckets = ["week_all"]
+required = "week_all"
+spend_mini = ["week_all"]
+spend_base = ["week_all"]
+spend_pro = ["week_all"]
+spend_max = ["week_all"]
+`, 0o644)
+			write(filepath.Join(home, ".devkit/harness.local"), "default = \"claude\"\nenabled = [\"claude\"]\n", 0o644)
+			now := time.Now()
+			writeQuota(t, home, "claude", fmt.Sprintf("taken = %s\nweek_all = 12%%\n", now.Add(-4*time.Hour).Format(quotaTimeLayout)))
+			fetched := now.Add(-4 * time.Hour)
+			if cache == "stale" || cache == "fresh" {
+				fetched = now.Add(-3 * time.Hour)
+				if cache == "fresh" {
+					fetched = now.Add(-time.Minute)
+				}
+				write(filepath.Join(home, ".claude.json"), fmt.Sprintf(`{"cachedUsageUtilization":{"fetchedAtMs":%d,"utilization":{"limits":[{"kind":"weekly_all","percent":18,"resets_at":%q}]}}}`, fetched.UnixMilli(), now.Add(24*time.Hour).Format(time.RFC3339)), 0o644)
+			}
+			ready, err := os.ReadFile("../agentctl/testdata/pane-ready.txt")
+			if err != nil {
+				t.Fatal(err)
+			}
+			write(filepath.Join(stub, "ready"), string(ready), 0o644)
+			write(filepath.Join(stub, "claude"), "#!/bin/sh\nexit 0\n", 0o755)
+			write(filepath.Join(stub, "tmux"), `#!/bin/sh
+case "$1" in
+  send-keys)
+    for key do
+      case "$key" in
+        -l) : > "$PANEL_TEST_DIR/typed";;
+        Enter) : > "$PANEL_TEST_DIR/entered";;
+        r)
+          : > "$PANEL_TEST_DIR/retried"
+          echo 'DK1802-TMUX: target disappeared' >&2
+          exit 9;;
+      esac
+    done;;
+  capture-pane)
+    if [ -f "$PANEL_TEST_DIR/entered" ]; then
+      case "$(cat "$PANEL_TEST_DIR/captures" 2>/dev/null)" in
+        '') echo 1 > "$PANEL_TEST_DIR/captures";;
+        *) echo 2 > "$PANEL_TEST_DIR/captures";;
+      esac
+      echo 'Usage endpoint is rate limited'
+    else
+      cat "$PANEL_TEST_DIR/ready"
+      if [ -f "$PANEL_TEST_DIR/typed" ]; then echo /usage; fi
+    fi;;
+esac
+exit 0
+`, 0o755)
+			s := newServer(&Config{Home: home}, os.DirFS("static"), nil)
+			logs := make(chan string, 10)
+			s.logf = func(format string, args ...any) { logs <- fmt.Sprintf(format, args...) }
+			s.quotaRefresh(bin)
+			close(logs)
+			var log strings.Builder
+			for line := range logs {
+				fmt.Fprintln(&log, line)
+			}
+			response := httptest.NewRecorder()
+			s.handleQuota(response, httptest.NewRequest(http.MethodGet, "/api/quota", nil))
+			var view QuotaView
+			if err := json.Unmarshal(response.Body.Bytes(), &view); err != nil {
+				t.Fatal(err)
+			}
+			if len(view.Harnesses) != 1 || len(view.Harnesses[0].Buckets) < 1 {
+				t.Fatalf("неожиданный ответ API: %s / %s", response.Body, &log)
+			}
+			used := view.Harnesses[0].Buckets[0].Used
+			if cache == "fresh" {
+				if used != 18 || view.Fail != nil || view.Harnesses[0].Stale ||
+					view.Harnesses[0].Taken != fetched.Format(quotaTimeLayout) {
+					t.Fatalf("свежий кеш должен стать снимком без отказа: %d, %+v", used, view.Fail)
+				}
+				if _, err := os.Stat(filepath.Join(stub, "entered")); !os.IsNotExist(err) {
+					t.Fatalf("со свежим кешем открылась панель: %v", err)
+				}
+				return
+			}
+			if cache == "missing" || cache == "stale" {
+				frames, err := os.ReadFile(filepath.Join(stub, "captures"))
+				if err != nil || string(frames) != "2\n" {
+					t.Fatalf("ждали два отказных кадра: %q, %v", frames, err)
+				}
+				if _, err := os.Stat(filepath.Join(stub, "retried")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			const stage = "не удалось повторить запрос панели /usage"
+			want := 12
+			if cache == "stale" {
+				want = 18
+			}
+			if used != want || !view.Harnesses[0].Stale || view.Harnesses[0].Taken != fetched.Format(quotaTimeLayout) || view.Fail == nil || view.Fail.Detail != "харнес claude: "+stage || !strings.Contains(log.String(), "DK1802-TMUX:") {
+				t.Fatalf("ждали %d%% с прежней давностью, этап %q в API и причину tmux в журнале", want, stage)
+			}
+		})
 	}
 }

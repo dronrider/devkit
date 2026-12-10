@@ -338,10 +338,11 @@ func cmdQuotaRefresh(ctx context.Context, q *quotaSpec, now time.Time, ifStale b
 }
 
 type quotaRefreshResult struct {
-	out       string
-	err       error
-	freshened bool
-	skipped   bool
+	out         string
+	err         error
+	fallbackErr error
+	freshened   bool
+	skipped     bool
 }
 
 func quotaFreshMessage(q *quotaSpec, now time.Time) string {
@@ -371,21 +372,20 @@ func refreshQuotaSpec(ctx context.Context, q *quotaSpec, now, started time.Time,
 			}
 		}
 	}
-	out, freshened, err := captureQuota(ctx, q, now.Add(time.Since(started)))
-	return quotaRefreshResult{out: out, freshened: freshened, err: err}
+	return captureQuota(ctx, q, now.Add(time.Since(started)))
 }
 
-func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) (string, bool, error) {
+func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) quotaRefreshResult {
 	if err := ctx.Err(); err != nil {
-		return "", false, fmt.Errorf("съём квоты отменён: %w", err)
+		return quotaRefreshResult{err: fmt.Errorf("съём квоты отменён: %w", err)}
 	}
 	var snap snapshot
 	var notes []string
-	var err error
+	var fallbackErr, err error
 	started := time.Now()
 	switch q.Snap {
 	case snapUsagePane:
-		snap, notes, err = snapClaudeUsage(ctx, q, now)
+		snap, notes, fallbackErr, err = snapClaudeUsage(ctx, q, now)
 	case snapScript:
 		snap, err = snapByScript(ctx, q, now)
 	default:
@@ -394,15 +394,15 @@ func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) (string, boo
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		cancelled := fmt.Errorf("съём квоты отменён: %w", ctxErr)
 		if err == nil {
-			return "", false, cancelled
+			return quotaRefreshResult{err: cancelled}
 		}
 		if !errors.Is(err, ctxErr) {
 			err = fmt.Errorf("%w\n%w", cancelled, err)
 		}
-		return "", false, &quotaCaptureError{err: err, reason: cancelled.Error()}
+		return quotaRefreshResult{err: &quotaCaptureError{err: err, reason: cancelled.Error()}}
 	}
 	if err != nil {
-		return "", false, err
+		return quotaRefreshResult{err: err}
 	}
 	// Скрипт ставит время по полученному ответу, в том числе после смены минуты.
 	if q.Snap == snapScript {
@@ -413,16 +413,16 @@ func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) (string, boo
 		notes = append(notes, back)
 	}
 	if err := q.write(snap); err != nil {
-		return "", false, err
+		return quotaRefreshResult{err: err}
 	}
 	out, err := cmdQuota(q, now)
 	if err != nil {
-		return "", false, err
+		return quotaRefreshResult{err: err}
 	}
 	if len(notes) > 0 {
 		out = strings.Join(notes, "\n") + "\n" + out
 	}
-	return out, back == "" && snap.fresh(now), nil
+	return quotaRefreshResult{out: out, fallbackErr: fallbackErr, freshened: back == "" && snap.fresh(now)}
 }
 
 func quotaDashboardSpecs(specs []*quotaSpec, part string) []*quotaSpec {
@@ -486,12 +486,16 @@ func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, 
 			continue
 		}
 		name := specs[i].Harness
+		failureErr := r.err
+		if failureErr == nil && dashboard {
+			failureErr = r.fallbackErr
+		}
 		switch {
-		case r.err != nil:
-			diagnostic := r.err.Error()
+		case failureErr != nil:
+			diagnostic := failureErr.Error()
 			fails = append(fails, fmt.Sprintf("харнес %s: %s", name, diagnostic))
 			failure := quotareport.Failure{Harness: name, Reason: diagnostic}
-			if captureErr, ok := errors.AsType[*quotaCaptureError](r.err); ok {
+			if captureErr, ok := errors.AsType[*quotaCaptureError](failureErr); ok {
 				failure.Reason = captureErr.reason
 				failure.Diagnostic = diagnostic
 			}

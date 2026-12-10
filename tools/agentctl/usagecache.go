@@ -271,10 +271,11 @@ func cacheBucketName(l usageCacheLimit) (name, why string) {
 // там, где кеша нет вовсе: клиент туда ещё не ходил, дом другой, формат файла
 // сменился. Почему дорога сменилась, съёмщик говорит словами: молча уехавший на
 // панель снимок от кешевого не отличить.
-func snapClaudeUsage(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, []string, error) {
+// snapClaudeUsage возвращает ошибку панели отдельно, если вместо неё взят кеш.
+func snapClaudeUsage(ctx context.Context, q *quotaSpec, now time.Time) (snap snapshot, notes []string, fallbackErr, err error) {
 	c, notes, err := snapUsageCache(q)
 	if err == nil && c.fresh(now) {
-		return c, notes, nil
+		return c, notes, nil, nil
 	}
 	if err != nil {
 		notes = append(notes, fmt.Sprintf("%v, снимаем панелью %s", err, usageCommand))
@@ -285,19 +286,19 @@ func snapClaudeUsage(ctx context.Context, q *quotaSpec, now time.Time) (snapshot
 	p, perr := snapUsagePanel(ctx, q, now)
 	if perr != nil {
 		if ctx.Err() != nil {
-			return snapshot{}, notes, perr
+			return snapshot{}, notes, nil, perr
 		}
 		if err != nil {
-			return snapshot{}, notes, fmt.Errorf("%w Кеш клиента до этого тоже не дался: %v.", perr, err)
+			return snapshot{}, notes, nil, fmt.Errorf("%w Кеш клиента до этого тоже не дался: %v.", perr, err)
 		}
 		// Панель отказала, а протухший кеш есть. Он и уезжает в файл: свой
 		// момент снятия он везёт с собой, и возраст цифр виден и корректору, и
 		// человеку. Отказать тут значило бы оставить на диске снимок ещё старше.
 		notes = append(notes, fmt.Sprintf("панель не далась (%v), в снимок идёт кеш клиента возрастом %s", perr, cacheAge(c, now)))
-		return c, notes, nil
+		return c, notes, perr, nil
 	}
 	p, borrowed := borrowBreakdown(q, p, c, now, err == nil)
-	return p, append(notes, borrowed...), nil
+	return p, append(notes, borrowed...), nil, nil
 }
 
 // borrowBreakdown добирает в панельный снимок бакеты, которых панель не дала, а

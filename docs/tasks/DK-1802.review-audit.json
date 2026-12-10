@@ -27,8 +27,8 @@
     ]
   },
   "base_sha": "43e904d150c74c6ccb92546528e0cf4d70111a65",
-  "code_hash": "058168e8947468d6e2a4456acd8e722fd5da79a6a132675eac2ea5dbe3035404",
-  "head_sha": "5bfb9cbdf9d8345fa18a856910c678ee868dabf8",
+  "code_hash": "d4d424c072dac99d147b1b8254bcc91a782af115b29092647974ea257c0e91f7",
+  "head_sha": "972146310edc633517526d653cb175bdc2dbe2e0",
   "id": "DK-1802",
   "rules": [
     {
@@ -4823,19 +4823,100 @@
         {
           "object": "tools/agentctl/usage.go:546#refreshOrdinaryQuotaSpecs",
           "location": "tools/agentctl/usage.go:546",
-          "observation": "Какой получатель использует полный результат refreshOrdinaryQuotaSpecs в ветке отказа или отмены?",
-          "result": "pending",
           "check": "result",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "observation": "Для обычных спецификаций возвращает сообщение о пропуске при занятом замке или ошибку ожидания. При нормальном выполнении заполняет results и возвращает пустую строку и nil.",
+          "object_comparison": {
+            "actual": "Sprintf",
+            "actual_at": "tools/agentctl/usage.go:553",
+            "expected": [
+              "refresh",
+              "Ordinary",
+              "Quota",
+              "Specs"
+            ],
+            "proof": {
+              "expression": "fmt.Sprintf(\"съём уже идёт (замок %s), второй раз не снимаем\", lock)",
+              "words": [
+                {
+                  "word": "refresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:553",
+                    "quote": "return fmt.Sprintf(\"съём уже идёт (замок %s), второй раз не снимаем\", lock), nil",
+                    "value": "lock",
+                    "text": "Отсутствие замка у текущего вызова останавливает повторное обновление."
+                  }
+                },
+                {
+                  "word": "Ordinary",
+                  "role": "condition",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:552",
+                    "quote": "if !dashboard {",
+                    "value": "dashboard",
+                    "text": "На обычном входе занятый замок даёт пропуск без ожидания, в режиме дашборда идёт ожидание."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:550",
+                    "quote": "lock := refreshLockPath()",
+                    "value": "refreshLockPath()",
+                    "text": "Используется общий замок обновления квоты."
+                  }
+                },
+                {
+                  "word": "Specs",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:553",
+                    "quote": "return fmt.Sprintf(\"съём уже идёт (замок %s), второй раз не снимаем\", lock), nil",
+                    "value": "lock",
+                    "text": "Общий замок защищает обычные спецификации, которые ниже обрабатываются после захвата; вынесенный Codex исключён."
+                  }
+                }
+              ],
+              "type": "string"
+            }
+          },
+          "result_evidence": {
+            "word": "Specs",
+            "returned": "fmt.Sprintf(\"съём уже идёт (замок %s), второй раз не снимаем\", lock)",
+            "return_at": "tools/agentctl/usage.go:553",
+            "consumer": "Общий обход возвращает непустое сообщение о пропуске вызывающему.",
+            "consumer_at": "tools/agentctl/usage.go:489",
+            "flow": {
+              "caller": "tools/agentctl/usage.go:475",
+              "call_at": "tools/agentctl/usage.go:487",
+              "value": "skip",
+              "use_expression": "skip != \"\" || (forced < 0 && ordinaryErr != nil)"
+            },
+            "facts": [
               {
-                "text": "Какой получатель использует полный результат refreshOrdinaryQuotaSpecs в ветке отказа или отмены?",
-                "location": "tools/agentctl/usage.go:546"
+                "location": "tools/agentctl/usage.go:548",
+                "quote": "return \"\", nil",
+                "text": "При пустом списке обычных спецификаций обработка завершается."
+              },
+              {
+                "location": "tools/agentctl/usage.go:559",
+                "quote": "return \"\", err",
+                "text": "Ветка ожидания возвращает причину отказа или отмены."
+              },
+              {
+                "location": "tools/agentctl/usage.go:567",
+                "quote": "results[i] = refreshQuotaSpec(ctx, q, now, started, ifStale)",
+                "text": "В успешном случае исходы пишутся по индексам и пропускают принудительный Codex."
+              },
+              {
+                "location": "tools/agentctl/usage.go:530",
+                "quote": "if ordinaryErr != nil {",
+                "text": "При отдельном успешном Codex ошибка остальной части включается в общий отчёт."
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/agentctl/usage.go:546#refreshOrdinaryQuotaSpecs",
@@ -6236,51 +6317,6 @@
         {
           "object": "tools/agentctl/usage_test.go:1468#TestQuotaRefreshKeepsNewer",
           "location": "tools/agentctl/usage_test.go:1468",
-          "observation": "тест сверяет сохранение более нового снимка при старом ответе источника",
-          "result": "checked",
-          "check": "meaning",
-          "symbol": "TestQuotaRefreshKeepsNewer",
-          "word_checks": [
-            {
-              "word": "Test",
-              "meaning": "тест",
-              "fact": "тест сверяет сохранение более нового снимка при старом ответе источника",
-              "location": "tools/agentctl/usage_test.go:1521",
-              "result": "checked"
-            },
-            {
-              "word": "Quota",
-              "meaning": "квота",
-              "fact": "тест сверяет сохранение более нового снимка при старом ответе источника",
-              "location": "tools/agentctl/usage_test.go:1521",
-              "result": "checked"
-            },
-            {
-              "word": "Refresh",
-              "meaning": "съём свежих данных",
-              "fact": "тест сверяет сохранение более нового снимка при старом ответе источника",
-              "location": "tools/agentctl/usage_test.go:1521",
-              "result": "checked"
-            },
-            {
-              "word": "Keeps",
-              "meaning": "тест сверяет сохранение более нового снимка при старом ответе источника",
-              "fact": "тест сверяет сохранение более нового снимка при старом ответе источника",
-              "location": "tools/agentctl/usage_test.go:1521",
-              "result": "checked"
-            },
-            {
-              "word": "Newer",
-              "meaning": "тест сверяет сохранение более нового снимка при старом ответе источника",
-              "fact": "тест сверяет сохранение более нового снимка при старом ответе источника",
-              "location": "tools/agentctl/usage_test.go:1521",
-              "result": "checked"
-            }
-          ]
-        },
-        {
-          "object": "tools/agentctl/usage_test.go:1468#TestQuotaRefreshKeepsNewer",
-          "location": "tools/agentctl/usage_test.go:1468",
           "observation": "У операции нет прикладного возвращаемого значения. Её результат наблюдается через проверку или побочный эффект.",
           "result": "not_applicable",
           "check": "result"
@@ -7337,19 +7373,134 @@
         {
           "object": "tools/agentctl/usagecache_test.go:260#TestSnapClaudeUsageStaleCache",
           "location": "tools/agentctl/usagecache_test.go:260",
-          "observation": "Какое временное или сохранённое состояние TestSnapClaudeUsageStaleCache меняет до отказа и кто затем его читает?",
-          "result": "pending",
           "check": "writes",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "observation": "Подтест пишет протухший JSON кеша в домашний каталог профиля, запуск панели блокируется изолированным PATH. В результате проверяются отдельный отказ панели, возраст кеша и исходный момент снятия.",
+          "object_comparison": {
+            "actual": "path",
+            "actual_at": "tools/agentctl/harness_test.go:304",
+            "expected": [
+              "Test",
+              "Snap",
+              "Claude",
+              "Usage",
+              "Stale",
+              "Cache"
+            ],
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usagecache_test.go:264",
+                    "quote": "q := cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "value": "cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "text": "Фикстура записывает кеш в отдельный каталог теста."
+                  }
+                },
+                {
+                  "word": "Snap",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usagecache_test.go:264",
+                    "quote": "q := cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "value": "cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "text": "Съёмщик формирует результат из изолированной фикстуры."
+                  }
+                },
+                {
+                  "word": "Claude",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usagecache_test.go:264",
+                    "quote": "q := cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "value": "cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "text": "Каталог выбран из профиля Claude Code."
+                  }
+                },
+                {
+                  "word": "Usage",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usagecache_test.go:264",
+                    "quote": "q := cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "value": "cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "text": "В кеше находится бакет расхода."
+                  }
+                },
+                {
+                  "word": "Stale",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usagecache_test.go:264",
+                    "quote": "q := cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "value": "cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "text": "Фикстура выбирает устаревшее время."
+                  }
+                },
+                {
+                  "word": "Cache",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usagecache_test.go:264",
+                    "quote": "q := cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "value": "cacheSpec(t, cacheAt(stale, weekAllLimit(79)))",
+                    "text": "В файл записывается JSON кеша для чтения snapClaudeUsage."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Cache",
+            "target": "path",
+            "value": "[]byte(text)",
+            "write_at": "tools/agentctl/harness_test.go:304",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "text": "Какое временное или сохранённое состояние TestSnapClaudeUsageStaleCache меняет до отказа и кто затем его читает?",
-                "location": "tools/agentctl/usagecache_test.go:260"
+                "at": "tools/agentctl/usagecache_test.go:264",
+                "declaration": "tools/agentctl/usagecache_test.go:20",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "cache",
+                    "argument": "cacheAt(stale, weekAllLimit(79))"
+                  }
+                ]
+              },
+              {
+                "at": "tools/agentctl/usagecache_test.go:24",
+                "declaration": "tools/agentctl/harness_test.go:298",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "dir",
+                    "argument": "q.Home"
+                  },
+                  {
+                    "parameter": "name",
+                    "argument": "usageCacheFile"
+                  },
+                  {
+                    "parameter": "text",
+                    "argument": "cache"
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/agentctl/usagetcc_test.go:17#TestSnapUsagePanelNamesDir",
@@ -7717,19 +7868,90 @@
         {
           "object": "tools/dashboard/peers.go:446#runProcQuietAt",
           "location": "tools/dashboard/peers.go:446",
-          "observation": "Какой получатель использует полный результат runProcQuietAt в ветке отказа или отмены?",
-          "result": "pending",
           "check": "result",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "observation": "Передаёт рабочий каталог, дом и признаки запуска в ограниченный по времени вызов. Возвращает stdout и ошибку без преобразования.",
+          "object_comparison": {
+            "actual": "runProcQuietWithin",
+            "actual_at": "tools/dashboard/peers.go:447",
+            "expected": [
+              "run",
+              "Proc",
+              "Quiet",
+              "At"
+            ],
+            "proof": {
+              "expression": "runProcQuietWithin(context.Background(), home, dir, silent, procTimeout, 0, nil, name, args...)",
+              "words": [
+                {
+                  "word": "run",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/peers.go:447",
+                    "quote": "return runProcQuietWithin(context.Background(), home, dir, silent, procTimeout, 0, nil, name, args...)",
+                    "value": "runProcQuietWithin(context.Background(), home, dir, silent, procTimeout, 0, nil, name, args...)",
+                    "text": "Запрашивает запуск подпроцесса с обычным сроком."
+                  }
+                },
+                {
+                  "word": "Proc",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/dashboard/peers.go:447",
+                    "quote": "return runProcQuietWithin(context.Background(), home, dir, silent, procTimeout, 0, nil, name, args...)",
+                    "value": "name",
+                    "text": "Имя программы и аргументы определяют запускаемую команду."
+                  }
+                },
+                {
+                  "word": "Quiet",
+                  "role": "condition",
+                  "fact": {
+                    "location": "tools/dashboard/peers.go:447",
+                    "quote": "return runProcQuietWithin(context.Background(), home, dir, silent, procTimeout, 0, nil, name, args...)",
+                    "value": "silent",
+                    "text": "Признак служебного окружения передаётся вместе с командой."
+                  }
+                },
+                {
+                  "word": "At",
+                  "role": "condition",
+                  "fact": {
+                    "location": "tools/dashboard/peers.go:447",
+                    "quote": "return runProcQuietWithin(context.Background(), home, dir, silent, procTimeout, 0, nil, name, args...)",
+                    "value": "dir",
+                    "text": "Выбранный рабочий каталог передаётся вместе с домом."
+                  }
+                }
+              ],
+              "type": "[]byte"
+            }
+          },
+          "result_evidence": {
+            "word": "At",
+            "returned": "runProcQuietWithin(context.Background(), home, dir, silent, procTimeout, 0, nil, name, args...)",
+            "return_at": "tools/dashboard/peers.go:447",
+            "consumer": "Штатная обёртка runProcQuiet напрямую передаёт результат дальше.",
+            "consumer_at": "tools/dashboard/peers.go:436",
+            "flow": {
+              "caller": "tools/dashboard/peers.go:435",
+              "call_at": "tools/dashboard/peers.go:436",
+              "value": "",
+              "use_expression": "runProcQuietAt(realHome(), dir, silent, name, args...)"
+            },
+            "facts": [
               {
-                "text": "Какой получатель использует полный результат runProcQuietAt в ветке отказа или отмены?",
-                "location": "tools/dashboard/peers.go:446"
+                "location": "tools/dashboard/peers.go:427",
+                "quote": "return runProcQuietAt(realHome(), dir, false, name, args...)",
+                "text": "Ветка запуска под настоящим домом так же возвращает пару."
+              },
+              {
+                "location": "tools/dashboard/peers.go:475",
+                "quote": "return out, err",
+                "text": "Общая реализация возвращает байты stdout и ошибку."
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/peers.go:446#runProcQuietAt",
@@ -11311,19 +11533,115 @@
         {
           "object": "tools/agentctl/usage.go:797#snapUsagePanelWithin",
           "location": "tools/agentctl/usage.go:797",
-          "observation": "Отказ send возвращает пустой снимок и quotaCaptureError. Потребители отсутствующего и просроченного кеша проверены. Осталась формальная сверка возвратов по успешным полным и частичным кадрам.",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "check": "result",
+          "result": "checked",
+          "observation": "Получает результат панели в пределах отдельных этапов ожидания. Возвращает снимок, частичный снимок с пометкой, либо ошибку, если пригодного кадра нет.",
+          "object_comparison": {
+            "actual": "markPartial",
+            "actual_at": "tools/agentctl/usage.go:937",
+            "expected": [
+              "snap",
+              "Usage",
+              "Panel",
+              "Within"
+            ],
+            "proof": {
+              "expression": "w.snap.markPartial(q, fmt.Sprintf(\"панель не досчитала разбивку за %s\", panelTimeout))",
+              "words": [
+                {
+                  "word": "snap",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:937",
+                    "quote": "return w.snap.markPartial(q, fmt.Sprintf(\"панель не досчитала разбивку за %s\", panelTimeout)), nil",
+                    "value": "w.snap",
+                    "text": "Возвращается накопленный снимок подтверждённого кадра."
+                  }
+                },
+                {
+                  "word": "Usage",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:937",
+                    "quote": "return w.snap.markPartial(q, fmt.Sprintf(\"панель не досчитала разбивку за %s\", panelTimeout)), nil",
+                    "value": "q",
+                    "text": "Пометка неполной разбивки применяется к бакетам переданной спецификации расхода."
+                  }
+                },
+                {
+                  "word": "Panel",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:937",
+                    "quote": "return w.snap.markPartial(q, fmt.Sprintf(\"панель не досчитала разбивку за %s\", panelTimeout)), nil",
+                    "value": "w.snap",
+                    "text": "Сохраняется уже распознанный кадр панели, даже если ожидание разбивки закончилось по сроку."
+                  }
+                },
+                {
+                  "word": "Within",
+                  "role": "condition",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:937",
+                    "quote": "return w.snap.markPartial(q, fmt.Sprintf(\"панель не досчитала разбивку за %s\", panelTimeout)), nil",
+                    "value": "panelTimeout",
+                    "text": "При завершении срока сохраняется уже полученный общий бакет вместе с пометкой о недостающей разбивке."
+                  }
+                }
+              ],
+              "type": "snapshot"
+            }
+          },
+          "result_evidence": {
+            "word": "Within",
+            "returned": "w.snap.markPartial(q, fmt.Sprintf(\"панель не досчитала разбивку за %s\", panelTimeout))",
+            "return_at": "tools/agentctl/usage.go:937",
+            "consumer": "В штатной обёртке snapUsagePanel снимок и ошибка возвращаются напрямую.",
+            "consumer_at": "tools/agentctl/usage.go:794",
+            "flow": {
+              "caller": "tools/agentctl/usage.go:793",
+              "call_at": "tools/agentctl/usage.go:794",
+              "value": "",
+              "use_expression": "snapUsagePanelWithin(ctx, q, now, usagePanelTimeout)"
+            },
+            "facts": [
               {
-                "location": "tools/agentctl/usage.go:797",
-                "text": "Отказ send возвращает пустой снимок и quotaCaptureError. Потребители отсутствующего и просроченного кеша проверены. Осталась формальная сверка возвратов по успешным полным и частичным кадрам."
+                "location": "tools/agentctl/usage.go:850",
+                "quote": "return &quotaCaptureError{err: diagnostic, reason: reason}",
+                "text": "Ошибка отправки сохраняет краткую и полную причины."
+              },
+              {
+                "location": "tools/agentctl/usage.go:903",
+                "quote": "s, perr := parseUsagePanel(q, text, now)",
+                "text": "Кадр разбирается по спецификации."
+              },
+              {
+                "location": "tools/agentctl/usage.go:912",
+                "quote": "return snapshot{}, fmt.Errorf(\"ожидание данных панели %s отменено: %w\", usageCommand, ctxErr)",
+                "text": "Отмена контекста возвращается как ошибка."
+              },
+              {
+                "location": "tools/agentctl/usage.go:928",
+                "quote": "return snapshot{}, panelFailure(q, pane, why, panelTimeout)",
+                "text": "Подтверждённый отказ панели возвращается с пустым снимком."
+              },
+              {
+                "location": "tools/agentctl/usage.go:934",
+                "quote": "if len(w.snap.Buckets) == 0 {",
+                "text": "При истечении срока без бакетов возвращается ошибка."
+              },
+              {
+                "location": "tools/agentctl/usage.go:937",
+                "quote": "return w.snap.markPartial(q, fmt.Sprintf(\"панель не досчитала разбивку за %s\", panelTimeout)), nil",
+                "text": "Частичный кадр с бакетами даёт помеченный снимок."
+              },
+              {
+                "location": "tools/agentctl/usage.go:939",
+                "quote": "return w.snap.markPartial(q, w.gap(pane)), nil",
+                "text": "Штатный завершённый кадр возвращается с пометками w.gap при наличии неполноты."
               }
             ]
-          },
-          "check": "result",
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/agentctl/usage.go:797#snapUsagePanelWithin",
@@ -12001,19 +12319,83 @@
         {
           "object": "tools/dashboard/quota_recovery_test.go:18#buildQuotaTestAgentctl",
           "location": "tools/dashboard/quota_recovery_test.go:18",
-          "observation": "Собирает agentctl через go build из соседнего модуля, возвращает путь к бинарнику в t.TempDir. Бинарник используют оба интеграционных теста. Осталась структурированная сверка всех ветвей возврата с потребителями результата.",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает путь к собранному тестовому бинарю agentctl во временном каталоге. При ошибке go build тест прерывается.",
+          "object_comparison": {
+            "actual": "bin",
+            "actual_at": "tools/dashboard/quota_recovery_test.go:26",
+            "expected": [
+              "Quota",
+              "Test",
+              "Agentctl"
+            ],
+            "proof": {
+              "expression": "bin",
+              "words": [
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_recovery_test.go:20",
+                    "quote": "bin := filepath.Join(t.TempDir(), \"agentctl\")",
+                    "value": "bin",
+                    "text": "Путь этого бинаря используется в тестах обновления квоты."
+                  }
+                },
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_recovery_test.go:20",
+                    "quote": "bin := filepath.Join(t.TempDir(), \"agentctl\")",
+                    "value": "t.TempDir()",
+                    "text": "Бинарь расположен в каталоге, жизненным циклом которого управляет тест."
+                  }
+                },
+                {
+                  "word": "Agentctl",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/dashboard/quota_recovery_test.go:20",
+                    "quote": "bin := filepath.Join(t.TempDir(), \"agentctl\")",
+                    "value": "filepath.Join(t.TempDir(), \"agentctl\")",
+                    "text": "Имя файла совпадает с именем собираемой утилиты."
+                  }
+                }
+              ],
+              "type": "string"
+            }
+          },
+          "result_evidence": {
+            "word": "Agentctl",
+            "returned": "bin",
+            "return_at": "tools/dashboard/quota_recovery_test.go:26",
+            "consumer": "Подтесты получают этот путь и передают его обновлению квоты.",
+            "consumer_at": "tools/dashboard/quota_recovery_test.go:38",
+            "facts": [
               {
-                "location": "tools/dashboard/quota_recovery_test.go:18",
-                "text": "Собирает agentctl через go build из соседнего модуля, возвращает путь к бинарнику в t.TempDir. Бинарник используют оба интеграционных теста. Осталась структурированная сверка всех ветвей возврата с потребителями результата."
+                "location": "tools/dashboard/quota_recovery_test.go:21",
+                "quote": "build := exec.CommandContext(t.Context(), \"go\", \"build\", \"-o\", bin, \".\")",
+                "text": "go build получает путь назначения через -o."
+              },
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:22",
+                "quote": "build.Dir = \"../agentctl\"",
+                "text": "Сборка выполняется в соседнем каталоге agentctl."
+              },
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:24",
+                "quote": "t.Fatalf(\"сборка agentctl: %v\\n%s\", err, out)",
+                "text": "При ошибке путь не возвращается."
+              },
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:38",
+                "quote": "testQuotaRecovery(t, bin, filepath.Join(t.TempDir(), tc.dir), tc.dir == \"kit\")",
+                "text": "Замыкание каждого подтеста захватывает bin и передаёт его тестовому обновлению."
               }
             ]
-          },
-          "check": "result",
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/quota_recovery_test.go:18#buildQuotaTestAgentctl",
@@ -12440,6 +12822,51 @@
           "check": "writes",
           "result": "not_applicable",
           "observation": "Локальное значение времени не выполняет запись. Запись фикстуры разбирается на уровне функции теста."
+        },
+        {
+          "object": "tools/agentctl/usage_test.go:1468#TestQuotaRefreshKeepsNewer",
+          "location": "tools/agentctl/usage_test.go:1468",
+          "observation": "тест сверяет сохранение более нового снимка при старом ответе источника",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestQuotaRefreshKeepsNewer",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "fact": "Go-тест выполняет три сценария сравнения моментов снятия.",
+              "location": "tools/agentctl/usage_test.go:1468",
+              "result": "checked"
+            },
+            {
+              "word": "Quota",
+              "meaning": "квота",
+              "fact": "После обновления тест читает снимок квоты.",
+              "location": "tools/agentctl/usage_test.go:1487",
+              "result": "checked"
+            },
+            {
+              "word": "Refresh",
+              "meaning": "съём свежих данных",
+              "fact": "Вызывает команду обновления скриптового снимка.",
+              "location": "tools/agentctl/usage_test.go:1480",
+              "result": "checked"
+            },
+            {
+              "word": "Keeps",
+              "meaning": "тест сверяет сохранение более нового снимка при старом ответе источника",
+              "fact": "При более старом ответе в файле остаётся прежнее значение 82%.",
+              "location": "tools/agentctl/usage_test.go:1491",
+              "result": "checked"
+            },
+            {
+              "word": "Newer",
+              "meaning": "тест сверяет сохранение более нового снимка при старом ответе источника",
+              "fact": "Время сохранённого снимка остаётся прежним, хотя съёмщик вернул более старую дату.",
+              "location": "tools/agentctl/usage_test.go:1494",
+              "result": "checked"
+            }
+          ]
         }
       ],
       "files": [
@@ -15158,28 +15585,34 @@
         },
         {
           "object": "tools/agentctl/usage_test.go:748",
-          "location": "hooks/quota-refresh.sh:70",
-          "observation": "Блок обновления работает в фоне и уже получает stdin от /dev/null. Скрипт с ожиданием ввода не удерживал бы SessionStart на этом пути. Тест на строке 750 проверяет, что прямой запуск команды не передаёт содержимое stdin.",
-          "result": "violated",
-          "comment_quote": "Съёмщик ничего не спрашивает: сессия зовёт refresh хуком старта, и скрипт, ждущий ввода, повесил бы её.",
+          "location": "tools/agentctl/usage_test.go:750",
+          "observation": "Комментарий отделяет отсутствие ввода в прямом запуске от перенаправления в фоновом хуке.",
+          "result": "checked",
+          "comment_quote": "При прямом запуске refresh скрипт получает пустой stdin. Хук старта сессии отдельно перенаправляет свой stdin в /dev/null.",
           "facts": {
             "claim": [
               {
-                "location": "hooks/quota-refresh.sh:70",
-                "text": "Блок обновления работает в фоне и уже получает stdin от /dev/null. Скрипт с ожиданием ввода не удерживал бы SessionStart на этом пути. Тест на строке 750 проверяет, что прямой запуск команды не передаёт содержимое stdin.",
-                "verdict": "violated",
-                "quote": "Съёмщик ничего не спрашивает: сессия зовёт refresh хуком старта, и скрипт, ждущий ввода, повесил бы её."
-              }
-            ],
-            "contradiction": [
+                "location": "tools/agentctl/usage_test.go:750",
+                "value": "$(cat)",
+                "text": "Подставной скрипт читает stdin через cat и завершился бы ошибкой при непустом потоке. Агент вызывает cmd.Run без установки cmd.Stdin, поэтому скрипт получает EOF.",
+                "verdict": "checked",
+                "quote": "При прямом запуске refresh скрипт получает пустой stdin."
+              },
               {
                 "location": "hooks/quota-refresh.sh:70",
-                "text": "Блок обновления работает в фоне и уже получает stdin от /dev/null. Скрипт с ожиданием ввода не удерживал бы SessionStart на этом пути. Тест на строке 750 проверяет, что прямой запуск команды не передаёт содержимое stdin."
+                "value": "</dev/null",
+                "text": "Фоновый блок SessionStart запускает agentctl с /dev/null как stdin. Это отдельный путь от прямого вызова теста.",
+                "verdict": "checked",
+                "quote": "Хук старта сессии отдельно перенаправляет свой stdin в /dev/null."
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/usage_test.go:750",
+                "text": "Комментарий отделяет отсутствие ввода в прямом запуске от перенаправления в фоновом хуке."
               }
             ]
-          },
-          "heading": "### Расхождения комментариев с реализацией",
-          "kind": "contradiction"
+          }
         },
         {
           "object": "tools/agentctl/usage_test.go:767",
@@ -15584,35 +16017,41 @@
         },
         {
           "object": "tools/agentctl/usage_test.go:1031",
-          "location": "kit/harness/snap/routerai.sh:67",
-          "observation": "Скрипт получает остаток в рублях. Отдельно печатает долю заданного бюджета, остаток в рублях и рублёвую сумму окна. История строится от HOME, а временный снимок в тесте находится в отдельном t.TempDir. Поэтому для этого теста история хранится в другом каталоге, вопреки слову «рядом». Алгоритм базы использует историю (routerai.sh, строки 101 по 118).",
-          "result": "violated",
-          "comment_quote": "Окно считается по истории сэмплов рядом со снимком, эндпоинт помнит только текущий баланс.",
+          "location": "kit/harness/snap/routerai.sh:123",
+          "observation": "Комментарий указывает источник текущего баланса и место хранения данных для расчёта окна.",
+          "result": "checked",
+          "comment_quote": "Траты окном и остаток деньгами: у провайдера с оплатой с баланса нет процентов подписки, и съёмщик пишет пары строк «N руб» сверх доли бюджета для корректора. Окно считается по истории сэмплов в домашнем каталоге. Эндпоинт отдаёт текущий баланс.",
           "facts": {
             "claim": [
               {
                 "location": "kit/harness/snap/routerai.sh:123",
                 "value": "balance_rub",
-                "text": "Скрипт получает остаток в рублях. Отдельно печатает долю заданного бюджета, остаток в рублях и рублёвую сумму окна.",
+                "text": "Съёмщик выводит рублёвый остаток вместе с рублёвой суммой окна и отдельной долей заданного бюджета. Фикстура проверяет все три строки.",
                 "verdict": "checked",
                 "quote": "Траты окном и остаток деньгами: у провайдера с оплатой с баланса нет процентов подписки, и съёмщик пишет пары строк «N руб» сверх доли бюджета для корректора."
               },
               {
                 "location": "kit/harness/snap/routerai.sh:67",
-                "text": "История строится от HOME, а временный снимок в тесте находится в отдельном t.TempDir. Поэтому для этого теста история хранится в другом каталоге, вопреки слову «рядом». Алгоритм базы использует историю (routerai.sh, строки 101 по 118).",
-                "verdict": "violated",
-                "quote": "Окно считается по истории сэмплов рядом со снимком, эндпоинт помнит только текущий баланс."
+                "value": "history",
+                "text": "Путь истории строится от HOME. Формула окна использует выбранный базовый сэмпл этой истории и текущий баланс.",
+                "verdict": "checked",
+                "quote": "Окно считается по истории сэмплов в домашнем каталоге."
+              },
+              {
+                "location": "kit/harness/snap/routerai.sh:72",
+                "value": "credits",
+                "text": "Сценарий читает поле credits из ответа на запрос баланса. Сэмплы для окна загружаются из собственного файла истории.",
+                "verdict": "checked",
+                "quote": "Эндпоинт отдаёт текущий баланс."
               }
             ],
-            "contradiction": [
+            "purpose": [
               {
-                "location": "kit/harness/snap/routerai.sh:67",
-                "text": "История строится от HOME, а временный снимок в тесте находится в отдельном t.TempDir. Поэтому для этого теста история хранится в другом каталоге, вопреки слову «рядом». Алгоритм базы использует историю (routerai.sh, строки 101 по 118)."
+                "location": "kit/harness/snap/routerai.sh:123",
+                "text": "Комментарий указывает источник текущего баланса и место хранения данных для расчёта окна."
               }
             ]
-          },
-          "heading": "### Расхождения комментариев с реализацией",
-          "kind": "contradiction"
+          }
         },
         {
           "object": "tools/agentctl/usage_test.go:1040",
@@ -15950,27 +16389,33 @@
         {
           "object": "tools/agentctl/usage_test.go:1521",
           "location": "tools/agentctl/quota.go:709",
-          "observation": "Условие сравнивает момент снятия файла с сейчас и моментом снятия нового снимка. Без ветки для будущего времени ожидание зависело бы от ошибочной метки снятия, а не от времени сброса бакета.",
-          "result": "violated",
-          "comment_quote": "Часы машины и метка источника расходятся штатно, и файл с датой вперёд иначе держал бы оборону до самого сброса.",
+          "observation": "Комментарий объясняет выбор свежего результата при будущей отметке прежнего файла.",
+          "result": "checked",
+          "comment_quote": "Метка будущего снимка может быть следствием расхождения часов. Такой снимок заменяется, даже если его метка новее полученной.",
           "facts": {
             "claim": [
               {
                 "location": "tools/agentctl/quota.go:709",
-                "text": "Условие сравнивает момент снятия файла с сейчас и моментом снятия нового снимка. Без ветки для будущего времени ожидание зависело бы от ошибочной метки снятия, а не от времени сброса бакета.",
-                "verdict": "violated",
-                "quote": "Часы машины и метка источника расходятся штатно, и файл с датой вперёд иначе держал бы оборону до самого сброса."
+                "value": "old.Taken.After(now)",
+                "text": "Проверка сравнивает Taken лежащего снимка с текущими часами и допускает будущую метку. Само расхождение часов не объявляется установленной причиной.",
+                "verdict": "checked",
+                "quote": "Метка будущего снимка может быть следствием расхождения часов."
+              },
+              {
+                "location": "tools/agentctl/usage_test.go:1534",
+                "value": "b.Used != 0.79",
+                "text": "Тест пишет прежний файл с меткой на три часа вперёд, затем выполняет съём с текущей отметкой и проверяет, что новый результат 79% записан.",
+                "verdict": "checked",
+                "quote": "Такой снимок заменяется, даже если его метка новее полученной."
               }
             ],
-            "contradiction": [
+            "purpose": [
               {
                 "location": "tools/agentctl/quota.go:709",
-                "text": "Условие сравнивает момент снятия файла с сейчас и моментом снятия нового снимка. Без ветки для будущего времени ожидание зависело бы от ошибочной метки снятия, а не от времени сброса бакета."
+                "text": "Комментарий объясняет выбор свежего результата при будущей отметке прежнего файла."
               }
             ]
-          },
-          "heading": "### Расхождения комментариев с реализацией",
-          "kind": "contradiction"
+          }
         },
         {
           "object": "tools/agentctl/usage_test.go:1540",
@@ -18037,8 +18482,8 @@
         "tools/dashboard/quota_test.go:690",
         "tools/dashboard/quota_test.go:740"
       ],
-      "reason": "Три расхождения с реализацией и открытые проверки поведения, которые требуют данных наблюдений.",
-      "result": "violated",
+      "reason": "Исправленные комментарии сверены с реализацией. Остальные открытые утверждения требуют наблюдений, перечисленных в итоговой сверке.",
+      "result": "pending",
       "source": "common-style",
       "targets": [
         {
@@ -18379,7 +18824,8 @@
           "symbol": "TestQuotaRefreshScript",
           "location": "tools/agentctl/usage_test.go:748",
           "comment_fragments": [
-            "Съёмщик ничего не спрашивает: сессия зовёт refresh хуком старта, и скрипт, ждущий ввода, повесил бы её."
+            "При прямом запуске refresh скрипт получает пустой stdin.",
+            "Хук старта сессии отдельно перенаправляет свой stdin в /dev/null."
           ]
         },
         {
@@ -18513,7 +18959,8 @@
           "location": "tools/agentctl/usage_test.go:1031",
           "comment_fragments": [
             "Траты окном и остаток деньгами: у провайдера с оплатой с баланса нет процентов подписки, и съёмщик пишет пары строк «N руб» сверх доли бюджета для корректора.",
-            "Окно считается по истории сэмплов рядом со снимком, эндпоинт помнит только текущий баланс."
+            "Окно считается по истории сэмплов в домашнем каталоге.",
+            "Эндпоинт отдаёт текущий баланс."
           ]
         },
         {
@@ -18671,7 +19118,8 @@
           "symbol": "TestQuotaRefreshKeepsNewer",
           "location": "tools/agentctl/usage_test.go:1521",
           "comment_fragments": [
-            "Часы машины и метка источника расходятся штатно, и файл с датой вперёд иначе держал бы оборону до самого сброса."
+            "Метка будущего снимка может быть следствием расхождения часов.",
+            "Такой снимок заменяется, даже если его метка новее полученной."
           ]
         },
         {

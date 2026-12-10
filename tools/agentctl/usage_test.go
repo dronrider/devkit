@@ -1596,6 +1596,87 @@ while True:
 	}
 }
 
+func TestUsagePanelWaitReportsCancellationAndTimeout(t *testing.T) {
+	for _, test := range []struct {
+		name, phase, want string
+		cancel            bool
+	}{
+		{"отмена ввода", "ready", "ожидание строки ввода панели отменено", true},
+		{"отмена эха", "echo", "ожидание эха команды /usage отменено", true},
+		{"истечение срока ввода", "ready", "не отрисовал строку ввода за", false},
+		{"истечение срока эха", "echo", "не принял набранное /usage за", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			bin := t.TempDir()
+			q := specAt(t, filepath.Join(t.TempDir(), "quota.local"))
+			initial := "taken = " + at(testNow) + "\nweek_all = 12%\n"
+			writeFile(t, filepath.Dir(q.Path), filepath.Base(q.Path), initial)
+			writeFile(t, bin, "ready", readFixture(t, "pane-ready.txt"))
+			for name, body := range map[string]string{
+				"claude": "#!/bin/sh\nexit 0\n",
+				"tmux": `#!/bin/sh
+case "$1" in
+  send-keys) : > "$PANEL_TEST_DIR/typed";;
+  capture-pane)
+    if [ "$PANEL_TEST_PHASE" = echo ] && [ ! -f "$PANEL_TEST_DIR/typed" ]; then
+      cat "$PANEL_TEST_DIR/ready"
+    else
+      : > "$PANEL_TEST_DIR/waiting"
+    fi;;
+esac
+`,
+			} {
+				p := writeFile(t, bin, name, body)
+				if err := os.Chmod(p, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin:/bin")
+			t.Setenv("PANEL_TEST_DIR", bin)
+			t.Setenv("PANEL_TEST_PHASE", test.phase)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			result := make(chan error, 1)
+			go func() {
+				_, _, err := cmdQuotaRefresh(ctx, q, testNow, false)
+				result <- err
+			}()
+			if test.cancel {
+				ticker := time.NewTicker(10 * time.Millisecond)
+				defer ticker.Stop()
+				watchdog := time.NewTimer(10 * time.Second)
+				defer watchdog.Stop()
+			waiting:
+				for {
+					select {
+					case <-ticker.C:
+						if _, err := os.Stat(filepath.Join(bin, "waiting")); err == nil {
+							cancel()
+							break waiting
+						}
+					case err := <-result:
+						t.Fatalf("ожидание закончилось до команды отмены: %v", err)
+					case <-watchdog.C:
+						t.Fatal("панель не сообщила о начале ожидания")
+					}
+				}
+			}
+			select {
+			case err := <-result:
+				if err == nil || !strings.Contains(err.Error(), test.want) || errors.Is(err, context.Canceled) != test.cancel {
+					t.Errorf("ошибка ожидания: %v, ждали %q", err, test.want)
+				}
+			case <-time.After(30 * time.Second):
+				t.Fatal("ожидание панели не закончилось")
+			}
+			got, err := os.ReadFile(q.Path)
+			if err != nil || string(got) != initial {
+				t.Fatalf("прежний снимок изменился: %q, %v", got, err)
+			}
+		})
+	}
+}
+
 // TestQuotaRefreshAllKept: съём без ошибки, после которого свежего снимка на
 // диске нет, идёт разрядом «оставлено», а не «снято» (замечание 2 приёмки
 // DK-633). Живой случай: панель не далась, в файл поехал протухший кеш, сторож

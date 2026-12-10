@@ -823,6 +823,9 @@ func snapUsagePanel(ctx context.Context, q *quotaSpec, now time.Time) (snapshot,
 		pane = text
 		return paneReady(text) || paneBlocker(text) != ""
 	}); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return snapshot{}, fmt.Errorf("ожидание строки ввода панели отменено: %w", ctxErr)
+		}
 		return snapshot{}, fmt.Errorf("claude не отрисовал строку ввода за %s, снимок не тронут", usageReadyTimeout)
 	}
 	if why := paneBlocker(pane); why != "" {
@@ -838,6 +841,9 @@ func snapUsagePanel(ctx context.Context, q *quotaSpec, now time.Time) (snapshot,
 	if err := waitPane(ctx, session, usageEchoTimeout, func(text string) bool {
 		return strings.Contains(text, usageCommand)
 	}); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return snapshot{}, fmt.Errorf("ожидание эха команды %s отменено: %w", usageCommand, ctxErr)
+		}
 		return snapshot{}, fmt.Errorf("клиент не принял набранное %s за %s: Enter не отправлен, снимок не тронут", usageCommand, usageEchoTimeout)
 	}
 	if _, err := run("send-keys", "-t", session, "Enter"); err != nil {
@@ -870,11 +876,14 @@ func snapUsagePanel(ctx context.Context, q *quotaSpec, now time.Time) (snapshot,
 			}
 			return w.accept(s, text)
 		})
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return snapshot{}, fmt.Errorf("ожидание данных панели %s отменено: %w", usageCommand, ctxErr)
+		}
 		if !panelRateLimited(pane) || attempt >= len(usageRetryPauses) {
 			break
 		}
 		if err := pauseQuotaPanel(ctx, usageRetryPauses[attempt]); err != nil {
-			return snapshot{}, err
+			return snapshot{}, fmt.Errorf("ожидание повторного запроса панели %s отменено: %w", usageCommand, err)
 		}
 		if _, e := run("send-keys", "-t", session, usageRetryKey); e != nil {
 			break
@@ -1134,6 +1143,9 @@ func waitPane(ctx context.Context, session string, limit time.Duration, ready fu
 	deadline := time.Now().Add(limit)
 	for {
 		text, err := tmuxRun(ctx, "capture-pane", "-p", "-t", session)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
 		if err == nil && ready(text) {
 			return nil
 		}

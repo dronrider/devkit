@@ -284,6 +284,9 @@ func snapClaudeUsage(ctx context.Context, q *quotaSpec, now time.Time) (snapshot
 	}
 	p, perr := snapUsagePanel(ctx, q, now)
 	if perr != nil {
+		if ctx.Err() != nil {
+			return snapshot{}, notes, perr
+		}
 		if err != nil {
 			return snapshot{}, notes, fmt.Errorf("%v Кеш клиента до этого тоже не дался: %v.", perr, err)
 		}

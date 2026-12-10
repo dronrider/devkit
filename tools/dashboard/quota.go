@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -641,10 +642,27 @@ const (
 )
 
 // Тест подставляет вызов обновления без подъёма клиента.
-var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (detail, diagnostic string, err error) {
+var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (string, string, error) {
+	return runQuotaRefresh(dir, bin, part, quotaRefreshTimeout)
+}
+
+func runQuotaRefresh(dir, bin string, part quotaRefreshPart, limit time.Duration) (detail, diagnostic string, err error) {
 	var stderr bytes.Buffer
-	out, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, quotaRefreshStopGrace, &stderr, bin,
+	out, err := runProcQuietWithin(realHome(), dir, true, limit, quotaRefreshStopGrace, &stderr, bin,
 		"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part="+string(part), "--dashboard-json")
+	if errors.Is(err, context.DeadlineExceeded) {
+		timeout := fmt.Sprintf("agentctl не ответил за %s и снят по сроку", limit)
+		detail, replyErr := quotaRefreshDetail(out, true)
+		if replyErr != nil {
+			detail = timeout
+		} else {
+			detail += "\n" + timeout
+		}
+		if stderr.Len() > 0 {
+			err = fmt.Errorf("%w\n%s", err, strings.TrimSpace(stderr.String()))
+		}
+		return detail, string(out), err
+	}
 	if err != nil {
 		if pathErr, ok := errors.AsType[*os.PathError](err); ok {
 			return fmt.Sprintf("agentctl не запустился: %v", pathErr.Err), "", err

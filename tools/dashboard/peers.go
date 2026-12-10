@@ -466,6 +466,10 @@ func runProcQuietWithin(home, dir string, silent bool, limit, stopGrace time.Dur
 	cmd.Stderr = stderr
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
+		if stopGrace > 0 {
+			// Обработчик SIGTERM ещё может дописать отчёт перед выходом.
+			return out, fmt.Errorf("%s не ответил за %s и снят по сроку: %w", name, limit, ctx.Err())
+		}
 		return nil, fmt.Errorf("%s не ответил за %s и снят по сроку", name, limit)
 	}
 	return out, err

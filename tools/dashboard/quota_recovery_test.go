@@ -28,12 +28,12 @@ func TestQuotaRecoveryWhileOrdinaryRefreshRuns(t *testing.T) {
 		{"разделитель в пути", "kit отказал (архив): старый"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			testQuotaRecovery(t, bin, filepath.Join(t.TempDir(), tc.dir))
+			testQuotaRecovery(t, bin, filepath.Join(t.TempDir(), tc.dir), tc.dir == "kit")
 		})
 	}
 }
 
-func testQuotaRecovery(t *testing.T, bin, kit string) {
+func testQuotaRecovery(t *testing.T, bin, kit string, testDeadline bool) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("DEVKIT_DASH_HOME", home)
@@ -256,5 +256,34 @@ recovered:
 	longFailure("LONG-STDERR-SECOND")
 	if log.Len() != 0 {
 		t.Fatal("повтор длинного stderr записан в журнал")
+	}
+
+	if !testDeadline {
+		return
+	}
+	write(filepath.Join(home, ".devkit", "harness.local"), "default = \"other\"\nenabled = [\"codex\", \"other\", \"stall\"]\n")
+	write(filepath.Join(root, "stall.toml"), profile+"script = \"snap/stall\"\n")
+	writeScript(t, filepath.Join(root, "snap"), "other", "echo 'отказ до таймаута' >&2\nexit 1\n")
+	writeScript(t, filepath.Join(root, "snap"), "stall", "exec sleep 30\n")
+	was := quotaRefreshRun
+	t.Cleanup(func() { quotaRefreshRun = was })
+	quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (string, string, error) {
+		if part == quotaOrdinary {
+			return runQuotaRefresh(dir, bin, part, 2*time.Second)
+		}
+		return was(dir, bin, part)
+	}
+	log.Reset()
+	s.quotaRefresh(bin)
+	after := read()
+	const confirmed = "харнес other: отказ до таймаута"
+	const timeout = "снят по сроку"
+	if after.Fail == nil || !strings.Contains(after.Fail.Detail, timeout) ||
+		!strings.Contains(after.Fail.Detail, confirmed) ||
+		after.Harnesses[0].Buckets[0].Used != 24 || after.Harnesses[1].Buckets[0].Used != 20 {
+		t.Errorf("после таймаута ожидались таймаут, подтверждённый отказ и прежние снимки: %+v, %+v", after.Fail, after.Harnesses)
+	}
+	if !strings.Contains(log.String(), timeout) || !strings.Contains(log.String(), "отказ до таймаута") {
+		t.Error("журнал потерял таймаут или отчёт завершившегося съёмщика")
 	}
 }

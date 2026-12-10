@@ -25,16 +25,15 @@ const initial = ["active", "missing", "unlisted"];
 const withPaused = ["active", "missing", "paused", "unlisted"];
 const agentctlFailure = { harnesses: [], quota_profiles: null, note: "agentctl не ответил" };
 
-async function screen(readHarnesses) {
+async function screen(readHarnesses, { hash, quotaReady } = {}) {
   focusDrop();
+  const quota = { harnesses: snapshots, fail: { reason: "снимок не обновился", detail: "причина отказа" } };
   const { sandbox, byId, timers } = makeSandbox(appPathArg(), (path) => {
     if (path === "/api/projects") return { projects: [{ name: "demo" }] };
     if (path === "/api/harnesses") return readHarnesses();
-    if (path === "/api/quota") return {
-      harnesses: snapshots, fail: { reason: "снимок не обновился", detail: "причина отказа" },
-    };
+    if (path === "/api/quota") return quotaReady ? quotaReady.then(() => quota) : quota;
     return {};
-  });
+  }, { hash });
   const getById = sandbox.document.getElementById;
   sandbox.document.getElementById = (id) => id === "quota-card"
     ? byId.get("groups")?.children.find((node) => node.id === id) || null
@@ -43,6 +42,38 @@ async function screen(readHarnesses) {
   const box = byId.get("quota");
   return { sandbox, box, timers, names: () => allByClass(box, "qsub").map((n) => n.textContent) };
 }
+
+test("прямой вход показывает снимки формы до ответа профилей", async () => {
+  let releaseHarness;
+  const pending = new Promise((resolve) => { releaseHarness = resolve; });
+  const { sandbox, box, names } = await screen(() => pending, { hash: "#demo/new/task" });
+
+  assert.deepEqual(names(), ["active", "paused", "unlisted"]);
+  assert.match(dump(box), /снимок 3ч назад/);
+
+  sandbox.location.hash = "";
+  const home = sandbox.refresh();
+  await settle();
+  assert.deepEqual(names(), []);
+  assert.match(dump(box), /снимки читаются/);
+
+  releaseHarness(disabled);
+  await home;
+  await settle();
+  assert.deepEqual(names(), initial);
+});
+
+test("главная фильтрует снимки, когда профили пришли первыми", async () => {
+  let releaseQuota;
+  const quotaReady = new Promise((resolve) => { releaseQuota = resolve; });
+  const { sandbox, names } = await screen(() => disabled, { quotaReady });
+
+  assert.deepEqual(Array.from(sandbox.harnesses(), (h) => h.name), ["active", "missing"]);
+  assert.deepEqual(names(), []);
+  releaseQuota();
+  await settle();
+  assert.deepEqual(names(), initial);
+});
 
 test("колонка фильтрует снимки только на главной", async () => {
   const { sandbox, box, names } = await screen(() => disabled);

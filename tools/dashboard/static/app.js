@@ -21595,7 +21595,7 @@ function quotaTook(taken) {
 function quotaNodes(view, withHead, profiles) {
   // Заголовок нужен карточке на главной, а в колонке его несёт шапка раздела.
   const out = withHead ? [el("h4", "", "Подписки")] : [];
-  if (!view || !harnessView) {
+  if (!view) {
     out.push(el("div", "qnote", "снимки читаются..."));
     return out;
   }
@@ -21656,9 +21656,11 @@ function paintQuota() {
     const box = document.getElementById(id);
     if (!box) continue;
     const withHead = id === "quota-card";
-    const profiles = home || withHead ? quotaProfiles : harnesses();
+    const hideDisabledProfiles = home || withHead;
+    const profiles = hideDisabledProfiles ? quotaProfiles : harnesses();
+    const view = hideDisabledProfiles && !harnessView ? null : quotaView;
     const focused = quotaWhyFocused(box);
-    box.replaceChildren(...quotaNodes(quotaView, withHead, profiles));
+    box.replaceChildren(...quotaNodes(view, withHead, profiles));
     if (focused) box.querySelector(".qwhy-b")?.focus({ preventScroll: true });
   }
 }

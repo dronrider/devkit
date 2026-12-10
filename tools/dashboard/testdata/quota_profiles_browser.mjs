@@ -47,11 +47,26 @@ try {
     await page.route("**/api/quota", (route) => route.fulfill({
       json: { harnesses: snapshots, note, fail: { reason: "снимок не обновился", detail: "причина отказа" } },
     }));
-    await page.goto(base + "/");
-
     const box = page.locator(selector);
     const names = () => box.locator(".qsub").allTextContents();
     const initial = ["active", "missing", "unlisted"];
+    let releaseHarness;
+    if (width === 1440) {
+      delayHarness = new Promise((resolve) => { releaseHarness = resolve; });
+      await page.goto(base + "/#demo/new/task");
+      await box.getByText("снимок 3ч 14м назад", { exact: true }).waitFor();
+      assert.ok(await box.isVisible());
+      assert.deepEqual(await names(), ["active", "paused", "unlisted"]);
+
+      await page.evaluate(() => { location.hash = ""; });
+      await box.getByText("снимки читаются...", { exact: true }).waitFor();
+      assert.deepEqual(await names(), []);
+      releaseHarness();
+      delayHarness = undefined;
+    } else {
+      await page.goto(base + "/");
+    }
+
     await box.getByText("снимка нет:", { exact: false }).waitFor();
     assert.ok(await box.isVisible(), `${width}: блок подписок скрыт`);
     assert.deepEqual(await names(), initial, `${width}: состав подписок при отключении`);
@@ -60,7 +75,6 @@ try {
     const why = box.getByRole("button", { name: "почему" });
     const harnessModule = await page.evaluateHandle(() => import("/assets/app.js"));
     auto = true;
-    let releaseHarness;
     delayHarness = new Promise((resolve) => { releaseHarness = resolve; });
     const requested = page.waitForRequest((r) => r.url().endsWith("/api/harnesses"));
     await page.evaluate(({ loadHarnesses }) => {

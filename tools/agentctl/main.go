@@ -99,6 +99,8 @@ const usageText = `agentctl: выбор исполнителя под задач
                           сторожка цикла цели и демон дашборда);
                           --dashboard включает режим тика дашборда для
                           refresh --all --if-stale;
+                          --dashboard-part frequent|ordinary ограничивает
+                          тик съёмом Codex или обходом остальных подписок;
                           --json печатает
                           машинный вердикт по готовому снимку без съёма:
                           свежесть, полнота, возможность запуска
@@ -454,6 +456,14 @@ func main() {
 		ifStale := fs.Bool("if-stale", false, "снимать, только если снимок протух")
 		all := fs.Bool("all", false, "снять остаток всех включённых харнесов с объявленной квотой")
 		dashboard := fs.Bool("dashboard", false, "снимать в режиме тика дашборда")
+		part := ""
+		fs.Func("dashboard-part", "часть тика дашборда: frequent или ordinary", func(value string) error {
+			if value != "frequent" && value != "ordinary" {
+				return fmt.Errorf("неизвестная часть тика %q, жду frequent или ordinary", value)
+			}
+			part = value
+			return nil
+		})
 		asJSON := fs.Bool("json", false, "машинный вердикт по готовому снимку JSON-ом, только чтение")
 		pos := frame.ParseArgs(fs, args[1:])
 		if *asJSON {
@@ -464,6 +474,9 @@ func main() {
 		}
 		if *dashboard && (len(pos) == 0 || !*all || !*ifStale) {
 			fail(fmt.Errorf("флаг --dashboard идёт вместе с refresh --all --if-stale"))
+		}
+		if part != "" && !*dashboard {
+			fail(fmt.Errorf("флаг --dashboard-part идёт вместе с --dashboard"))
 		}
 		if *asJSON && (len(pos) > 0 || *all || *ifStale) {
 			fail(fmt.Errorf("флаг --json только читает готовый снимок: с refresh, --all и --if-stale он не работает"))
@@ -485,6 +498,7 @@ func main() {
 			if serr != nil {
 				fail(serr)
 			}
+			specs = quotaDashboardSpecs(specs, part)
 			msg, err = cmdQuotaRefreshAll(ctx, specs, timeNow(), *ifStale, *dashboard)
 			break
 		}

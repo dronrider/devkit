@@ -345,12 +345,26 @@ func quotaCatch(t *testing.T, err error) *string {
 	t.Helper()
 	dir := new(string)
 	was := quotaRefreshRun
-	quotaRefreshRun = func(got, bin string) error {
+	quotaRefreshRun = func(got, _ string, _ quotaRefreshPart) error {
 		*dir = got
 		return err
 	}
 	t.Cleanup(func() { quotaRefreshRun = was })
 	return dir
+}
+
+func TestQuotaFailKeepsOrdinaryOutcomeAfterFrequentRecovery(t *testing.T) {
+	home := t.TempDir()
+	swapClientHome(t, home)
+	s := newServer(&Config{Home: home}, nil, nil)
+	s.now = func() time.Time { return quotaNow }
+	s.quotaOutcome(quotaOrdinary, "обычный обход не завершился")
+	s.quotaOutcome(quotaFrequent, "частый съём не завершился")
+	s.now = func() time.Time { return quotaNow.Add(4 * time.Minute) }
+	s.quotaOutcome(quotaFrequent, "")
+	if got := s.quotaFail(); got == nil || got.Detail != "обычный обход не завершился" || got.Age != "4м" {
+		t.Fatalf("ждали прежний отказ обычного обхода с его давностью: %+v", got)
+	}
 }
 
 // quotaTrustSays подменяет чтение доверия клиента: список машины, на которой
@@ -377,7 +391,7 @@ func TestQuotaRefreshDirNotCwd(t *testing.T) {
 	quotaTrustSays(t, e.proj)
 	dir := quotaCatch(t, nil)
 
-	e.s.quotaRefresh("agentctl")
+	e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
 	first := *dir
 	if first == "" {
 		t.Fatal("обновление зовётся с пустым каталогом: вызов уйдёт в рабочий каталог демона")
@@ -394,7 +408,7 @@ func TestQuotaRefreshDirNotCwd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.s.quotaRefresh("agentctl")
+	e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
 	if *dir != first {
 		t.Fatalf("каталог вызова уехал вместе с рабочим: было %q, стало %q", first, *dir)
 	}
@@ -414,7 +428,7 @@ func TestQuotaRefreshDirSkipsUntrusted(t *testing.T) {
 	home := e.home
 	dir := quotaCatch(t, nil)
 
-	e.s.quotaRefresh("agentctl")
+	e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
 	if *dir == e.proj {
 		t.Fatalf("вызов ушёл в дерево, доверия которому у клиента нет: %q", *dir)
 	}
@@ -471,7 +485,7 @@ func TestQuotaFailReachesPlate(t *testing.T) {
 		t.Fatalf("отказ взялся до единой попытки: %+v", view.Fail)
 	}
 
-	e.s.quotaRefresh("agentctl")
+	e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
 	view := getQuota(t, e)
 	if view.Fail == nil {
 		t.Fatal("плашка молчит об отказе: человек остаётся со старым снимком без объяснения")
@@ -503,7 +517,7 @@ func TestQuotaFailReachesPlate(t *testing.T) {
 
 	// Обновление прошло, отказ снят: старая причина не висит на экране вечно.
 	quotaCatch(t, nil)
-	e.s.quotaRefresh("agentctl")
+	e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
 	if view := getQuota(t, e); view.Fail != nil {
 		t.Fatalf("отказ остался после удачного обновления: %+v", view.Fail)
 	}
@@ -519,7 +533,7 @@ func TestQuotaFailLoggedOnce(t *testing.T) {
 	quotaCatch(t, fmt.Errorf("ошибка: claude спрашивает про доверие каталогу, панель за этим вопросом недоступна"))
 
 	for i := 0; i < 3; i++ {
-		e.s.quotaRefresh("agentctl")
+		e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
 	}
 	if len(said) != 1 {
 		t.Fatalf("одна и та же причина написана %d раз: %q", len(said), said)
@@ -530,15 +544,15 @@ func TestQuotaFailLoggedOnce(t *testing.T) {
 
 	// Сменившаяся причина это новость, её журнал называет.
 	quotaCatch(t, fmt.Errorf("ошибка: claude не залогинен, снимать нечего"))
-	e.s.quotaRefresh("agentctl")
+	e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
 	if len(said) != 2 {
 		t.Fatalf("сменившаяся причина не попала в журнал: %q", said)
 	}
 
 	// Как и возвращение к работе: молчание тут неотличимо от «всё ещё стоит».
 	quotaCatch(t, nil)
-	e.s.quotaRefresh("agentctl")
-	e.s.quotaRefresh("agentctl")
+	e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
+	e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
 	if len(said) != 3 {
 		t.Fatalf("возвращение к работе написано %d строками: %q", len(said)-2, said)
 	}
@@ -624,7 +638,7 @@ func TestQuotaFailSaidShort(t *testing.T) {
 		"показал. Снимок встанет следующей попыткой, лимит подписки тут ни при чём. "+
 		"Кадр панели лежит в /tmp/usage.txt, по нему видно, что съёмщик прочитал с экрана. "+
 		"Снимок не тронут."))
-	e.s.quotaRefresh("agentctl")
+	e.s.quotaRefreshOne(e.s.quotaRefreshDir(), "agentctl", quotaFrequent)
 
 	fail := getQuota(t, e).Fail
 	if fail == nil {
@@ -701,16 +715,18 @@ func TestQuotaRefreshRunCoversAllSubscriptions(t *testing.T) {
 	bin := filepath.Join(dir, "agentctl")
 	got := filepath.Join(dir, "args")
 	writeScript(t, dir, "agentctl", "printf '%s ' \"$@\" > "+got)
-	if err := quotaRefreshRun(dir, bin); err != nil {
-		t.Fatalf("вызов подставного бинаря: %v", err)
-	}
-	data, err := os.ReadFile(got)
-	if err != nil {
-		t.Fatalf("подставной бинарь не позван: %v", err)
-	}
-	args := string(data)
-	if want := "quota refresh --all --if-stale --dashboard"; strings.TrimSpace(args) != want {
-		t.Fatalf("аргументы тика %q, ждали %q", args, want)
+	for _, part := range []quotaRefreshPart{quotaFrequent, quotaOrdinary} {
+		if err := quotaRefreshRun(dir, bin, part); err != nil {
+			t.Fatalf("вызов подставного бинаря: %v", err)
+		}
+		data, err := os.ReadFile(got)
+		if err != nil {
+			t.Fatalf("подставной бинарь не позван: %v", err)
+		}
+		want := "quota refresh --all --if-stale --dashboard --dashboard-part=" + string(part)
+		if args := strings.TrimSpace(string(data)); args != want {
+			t.Fatalf("аргументы тика %q, ждали %q", args, want)
+		}
 	}
 }
 
@@ -754,7 +770,7 @@ func TestQuotaHomeRefreshBrowser(t *testing.T) {
 			mux.Handle("/", e.s.handler())
 			mux.HandleFunc("POST /test-quota/fail", func(w http.ResponseWriter, r *http.Request) {
 				elapsed.Add(10)
-				e.s.quotaOutcome("источник квоты недоступен")
+				e.s.quotaOutcome(quotaFrequent, "источник квоты недоступен")
 				w.WriteHeader(http.StatusNoContent)
 			})
 			mux.HandleFunc("POST /test-quota/recover", func(w http.ResponseWriter, r *http.Request) {
@@ -764,7 +780,7 @@ func TestQuotaHomeRefreshBrowser(t *testing.T) {
 					http.Error(w, err.Error(), http.StatusInternalServerError)
 					return
 				}
-				e.s.quotaOutcome("")
+				e.s.quotaOutcome(quotaFrequent, "")
 				w.WriteHeader(http.StatusNoContent)
 			})
 			srv := httptest.NewServer(mux)

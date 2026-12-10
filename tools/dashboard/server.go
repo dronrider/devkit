@@ -133,12 +133,8 @@ type server struct {
 	// каждый запуск, а стоит она подпроцесса agentctl.
 	harn     *HarnessView
 	harnBorn time.Time
-	// Исход последнего обновления снимка квоты (quota.go). Причина отказа едет
-	// в плашку квоты: молчание оставляло человека со старым снимком и без
-	// объяснения, а в журнале та же строка повторялась каждым тиком.
-	quotaErr   string
-	quotaErrAt time.Time
-	quotaSaid  bool
+
+	quotaOutcomes map[quotaRefreshPart]quotaRefreshOutcome
 
 	// Сводка ресурсов машины (resources.go): последний снимок и идущий съём.
 	// Замок свой, отдельный от mu: съём стоит подпроцессов и системных
@@ -257,7 +253,10 @@ func newServer(cfg *Config, static fs.FS, logf func(string, ...any)) *server {
 		heal:        map[string]healEntry{},
 		probe:       peerProbe,
 		migTried:    map[string]migTriedEntry{},
-		secretTok:   cfg.Token}
+		secretTok:   cfg.Token,
+
+		quotaOutcomes: make(map[quotaRefreshPart]quotaRefreshOutcome),
+	}
 }
 
 // refreshToken отдаёт действующий секрет входа, при нужде перечитывая его из

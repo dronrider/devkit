@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dronrider/devkit/internal/clientdir"
@@ -630,9 +631,17 @@ const quotaRefreshTimeout = 4 * time.Minute
 // После SIGTERM agentctl останавливает съёмщики и освобождает их замки.
 const quotaRefreshStopGrace = 5 * time.Second
 
+type quotaRefreshPart string
+
+const (
+	quotaFrequent quotaRefreshPart = "frequent"
+	quotaOrdinary quotaRefreshPart = "ordinary"
+)
+
 // Тест подставляет вызов обновления без подъёма клиента.
-var quotaRefreshRun = func(dir, bin string) error {
-	_, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, quotaRefreshStopGrace, bin, "quota", "refresh", "--all", "--if-stale", "--dashboard")
+var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) error {
+	_, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, quotaRefreshStopGrace, bin,
+		"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part="+string(part))
 	return err
 }
 
@@ -723,48 +732,54 @@ func quotaFailLabel(part string) bool {
 // про доверие он и есть половина ответа на вопрос «почему».
 func (s *server) quotaFail() *QuotaFail {
 	s.mu.Lock()
-	reason, at := s.quotaErr, s.quotaErrAt
+	outcome := s.quotaOutcomes[quotaFrequent]
+	if outcome.reason == "" {
+		outcome = s.quotaOutcomes[quotaOrdinary]
+	}
 	s.mu.Unlock()
-	if reason == "" {
+	if outcome.reason == "" {
 		return nil
 	}
-	fail := &QuotaFail{Reason: quotaFailSaid, Detail: reason, Dir: s.quotaRefreshDir()}
-	if !at.IsZero() {
-		fail.Age = humanAge(s.now().Sub(at))
-	}
-	return fail
+	return &QuotaFail{Reason: quotaFailSaid, Detail: outcome.reason, Dir: s.quotaRefreshDir(),
+		Age: humanAge(s.now().Sub(outcome.at))}
+}
+
+type quotaRefreshOutcome struct {
+	reason string
+	at     time.Time
 }
 
 // quotaOutcome помнит исход обновления и отвечает, сменился ли он. По этому
 // ответу пишется журнал: одинаковая строка раз в десять минут топит его, ничего
 // не добавляя, а смена исхода это как раз то, что стоит прочитать.
-func (s *server) quotaOutcome(reason string) bool {
+func (s *server) quotaOutcome(part quotaRefreshPart, reason string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	fresh := !s.quotaSaid || s.quotaErr != reason
-	s.quotaSaid = true
-	s.quotaErr = reason
-	if reason == "" {
-		s.quotaErrAt = time.Time{}
-	} else {
-		s.quotaErrAt = s.now()
-	}
-	return fresh
+	old, exists := s.quotaOutcomes[part]
+	s.quotaOutcomes[part] = quotaRefreshOutcome{reason: reason, at: s.now()}
+	return !exists || old.reason != reason
 }
 
-// quotaRefresh снимает снимок и помнит исход: причина отказа уезжает в плашку
-// квоты, а в журнал идёт сменой исхода.
+// quotaRefresh ведёт обе части тика одновременно. Каждая обновляет свой
+// исход сразу после завершения съёма, пока другая ещё может ждать источник.
 func (s *server) quotaRefresh(bin string) {
 	dir := s.quotaRefreshDir()
-	if err := quotaRefreshRun(dir, bin); err != nil {
+	var refresh sync.WaitGroup
+	refresh.Go(func() { s.quotaRefreshOne(dir, bin, quotaFrequent) })
+	s.quotaRefreshOne(dir, bin, quotaOrdinary)
+	refresh.Wait()
+}
+
+func (s *server) quotaRefreshOne(dir, bin string, part quotaRefreshPart) {
+	if err := quotaRefreshRun(dir, bin, part); err != nil {
 		full := procErr(err)
-		if s.quotaOutcome(quotaFailWords(full)) {
-			s.logf("снимок квоты не обновился (каталог %q): %s", dir, full)
+		if s.quotaOutcome(part, quotaFailWords(full)) {
+			s.logf("снимок квоты не обновился (%s, каталог %q): %s", part, dir, full)
 		}
 		return
 	}
-	if s.quotaOutcome("") {
-		s.logf("снимок квоты обновляется тиком демона (каталог %q)", dir)
+	if s.quotaOutcome(part, "") {
+		s.logf("снимок квоты обновляется тиком демона (%s, каталог %q)", part, dir)
 	}
 }
 

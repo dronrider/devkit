@@ -416,7 +416,16 @@ func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) (string, boo
 	return out, back == "" && snap.fresh(now), nil
 }
 
-// cmdQuotaRefreshAll освежает снимки всех подписок машины разом: на этом
+func quotaDashboardSpecs(specs []*quotaSpec, part string) []*quotaSpec {
+	if part == "" {
+		return specs
+	}
+	return slices.DeleteFunc(specs, func(q *quotaSpec) bool {
+		return (q.Harness == "codex") != (part == "frequent")
+	})
+}
+
+// cmdQuotaRefreshAll освежает снимки переданных подписок машины: на этом
 // режиме стоит периодический съём (тик сторожка цикла цели и демон дашборда),
 // которому активный харнес не указ. Замок обычного обхода общий с SessionStart-хуком
 // (hooks/quota-refresh.sh): съём первой подписки поднимает клиента, старт
@@ -489,7 +498,7 @@ func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, 
 }
 
 func refreshOrdinaryQuotaSpecs(ctx context.Context, specs []*quotaSpec, results []quotaRefreshResult, now time.Time, ifStale, dashboard bool, forced int) (string, error) {
-	if forced >= 0 && len(specs) == 1 {
+	if len(specs) == 0 || (forced >= 0 && len(specs) == 1) {
 		return "", nil
 	}
 	lock := refreshLockPath()

@@ -268,6 +268,12 @@ done
 			if (err != nil) != refused || !strings.Contains(out, tc.want) {
 				t.Fatalf("тик: %v\n%s", err, out)
 			}
+			if tc.name == "Codex выключен" {
+				out, err := run("quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part=frequent")
+				if err != nil || !strings.Contains(out, "подписок 0") {
+					t.Fatalf("часть тика без Codex: %v\n%s", err, out)
+				}
+			}
 			wantCodex := newSnap
 			if refused || tc.name == "Codex выключен" {
 				wantCodex = initial
@@ -292,6 +298,8 @@ done
 			{[]string{"quota", "refresh", "--all", "--if-stale", "--always-refresh", "codxe"}, "flag provided but not defined: -always-refresh"},
 			{[]string{"quota", "--always-refresh="}, "flag provided but not defined: -always-refresh"},
 			{[]string{"quota", "--dashboard"}, "--dashboard идёт вместе с refresh --all --if-stale"},
+			{[]string{"quota", "refresh", "--all", "--if-stale", "--dashboard-part=ordinary"}, "--dashboard-part идёт вместе с --dashboard"},
+			{[]string{"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part="}, "неизвестная часть тика"},
 		} {
 			cmd := exec.Command(bin, tc.args...)
 			cmd.Env = append(os.Environ(), "HOME="+home, "DEVKIT_HOME="+repoRoot(t))

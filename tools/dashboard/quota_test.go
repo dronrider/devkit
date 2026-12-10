@@ -587,6 +587,12 @@ func TestQuotaFailWords(t *testing.T) {
 			"claude не залогинен, снимать нечего"},
 		{"agentctl не ответил за 2m0s и снят по сроку", "agentctl не ответил за 2m0s и снят по сроку"},
 		{"  ошибка: короткая\nвторая строка  ", "короткая"},
+		{"ошибка: харнес stub: съёмщик /tmp/kit: local/snap отказал (exit status 1): запрос не прошёл: срок истёк; снимок не тронут",
+			"харнес stub: запрос не прошёл: срок истёк"},
+		{"харнес stub: съёмщик /tmp/snap отказал (exit status 1): подписка истекла\nподробности; снимок не тронут",
+			"харнес stub: подписка истекла"},
+		{"ошибка: харнес stub: съёмщик /tmp/snap отказал (exit status 1): причины в stderr нет; снимок не тронут",
+			"харнес stub: причины в stderr нет"},
 	}
 	for _, c := range cases {
 		if got := quotaFailWords(c.in); got != c.want {
@@ -596,6 +602,11 @@ func TestQuotaFailWords(t *testing.T) {
 	long := "ошибка: " + strings.Repeat("длинн", 60)
 	if got := quotaFailWords(long); len([]rune(got)) > quotaFailMax+3 {
 		t.Fatalf("длинная причина не подрезана: %d знаков", len([]rune(got)))
+	}
+	longScript := "ошибка: харнес stub: съёмщик /tmp/snap отказал (exit status 1): " + strings.Repeat("длинн", 60)
+	if got := quotaFailWords(longScript); len([]rune(got)) != quotaFailMax+3 ||
+		!strings.HasPrefix(got, "харнес stub: длинн") || !strings.HasSuffix(got, "...") {
+		t.Fatalf("ждали сокращённую причину из stderr: %q", got)
 	}
 }
 
@@ -770,12 +781,21 @@ func TestQuotaHomeRefreshBrowser(t *testing.T) {
 			var elapsed atomic.Int64
 			e.s.now = func() time.Time { return start.Add(time.Duration(elapsed.Load()) * time.Minute) }
 			writeQuota(t, e.home, "codex", "taken = "+start.Format("2006-01-02T15:04")+"\nweek_all = 12%\n")
+			const fixture = "quota-refresh-fixture"
+			writeScript(t, e.bin, fixture, `
+case "$6" in
+    --dashboard-part=frequent)
+        echo 'ошибка: харнес codex: съёмщик /stub/snap/codex отказал (exit status 1): источник квоты недоступен; снимок не тронут' >&2 ;;
+    --dashboard-part=ordinary)
+        echo 'ошибка: харнес other: съёмщик /stub/snap/other отказал (exit status 1): соседний источник недоступен; снимок не тронут' >&2 ;;
+esac
+exit 1
+`)
 			mux := http.NewServeMux()
 			mux.Handle("/", e.s.handler())
 			mux.HandleFunc("POST /test-quota/fail", func(w http.ResponseWriter, r *http.Request) {
 				elapsed.Add(10)
-				e.s.quotaOutcome(quotaFrequent, "источник квоты недоступен")
-				e.s.quotaOutcome(quotaOrdinary, "соседний источник недоступен")
+				e.s.quotaRefresh(filepath.Join(e.bin, fixture))
 				w.WriteHeader(http.StatusNoContent)
 			})
 			mux.HandleFunc("POST /test-quota/recover", func(w http.ResponseWriter, r *http.Request) {

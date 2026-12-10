@@ -658,16 +658,54 @@ const quotaFailWhy = 120
 // путями и советами всё равно остаётся журналу.
 const quotaFailMax = 220
 
-// quotaFailWords сжимает причину отказа до первой фразы. Разрез по двоеточию
-// нарочно: так причину пишут и agentctl, и подпроцессы девкита, а хвост за ним
-// это совет, что делать руками.
+// quotaFailWords сжимает причину для плашки. У скрипта причина идёт после
+// пути и кода выхода, поэтому общий разбор по двоеточиям её бы отбросил.
 func quotaFailWords(text string) string {
-	text = strings.TrimSpace(text)
-	if i := strings.IndexByte(text, '\n'); i >= 0 {
-		text = strings.TrimSpace(text[:i])
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	line = strings.TrimSpace(line)
+	out := quotaScriptFailure(line)
+	if out == "" {
+		out = quotaFailPhrase(line)
 	}
+	out = quotaFailSentence(out)
+	if r := []rune(out); len(r) > quotaFailMax {
+		cut := strings.TrimSpace(string(r[:quotaFailMax]))
+		// Обрыв идёт по концу фразы, когда он есть во второй половине куска:
+		// оборванное на полуслове предложение читается хуже, чем целое.
+		if i := strings.LastIndex(cut, ". "); i > quotaFailMax/2 {
+			return strings.TrimSpace(cut[:i+1])
+		}
+		out = cut + "..."
+	}
+	return out
+}
+
+func quotaScriptFailure(line string) string {
+	line = strings.TrimPrefix(line, "ошибка: ")
+	harness, errText, ok := strings.Cut(line, ": ")
+	if !ok || !strings.HasPrefix(harness, "харнес ") || !strings.HasPrefix(errText, "съёмщик ") {
+		return ""
+	}
+	_, exit, ok := strings.Cut(errText, " отказал (")
+	if !ok {
+		return ""
+	}
+	_, reason, ok := strings.Cut(exit, "): ")
+	if !ok {
+		return ""
+	}
+	reason = strings.TrimSpace(strings.TrimSuffix(reason, "; снимок не тронут"))
+	if reason == "" {
+		return ""
+	}
+	return harness + ": " + reason
+}
+
+// quotaFailPhrase оставляет начало обычной ошибки. Короткие части до
+// двоеточия могут быть подписями, а после причины часто идёт совет.
+func quotaFailPhrase(line string) string {
 	out := ""
-	for _, part := range strings.Split(text, ": ") {
+	for _, part := range strings.Split(line, ": ") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -685,16 +723,6 @@ func quotaFailWords(text string) string {
 		if len([]rune(out)) >= quotaFailMin {
 			break
 		}
-	}
-	out = quotaFailSentence(out)
-	if r := []rune(out); len(r) > quotaFailMax {
-		cut := strings.TrimSpace(string(r[:quotaFailMax]))
-		// Обрыв идёт по концу фразы, когда он есть во второй половине куска:
-		// оборванное на полуслове предложение читается хуже, чем целое.
-		if i := strings.LastIndex(cut, ". "); i > quotaFailMax/2 {
-			return strings.TrimSpace(cut[:i+1])
-		}
-		out = cut + "..."
 	}
 	return out
 }

@@ -64,9 +64,10 @@ spend_max = ["week_all"]
 	writeQuota(t, home, "other", snapshot(now.Add(-2*time.Hour), 16))
 	write(filepath.Join(home, ".devkit", "harness.local"), "default = \"other\"\nenabled = [\"codex\", \"other\"]\n")
 	writeScript(t, filepath.Join(root, "snap"), "codex", `
+[ ! -e "$HOME/fail-silently" ] || exit 1
 if [ ! -e "$HOME/recover" ]; then
     echo 'источник Codex недоступен' >&2
-    exit 3
+    exit 1
 fi
 printf '%s' '`+snapshot(now, 24)+`'
 `)
@@ -83,7 +84,7 @@ if [ -e "$HOME/recover" ]; then
     done
 fi
 echo 'соседний источник недоступен' >&2
-exit 7
+exit 1
 `)
 	read := func() QuotaView {
 		t.Helper()
@@ -101,8 +102,8 @@ exit 7
 		t.Fatalf("после первого тика ждали 12%% и оба отказа: %+v, %+v", first.Harnesses, first.Fail)
 	}
 	reasons := strings.Split(first.Fail.Detail, "\n")
-	if len(reasons) != 2 || !strings.HasPrefix(reasons[0], "харнес codex:") || !strings.Contains(reasons[0], "exit status 3") ||
-		!strings.HasPrefix(reasons[1], "харнес other:") || !strings.Contains(reasons[1], "exit status 7") {
+	if len(reasons) != 2 || reasons[0] != "харнес codex: источник Codex недоступен" ||
+		reasons[1] != "харнес other: соседний источник недоступен" {
 		t.Fatalf("после первого тика ждали разные причины отказа: %q", first.Fail.Detail)
 	}
 	write(filepath.Join(home, "recover"), "")
@@ -151,5 +152,11 @@ recovered:
 	s.quotaRefresh(bin)
 	if last := read(); last.Fail != nil || last.Harnesses[1].Buckets[0].Used != 20 {
 		t.Fatalf("после восстановления соседа ждали 20%% без отказа: %+v, %+v", last.Harnesses, last.Fail)
+	}
+	write(filepath.Join(home, "fail-silently"), "")
+	s.quotaRefresh(bin)
+	if silent := read(); silent.Fail == nil || silent.Fail.Detail != "харнес codex: причины в stderr нет" ||
+		silent.Harnesses[0].Buckets[0].Used != 24 {
+		t.Fatalf("после отказа без stderr ждали 24%% и запасную причину: %+v, %+v", silent.Harnesses, silent.Fail)
 	}
 }

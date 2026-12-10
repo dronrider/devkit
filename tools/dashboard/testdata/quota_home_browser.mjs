@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [base, executablePath, token, widthArg] = process.argv.slice(2);
 const width = Number(widthArg);
+const quotaFailure = "харнес codex: источник квоты недоступен";
+const ordinaryFailure = "харнес other: соседний источник недоступен";
 const browser = await chromium.launch({ executablePath, headless: true });
 try {
   const context = await browser.newContext({ viewport: { width, height: 860 } });
@@ -34,16 +36,16 @@ try {
   }
 
   await fixture("fail");
-  assert.equal((await poll()).fail?.detail, "источник квоты недоступен\nсоседний источник недоступен");
+  assert.equal((await poll()).fail?.detail, `${quotaFailure}\n${ordinaryFailure}`);
   await block.getByText("снимок не обновился", { exact: true }).waitFor();
   await block.getByText("12%", { exact: true }).waitFor();
   await block.locator(".qage").filter({ hasText: "снимок от 13:30, 10м назад" }).waitFor();
 
   await block.getByRole("button", { name: "почему" }).press("Enter");
   const details = block.locator(".qwhy");
-  await details.filter({ hasText: "источник квоты недоступен" }).waitFor();
-  await details.filter({ hasText: "соседний источник недоступен" }).waitFor();
-  assert.match(await details.innerText(), /источник квоты недоступен\nсоседний источник недоступен/);
+  await details.filter({ hasText: quotaFailure }).waitFor();
+  await details.filter({ hasText: ordinaryFailure }).waitFor();
+  assert.ok((await details.innerText()).includes(`${quotaFailure}\n${ordinaryFailure}`));
   await fixture("fail");
   assert.ok((await poll()).fail);
   await block.locator(".qage").filter({ hasText: "снимок от 13:30, 20м назад" }).waitFor();
@@ -51,10 +53,10 @@ try {
   assert.equal(await page.locator(":focus").textContent(), "скрыть");
 
   await fixture("recover");
-  assert.equal((await poll()).fail?.detail, "соседний источник недоступен");
+  assert.equal((await poll()).fail?.detail, ordinaryFailure);
   await block.getByText("24%", { exact: true }).waitFor();
   await block.locator(".qage").filter({ hasText: "снимок от 14:00" }).waitFor();
-  await details.filter({ hasText: "соседний источник недоступен" }).waitFor();
+  await details.filter({ hasText: ordinaryFailure }).waitFor();
   assert.doesNotMatch(await details.innerText(), /источник квоты недоступен/);
   assert.equal(await page.locator(":focus").textContent(), "скрыть");
 

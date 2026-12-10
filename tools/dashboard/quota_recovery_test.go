@@ -235,4 +235,26 @@ recovered:
 	if afterMove := read(); afterMove.Fail == nil || afterMove.Fail.Detail != wantMissing {
 		t.Fatalf("после смены пути ожидалась та же причина: %+v", afterMove.Fail)
 	}
+
+	longFailure := func(marker string) {
+		t.Helper()
+		padding := strings.Repeat("line-payload ", 3200)
+		writeScript(t, filepath.Join(root, "snap"), "codex-moved",
+			"printf '%s\\n' 'источник Codex недоступен' '"+padding+"' '"+marker+"' '"+padding+"' >&2\nexit 1\n")
+		log.Reset()
+		s.quotaRefresh(bin)
+		if view := read(); view.Fail == nil || view.Fail.Detail != strings.Join(reasons, "\n") {
+			t.Fatalf("после длинного stderr ожидались обе краткие причины: %+v", view.Fail)
+		}
+	}
+	for _, marker := range []string{"LONG-STDERR-FIRST", "LONG-STDERR-SECOND"} {
+		longFailure(marker)
+		if !strings.Contains(log.String(), marker) {
+			t.Errorf("журнал потерял строку %q в середине stderr", marker)
+		}
+	}
+	longFailure("LONG-STDERR-SECOND")
+	if log.Len() != 0 {
+		t.Fatal("повтор длинного stderr записан в журнал")
+	}
 }

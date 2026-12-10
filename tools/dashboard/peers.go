@@ -444,10 +444,10 @@ func runProcQuiet(dir string, silent bool, name string, args ...string) ([]byte,
 // вставали на имя дашборда (DK-1163). Наследовать тут нечего, и пустой каталог
 // это отказ с причиной.
 func runProcQuietAt(home, dir string, silent bool, name string, args ...string) ([]byte, error) {
-	return runProcQuietWithin(home, dir, silent, procTimeout, 0, name, args...)
+	return runProcQuietWithin(home, dir, silent, procTimeout, 0, nil, name, args...)
 }
 
-func runProcQuietWithin(home, dir string, silent bool, limit, stopGrace time.Duration, name string, args ...string) ([]byte, error) {
+func runProcQuietWithin(home, dir string, silent bool, limit, stopGrace time.Duration, stderr io.Writer, name string, args ...string) ([]byte, error) {
 	if err := clientdir.Check(dir, ""); err != nil {
 		return nil, fmt.Errorf("%s не поднят: %v", name, err)
 	}
@@ -463,6 +463,7 @@ func runProcQuietWithin(home, dir string, silent bool, limit, stopGrace time.Dur
 		cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 		cmd.WaitDelay = stopGrace
 	}
+	cmd.Stderr = stderr
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
 		return nil, fmt.Errorf("%s не ответил за %s и снят по сроку", name, limit)

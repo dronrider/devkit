@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -641,13 +642,17 @@ const (
 
 // Тест подставляет вызов обновления без подъёма клиента.
 var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (detail, diagnostic string, err error) {
-	out, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, quotaRefreshStopGrace, bin,
+	var stderr bytes.Buffer
+	out, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, quotaRefreshStopGrace, &stderr, bin,
 		"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part="+string(part), "--dashboard-json")
 	if err != nil {
 		if pathErr, ok := errors.AsType[*os.PathError](err); ok {
 			return fmt.Sprintf("agentctl не запустился: %v", pathErr.Err), "", err
 		}
 		exitErr, ok := errors.AsType[*exec.ExitError](err)
+		if ok {
+			exitErr.Stderr = stderr.Bytes()
+		}
 		if !ok || exitErr.ExitCode() != 1 || len(out) == 0 {
 			return "", "", err
 		}

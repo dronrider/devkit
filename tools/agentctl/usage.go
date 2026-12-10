@@ -396,10 +396,10 @@ func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) (string, boo
 		if err == nil {
 			return "", false, cancelled
 		}
-		return "", false, &quotaScriptError{
-			err:    fmt.Errorf("%w\n%w", cancelled, err),
-			reason: cancelled.Error(),
+		if !errors.Is(err, ctxErr) {
+			err = fmt.Errorf("%w\n%w", cancelled, err)
 		}
+		return "", false, &quotaCaptureError{err: err, reason: cancelled.Error()}
 	}
 	if err != nil {
 		return "", false, err
@@ -491,8 +491,8 @@ func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, 
 			diagnostic := r.err.Error()
 			fails = append(fails, fmt.Sprintf("харнес %s: %s", name, diagnostic))
 			failure := quotareport.Failure{Harness: name, Reason: diagnostic}
-			if scriptErr, ok := errors.AsType[*quotaScriptError](r.err); ok {
-				failure.Reason = scriptErr.reason
+			if captureErr, ok := errors.AsType[*quotaCaptureError](r.err); ok {
+				failure.Reason = captureErr.reason
 				failure.Diagnostic = diagnostic
 			}
 			failures = append(failures, failure)
@@ -628,13 +628,13 @@ func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, e
 		if statErr, ok := errors.AsType[*os.PathError](err); ok {
 			reason += ": " + statErr.Err.Error()
 		}
-		return snapshot{}, &quotaScriptError{
+		return snapshot{}, &quotaCaptureError{
 			err:    fmt.Errorf("съёмщика %s нет (%w), снимок не тронут", path, err),
 			reason: reason,
 		}
 	}
 	if q.BudgetBased && q.Budget <= 0 {
-		return snapshot{}, &quotaScriptError{
+		return snapshot{}, &quotaCaptureError{
 			err: fmt.Errorf("расход харнеса %s считается в деньгах, а бюджета в машинном конфиге нет; вписать budget в секцию [%s] файла %s",
 				q.Harness, q.Harness, machineConfigPath()),
 			reason: "нет бюджета съёмщика в машинном конфиге",
@@ -660,7 +660,7 @@ func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, e
 	// весь диск с диалогами доступа macOS на имя дашборда (DK-1373).
 	dir, err := panelDir(q)
 	if err != nil {
-		return snapshot{}, &quotaScriptError{
+		return snapshot{}, &quotaCaptureError{
 			err:    fmt.Errorf("каталог для съёмщика %s не выбран (%w), снимок не тронут", path, err),
 			reason: "рабочий каталог съёмщика недоступен",
 		}
@@ -684,7 +684,7 @@ func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, e
 		if launchErr, ok := errors.AsType[*os.PathError](err); ok {
 			reason = launchErr.Err.Error()
 		}
-		return snapshot{}, &quotaScriptError{
+		return snapshot{}, &quotaCaptureError{
 			err:    fmt.Errorf("съёмщик %s отказал (%w): %s; снимок не тронут", path, err, why),
 			reason: reason,
 		}
@@ -694,19 +694,19 @@ func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, e
 	// пишется руками и переживает смену панели, а тут говорит машина, и её
 	// «почти снимок» лучше отбросить целиком, чем записать наполовину.
 	if len(s.Warns) > 0 {
-		return snapshot{}, &quotaScriptError{
+		return snapshot{}, &quotaCaptureError{
 			err:    fmt.Errorf("вывод съёмщика %s не разобран (%s), снимок не тронут", path, strings.Join(s.Warns, "; ")),
 			reason: "вывод съёмщика не разобран: " + s.Warns[0],
 		}
 	}
 	if s.Taken.IsZero() {
-		return snapshot{}, &quotaScriptError{
+		return snapshot{}, &quotaCaptureError{
 			err:    fmt.Errorf("в выводе съёмщика %s нет момента снятия (строка taken =), снимок не тронут", path),
 			reason: "в выводе съёмщика нет момента снятия",
 		}
 	}
 	if _, ok := s.bucket(q.Required); !ok {
-		return snapshot{}, &quotaScriptError{
+		return snapshot{}, &quotaCaptureError{
 			err:    fmt.Errorf("в выводе съёмщика %s нет обязательного бакета %s, снимок не тронут", path, q.Required),
 			reason: "в выводе съёмщика нет обязательного бакета " + q.Required,
 		}
@@ -714,14 +714,14 @@ func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, e
 	return s, nil
 }
 
-type quotaScriptError struct {
+type quotaCaptureError struct {
 	err    error
 	reason string
 }
 
-func (e *quotaScriptError) Error() string { return e.err.Error() }
+func (e *quotaCaptureError) Error() string { return e.err.Error() }
 
-func (e *quotaScriptError) Unwrap() error { return e.err }
+func (e *quotaCaptureError) Unwrap() error { return e.err }
 
 var usageSessionRe = regexp.MustCompile(`^agentctl-usage-(\d+)$`)
 
@@ -1140,19 +1140,17 @@ func panelNoBreakdown(pane string) string {
 }
 
 func waitPane(ctx context.Context, session string, limit time.Duration, ready func(string) bool) error {
-	deadline := time.Now().Add(limit)
+	phase, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
 	for {
-		text, err := tmuxRun(ctx, "capture-pane", "-p", "-t", session)
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+		text, err := tmuxRun(phase, "capture-pane", "-p", "-t", session)
+		if phaseErr := phase.Err(); phaseErr != nil {
+			return phaseErr
 		}
 		if err == nil && ready(text) {
 			return nil
 		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("не дождались панели")
-		}
-		if err := pauseQuotaPanel(ctx, usagePollEvery); err != nil {
+		if err := pauseQuotaPanel(phase, usagePollEvery); err != nil {
 			return err
 		}
 	}

@@ -1666,6 +1666,9 @@ esac
 				if err == nil || !strings.Contains(err.Error(), test.want) || errors.Is(err, context.Canceled) != test.cancel {
 					t.Errorf("ошибка ожидания: %v, ждали %q", err, test.want)
 				}
+				if test.cancel && err != nil && strings.Count(err.Error(), context.Canceled.Error()) != 1 {
+					t.Errorf("причина отмены должна встретиться один раз: %v", err)
+				}
 			case <-time.After(30 * time.Second):
 				t.Fatal("ожидание панели не закончилось")
 			}
@@ -1674,6 +1677,28 @@ esac
 				t.Fatalf("прежний снимок изменился: %q, %v", got, err)
 			}
 		})
+	}
+}
+
+func TestWaitPaneStopsBlockedCapture(t *testing.T) {
+	bin := t.TempDir()
+	tmux := writeFile(t, bin, "tmux", `#!/bin/sh
+: > "$PANEL_TEST_DIR/capture-started"
+exec sleep 15
+`)
+	if err := os.Chmod(tmux, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin:/bin")
+	t.Setenv("PANEL_TEST_DIR", bin)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	err := waitPane(ctx, "test", time.Second, func(string) bool { return false })
+	if _, startedErr := os.Stat(filepath.Join(bin, "capture-started")); startedErr != nil {
+		t.Fatalf("захват кадра не начался: %v", startedErr)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		t.Fatalf("ждали истечения срока этапа при действующем сроке тика: %v, тик: %v", err, ctx.Err())
 	}
 }
 

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1802",
   "base_sha": "43e904d150c74c6ccb92546528e0cf4d70111a65",
-  "head_sha": "1f1a62ff144b654daa3f304dcc0799989e0ba4b7",
-  "code_hash": "83a19abac833bb27e926c4f28272ab051290afe360de9aa8c918366161096555",
+  "head_sha": "8482f1a002586a45cd9be6816fd218c203e543e0",
+  "code_hash": "2072ac6a9d0a5f20358f6f2fd3804313e6d8f9bd74d4edd2f55e24167edc02e1",
   "task_hash": "27d3a16870dff7e1e3aa0002150c7f61e9752f5200e91d970a35bb11a729ddd7",
   "sources": [
     {
@@ -38,19 +38,21 @@
     }
   ],
   "architecture": {
-    "goal": "Показать свежую квоту Codex в пределах минуты после завершения ближайшего тика и объяснить отказ съёма при сохранении прежнего снимка.",
-    "decision": "Два параллельных запуска agentctl имеют собственные сроки и исходы. CLI кодирует причины в stdout, сохраняет журнал в stderr. Браузер перечитывает обычную ручку квоты.",
-    "boundaries": "Agentctl выбирает подписки, управляет замками и атомарно пишет снимки. Дашборд хранит отдельные исходы под mutex. Межпроцессный контракт живёт в internal/quotareport. Браузер получает существующий QuotaView.",
-    "alternative": "Один процесс потребовал бы промежуточного потока, чтобы восстановление Codex было видно до конца обхода. Текст одного ответа stderr не сохраняет границы имени файла и причины.",
-    "justification": "Независимый съём сохраняет прежний порог обычного обхода и допускает отдельное завершение Codex. Машинный формат отделяет причину от журнала и сохраняет прежние текстовые вызовы сторожка и ручного CLI.",
-    "result": "checked",
+    "goal": "Показать свежую квоту Codex в пределах минуты после ближайшего тика и объяснить отказ съёма при сохранении прежнего снимка.",
+    "decision": "Два независимых запуска agentctl разделяют частый съём и обычный обход. Машинный отчёт передаёт в JSON имя и причину. Таймер открытой главной перечитывает существующий API.",
+    "boundaries": "Agentctl выбирает профили, держит замки и пишет снимки. Демон хранит отдельно исходы частей тика. Браузер получает QuotaView и сохраняет фокус при обновлении.",
+    "alternative": "Один процесс потребовал бы промежуточных событий для публикации исхода Codex до окончания обхода. Передача причины отдельным полем сохраняет границу между путём и причиной.",
+    "justification": "Обычный обход из сторожка и ручной CLI сохраняют текстовый режим и прежний порог пригодности снимка. Независимые исходы нужны для восстановления Codex при ещё занятом соседнем съёмщике.",
+    "result": "violated",
+    "reason": "Причина проверки файла съёмщика попадает в машинное поле с путём перед причиной. Ограничение строки на стороне API теряет причину.",
+    "heading": "### Плашка теряет причину отсутствия съёмщика",
     "evidence": [
-      "tools/agentctl/main.go:509-521. JSON выдаётся только при явном --dashboard-json, текстовый режим остаётся доступен.",
-      "tools/agentctl/usage.go:356-375 и tools/dashboard/quota.go:818-825. Обычный обход использует порог, особый тик Codex не ждёт обычного обхода.",
-      "tools/dashboard/quota_recovery_test.go:127-138. При двух исходах с кодом 1 поле fail.detail содержит обе причины при произвольных путях. Журнал содержит пути и диагностический текст.",
-      "tools/dashboard/quota_recovery_test.go:154-177. API уже показывает 24% и сохраняет отказ соседней части, пока она за барьером.",
-      "tools/dashboard/static/app.js:21616-21643. Ограниченный опрос меняет данные открытой страницы, сохраняя контракт HTTP.",
-      "tools/agentctl/usage.go:655-660 и :485-488. Реализация теряет исход запуска скрипта при формировании поля reason, что вынесено в замечание 16."
+      "tools/agentctl/main.go:509-521. JSON выдаётся при --dashboard-json. Текстовый результат сохраняется у ручного CLI и сторожка.",
+      "tools/agentctl/usage.go:356-375 и tools/dashboard/quota.go:818-825. Обычный обход использует порог, особый тик Codex идёт отдельно.",
+      "tools/dashboard/quota_recovery_test.go:154-177. API отдаёт 24% и соседний отказ, пока соседний съём удерживается барьером.",
+      "tools/dashboard/static/app.js:21616-21643. Предел ожидания запроса и повтор дают открытой главной опрашивать существующий API.",
+      "tools/agentctl/usage.go:488-489. Причина ОС при запрете запуска передаётся без пути. Проверка через обработчик прошла на трёх путях.",
+      "tools/agentctl/usage.go:620-621 и tools/dashboard/quota.go:690-697. Для ошибки проверки файла проба получила путь без причины."
     ]
   },
   "rules": [
@@ -344,15 +346,15 @@
           }
         },
         {
-          "object": "tools/agentctl/usage.go:521",
-          "location": "tools/agentctl/usage.go:521",
+          "object": "tools/agentctl/usage.go:524",
+          "location": "tools/agentctl/usage.go:524",
           "observation": "Обычный обход координирует захват совместимого замка и заполнение результатов профилей.",
           "result": "checked",
           "symbol": "refreshOrdinaryQuotaSpecs",
           "facts": {
             "implementation": [
               {
-                "location": "tools/agentctl/usage.go:521",
+                "location": "tools/agentctl/usage.go:524",
                 "text": "Обычный обход координирует захват совместимого замка и заполнение результатов профилей.",
                 "quote": "func refreshOrdinaryQuotaSpecs(ctx context.Context, specs []*quotaSpec, results []quotaRefreshResult, now time.Time, ifStale, dashboard bool, forced int) (string, error) {"
               }
@@ -365,20 +367,20 @@
             ],
             "dependency": [
               {
-                "location": "tools/agentctl/usage.go:521",
+                "location": "tools/agentctl/usage.go:524",
                 "text": "Обычный обход координирует захват совместимого замка и заполнение результатов профилей.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "tools/agentctl/usage.go:521",
+                "location": "tools/agentctl/usage.go:524",
                 "text": "Обычный обход координирует захват совместимого замка и заполнение результатов профилей."
               }
             ],
             "placement": [
               {
-                "location": "tools/agentctl/usage.go:521",
+                "location": "tools/agentctl/usage.go:524",
                 "text": "Помощник находится в tools/agentctl/usage.go.",
                 "value": "tools/agentctl/usage.go"
               }
@@ -386,41 +388,41 @@
           }
         },
         {
-          "object": "tools/agentctl/usage.go:550",
-          "location": "tools/agentctl/usage.go:550",
+          "object": "tools/agentctl/usage.go:553",
+          "location": "tools/agentctl/usage.go:553",
           "observation": "Повторяет именно захват каталога квоты с правилами просрочки общего замка.",
           "result": "checked",
           "symbol": "waitQuotaRefreshLock",
           "facts": {
             "implementation": [
               {
-                "location": "tools/agentctl/usage.go:550",
+                "location": "tools/agentctl/usage.go:553",
                 "text": "Повторяет именно захват каталога квоты с правилами просрочки общего замка.",
                 "quote": "func waitQuotaRefreshLock(ctx context.Context, lock string) error {"
               }
             ],
             "caller": [
               {
-                "location": "tools/agentctl/usage.go:530",
+                "location": "tools/agentctl/usage.go:533",
                 "text": "Вызов waitQuotaRefreshLock."
               }
             ],
             "dependency": [
               {
-                "location": "tools/agentctl/usage.go:550",
+                "location": "tools/agentctl/usage.go:553",
                 "text": "Повторяет именно захват каталога квоты с правилами просрочки общего замка.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "tools/agentctl/usage.go:550",
+                "location": "tools/agentctl/usage.go:553",
                 "text": "Повторяет именно захват каталога квоты с правилами просрочки общего замка."
               }
             ],
             "placement": [
               {
-                "location": "tools/agentctl/usage.go:550",
+                "location": "tools/agentctl/usage.go:553",
                 "text": "Помощник находится в tools/agentctl/usage.go.",
                 "value": "tools/agentctl/usage.go"
               }
@@ -428,15 +430,15 @@
           }
         },
         {
-          "object": "tools/agentctl/usage.go:571",
-          "location": "tools/agentctl/usage.go:571",
+          "object": "tools/agentctl/usage.go:574",
+          "location": "tools/agentctl/usage.go:574",
           "observation": "Выбор общего места и срока для съёма Codex доменный. Используется системный flock.",
           "result": "checked",
           "symbol": "lockCodexQuota",
           "facts": {
             "implementation": [
               {
-                "location": "tools/agentctl/usage.go:571",
+                "location": "tools/agentctl/usage.go:574",
                 "text": "Выбор общего места и срока для съёма Codex доменный. Используется системный flock.",
                 "quote": "func lockCodexQuota(ctx context.Context) (*os.File, error) {"
               }
@@ -449,20 +451,20 @@
             ],
             "dependency": [
               {
-                "location": "tools/agentctl/usage.go:571",
+                "location": "tools/agentctl/usage.go:574",
                 "text": "Выбор общего места и срока для съёма Codex доменный. Используется системный flock.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "tools/agentctl/usage.go:571",
+                "location": "tools/agentctl/usage.go:574",
                 "text": "Выбор общего места и срока для съёма Codex доменный. Используется системный flock."
               }
             ],
             "placement": [
               {
-                "location": "tools/agentctl/usage.go:571",
+                "location": "tools/agentctl/usage.go:574",
                 "text": "Помощник находится в tools/agentctl/usage.go.",
                 "value": "tools/agentctl/usage.go"
               }
@@ -575,9 +577,9 @@
         "tools/agentctl/usage.go:347",
         "tools/agentctl/usage.go:356",
         "tools/agentctl/usage.go:378",
-        "tools/agentctl/usage.go:521",
-        "tools/agentctl/usage.go:550",
-        "tools/agentctl/usage.go:571",
+        "tools/agentctl/usage.go:524",
+        "tools/agentctl/usage.go:553",
+        "tools/agentctl/usage.go:574",
         "tools/dashboard/static/app.js:200",
         "tools/dashboard/static/app.js:21618",
         "tools/dashboard/quota.go:636"
@@ -605,7 +607,7 @@
         },
         {
           "object": "Замок Codex",
-          "location": "tools/agentctl/usage.go:571",
+          "location": "tools/agentctl/usage.go:574",
           "observation": "Отдельный flock нужен для тика при длительном общем обходе. Не добавляет пакет, сервис или источник настройки.",
           "result": "checked"
         },
@@ -635,7 +637,7 @@
       "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
       "applicability": "applicable",
       "result": "violated",
-      "reason": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
+      "reason": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
       "checks": [
         "schema",
         "output",
@@ -727,7 +729,7 @@
         },
         {
           "object": "tools/agentctl/main.go:462 выключенный Codex",
-          "location": "tools/agentctl/usage.go:541",
+          "location": "tools/agentctl/usage.go:544",
           "observation": "Обрабатываются только оставшиеся профили.",
           "result": "checked",
           "check": "output",
@@ -741,7 +743,7 @@
             ],
             "output": [
               {
-                "location": "tools/agentctl/usage.go:541",
+                "location": "tools/agentctl/usage.go:544",
                 "text": "Обрабатываются только оставшиеся профили.",
                 "case": "выключенный Codex",
                 "forms": [
@@ -753,7 +755,7 @@
         },
         {
           "object": "tools/agentctl/main.go:462 выключенный Codex",
-          "location": "tools/agentctl/usage.go:541",
+          "location": "tools/agentctl/usage.go:544",
           "observation": "Обрабатываются только оставшиеся профили.",
           "result": "checked",
           "check": "consumer",
@@ -1110,37 +1112,36 @@
         },
         {
           "object": "tools/dashboard/quota.go:128 операционная система не запустила скрипт",
-          "location": "tools/dashboard/quota_recovery_test.go:127",
-          "observation": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
-          "result": "violated",
+          "location": "tools/dashboard/quota_recovery_test.go:203",
+          "observation": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
+          "result": "checked",
           "check": "output",
           "facts": {
             "input": [
               {
-                "location": "tools/dashboard/quota_recovery_test.go:22",
+                "location": "tools/dashboard/quota_recovery_test.go:195",
                 "text": "операционная система не запустила скрипт",
                 "case": "операционная система не запустила скрипт"
               }
             ],
             "output": [
               {
-                "location": "tools/dashboard/quota_recovery_test.go:127",
-                "text": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
+                "location": "tools/dashboard/quota_recovery_test.go:203",
+                "text": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
                 "case": "операционная система не запустила скрипт",
                 "forms": [
                   "объект fail"
                 ],
-                "value": "отсутствие stderr вместо причины запуска"
+                "value": "permission denied и отдельный отказ соседней подписки"
               }
             ]
-          },
-          "heading": "### Ошибка запуска съёмщика теряет причину"
+          }
         },
         {
           "object": "tools/dashboard/quota.go:128 операционная система не запустила скрипт",
           "location": "tools/dashboard/static/app.js:21543",
-          "observation": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
-          "result": "violated",
+          "observation": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
+          "result": "checked",
           "check": "consumer",
           "facts": {
             "contract": [
@@ -1151,8 +1152,74 @@
                 "case": "операционная система не запустила скрипт"
               }
             ]
-          },
-          "heading": "### Ошибка запуска съёмщика теряет причину"
+          }
+        },
+        {
+          "object": "tools/dashboard/quota.go:128 файл съёмщика отсутствует при переводе строки в пути",
+          "location": "tools/dashboard/quota.go:128",
+          "observation": "Отказ отдаётся в существующем объекте fail.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/quota.go:128",
+                "text": "Объект появляется при отказе.",
+                "quote": "Fail *QuotaFail `json:\"fail,omitempty\"`",
+                "case": "файл съёмщика отсутствует при переводе строки в пути",
+                "forms": [
+                  "объект fail",
+                  "поле отсутствует"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/quota.go:128 файл съёмщика отсутствует при переводе строки в пути",
+          "location": "tools/dashboard/quota.go:690",
+          "observation": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
+          "result": "violated",
+          "heading": "### Плашка теряет причину отсутствия съёмщика",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/agentctl/usage.go:620",
+                "text": "В копии штатного теста удалён файл съёмщика Codex после проверки режима 0644.",
+                "case": "файл съёмщика отсутствует при переводе строки в пути"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/quota.go:690",
+                "text": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
+                "case": "файл съёмщика отсутствует при переводе строки в пути",
+                "forms": [
+                  "объект fail"
+                ],
+                "value": "Имя подписки и начало пути теряют причину ОС."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/quota.go:128 файл съёмщика отсутствует при переводе строки в пути",
+          "location": "tools/dashboard/quota.go:798",
+          "observation": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
+          "result": "violated",
+          "heading": "### Плашка теряет причину отсутствия съёмщика",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:59",
+                "text": "Раскрытие причины использует текст имеющегося объекта fail.",
+                "quote": "При отказе съёма видны прежний процент, давность снимка и признак ошибки.",
+                "case": "файл съёмщика отсутствует при переводе строки в пути"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -1163,7 +1230,8 @@
         "tools/dashboard/static/app.js:21631 зависший запрос квоты",
         "tools/dashboard/quota.go:530 повтор Codex",
         "tools/dashboard/quota.go:128 два обычных отказа при произвольном пути",
-        "tools/dashboard/quota.go:128 операционная система не запустила скрипт"
+        "tools/dashboard/quota.go:128 операционная система не запустила скрипт",
+        "tools/dashboard/quota.go:128 файл съёмщика отсутствует при переводе строки в пути"
       ]
     },
     {
@@ -1182,7 +1250,7 @@
         },
         {
           "object": "Общий обход",
-          "location": "tools/agentctl/usage.go:525",
+          "location": "tools/agentctl/usage.go:528",
           "observation": "Обход прочих профилей держит общий каталог-замок до записи. Обход watcher и хук используют прежний путь.",
           "result": "checked"
         },
@@ -1193,8 +1261,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/agentctl/usage.go:571",
-          "location": "tools/agentctl/usage.go:571",
+          "object": "tools/agentctl/usage.go:574",
+          "location": "tools/agentctl/usage.go:574",
           "observation": "Отдельный замок Codex используется до записи и в ручном съёме. CLI-тест проверил удержание, отмену и следующий запуск.",
           "result": "checked"
         },
@@ -1221,8 +1289,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/agentctl/usage.go:528",
-          "location": "tools/agentctl/usage.go:528",
+          "object": "tools/agentctl/usage.go:531",
+          "location": "tools/agentctl/usage.go:531",
           "observation": "Прежний обычный CLI при занятом замке возвращает прежнее сообщение.",
           "result": "checked"
         },
@@ -1302,13 +1370,13 @@
         },
         {
           "object": "Другие подписки",
-          "location": "tools/agentctl/usage.go:538",
+          "location": "tools/agentctl/usage.go:541",
           "observation": "Обычный обход снимает каталог-замок после приобретения. По таймауту чужой каталог остаётся.",
           "result": "checked"
         },
         {
           "object": "Отмена",
-          "location": "tools/agentctl/usage.go:624",
+          "location": "tools/agentctl/usage.go:627",
           "observation": "Контекст CLI закрывает группу съёмщика. TestQuotaDashboardCLI подтвердил закрытие трубы, доступность замка и повторную запись.",
           "result": "checked"
         },
@@ -1325,8 +1393,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/agentctl/usage.go:571",
-          "location": "tools/agentctl/usage.go:571",
+          "object": "tools/agentctl/usage.go:574",
+          "location": "tools/agentctl/usage.go:574",
           "observation": "TestQuotaDashboardCLI подтвердил остановку дочернего процесса и освобождение замка Codex, повтор записал снимок.",
           "result": "checked"
         }
@@ -1342,7 +1410,7 @@
       "evidence": [
         {
           "object": "Ручной съём и тик",
-          "location": "tools/agentctl/usage.go:588",
+          "location": "tools/agentctl/usage.go:591",
           "observation": "Подставной внешний держатель подтверждает сериализацию; после закрытия дескриптора тот же тик записал снимок.",
           "result": "checked"
         },
@@ -1381,8 +1449,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/agentctl/usage.go:663",
-          "location": "tools/agentctl/usage.go:663",
+          "object": "tools/agentctl/usage.go:666",
+          "location": "tools/agentctl/usage.go:666",
           "observation": "Синтетический и штатный вывод парсится тем же кодом, требуются время и бакет.",
           "result": "checked"
         },
@@ -1425,7 +1493,7 @@
       "evidence": [
         {
           "object": "Занятый общий замок",
-          "location": "tools/agentctl/usage.go:504",
+          "location": "tools/agentctl/usage.go:507",
           "observation": "Снимок Codex сохраняется сразу. CLI добавляет причину отказа остальных, считает каждую необработанную подписку и завершает вызов ошибкой.",
           "result": "checked"
         },
@@ -1459,13 +1527,13 @@
       "evidence": [
         {
           "object": "Обычный замок",
-          "location": "tools/agentctl/usage.go:550",
+          "location": "tools/agentctl/usage.go:553",
           "observation": "После 120 секунд общего ожидания возвращается ошибка. Независимый Codex не ждёт этого замка. Проба на 125-й секунде подтвердила запись 24%.",
           "result": "checked"
         },
         {
           "object": "Замок Codex",
-          "location": "tools/agentctl/usage.go:580",
+          "location": "tools/agentctl/usage.go:583",
           "observation": "При одновременном съёме под тем же замком ожидание ограничено двумя минутами и отменой. После освобождения на 60-й секунде сохраняется новый снимок.",
           "result": "checked"
         },
@@ -1476,8 +1544,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/agentctl/usage.go:550",
-          "location": "tools/agentctl/usage.go:550",
+          "object": "tools/agentctl/usage.go:553",
+          "location": "tools/agentctl/usage.go:553",
           "observation": "Срок ожидания отдельного ресурса ограничен. Тесты подтвердили сохранение тика при занятом обычном замке, отмену и отказ по сроку.",
           "result": "checked"
         },
@@ -1495,7 +1563,7 @@
       "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
       "applicability": "applicable",
       "result": "violated",
-      "reason": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
+      "reason": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
       "evidence": [
         {
           "object": "tools/agentctl/main.go:505",
@@ -1654,41 +1722,41 @@
           }
         },
         {
-          "object": "tools/agentctl/usage.go:530",
-          "location": "tools/agentctl/usage.go:530",
-          "observation": "tools/agentctl/usage.go:530. Как изменившийся участок подтверждает прежний вывод по ARCH-014?",
+          "object": "tools/agentctl/usage.go:533",
+          "location": "tools/agentctl/usage.go:533",
+          "observation": "tools/agentctl/usage.go:533. Как изменившийся участок подтверждает прежний вывод по ARCH-014?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
-                "location": "tools/agentctl/usage.go:530",
-                "text": "tools/agentctl/usage.go:530. Как изменившийся участок подтверждает прежний вывод по ARCH-014?"
+                "location": "tools/agentctl/usage.go:533",
+                "text": "tools/agentctl/usage.go:533. Как изменившийся участок подтверждает прежний вывод по ARCH-014?"
               }
             ],
             "origin": [
               {
-                "location": "tools/agentctl/usage.go:530",
+                "location": "tools/agentctl/usage.go:533",
                 "text": "Операция в цепочке съёма или выдачи результата."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:588",
-          "location": "tools/agentctl/usage.go:588",
+          "object": "tools/agentctl/usage.go:591",
+          "location": "tools/agentctl/usage.go:591",
           "observation": "Системная причина flock сохранена через %w.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "tools/agentctl/usage.go:588",
+                "location": "tools/agentctl/usage.go:591",
                 "text": "Системная причина flock сохранена через %w."
               }
             ],
             "classification": [
               {
-                "location": "tools/agentctl/usage.go:605",
+                "location": "tools/agentctl/usage.go:608",
                 "text": "Системная причина flock сохранена через %w.",
                 "quote": "return nil, fmt.Errorf(\"не удалось получить замок съёма Codex (%s): %w\", path, err)",
                 "value": "error",
@@ -1697,7 +1765,7 @@
             ],
             "classification_definition": [
               {
-                "location": "tools/agentctl/usage.go:588",
+                "location": "tools/agentctl/usage.go:591",
                 "text": "Источник исхода.",
                 "quote": "err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)",
                 "value": "error"
@@ -1712,14 +1780,14 @@
             ],
             "cause": [
               {
-                "location": "tools/agentctl/usage.go:605",
+                "location": "tools/agentctl/usage.go:608",
                 "text": "Системная причина flock сохранена через %w.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "tools/agentctl/usage.go:605",
+                "location": "tools/agentctl/usage.go:608",
                 "text": "Системная причина flock сохранена через %w.",
                 "verdict": "once"
               }
@@ -1896,7 +1964,7 @@
             ],
             "classification": [
               {
-                "location": "tools/agentctl/usage.go:506",
+                "location": "tools/agentctl/usage.go:509",
                 "text": "Причина передаётся вызывающему или включается в отчёт.",
                 "quote": "fails = append(fails, ordinaryErr.Error())",
                 "value": "error",
@@ -1913,21 +1981,21 @@
             ],
             "boundary": [
               {
-                "location": "tools/agentctl/usage.go:506",
+                "location": "tools/agentctl/usage.go:509",
                 "text": "Наблюдаемый исход.",
                 "value": "отказ операции или части обхода"
               }
             ],
             "cause": [
               {
-                "location": "tools/agentctl/usage.go:506",
+                "location": "tools/agentctl/usage.go:509",
                 "text": "Причина передана.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "tools/agentctl/usage.go:506",
+                "location": "tools/agentctl/usage.go:509",
                 "text": "Причина включена в ответ один раз.",
                 "verdict": "once"
               }
@@ -2039,52 +2107,105 @@
           }
         },
         {
-          "object": "tools/agentctl/usage.go:656",
-          "location": "tools/agentctl/usage.go:487",
-          "observation": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
-          "result": "violated",
-          "heading": "### Ошибка запуска съёмщика теряет причину",
+          "object": "tools/agentctl/usage.go:659",
+          "location": "tools/agentctl/usage.go:489",
+          "observation": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
+          "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "tools/agentctl/usage.go:656",
-                "text": "Вызов Run возвращает EACCES до старта скрипта."
+                "location": "tools/agentctl/usage.go:659",
+                "text": "cmd.Run возвращает ошибку ОС при режиме 0644.",
+                "quote": "if err := cmd.Run(); err != nil {"
               }
             ],
             "classification": [
               {
-                "location": "tools/agentctl/usage.go:661",
-                "text": "Ошибка процесса сохраняется только в представлении для журнала.",
-                "quote": "return snapshot{}, &quotaScriptError{path: path, err: err, reason: why}",
-                "value": "quotaScriptError",
+                "location": "tools/agentctl/usage.go:488",
+                "text": "Ошибка запуска выделяется по типу ошибки ОС.",
+                "quote": "if launchErr, ok := errors.AsType[*os.PathError](scriptErr.err); ok {",
+                "value": "os.PathError",
                 "verdict": "forwarded"
               }
             ],
             "classification_definition": [
               {
-                "location": "tools/agentctl/usage.go:679",
-                "text": "Тип ошибки содержит причину и ошибку процесса.",
-                "quote": "type quotaScriptError struct {"
+                "location": "tools/agentctl/usage.go:664",
+                "text": "Типизированная исходная ошибка остаётся в поле err.",
+                "quote": "return snapshot{}, &quotaScriptError{path: path, err: err, reason: why}"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:203",
+                "text": "API передаёт обе причины при двух отказах.",
+                "value": "fail.detail, HTTP 200"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/agentctl/usage.go:489",
+                "text": "В reason уходит причина ОС.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/quota.go:695",
+                "text": "Имя и причина выводятся один раз на подписку.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/usage.go:620",
+          "location": "tools/dashboard/quota.go:690",
+          "observation": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
+          "result": "violated",
+          "heading": "### Плашка теряет причину отсутствия съёмщика",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/agentctl/usage.go:620",
+                "text": "Отсутствующий съёмщик найден при stat до запуска процесса.",
+                "quote": "if _, err := os.Stat(path); err != nil {"
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/agentctl/usage.go:621",
+                "text": "Причина stat вставляется в текст после пути.",
+                "quote": "return snapshot{}, fmt.Errorf(\"съёмщика %s нет (%v), снимок не тронут\", path, err)",
+                "value": "ошибка stat",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/agentctl/usage.go:485",
+                "text": "Из обычной ошибки машина берёт полный форматированный текст.",
+                "quote": "reason := r.err.Error()"
               }
             ],
             "boundary": [
               {
                 "location": "tools/dashboard/quota.go:798",
-                "text": "В fail.detail выводится запасной текст.",
-                "value": "харнес codex: причины в stderr нет"
+                "text": "API возвращает отказ с началом пути.",
+                "value": "fail.detail, HTTP 200"
               }
             ],
             "cause": [
               {
-                "location": "tools/agentctl/usage.go:487",
-                "text": "Машинный ответ теряет EACCES, потому что забирает только reason.",
+                "location": "tools/dashboard/quota.go:690",
+                "text": "Чтение первой строки теряет объяснение stat.",
                 "verdict": "lost"
               }
             ],
             "message": [
               {
                 "location": "tools/dashboard/quota.go:695",
-                "text": "Имя и причина выводятся по одному разу для каждого скрипта.",
+                "text": "Подписка обозначена однократно, если path прерван переводом строки.",
                 "verdict": "once"
               }
             ]
@@ -2095,15 +2216,16 @@
         "tools/agentctl/main.go:505",
         "tools/dashboard/static/app.js:21622",
         "tools/agentctl/usage.go:363",
-        "tools/agentctl/usage.go:530",
-        "tools/agentctl/usage.go:588",
+        "tools/agentctl/usage.go:533",
+        "tools/agentctl/usage.go:591",
         "tools/agentctl/usage.go:394",
         "tools/agentctl/main.go:510",
         "tools/agentctl/usage.go:465",
         "tools/agentctl/usage.go:468",
         "tools/agentctl/usage.go:374",
         "tools/dashboard/static/app.js:21635",
-        "tools/agentctl/usage.go:656"
+        "tools/agentctl/usage.go:659",
+        "tools/agentctl/usage.go:620"
       ]
     },
     {
@@ -2597,15 +2719,15 @@
             "tools/agentctl/usage.go:421#quotaDashboardSpecs",
             "tools/agentctl/usage.go:435#quotaRefreshAllError.Error",
             "tools/agentctl/usage.go:456#cmdQuotaRefreshAll",
-            "tools/agentctl/usage.go:521#refreshOrdinaryQuotaSpecs",
-            "tools/agentctl/usage.go:550#waitQuotaRefreshLock",
-            "tools/agentctl/usage.go:571#lockCodexQuota",
-            "tools/agentctl/usage.go:615#snapByScript",
-            "tools/agentctl/usage.go:685#quotaScriptError.Error",
-            "tools/agentctl/usage.go:689#quotaScriptError.Unwrap",
-            "tools/agentctl/usage.go:742#snapUsagePanel",
-            "tools/agentctl/usage.go:1098#waitPane",
-            "tools/agentctl/usage.go:1114#pauseQuotaPanel"
+            "tools/agentctl/usage.go:524#refreshOrdinaryQuotaSpecs",
+            "tools/agentctl/usage.go:553#waitQuotaRefreshLock",
+            "tools/agentctl/usage.go:574#lockCodexQuota",
+            "tools/agentctl/usage.go:618#snapByScript",
+            "tools/agentctl/usage.go:688#quotaScriptError.Error",
+            "tools/agentctl/usage.go:692#quotaScriptError.Unwrap",
+            "tools/agentctl/usage.go:745#snapUsagePanel",
+            "tools/agentctl/usage.go:1101#waitPane",
+            "tools/agentctl/usage.go:1117#pauseQuotaPanel"
           ]
         },
         {
@@ -2780,49 +2902,49 @@
           "location": "tools/agentctl/usage.go:456"
         },
         {
-          "object": "tools/agentctl/usage.go:521#refreshOrdinaryQuotaSpecs",
+          "object": "tools/agentctl/usage.go:524#refreshOrdinaryQuotaSpecs",
           "symbol": "refreshOrdinaryQuotaSpecs",
-          "location": "tools/agentctl/usage.go:521"
+          "location": "tools/agentctl/usage.go:524"
         },
         {
-          "object": "tools/agentctl/usage.go:550#waitQuotaRefreshLock",
+          "object": "tools/agentctl/usage.go:553#waitQuotaRefreshLock",
           "symbol": "waitQuotaRefreshLock",
-          "location": "tools/agentctl/usage.go:550"
+          "location": "tools/agentctl/usage.go:553"
         },
         {
-          "object": "tools/agentctl/usage.go:571#lockCodexQuota",
+          "object": "tools/agentctl/usage.go:574#lockCodexQuota",
           "symbol": "lockCodexQuota",
-          "location": "tools/agentctl/usage.go:571"
+          "location": "tools/agentctl/usage.go:574"
         },
         {
-          "object": "tools/agentctl/usage.go:615#snapByScript",
+          "object": "tools/agentctl/usage.go:618#snapByScript",
           "symbol": "snapByScript",
-          "location": "tools/agentctl/usage.go:615"
+          "location": "tools/agentctl/usage.go:618"
         },
         {
-          "object": "tools/agentctl/usage.go:685#quotaScriptError.Error",
+          "object": "tools/agentctl/usage.go:688#quotaScriptError.Error",
           "symbol": "Error",
-          "location": "tools/agentctl/usage.go:685"
+          "location": "tools/agentctl/usage.go:688"
         },
         {
-          "object": "tools/agentctl/usage.go:689#quotaScriptError.Unwrap",
+          "object": "tools/agentctl/usage.go:692#quotaScriptError.Unwrap",
           "symbol": "Unwrap",
-          "location": "tools/agentctl/usage.go:689"
+          "location": "tools/agentctl/usage.go:692"
         },
         {
-          "object": "tools/agentctl/usage.go:742#snapUsagePanel",
+          "object": "tools/agentctl/usage.go:745#snapUsagePanel",
           "symbol": "snapUsagePanel",
-          "location": "tools/agentctl/usage.go:742"
+          "location": "tools/agentctl/usage.go:745"
         },
         {
-          "object": "tools/agentctl/usage.go:1098#waitPane",
+          "object": "tools/agentctl/usage.go:1101#waitPane",
           "symbol": "waitPane",
-          "location": "tools/agentctl/usage.go:1098"
+          "location": "tools/agentctl/usage.go:1101"
         },
         {
-          "object": "tools/agentctl/usage.go:1114#pauseQuotaPanel",
+          "object": "tools/agentctl/usage.go:1117#pauseQuotaPanel",
           "symbol": "pauseQuotaPanel",
-          "location": "tools/agentctl/usage.go:1114"
+          "location": "tools/agentctl/usage.go:1117"
         },
         {
           "object": "tools/agentctl/usage_test.go:578#TestCmdQuotaRefreshIfStale",
@@ -3062,15 +3184,15 @@
         "tools/agentctl/usage.go:421#quotaDashboardSpecs",
         "tools/agentctl/usage.go:435#quotaRefreshAllError.Error",
         "tools/agentctl/usage.go:456#cmdQuotaRefreshAll",
-        "tools/agentctl/usage.go:521#refreshOrdinaryQuotaSpecs",
-        "tools/agentctl/usage.go:550#waitQuotaRefreshLock",
-        "tools/agentctl/usage.go:571#lockCodexQuota",
-        "tools/agentctl/usage.go:615#snapByScript",
-        "tools/agentctl/usage.go:685#quotaScriptError.Error",
-        "tools/agentctl/usage.go:689#quotaScriptError.Unwrap",
-        "tools/agentctl/usage.go:742#snapUsagePanel",
-        "tools/agentctl/usage.go:1098#waitPane",
-        "tools/agentctl/usage.go:1114#pauseQuotaPanel",
+        "tools/agentctl/usage.go:524#refreshOrdinaryQuotaSpecs",
+        "tools/agentctl/usage.go:553#waitQuotaRefreshLock",
+        "tools/agentctl/usage.go:574#lockCodexQuota",
+        "tools/agentctl/usage.go:618#snapByScript",
+        "tools/agentctl/usage.go:688#quotaScriptError.Error",
+        "tools/agentctl/usage.go:692#quotaScriptError.Unwrap",
+        "tools/agentctl/usage.go:745#snapUsagePanel",
+        "tools/agentctl/usage.go:1101#waitPane",
+        "tools/agentctl/usage.go:1117#pauseQuotaPanel",
         "tools/agentctl/usage_test.go:578#TestCmdQuotaRefreshIfStale",
         "tools/agentctl/usage_test.go:628#TestQuotaRefreshScript",
         "tools/agentctl/usage_test.go:760#TestGlmCodeSnapScript",
@@ -3773,8 +3895,8 @@
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:521#refreshOrdinaryQuotaSpecs",
-          "location": "tools/agentctl/usage.go:521",
+          "object": "tools/agentctl/usage.go:524#refreshOrdinaryQuotaSpecs",
+          "location": "tools/agentctl/usage.go:524",
           "observation": "Обходит обычные профили под общим замком и заполняет их позиции результатов.",
           "result": "checked",
           "check": "meaning",
@@ -3784,35 +3906,35 @@
               "word": "refresh",
               "meaning": "обновить снимок",
               "fact": "Обходит обычные профили под общим замком и заполняет их позиции результатов.",
-              "location": "tools/agentctl/usage.go:540",
+              "location": "tools/agentctl/usage.go:543",
               "result": "checked"
             },
             {
               "word": "Ordinary",
               "meaning": "профили без отдельного съёма",
               "fact": "Обходит обычные профили под общим замком и заполняет их позиции результатов.",
-              "location": "tools/agentctl/usage.go:540",
+              "location": "tools/agentctl/usage.go:543",
               "result": "checked"
             },
             {
               "word": "Quota",
               "meaning": "квота подписки",
               "fact": "Обходит обычные профили под общим замком и заполняет их позиции результатов.",
-              "location": "tools/agentctl/usage.go:540",
+              "location": "tools/agentctl/usage.go:543",
               "result": "checked"
             },
             {
               "word": "Specs",
               "meaning": "описания подписок",
               "fact": "Обходит обычные профили под общим замком и заполняет их позиции результатов.",
-              "location": "tools/agentctl/usage.go:540",
+              "location": "tools/agentctl/usage.go:543",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:521#refreshOrdinaryQuotaSpecs",
-          "location": "tools/agentctl/usage.go:521",
+          "object": "tools/agentctl/usage.go:524#refreshOrdinaryQuotaSpecs",
+          "location": "tools/agentctl/usage.go:524",
           "observation": "Какой получатель использует полный результат refreshOrdinaryQuotaSpecs в ветке отказа или отмены?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -3821,15 +3943,15 @@
             "question": [
               {
                 "text": "Какой получатель использует полный результат refreshOrdinaryQuotaSpecs в ветке отказа или отмены?",
-                "location": "tools/agentctl/usage.go:521"
+                "location": "tools/agentctl/usage.go:524"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:521#refreshOrdinaryQuotaSpecs",
-          "location": "tools/agentctl/usage.go:521",
+          "object": "tools/agentctl/usage.go:524#refreshOrdinaryQuotaSpecs",
+          "location": "tools/agentctl/usage.go:524",
           "observation": "Какое временное или сохранённое состояние refreshOrdinaryQuotaSpecs меняет до отказа и кто затем его читает?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -3838,22 +3960,22 @@
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние refreshOrdinaryQuotaSpecs меняет до отказа и кто затем его читает?",
-                "location": "tools/agentctl/usage.go:521"
+                "location": "tools/agentctl/usage.go:524"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:550#waitQuotaRefreshLock",
-          "location": "tools/agentctl/usage.go:550",
+          "object": "tools/agentctl/usage.go:553#waitQuotaRefreshLock",
+          "location": "tools/agentctl/usage.go:553",
           "observation": "Функция возвращает только исход операции в виде ошибки или nil.",
           "result": "not_applicable",
           "check": "result"
         },
         {
-          "object": "tools/agentctl/usage.go:550#waitQuotaRefreshLock",
-          "location": "tools/agentctl/usage.go:550",
+          "object": "tools/agentctl/usage.go:553#waitQuotaRefreshLock",
+          "location": "tools/agentctl/usage.go:553",
           "observation": "Повторяет попытку получения общего замка до успеха, отмены или срока.",
           "result": "checked",
           "check": "meaning",
@@ -3863,35 +3985,35 @@
               "word": "wait",
               "meaning": "дождаться получения",
               "fact": "Повторяет попытку получения общего замка до успеха, отмены или срока.",
-              "location": "tools/agentctl/usage.go:562",
+              "location": "tools/agentctl/usage.go:565",
               "result": "checked"
             },
             {
               "word": "Quota",
               "meaning": "квота подписки",
               "fact": "Повторяет попытку получения общего замка до успеха, отмены или срока.",
-              "location": "tools/agentctl/usage.go:562",
+              "location": "tools/agentctl/usage.go:565",
               "result": "checked"
             },
             {
               "word": "Refresh",
               "meaning": "обновить снимок",
               "fact": "Повторяет попытку получения общего замка до успеха, отмены или срока.",
-              "location": "tools/agentctl/usage.go:562",
+              "location": "tools/agentctl/usage.go:565",
               "result": "checked"
             },
             {
               "word": "Lock",
               "meaning": "замок съёма",
               "fact": "Повторяет попытку получения общего замка до успеха, отмены или срока.",
-              "location": "tools/agentctl/usage.go:562",
+              "location": "tools/agentctl/usage.go:565",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:550#waitQuotaRefreshLock",
-          "location": "tools/agentctl/usage.go:550",
+          "object": "tools/agentctl/usage.go:553#waitQuotaRefreshLock",
+          "location": "tools/agentctl/usage.go:553",
           "observation": "Какое временное или сохранённое состояние waitQuotaRefreshLock меняет до отказа и кто затем его читает?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -3900,15 +4022,15 @@
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние waitQuotaRefreshLock меняет до отказа и кто затем его читает?",
-                "location": "tools/agentctl/usage.go:550"
+                "location": "tools/agentctl/usage.go:553"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:571#lockCodexQuota",
-          "location": "tools/agentctl/usage.go:571",
+          "object": "tools/agentctl/usage.go:574#lockCodexQuota",
+          "location": "tools/agentctl/usage.go:574",
           "observation": "Возвращает открытый дескриптор под flock либо ошибку и закрывает файл при отказе.",
           "result": "checked",
           "check": "meaning",
@@ -3918,28 +4040,28 @@
               "word": "lock",
               "meaning": "получить замок",
               "fact": "Возвращает открытый дескриптор под flock либо ошибку и закрывает файл при отказе.",
-              "location": "tools/agentctl/usage.go:588",
+              "location": "tools/agentctl/usage.go:591",
               "result": "checked"
             },
             {
               "word": "Codex",
               "meaning": "подписка Codex",
               "fact": "Возвращает открытый дескриптор под flock либо ошибку и закрывает файл при отказе.",
-              "location": "tools/agentctl/usage.go:588",
+              "location": "tools/agentctl/usage.go:591",
               "result": "checked"
             },
             {
               "word": "Quota",
               "meaning": "квота подписки",
               "fact": "Возвращает открытый дескриптор под flock либо ошибку и закрывает файл при отказе.",
-              "location": "tools/agentctl/usage.go:588",
+              "location": "tools/agentctl/usage.go:591",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:571#lockCodexQuota",
-          "location": "tools/agentctl/usage.go:571",
+          "object": "tools/agentctl/usage.go:574#lockCodexQuota",
+          "location": "tools/agentctl/usage.go:574",
           "observation": "Какой получатель использует полный результат lockCodexQuota в ветке отказа или отмены?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -3948,15 +4070,15 @@
             "question": [
               {
                 "text": "Какой получатель использует полный результат lockCodexQuota в ветке отказа или отмены?",
-                "location": "tools/agentctl/usage.go:571"
+                "location": "tools/agentctl/usage.go:574"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:571#lockCodexQuota",
-          "location": "tools/agentctl/usage.go:571",
+          "object": "tools/agentctl/usage.go:574#lockCodexQuota",
+          "location": "tools/agentctl/usage.go:574",
           "observation": "Какое временное или сохранённое состояние lockCodexQuota меняет до отказа и кто затем его читает?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -3965,15 +4087,15 @@
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние lockCodexQuota меняет до отказа и кто затем его читает?",
-                "location": "tools/agentctl/usage.go:571"
+                "location": "tools/agentctl/usage.go:574"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:615#snapByScript",
-          "location": "tools/agentctl/usage.go:615",
+          "object": "tools/agentctl/usage.go:618#snapByScript",
+          "location": "tools/agentctl/usage.go:618",
           "observation": "съём через скрипт проверяет выход и возвращает разобранный снимок",
           "result": "checked",
           "check": "meaning",
@@ -3983,28 +4105,28 @@
               "word": "snap",
               "meaning": "снятие снимка",
               "fact": "съём через скрипт проверяет выход и возвращает разобранный снимок",
-              "location": "tools/agentctl/usage.go:663",
+              "location": "tools/agentctl/usage.go:666",
               "result": "checked"
             },
             {
               "word": "By",
               "meaning": "источник",
               "fact": "съём через скрипт проверяет выход и возвращает разобранный снимок",
-              "location": "tools/agentctl/usage.go:663",
+              "location": "tools/agentctl/usage.go:666",
               "result": "checked"
             },
             {
               "word": "Script",
               "meaning": "скрипт",
               "fact": "съём через скрипт проверяет выход и возвращает разобранный снимок",
-              "location": "tools/agentctl/usage.go:663",
+              "location": "tools/agentctl/usage.go:666",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:615#snapByScript",
-          "location": "tools/agentctl/usage.go:615",
+          "object": "tools/agentctl/usage.go:618#snapByScript",
+          "location": "tools/agentctl/usage.go:618",
           "observation": "Какой получатель использует полный результат snapByScript в ветке отказа или отмены?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -4013,15 +4135,15 @@
             "question": [
               {
                 "text": "Какой получатель использует полный результат snapByScript в ветке отказа или отмены?",
-                "location": "tools/agentctl/usage.go:615"
+                "location": "tools/agentctl/usage.go:618"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:615#snapByScript",
-          "location": "tools/agentctl/usage.go:615",
+          "object": "tools/agentctl/usage.go:618#snapByScript",
+          "location": "tools/agentctl/usage.go:618",
           "observation": "Какое временное или сохранённое состояние snapByScript меняет до отказа и кто затем его читает?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -4030,15 +4152,15 @@
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние snapByScript меняет до отказа и кто затем его читает?",
-                "location": "tools/agentctl/usage.go:615"
+                "location": "tools/agentctl/usage.go:618"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:685#quotaScriptError.Error",
-          "location": "tools/agentctl/usage.go:685",
+          "object": "tools/agentctl/usage.go:688#quotaScriptError.Error",
+          "location": "tools/agentctl/usage.go:688",
           "observation": "Форматирует путь скрипта, исход процесса и текст причины для stderr.",
           "result": "checked",
           "check": "meaning",
@@ -4048,21 +4170,21 @@
               "word": "Error",
               "meaning": "текст ошибки",
               "fact": "Форматирует путь скрипта, исход процесса и текст причины для stderr.",
-              "location": "tools/agentctl/usage.go:686",
+              "location": "tools/agentctl/usage.go:689",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:685#quotaScriptError.Error",
-          "location": "tools/agentctl/usage.go:685",
+          "object": "tools/agentctl/usage.go:688#quotaScriptError.Error",
+          "location": "tools/agentctl/usage.go:688",
           "observation": "Форматирует путь скрипта, исход процесса и текст причины для stderr. Какой потребитель получает итог и как он обрабатывает отказ?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
-                "location": "tools/agentctl/usage.go:685",
+                "location": "tools/agentctl/usage.go:688",
                 "text": "Форматирует путь скрипта, исход процесса и текст причины для stderr. Какой потребитель получает итог и как он обрабатывает отказ?"
               }
             ]
@@ -4071,15 +4193,15 @@
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:685#quotaScriptError.Error",
-          "location": "tools/agentctl/usage.go:685",
+          "object": "tools/agentctl/usage.go:688#quotaScriptError.Error",
+          "location": "tools/agentctl/usage.go:688",
           "observation": "Операция читает вход и работает с локальными строками или структурой декодирования. Предметное состояние не меняется.",
           "result": "not_applicable",
           "check": "writes"
         },
         {
-          "object": "tools/agentctl/usage.go:689#quotaScriptError.Unwrap",
-          "location": "tools/agentctl/usage.go:689",
+          "object": "tools/agentctl/usage.go:692#quotaScriptError.Unwrap",
+          "location": "tools/agentctl/usage.go:692",
           "observation": "Возвращает исходную ошибку процесса через контракт errors.Unwrap.",
           "result": "checked",
           "check": "meaning",
@@ -4089,21 +4211,21 @@
               "word": "Unwrap",
               "meaning": "исходная причина",
               "fact": "Возвращает исходную ошибку процесса через контракт errors.Unwrap.",
-              "location": "tools/agentctl/usage.go:689",
+              "location": "tools/agentctl/usage.go:692",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:689#quotaScriptError.Unwrap",
-          "location": "tools/agentctl/usage.go:689",
+          "object": "tools/agentctl/usage.go:692#quotaScriptError.Unwrap",
+          "location": "tools/agentctl/usage.go:692",
           "observation": "Возвращает исходную ошибку процесса через контракт errors.Unwrap. Какой потребитель получает итог и как он обрабатывает отказ?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
-                "location": "tools/agentctl/usage.go:689",
+                "location": "tools/agentctl/usage.go:692",
                 "text": "Возвращает исходную ошибку процесса через контракт errors.Unwrap. Какой потребитель получает итог и как он обрабатывает отказ?"
               }
             ]
@@ -4112,15 +4234,15 @@
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:689#quotaScriptError.Unwrap",
-          "location": "tools/agentctl/usage.go:689",
+          "object": "tools/agentctl/usage.go:692#quotaScriptError.Unwrap",
+          "location": "tools/agentctl/usage.go:692",
           "observation": "Операция читает вход и работает с локальными строками или структурой декодирования. Предметное состояние не меняется.",
           "result": "not_applicable",
           "check": "writes"
         },
         {
-          "object": "tools/agentctl/usage.go:742#snapUsagePanel",
-          "location": "tools/agentctl/usage.go:742",
+          "object": "tools/agentctl/usage.go:745#snapUsagePanel",
+          "location": "tools/agentctl/usage.go:745",
           "observation": "съём через панель usage читает кадры tmux и возвращает снимок бакетов",
           "result": "checked",
           "check": "meaning",
@@ -4130,28 +4252,28 @@
               "word": "snap",
               "meaning": "снятие снимка",
               "fact": "съём через панель usage читает кадры tmux и возвращает снимок бакетов",
-              "location": "tools/agentctl/usage.go:860",
+              "location": "tools/agentctl/usage.go:863",
               "result": "checked"
             },
             {
               "word": "Usage",
               "meaning": "расход",
               "fact": "съём через панель usage читает кадры tmux и возвращает снимок бакетов",
-              "location": "tools/agentctl/usage.go:860",
+              "location": "tools/agentctl/usage.go:863",
               "result": "checked"
             },
             {
               "word": "Panel",
               "meaning": "панель клиента",
               "fact": "съём через панель usage читает кадры tmux и возвращает снимок бакетов",
-              "location": "tools/agentctl/usage.go:860",
+              "location": "tools/agentctl/usage.go:863",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:742#snapUsagePanel",
-          "location": "tools/agentctl/usage.go:742",
+          "object": "tools/agentctl/usage.go:745#snapUsagePanel",
+          "location": "tools/agentctl/usage.go:745",
           "observation": "Какой получатель использует полный результат snapUsagePanel в ветке отказа или отмены?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -4160,15 +4282,15 @@
             "question": [
               {
                 "text": "Какой получатель использует полный результат snapUsagePanel в ветке отказа или отмены?",
-                "location": "tools/agentctl/usage.go:742"
+                "location": "tools/agentctl/usage.go:745"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:742#snapUsagePanel",
-          "location": "tools/agentctl/usage.go:742",
+          "object": "tools/agentctl/usage.go:745#snapUsagePanel",
+          "location": "tools/agentctl/usage.go:745",
           "observation": "Какое временное или сохранённое состояние snapUsagePanel меняет до отказа и кто затем его читает?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -4177,15 +4299,15 @@
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние snapUsagePanel меняет до отказа и кто затем его читает?",
-                "location": "tools/agentctl/usage.go:742"
+                "location": "tools/agentctl/usage.go:745"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/agentctl/usage.go:1098#waitPane",
-          "location": "tools/agentctl/usage.go:1098",
+          "object": "tools/agentctl/usage.go:1101#waitPane",
+          "location": "tools/agentctl/usage.go:1101",
           "observation": "ожидание панели повторяет чтение, пока условие готовности не выполнится или не наступит отказ",
           "result": "checked",
           "check": "meaning",
@@ -4195,35 +4317,35 @@
               "word": "wait",
               "meaning": "ожидание",
               "fact": "ожидание панели повторяет чтение, пока условие готовности не выполнится или не наступит отказ",
-              "location": "tools/agentctl/usage.go:1102",
+              "location": "tools/agentctl/usage.go:1105",
               "result": "checked"
             },
             {
               "word": "Pane",
               "meaning": "кадр панели tmux",
               "fact": "ожидание панели повторяет чтение, пока условие готовности не выполнится или не наступит отказ",
-              "location": "tools/agentctl/usage.go:1102",
+              "location": "tools/agentctl/usage.go:1105",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:1098#waitPane",
-          "location": "tools/agentctl/usage.go:1098",
+          "object": "tools/agentctl/usage.go:1101#waitPane",
+          "location": "tools/agentctl/usage.go:1101",
           "observation": "Функция возвращает только исход операции в виде ошибки или nil.",
           "result": "not_applicable",
           "check": "result"
         },
         {
-          "object": "tools/agentctl/usage.go:1098#waitPane",
-          "location": "tools/agentctl/usage.go:1102",
+          "object": "tools/agentctl/usage.go:1101#waitPane",
+          "location": "tools/agentctl/usage.go:1105",
           "observation": "Ожидание проверяет состояние или время и возвращает ошибку. Запись предметных данных отсутствует.",
           "result": "not_applicable",
           "check": "writes"
         },
         {
-          "object": "tools/agentctl/usage.go:1114#pauseQuotaPanel",
-          "location": "tools/agentctl/usage.go:1114",
+          "object": "tools/agentctl/usage.go:1117#pauseQuotaPanel",
+          "location": "tools/agentctl/usage.go:1117",
           "observation": "пауза между вызовами панели заканчивается по таймеру или отмене",
           "result": "checked",
           "check": "meaning",
@@ -4233,35 +4355,35 @@
               "word": "pause",
               "meaning": "пауза",
               "fact": "пауза между вызовами панели заканчивается по таймеру или отмене",
-              "location": "tools/agentctl/usage.go:1118",
+              "location": "tools/agentctl/usage.go:1121",
               "result": "checked"
             },
             {
               "word": "Quota",
               "meaning": "квота",
               "fact": "пауза между вызовами панели заканчивается по таймеру или отмене",
-              "location": "tools/agentctl/usage.go:1118",
+              "location": "tools/agentctl/usage.go:1121",
               "result": "checked"
             },
             {
               "word": "Panel",
               "meaning": "панель клиента",
               "fact": "пауза между вызовами панели заканчивается по таймеру или отмене",
-              "location": "tools/agentctl/usage.go:1118",
+              "location": "tools/agentctl/usage.go:1121",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:1114#pauseQuotaPanel",
-          "location": "tools/agentctl/usage.go:1114",
+          "object": "tools/agentctl/usage.go:1117#pauseQuotaPanel",
+          "location": "tools/agentctl/usage.go:1117",
           "observation": "Функция возвращает только исход операции в виде ошибки или nil.",
           "result": "not_applicable",
           "check": "result"
         },
         {
-          "object": "tools/agentctl/usage.go:1114#pauseQuotaPanel",
-          "location": "tools/agentctl/usage.go:1118",
+          "object": "tools/agentctl/usage.go:1117#pauseQuotaPanel",
+          "location": "tools/agentctl/usage.go:1121",
           "observation": "Ожидание проверяет состояние или время и возвращает ошибку. Запись предметных данных отсутствует.",
           "result": "not_applicable",
           "check": "writes"
@@ -7230,8 +7352,8 @@
       "reason": "Выводы проверены по указанным местам на вершине.",
       "evidence": [
         {
-          "object": "tools/agentctl/usage.go:538",
-          "location": "tools/agentctl/usage.go:538",
+          "object": "tools/agentctl/usage.go:541",
+          "location": "tools/agentctl/usage.go:541",
           "observation": "Операция ждёт получения замка, результатом становится доступ.",
           "result": "checked"
         },
@@ -7261,7 +7383,7 @@
         },
         {
           "object": "Блокировка",
-          "location": "tools/agentctl/usage.go:571",
+          "location": "tools/agentctl/usage.go:574",
           "observation": "lockCodexQuota означает захват замка именно для съёма Codex и возвращает владеющий дескриптор.",
           "result": "checked"
         },
@@ -7307,7 +7429,7 @@
         },
         {
           "object": "Замки",
-          "location": "tools/agentctl/usage.go:525",
+          "location": "tools/agentctl/usage.go:528",
           "observation": "Имя ordinary отличает общий обход, имя Codex отличает только один профиль. Оба места описывают один срок ожидания.",
           "result": "checked"
         },
@@ -7347,7 +7469,7 @@
         },
         {
           "object": "Срок замка",
-          "location": "tools/agentctl/usage.go:548",
+          "location": "tools/agentctl/usage.go:551",
           "observation": "Две минуты заданы time.Duration. Время сохранения берётся из часов плюс прошедшее ожидание.",
           "result": "checked"
         },
@@ -7399,7 +7521,7 @@
         },
         {
           "object": "Замок",
-          "location": "tools/agentctl/usage.go:576",
+          "location": "tools/agentctl/usage.go:579",
           "observation": "lock живёт внутри функции и передаётся наружу как ресурс под явным именем.",
           "result": "checked"
         },
@@ -7433,7 +7555,7 @@
         },
         {
           "object": "Общий обход",
-          "location": "tools/agentctl/usage.go:521",
+          "location": "tools/agentctl/usage.go:524",
           "observation": "specs и results задают соответствие входа и выхода; ifStale передаёт политику, forced исключает только один индекс, dashboard управляет ожиданием, ctx отменяет ожидание и съём, now задаёт часы.",
           "result": "checked"
         },
@@ -7944,11 +8066,11 @@
       "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
       "applicability": "applicable",
       "result": "violated",
-      "reason": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
+      "reason": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
       "evidence": [
         {
-          "object": "tools/agentctl/usage.go:534",
-          "location": "tools/agentctl/usage.go:534",
+          "object": "tools/agentctl/usage.go:537",
+          "location": "tools/agentctl/usage.go:537",
           "observation": "Истечение срока возвращается ошибкой с причиной.",
           "result": "checked"
         },
@@ -7960,13 +8082,13 @@
         },
         {
           "object": "Срок",
-          "location": "tools/agentctl/usage.go:600",
+          "location": "tools/agentctl/usage.go:603",
           "observation": "Про причину ожидания указаны ресурс и срок. При системной ошибке open и flock сохраняется исходная причина через %w.",
           "result": "checked"
         },
         {
           "object": "Обычный обход",
-          "location": "tools/agentctl/usage.go:532",
+          "location": "tools/agentctl/usage.go:535",
           "observation": "У ошибки принятия общего замка сохраняется контекст остальных подписок; CLI выводит её вместе со счётом.",
           "result": "checked"
         },
@@ -7987,10 +8109,16 @@
         },
         {
           "object": "Ошибка запуска скрипта",
-          "location": "tools/agentctl/usage.go:487",
-          "observation": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
+          "location": "tools/agentctl/usage.go:489",
+          "observation": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
+          "result": "checked"
+        },
+        {
+          "object": "Отсутствующий файл съёмщика",
+          "location": "tools/dashboard/quota.go:690",
+          "observation": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
           "result": "violated",
-          "heading": "### Ошибка запуска съёмщика теряет причину"
+          "heading": "### Плашка теряет причину отсутствия съёмщика"
         }
       ]
     },
@@ -8000,7 +8128,7 @@
       "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
       "applicability": "applicable",
       "result": "violated",
-      "reason": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
+      "reason": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
       "evidence": [
         {
           "object": "tools/agentctl/main.go:481",
@@ -8009,8 +8137,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/agentctl/usage.go:560",
-          "location": "tools/agentctl/usage.go:560",
+          "object": "tools/agentctl/usage.go:563",
+          "location": "tools/agentctl/usage.go:563",
           "observation": "При занятом замке выведен срок и путь замка.",
           "result": "checked"
         },
@@ -8028,10 +8156,16 @@
         },
         {
           "object": "Ошибка запуска скрипта",
-          "location": "tools/agentctl/usage.go:487",
-          "observation": "Файл съёмщика Codex имеет режим 0644. В журнале есть permission denied, а fail.detail сообщает только «причины в stderr нет». Причина соседнего скрипта доходит до API.",
+          "location": "tools/agentctl/usage.go:489",
+          "observation": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
+          "result": "checked"
+        },
+        {
+          "object": "Отсутствующий файл съёмщика",
+          "location": "tools/dashboard/quota.go:690",
+          "observation": "При удалении файла Codex статический путь в сообщении stat предшествует причине. С переводом строки API отдаёт «харнес codex: съёмщика .../kit». С длинным обычным путём API обрезает причину ОС. Снимки 24% и 20% и отказ соседа сохранились.",
           "result": "violated",
-          "heading": "### Ошибка запуска съёмщика теряет причину"
+          "heading": "### Плашка теряет причину отсутствия съёмщика"
         }
       ]
     },
@@ -8085,18 +8219,18 @@
             "tools/agentctl/usage.go:324",
             "tools/agentctl/usage.go:400",
             "tools/agentctl/usage.go:439",
-            "tools/agentctl/usage.go:569",
-            "tools/agentctl/usage.go:608",
-            "tools/agentctl/usage.go:626",
-            "tools/agentctl/usage.go:637",
-            "tools/agentctl/usage.go:664",
-            "tools/agentctl/usage.go:740",
-            "tools/agentctl/usage.go:747",
-            "tools/agentctl/usage.go:768",
-            "tools/agentctl/usage.go:799",
-            "tools/agentctl/usage.go:814",
-            "tools/agentctl/usage.go:823",
-            "tools/agentctl/usage.go:852"
+            "tools/agentctl/usage.go:572",
+            "tools/agentctl/usage.go:611",
+            "tools/agentctl/usage.go:629",
+            "tools/agentctl/usage.go:640",
+            "tools/agentctl/usage.go:667",
+            "tools/agentctl/usage.go:743",
+            "tools/agentctl/usage.go:750",
+            "tools/agentctl/usage.go:771",
+            "tools/agentctl/usage.go:802",
+            "tools/agentctl/usage.go:817",
+            "tools/agentctl/usage.go:826",
+            "tools/agentctl/usage.go:855"
           ]
         },
         {
@@ -8392,18 +8526,18 @@
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:569",
+          "object": "tools/agentctl/usage.go:572",
           "symbol": "lockCodexQuota",
-          "location": "tools/agentctl/usage.go:569",
+          "location": "tools/agentctl/usage.go:572",
           "comment_fragments": [
             "Файл не удаляется: flock освобождается при закрытии дескриптора или выходе процесса.",
             "У всех съёмщиков Codex остаётся один и тот же замок."
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:608",
+          "object": "tools/agentctl/usage.go:611",
           "symbol": "snapByScript",
-          "location": "tools/agentctl/usage.go:608",
+          "location": "tools/agentctl/usage.go:611",
           "comment_fragments": [
             "snapByScript зовёт сменный съёмщик из kit/harness/snap/.",
             "Контракт разобран в docs/lld/DK-033-universal-kit.md, раздел «Контракт съёмщика»: stdin не даётся, в окружении имя харнеса, бюджет и каталог машинного хозяйства, stdout это готовый текст снимка, а отказ это ненулевой код с человеческой причиной в stderr.",
@@ -8411,42 +8545,42 @@
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:626",
+          "object": "tools/agentctl/usage.go:629",
           "symbol": "snapByScript",
-          "location": "tools/agentctl/usage.go:626",
+          "location": "tools/agentctl/usage.go:629",
           "comment_fragments": [
             "Скрипт может ждать дочерний клиент, поэтому отмена снимает всю группу."
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:637",
+          "object": "tools/agentctl/usage.go:640",
           "symbol": "snapByScript",
-          "location": "tools/agentctl/usage.go:637",
+          "location": "tools/agentctl/usage.go:640",
           "comment_fragments": [
             "Каталог съёмщика называется тем же правилом, что и каталог панели (panelDir): доверенное дерево, иначе служебный пустой каталог под домом.",
             "Наследуемый каталог раньше уходил скрипту молча, а launchd-обёртка поднимала его в корне файловой системы, и поднименное дерево обходило весь диск с диалогами доступа macOS на имя дашборда (DK-1373)."
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:664",
+          "object": "tools/agentctl/usage.go:667",
           "symbol": "snapByScript",
-          "location": "tools/agentctl/usage.go:664",
+          "location": "tools/agentctl/usage.go:667",
           "comment_fragments": [
             "Разбор снимка прощает битую строку, а вывод съёмщика нет: файл на диске пишется руками и переживает смену панели, а тут говорит машина, и её «почти снимок» лучше отбросить целиком, чем записать наполовину."
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:740",
+          "object": "tools/agentctl/usage.go:743",
           "symbol": "snapUsagePanel",
-          "location": "tools/agentctl/usage.go:740",
+          "location": "tools/agentctl/usage.go:743",
           "comment_fragments": [
             "snapUsagePanel это встроенный съёмщик Claude Code: одноразовая tmux-сессия с клиентом, панель /usage, capture-pane."
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:747",
+          "object": "tools/agentctl/usage.go:750",
           "symbol": "snapUsagePanel",
-          "location": "tools/agentctl/usage.go:747",
+          "location": "tools/agentctl/usage.go:750",
           "comment_fragments": [
             "Путь клиента разрешается здесь, в процессе съёмщика, и уезжает в tmux абсолютом.",
             "Сессию поднимает логин-оболочка, её профиль ставит свои префиксы PATH вперёд всего остального, и клиент по имени доставался не тот, которого выбрал съёмщик (DK-1307): профиль не участвует в выборе клиента.",
@@ -8454,45 +8588,45 @@
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:768",
+          "object": "tools/agentctl/usage.go:771",
           "symbol": "snapUsagePanel",
-          "location": "tools/agentctl/usage.go:768",
+          "location": "tools/agentctl/usage.go:771",
           "comment_fragments": [
             "Каталог подъёма называется всегда (panelDir): доверенное дерево, иначе служебный пустой каталог под домом харнеса.",
             "Без «-c» клиент брал рабочий каталог agentctl, а под launchd это корень файловой системы, и обход дерева поднимал диалоги доступа macOS (DK-1163)."
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:799",
+          "object": "tools/agentctl/usage.go:802",
           "symbol": "snapUsagePanel",
-          "location": "tools/agentctl/usage.go:799",
+          "location": "tools/agentctl/usage.go:802",
           "comment_fragments": [
             "Enter уходит только после того, как набранное видно в панели.",
             "Слэш открывает список команд, и в пустой список Enter попал бы мимо; а на незнакомом экране, который перехватил ввод, он подтвердил бы подсвеченное там, что бы это ни было."
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:814",
+          "object": "tools/agentctl/usage.go:817",
           "symbol": "snapUsagePanel",
-          "location": "tools/agentctl/usage.go:814",
+          "location": "tools/agentctl/usage.go:817",
           "comment_fragments": [
             "Отказ по частоте обращений панель предлагает пережать сама («r to retry»), и уходить с него с первого раза нельзя: эндпоинт расхода общий на все живые сессии машины, попасть в занятую минуту легко, а платит за это человек застывшим экраном.",
             "Пауза растёт, попыток немного: жать без конца значит держать ту же очередь, из-за которой отказ и пришёл."
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:823",
+          "object": "tools/agentctl/usage.go:826",
           "symbol": "snapUsagePanel",
-          "location": "tools/agentctl/usage.go:823",
+          "location": "tools/agentctl/usage.go:826",
           "comment_fragments": [
             "Отказ клиента ждать бессмысленно, он держится до нажатия «r», так что ожидание обрывается на нём и не съедает весь свой потолок.",
             "Подтвердить его вторым кадром всё равно надо: разовое совпадение отбросило бы годный снимок."
           ]
         },
         {
-          "object": "tools/agentctl/usage.go:852",
+          "object": "tools/agentctl/usage.go:855",
           "symbol": "snapUsagePanel",
-          "location": "tools/agentctl/usage.go:852",
+          "location": "tools/agentctl/usage.go:855",
           "comment_fragments": [
             "Панель так и не досчитала за отпущенное время.",
             "Разобранный кадр с общим бакетом всё равно лучше отказа: без снимка корректор выключен целиком, а про неполноту снимок теперь говорит сам."
@@ -9183,18 +9317,18 @@
         "tools/agentctl/usage.go:324",
         "tools/agentctl/usage.go:400",
         "tools/agentctl/usage.go:439",
-        "tools/agentctl/usage.go:569",
-        "tools/agentctl/usage.go:608",
-        "tools/agentctl/usage.go:626",
-        "tools/agentctl/usage.go:637",
-        "tools/agentctl/usage.go:664",
-        "tools/agentctl/usage.go:740",
-        "tools/agentctl/usage.go:747",
-        "tools/agentctl/usage.go:768",
-        "tools/agentctl/usage.go:799",
-        "tools/agentctl/usage.go:814",
-        "tools/agentctl/usage.go:823",
-        "tools/agentctl/usage.go:852",
+        "tools/agentctl/usage.go:572",
+        "tools/agentctl/usage.go:611",
+        "tools/agentctl/usage.go:629",
+        "tools/agentctl/usage.go:640",
+        "tools/agentctl/usage.go:667",
+        "tools/agentctl/usage.go:743",
+        "tools/agentctl/usage.go:750",
+        "tools/agentctl/usage.go:771",
+        "tools/agentctl/usage.go:802",
+        "tools/agentctl/usage.go:817",
+        "tools/agentctl/usage.go:826",
+        "tools/agentctl/usage.go:855",
         "tools/agentctl/usage_test.go:575",
         "tools/agentctl/usage_test.go:580",
         "tools/agentctl/usage_test.go:596",
@@ -9301,14 +9435,14 @@
         },
         {
           "object": "internal/quotareport/report.go:9",
-          "location": "tools/agentctl/usage.go:507",
+          "location": "tools/agentctl/usage.go:510",
           "observation": "При общем отказе имя подписки не задаётся. Это объясняет пустое поле общего отказа.",
           "result": "checked",
           "comment_quote": "Пусто при отказе всей части тика.",
           "facts": {
             "claim": [
               {
-                "location": "tools/agentctl/usage.go:507",
+                "location": "tools/agentctl/usage.go:510",
                 "text": "При общем отказе имя подписки не задаётся. Это объясняет пустое поле общего отказа.",
                 "quote": "Пусто при отказе всей части тика.",
                 "value": "failures",
@@ -9317,7 +9451,7 @@
             ],
             "purpose": [
               {
-                "location": "tools/agentctl/usage.go:507",
+                "location": "tools/agentctl/usage.go:510",
                 "text": "При общем отказе имя подписки не задаётся. Это объясняет пустое поле общего отказа."
               }
             ]
@@ -9768,8 +9902,8 @@
           "comment_quote": "cmdQuotaRefreshAll освежает снимки переданных подписок машины: на этом режиме стоит периодический съём (тик сторожка цикла цели и демон дашборда), которому активный харнес не указ."
         },
         {
-          "object": "tools/agentctl/usage.go:569",
-          "location": "tools/agentctl/usage.go:588",
+          "object": "tools/agentctl/usage.go:572",
+          "location": "tools/agentctl/usage.go:591",
           "observation": "Сопоставлен каждый фрагмент комментария с реализацией.",
           "result": "checked",
           "facts": {
@@ -9782,7 +9916,7 @@
                 "verdict": "checked"
               },
               {
-                "location": "tools/agentctl/usage.go:572",
+                "location": "tools/agentctl/usage.go:575",
                 "text": "Единая точка съёма закрывает дескриптор после записи либо ошибки.",
                 "quote": "У всех съёмщиков Codex остаётся один и тот же замок.",
                 "value": "quota-refresh-codex.lock",
@@ -9791,7 +9925,7 @@
             ],
             "purpose": [
               {
-                "location": "tools/agentctl/usage.go:569",
+                "location": "tools/agentctl/usage.go:572",
                 "text": "Комментарий объясняет назначение и срок жизни ресурса либо ветви обхода."
               }
             ]
@@ -9799,7 +9933,7 @@
           "comment_quote": "Файл не удаляется: flock освобождается при закрытии дескриптора или выходе процесса."
         },
         {
-          "object": "tools/agentctl/usage.go:608",
+          "object": "tools/agentctl/usage.go:611",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -9825,21 +9959,21 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:608",
+                "location": "tools/agentctl/usage.go:611",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:626",
-          "location": "tools/agentctl/usage.go:628",
+          "object": "tools/agentctl/usage.go:629",
+          "location": "tools/agentctl/usage.go:631",
           "observation": "При отменяемом контексте скрипт получает свою группу и отмена посылается группе, в которую входит его дочерний процесс.",
           "result": "checked",
           "facts": {
             "claim": [
               {
-                "location": "tools/agentctl/usage.go:629",
+                "location": "tools/agentctl/usage.go:632",
                 "text": "При отменяемом контексте скрипт получает свою группу и отмена посылается группе, в которую входит его дочерний процесс.",
                 "quote": "Скрипт может ждать дочерний клиент, поэтому отмена снимает всю группу.",
                 "value": "SIGKILL",
@@ -9848,7 +9982,7 @@
             ],
             "purpose": [
               {
-                "location": "tools/agentctl/usage.go:628",
+                "location": "tools/agentctl/usage.go:631",
                 "text": "При отменяемом контексте скрипт получает свою группу и отмена посылается группе, в которую входит его дочерний процесс."
               }
             ]
@@ -9856,7 +9990,7 @@
           "comment_quote": "Скрипт может ждать дочерний клиент, поэтому отмена снимает всю группу."
         },
         {
-          "object": "tools/agentctl/usage.go:637",
+          "object": "tools/agentctl/usage.go:640",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -9877,14 +10011,14 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:637",
+                "location": "tools/agentctl/usage.go:640",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:664",
+          "object": "tools/agentctl/usage.go:667",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -9900,14 +10034,14 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:664",
+                "location": "tools/agentctl/usage.go:667",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:740",
+          "object": "tools/agentctl/usage.go:743",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -9923,14 +10057,14 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:740",
+                "location": "tools/agentctl/usage.go:743",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:747",
+          "object": "tools/agentctl/usage.go:750",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -9956,14 +10090,14 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:747",
+                "location": "tools/agentctl/usage.go:750",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:768",
+          "object": "tools/agentctl/usage.go:771",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -9984,14 +10118,14 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:768",
+                "location": "tools/agentctl/usage.go:771",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:799",
+          "object": "tools/agentctl/usage.go:802",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -10012,14 +10146,14 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:799",
+                "location": "tools/agentctl/usage.go:802",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:814",
+          "object": "tools/agentctl/usage.go:817",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -10040,14 +10174,14 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:814",
+                "location": "tools/agentctl/usage.go:817",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:823",
+          "object": "tools/agentctl/usage.go:826",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -10068,14 +10202,14 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:823",
+                "location": "tools/agentctl/usage.go:826",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/usage.go:852",
+          "object": "tools/agentctl/usage.go:855",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
@@ -10096,7 +10230,7 @@
             ],
             "question": [
               {
-                "location": "tools/agentctl/usage.go:852",
+                "location": "tools/agentctl/usage.go:855",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
@@ -12140,8 +12274,8 @@
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
       "applicability": "applicable",
-      "result": "checked",
-      "reason": "Вывод подтверждён источниками и проверками в evidence.",
+      "result": "violated",
+      "reason": "При запрете запуска машинное поле reason и плашка содержат permission denied. CLI и API обещают stderr скрипта и не описывают причину ОС.",
       "evidence": [
         {
           "object": "tools/agentctl/README.md:662",
@@ -12179,7 +12313,7 @@
             ],
             "implementation": [
               {
-                "location": "tools/agentctl/usage.go:548",
+                "location": "tools/agentctl/usage.go:551",
                 "text": "При ожидании любого из двух замков установлен предел две минуты."
               }
             ]
@@ -12331,6 +12465,50 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/agentctl/README.md:683",
+          "location": "tools/agentctl/usage.go:489",
+          "observation": "При запрете запуска машинное поле reason и плашка содержат permission denied. CLI и API обещают stderr скрипта и не описывают причину ОС.",
+          "result": "violated",
+          "heading": "### Описание машинного ответа пропускает отказ запуска",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/agentctl/README.md:683",
+                "text": "Описанный источник причины отказа скрипта.",
+                "quote": "текст его stderr или сообщение об отсутствии причины."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:203",
+                "text": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/README.md:2738",
+          "location": "tools/agentctl/usage.go:489",
+          "observation": "При запрете запуска машинное поле reason и плашка содержат permission denied. CLI и API обещают stderr скрипта и не описывают причину ОС.",
+          "result": "violated",
+          "heading": "### Описание машинного ответа пропускает отказ запуска",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/dashboard/README.md:2738",
+                "text": "Описанный источник причины отказа скрипта.",
+                "quote": "причина в ответе API содержит имя подписки и краткий текст из первой строки"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:203",
+                "text": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04."
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -12342,7 +12520,9 @@
         "tools/agentctl/usage.go:331",
         "tools/dashboard/README.md:2743",
         "tools/dashboard/README.md:2744",
-        "tools/dashboard/README.md:2735"
+        "tools/dashboard/README.md:2735",
+        "tools/agentctl/README.md:683",
+        "tools/dashboard/README.md:2738"
       ]
     },
     {
@@ -12491,6 +12671,12 @@
           "object": "tools/dashboard/quota_recovery_test.go:17",
           "location": "tools/dashboard/quota_recovery_test.go:17",
           "observation": "Настоящий бинарь и обработчик проходят для обоих путей из замечания 15. Regcheck красный на 3513dffa0b и зелёный на проверенной вершине.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/dashboard/quota_recovery_test.go:203",
+          "location": "tools/dashboard/quota_recovery_test.go:203",
+          "observation": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
           "result": "checked"
         }
       ]
@@ -12709,6 +12895,38 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/dashboard/quota_recovery_test.go:17",
+          "location": "tools/dashboard/quota_recovery_test.go:19",
+          "observation": "Интеграционная проверка запускает собранный agentctl, оба скрипта и реальный обработчик через Recorder.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:17",
+                "text": "Вход в проверку с явным отбором по имени."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:19",
+                "text": "Собирается агент, который запускается штатным тиком дашборда."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:147",
+                "text": "Пакетный go test выбирает весь пакет. Отдельного отбора юнитов в обёртке нет."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:17",
+                "text": "Адресный go test -run ^TestQuotaRecoveryWhileOrdinaryRefreshRuns$ выполнен."
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -12718,7 +12936,8 @@
         "tools/dashboard/quota_test.go:632",
         "tools/dashboard/quota_test.go:792",
         "tools/agentctl/usage_test.go:1702",
-        "tools/agentctl/usage_test.go:1744"
+        "tools/agentctl/usage_test.go:1744",
+        "tools/dashboard/quota_recovery_test.go:17"
       ]
     },
     {
@@ -13227,8 +13446,8 @@
       "source": "common-tests",
       "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
       "applicability": "applicable",
-      "result": "pending",
-      "reason": "Сохранены сверенные доказательства. Оставшиеся вопросы указаны у объектов и в итоговом отчёте.",
+      "result": "checked",
+      "reason": "TestMain обоих модулей использует runsguard. Тест штатного тика использует временный дом.",
       "evidence": [
         {
           "object": "tools/agentctl/touch_test.go:36",
@@ -13244,18 +13463,9 @@
         },
         {
           "object": "tools/dashboard/quota_recovery_test.go:17",
-          "location": "tools/dashboard/quota.go:680",
-          "observation": "tools/dashboard/quota_recovery_test.go:17. Как изменившийся участок подтверждает прежний вывод по TEST-009?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/quota.go:680",
-                "text": "tools/dashboard/quota_recovery_test.go:17. Как изменившийся участок подтверждает прежний вывод по TEST-009?"
-              }
-            ]
-          }
+          "location": "tools/dashboard/quota_recovery_test.go:37",
+          "observation": "Фикстура подменяет дом и DEVKIT_DASH_HOME до запуска agentctl. Пакетный TestMain в tools/dashboard/tasks_test.go:148 использует runsguard.",
+          "result": "checked"
         }
       ]
     },

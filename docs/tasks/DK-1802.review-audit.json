@@ -28,7 +28,7 @@
   },
   "base_sha": "43e904d150c74c6ccb92546528e0cf4d70111a65",
   "code_hash": "058168e8947468d6e2a4456acd8e722fd5da79a6a132675eac2ea5dbe3035404",
-  "head_sha": "61bfadf88824351ec682573af0645ef4a79b4476",
+  "head_sha": "a7ce1ee1abfb977e477ae810cb8e2c1f9dbf2cd0",
   "id": "DK-1802",
   "rules": [
     {
@@ -5175,20 +5175,109 @@
         },
         {
           "object": "tools/agentctl/usage_test.go:589#TestCmdQuotaRefreshIfStale",
-          "location": "tools/agentctl/usage_test.go:589",
-          "observation": "Какое временное или сохранённое состояние TestCmdQuotaRefreshIfStale меняет до отказа и кто затем его читает?",
-          "result": "pending",
           "check": "writes",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "location": "tools/agentctl/usage_test.go:589",
+          "result": "checked",
+          "observation": "Тест записывает свежий и просроченный снимки под тем же именем. Команда читает снимок и пропускает свежий, а просроченный направляет на съём. Проверяются текстовые результаты двух попыток (usage_test.go, строки 600 по 615).",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Cmd",
+              "Quota",
+              "Refresh",
+              "If",
+              "Stale"
+            ],
+            "actual": "q.Path",
+            "actual_at": "tools/agentctl/quota.go:687",
+            "proof": {
+              "expression": "q.Path",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:610",
+                    "quote": "if err := q.write(stale); err != nil {",
+                    "value": "q.write(stale)",
+                    "text": "Изолированный тест готовит исходные файлы для двух случаев."
+                  }
+                },
+                {
+                  "word": "Cmd",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:610",
+                    "quote": "if err := q.write(stale); err != nil {",
+                    "value": "q.write(stale)",
+                    "text": "Файл читает одиночная команда quota refresh."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:610",
+                    "quote": "if err := q.write(stale); err != nil {",
+                    "value": "q.write(stale)",
+                    "text": "Файл хранит снимок квоты."
+                  }
+                },
+                {
+                  "word": "Refresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:610",
+                    "quote": "if err := q.write(stale); err != nil {",
+                    "value": "q.write(stale)",
+                    "text": "Тест проверяет выбор ветви обновления."
+                  }
+                },
+                {
+                  "word": "If",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:610",
+                    "quote": "if err := q.write(stale); err != nil {",
+                    "value": "q.write(stale)",
+                    "text": "Условия сравниваются на двух снимках."
+                  }
+                },
+                {
+                  "word": "Stale",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:610",
+                    "quote": "if err := q.write(stale); err != nil {",
+                    "value": "q.write(stale)",
+                    "text": "Просроченность второй фикстуры задана через snapshotMaxAge."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Stale",
+            "target": "q.Path",
+            "value": "os.Rename(tmp.Name(), q.Path)",
+            "write_at": "tools/agentctl/quota.go:687",
+            "file": {
+              "path": "q.Path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "text": "Какое временное или сохранённое состояние TestCmdQuotaRefreshIfStale меняет до отказа и кто затем его читает?",
-                "location": "tools/agentctl/usage_test.go:589"
+                "at": "tools/agentctl/usage_test.go:610",
+                "declaration": "tools/agentctl/quota.go:642",
+                "bindings": [
+                  {
+                    "parameter": "s",
+                    "argument": "stale"
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/agentctl/usage_test.go:639#TestQuotaRefreshScript",
@@ -5237,20 +5326,153 @@
         },
         {
           "object": "tools/agentctl/usage_test.go:639#TestQuotaRefreshScript",
-          "location": "tools/agentctl/usage_test.go:639",
-          "observation": "Какое временное или сохранённое состояние TestQuotaRefreshScript меняет до отказа и кто затем его читает?",
-          "result": "pending",
           "check": "writes",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "location": "tools/agentctl/usage_test.go:639",
+          "result": "checked",
+          "observation": "Подтест запускает скриптовый съёмщик и сохраняет его снимок под q.Path. Читает файл через q.read и проверяет 40% в бакете (usage_test.go, строки 651 по 656). Соседние подтесты проверяют окружение и отказы.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Quota",
+              "Refresh",
+              "Script"
+            ],
+            "actual": "q.Path",
+            "actual_at": "tools/agentctl/quota.go:687",
+            "proof": {
+              "expression": "q.Path",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:644",
+                    "quote": "out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "value": "cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "text": "Подтест использует скриптовый профиль из изолированной фикстуры."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:644",
+                    "quote": "out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "value": "cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "text": "Записывается файл снимка квоты."
+                  }
+                },
+                {
+                  "word": "Refresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:644",
+                    "quote": "out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "value": "cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "text": "Вызов команды проходит через refreshQuotaSpec и captureQuota."
+                  }
+                },
+                {
+                  "word": "Script",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:644",
+                    "quote": "out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "value": "cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "text": "Профиль возвращает ровно заданный скриптом текст, который проверяется при чтении файла."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Script",
+            "target": "q.Path",
+            "value": "os.Rename(tmp.Name(), q.Path)",
+            "write_at": "tools/agentctl/quota.go:687",
+            "file": {
+              "path": "q.Path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "text": "Какое временное или сохранённое состояние TestQuotaRefreshScript меняет до отказа и кто затем его читает?",
-                "location": "tools/agentctl/usage_test.go:639"
+                "at": "tools/agentctl/usage_test.go:644",
+                "declaration": "tools/agentctl/usage.go:335",
+                "bindings": [
+                  {
+                    "parameter": "ctx",
+                    "argument": "context.Background()"
+                  },
+                  {
+                    "parameter": "q",
+                    "argument": "q"
+                  },
+                  {
+                    "parameter": "now",
+                    "argument": "testNow"
+                  },
+                  {
+                    "parameter": "ifStale",
+                    "argument": "false"
+                  }
+                ]
+              },
+              {
+                "at": "tools/agentctl/usage.go:336",
+                "declaration": "tools/agentctl/usage.go:357",
+                "bindings": [
+                  {
+                    "parameter": "ctx",
+                    "argument": "ctx"
+                  },
+                  {
+                    "parameter": "q",
+                    "argument": "q"
+                  },
+                  {
+                    "parameter": "now",
+                    "argument": "now"
+                  },
+                  {
+                    "parameter": "started",
+                    "argument": "time.Now()"
+                  },
+                  {
+                    "parameter": "ifStale",
+                    "argument": "ifStale"
+                  }
+                ]
+              },
+              {
+                "at": "tools/agentctl/usage.go:375",
+                "declaration": "tools/agentctl/usage.go:378",
+                "bindings": [
+                  {
+                    "parameter": "ctx",
+                    "argument": "ctx"
+                  },
+                  {
+                    "parameter": "q",
+                    "argument": "q"
+                  },
+                  {
+                    "parameter": "now",
+                    "argument": "now.Add(time.Since(started))"
+                  }
+                ]
+              },
+              {
+                "at": "tools/agentctl/usage.go:415",
+                "declaration": "tools/agentctl/quota.go:642",
+                "bindings": [
+                  {
+                    "parameter": "s",
+                    "argument": "snap"
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/agentctl/usage_test.go:771#TestGlmCodeSnapScript",
@@ -5499,20 +5721,164 @@
         },
         {
           "object": "tools/agentctl/usage_test.go:1468#TestQuotaRefreshKeepsNewer",
-          "location": "tools/agentctl/usage_test.go:1468",
-          "observation": "Какое временное или сохранённое состояние TestQuotaRefreshKeepsNewer меняет до отказа и кто затем его читает?",
-          "result": "pending",
           "check": "writes",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "location": "tools/agentctl/usage_test.go:1468",
+          "result": "checked",
+          "observation": "Подтест подставляет более старый результат съёма и проверяет, что файл после команды сохраняет прежние 82% и дату (usage_test.go, строки 1487 по 1495). Остальные случаи проверяют запись свежего результата поверх устаревшего и поверх снимка из будущего.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Quota",
+              "Refresh",
+              "Keeps",
+              "Newer"
+            ],
+            "actual": "q.Path",
+            "actual_at": "tools/agentctl/quota.go:687",
+            "proof": {
+              "expression": "q.Path",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:1480",
+                    "quote": "out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "value": "cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "text": "Подтест сравнивает содержимое снимка после команды обновления."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:1480",
+                    "quote": "out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "value": "cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "text": "В файл записывается снимок квоты."
+                  }
+                },
+                {
+                  "word": "Refresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:1480",
+                    "quote": "out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "value": "cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "text": "Операция вызывается через команду обновления."
+                  }
+                },
+                {
+                  "word": "Keeps",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:1480",
+                    "quote": "out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "value": "cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "text": "При старом результате сторож выбирает лежащий на диске пригодный снимок."
+                  }
+                },
+                {
+                  "word": "Newer",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:1480",
+                    "quote": "out, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "value": "cmdQuotaRefresh(context.Background(), q, testNow, false)",
+                    "text": "Проверяется сохранение более новых 82% и времени результата."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Newer",
+            "target": "q.Path",
+            "value": "os.Rename(tmp.Name(), q.Path)",
+            "write_at": "tools/agentctl/quota.go:687",
+            "file": {
+              "path": "q.Path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "text": "Какое временное или сохранённое состояние TestQuotaRefreshKeepsNewer меняет до отказа и кто затем его читает?",
-                "location": "tools/agentctl/usage_test.go:1468"
+                "at": "tools/agentctl/usage_test.go:1480",
+                "declaration": "tools/agentctl/usage.go:335",
+                "bindings": [
+                  {
+                    "parameter": "ctx",
+                    "argument": "context.Background()"
+                  },
+                  {
+                    "parameter": "q",
+                    "argument": "q"
+                  },
+                  {
+                    "parameter": "now",
+                    "argument": "testNow"
+                  },
+                  {
+                    "parameter": "ifStale",
+                    "argument": "false"
+                  }
+                ]
+              },
+              {
+                "at": "tools/agentctl/usage.go:336",
+                "declaration": "tools/agentctl/usage.go:357",
+                "bindings": [
+                  {
+                    "parameter": "ctx",
+                    "argument": "ctx"
+                  },
+                  {
+                    "parameter": "q",
+                    "argument": "q"
+                  },
+                  {
+                    "parameter": "now",
+                    "argument": "now"
+                  },
+                  {
+                    "parameter": "started",
+                    "argument": "time.Now()"
+                  },
+                  {
+                    "parameter": "ifStale",
+                    "argument": "ifStale"
+                  }
+                ]
+              },
+              {
+                "at": "tools/agentctl/usage.go:375",
+                "declaration": "tools/agentctl/usage.go:378",
+                "bindings": [
+                  {
+                    "parameter": "ctx",
+                    "argument": "ctx"
+                  },
+                  {
+                    "parameter": "q",
+                    "argument": "q"
+                  },
+                  {
+                    "parameter": "now",
+                    "argument": "now.Add(time.Since(started))"
+                  }
+                ]
+              },
+              {
+                "at": "tools/agentctl/usage.go:415",
+                "declaration": "tools/agentctl/quota.go:642",
+                "bindings": [
+                  {
+                    "parameter": "s",
+                    "argument": "snap"
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/agentctl/usage_test.go:1546#TestSnapUsagePanelRetriesRateLimit",
@@ -7937,176 +8303,697 @@
         },
         {
           "object": "tools/dashboard/quota_test.go:356#TestQuotaFailKeepsOrdinaryOutcomeAfterFrequentRecovery",
+          "check": "writes",
           "location": "tools/dashboard/quota_test.go:356",
-          "observation": "Какое временное или сохранённое состояние TestQuotaFailKeepsOrdinaryOutcomeAfterFrequentRecovery меняет до отказа и кто затем его читает?",
-          "result": "pending",
-          "check": "writes",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "observation": "Тест сохраняет отказ обычного обхода, затем затирает запись частого обхода пустой причиной. quotaFail читает исходы по ключам и оставляет обычный отказ с его возрастом.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Quota",
+              "Fail",
+              "Keeps",
+              "Ordinary",
+              "Outcome",
+              "After",
+              "Frequent",
+              "Recovery"
+            ],
+            "actual": "quotaOutcomes",
+            "actual_at": "tools/dashboard/quota.go:838",
+            "proof": {
+              "expression": "s.quotaOutcomes[part]",
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/quota.go:838",
+                    "target": "s.quotaOutcomes[part]",
+                    "value": "quotaRefreshOutcome{reason: reason, diagnostic: diagnostic, at: s.now()}"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/quota.go:803",
+                  "at": "tools/dashboard/quota.go:808",
+                  "expression": "s.quotaOutcomes[part]"
+                }
+              },
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:363",
+                    "quote": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "value": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "text": "Тест проверяет сохранённое состояние после двух разных исходов."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:363",
+                    "quote": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "value": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "text": "Состояние хранится отдельно для частей обновления квоты."
+                  }
+                },
+                {
+                  "word": "Fail",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:363",
+                    "quote": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "value": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "text": "Карта содержит причины отказа отдельных частей."
+                  }
+                },
+                {
+                  "word": "Keeps",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:363",
+                    "quote": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "value": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "text": "Запись по одному ключу не изменяет запись под другим."
+                  }
+                },
+                {
+                  "word": "Ordinary",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:363",
+                    "quote": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "value": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "text": "Тест записывает обычный обход с ключом quotaOrdinary."
+                  }
+                },
+                {
+                  "word": "Outcome",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:363",
+                    "quote": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "value": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "text": "Значение карты сохраняет текст отказа и время."
+                  }
+                },
+                {
+                  "word": "After",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:363",
+                    "quote": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "value": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "text": "Чтение после успешного частого обхода происходит ниже, на строке 369."
+                  }
+                },
+                {
+                  "word": "Frequent",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:363",
+                    "quote": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "value": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "text": "Тест очищает запись частого обхода с ключом quotaFrequent."
+                  }
+                },
+                {
+                  "word": "Recovery",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:363",
+                    "quote": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "value": "s.recordQuotaOutcome(quotaOrdinary, \"обычный обход не завершился\", \"\")",
+                    "text": "Пустая причина в частом обходе убирает его из сводки, но оставляет обычную причину."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Recovery",
+            "target": "s.quotaOutcomes[part]",
+            "value": "quotaRefreshOutcome{reason: reason, diagnostic: diagnostic, at: s.now()}",
+            "write_at": "tools/dashboard/quota.go:838",
+            "calls": [
               {
-                "text": "Какое временное или сохранённое состояние TestQuotaFailKeepsOrdinaryOutcomeAfterFrequentRecovery меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota_test.go:356"
+                "at": "tools/dashboard/quota_test.go:363",
+                "declaration": "tools/dashboard/quota.go:834",
+                "bindings": [
+                  {
+                    "parameter": "part",
+                    "argument": "quotaOrdinary"
+                  },
+                  {
+                    "parameter": "reason",
+                    "argument": "\"обычный обход не завершился\""
+                  },
+                  {
+                    "parameter": "diagnostic",
+                    "argument": "\"\""
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/quota_test.go:393#TestQuotaRefreshDirNotCwd",
-          "location": "tools/dashboard/quota_test.go:393",
-          "observation": "Какое наблюдаемое действие или значение обозначает TestQuotaRefreshDirNotCwd во всех ветвях вызова?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "meaning",
+          "location": "tools/dashboard/quota_test.go:393",
+          "result": "checked",
+          "observation": "Проверяет независимость рабочего каталога съёмщика квоты от текущего каталога процесса.",
           "symbol": "TestQuotaRefreshDirNotCwd",
-          "facts": {
-            "question": [
-              {
-                "text": "Какое наблюдаемое действие или значение обозначает TestQuotaRefreshDirNotCwd во всех ветвях вызова?",
-                "location": "tools/dashboard/quota_test.go:393"
-              }
-            ]
-          },
-          "kind": "contract"
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "location": "tools/dashboard/quota_test.go:398",
+              "fact": "Тест запускает попытку обновления в контролируемом окружении.",
+              "result": "checked"
+            },
+            {
+              "word": "Quota",
+              "meaning": "квота",
+              "location": "tools/dashboard/quota_test.go:398",
+              "fact": "Проверяется запуск съёмщика квоты.",
+              "result": "checked"
+            },
+            {
+              "word": "Refresh",
+              "meaning": "обновление",
+              "location": "tools/dashboard/quota_test.go:415",
+              "fact": "Попытка повторяется после смены каталога процесса.",
+              "result": "checked"
+            },
+            {
+              "word": "Dir",
+              "meaning": "каталог вызова",
+              "location": "tools/dashboard/quota_test.go:399",
+              "fact": "Перехват возвращает рабочий каталог, переданный съёмщику.",
+              "result": "checked"
+            },
+            {
+              "word": "Not",
+              "meaning": "независимость",
+              "location": "tools/dashboard/quota_test.go:416",
+              "fact": "Проверяется равенство первоначального и нового каталога запуска.",
+              "result": "checked"
+            },
+            {
+              "word": "Cwd",
+              "meaning": "текущий каталог процесса",
+              "location": "tools/dashboard/quota_test.go:419",
+              "fact": "Проверяется, что каталог запуска не совпадает с текущим каталогом процесса.",
+              "result": "checked"
+            }
+          ]
         },
         {
           "object": "tools/dashboard/quota_test.go:393#TestQuotaRefreshDirNotCwd",
-          "location": "tools/dashboard/quota_test.go:393",
-          "observation": "Какой получатель использует полный результат TestQuotaRefreshDirNotCwd в ветке отказа или отмены?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
-          "facts": {
-            "question": [
-              {
-                "text": "Какой получатель использует полный результат TestQuotaRefreshDirNotCwd в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota_test.go:393"
-              }
-            ]
-          },
-          "kind": "contract"
+          "location": "tools/dashboard/quota_test.go:393",
+          "result": "not_applicable",
+          "observation": "Функция Go-теста возвращаемых значений не объявляет. Утверждения передают исход через testing.T."
         },
         {
           "object": "tools/dashboard/quota_test.go:393#TestQuotaRefreshDirNotCwd",
-          "location": "tools/dashboard/quota_test.go:393",
-          "observation": "Какое временное или сохранённое состояние TestQuotaRefreshDirNotCwd меняет до отказа и кто затем его читает?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
-          "facts": {
-            "question": [
+          "location": "tools/dashboard/quota_test.go:393",
+          "result": "checked",
+          "observation": "Тест устанавливает подмену quotaRefreshRun и читает захваченный каталог до и после t.Chdir. Вызов через quotaRefreshOne обязан сохранить доверенное дерево при смене cwd. Сравнения находятся в quota_test.go, строки 416 по 421.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Quota",
+              "Refresh",
+              "Dir",
+              "Not",
+              "Cwd"
+            ],
+            "actual": "quotaRefreshRun",
+            "actual_at": "tools/dashboard/quota_test.go:348",
+            "proof": {
+              "expression": "quotaRefreshRun",
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/quota_test.go:348",
+                    "target": "quotaRefreshRun",
+                    "value": "func(got, _ string, _ quotaRefreshPart) (string, string, error) { *dir = got; return \"\", \"\", err }"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/quota.go:852",
+                  "at": "tools/dashboard/quota.go:853",
+                  "expression": "quotaRefreshRun(dir, bin, part)"
+                }
+              },
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:396",
+                    "quote": "dir := quotaCatch(t, nil)",
+                    "value": "quotaCatch(t, nil)",
+                    "text": "Тест запускает попытку обновления в контролируемом окружении."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:396",
+                    "quote": "dir := quotaCatch(t, nil)",
+                    "value": "quotaCatch(t, nil)",
+                    "text": "Проверяется запуск съёмщика квоты."
+                  }
+                },
+                {
+                  "word": "Refresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:396",
+                    "quote": "dir := quotaCatch(t, nil)",
+                    "value": "quotaCatch(t, nil)",
+                    "text": "Попытка повторяется после смены каталога процесса."
+                  }
+                },
+                {
+                  "word": "Dir",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:396",
+                    "quote": "dir := quotaCatch(t, nil)",
+                    "value": "quotaCatch(t, nil)",
+                    "text": "Перехват возвращает рабочий каталог, переданный съёмщику."
+                  }
+                },
+                {
+                  "word": "Not",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:396",
+                    "quote": "dir := quotaCatch(t, nil)",
+                    "value": "quotaCatch(t, nil)",
+                    "text": "Проверяется равенство первоначального и нового каталога запуска."
+                  }
+                },
+                {
+                  "word": "Cwd",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:396",
+                    "quote": "dir := quotaCatch(t, nil)",
+                    "value": "quotaCatch(t, nil)",
+                    "text": "Проверяется, что каталог запуска не совпадает с текущим каталогом процесса."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Cwd",
+            "target": "quotaRefreshRun",
+            "value": "func(got, _ string, _ quotaRefreshPart) (string, string, error) { *dir = got; return \"\", \"\", err }",
+            "write_at": "tools/dashboard/quota_test.go:348",
+            "calls": [
               {
-                "text": "Какое временное или сохранённое состояние TestQuotaRefreshDirNotCwd меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota_test.go:393"
+                "at": "tools/dashboard/quota_test.go:396",
+                "declaration": "tools/dashboard/quota_test.go:344",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "err",
+                    "argument": "nil"
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/quota_test.go:429#TestQuotaRefreshDirSkipsUntrusted",
-          "location": "tools/dashboard/quota_test.go:429",
-          "observation": "Какое наблюдаемое действие или значение обозначает TestQuotaRefreshDirSkipsUntrusted во всех ветвях вызова?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "meaning",
+          "location": "tools/dashboard/quota_test.go:429",
+          "result": "checked",
+          "observation": "Проверяет, что обновление пропускает проект без доверия и запускается в созданном служебном каталоге.",
           "symbol": "TestQuotaRefreshDirSkipsUntrusted",
-          "facts": {
-            "question": [
-              {
-                "text": "Какое наблюдаемое действие или значение обозначает TestQuotaRefreshDirSkipsUntrusted во всех ветвях вызова?",
-                "location": "tools/dashboard/quota_test.go:429"
-              }
-            ]
-          },
-          "kind": "contract"
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "location": "tools/dashboard/quota_test.go:435",
+              "fact": "Вызывает обновление в изолированной фикстуре.",
+              "result": "checked"
+            },
+            {
+              "word": "Quota",
+              "meaning": "квота",
+              "location": "tools/dashboard/quota_test.go:435",
+              "fact": "Использует штатный путь каталога для съёма квоты.",
+              "result": "checked"
+            },
+            {
+              "word": "Refresh",
+              "meaning": "обновление",
+              "location": "tools/dashboard/quota_test.go:435",
+              "fact": "Запускает одну часть обновления, перехватив фактический каталог.",
+              "result": "checked"
+            },
+            {
+              "word": "Dir",
+              "meaning": "рабочий каталог",
+              "location": "tools/dashboard/quota_test.go:442",
+              "fact": "Ожидает переход к служебному каталогу.",
+              "result": "checked"
+            },
+            {
+              "word": "Skips",
+              "meaning": "пропуск",
+              "location": "tools/dashboard/quota_test.go:436",
+              "fact": "Проверяет, что исходный проект не выбран.",
+              "result": "checked"
+            },
+            {
+              "word": "Untrusted",
+              "meaning": "нет доверенного дерева",
+              "location": "tools/dashboard/quota_test.go:431",
+              "fact": "Подменяет список доверенных каталогов пустым.",
+              "result": "checked"
+            }
+          ]
         },
         {
           "object": "tools/dashboard/quota_test.go:429#TestQuotaRefreshDirSkipsUntrusted",
-          "location": "tools/dashboard/quota_test.go:429",
-          "observation": "Какой получатель использует полный результат TestQuotaRefreshDirSkipsUntrusted в ветке отказа или отмены?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
-          "facts": {
-            "question": [
-              {
-                "text": "Какой получатель использует полный результат TestQuotaRefreshDirSkipsUntrusted в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota_test.go:429"
-              }
-            ]
-          },
-          "kind": "contract"
+          "location": "tools/dashboard/quota_test.go:429",
+          "result": "not_applicable",
+          "observation": "Функция Go-теста возвращаемых значений не объявляет. Утверждения передают исход через testing.T."
         },
         {
           "object": "tools/dashboard/quota_test.go:429#TestQuotaRefreshDirSkipsUntrusted",
-          "location": "tools/dashboard/quota_test.go:429",
-          "observation": "Какое временное или сохранённое состояние TestQuotaRefreshDirSkipsUntrusted меняет до отказа и кто затем его читает?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
-          "facts": {
-            "question": [
+          "location": "tools/dashboard/quota_test.go:429",
+          "result": "checked",
+          "observation": "Тест подменяет источник доверия пустым набором. Штатный выбор читает подмену и отбрасывает проект. Подставной съёмщик даёт тесту фактический каталог, который сравнивается со служебным и проверяется через os.Stat (quota_test.go, строки 442 по 446).",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Quota",
+              "Refresh",
+              "Dir",
+              "Skips",
+              "Untrusted"
+            ],
+            "actual": "quotaTrust",
+            "actual_at": "tools/dashboard/quota_test.go:379",
+            "proof": {
+              "expression": "quotaTrust",
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/quota_test.go:379",
+                    "target": "quotaTrust",
+                    "value": "func(string) map[string]bool { out := map[string]bool{}; for _, d := range dirs { out[d] = true }; return out }"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/quota.go:611",
+                  "at": "tools/dashboard/quota.go:613",
+                  "expression": "quotaTrust(home)"
+                }
+              },
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:431",
+                    "quote": "quotaTrustSays(t)",
+                    "value": "quotaTrustSays(t)",
+                    "text": "Вызывает обновление в изолированной фикстуре."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:431",
+                    "quote": "quotaTrustSays(t)",
+                    "value": "quotaTrustSays(t)",
+                    "text": "Использует штатный путь каталога для съёма квоты."
+                  }
+                },
+                {
+                  "word": "Refresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:431",
+                    "quote": "quotaTrustSays(t)",
+                    "value": "quotaTrustSays(t)",
+                    "text": "Запускает одну часть обновления, перехватив фактический каталог."
+                  }
+                },
+                {
+                  "word": "Dir",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:431",
+                    "quote": "quotaTrustSays(t)",
+                    "value": "quotaTrustSays(t)",
+                    "text": "Ожидает переход к служебному каталогу."
+                  }
+                },
+                {
+                  "word": "Skips",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:431",
+                    "quote": "quotaTrustSays(t)",
+                    "value": "quotaTrustSays(t)",
+                    "text": "Проверяет, что исходный проект не выбран."
+                  }
+                },
+                {
+                  "word": "Untrusted",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:431",
+                    "quote": "quotaTrustSays(t)",
+                    "value": "quotaTrustSays(t)",
+                    "text": "Подменяет список доверенных каталогов пустым."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Untrusted",
+            "target": "quotaTrust",
+            "value": "func(string) map[string]bool { out := map[string]bool{}; for _, d := range dirs { out[d] = true }; return out }",
+            "write_at": "tools/dashboard/quota_test.go:379",
+            "calls": [
               {
-                "text": "Какое временное или сохранённое состояние TestQuotaRefreshDirSkipsUntrusted меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota_test.go:429"
+                "at": "tools/dashboard/quota_test.go:431",
+                "declaration": "tools/dashboard/quota_test.go:376",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/quota_test.go:479#TestQuotaFailReachesPlate",
-          "location": "tools/dashboard/quota_test.go:479",
-          "observation": "Какое наблюдаемое действие или значение обозначает TestQuotaFailReachesPlate во всех ветвях вызова?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "meaning",
+          "location": "tools/dashboard/quota_test.go:479",
+          "result": "checked",
+          "observation": "Проверяет, что контролируемый отказ обновления появляется в данных плашки квоты, а после успеха исчезает.",
           "symbol": "TestQuotaFailReachesPlate",
-          "facts": {
-            "question": [
-              {
-                "text": "Какое наблюдаемое действие или значение обозначает TestQuotaFailReachesPlate во всех ветвях вызова?",
-                "location": "tools/dashboard/quota_test.go:479"
-              }
-            ]
-          },
-          "kind": "contract"
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "location": "tools/dashboard/quota_test.go:488",
+              "fact": "Исходное состояние API проверяется перед попыткой обновления.",
+              "result": "checked"
+            },
+            {
+              "word": "Quota",
+              "meaning": "квота",
+              "location": "tools/dashboard/quota_test.go:493",
+              "fact": "Тест читает представление квоты через getQuota.",
+              "result": "checked"
+            },
+            {
+              "word": "Fail",
+              "meaning": "отказ",
+              "location": "tools/dashboard/quota_test.go:494",
+              "fact": "Проверяется присутствие отказа после неудачного обновления.",
+              "result": "checked"
+            },
+            {
+              "word": "Reaches",
+              "meaning": "доставка причины",
+              "location": "tools/dashboard/quota_test.go:505",
+              "fact": "API возвращает краткое объяснение отказа.",
+              "result": "checked"
+            },
+            {
+              "word": "Plate",
+              "meaning": "плашка интерфейса",
+              "location": "tools/dashboard/quota_test.go:499",
+              "fact": "Выход API сверяется с короткой строкой, которую использует плашка.",
+              "result": "checked"
+            }
+          ]
         },
         {
           "object": "tools/dashboard/quota_test.go:479#TestQuotaFailReachesPlate",
-          "location": "tools/dashboard/quota_test.go:479",
-          "observation": "Какой получатель использует полный результат TestQuotaFailReachesPlate в ветке отказа или отмены?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
-          "facts": {
-            "question": [
-              {
-                "text": "Какой получатель использует полный результат TestQuotaFailReachesPlate в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota_test.go:479"
-              }
-            ]
-          },
-          "kind": "contract"
+          "location": "tools/dashboard/quota_test.go:479",
+          "result": "not_applicable",
+          "observation": "Функция Go-теста возвращаемых значений не объявляет. Утверждения передают исход через testing.T."
         },
         {
           "object": "tools/dashboard/quota_test.go:479#TestQuotaFailReachesPlate",
-          "location": "tools/dashboard/quota_test.go:479",
-          "observation": "Какое временное или сохранённое состояние TestQuotaFailReachesPlate меняет до отказа и кто затем его читает?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
-          "facts": {
-            "question": [
+          "location": "tools/dashboard/quota_test.go:479",
+          "result": "checked",
+          "observation": "Тест публикует контролируемый отказ обновления через штатную цепочку, затем читает плашку через API. Проверяет краткую строку, отдельную причину, каталог, возраст, сохранение снимка и снятие причины после успеха (quota_test.go, строки 493 по 526).",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Quota",
+              "Fail",
+              "Reaches",
+              "Plate"
+            ],
+            "actual": "quotaOutcomes",
+            "actual_at": "tools/dashboard/quota.go:838",
+            "proof": {
+              "expression": "s.quotaOutcomes[part]",
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/quota.go:838",
+                    "target": "s.quotaOutcomes[part]",
+                    "value": "quotaRefreshOutcome{reason: reason, diagnostic: diagnostic, at: s.now()}"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/quota.go:803",
+                  "at": "tools/dashboard/quota.go:808",
+                  "expression": "s.quotaOutcomes[part]"
+                }
+              },
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:492",
+                    "quote": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "value": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "text": "Исходное состояние API проверяется перед попыткой обновления."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:492",
+                    "quote": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "value": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "text": "Тест читает представление квоты через getQuota."
+                  }
+                },
+                {
+                  "word": "Fail",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:492",
+                    "quote": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "value": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "text": "Проверяется присутствие отказа после неудачного обновления."
+                  }
+                },
+                {
+                  "word": "Reaches",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:492",
+                    "quote": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "value": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "text": "API возвращает краткое объяснение отказа."
+                  }
+                },
+                {
+                  "word": "Plate",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:492",
+                    "quote": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "value": "e.s.quotaRefreshOne(e.s.quotaRefreshDir(), \"agentctl\", quotaFrequent)",
+                    "text": "Выход API сверяется с короткой строкой, которую использует плашка."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Plate",
+            "target": "s.quotaOutcomes[part]",
+            "value": "quotaRefreshOutcome{reason: reason, diagnostic: diagnostic, at: s.now()}",
+            "write_at": "tools/dashboard/quota.go:838",
+            "calls": [
               {
-                "text": "Какое временное или сохранённое состояние TestQuotaFailReachesPlate меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota_test.go:479"
+                "at": "tools/dashboard/quota_test.go:492",
+                "declaration": "tools/dashboard/quota.go:852",
+                "bindings": [
+                  {
+                    "parameter": "dir",
+                    "argument": "e.s.quotaRefreshDir()"
+                  },
+                  {
+                    "parameter": "bin",
+                    "argument": "\"agentctl\""
+                  },
+                  {
+                    "parameter": "part",
+                    "argument": "quotaFrequent"
+                  }
+                ]
+              },
+              {
+                "at": "tools/dashboard/quota.go:864",
+                "declaration": "tools/dashboard/quota.go:834",
+                "bindings": [
+                  {
+                    "parameter": "part",
+                    "argument": "part"
+                  },
+                  {
+                    "parameter": "reason",
+                    "argument": "detail"
+                  },
+                  {
+                    "parameter": "diagnostic",
+                    "argument": "diagnostic"
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/quota_test.go:532#TestQuotaFailLoggedOnce",
@@ -8214,55 +9101,164 @@
         },
         {
           "object": "tools/dashboard/quota_test.go:666#TestQuotaFailSaidShort",
-          "location": "tools/dashboard/quota_test.go:666",
-          "observation": "Какое наблюдаемое действие или значение обозначает TestQuotaFailSaidShort во всех ветвях вызова?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "meaning",
+          "location": "tools/dashboard/quota_test.go:666",
+          "result": "checked",
+          "observation": "Проверяет, что короткая строка отказа отображается отдельно от его причины.",
           "symbol": "TestQuotaFailSaidShort",
-          "facts": {
-            "question": [
-              {
-                "text": "Какое наблюдаемое действие или значение обозначает TestQuotaFailSaidShort во всех ветвях вызова?",
-                "location": "tools/dashboard/quota_test.go:666"
-              }
-            ]
-          },
-          "kind": "contract"
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "location": "tools/dashboard/quota_test.go:673",
+              "fact": "Запускает одну подставную попытку обновления и читает обычное представление панели.",
+              "result": "checked"
+            },
+            {
+              "word": "Quota",
+              "meaning": "квота",
+              "location": "tools/dashboard/quota_test.go:675",
+              "fact": "Тест получает Fail из ответа о квоте.",
+              "result": "checked"
+            },
+            {
+              "word": "Fail",
+              "meaning": "отказ",
+              "location": "tools/dashboard/quota_test.go:687",
+              "fact": "Деталь обязана сохранять причину отказа по частоте обращений.",
+              "result": "checked"
+            },
+            {
+              "word": "Said",
+              "meaning": "короткая строка",
+              "location": "tools/dashboard/quota_test.go:679",
+              "fact": "Ограничивает длину видимой строки Fail.Reason.",
+              "result": "checked"
+            },
+            {
+              "word": "Short",
+              "meaning": "краткость",
+              "location": "tools/dashboard/quota_test.go:683",
+              "fact": "Проверяет отсутствие развёрнутой диагностики в видимой строке.",
+              "result": "checked"
+            }
+          ]
         },
         {
           "object": "tools/dashboard/quota_test.go:666#TestQuotaFailSaidShort",
-          "location": "tools/dashboard/quota_test.go:666",
-          "observation": "Какой получатель использует полный результат TestQuotaFailSaidShort в ветке отказа или отмены?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
-          "facts": {
-            "question": [
-              {
-                "text": "Какой получатель использует полный результат TestQuotaFailSaidShort в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota_test.go:666"
-              }
-            ]
-          },
-          "kind": "contract"
+          "location": "tools/dashboard/quota_test.go:666",
+          "result": "not_applicable",
+          "observation": "Функция Go-теста возвращаемых значений не объявляет. Утверждения передают исход через testing.T."
         },
         {
           "object": "tools/dashboard/quota_test.go:666#TestQuotaFailSaidShort",
-          "location": "tools/dashboard/quota_test.go:666",
-          "observation": "Какое временное или сохранённое состояние TestQuotaFailSaidShort меняет до отказа и кто затем его читает?",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
-          "facts": {
-            "question": [
+          "location": "tools/dashboard/quota_test.go:666",
+          "result": "checked",
+          "observation": "Тест устанавливает подмену запуска с длинной ошибкой. Обновление обращается к установленной функции, после чего тест проверяет короткий Reason и отдельно читаемую Detail.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Quota",
+              "Fail",
+              "Said",
+              "Short"
+            ],
+            "actual": "quotaRefreshRun",
+            "actual_at": "tools/dashboard/quota_test.go:348",
+            "proof": {
+              "expression": "quotaRefreshRun",
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/quota_test.go:348",
+                    "target": "quotaRefreshRun",
+                    "value": "func(got, _ string, _ quotaRefreshPart) (string, string, error) { *dir = got; return \"\", \"\", err }"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/quota.go:852",
+                  "at": "tools/dashboard/quota.go:853",
+                  "expression": "quotaRefreshRun(dir, bin, part)"
+                }
+              },
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:669",
+                    "quote": "quotaCatch(t, fmt.Errorf(\"клиент упёрся в частоту обращений к панели /usage и цифр не \"+",
+                    "value": "quotaCatch",
+                    "text": "Запускает одну подставную попытку обновления и читает обычное представление панели."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:669",
+                    "quote": "quotaCatch(t, fmt.Errorf(\"клиент упёрся в частоту обращений к панели /usage и цифр не \"+",
+                    "value": "quotaCatch",
+                    "text": "Тест получает Fail из ответа о квоте."
+                  }
+                },
+                {
+                  "word": "Fail",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:669",
+                    "quote": "quotaCatch(t, fmt.Errorf(\"клиент упёрся в частоту обращений к панели /usage и цифр не \"+",
+                    "value": "quotaCatch",
+                    "text": "Деталь обязана сохранять причину отказа по частоте обращений."
+                  }
+                },
+                {
+                  "word": "Said",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:669",
+                    "quote": "quotaCatch(t, fmt.Errorf(\"клиент упёрся в частоту обращений к панели /usage и цифр не \"+",
+                    "value": "quotaCatch",
+                    "text": "Ограничивает длину видимой строки Fail.Reason."
+                  }
+                },
+                {
+                  "word": "Short",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:669",
+                    "quote": "quotaCatch(t, fmt.Errorf(\"клиент упёрся в частоту обращений к панели /usage и цифр не \"+",
+                    "value": "quotaCatch",
+                    "text": "Проверяет отсутствие развёрнутой диагностики в видимой строке."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Short",
+            "target": "quotaRefreshRun",
+            "value": "func(got, _ string, _ quotaRefreshPart) (string, string, error) { *dir = got; return \"\", \"\", err }",
+            "write_at": "tools/dashboard/quota_test.go:348",
+            "calls": [
               {
-                "text": "Какое временное или сохранённое состояние TestQuotaFailSaidShort меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota_test.go:666"
+                "at": "tools/dashboard/quota_test.go:669",
+                "declaration": "tools/dashboard/quota_test.go:344",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "err",
+                    "argument": "fmt.Errorf(\"клиент упёрся в частоту обращений к панели /usage и цифр не \"+\n\t\t\"показал. Снимок встанет следующей попыткой, лимит подписки тут ни при чём. \"+\n\t\t\"Кадр панели лежит в /tmp/usage.txt, по нему видно, что съёмщик прочитал с экрана. \"+\n\t\t\"Снимок не тронут.\")"
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/quota_test.go:742#TestQuotaRefreshRunCoversAllSubscriptions",
@@ -8367,20 +9363,145 @@
         },
         {
           "object": "tools/dashboard/quota_test.go:765#TestQuotaRefreshCannotStartAgentctl",
-          "location": "tools/dashboard/quota_test.go:765",
-          "observation": "Проверяет причину запуска отсутствующего agentctl через состояние отказа API. Какие данные меняются и кто наблюдает запись на штатном пути и при отказе?",
-          "result": "pending",
           "check": "writes",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "location": "tools/dashboard/quota_test.go:765",
+          "result": "checked",
+          "observation": "Запуск отсутствующего бинаря приводит к записи причины отказа в исход частой части. После попытки тест читает сводку и проверяет сообщение об отсутствующем файле.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Quota",
+              "Refresh",
+              "Cannot",
+              "Start",
+              "Agentctl"
+            ],
+            "actual": "quotaOutcomes",
+            "actual_at": "tools/dashboard/quota.go:838",
+            "proof": {
+              "expression": "s.quotaOutcomes[part]",
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/quota.go:838",
+                    "target": "s.quotaOutcomes[part]",
+                    "value": "quotaRefreshOutcome{reason: reason, diagnostic: diagnostic, at: s.now()}"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/quota.go:803",
+                  "at": "tools/dashboard/quota.go:808",
+                  "expression": "s.quotaOutcomes[part]"
+                }
+              },
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:770",
+                    "quote": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "value": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "text": "Вход теста создаёт изолированный сервер и вызывает рабочий путь."
+                  }
+                },
+                {
+                  "word": "Quota",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:770",
+                    "quote": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "value": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "text": "Проверяется состояние квоты после попытки обновления."
+                  }
+                },
+                {
+                  "word": "Refresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:770",
+                    "quote": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "value": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "text": "Попытка выполняется через quotaRefreshOne."
+                  }
+                },
+                {
+                  "word": "Cannot",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:770",
+                    "quote": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "value": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "text": "Ошибку запуска тест получает в сводке."
+                  }
+                },
+                {
+                  "word": "Start",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:770",
+                    "quote": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "value": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "text": "Путь вместо бинаря отсутствует в новом временном каталоге."
+                  }
+                },
+                {
+                  "word": "Agentctl",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/quota_test.go:770",
+                    "quote": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "value": "s.quotaRefreshOne(dir, filepath.Join(dir, \"absent-agentctl\"), quotaFrequent)",
+                    "text": "В качестве программы передан путь absent-agentctl."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Agentctl",
+            "target": "s.quotaOutcomes[part]",
+            "value": "quotaRefreshOutcome{reason: reason, diagnostic: diagnostic, at: s.now()}",
+            "write_at": "tools/dashboard/quota.go:838",
+            "calls": [
               {
-                "location": "tools/dashboard/quota_test.go:765",
-                "text": "Проверяет причину запуска отсутствующего agentctl через состояние отказа API. Какие данные меняются и кто наблюдает запись на штатном пути и при отказе?"
+                "at": "tools/dashboard/quota_test.go:770",
+                "declaration": "tools/dashboard/quota.go:852",
+                "bindings": [
+                  {
+                    "parameter": "dir",
+                    "argument": "dir"
+                  },
+                  {
+                    "parameter": "bin",
+                    "argument": "filepath.Join(dir, \"absent-agentctl\")"
+                  },
+                  {
+                    "parameter": "part",
+                    "argument": "quotaFrequent"
+                  }
+                ]
+              },
+              {
+                "at": "tools/dashboard/quota.go:864",
+                "declaration": "tools/dashboard/quota.go:834",
+                "bindings": [
+                  {
+                    "parameter": "part",
+                    "argument": "part"
+                  },
+                  {
+                    "parameter": "reason",
+                    "argument": "detail"
+                  },
+                  {
+                    "parameter": "diagnostic",
+                    "argument": "diagnostic"
+                  }
+                ]
               }
             ]
-          },
-          "kind": "contract"
+          }
         },
         {
           "object": "tools/dashboard/quota_test.go:776#TestQuotaRefreshDeadlineAllowsCleanup",
@@ -9779,20 +10900,102 @@
         },
         {
           "object": "tools/agentctl/usage_test.go:1352#TestPanelFailure",
+          "check": "writes",
           "location": "tools/agentctl/usage_test.go:1352",
-          "observation": "Тест собирает фикстуры и проверяет запись файла и ошибку записи в каталоге t.TempDir. Для формальной подпроверки осталось связать операции записи с полями доказательства.",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "observation": "Тест вызывает обработку неполного кадра, проверяет совпадение пути в ошибке и читает диагностическую запись (usage_test.go, строка 1363 и строки 1369 по 1374). Вызванный saveFrame пишет очищенный кадр рядом со снимком. Отдельный подтест создаёт обычный файл вместо родительского каталога, затем проверяет диагностику MkdirAll и упоминание прежнего снимка (usage_test.go, строки 1435 по 1446).",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Panel",
+              "Failure"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/usage.go:1054",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage_test.go:1363",
+                    "quote": "msg := panelFailure(q, pane, err, usagePanelTimeout).Error()",
+                    "value": "panelFailure(q, pane, err, usagePanelTimeout)",
+                    "text": "Подтест вызывает обработку отказа с созданным в тесте профилем."
+                  }
+                },
+                {
+                  "word": "Panel",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:1054",
+                    "quote": "if err := os.WriteFile(path, []byte(ansiRe.ReplaceAllString(pane, \"\")), 0o644); err != nil {",
+                    "value": "pane",
+                    "text": "В файл идут символы кадра без управляющих последовательностей."
+                  }
+                },
+                {
+                  "word": "Failure",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/usage.go:971",
+                    "quote": "if path, err := saveFrame(q, pane); err == nil {",
+                    "value": "saveFrame(q, pane)",
+                    "text": "Запись диагностического кадра производится при формировании ошибки отказа."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Failure",
+            "target": "path",
+            "value": "[]byte(ansiRe.ReplaceAllString(pane, \"\"))",
+            "write_at": "tools/agentctl/usage.go:1054",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "tools/agentctl/usage_test.go:1352",
-                "text": "Тест собирает фикстуры и проверяет запись файла и ошибку записи в каталоге t.TempDir. Для формальной подпроверки осталось связать операции записи с полями доказательства."
+                "at": "tools/agentctl/usage_test.go:1363",
+                "declaration": "tools/agentctl/usage.go:954",
+                "bindings": [
+                  {
+                    "parameter": "q",
+                    "argument": "q"
+                  },
+                  {
+                    "parameter": "pane",
+                    "argument": "pane"
+                  },
+                  {
+                    "parameter": "why",
+                    "argument": "err"
+                  },
+                  {
+                    "parameter": "limit",
+                    "argument": "usagePanelTimeout"
+                  }
+                ]
+              },
+              {
+                "at": "tools/agentctl/usage.go:971",
+                "declaration": "tools/agentctl/usage.go:1043",
+                "bindings": [
+                  {
+                    "parameter": "q",
+                    "argument": "q"
+                  },
+                  {
+                    "parameter": "pane",
+                    "argument": "pane"
+                  }
+                ]
               }
             ]
-          },
-          "check": "writes",
-          "kind": "contract"
+          }
         },
         {
           "check": "meaning",

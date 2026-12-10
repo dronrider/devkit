@@ -187,4 +187,21 @@ recovered:
 		silent.Harnesses[0].Buckets[0].Used != 24 {
 		t.Fatalf("после отказа без stderr ждали 24%% и запасную причину: %+v, %+v", silent.Harnesses, silent.Fail)
 	}
+
+	codexScript := filepath.Join(root, "snap", "codex")
+	if err := os.Remove(codexScript); err != nil {
+		t.Fatal(err)
+	}
+	write(codexScript, "#!/bin/sh\nexit 1\n")
+	writeQuota(t, home, "other", snapshot(now.Add(-2*time.Hour), 20))
+	if err := os.Remove(filepath.Join(home, "other-recover")); err != nil {
+		t.Fatal(err)
+	}
+	s.quotaRefresh(bin)
+	denied := read()
+	wantDenied := "харнес codex: permission denied\nхарнес other: соседний источник недоступен"
+	if denied.Fail == nil || denied.Fail.Detail != wantDenied ||
+		denied.Harnesses[0].Buckets[0].Used != 24 || denied.Harnesses[1].Buckets[0].Used != 20 {
+		t.Fatalf("после запрета запуска ждали прежние снимки и оба отказа: %+v, %+v", denied.Harnesses, denied.Fail)
+	}
 }

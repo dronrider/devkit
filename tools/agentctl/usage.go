@@ -485,6 +485,9 @@ func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, 
 			reason := r.err.Error()
 			if scriptErr, ok := errors.AsType[*quotaScriptError](r.err); ok {
 				reason = scriptErr.reason
+				if launchErr, ok := errors.AsType[*os.PathError](scriptErr.err); ok {
+					reason = launchErr.Err.Error()
+				}
 			}
 			failures = append(failures, quotareport.Failure{Harness: name, Reason: reason})
 		case r.skipped:

@@ -1,26 +1,27 @@
 {
   "architecture": {
-    "goal": "Показать действующие подписки и сохранить их снимки для повторного включения.",
-    "decision": "Отдельная квотная проекция приходит с GET /api/harnesses. Клиент соединяет её по имени со снимками /api/quota для обеих раскладок.",
-    "boundaries": "agentctl владеет enabled. Сервер держит раскладку в кеше 30 секунд. Клиент различает запуск, состояние профилей и возраст снимка.",
-    "alternative": "Одному списку запуска не хватает сведений о профилях без клиента. Добавление поля в существующую ручку обходится без нового запроса.",
-    "justification": "DoD требует явного отключения, профилей без снимка и возврата прежнего снимка. Список запуска остаётся отдельной проекцией. Сетевая ошибка после успешной загрузки сохраняет выбор запуска, как на базе.",
+    "goal": "Показывать действующие подписки с фактическими снимками и сохранять снимок отключённого профиля для повторного включения.",
+    "decision": "Раскладка agentctl выдаёт отдельную квотную проекцию вместе со списком запуска. Клиент соединяет её со снимками квоты по имени. Сервер упорядочивает копию по началу успешных чтений, клиент упорядочивает ответы по запросам.",
+    "boundaries": "agentctl владеет enabled. Сервер владеет кешем раскладки и собирает две проекции. Браузер хранит обе копии и читает возраст из /api/quota.",
+    "alternative": "Один список запуска теряет профиль без клиента. Поле существующей ручки сохраняет один запрос. Отбор обновлений должен опираться на общий для двух уровней порядок.",
+    "justification": "На базе сетевой отказ сохранял выбор запуска. При HTTP 200 с Note, вызванном отказом agentctl, меню показывало причину пустого списка. Снимок на диске должен пережить ограничение видимости.",
     "result": "violated",
-    "reason": "Сервер способен сохранить старую версию поверх новой. Клиент двигает номер и при отказе, после чего теряет пригодное состояние.",
-    "heading": "### Серверный кеш возвращает отключённую строку",
     "evidence": [
-      "tools/dashboard/harnesses.go:198 Известный enabled берётся до отбора списка запуска. Включённый no-client остаётся в проекции квоты.",
-      "tools/dashboard/static/app.js:21529 Фильтрует false, добавляет отсутствующие снимки и сортирует итог по имени. Колонка и карточка используют общую функцию.",
-      "tools/dashboard/static/app.js:21646 Клиент использует фактический возраст ответа /api/quota. Изменение проекции не записывает файлы снимков.",
-      "tools/dashboard/static/app.js:1671 Повторный транспортный отказ сохранил список вариантов запуска и квоту.",
-      "tools/dashboard/static/app.js:1665 Ветка отказа оставляет экран доступным. DOM показал три сохранённых снимка.",
-      "tools/dashboard/harnesses.go:366 В HTTP-пробе третий запрос получил устаревшее enabled=true после более свежего false. DOM вернул paused.",
-      "tools/dashboard/static/app.js:1663 После более нового отказа fetch или quota_profiles:null отбрасывается предыдущий пригодный ответ. DOM сохранил старую видимость при отключении и при включении."
-    ]
+      "tools/dashboard/harnesses.go:193 Неизвестное состояние пропускается, известное переносится до отсева по клиенту.",
+      "tools/dashboard/static/app.js:21525 Убирает false из снимков и добавляет включённый профиль без снимка.",
+      "tools/dashboard/static/app.js:21642 Фактический возраст снимка остаётся частью той же строки после включения.",
+      "tools/dashboard/harnesses.go:372 HTTP-тест возвратил новое состояние в позднем и следующем ответах для пустого и непустого списка запуска.",
+      "tools/dashboard/static/app.js:1675 При сетевом отказе и при quota_profiles:null номер пригодного ответа не меняется. DOM подтвердил применение предыдущего подходящего состояния.",
+      "tools/dashboard/static/app.js:1662 При пустом кеше B стартовал на сервере первым и вернул true. A стартовал на сервере вторым и вернул false. Браузер начал A до B и выбросил ответ A. DOM оставил paused.",
+      "tools/dashboard/static/app.js:1665 При HTTP 200 с quota_profiles:null база показала note вместо модели. Вершина оставила предыдущую модель. При продолжающемся отказе runAssign сверяет её с пустой раскладкой.",
+      "tools/dashboard/testdata/quota_profiles_browser.mjs:92 На 390 и 1440 Chromium сохранил фокус при повторе ответа и после смены состава. Два запуска со штатным JS и CSS использовали --single-process."
+    ],
+    "reason": "При пустом кеше B стартовал на сервере первым и вернул true. A стартовал на сервере вторым и вернул false. Браузер начал A до B и выбросил ответ A. DOM оставил paused. При HTTP 200 с quota_profiles:null база показала note вместо модели. Вершина оставила предыдущую модель. При продолжающемся отказе runAssign сверяет её с пустой раскладкой.",
+    "heading": "### Браузер отбрасывает подтверждённое отключение"
   },
   "base_sha": "12a82bab6374c19cd92d5c0989875be6fe65c3f5",
-  "code_hash": "90cc821bb7036082ee3217123070711f776b333757d6a6e306f4a55d665fdb59",
-  "head_sha": "7eefde80aaa525c167f2be5b83a332dbcf6b05b1",
+  "code_hash": "fef0f1ccf8849fa5e86b38439c0073b2eafe39876e4031fb6043f26217c22fa9",
+  "head_sha": "6338947c19fed8bfd2ef1cdb8416c45598cd6041",
   "id": "DK-1803",
   "rules": [
     {
@@ -34,20 +35,26 @@
         },
         {
           "object": "объединение и отбор",
-          "location": "tools/dashboard/static/app.js:21529",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Фильтрует false, добавляет отсутствующие снимки и сортирует итог по имени. Колонка и карточка используют общую функцию.",
           "result": "checked"
         },
         {
           "object": "возраст сохранённого снимка",
-          "location": "tools/dashboard/static/app.js:21646",
+          "location": "tools/dashboard/static/app.js:21642",
           "observation": "Клиент использует фактический возраст ответа /api/quota. Изменение проекции не записывает файлы снимков.",
           "result": "checked"
         },
         {
           "object": "обе раскладки",
-          "location": "tools/dashboard/static/app.js:21641",
+          "location": "tools/dashboard/static/app.js:21637",
           "observation": "Тот же узел кнопки остаётся при равных профилях. При замене узлов фокус восстанавливается в DOM.",
+          "result": "checked"
+        },
+        {
+          "object": "серверная запись и потребитель",
+          "location": "tools/dashboard/harnesses.go:353",
+          "observation": "Функция серверной раскладки отвечает за период жизни копии и выбирает значение до выдачи всем потребителям.",
           "result": "checked"
         }
       ],
@@ -68,14 +75,20 @@
         },
         {
           "object": "HTTP",
-          "location": "tools/dashboard/harnesses.go:373",
+          "location": "tools/dashboard/harnesses.go:380",
           "observation": "Ответ по прежнему маршруту сериализуется через writeJSON.",
           "result": "checked"
         },
         {
           "object": "возраст сохранённого снимка",
-          "location": "tools/dashboard/static/app.js:21646",
+          "location": "tools/dashboard/static/app.js:21642",
           "observation": "Клиент использует фактический возраст ответа /api/quota. Изменение проекции не записывает файлы снимков.",
+          "result": "checked"
+        },
+        {
+          "object": "серверная запись и потребитель",
+          "location": "tools/dashboard/harnesses.go:380",
+          "observation": "Браузер получает проекцию по прежней HTTP-ручке. Источник состояния остаётся в agentctl.",
           "result": "checked"
         }
       ],
@@ -113,7 +126,7 @@
       "evidence": [
         {
           "object": "Пустое тело HTTP списка",
-          "location": "tools/dashboard/static/app.js:22181",
+          "location": "tools/dashboard/static/app.js:22177",
           "observation": "Ветка отказа оставляет экран доступным. DOM показал три сохранённых снимка.",
           "result": "checked",
           "check": "consumer",
@@ -130,7 +143,7 @@
         },
         {
           "object": "Пустое тело HTTP списка",
-          "location": "tools/dashboard/static/app.js:1666",
+          "location": "tools/dashboard/static/app.js:1665",
           "observation": "Ветка отказа оставляет экран доступным. DOM показал три сохранённых снимка.",
           "result": "checked",
           "check": "output",
@@ -144,7 +157,7 @@
             ],
             "output": [
               {
-                "location": "tools/dashboard/static/app.js:1666",
+                "location": "tools/dashboard/static/app.js:1665",
                 "text": "Ветка отказа оставляет экран доступным. DOM показал три сохранённых снимка.",
                 "case": "null body",
                 "forms": [
@@ -166,7 +179,7 @@
                 "location": "tools/dashboard/static/app.js:1665",
                 "text": "Клиент отличает отсутствие тела условием.",
                 "case": "null body",
-                "quote": "if (!ok || !Array.isArray(body?.harnesses)) {",
+                "quote": "if (!ok || !Array.isArray(body?.harnesses) || (profiles !== undefined \u0026\u0026 !Array.isArray(profiles))) {",
                 "forms": [
                   "fallback"
                 ]
@@ -210,7 +223,7 @@
             ],
             "output": [
               {
-                "location": "tools/dashboard/harnesses.go:373",
+                "location": "tools/dashboard/harnesses.go:380",
                 "text": "Смешанная раскладка вернула name/enabled, включая явно выключенный профиль.",
                 "case": "known",
                 "forms": [
@@ -274,7 +287,7 @@
             ],
             "output": [
               {
-                "location": "tools/dashboard/harnesses.go:373",
+                "location": "tools/dashboard/harnesses.go:380",
                 "text": "При пустой или только неизвестной раскладке получен [].",
                 "case": "empty",
                 "forms": [
@@ -338,7 +351,7 @@
             ],
             "output": [
               {
-                "location": "tools/dashboard/harnesses.go:373",
+                "location": "tools/dashboard/harnesses.go:380",
                 "text": "При ненулевом статусе agentctl получено null.",
                 "case": "failed",
                 "forms": [
@@ -402,7 +415,7 @@
             ],
             "output": [
               {
-                "location": "tools/dashboard/harnesses.go:373",
+                "location": "tools/dashboard/harnesses.go:380",
                 "text": "При повреждённом JSON CLI поле получено как null.",
                 "case": "invalid JSON",
                 "forms": [
@@ -449,14 +462,20 @@
       "evidence": [
         {
           "object": "объединение и отбор",
-          "location": "tools/dashboard/static/app.js:21529",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Фильтрует false, добавляет отсутствующие снимки и сортирует итог по имени. Колонка и карточка используют общую функцию.",
           "result": "checked"
         },
         {
           "object": "обе раскладки",
-          "location": "tools/dashboard/static/app.js:21641",
+          "location": "tools/dashboard/static/app.js:21637",
           "observation": "Тот же узел кнопки остаётся при равных профилях. При замене узлов фокус восстанавливается в DOM.",
+          "result": "checked"
+        },
+        {
+          "object": "серверная запись и потребитель",
+          "location": "tools/dashboard/harnesses.go:375",
+          "observation": "Общая копия записывается под мьютексом. Возраст и принятый номер обновляются с данными.",
           "result": "checked"
         }
       ],
@@ -483,20 +502,27 @@
         },
         {
           "object": "возраст сохранённого снимка",
-          "location": "tools/dashboard/static/app.js:21646",
+          "location": "tools/dashboard/static/app.js:21642",
           "observation": "Клиент использует фактический возраст ответа /api/quota. Изменение проекции не записывает файлы снимков.",
           "result": "checked"
         },
         {
           "object": "старый сервер",
-          "location": "tools/dashboard/static/app.js:1689",
+          "location": "tools/dashboard/static/app.js:1688",
           "observation": "Ответ без quota_profiles поддержан прежним списком запуска.",
           "result": "checked"
+        },
+        {
+          "object": "меню запуска при отказе agentctl",
+          "location": "tools/dashboard/static/app.js:1665",
+          "observation": "При HTTP 200 с quota_profiles:null база показала note вместо модели. Вершина оставила предыдущую модель. При продолжающемся отказе runAssign сверяет её с пустой раскладкой.",
+          "result": "violated",
+          "heading": "### При отказе agentctl меню запуска сохраняет недоступную модель"
         }
       ],
       "id": "common-architecture:ARCH-007",
-      "reason": "Проверены варианты запуска, старый сервер и сохранённые данные.",
-      "result": "checked",
+      "reason": "Сетевой отказ оставляет прежние данные. Ответ HTTP 200 с причиной от agentctl перестал обновлять список запуска.",
+      "result": "violated",
       "source": "common-architecture",
       "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта."
     },
@@ -505,21 +531,26 @@
       "evidence": [
         {
           "object": "запись серверной копии",
-          "location": "tools/dashboard/harnesses.go:366",
-          "observation": "В HTTP-пробе третий запрос получил устаревшее enabled=true после более свежего false. DOM вернул paused.",
-          "result": "violated",
-          "heading": "### Серверный кеш возвращает отключённую строку"
+          "location": "tools/dashboard/harnesses.go:372",
+          "observation": "HTTP-тест возвратил новое состояние в позднем и следующем ответах для пустого и непустого списка запуска.",
+          "result": "checked"
         },
         {
           "object": "арбитраж ответа с отказом",
-          "location": "tools/dashboard/static/app.js:1663",
-          "observation": "После более нового отказа fetch или quota_profiles:null отбрасывается предыдущий пригодный ответ. DOM сохранил старую видимость при отключении и при включении.",
+          "location": "tools/dashboard/static/app.js:1675",
+          "observation": "При сетевом отказе и при quota_profiles:null номер пригодного ответа не меняется. DOM подтвердил применение предыдущего подходящего состояния.",
+          "result": "checked"
+        },
+        {
+          "object": "порядок браузера и сервера",
+          "location": "tools/dashboard/static/app.js:1662",
+          "observation": "При пустом кеше B стартовал на сервере первым и вернул true. A стартовал на сервере вторым и вернул false. Браузер начал A до B и выбросил ответ A. DOM оставил paused.",
           "result": "violated",
-          "heading": "### Отказ вытесняет пригодный ответ"
+          "heading": "### Браузер отбрасывает подтверждённое отключение"
         }
       ],
       "id": "common-architecture:ARCH-008",
-      "reason": "Обе копии допускают возврат к устаревшему состоянию.",
+      "reason": "В пределах каждого уровня порядок пригодных обновлений проверен. Порядок между браузером и сервером расходится.",
       "result": "violated",
       "source": "common-architecture",
       "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание."
@@ -535,14 +566,20 @@
         },
         {
           "object": "фиктивный agentctl",
-          "location": "tools/dashboard/harnesses_test.go:126",
+          "location": "tools/dashboard/harnesses_test.go:128",
           "observation": "t.TempDir и t.Setenv ограничивают время жизни.",
           "result": "checked"
         },
         {
           "object": "запрос раскладки",
-          "location": "tools/dashboard/static/app.js:1679",
+          "location": "tools/dashboard/static/app.js:1681",
           "observation": "Первый Promise ожидается, фоновый имеет catch.",
+          "result": "checked"
+        },
+        {
+          "object": "серверная запись и потребитель",
+          "location": "tools/dashboard/harnesses.go:369",
+          "observation": "Мьютекс освобождается на обеих ветках, а подпроцесс вызывается вне мьютекса.",
           "result": "checked"
         }
       ],
@@ -557,21 +594,26 @@
       "evidence": [
         {
           "object": "запись серверной копии",
-          "location": "tools/dashboard/harnesses.go:366",
-          "observation": "В HTTP-пробе третий запрос получил устаревшее enabled=true после более свежего false. DOM вернул paused.",
-          "result": "violated",
-          "heading": "### Серверный кеш возвращает отключённую строку"
+          "location": "tools/dashboard/harnesses.go:372",
+          "observation": "HTTP-тест возвратил новое состояние в позднем и следующем ответах для пустого и непустого списка запуска.",
+          "result": "checked"
         },
         {
           "object": "арбитраж ответа с отказом",
-          "location": "tools/dashboard/static/app.js:1663",
-          "observation": "После более нового отказа fetch или quota_profiles:null отбрасывается предыдущий пригодный ответ. DOM сохранил старую видимость при отключении и при включении.",
+          "location": "tools/dashboard/static/app.js:1675",
+          "observation": "При сетевом отказе и при quota_profiles:null номер пригодного ответа не меняется. DOM подтвердил применение предыдущего подходящего состояния.",
+          "result": "checked"
+        },
+        {
+          "object": "порядок браузера и сервера",
+          "location": "tools/dashboard/static/app.js:1662",
+          "observation": "При пустом кеше B стартовал на сервере первым и вернул true. A стартовал на сервере вторым и вернул false. Браузер начал A до B и выбросил ответ A. DOM оставил paused.",
           "result": "violated",
-          "heading": "### Отказ вытесняет пригодный ответ"
+          "heading": "### Браузер отбрасывает подтверждённое отключение"
         }
       ],
       "id": "common-architecture:ARCH-010",
-      "reason": "Мьютекс охватывает отдельные обращения. Номер клиента учитывает ответы без данных.",
+      "reason": "В пределах каждого уровня порядок пригодных обновлений проверен. Порядок между браузером и сервером расходится.",
       "result": "violated",
       "source": "common-architecture",
       "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает."
@@ -581,7 +623,7 @@
       "evidence": [
         {
           "object": "GET /api/harnesses",
-          "location": "tools/dashboard/server.go:412",
+          "location": "tools/dashboard/server.go:414",
           "observation": "Маршрут остался под auth, добавлены только name и enabled.",
           "result": "checked"
         },
@@ -589,6 +631,12 @@
           "object": "JSON agentctl",
           "location": "tools/dashboard/harnesses.go:184",
           "observation": "Неверный JSON даёт Note и null; неизвестный enabled не трактуется как false.",
+          "result": "checked"
+        },
+        {
+          "object": "серверная запись и потребитель",
+          "location": "tools/dashboard/static/app.js:1665",
+          "observation": "Браузер различает массив, поле старого сервера и отсутствие пригодного ответа. Маршрут HTTP сохраняет прежний доступ.",
           "result": "checked"
         }
       ],
@@ -615,14 +663,20 @@
         },
         {
           "object": "арбитраж ответа с отказом",
-          "location": "tools/dashboard/static/app.js:1663",
-          "observation": "После более нового отказа fetch или quota_profiles:null отбрасывается предыдущий пригодный ответ. DOM сохранил старую видимость при отключении и при включении.",
+          "location": "tools/dashboard/static/app.js:1675",
+          "observation": "При сетевом отказе и при quota_profiles:null номер пригодного ответа не меняется. DOM подтвердил применение предыдущего подходящего состояния.",
+          "result": "checked"
+        },
+        {
+          "object": "меню запуска при отказе agentctl",
+          "location": "tools/dashboard/static/app.js:1665",
+          "observation": "При HTTP 200 с quota_profiles:null база показала note вместо модели. Вершина оставила предыдущую модель. При продолжающемся отказе runAssign сверяет её с пустой раскладкой.",
           "result": "violated",
-          "heading": "### Отказ вытесняет пригодный ответ"
+          "heading": "### При отказе agentctl меню запуска сохраняет недоступную модель"
         }
       ],
       "id": "common-architecture:ARCH-012",
-      "reason": "Отказ чтения quota_profiles различим, но вытесняет пригодное обновление.",
+      "reason": "Сетевой отказ оставляет прежние данные. Ответ HTTP 200 с причиной от agentctl перестал обновлять список запуска.",
       "result": "violated",
       "source": "common-architecture",
       "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её."
@@ -640,6 +694,12 @@
           "object": "GET",
           "location": "tools/dashboard/static/app.js:1659",
           "observation": "Один запрос на refresh, повторов в catch нет.",
+          "result": "checked"
+        },
+        {
+          "object": "серверная запись и потребитель",
+          "location": "tools/dashboard/harnesses.go:364",
+          "observation": "Повторное чтение agentctl не меняет конфигурацию. Известный TTL применён к непустому списку, запуск подпроцесса вне мьютекса.",
           "result": "checked"
         }
       ],
@@ -681,7 +741,7 @@
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/static/app.js:2004",
+                "location": "tools/dashboard/static/app.js:2000",
                 "text": "Сообщение пользователю при пустом меню.",
                 "value": "harnessView.note"
               }
@@ -695,7 +755,7 @@
             ],
             "message": [
               {
-                "location": "tools/dashboard/static/app.js:1666",
+                "location": "tools/dashboard/static/app.js:1665",
                 "text": "Исходная строка используется при наличии, типовое сообщение запасное.",
                 "verdict": "once"
               }
@@ -731,7 +791,7 @@
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/harnesses.go:373",
+                "location": "tools/dashboard/harnesses.go:380",
                 "text": "HTTP и публичное поле.",
                 "value": "HTTP 200, Note и quota_profiles:null"
               }
@@ -781,7 +841,7 @@
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/harnesses.go:373",
+                "location": "tools/dashboard/harnesses.go:380",
                 "text": "HTTP и публичное поле.",
                 "value": "HTTP 200, Note и quota_profiles:null"
               }
@@ -841,16 +901,16 @@
           "result": "checked",
           "read_scenario": {
             "input": "Главная после открытия или возврата на вкладку",
-            "input_at": "tools/dashboard/static/app.js:22181",
+            "input_at": "tools/dashboard/static/app.js:22177",
             "call_at": "tools/dashboard/static/app.js:1659",
             "consumers": [
-              "tools/dashboard/static/app.js:1700",
-              "tools/dashboard/static/app.js:21593"
+              "tools/dashboard/static/app.js:1696",
+              "tools/dashboard/static/app.js:21589"
             ],
             "observed": 1,
             "expected": 1,
             "failure": "Отказ сохраняет последнюю квотную проекцию. Порядок другой пригодной загрузки рассмотрен по ARCH-010.",
-            "failure_at": "tools/dashboard/static/app.js:1665"
+            "failure_at": "tools/dashboard/static/app.js:1664"
           },
           "check": "with_consumer"
         },
@@ -861,96 +921,96 @@
           "result": "not_applicable",
           "read_scenario": {
             "input": "Главная после открытия или возврата на вкладку",
-            "input_at": "tools/dashboard/static/app.js:22181",
+            "input_at": "tools/dashboard/static/app.js:22177",
             "call_at": "tools/dashboard/static/app.js:1659",
             "consumers": [
-              "tools/dashboard/static/app.js:1700",
-              "tools/dashboard/static/app.js:21593"
+              "tools/dashboard/static/app.js:1696",
+              "tools/dashboard/static/app.js:21589"
             ],
             "observed": 1,
             "expected": 1,
             "failure": "Отказ сохраняет последнюю квотную проекцию. Порядок другой пригодной загрузки рассмотрен по ARCH-010.",
-            "failure_at": "tools/dashboard/static/app.js:1665"
+            "failure_at": "tools/dashboard/static/app.js:1664"
           },
           "check": "without_consumer"
         },
         {
-          "object": "tools/dashboard/static/app.js:21647",
-          "location": "tools/dashboard/static/app.js:21647",
+          "object": "tools/dashboard/static/app.js:21643",
+          "location": "tools/dashboard/static/app.js:21643",
           "observation": "Сетевая ошибка оставляет прежний quotaView.",
           "result": "checked",
           "read_scenario": {
             "input": "Главная получает снимки",
-            "input_at": "tools/dashboard/static/app.js:22177",
-            "call_at": "tools/dashboard/static/app.js:21647",
+            "input_at": "tools/dashboard/static/app.js:22173",
+            "call_at": "tools/dashboard/static/app.js:21643",
             "consumers": [
-              "tools/dashboard/static/app.js:21604",
-              "tools/dashboard/static/app.js:21606"
+              "tools/dashboard/static/app.js:21600",
+              "tools/dashboard/static/app.js:21602"
             ],
             "observed": 1,
             "expected": 1,
             "failure": "Сетевая ошибка оставляет прежний quotaView.",
-            "failure_at": "tools/dashboard/static/app.js:21646"
+            "failure_at": "tools/dashboard/static/app.js:21642"
           },
           "check": "with_consumer"
         },
         {
-          "object": "tools/dashboard/static/app.js:21647",
-          "location": "tools/dashboard/static/app.js:21647",
+          "object": "tools/dashboard/static/app.js:21643",
+          "location": "tools/dashboard/static/app.js:21643",
           "observation": "Эта ветка обеспечивает указанных потребителей при каждом выполнении.",
           "result": "not_applicable",
           "read_scenario": {
             "input": "Главная получает снимки",
-            "input_at": "tools/dashboard/static/app.js:22177",
-            "call_at": "tools/dashboard/static/app.js:21647",
+            "input_at": "tools/dashboard/static/app.js:22173",
+            "call_at": "tools/dashboard/static/app.js:21643",
             "consumers": [
-              "tools/dashboard/static/app.js:21604",
-              "tools/dashboard/static/app.js:21606"
+              "tools/dashboard/static/app.js:21600",
+              "tools/dashboard/static/app.js:21602"
             ],
             "observed": 1,
             "expected": 1,
             "failure": "Сетевая ошибка оставляет прежний quotaView.",
-            "failure_at": "tools/dashboard/static/app.js:21646"
+            "failure_at": "tools/dashboard/static/app.js:21642"
           },
           "check": "without_consumer"
         },
         {
-          "object": "tools/dashboard/harnesses.go:363",
-          "location": "tools/dashboard/harnesses.go:363",
+          "object": "tools/dashboard/harnesses.go:364",
+          "location": "tools/dashboard/harnesses.go:364",
           "observation": "Note и null в квотной проекции, кэш списка запуска не обновляется.",
           "result": "checked",
           "read_scenario": {
             "input": "GET /api/harnesses с просроченной записью кэша",
-            "input_at": "tools/dashboard/harnesses.go:373",
-            "call_at": "tools/dashboard/harnesses.go:363",
+            "input_at": "tools/dashboard/harnesses.go:380",
+            "call_at": "tools/dashboard/harnesses.go:364",
             "consumers": [
-              "tools/dashboard/harnesses.go:364",
-              "tools/dashboard/harnesses.go:369"
+              "tools/dashboard/harnesses.go:365",
+              "tools/dashboard/harnesses.go:376"
             ],
             "observed": 1,
             "expected": 1,
             "failure": "Note и null в квотной проекции, кэш списка запуска не обновляется.",
-            "failure_at": "tools/dashboard/harnesses.go:369"
+            "failure_at": "tools/dashboard/harnesses.go:376"
           },
           "check": "with_consumer"
         },
         {
-          "object": "tools/dashboard/harnesses.go:363",
-          "location": "tools/dashboard/harnesses.go:363",
+          "object": "tools/dashboard/harnesses.go:364",
+          "location": "tools/dashboard/harnesses.go:364",
           "observation": "Эта ветка обеспечивает указанных потребителей при каждом выполнении.",
           "result": "not_applicable",
           "read_scenario": {
             "input": "GET /api/harnesses с просроченной записью кэша",
-            "input_at": "tools/dashboard/harnesses.go:373",
-            "call_at": "tools/dashboard/harnesses.go:363",
+            "input_at": "tools/dashboard/harnesses.go:380",
+            "call_at": "tools/dashboard/harnesses.go:364",
             "consumers": [
-              "tools/dashboard/harnesses.go:364",
-              "tools/dashboard/harnesses.go:369"
+              "tools/dashboard/harnesses.go:365",
+              "tools/dashboard/harnesses.go:376"
             ],
             "observed": 1,
             "expected": 1,
             "failure": "Note и null в квотной проекции, кэш списка запуска не обновляется.",
-            "failure_at": "tools/dashboard/harnesses.go:369"
+            "failure_at": "tools/dashboard/harnesses.go:376"
           },
           "check": "without_consumer"
         }
@@ -958,8 +1018,8 @@
       "id": "common-architecture:ARCH-016",
       "objects": [
         "tools/dashboard/static/app.js:1659",
-        "tools/dashboard/static/app.js:21647",
-        "tools/dashboard/harnesses.go:363"
+        "tools/dashboard/static/app.js:21643",
+        "tools/dashboard/harnesses.go:364"
       ],
       "reason": "На штатном пути один GET раскладки и один GET снимков. Ни одна операция в цикле по профилям не повторяет запрос.",
       "result": "checked",
@@ -985,12 +1045,16 @@
       "evidence": [],
       "files": [
         {
+          "path": ".devkit/DK-1803-ordering.bundle",
+          "reason": "Локальная передача коммитов. В проверяемых коммитах нет изменённого содержимого пакета."
+        },
+        {
           "path": ".devkit/DK-1803-rework.bundle",
-          "reason": "Локальный Git bundle присутствовал до ревью, в дифф коммитов не входит."
+          "reason": "Локальная передача коммитов. В проверяемых коммитах нет изменённого содержимого пакета."
         },
         {
           "path": ".devkit/DK-1803.bundle",
-          "reason": "Операций БД нет: входной Git-артефакт, указывает на проверяемый SHA."
+          "reason": "Локальная передача коммитов. В проверяемых коммитах нет изменённого содержимого пакета."
         },
         {
           "path": "tools/dashboard/README.md",
@@ -1007,6 +1071,10 @@
         {
           "path": "tools/dashboard/quota_test.go",
           "reason": "Операций БД нет: запуск Node и проверка результата."
+        },
+        {
+          "path": "tools/dashboard/server.go",
+          "reason": "Изменились поля хранения порядка. Блок комментария к раскладке сохранён, обращений к БД нет."
         },
         {
           "path": "tools/dashboard/static/app.js",
@@ -1065,32 +1133,38 @@
       "evidence": [
         {
           "object": "объединение и отбор",
-          "location": "tools/dashboard/static/app.js:21529",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Фильтрует false, добавляет отсутствующие снимки и сортирует итог по имени. Колонка и карточка используют общую функцию.",
           "result": "checked"
         },
         {
           "object": "запись серверной копии",
-          "location": "tools/dashboard/harnesses.go:366",
-          "observation": "В HTTP-пробе третий запрос получил устаревшее enabled=true после более свежего false. DOM вернул paused.",
-          "result": "violated",
-          "heading": "### Серверный кеш возвращает отключённую строку"
+          "location": "tools/dashboard/harnesses.go:372",
+          "observation": "HTTP-тест возвратил новое состояние в позднем и следующем ответах для пустого и непустого списка запуска.",
+          "result": "checked"
         },
         {
           "object": "арбитраж ответа с отказом",
-          "location": "tools/dashboard/static/app.js:1663",
-          "observation": "После более нового отказа fetch или quota_profiles:null отбрасывается предыдущий пригодный ответ. DOM сохранил старую видимость при отключении и при включении.",
+          "location": "tools/dashboard/static/app.js:1675",
+          "observation": "При сетевом отказе и при quota_profiles:null номер пригодного ответа не меняется. DOM подтвердил применение предыдущего подходящего состояния.",
+          "result": "checked"
+        },
+        {
+          "object": "порядок браузера и сервера",
+          "location": "tools/dashboard/static/app.js:1662",
+          "observation": "При пустом кеше B стартовал на сервере первым и вернул true. A стартовал на сервере вторым и вернул false. Браузер начал A до B и выбросил ответ A. DOM оставил paused.",
           "result": "violated",
-          "heading": "### Отказ вытесняет пригодный ответ"
+          "heading": "### Браузер отбрасывает подтверждённое отключение"
         }
       ],
       "id": "common-architecture:ARCH-022",
       "objects": [
         "объединение и отбор",
         "запись серверной копии",
-        "арбитраж ответа с отказом"
+        "арбитраж ответа с отказом",
+        "порядок браузера и сервера"
       ],
-      "reason": "Значение enabled влияет на обычный показ. При пересечении запросов остаётся старое состояние.",
+      "reason": "В пределах каждого уровня порядок пригодных обновлений проверен. Порядок между браузером и сервером расходится.",
       "result": "violated",
       "source": "common-architecture",
       "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной."
@@ -1113,21 +1187,26 @@
       "evidence": [
         {
           "object": "запись серверной копии",
-          "location": "tools/dashboard/harnesses.go:366",
-          "observation": "В HTTP-пробе третий запрос получил устаревшее enabled=true после более свежего false. DOM вернул paused.",
-          "result": "violated",
-          "heading": "### Серверный кеш возвращает отключённую строку"
+          "location": "tools/dashboard/harnesses.go:372",
+          "observation": "HTTP-тест возвратил новое состояние в позднем и следующем ответах для пустого и непустого списка запуска.",
+          "result": "checked"
         },
         {
           "object": "арбитраж ответа с отказом",
-          "location": "tools/dashboard/static/app.js:1663",
-          "observation": "После более нового отказа fetch или quota_profiles:null отбрасывается предыдущий пригодный ответ. DOM сохранил старую видимость при отключении и при включении.",
+          "location": "tools/dashboard/static/app.js:1675",
+          "observation": "При сетевом отказе и при quota_profiles:null номер пригодного ответа не меняется. DOM подтвердил применение предыдущего подходящего состояния.",
+          "result": "checked"
+        },
+        {
+          "object": "порядок браузера и сервера",
+          "location": "tools/dashboard/static/app.js:1662",
+          "observation": "При пустом кеше B стартовал на сервере первым и вернул true. A стартовал на сервере вторым и вернул false. Браузер начал A до B и выбросил ответ A. DOM оставил paused.",
           "result": "violated",
-          "heading": "### Отказ вытесняет пригодный ответ"
+          "heading": "### Браузер отбрасывает подтверждённое отключение"
         }
       ],
       "id": "common-architecture:ARCH-024",
-      "reason": "В двух порядках ответов новое состояние профиля не доходит до пользователя.",
+      "reason": "В пределах каждого уровня порядок пригодных обновлений проверен. Порядок между браузером и сервером расходится.",
       "result": "violated",
       "source": "common-architecture",
       "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами."
@@ -1164,7 +1243,7 @@
       "evidence": [
         {
           "object": "объединение и отбор",
-          "location": "tools/dashboard/static/app.js:21529",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Фильтрует false, добавляет отсутствующие снимки и сортирует итог по имени. Колонка и карточка используют общую функцию.",
           "result": "checked"
         },
@@ -1176,15 +1255,14 @@
         },
         {
           "object": "браузер и фокус",
-          "location": "tools/dashboard/testdata/quota_profiles_browser.mjs:9",
-          "observation": "Покажет ли Chromium нужный блок на обеих ширинах и сохранит ли фактический фокус? Запуск остановился при регистрации Mach-порта.",
-          "result": "pending",
-          "heading": "### Браузерная приёмка"
+          "location": "tools/dashboard/testdata/quota_profiles_browser.mjs:92",
+          "observation": "На 390 и 1440 Chromium сохранил фокус при повторе ответа и после смены состава. Два запуска со штатным JS и CSS использовали --single-process.",
+          "result": "checked"
         }
       ],
       "id": "common-architecture:ARCH-028",
-      "reason": "Штатные значения и отказы проверены, визуальная проверка с реальным фокусом открыта.",
-      "result": "pending",
+      "reason": "Прогнаны проекция, штатный HTTP-обработчик, DOM и Chromium на обеих ширинах.",
+      "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность."
     },
@@ -1239,8 +1317,8 @@
             "word": "Harnesses",
             "returned": "return view, HarnessView с Harnesses и QuotaProfiles",
             "return_at": "tools/dashboard/harnesses.go:231",
-            "consumer": "Проверяет got.Harnesses перед записью кэша.",
-            "consumer_at": "tools/dashboard/harnesses.go:364"
+            "consumer": "Пригодность результата проверяется по got.QuotaProfiles, затем результат сохраняется как s.harn.",
+            "consumer_at": "tools/dashboard/harnesses.go:365"
           }
         },
         {
@@ -1252,8 +1330,8 @@
           "check": "writes"
         },
         {
-          "object": "tools/dashboard/harnesses_test.go:125#TestReadHarnessQuotaProfiles",
-          "location": "tools/dashboard/harnesses_test.go:125",
+          "object": "tools/dashboard/harnesses_test.go:127#TestReadHarnessQuotaProfiles",
+          "location": "tools/dashboard/harnesses_test.go:127",
           "observation": "Назначение соответствует подсказкам в имени. сигнатура теста. вызов readHarnesses. имитируется один CLI. проверяется QuotaProfiles. сравнение списка с want.",
           "result": "checked",
           "symbol": "TestReadHarnessQuotaProfiles",
@@ -1262,66 +1340,47 @@
               "word": "Test",
               "meaning": "Go-тест",
               "fact": "сигнатура теста",
-              "location": "tools/dashboard/harnesses_test.go:125",
+              "location": "tools/dashboard/harnesses_test.go:127",
               "result": "checked"
             },
             {
               "word": "Read",
               "meaning": "чтение",
               "fact": "вызов readHarnesses",
-              "location": "tools/dashboard/harnesses_test.go:134",
+              "location": "tools/dashboard/harnesses_test.go:136",
               "result": "checked"
             },
             {
               "word": "Harness",
               "meaning": "раскладка agentctl",
               "fact": "имитируется один CLI",
-              "location": "tools/dashboard/harnesses_test.go:127",
+              "location": "tools/dashboard/harnesses_test.go:129",
               "result": "checked"
             },
             {
               "word": "Quota",
               "meaning": "представление квоты",
               "fact": "проверяется QuotaProfiles",
-              "location": "tools/dashboard/harnesses_test.go:136",
+              "location": "tools/dashboard/harnesses_test.go:138",
               "result": "checked"
             },
             {
               "word": "Profiles",
               "meaning": "ожидаемые профили",
               "fact": "сравнение списка с want",
-              "location": "tools/dashboard/harnesses_test.go:136",
+              "location": "tools/dashboard/harnesses_test.go:138",
               "result": "checked"
             }
           ],
           "check": "meaning"
         },
         {
-          "object": "tools/dashboard/harnesses_test.go:125#TestReadHarnessQuotaProfiles",
-          "location": "tools/dashboard/harnesses_test.go:125",
+          "object": "tools/dashboard/harnesses_test.go:127#TestReadHarnessQuotaProfiles",
+          "location": "tools/dashboard/harnesses_test.go:127",
           "observation": "Символ не обещает отдельного результата функции, который получает вызывающий.",
           "result": "not_applicable",
           "symbol": "TestReadHarnessQuotaProfiles",
           "check": "result"
-        },
-        {
-          "object": "tools/dashboard/harnesses_test.go:125#TestReadHarnessQuotaProfiles",
-          "location": "tools/dashboard/harnesses_test.go:125",
-          "observation": "Указано проверенное выражение. Структурированная связь имени и выражения остаётся открытой.",
-          "result": "pending",
-          "check": "writes",
-          "symbol": "TestReadHarnessQuotaProfiles",
-          "kind": "contract",
-          "heading": "### Границы проверок",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/harnesses_test.go:146",
-                "text": "Как классифицировать временную запись фиктивного agentctl в аудите имени теста, обещающего только проверку?",
-                "value": "writeScript"
-              }
-            ]
-          }
         },
         {
           "object": "tools/dashboard/quota_test.go:581#TestStaticQuotaProfiles",
@@ -1433,17 +1492,17 @@
         {
           "object": "tools/dashboard/quota_test.go:592#TestQuotaProfileVisibilityBrowser",
           "location": "tools/dashboard/quota_test.go:592",
-          "observation": "Эффекты функции известны. Структурированная проверка записи или операции запуска остаётся открыта.",
+          "observation": "Проверка выполнена на двух ширинах, процесс браузера создаёт временный пользовательский профиль.",
           "result": "pending",
           "facts": {
             "question": [
               {
                 "location": "tools/dashboard/quota_test.go:604",
-                "text": "Какой наблюдаемый результат даёт запуск Chromium на обеих ширинах вне ограничений Mach-порта?"
+                "text": "Какие записи во временный профиль делает запущенный браузер при сбое до открытия страницы?"
               }
             ]
           },
-          "heading": "### Границы проверок",
+          "heading": "### Открытые подпроверки",
           "check": "writes",
           "symbol": "TestQuotaProfileVisibilityBrowser",
           "kind": "contract"
@@ -1572,7 +1631,7 @@
               "word": "quota",
               "meaning": "данные для отображения квоты",
               "fact": "читаются при сборке блока",
-              "location": "tools/dashboard/static/app.js:21593",
+              "location": "tools/dashboard/static/app.js:21589",
               "result": "checked"
             },
             {
@@ -1634,26 +1693,8 @@
           "check": "result"
         },
         {
-          "object": "tools/dashboard/static/app.js:1657#loadHarnesses",
-          "location": "tools/dashboard/static/app.js:1657",
-          "observation": "Эффекты функции известны. Структурированная проверка записи или операции запуска остаётся открыта.",
-          "result": "pending",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/static/app.js:1675",
-                "text": "Какой контракт списка запуска нужен для HTTP 200 с quota_profiles:null, кроме уже проверенного поведения при отклонении fetch?"
-              }
-            ]
-          },
-          "heading": "### Границы проверок",
-          "check": "writes",
-          "symbol": "loadHarnesses",
-          "kind": "contract"
-        },
-        {
-          "object": "tools/dashboard/static/app.js:21529#quotaEvery",
-          "location": "tools/dashboard/static/app.js:21529",
+          "object": "tools/dashboard/static/app.js:21525#quotaEvery",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Назначение соответствует подсказкам в имени. список передаётся quotaNodes. объединяет снимки и профили, исключая false.",
           "result": "checked",
           "symbol": "quotaEvery",
@@ -1662,49 +1703,30 @@
               "word": "quota",
               "meaning": "строки представления квот",
               "fact": "список передаётся quotaNodes",
-              "location": "tools/dashboard/static/app.js:21593",
+              "location": "tools/dashboard/static/app.js:21589",
               "result": "checked"
             },
             {
               "word": "Every",
               "meaning": "все строки выбранного набора",
               "fact": "объединяет снимки и профили, исключая false",
-              "location": "tools/dashboard/static/app.js:21536",
+              "location": "tools/dashboard/static/app.js:21532",
               "result": "checked"
             }
           ],
           "check": "meaning"
         },
         {
-          "object": "tools/dashboard/static/app.js:21529#quotaEvery",
-          "location": "tools/dashboard/static/app.js:21529",
-          "observation": "Указано проверенное выражение. Структурированная связь имени и выражения остаётся открытой.",
-          "result": "pending",
-          "check": "result",
-          "symbol": "quotaEvery",
-          "kind": "flow",
-          "heading": "### Границы проверок",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/static/app.js:21539",
-                "text": "Как в записи проверки имени подтвердить, что list содержит все подходящие квоты, включая строки без снимка?",
-                "value": "list"
-              }
-            ]
-          }
-        },
-        {
-          "object": "tools/dashboard/static/app.js:21529#quotaEvery",
-          "location": "tools/dashboard/static/app.js:21539",
+          "object": "tools/dashboard/static/app.js:21525#quotaEvery",
+          "location": "tools/dashboard/static/app.js:21535",
           "observation": "Функция читает или собирает локальный результат либо это объявление данных. Имя не обещает записи.",
           "result": "not_applicable",
           "symbol": "quotaEvery",
           "check": "writes"
         },
         {
-          "object": "tools/dashboard/static/app.js:21529#profiles",
-          "location": "tools/dashboard/static/app.js:21529",
+          "object": "tools/dashboard/static/app.js:21525#profiles",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Назначение соответствует подсказкам в имени. параметр участвует в фильтре.",
           "result": "checked",
           "symbol": "profiles",
@@ -1713,31 +1735,31 @@
               "word": "profiles",
               "meaning": "профили для отбора",
               "fact": "параметр участвует в фильтре",
-              "location": "tools/dashboard/static/app.js:21530",
+              "location": "tools/dashboard/static/app.js:21526",
               "result": "checked"
             }
           ],
           "check": "meaning"
         },
         {
-          "object": "tools/dashboard/static/app.js:21529#profiles",
-          "location": "tools/dashboard/static/app.js:21529",
+          "object": "tools/dashboard/static/app.js:21525#profiles",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Символ не обещает отдельного результата функции, который получает вызывающий.",
           "result": "not_applicable",
           "symbol": "profiles",
           "check": "result"
         },
         {
-          "object": "tools/dashboard/static/app.js:21529#profiles",
-          "location": "tools/dashboard/static/app.js:21530",
+          "object": "tools/dashboard/static/app.js:21525#profiles",
+          "location": "tools/dashboard/static/app.js:21526",
           "observation": "Функция читает или собирает локальный результат либо это объявление данных. Имя не обещает записи.",
           "result": "not_applicable",
           "symbol": "profiles",
           "check": "writes"
         },
         {
-          "object": "tools/dashboard/static/app.js:21530#disabled",
-          "location": "tools/dashboard/static/app.js:21530",
+          "object": "tools/dashboard/static/app.js:21526#disabled",
+          "location": "tools/dashboard/static/app.js:21526",
           "observation": "Назначение соответствует подсказкам в имени. множество отфильтровано по false.",
           "result": "checked",
           "symbol": "disabled",
@@ -1746,31 +1768,31 @@
               "word": "disabled",
               "meaning": "явно выключенные",
               "fact": "множество отфильтровано по false",
-              "location": "tools/dashboard/static/app.js:21530",
+              "location": "tools/dashboard/static/app.js:21526",
               "result": "checked"
             }
           ],
           "check": "meaning"
         },
         {
-          "object": "tools/dashboard/static/app.js:21530#disabled",
-          "location": "tools/dashboard/static/app.js:21530",
+          "object": "tools/dashboard/static/app.js:21526#disabled",
+          "location": "tools/dashboard/static/app.js:21526",
           "observation": "Символ не обещает отдельного результата функции, который получает вызывающий.",
           "result": "not_applicable",
           "symbol": "disabled",
           "check": "result"
         },
         {
-          "object": "tools/dashboard/static/app.js:21530#disabled",
-          "location": "tools/dashboard/static/app.js:21531",
+          "object": "tools/dashboard/static/app.js:21526#disabled",
+          "location": "tools/dashboard/static/app.js:21527",
           "observation": "Функция читает или собирает локальный результат либо это объявление данных. Имя не обещает записи.",
           "result": "not_applicable",
           "symbol": "disabled",
           "check": "writes"
         },
         {
-          "object": "tools/dashboard/static/app.js:21578#quotaNodes",
-          "location": "tools/dashboard/static/app.js:21578",
+          "object": "tools/dashboard/static/app.js:21574#quotaNodes",
+          "location": "tools/dashboard/static/app.js:21574",
           "observation": "Назначение соответствует подсказкам в имени. обходит строки квоты. добавляет qsub в out.",
           "result": "checked",
           "symbol": "quotaNodes",
@@ -1779,41 +1801,22 @@
               "word": "quota",
               "meaning": "квота",
               "fact": "обходит строки квоты",
-              "location": "tools/dashboard/static/app.js:21593",
+              "location": "tools/dashboard/static/app.js:21589",
               "result": "checked"
             },
             {
               "word": "Nodes",
               "meaning": "узлы DOM",
               "fact": "добавляет qsub в out",
-              "location": "tools/dashboard/static/app.js:21594",
+              "location": "tools/dashboard/static/app.js:21590",
               "result": "checked"
             }
           ],
           "check": "meaning"
         },
         {
-          "object": "tools/dashboard/static/app.js:21578#quotaNodes",
-          "location": "tools/dashboard/static/app.js:21578",
-          "observation": "Указано проверенное выражение. Структурированная связь имени и выражения остаётся открытой.",
-          "result": "pending",
-          "check": "result",
-          "symbol": "quotaNodes",
-          "kind": "flow",
-          "heading": "### Границы проверок",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/static/app.js:21625",
-                "text": "Как в проверке имени связать out с массивом узлов quotaNodes, который читает paintQuota?",
-                "value": "out"
-              }
-            ]
-          }
-        },
-        {
-          "object": "tools/dashboard/static/app.js:21578#quotaNodes",
-          "location": "tools/dashboard/static/app.js:21594",
+          "object": "tools/dashboard/static/app.js:21574#quotaNodes",
+          "location": "tools/dashboard/static/app.js:21590",
           "observation": "Функция читает или собирает локальный результат либо это объявление данных. Имя не обещает записи.",
           "result": "not_applicable",
           "symbol": "quotaNodes",
@@ -1847,17 +1850,17 @@
         {
           "object": "tools/dashboard/testdata/quota_profiles_browser.mjs:75#refresh",
           "location": "tools/dashboard/testdata/quota_profiles_browser.mjs:75",
-          "observation": "Эффекты функции известны. Структурированная проверка записи или операции запуска остаётся открыта.",
+          "observation": "Сценарий меняет note для подмены /api/quota, инициирует focus и дожидается появления note.",
           "result": "pending",
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/testdata/quota_profiles_browser.mjs:78",
-                "text": "Подтверждает ли Chromium фактическую смену состава после события focus на обеих ширинах?"
+                "location": "tools/dashboard/testdata/quota_profiles_browser.mjs:76",
+                "text": "Как через route проследить новое значение note до строки реального DOM, если отдельный запрос /api/harnesses задержан после события focus?"
               }
             ]
           },
-          "heading": "### Границы проверок",
+          "heading": "### Открытые подпроверки",
           "check": "writes",
           "symbol": "refresh",
           "kind": "contract"
@@ -1903,55 +1906,8 @@
           "symbol": "harnessRequest"
         },
         {
-          "object": "tools/dashboard/static/app.js:1647#lastHarnessResponse",
-          "location": "tools/dashboard/static/app.js:1647",
-          "observation": "Хранит наибольший номер ответа, включая отказ.",
-          "result": "checked",
-          "check": "meaning",
-          "symbol": "lastHarnessResponse",
-          "word_checks": [
-            {
-              "word": "last",
-              "meaning": "последний принятый номер",
-              "fact": "Хранит наибольший номер ответа, включая отказ.",
-              "location": "tools/dashboard/static/app.js:1647",
-              "result": "checked"
-            },
-            {
-              "word": "Harness",
-              "meaning": "подписки",
-              "fact": "Хранит наибольший номер ответа, включая отказ.",
-              "location": "tools/dashboard/static/app.js:1647",
-              "result": "checked"
-            },
-            {
-              "word": "Response",
-              "meaning": "результат запроса",
-              "fact": "Хранит наибольший номер ответа, включая отказ.",
-              "location": "tools/dashboard/static/app.js:1647",
-              "result": "checked"
-            }
-          ]
-        },
-        {
-          "object": "tools/dashboard/static/app.js:1647#lastHarnessResponse",
-          "location": "tools/dashboard/static/app.js:1647",
-          "observation": "У объявления нет результата или внешнего эффекта этого вида.",
-          "result": "not_applicable",
-          "check": "result",
-          "symbol": "lastHarnessResponse"
-        },
-        {
-          "object": "tools/dashboard/static/app.js:1647#lastHarnessResponse",
-          "location": "tools/dashboard/static/app.js:1647",
-          "observation": "У объявления нет результата или внешнего эффекта этого вида.",
-          "result": "not_applicable",
-          "check": "writes",
-          "symbol": "lastHarnessResponse"
-        },
-        {
-          "object": "tools/dashboard/static/app.js:1686#updateQuotaProfiles",
-          "location": "tools/dashboard/static/app.js:1686",
+          "object": "tools/dashboard/static/app.js:1688#updateQuotaProfiles",
+          "location": "tools/dashboard/static/app.js:1688",
           "observation": "Заменяет проекцию и возвращает признак изменения для вызова paintQuota.",
           "result": "checked",
           "check": "meaning",
@@ -1961,64 +1917,28 @@
               "word": "update",
               "meaning": "перезаписать при изменении",
               "fact": "Заменяет проекцию и возвращает признак изменения для вызова paintQuota.",
-              "location": "tools/dashboard/static/app.js:1686",
+              "location": "tools/dashboard/static/app.js:1688",
               "result": "checked"
             },
             {
               "word": "Quota",
               "meaning": "квота",
               "fact": "Заменяет проекцию и возвращает признак изменения для вызова paintQuota.",
-              "location": "tools/dashboard/static/app.js:1686",
+              "location": "tools/dashboard/static/app.js:1688",
               "result": "checked"
             },
             {
               "word": "Profiles",
               "meaning": "профили и enabled",
               "fact": "Заменяет проекцию и возвращает признак изменения для вызова paintQuota.",
-              "location": "tools/dashboard/static/app.js:1686",
+              "location": "tools/dashboard/static/app.js:1688",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/dashboard/static/app.js:1686#updateQuotaProfiles",
-          "location": "tools/dashboard/static/app.js:1686",
-          "observation": "Заменяет проекцию и возвращает признак изменения для вызова paintQuota.",
-          "result": "pending",
-          "check": "result",
-          "symbol": "updateQuotaProfiles",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/static/app.js:1697",
-                "text": "Подтверждает ли сценарий с любым порядком ответов, что changed отражает пригодное обновление профилей?"
-              }
-            ]
-          },
-          "heading": "### Границы проверок",
-          "kind": "contract"
-        },
-        {
-          "object": "tools/dashboard/static/app.js:1686#updateQuotaProfiles",
-          "location": "tools/dashboard/static/app.js:1686",
-          "observation": "Заменяет проекцию и возвращает признак изменения для вызова paintQuota.",
-          "result": "pending",
-          "check": "writes",
-          "symbol": "updateQuotaProfiles",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/static/app.js:1696",
-                "text": "Какая версия профилей должна быть записана в quotaProfiles после более нового отказа и предыдущего пригодного ответа?"
-              }
-            ]
-          },
-          "heading": "### Границы проверок",
-          "kind": "contract"
-        },
-        {
-          "object": "tools/dashboard/static/app.js:20613#renderHome",
-          "location": "tools/dashboard/static/app.js:20613",
+          "object": "tools/dashboard/static/app.js:20609#renderHome",
+          "location": "tools/dashboard/static/app.js:20609",
           "observation": "Пересобирает главную и возвращает фокус при наличии новой кнопки.",
           "result": "checked",
           "check": "meaning",
@@ -2028,47 +1948,47 @@
               "word": "render",
               "meaning": "собрать DOM",
               "fact": "Пересобирает главную и возвращает фокус при наличии новой кнопки.",
-              "location": "tools/dashboard/static/app.js:20613",
+              "location": "tools/dashboard/static/app.js:20609",
               "result": "checked"
             },
             {
               "word": "Home",
               "meaning": "главная",
               "fact": "Пересобирает главную и возвращает фокус при наличии новой кнопки.",
-              "location": "tools/dashboard/static/app.js:20613",
+              "location": "tools/dashboard/static/app.js:20609",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/dashboard/static/app.js:20613#renderHome",
-          "location": "tools/dashboard/static/app.js:20613",
+          "object": "tools/dashboard/static/app.js:20609#renderHome",
+          "location": "tools/dashboard/static/app.js:20609",
           "observation": "У объявления нет результата или внешнего эффекта этого вида.",
           "result": "not_applicable",
           "check": "result",
           "symbol": "renderHome"
         },
         {
-          "object": "tools/dashboard/static/app.js:20613#renderHome",
-          "location": "tools/dashboard/static/app.js:20613",
-          "observation": "Пересобирает главную и возвращает фокус при наличии новой кнопки.",
+          "object": "tools/dashboard/static/app.js:20609#renderHome",
+          "location": "tools/dashboard/static/app.js:20609",
+          "observation": "Новый элемент quota получает фокус при наличии кнопки. Старый экземпляр удалён при пересборке.",
           "result": "pending",
           "check": "writes",
           "symbol": "renderHome",
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/static/app.js:20682",
-                "text": "Возвращает ли renderHome реальный браузерный фокус после пересборки карточки?"
+                "location": "tools/dashboard/static/app.js:20679",
+                "text": "Как проверить отдельно путь пересборки renderHome в настоящем браузере при замене уже сфокусированной карточки?"
               }
             ]
           },
-          "heading": "### Границы проверок",
+          "heading": "### Открытые подпроверки",
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/static/app.js:21628#quotaWhyFocused",
-          "location": "tools/dashboard/static/app.js:21628",
+          "object": "tools/dashboard/static/app.js:21624#quotaWhyFocused",
+          "location": "tools/dashboard/static/app.js:21624",
           "observation": "Проверяет, входит ли активная кнопка причины в заданный блок.",
           "result": "checked",
           "check": "meaning",
@@ -2078,54 +1998,54 @@
               "word": "quota",
               "meaning": "блок подписок",
               "fact": "Проверяет, входит ли активная кнопка причины в заданный блок.",
-              "location": "tools/dashboard/static/app.js:21628",
+              "location": "tools/dashboard/static/app.js:21624",
               "result": "checked"
             },
             {
               "word": "Why",
               "meaning": "кнопка причины",
               "fact": "Проверяет, входит ли активная кнопка причины в заданный блок.",
-              "location": "tools/dashboard/static/app.js:21628",
+              "location": "tools/dashboard/static/app.js:21624",
               "result": "checked"
             },
             {
               "word": "Focused",
               "meaning": "активный элемент",
               "fact": "Проверяет, входит ли активная кнопка причины в заданный блок.",
-              "location": "tools/dashboard/static/app.js:21628",
+              "location": "tools/dashboard/static/app.js:21624",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/dashboard/static/app.js:21628#quotaWhyFocused",
-          "location": "tools/dashboard/static/app.js:21628",
-          "observation": "Проверяет, входит ли активная кнопка причины в заданный блок.",
+          "object": "tools/dashboard/static/app.js:21624#quotaWhyFocused",
+          "location": "tools/dashboard/static/app.js:21624",
+          "observation": "Условие используется в paintQuota и renderHome, где undefined даёт тот же исход, что false.",
           "result": "pending",
           "check": "result",
           "symbol": "quotaWhyFocused",
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/static/app.js:21630",
-                "text": "Допустим ли undefined, если quotaWhyFocused используется только как условие?"
+                "location": "tools/dashboard/static/app.js:21626",
+                "text": "Какая форма отрицательного результата нужна возможному потребителю этого предиката вне логического условия?"
               }
             ]
           },
-          "heading": "### Границы проверок",
+          "heading": "### Открытые подпроверки",
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/static/app.js:21628#quotaWhyFocused",
-          "location": "tools/dashboard/static/app.js:21628",
+          "object": "tools/dashboard/static/app.js:21624#quotaWhyFocused",
+          "location": "tools/dashboard/static/app.js:21624",
           "observation": "У объявления нет результата или внешнего эффекта этого вида.",
           "result": "not_applicable",
           "check": "writes",
           "symbol": "quotaWhyFocused"
         },
         {
-          "object": "tools/dashboard/static/app.js:21636#paintQuota",
-          "location": "tools/dashboard/static/app.js:21636",
+          "object": "tools/dashboard/static/app.js:21632#paintQuota",
+          "location": "tools/dashboard/static/app.js:21632",
           "observation": "Заменяет узлы в обеих раскладках и восстанавливает фокус у прежней кнопки.",
           "result": "checked",
           "check": "meaning",
@@ -2135,42 +2055,42 @@
               "word": "paint",
               "meaning": "перерисовать",
               "fact": "Заменяет узлы в обеих раскладках и восстанавливает фокус у прежней кнопки.",
-              "location": "tools/dashboard/static/app.js:21636",
+              "location": "tools/dashboard/static/app.js:21632",
               "result": "checked"
             },
             {
               "word": "Quota",
               "meaning": "блок подписок",
               "fact": "Заменяет узлы в обеих раскладках и восстанавливает фокус у прежней кнопки.",
-              "location": "tools/dashboard/static/app.js:21636",
+              "location": "tools/dashboard/static/app.js:21632",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/dashboard/static/app.js:21636#paintQuota",
-          "location": "tools/dashboard/static/app.js:21636",
+          "object": "tools/dashboard/static/app.js:21632#paintQuota",
+          "location": "tools/dashboard/static/app.js:21632",
           "observation": "У объявления нет результата или внешнего эффекта этого вида.",
           "result": "not_applicable",
           "check": "result",
           "symbol": "paintQuota"
         },
         {
-          "object": "tools/dashboard/static/app.js:21636#paintQuota",
-          "location": "tools/dashboard/static/app.js:21636",
-          "observation": "Заменяет узлы в обеих раскладках и восстанавливает фокус у прежней кнопки.",
+          "object": "tools/dashboard/static/app.js:21632#paintQuota",
+          "location": "tools/dashboard/static/app.js:21632",
+          "observation": "Функция заменяет дочерние узлы и возвращает фокус через новый DOM. Браузер показал эффект в обеих раскладках.",
           "result": "pending",
           "check": "writes",
           "symbol": "paintQuota",
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/static/app.js:21641",
-                "text": "Остаётся ли реальный фокус после paintQuota на обеих ширинах Chromium?"
+                "location": "tools/dashboard/static/app.js:21637",
+                "text": "Как отдельно проследить запись дочерних узлов для #quota и #quota-card от массива quotaNodes до соответствующего контейнера?"
               }
             ]
           },
-          "heading": "### Границы проверок",
+          "heading": "### Открытые подпроверки",
           "kind": "contract"
         },
         {
@@ -2191,54 +2111,432 @@
           ]
         },
         {
-          "object": "tools/dashboard/testdata/poc_quota_profiles.mjs:23#screen",
-          "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:23",
-          "observation": "Поднимает DOM с фиксированными API и возвращает доступ к строкам.",
+          "object": "tools/dashboard/static/app.js:1647#lastHarnessSuccess",
+          "location": "tools/dashboard/static/app.js:1647",
+          "observation": "Хранит номер последнего пригодного для квоты ответа.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "lastHarnessSuccess",
+          "word_checks": [
+            {
+              "word": "last",
+              "meaning": "последний принятый номер",
+              "fact": "Отбрасываются запросы с меньшим номером.",
+              "location": "tools/dashboard/static/app.js:1662",
+              "result": "checked"
+            },
+            {
+              "word": "Harness",
+              "meaning": "раскладка подписок",
+              "fact": "Сразу после присваивания сохраняется тело /api/harnesses.",
+              "location": "tools/dashboard/static/app.js:1676",
+              "result": "checked"
+            },
+            {
+              "word": "Success",
+              "meaning": "пригодный ответ",
+              "fact": "При сетевой ошибке или null в проекции ветка завершается до присваивания.",
+              "location": "tools/dashboard/static/app.js:1665",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/static/app.js:1647#lastHarnessSuccess",
+          "location": "tools/dashboard/static/app.js:1647",
+          "observation": "Объявление поля. Значение и место записи рассмотрены в значении имени и в операции, которая его меняет.",
+          "result": "not_applicable",
+          "check": "result",
+          "symbol": "lastHarnessSuccess"
+        },
+        {
+          "object": "tools/dashboard/static/app.js:1647#lastHarnessSuccess",
+          "location": "tools/dashboard/static/app.js:1647",
+          "observation": "Объявление поля. Значение и место записи рассмотрены в значении имени и в операции, которая его меняет.",
+          "result": "not_applicable",
+          "check": "writes",
+          "symbol": "lastHarnessSuccess"
+        },
+        {
+          "object": "tools/dashboard/server.go:136#harnRead",
+          "location": "tools/dashboard/server.go:136",
+          "observation": "Хранит номер последнего начатого чтения.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "harnRead",
+          "word_checks": [
+            {
+              "word": "harn",
+              "meaning": "раскладка подписок",
+              "fact": "Счётчик относится к чтению раскладки.",
+              "location": "tools/dashboard/harnesses.go:364",
+              "result": "checked"
+            },
+            {
+              "word": "Read",
+              "meaning": "номер чтения",
+              "fact": "Увеличивается перед чтением вне мьютекса.",
+              "location": "tools/dashboard/harnesses.go:360",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/server.go:136#harnRead",
+          "location": "tools/dashboard/server.go:136",
+          "observation": "Объявление поля. Значение и место записи рассмотрены в значении имени и в операции, которая его меняет.",
+          "result": "not_applicable",
+          "check": "result",
+          "symbol": "harnRead"
+        },
+        {
+          "object": "tools/dashboard/server.go:136#harnRead",
+          "location": "tools/dashboard/server.go:136",
+          "observation": "Объявление поля. Значение и место записи рассмотрены в значении имени и в операции, которая его меняет.",
+          "result": "not_applicable",
+          "check": "writes",
+          "symbol": "harnRead"
+        },
+        {
+          "object": "tools/dashboard/server.go:137#harnAccepted",
+          "location": "tools/dashboard/server.go:137",
+          "observation": "Хранит номер записи общей копии, принятой под мьютексом.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "harnAccepted",
+          "word_checks": [
+            {
+              "word": "harn",
+              "meaning": "раскладка подписок",
+              "fact": "Номер хранится вместе с раскладкой.",
+              "location": "tools/dashboard/harnesses.go:375",
+              "result": "checked"
+            },
+            {
+              "word": "Accepted",
+              "meaning": "принятое чтение",
+              "fact": "При меньшем номере берётся сохранённый ответ.",
+              "location": "tools/dashboard/harnesses.go:372",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/server.go:137#harnAccepted",
+          "location": "tools/dashboard/server.go:137",
+          "observation": "Объявление поля. Значение и место записи рассмотрены в значении имени и в операции, которая его меняет.",
+          "result": "not_applicable",
+          "check": "result",
+          "symbol": "harnAccepted"
+        },
+        {
+          "object": "tools/dashboard/server.go:137#harnAccepted",
+          "location": "tools/dashboard/server.go:137",
+          "observation": "Объявление поля. Значение и место записи рассмотрены в значении имени и в операции, которая его меняет.",
+          "result": "not_applicable",
+          "check": "writes",
+          "symbol": "harnAccepted"
+        },
+        {
+          "object": "tools/dashboard/harnesses.go:353#server.harnesses",
+          "location": "tools/dashboard/harnesses.go:353",
+          "observation": "Раскладка для ручки, запуска и остальных потребителей.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "harnesses",
+          "word_checks": [
+            {
+              "word": "harnesses",
+              "meaning": "раскладка подписок",
+              "fact": "Возвращает текущий HarnessView для HTTP и запуска.",
+              "location": "tools/dashboard/harnesses.go:380",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/harnesses.go:353#server.harnesses",
+          "location": "tools/dashboard/harnesses.go:353",
+          "observation": "В ответе HTTP содержится готовая проекция HarnessView. Ветка запоздавшего чтения возвращает значение, принятое ранее другим чтением.",
           "result": "pending",
           "check": "result",
-          "symbol": "screen",
+          "symbol": "harnesses",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:39",
-                "text": "В какой точке тесты проверяют готовность экрана screen к новым запросам помимо завершения очереди промисов?"
+                "location": "tools/dashboard/harnesses.go:375",
+                "text": "Какой из трёх исходов harnesses подтверждает совпадение сохранённой раскладки с возвращаемой при одновременной записи?"
               }
             ]
-          },
-          "heading": "### Границы проверок",
-          "kind": "contract"
+          }
+        },
+        {
+          "object": "tools/dashboard/harnesses.go:353#server.harnesses",
+          "location": "tools/dashboard/harnesses.go:353",
+          "observation": "Поле harn, возраст и порядковый номер записываются одним присваиванием. Следующий HTTP-запрос проверяет кеш.",
+          "result": "pending",
+          "check": "writes",
+          "symbol": "harnesses",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/harnesses.go:375",
+                "text": "Как проследить отдельные поля принятой раскладки от строки общей записи до чтения в двух потребителях?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:154#TestHarnessesCacheKeepsNewerProfiles",
+          "location": "tools/dashboard/harnesses_test.go:154",
+          "observation": "Тест проверяет сохранение более новой раскладки на двух входах.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestHarnessesCacheKeepsNewerProfiles",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "проверка Go",
+              "fact": "Сигнатура теста.",
+              "location": "tools/dashboard/harnesses_test.go:154",
+              "result": "checked"
+            },
+            {
+              "word": "Harnesses",
+              "meaning": "раскладка",
+              "fact": "Читается штатная ручка.",
+              "location": "tools/dashboard/harnesses_test.go:182",
+              "result": "checked"
+            },
+            {
+              "word": "Cache",
+              "meaning": "копия между запросами",
+              "fact": "После позднего ответа сделан ещё один HTTP-запрос.",
+              "location": "tools/dashboard/harnesses_test.go:205",
+              "result": "checked"
+            },
+            {
+              "word": "Keeps",
+              "meaning": "сохранение",
+              "fact": "Сверены ответы позднего и следующего запросов.",
+              "location": "tools/dashboard/harnesses_test.go:205",
+              "result": "checked"
+            },
+            {
+              "word": "Newer",
+              "meaning": "более позднее чтение",
+              "fact": "Первое чтение отпускается после завершения второго.",
+              "location": "tools/dashboard/harnesses_test.go:202",
+              "result": "checked"
+            },
+            {
+              "word": "Profiles",
+              "meaning": "состояния профилей",
+              "fact": "Сравнение QuotaProfiles с ожидаемым false.",
+              "location": "tools/dashboard/harnesses_test.go:192",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:154#TestHarnessesCacheKeepsNewerProfiles",
+          "location": "tools/dashboard/harnesses_test.go:154",
+          "observation": "Функция Go-теста имеет параметр testing.T и не возвращает результат.",
+          "result": "not_applicable",
+          "check": "result",
+          "symbol": "TestHarnessesCacheKeepsNewerProfiles"
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:154#TestHarnessesCacheKeepsNewerProfiles",
+          "location": "tools/dashboard/harnesses_test.go:154",
+          "observation": "Фиктивный agentctl получает два текста раскладки. Запись marker выполняется сценарием через blockingScript.",
+          "result": "pending",
+          "check": "writes",
+          "symbol": "TestHarnessesCacheKeepsNewerProfiles",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:168",
+                "text": "Где в цепочке writeScript и blockingScript подтверждается, что записанная фикстура задаёт ровно те профили, которые сравнивает тест?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:21525#quotaEvery",
+          "location": "tools/dashboard/static/app.js:21525",
+          "observation": "Ручной просмотр исходника и DOM показал объединение снимков и профилей, порядок и фильтр disabled.",
+          "result": "pending",
+          "check": "result",
+          "symbol": "quotaEvery",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/static/app.js:21535",
+                "text": "Как связать все допустимые строки списка list, в том числе без снимка, с результатом отдельного вызова квотной проекции?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:21574#quotaNodes",
+          "location": "tools/dashboard/static/app.js:21574",
+          "observation": "Код возвращает out для замены дочерних узлов на обеих ширинах.",
+          "result": "pending",
+          "check": "result",
+          "symbol": "quotaNodes",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/static/app.js:21621",
+                "text": "Как проследить элементы out в ранней ветке ожидания и в обычной ветке до замены узлов обеих раскладок?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:1688#updateQuotaProfiles",
+          "location": "tools/dashboard/static/app.js:1688",
+          "observation": "Функция возвращает changed, это предикат перестроения. Сохранённая проекция записывается условно, а сами профили возвращаемым значением не являются.",
+          "result": "pending",
+          "check": "result",
+          "symbol": "updateQuotaProfiles",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/static/app.js:1693",
+                "text": "Достаточно ли вызывающему коду признака changed при совпадающем составе и различном порядке полей ответа?"
+              }
+            ]
+          }
         },
         {
           "object": "tools/dashboard/testdata/poc_quota_profiles.mjs:23#screen",
           "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:23",
-          "observation": "Поднимает DOM с фиксированными API и возвращает доступ к строкам.",
+          "observation": "Функция возвращает объект с sandbox, box и names после settle.",
           "result": "pending",
-          "check": "writes",
+          "check": "result",
           "symbol": "screen",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:24",
-                "text": "Как стенд screen гарантирует, что подменённый фокус одного сценария не попадёт в следующий?"
+                "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:38",
+                "text": "Каково условие готовности возвращаемого screen, если отложить первоначальный ответ после завершения очереди settle?"
               }
             ]
+          }
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:127#TestReadHarnessQuotaProfiles",
+          "location": "tools/dashboard/harnesses_test.go:127",
+          "observation": "Тест записывает данные временного agentctl, затем заменяет их пустой раскладкой и процессом с отказом.",
+          "result": "pending",
+          "check": "writes",
+          "symbol": "TestReadHarnessQuotaProfiles",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:130",
+                "text": "Как связать каждый из трёх временных файлов с конкретным чтением проекции через readHarnesses?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:1657#loadHarnesses",
+          "location": "tools/dashboard/static/app.js:1657",
+          "observation": "Параллельные чтения записывают harnessView после проверки пригодности. Меню получает данные оттуда.",
+          "result": "pending",
+          "check": "writes",
+          "symbol": "loadHarnesses",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/static/app.js:1676",
+                "text": "Как связать запись harnessView с ветками меню в случае ответа с note и quota_profiles:null?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:1688#updateQuotaProfiles",
+          "location": "tools/dashboard/static/app.js:1688",
+          "observation": "При смене состава или enabled сохраняет отсортированную проекцию. При совпадении не перерисовывает блок.",
+          "result": "checked",
+          "check": "writes",
+          "symbol": "updateQuotaProfiles",
+          "object_comparison": {
+            "expected": [
+              "Quota",
+              "Profiles"
+            ],
+            "actual": "quotaProfiles",
+            "actual_at": "tools/dashboard/static/app.js:1692"
           },
-          "heading": "### Границы проверок",
-          "kind": "contract"
+          "write_evidence": {
+            "word": "Profiles",
+            "target": "quotaProfiles",
+            "value": "sorted",
+            "write_at": "tools/dashboard/static/app.js:1692"
+          }
+        },
+        {
+          "object": "tools/dashboard/testdata/poc_quota_profiles.mjs:23#screen",
+          "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:23",
+          "observation": "Тестовый документ подменяет поиск карточки и очищает общий подменённый фокус перед созданием sandbox.",
+          "result": "pending",
+          "check": "writes",
+          "symbol": "screen",
+          "kind": "contract",
+          "heading": "### Открытые подпроверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:33",
+                "text": "Что подтверждает изоляцию подмены document.getElementById и входов фокуса при запуске нескольких стендов?"
+              }
+            ]
+          }
         }
       ],
       "files": [
         {
+          "path": ".devkit/DK-1803-ordering.bundle",
+          "reason": "Локальная передача коммитов. В проверяемых коммитах нет изменённого содержимого пакета.",
+          "objects": []
+        },
+        {
           "path": ".devkit/DK-1803-rework.bundle",
-          "reason": "Локальный Git bundle присутствовал до ревью, в дифф коммитов не входит."
+          "reason": "Локальная передача коммитов. В проверяемых коммитах нет изменённого содержимого пакета.",
+          "objects": []
         },
         {
           "path": ".devkit/DK-1803.bundle",
-          "reason": "Нет изменённых объявлений в этой области: входной Git-артефакт, указывает на проверяемый SHA."
+          "reason": "Локальная передача коммитов. В проверяемых коммитах нет изменённого содержимого пакета.",
+          "objects": []
         },
         {
           "path": "tools/dashboard/README.md",
-          "reason": "Нет изменённых объявлений в этой области: описание API и экрана."
+          "reason": "Нет изменённых объявлений в этой области: описание API и экрана.",
+          "objects": []
         },
         {
           "path": "tools/dashboard/harnesses.go",
@@ -2246,13 +2544,15 @@
             "tools/dashboard/harnesses.go:168#readHarnesses",
             "tools/dashboard/harnesses.go:99#QuotaProfiles",
             "tools/dashboard/harnesses.go:111#quotaProfile",
-            "tools/dashboard/harnesses.go:122#Enabled"
+            "tools/dashboard/harnesses.go:122#Enabled",
+            "tools/dashboard/harnesses.go:353#server.harnesses"
           ]
         },
         {
           "path": "tools/dashboard/harnesses_test.go",
           "objects": [
-            "tools/dashboard/harnesses_test.go:125#TestReadHarnessQuotaProfiles"
+            "tools/dashboard/harnesses_test.go:127#TestReadHarnessQuotaProfiles",
+            "tools/dashboard/harnesses_test.go:154#TestHarnessesCacheKeepsNewerProfiles"
           ]
         },
         {
@@ -2263,20 +2563,27 @@
           ]
         },
         {
+          "path": "tools/dashboard/server.go",
+          "objects": [
+            "tools/dashboard/server.go:136#harnRead",
+            "tools/dashboard/server.go:137#harnAccepted"
+          ]
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "objects": [
             "tools/dashboard/static/app.js:1648#quotaProfiles",
             "tools/dashboard/static/app.js:1657#loadHarnesses",
-            "tools/dashboard/static/app.js:21529#quotaEvery",
-            "tools/dashboard/static/app.js:21529#profiles",
-            "tools/dashboard/static/app.js:21530#disabled",
-            "tools/dashboard/static/app.js:21578#quotaNodes",
+            "tools/dashboard/static/app.js:21525#quotaEvery",
+            "tools/dashboard/static/app.js:21525#profiles",
+            "tools/dashboard/static/app.js:21526#disabled",
+            "tools/dashboard/static/app.js:21574#quotaNodes",
             "tools/dashboard/static/app.js:1646#harnessRequest",
-            "tools/dashboard/static/app.js:1647#lastHarnessResponse",
-            "tools/dashboard/static/app.js:1686#updateQuotaProfiles",
-            "tools/dashboard/static/app.js:20613#renderHome",
-            "tools/dashboard/static/app.js:21628#quotaWhyFocused",
-            "tools/dashboard/static/app.js:21636#paintQuota"
+            "tools/dashboard/static/app.js:1647#lastHarnessSuccess",
+            "tools/dashboard/static/app.js:1688#updateQuotaProfiles",
+            "tools/dashboard/static/app.js:20609#renderHome",
+            "tools/dashboard/static/app.js:21624#quotaWhyFocused",
+            "tools/dashboard/static/app.js:21632#paintQuota"
           ]
         },
         {
@@ -2295,7 +2602,7 @@
       "id": "common-style:STYLE-001",
       "objects": [
         "tools/dashboard/harnesses.go:168#readHarnesses",
-        "tools/dashboard/harnesses_test.go:125#TestReadHarnessQuotaProfiles",
+        "tools/dashboard/harnesses_test.go:127#TestReadHarnessQuotaProfiles",
         "tools/dashboard/quota_test.go:581#TestStaticQuotaProfiles",
         "tools/dashboard/quota_test.go:592#TestQuotaProfileVisibilityBrowser",
         "tools/dashboard/harnesses.go:99#QuotaProfiles",
@@ -2303,20 +2610,24 @@
         "tools/dashboard/harnesses.go:122#Enabled",
         "tools/dashboard/static/app.js:1648#quotaProfiles",
         "tools/dashboard/static/app.js:1657#loadHarnesses",
-        "tools/dashboard/static/app.js:21529#quotaEvery",
-        "tools/dashboard/static/app.js:21529#profiles",
-        "tools/dashboard/static/app.js:21530#disabled",
-        "tools/dashboard/static/app.js:21578#quotaNodes",
+        "tools/dashboard/static/app.js:21525#quotaEvery",
+        "tools/dashboard/static/app.js:21525#profiles",
+        "tools/dashboard/static/app.js:21526#disabled",
+        "tools/dashboard/static/app.js:21574#quotaNodes",
         "tools/dashboard/testdata/quota_profiles_browser.mjs:75#refresh",
         "tools/dashboard/static/app.js:1646#harnessRequest",
-        "tools/dashboard/static/app.js:1647#lastHarnessResponse",
-        "tools/dashboard/static/app.js:1686#updateQuotaProfiles",
-        "tools/dashboard/static/app.js:20613#renderHome",
-        "tools/dashboard/static/app.js:21628#quotaWhyFocused",
-        "tools/dashboard/static/app.js:21636#paintQuota",
-        "tools/dashboard/testdata/poc_quota_profiles.mjs:23#screen"
+        "tools/dashboard/static/app.js:1647#lastHarnessSuccess",
+        "tools/dashboard/static/app.js:1688#updateQuotaProfiles",
+        "tools/dashboard/static/app.js:20609#renderHome",
+        "tools/dashboard/static/app.js:21624#quotaWhyFocused",
+        "tools/dashboard/static/app.js:21632#paintQuota",
+        "tools/dashboard/testdata/poc_quota_profiles.mjs:23#screen",
+        "tools/dashboard/server.go:136#harnRead",
+        "tools/dashboard/server.go:137#harnAccepted",
+        "tools/dashboard/harnesses.go:353#server.harnesses",
+        "tools/dashboard/harnesses_test.go:154#TestHarnessesCacheKeepsNewerProfiles"
       ],
-      "reason": "Имена проверены по объявлениям и потребителям. Для вопросов формы записи и реального браузерного эффекта оставлены явные открытые записи.",
+      "reason": "Проверены назначения изменённых операций и их потребители. Структурированные подпроверки имён перечислены в открытых проверках.",
       "result": "pending",
       "source": "common-style",
       "targets": [
@@ -2326,9 +2637,19 @@
           "location": "tools/dashboard/harnesses.go:168"
         },
         {
-          "object": "tools/dashboard/harnesses_test.go:125#TestReadHarnessQuotaProfiles",
+          "object": "tools/dashboard/harnesses.go:353#server.harnesses",
+          "symbol": "harnesses",
+          "location": "tools/dashboard/harnesses.go:353"
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:127#TestReadHarnessQuotaProfiles",
           "symbol": "TestReadHarnessQuotaProfiles",
-          "location": "tools/dashboard/harnesses_test.go:125"
+          "location": "tools/dashboard/harnesses_test.go:127"
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:154#TestHarnessesCacheKeepsNewerProfiles",
+          "symbol": "TestHarnessesCacheKeepsNewerProfiles",
+          "location": "tools/dashboard/harnesses_test.go:154"
         },
         {
           "object": "tools/dashboard/quota_test.go:581#TestStaticQuotaProfiles",
@@ -2354,19 +2675,19 @@
         },
         {
           "object": "объединение и отбор",
-          "location": "tools/dashboard/static/app.js:21529",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Фильтрует false, добавляет отсутствующие снимки и сортирует итог по имени. Колонка и карточка используют общую функцию.",
           "result": "checked"
         },
         {
           "object": "обе раскладки",
-          "location": "tools/dashboard/static/app.js:21641",
+          "location": "tools/dashboard/static/app.js:21637",
           "observation": "Тот же узел кнопки остаётся при равных профилях. При замене узлов фокус восстанавливается в DOM.",
           "result": "checked"
         },
         {
           "object": "updateQuotaProfiles",
-          "location": "tools/dashboard/static/app.js:1696",
+          "location": "tools/dashboard/static/app.js:1692",
           "observation": "Записывает квотную проекцию. Признак changed в loadHarnesses определяет необходимость отрисовки.",
           "result": "checked"
         }
@@ -2404,7 +2725,7 @@
       "evidence": [
         {
           "object": "Возраст",
-          "location": "tools/dashboard/static/app.js:21614",
+          "location": "tools/dashboard/static/app.js:21610",
           "observation": "age используется как текст, age_sec для класса давности.",
           "result": "checked"
         },
@@ -2432,7 +2753,7 @@
         },
         {
           "object": "disabled / seen",
-          "location": "tools/dashboard/static/app.js:21530",
+          "location": "tools/dashboard/static/app.js:21526",
           "observation": "Имена различают исключение и присутствие снимка.",
           "result": "checked"
         },
@@ -2454,7 +2775,7 @@
       "evidence": [
         {
           "object": "profiles",
-          "location": "tools/dashboard/static/app.js:21529",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "От него зависят фильтр и дополняющие строки.",
           "result": "checked"
         }
@@ -2470,19 +2791,19 @@
       "evidence": [
         {
           "object": "HarnessView",
-          "location": "tools/dashboard/harnesses.go:373",
+          "location": "tools/dashboard/harnesses.go:380",
           "observation": "Читается HTTP-клиентом.",
           "result": "checked"
         },
         {
           "object": "quotaEvery",
-          "location": "tools/dashboard/static/app.js:21593",
+          "location": "tools/dashboard/static/app.js:21589",
           "observation": "Используется сборкой блока и поиском в предпросмотре.",
           "result": "checked"
         },
         {
           "object": "loadHarnesses",
-          "location": "tools/dashboard/static/app.js:22181",
+          "location": "tools/dashboard/static/app.js:22177",
           "observation": "Потребитель ждёт первое заполнение, прикладного возврата нет.",
           "result": "checked"
         }
@@ -2507,13 +2828,13 @@
       "evidence": [
         {
           "object": "обе раскладки",
-          "location": "tools/dashboard/static/app.js:21641",
+          "location": "tools/dashboard/static/app.js:21637",
           "observation": "Тот же узел кнопки остаётся при равных профилях. При замене узлов фокус восстанавливается в DOM.",
           "result": "checked"
         },
         {
           "object": "loadHarnesses",
-          "location": "tools/dashboard/static/app.js:1677",
+          "location": "tools/dashboard/static/app.js:1679",
           "observation": "Отрисовка запускается только на первом чтении или при изменении проекции.",
           "result": "checked"
         }
@@ -2529,7 +2850,7 @@
       "evidence": [
         {
           "object": "false",
-          "location": "tools/dashboard/static/app.js:21530",
+          "location": "tools/dashboard/static/app.js:21526",
           "observation": "Проверяется явное отключение, неизвестное состояние допускается.",
           "result": "checked"
         },
@@ -2673,7 +2994,7 @@
             ],
             "condition": [
               {
-                "location": "tools/dashboard/static/app.js:1665",
+                "location": "tools/dashboard/static/app.js:1664",
                 "text": "Проверка HTTP и наличия массива запуска."
               }
             ],
@@ -2684,42 +3005,42 @@
                 "failure": true
               },
               {
-                "location": "tools/dashboard/static/app.js:1675",
+                "location": "tools/dashboard/static/app.js:1676",
                 "text": "Обновить представление запуска.",
                 "failure": false
               },
               {
-                "location": "tools/dashboard/static/app.js:1676",
+                "location": "tools/dashboard/static/app.js:1677",
                 "text": "Применить квотную проекцию.",
                 "failure": false
               }
             ],
             "use": [
               {
-                "location": "tools/dashboard/static/app.js:1665",
+                "location": "tools/dashboard/static/app.js:1664",
                 "text": "Проверяется ответ.",
                 "related": "tools/dashboard/static/app.js:1659",
                 "verdict": "used",
                 "value": "body"
               },
               {
-                "location": "tools/dashboard/static/app.js:1700",
+                "location": "tools/dashboard/static/app.js:1696",
                 "text": "Список доступен через harnesses().",
-                "related": "tools/dashboard/static/app.js:1675",
+                "related": "tools/dashboard/static/app.js:1676",
                 "verdict": "effect",
                 "value": "harnessView"
               },
               {
-                "location": "tools/dashboard/static/app.js:1677",
+                "location": "tools/dashboard/static/app.js:1679",
                 "text": "По changed выбирается отрисовка.",
-                "related": "tools/dashboard/static/app.js:1676",
+                "related": "tools/dashboard/static/app.js:1677",
                 "verdict": "used",
                 "value": "changed"
               }
             ],
             "outcome": [
               {
-                "location": "tools/dashboard/static/app.js:1677",
+                "location": "tools/dashboard/static/app.js:1679",
                 "text": "Первая загрузка и изменённый состав перерисовываются."
               }
             ],
@@ -2731,14 +3052,14 @@
             ],
             "return_value": [
               {
-                "location": "tools/dashboard/static/app.js:1683",
+                "location": "tools/dashboard/static/app.js:1685",
                 "text": "Первая загрузка ждёт ответ.",
                 "value": "Promise"
               }
             ],
             "return_error": [
               {
-                "location": "tools/dashboard/static/app.js:1666",
+                "location": "tools/dashboard/static/app.js:1665",
                 "text": "Отказ даёт note или диагностику в консоли.",
                 "value": "note"
               }
@@ -2783,7 +3104,7 @@
       "evidence": [
         {
           "object": "первый HTTP 200 с JSON null",
-          "location": "tools/dashboard/static/app.js:1665",
+          "location": "tools/dashboard/static/app.js:1664",
           "observation": "Ветка отказа оставляет экран доступным. DOM показал три сохранённых снимка.",
           "result": "checked"
         },
@@ -2817,7 +3138,7 @@
         },
         {
           "object": "список не прочитан",
-          "location": "tools/dashboard/static/app.js:1666",
+          "location": "tools/dashboard/static/app.js:1665",
           "observation": "Указаны операция и HTTP-статус, если нет причины от сервера.",
           "result": "checked"
         }
@@ -2864,7 +3185,7 @@
         },
         {
           "object": "tools/dashboard/harnesses.go:165",
-          "location": "tools/dashboard/harnesses.go:373",
+          "location": "tools/dashboard/harnesses.go:380",
           "observation": "Объясняет HTTP 200 с Note и сохранение возможности запуска по умолчанию.",
           "result": "checked",
           "comment_quote": "readHarnesses спрашивает раскладку подписок у agentctl.",
@@ -2878,7 +3199,7 @@
                 "value": "runProcHome"
               },
               {
-                "location": "tools/dashboard/harnesses.go:373",
+                "location": "tools/dashboard/harnesses.go:380",
                 "text": "Объясняет HTTP 200 с Note и сохранение возможности запуска по умолчанию.",
                 "quote": "Отказ утилиты это причина в Note, а не ошибка ручки: выбор подписки штука необязательная, и уронить из-за неё кнопку запуска было бы дороже, чем остаться без выбора.",
                 "verdict": "checked",
@@ -2973,32 +3294,80 @@
           }
         },
         {
-          "object": "tools/dashboard/static/app.js:1687",
-          "location": "tools/dashboard/static/app.js:1692",
-          "observation": "Причина отдельной ветки старого сервера и сохранения данных при null указана рядом с чтением поля.",
+          "object": "tools/dashboard/harnesses.go:351",
+          "location": "tools/dashboard/harnesses.go:356",
+          "observation": "Описывает условие повторного чтения при отказе или отсутствии вариантов запуска.",
+          "result": "checked",
+          "comment_quote": "harnesses отдаёт раскладку, свежую или из памяти.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/harnesses.go:356",
+                "text": "При актуальной непустой раскладке берётся копия. При промахе читается agentctl.",
+                "quote": "harnesses отдаёт раскладку, свежую или из памяти.",
+                "value": "len(v.Harnesses) \u003e 0",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/harnesses.go:364",
+                "text": "При пустом списке или отказе от чтения последующий запрос обращается к agentctl. Ошибка не записывается в кеш.",
+                "quote": "При ошибке чтения или пустом списке запуска следующий запрос снова читает agentctl.",
+                "value": "readHarnesses()",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/harnesses.go:356",
+                "text": "Описывает условие повторного чтения при отказе или отсутствии вариантов запуска."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/harnesses.go:371",
+          "location": "tools/dashboard/harnesses.go:375",
+          "observation": "Объясняет смысл сохранения пустой раскладки для одновременного второго запроса.",
+          "result": "checked",
+          "comment_quote": "Даже при пустом списке запуска успешное чтение задаёт порядок ответов.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/harnesses.go:375",
+                "text": "Успешная пустая раскладка двигает номер принятых чтений.",
+                "quote": "Даже при пустом списке запуска успешное чтение задаёт порядок ответов.",
+                "value": "s.harnAccepted",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/harnesses.go:375",
+                "text": "Объясняет смысл сохранения пустой раскладки для одновременного второго запроса."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:1677",
+          "location": "tools/dashboard/static/app.js:1678",
+          "observation": "Объясняет совместимость при раздельном обновлении браузера и сервера.",
           "result": "checked",
           "comment_quote": "Старый сервер отдаёт только список запуска.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/static/app.js:1689",
-                "text": "Список запуска служит запасной формой отсутствующего поля.",
+                "location": "tools/dashboard/static/app.js:1678",
+                "text": "Если старый ответ не содержит поля, профили берутся из сохранённого контракта списка запуска.",
                 "quote": "Старый сервер отдаёт только список запуска.",
-                "verdict": "checked",
-                "value": "body.quota_profiles === undefined"
-              },
-              {
-                "location": "tools/dashboard/static/app.js:1692",
-                "text": "При явном null прежняя проекция сохраняется.",
-                "quote": "Явный null означает отказ чтения профилей, при нём для квоты годится прежний список.",
-                "verdict": "checked",
-                "value": "!Array.isArray(profiles)"
+                "value": "profiles ?? body.harnesses.map",
+                "verdict": "checked"
               }
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/static/app.js:1689",
-                "text": "Поясняет разный результат двух форм отсутствия поля."
+                "location": "tools/dashboard/static/app.js:1678",
+                "text": "Объясняет совместимость при раздельном обновлении браузера и сервера."
               }
             ]
           }
@@ -3006,16 +3375,24 @@
       ],
       "files": [
         {
+          "path": ".devkit/DK-1803-ordering.bundle",
+          "reason": "Локальная передача коммитов. В проверяемых коммитах нет изменённого содержимого пакета.",
+          "objects": []
+        },
+        {
           "path": ".devkit/DK-1803-rework.bundle",
-          "reason": "Локальный Git bundle присутствовал до ревью, в дифф коммитов не входит."
+          "reason": "Локальная передача коммитов. В проверяемых коммитах нет изменённого содержимого пакета.",
+          "objects": []
         },
         {
           "path": ".devkit/DK-1803.bundle",
-          "reason": "Объект Go из снимка отсутствует. входной Git-артефакт, указывает на проверяемый SHA."
+          "reason": "Локальная передача коммитов. В проверяемых коммитах нет изменённого содержимого пакета.",
+          "objects": []
         },
         {
           "path": "tools/dashboard/README.md",
-          "reason": "Объект Go из снимка отсутствует. описание API и экрана."
+          "reason": "Объект Go из снимка отсутствует. описание API и экрана.",
+          "objects": []
         },
         {
           "path": "tools/dashboard/harnesses.go",
@@ -3024,30 +3401,41 @@
             "tools/dashboard/harnesses.go:165",
             "tools/dashboard/harnesses.go:175",
             "tools/dashboard/harnesses.go:199",
-            "tools/dashboard/harnesses.go:207"
+            "tools/dashboard/harnesses.go:207",
+            "tools/dashboard/harnesses.go:351",
+            "tools/dashboard/harnesses.go:371"
           ]
         },
         {
           "path": "tools/dashboard/harnesses_test.go",
-          "reason": "Объект Go из снимка отсутствует. фиктивная утилита и проверки Go-структур."
+          "reason": "Объект Go из снимка отсутствует. фиктивная утилита и проверки Go-структур.",
+          "objects": []
         },
         {
           "path": "tools/dashboard/quota_test.go",
-          "reason": "Объект Go из снимка отсутствует. запуск Node и проверка результата."
+          "reason": "Объект Go из снимка отсутствует. запуск Node и проверка результата.",
+          "objects": []
+        },
+        {
+          "path": "tools/dashboard/server.go",
+          "reason": "Изменились поля хранения порядка. Блок комментария к раскладке сохранён, обращений к БД нет.",
+          "objects": []
         },
         {
           "path": "tools/dashboard/static/app.js",
           "objects": [
-            "tools/dashboard/static/app.js:1687"
+            "tools/dashboard/static/app.js:1677"
           ]
         },
         {
           "path": "tools/dashboard/testdata/poc_quota_profiles.mjs",
-          "reason": "Объект Go из снимка отсутствует. мок HTTP и DOM."
+          "reason": "Объект Go из снимка отсутствует. мок HTTP и DOM.",
+          "objects": []
         },
         {
           "path": "tools/dashboard/testdata/quota_profiles_browser.mjs",
-          "reason": "Объект Go из снимка отсутствует. подменённые HTTP-ответы браузера."
+          "reason": "Объект Go из снимка отсутствует. подменённые HTTP-ответы браузера.",
+          "objects": []
         }
       ],
       "id": "common-style:STYLE-015",
@@ -3057,7 +3445,9 @@
         "tools/dashboard/harnesses.go:175",
         "tools/dashboard/harnesses.go:199",
         "tools/dashboard/harnesses.go:207",
-        "tools/dashboard/static/app.js:1687"
+        "tools/dashboard/harnesses.go:351",
+        "tools/dashboard/harnesses.go:371",
+        "tools/dashboard/static/app.js:1677"
       ],
       "reason": "Комментарий к квотной проекции соответствует проверенной форме результата. Прочие объяснения не изменили смысла.",
       "result": "checked",
@@ -3105,6 +3495,23 @@
           "comment_fragments": [
             "Семейство claude-code это протокол по умолчанию, и его слово гасится тут: ненулевое поле протокола в дашборде значит чужую дорогу чата, и экрану довольно одного признака."
           ]
+        },
+        {
+          "object": "tools/dashboard/harnesses.go:351",
+          "symbol": "server.harnesses",
+          "location": "tools/dashboard/harnesses.go:351",
+          "comment_fragments": [
+            "harnesses отдаёт раскладку, свежую или из памяти.",
+            "При ошибке чтения или пустом списке запуска следующий запрос снова читает agentctl."
+          ]
+        },
+        {
+          "object": "tools/dashboard/harnesses.go:371",
+          "symbol": "server.harnesses",
+          "location": "tools/dashboard/harnesses.go:371",
+          "comment_fragments": [
+            "Даже при пустом списке запуска успешное чтение задаёт порядок ответов."
+          ]
         }
       ],
       "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом."
@@ -3135,13 +3542,13 @@
         },
         {
           "object": "Документированный квотный контракт",
-          "location": "tools/dashboard/README.md:1199",
+          "location": "tools/dashboard/README.md:1201",
           "observation": "Описание различает успешную пустую проекцию и отказ чтения.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/dashboard/README.md:1201",
+                "location": "tools/dashboard/README.md:1202",
                 "text": "Форма ошибки чтения.",
                 "quote": "нет, `null` означает ошибку чтения."
               }
@@ -3156,20 +3563,20 @@
         },
         {
           "object": "Возраст в блоке",
-          "location": "tools/dashboard/README.md:2711",
+          "location": "tools/dashboard/README.md:2713",
           "observation": "Снимки остаются источником возраста после повторного включения.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/dashboard/README.md:2712",
+                "location": "tools/dashboard/README.md:2714",
                 "text": "Источник давности.",
                 "quote": "сохранённым снимком и его возрастом."
               }
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/static/app.js:21613",
+                "location": "tools/dashboard/static/app.js:21609",
                 "text": "Используются taken и age."
               }
             ]
@@ -3177,25 +3584,24 @@
         },
         {
           "object": "Порядок обновлений из README",
-          "location": "tools/dashboard/README.md:1204",
-          "observation": "В HTTP-пробе третий запрос получил устаревшее enabled=true после более свежего false. DOM вернул paused.",
-          "result": "violated",
+          "location": "tools/dashboard/README.md:1205",
+          "observation": "Документация описывает номер браузера. Смысл этого номера при смене порядка доставки проверен отдельно в ARCH-010.",
+          "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/dashboard/README.md:1204",
-                "text": "Обещанный порядок.",
-                "quote": "пересечении запросов запоздавший ответ не заменяет более свежий;"
+                "location": "tools/dashboard/README.md:1205",
+                "text": "Браузерный порядок совпадает со сравнением порядкового номера.",
+                "quote": "пересечении запросов браузер применяет успешный ответ с наибольшим"
               }
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/harnesses.go:366",
-                "text": "В HTTP-пробе третий запрос получил устаревшее enabled=true после более свежего false. DOM вернул paused."
+                "location": "tools/dashboard/static/app.js:1662",
+                "text": "Браузер сравнивает номер запроса с последним пригодным ответом."
               }
             ]
-          },
-          "heading": "### Серверный кеш возвращает отключённую строку"
+          }
         }
       ],
       "id": "common-style:STYLE-016",
@@ -3205,8 +3611,8 @@
         "Возраст в блоке",
         "Порядок обновлений из README"
       ],
-      "reason": "Формы ответа описаны верно. Обещанный порядок обходится повторным ответом из серверного кеша.",
-      "result": "violated",
+      "reason": "Сверены формы ответа, описание браузерного порядка и возраст снимка. Расхождение порядков рассмотрено по ARCH-010.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях."
     },
@@ -3230,6 +3636,18 @@
           "location": "tools/dashboard/testdata/quota_profiles_browser.mjs:20",
           "observation": "Проверяет две ширины.",
           "result": "checked"
+        },
+        {
+          "object": "регрессии порядка чтений",
+          "location": "tools/dashboard/harnesses_test.go:154",
+          "observation": "regcheck на b8e5e0fe7 и 6338947 подтвердил красный HTTP-тест и сценарии DOM с перенесёнными файлами тестов.",
+          "result": "checked"
+        },
+        {
+          "object": "порядок пригодных и ошибочных ответов",
+          "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:88",
+          "observation": "Обе последовательности отказов в DOM проверяют итоговый состав квоты и набор вариантов запуска.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-001",
@@ -3246,13 +3664,25 @@
           "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:60",
           "observation": "При отдельном прогоне на прежнем приложении упали пять новых сценариев.",
           "result": "checked"
+        },
+        {
+          "object": "регрессии порядка чтений",
+          "location": "tools/dashboard/harnesses_test.go:154",
+          "observation": "regcheck на b8e5e0fe7 и 6338947 подтвердил красный HTTP-тест и сценарии DOM с перенесёнными файлами тестов.",
+          "result": "checked"
+        },
+        {
+          "object": "порядок пригодных и ошибочных ответов",
+          "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:88",
+          "observation": "Обе последовательности отказов в DOM проверяют итоговый состав квоты и набор вариантов запуска.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-002",
       "reason": "regcheck дал красный DOM на 5cbac62fac и зелёный на 7eefde80aa.",
       "result": "checked",
       "source": "common-tests",
-      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
     },
     {
       "applicability": "applicable",
@@ -3265,27 +3695,26 @@
         },
         {
           "object": "объединение и отбор",
-          "location": "tools/dashboard/static/app.js:21529",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Фильтрует false, добавляет отсутствующие снимки и сортирует итог по имени. Колонка и карточка используют общую функцию.",
           "result": "checked"
         },
         {
           "object": "HTTP JSON",
-          "location": "tools/dashboard/harnesses.go:373",
+          "location": "tools/dashboard/harnesses.go:380",
           "observation": "Recorder получил ответы настоящего обработчика, затем эти JSON использованы DOM-стендом.",
           "result": "checked"
         },
         {
           "object": "браузер и фокус",
-          "location": "tools/dashboard/testdata/quota_profiles_browser.mjs:9",
-          "observation": "Покажет ли Chromium нужный блок на обеих ширинах и сохранит ли фактический фокус? Запуск остановился при регистрации Mach-порта.",
-          "result": "pending",
-          "heading": "### Браузерная приёмка"
+          "location": "tools/dashboard/testdata/quota_profiles_browser.mjs:92",
+          "observation": "На 390 и 1440 Chromium сохранил фокус при повторе ответа и после смены состава. Два запуска со штатным JS и CSS использовали --single-process.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-003",
-      "reason": "Проекция и клиент проверены. Браузерное исполнение остаётся открытым.",
-      "result": "pending",
+      "reason": "Прогнаны проекция, штатный HTTP-обработчик, DOM и Chromium на обеих ширинах.",
+      "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов."
     },
@@ -3294,19 +3723,19 @@
       "evidence": [
         {
           "object": "чтение CLI",
-          "location": "tools/dashboard/harnesses_test.go:125",
+          "location": "tools/dashboard/harnesses_test.go:127",
           "observation": "Внешний процесс фиктивного agentctl, сети нет.",
           "result": "checked",
           "facts": {
             "test": [
               {
-                "location": "tools/dashboard/harnesses_test.go:125",
+                "location": "tools/dashboard/harnesses_test.go:127",
                 "text": "TestReadHarnessQuotaProfiles"
               }
             ],
             "dependency": [
               {
-                "location": "tools/dashboard/harnesses_test.go:125",
+                "location": "tools/dashboard/harnesses_test.go:127",
                 "text": "Внешний процесс фиктивного agentctl, сети нет.",
                 "verdict": "component"
               }
@@ -3390,13 +3819,46 @@
               }
             ]
           }
+        },
+        {
+          "object": "HTTP-кеш с процессом CLI",
+          "location": "tools/dashboard/harnesses_test.go:154",
+          "observation": "Интеграция обработчика и фиктивного исполняемого файла, без порта.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:154",
+                "text": "TestHarnessesCacheKeepsNewerProfiles."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:180",
+                "text": "Recorder HTTP и вызов фиктивного agentctl."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:154",
+                "text": "Тест выбран именем вместе с остальными тестами пакета."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:154",
+                "text": "Выбранный go test проходит реальную границу подпроцесса."
+              }
+            ]
+          }
         }
       ],
       "id": "common-tests:TEST-004",
       "objects": [
         "чтение CLI",
         "DOM",
-        "браузер"
+        "браузер",
+        "HTTP-кеш с процессом CLI"
       ],
       "reason": "Фактические зависимости и отбор известны. Полный пакетный прогон CI смешанный, отдельной команды unit нет.",
       "result": "checked",
@@ -3412,26 +3874,26 @@
       "evidence": [
         {
           "object": "состояние Go",
-          "location": "tools/dashboard/harnesses_test.go:125",
+          "location": "tools/dashboard/harnesses_test.go:127",
           "observation": "Тест наблюдает требуемое свойство на границе состояние Go.",
           "result": "checked",
           "facts": {
             "assertion": [
               {
-                "location": "tools/dashboard/harnesses_test.go:136",
+                "location": "tools/dashboard/harnesses_test.go:138",
                 "text": "if !slices.Equal(view.QuotaProfiles, want) {",
                 "quote": "if !slices.Equal(view.QuotaProfiles, want) {"
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/harnesses_test.go:136",
+                "location": "tools/dashboard/harnesses_test.go:138",
                 "text": "Проекция после запуска фиктивного CLI."
               }
             ],
             "failure_case": [
               {
-                "location": "tools/dashboard/harnesses_test.go:136",
+                "location": "tools/dashboard/harnesses_test.go:138",
                 "text": "Отбор по Bin скроет no-client."
               }
             ]
@@ -3440,21 +3902,21 @@
         },
         {
           "object": "состояние Go",
-          "location": "tools/dashboard/harnesses_test.go:125",
+          "location": "tools/dashboard/harnesses_test.go:127",
           "observation": "Отдельная гарантия: активный профиль без клиента и выключенный профиль сохранены в новой серверной проекции.",
           "result": "checked",
           "facts": {
             "first": [
               {
-                "location": "tools/dashboard/harnesses_test.go:136",
+                "location": "tools/dashboard/harnesses_test.go:138",
                 "text": "Полный состав проекции.",
                 "quote": "if !slices.Equal(view.QuotaProfiles, want) {",
-                "related": "tools/dashboard/harnesses_test.go:125"
+                "related": "tools/dashboard/harnesses_test.go:127"
               }
             ],
             "first_level": [
               {
-                "location": "tools/dashboard/harnesses_test.go:128",
+                "location": "tools/dashboard/harnesses_test.go:130",
                 "text": "Фиктивный CLI, реальный разбор и проекция Go.",
                 "value": "component"
               }
@@ -3560,7 +4022,7 @@
             ],
             "common_failure": [
               {
-                "location": "tools/dashboard/static/app.js:21530",
+                "location": "tools/dashboard/static/app.js:21526",
                 "text": "Явно отключённая строка остаётся видимой."
               }
             ],
@@ -3633,13 +4095,74 @@
           },
           "check": "overlap",
           "kind": "single"
+        },
+        {
+          "object": "обратный порядок серверных чтений",
+          "location": "tools/dashboard/harnesses_test.go:154",
+          "observation": "Проверяются HTTP-ответ позднего запроса и следующего запроса для двух видов раскладки.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:185",
+                "text": "Сверка проекции JSON.",
+                "quote": "if !slices.Equal(v.QuotaProfiles, want) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:181",
+                "text": "Настоящая ручка HTTP и отдельные процессы фиктивного agentctl."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:202",
+                "text": "Запоздавшая запись заменяет профиль отключения в кеше, regcheck красный."
+              }
+            ]
+          }
+        },
+        {
+          "object": "обратный порядок серверных чтений",
+          "location": "tools/dashboard/harnesses_test.go:154",
+          "observation": "Проверяются HTTP-ответ позднего запроса и следующего запроса для двух видов раскладки.",
+          "result": "checked",
+          "check": "overlap",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:185",
+                "text": "Утверждение HTTP.",
+                "quote": "if !slices.Equal(v.QuotaProfiles, want) {",
+                "related": "tools/dashboard/harnesses_test.go:154"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:59",
+                "text": "Стенд браузера подменяет HTTP. Нет дублирующей проверки записи серверной копии.",
+                "value": "component"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:175",
+                "text": "Штатная ручка и внешний процесс, HTTP-слушатель подменён Recorder.",
+                "value": "integration"
+              }
+            ]
+          },
+          "kind": "single"
         }
       ],
       "id": "common-tests:TEST-005",
       "objects": [
         "состояние Go",
         "состав DOM",
-        "ширина браузера"
+        "ширина браузера",
+        "обратный порядок серверных чтений"
       ],
       "reason": "Проекция проверяется на границе CLI, поведение на границе DOM, ширина и фактический фокус в Chromium. Два смешанных порядка ответов воспроизведены отдельной пробой.",
       "result": "checked",
@@ -3671,6 +4194,18 @@
           "object": "перерисовка",
           "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:57",
           "observation": "Снятие paintQuota после чтения дало код 1.",
+          "result": "checked"
+        },
+        {
+          "object": "регрессии порядка чтений",
+          "location": "tools/dashboard/harnesses_test.go:154",
+          "observation": "regcheck на b8e5e0fe7 и 6338947 подтвердил красный HTTP-тест и сценарии DOM с перенесёнными файлами тестов.",
+          "result": "checked"
+        },
+        {
+          "object": "порядок пригодных и ошибочных ответов",
+          "location": "tools/dashboard/testdata/poc_quota_profiles.mjs:88",
+          "observation": "Обе последовательности отказов в DOM проверяют итоговый состав квоты и набор вариантов запуска.",
           "result": "checked"
         }
       ],
@@ -3729,7 +4264,7 @@
         },
         {
           "object": "фиктивный CLI",
-          "location": "tools/dashboard/harnesses_test.go:126",
+          "location": "tools/dashboard/harnesses_test.go:128",
           "observation": "Синтетика в t.TempDir, а PATH восстанавливается.",
           "result": "checked"
         }
@@ -3811,7 +4346,7 @@
       "evidence": [
         {
           "object": "Маршруты HTTP дашборда собраны в одном месте, handler() в",
-          "location": "tools/dashboard/server.go:412",
+          "location": "tools/dashboard/server.go:414",
           "observation": "Тот же маршрут и доменный handleHarnesses; расчёт возраста остаётся на сервере.",
           "result": "checked"
         }
@@ -3863,7 +4398,7 @@
       "evidence": [
         {
           "object": "Ответы API дашборда идут через единственный writeJSON",
-          "location": "tools/dashboard/harnesses.go:373",
+          "location": "tools/dashboard/harnesses.go:380",
           "observation": "Ответ по-прежнему через writeJSON.",
           "result": "checked"
         }
@@ -3872,7 +4407,7 @@
       "reason": "Ответ по-прежнему через writeJSON.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -\u003e runProc (`tools/dashboard/tasks.go`)."
     },
     {
       "applicability": "not_applicable",
@@ -3924,7 +4459,7 @@
       "evidence": [
         {
           "object": "Новая память процесса дашборда получает свой замок или ложится под",
-          "location": "tools/dashboard/harnesses.go:359",
+          "location": "tools/dashboard/harnesses.go:357",
           "observation": "Серверный кэш с прежним замком, новая копия в браузере. Гонка браузера записана по ARCH-010.",
           "result": "checked"
         }
@@ -4018,7 +4553,7 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы",
+          "object": "Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы",
           "location": "tools/dashboard/harnesses.go:195",
           "observation": "Расширен действующий домен и его текущая семья, отдельный пакет не появился.",
           "result": "checked"
@@ -4028,7 +4563,7 @@
       "reason": "Расширен действующий домен и его текущая семья, отдельный пакет не появился.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
     },
     {
       "applicability": "not_applicable",
@@ -4089,7 +4624,7 @@
       "evidence": [
         {
           "object": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).",
-          "location": "tools/dashboard/static/app.js:21529",
+          "location": "tools/dashboard/static/app.js:21525",
           "observation": "Общие и проектные проверки выполнены для изменения клиентской и серверной частей.",
           "result": "checked"
         }
@@ -4140,8 +4675,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,",
-          "location": "tools/dashboard/harnesses_test.go:125",
+          "object": "Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,",
+          "location": "tools/dashboard/harnesses_test.go:127",
           "observation": "Go-тесты в harnesses_test.go и quota_test.go рядом с доменами.",
           "result": "checked"
         }
@@ -4150,14 +4685,14 @@
       "reason": "Go-тесты в harnesses_test.go и quota_test.go рядом с доменами.",
       "result": "checked",
       "source": "project-style",
-      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+      "text": "- Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
     },
     {
       "applicability": "applicable",
       "evidence": [
         {
           "object": "Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,",
-          "location": "tools/dashboard/harnesses_test.go:126",
+          "location": "tools/dashboard/harnesses_test.go:128",
           "observation": "Синтетическая команда устанавливается в t.TempDir.",
           "result": "checked"
         }
@@ -4246,7 +4781,7 @@
       "evidence": [
         {
           "object": "Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны",
-          "location": "tools/dashboard/README.md:2710",
+          "location": "tools/dashboard/README.md:2712",
           "observation": "Обновление объясняет пользовательский вход и состояния. Расхождение объявления отмечено по STYLE-016.",
           "result": "checked"
         }

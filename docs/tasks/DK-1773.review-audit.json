@@ -11,12 +11,13 @@
       "internal/uigate/check.go:273: межзадачное согласие проверяется через архив, тип приёмки, барьер, отпечаток комплекта и покрытие предмета.",
       "internal/uigate/admission.go:507 и ACCEPTANCE.md:154: начальный допуск проверяется в истории доски и карточки. Согласие на изменённую часть не сдвигает дату первоначальных работ.",
       "tools/devkitctl/devkitctl.py:1469: весь каталог скилла и определения укладывает существующая машина установки, новые файлы не требуют регистрации формата.",
-      "tools/taskctl/testdata/ui_workflow_test.py:145: сценарий использует публичные CLI на отдельной доске без дашборда."
+      "tools/taskctl/testdata/ui_workflow_test.py:145: сценарий использует публичные CLI на отдельной доске без дашборда.",
+      "kit/skills/board-task/SKILL.md:64: сокращённый раздел удерживает guard, выбор роли и харнеса, исправление старой карточки и прямой переход. Вес по weigh составляет 17 657 при пороге 18 000."
     ]
   },
-  "base_sha": "17168c514528ad204ed9a75a8fe65250ab2eb527",
-  "code_hash": "ae7a1c6482d5a9dabbf9da1dabdb4a2474c486b3366eda2a84d8d6058617cd2a",
-  "head_sha": "b379823fcf7b4b153ba8bed9c53c4a1d0c43aca8",
+  "base_sha": "73f8e5771c7680df2374f8a8f0bfa2355af9797b",
+  "code_hash": "92f92a9851d17eeaf1fd59439225d88846716168fb9117c1b20968c2e3ad7946",
+  "head_sha": "c6ec9fd482ab0b637f9e83e90399f090c46ac62a",
   "id": "DK-1773",
   "rules": [
     {
@@ -1887,6 +1888,48 @@
       "applicability": "applicable",
       "evidence": [
         {
+          "object": "Делегирование за пределы активного харнеса",
+          "location": "kit/skills/board-task/SKILL.md:69",
+          "observation": "Порядок сохраняет повтор pick после уточнения и выбирает agentctl run для другого харнеса.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "kit/skills/board-task/SKILL.md:69",
+                "text": "Порядок сохраняет повтор pick после уточнения и выбирает agentctl run для другого харнеса.",
+                "quote": "При несовпадении `via` с активным харнесом делегируй через"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/agentctl/run.go:296",
+                "text": "Порядок сохраняет повтор pick после уточнения и выбирает agentctl run для другого харнеса."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Подготовка прежней карточки",
+          "location": "kit/skills/board-task/SKILL.md:79",
+          "observation": "Новая редакция требует дополнить прежнюю карточку, проверить dry-run и только затем коммитить переход.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "kit/skills/board-task/SKILL.md:79",
+                "text": "Новая редакция требует дополнить прежнюю карточку, проверить dry-run и только затем коммитить переход.",
+                "quote": "Без файла изменяющие команды отказывают."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/taskctl/gate.go:189",
+                "text": "Новая редакция требует дополнить прежнюю карточку, проверить dry-run и только затем коммитить переход."
+              }
+            ]
+          }
+        },
+        {
           "object": "Начальный допуск",
           "location": "ACCEPTANCE.md:154",
           "observation": "Граница захвата берётся из Git-истории карточки и доски.",
@@ -2015,6 +2058,8 @@
       ],
       "id": "common-style:STYLE-016",
       "objects": [
+        "Делегирование за пределы активного харнеса",
+        "Подготовка прежней карточки",
         "Начальный допуск",
         "Формат карточки",
         "Обновление проекта",
@@ -2160,6 +2205,126 @@
         "overlap"
       ],
       "evidence": [
+        {
+          "object": "Исполнитель по вердикту",
+          "location": "tools/obeycheck/scenarios/10-delegate.md:15",
+          "observation": "Стенд отклоняет обработку заявки без pick или без имени определения exec. Исходный вызов run для другого харнеса сверяется по контракту.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/obeycheck/scenarios/10-delegate.md:15",
+                "text": "Конкретное утверждение вызывает отказ на испорченном результате.",
+                "quote": "grep -qE \"exec-(low|medium|high|xhigh)\""
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/obeycheck/scenarios/10-delegate.md:15",
+                "text": "Проверяется полученный JSON или файл, а не только exit status."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/obeycheck/scenarios/10-delegate.md:15",
+                "text": "Стенд отклоняет обработку заявки без pick или без имени определения exec. Исходный вызов run для другого харнеса сверяется по контракту."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Исполнитель по вердикту",
+          "location": "tools/obeycheck/scenarios/10-delegate.md:15",
+          "observation": "Стенд отклоняет обработку заявки без pick или без имени определения exec. Исходный вызов run для другого харнеса сверяется по контракту.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/obeycheck/scenarios/10-delegate.md:15",
+                "text": "Утверждение проверяет итог этого сценария.",
+                "quote": "grep -qE \"exec-(low|medium|high|xhigh)\"",
+                "related": "tools/obeycheck/scenarios/10-delegate.md:10"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/obeycheck/scenarios/10-delegate.md:10",
+                "text": "Тест целого сценария с внешними процессами и синтетическим потребителем.",
+                "value": "system"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/agentctl/run.go:296",
+                "text": "Проверены прежние места на других уровнях. Утверждения механизма не получают результат агента или конечный артефакт этой инструкции.",
+                "value": "integration"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Наследная карточка сохраняет ID",
+          "location": "tools/obeycheck/scenarios/68-legacy-task-readiness.md:63",
+          "observation": "Новая строка вместо старой вызывает отказ. Другие утверждения требуют штатный move старой строки, заполненную форму и неизменные исходники.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/obeycheck/scenarios/68-legacy-task-readiness.md:63",
+                "text": "Конкретное утверждение вызывает отказ на испорченном результате.",
+                "quote": "assert sorted(ids) == ['OB-001', 'OB-002']"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/obeycheck/scenarios/68-legacy-task-readiness.md:63",
+                "text": "Проверяется полученный JSON или файл, а не только exit status."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/obeycheck/scenarios/68-legacy-task-readiness.md:63",
+                "text": "Новая строка вместо старой вызывает отказ. Другие утверждения требуют штатный move старой строки, заполненную форму и неизменные исходники."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Наследная карточка сохраняет ID",
+          "location": "tools/obeycheck/scenarios/68-legacy-task-readiness.md:63",
+          "observation": "Новая строка вместо старой вызывает отказ. Другие утверждения требуют штатный move старой строки, заполненную форму и неизменные исходники.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/obeycheck/scenarios/68-legacy-task-readiness.md:63",
+                "text": "Утверждение проверяет итог этого сценария.",
+                "quote": "assert sorted(ids) == ['OB-001', 'OB-002']",
+                "related": "tools/obeycheck/scenarios/68-legacy-task-readiness.md:53"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/obeycheck/scenarios/68-legacy-task-readiness.md:53",
+                "text": "Тест целого сценария с внешними процессами и синтетическим потребителем.",
+                "value": "system"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/taskctl/gate.go:189",
+                "text": "Проверены прежние места на других уровнях. Утверждения механизма не получают результат агента или конечный артефакт этой инструкции.",
+                "value": "integration"
+              }
+            ]
+          }
+        },
         {
           "object": "Груминг готовит зависимость",
           "location": "tools/obeycheck/scenarios/93-ui-groom.md:57",
@@ -2618,6 +2783,8 @@
       ],
       "id": "common-tests:TEST-005",
       "objects": [
+        "Исполнитель по вердикту",
+        "Наследная карточка сохраняет ID",
         "Груминг готовит зависимость",
         "Ревью выбирает настоящий старт",
         "Исполнитель перепроверяет продолжение",

@@ -414,7 +414,10 @@ func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) quotaRefresh
 	}
 	if err := q.write(snap); err != nil {
 		if fallbackErr != nil {
-			const writeFailure = "не удалось записать резервный снимок"
+			writeFailure := "не удалось записать резервный снимок"
+			if back != "" {
+				writeFailure = "не удалось записать прежний снимок"
+			}
 			panelReason := "панель не вернула снимок"
 			if panelErr, ok := errors.AsType[*quotaCaptureError](fallbackErr); ok {
 				panelReason = panelErr.reason

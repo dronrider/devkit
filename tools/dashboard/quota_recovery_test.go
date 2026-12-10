@@ -339,7 +339,7 @@ waitForStall:
 
 func TestQuotaPanelFailureWithFallback(t *testing.T) {
 	bin := buildQuotaTestAgentctl(t)
-	for _, cache := range []string{"missing", "stale", "fresh", "blocked"} {
+	for _, cache := range []string{"missing", "stale", "fresh", "blocked", "blocked-older"} {
 		t.Run(cache, func(t *testing.T) {
 			home, kit, stub := t.TempDir(), t.TempDir(), t.TempDir()
 			t.Setenv("DEVKIT_DASH_HOME", home)
@@ -380,12 +380,15 @@ spend_max = ["week_all"]
 			fetched := now.Add(-4 * time.Hour)
 			if cache != "missing" {
 				fetched = now.Add(-3 * time.Hour)
+				if cache == "blocked-older" {
+					fetched = now.Add(-5 * time.Hour)
+				}
 				if cache == "fresh" {
 					fetched = now.Add(-time.Minute)
 				}
 				write(filepath.Join(home, ".claude.json"), fmt.Sprintf(`{"cachedUsageUtilization":{"fetchedAtMs":%d,"utilization":{"limits":[{"kind":"weekly_all","percent":18,"resets_at":%q}]}}}`, fetched.UnixMilli(), now.Add(24*time.Hour).Format(time.RFC3339)), 0o644)
 			}
-			if cache == "blocked" {
+			if cache == "blocked" || cache == "blocked-older" {
 				quotaDir := filepath.Join(home, ".devkit", "quota")
 				if err := os.Chmod(quotaDir, 0o555); err != nil {
 					t.Fatal(err)
@@ -473,9 +476,13 @@ exit 0
 			if cache == "stale" {
 				want = 18
 			}
-			if cache == "blocked" {
-				stage += ", затем не удалось записать резервный снимок"
-				if !strings.Contains(log.String(), "permission denied") || !strings.Contains(log.String(), "не удалось записать резервный снимок") {
+			if cache == "blocked" || cache == "blocked-older" {
+				writeFailure := "не удалось записать резервный снимок"
+				if cache == "blocked-older" {
+					writeFailure = "не удалось записать прежний снимок"
+				}
+				stage += ", затем " + writeFailure
+				if !strings.Contains(log.String(), "permission denied") || !strings.Contains(log.String(), writeFailure) {
 					t.Error("журнал потерял причину отказа записи")
 				}
 			}

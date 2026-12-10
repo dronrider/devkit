@@ -492,7 +492,8 @@ exit 0
 				}
 			}
 			if used != want || !view.Harnesses[0].Stale || view.Harnesses[0].Taken != wantTaken.Format(quotaTimeLayout) || view.Fail == nil || view.Fail.Detail != "харнес claude: "+stage || !strings.Contains(log.String(), "DK1802-TMUX:") {
-				t.Fatalf("ждали %d%% с прежней давностью, этап %q в API и причину tmux в журнале", want, stage)
+				t.Fatalf("снимок %d%% от %s, ждали %d%% от %s. Отказ API %+v, ждали этап %q. Журнал %s",
+					used, view.Harnesses[0].Taken, want, wantTaken.Format(quotaTimeLayout), view.Fail, stage, &log)
 			}
 		})
 	}

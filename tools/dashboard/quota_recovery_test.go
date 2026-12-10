@@ -24,6 +24,7 @@ func TestQuotaRecoveryWhileOrdinaryRefreshRuns(t *testing.T) {
 	for _, tc := range []struct{ name, dir string }{
 		{"обычный путь", "kit"},
 		{"перенос строки", "kit\narchive"},
+		{"длинный путь", strings.Repeat("kit", 65)},
 		{"разделитель в пути", "kit отказал (архив): старый"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -203,5 +204,20 @@ recovered:
 	if denied.Fail == nil || denied.Fail.Detail != wantDenied ||
 		denied.Harnesses[0].Buckets[0].Used != 24 || denied.Harnesses[1].Buckets[0].Used != 20 {
 		t.Fatalf("после запрета запуска ждали прежние снимки и оба отказа: %+v, %+v", denied.Harnesses, denied.Fail)
+	}
+
+	if err := os.Remove(codexScript); err != nil {
+		t.Fatal(err)
+	}
+	log.Reset()
+	s.quotaRefresh(bin)
+	missing := read()
+	wantMissing := "харнес codex: файл съёмщика недоступен: no such file or directory\nхарнес other: соседний источник недоступен"
+	if missing.Fail == nil || missing.Fail.Detail != wantMissing ||
+		missing.Harnesses[0].Buckets[0].Used != 24 || missing.Harnesses[1].Buckets[0].Used != 20 {
+		t.Fatalf("после удаления съёмщика ждали прежние снимки и оба отказа: %+v, %+v", missing.Harnesses, missing.Fail)
+	}
+	if !strings.Contains(log.String(), codexScript) {
+		t.Fatalf("в журнале нет пути отсутствующего съёмщика: %s", &log)
 	}
 }

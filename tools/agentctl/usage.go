@@ -485,9 +485,6 @@ func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, 
 			reason := r.err.Error()
 			if scriptErr, ok := errors.AsType[*quotaScriptError](r.err); ok {
 				reason = scriptErr.reason
-				if launchErr, ok := errors.AsType[*os.PathError](scriptErr.err); ok {
-					reason = launchErr.Err.Error()
-				}
 			}
 			failures = append(failures, quotareport.Failure{Harness: name, Reason: reason})
 		case r.skipped:
@@ -618,11 +615,21 @@ func lockCodexQuota(ctx context.Context) (*os.File, error) {
 func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, error) {
 	path := filepath.Join(q.Dir, q.Script)
 	if _, err := os.Stat(path); err != nil {
-		return snapshot{}, fmt.Errorf("съёмщика %s нет (%v), снимок не тронут", path, err)
+		reason := "файл съёмщика недоступен"
+		if statErr, ok := errors.AsType[*os.PathError](err); ok {
+			reason += ": " + statErr.Err.Error()
+		}
+		return snapshot{}, &quotaScriptError{
+			err:    fmt.Errorf("съёмщика %s нет (%w), снимок не тронут", path, err),
+			reason: reason,
+		}
 	}
 	if q.BudgetBased && q.Budget <= 0 {
-		return snapshot{}, fmt.Errorf("расход харнеса %s считается в деньгах, а бюджета в машинном конфиге нет; вписать budget в секцию [%s] файла %s",
-			q.Harness, q.Harness, machineConfigPath())
+		return snapshot{}, &quotaScriptError{
+			err: fmt.Errorf("расход харнеса %s считается в деньгах, а бюджета в машинном конфиге нет; вписать budget в секцию [%s] файла %s",
+				q.Harness, q.Harness, machineConfigPath()),
+			reason: "нет бюджета съёмщика в машинном конфиге",
+		}
 	}
 	cmd := exec.CommandContext(ctx, path)
 	if ctx.Done() != nil {
@@ -644,7 +651,10 @@ func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, e
 	// весь диск с диалогами доступа macOS на имя дашборда (DK-1373).
 	dir, err := panelDir(q)
 	if err != nil {
-		return snapshot{}, fmt.Errorf("каталог для съёмщика %s не выбран (%v), снимок не тронут", path, err)
+		return snapshot{}, &quotaScriptError{
+			err:    fmt.Errorf("каталог для съёмщика %s не выбран (%w), снимок не тронут", path, err),
+			reason: "рабочий каталог съёмщика недоступен",
+		}
 	}
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "DEVKIT_HARNESS="+q.Harness)
@@ -661,33 +671,46 @@ func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, e
 		if why == "" {
 			why = "причины в stderr нет"
 		}
-		return snapshot{}, &quotaScriptError{path: path, err: err, reason: why}
+		reason := why
+		if launchErr, ok := errors.AsType[*os.PathError](err); ok {
+			reason = launchErr.Err.Error()
+		}
+		return snapshot{}, &quotaScriptError{
+			err:    fmt.Errorf("съёмщик %s отказал (%w): %s; снимок не тронут", path, err, why),
+			reason: reason,
+		}
 	}
 	s := q.parse(out.String())
 	// Разбор снимка прощает битую строку, а вывод съёмщика нет: файл на диске
 	// пишется руками и переживает смену панели, а тут говорит машина, и её
 	// «почти снимок» лучше отбросить целиком, чем записать наполовину.
 	if len(s.Warns) > 0 {
-		return snapshot{}, fmt.Errorf("вывод съёмщика %s не разобран (%s), снимок не тронут", path, strings.Join(s.Warns, "; "))
+		return snapshot{}, &quotaScriptError{
+			err:    fmt.Errorf("вывод съёмщика %s не разобран (%s), снимок не тронут", path, strings.Join(s.Warns, "; ")),
+			reason: "вывод съёмщика не разобран: " + s.Warns[0],
+		}
 	}
 	if s.Taken.IsZero() {
-		return snapshot{}, fmt.Errorf("в выводе съёмщика %s нет момента снятия (строка taken =), снимок не тронут", path)
+		return snapshot{}, &quotaScriptError{
+			err:    fmt.Errorf("в выводе съёмщика %s нет момента снятия (строка taken =), снимок не тронут", path),
+			reason: "в выводе съёмщика нет момента снятия",
+		}
 	}
 	if _, ok := s.bucket(q.Required); !ok {
-		return snapshot{}, fmt.Errorf("в выводе съёмщика %s нет обязательного бакета %s, снимок не тронут", path, q.Required)
+		return snapshot{}, &quotaScriptError{
+			err:    fmt.Errorf("в выводе съёмщика %s нет обязательного бакета %s, снимок не тронут", path, q.Required),
+			reason: "в выводе съёмщика нет обязательного бакета " + q.Required,
+		}
 	}
 	return s, nil
 }
 
 type quotaScriptError struct {
-	path   string
 	err    error
 	reason string
 }
 
-func (e *quotaScriptError) Error() string {
-	return fmt.Sprintf("съёмщик %s отказал (%v): %s; снимок не тронут", e.path, e.err, e.reason)
-}
+func (e *quotaScriptError) Error() string { return e.err.Error() }
 
 func (e *quotaScriptError) Unwrap() error { return e.err }
 

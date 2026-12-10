@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -349,46 +350,55 @@ func (v HarnessView) byDefault() *Harness {
 // раскладку с непустым списком запуска.
 const harnessTTL = 30 * time.Second
 
-// Если другой запрос успел обновить кеш, порядок чтения конфига неизвестен.
-// Тогда перечитываем раскладку в пределах исходного срока. При отказе
-// возвращаем принятую раскладку без продления срока её хранения.
+type harnessFlight struct {
+	done chan struct{}
+	view HarnessView
+}
+
+// agentctl читает конфиг внутри подпроцесса. При промахе кеша все запросы
+// ждут один вызов в пределах его срока, поэтому чтения не пересекаются.
 func (s *server) harnesses() HarnessView {
-	now := s.now()
 	s.mu.Lock()
+	now := s.now()
 	if v := s.harn; v != nil && len(v.Harnesses) > 0 && now.Sub(s.harnBorn) < harnessTTL {
 		s.mu.Unlock()
 		return *v
 	}
-	version := s.harnVersion
+	if fl := s.harnFlight; fl != nil {
+		s.mu.Unlock()
+		<-fl.done
+		return fl.view
+	}
+	fl := &harnessFlight{done: make(chan struct{})}
+	s.harnFlight = fl
 	s.mu.Unlock()
+	s.refreshHarnesses(fl, now)
+	return fl.view
+}
 
-	ctx, cancel := context.WithTimeout(context.Background(), procTimeout)
-	defer cancel()
-	for retry := false; ; retry = true {
-		got := readHarnesses(ctx)
-		if got.QuotaProfiles == nil {
-			if !retry {
-				return got
-			}
-			s.mu.Lock()
-			cached := *s.harn
-			s.mu.Unlock()
+func (s *server) refreshHarnesses(fl *harnessFlight, started time.Time) {
+	defer func() {
+		if v := recover(); v != nil {
 			if s.logf != nil {
-				s.logf("повторное чтение раскладки сорвалось, возвращаем сохранённую: %s", got.Note)
+				s.notePanic("чтение раскладки подписок", &recovered{val: v, stack: debug.Stack()})
 			}
-			return cached
+			fl.view = HarnessView{
+				Harnesses:        []Harness{},
+				ExecRotateTokens: execRotateFallback,
+				Note:             "чтение раскладки подписок прервалось",
+			}
 		}
 		s.mu.Lock()
-		if version == s.harnVersion {
-			s.harn, s.harnBorn = &got, now
-			s.harnVersion++
-			s.mu.Unlock()
-			return got
+		if fl.view.QuotaProfiles != nil {
+			s.harn, s.harnBorn = &fl.view, started
 		}
-		version = s.harnVersion
+		s.harnFlight = nil
+		close(fl.done)
 		s.mu.Unlock()
-		now = s.now()
-	}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), procTimeout)
+	defer cancel()
+	fl.view = readHarnesses(ctx)
 }
 
 func (s *server) handleHarnesses(w http.ResponseWriter, r *http.Request) {

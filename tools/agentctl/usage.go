@@ -822,6 +822,18 @@ func snapUsagePanelWithin(ctx context.Context, q *quotaSpec, now time.Time, pane
 		return snapshot{}, fmt.Errorf("tmux не поднял сессию: %v %s", err, out)
 	}
 
+	send := func(reason string, keys ...string) error {
+		out, err := run(append([]string{"send-keys", "-t", session}, keys...)...)
+		if err == nil {
+			return nil
+		}
+		diagnostic := fmt.Errorf("%s: %w", reason, err)
+		if out != "" {
+			diagnostic = fmt.Errorf("%w\n%s", diagnostic, out)
+		}
+		return &quotaCaptureError{err: diagnostic, reason: reason}
+	}
+
 	var pane string
 	if err := waitPane(ctx, session, usageReadyTimeout, func(text string) bool {
 		pane = text
@@ -835,8 +847,8 @@ func snapUsagePanelWithin(ctx context.Context, q *quotaSpec, now time.Time, pane
 	if why := paneBlocker(pane); why != "" {
 		return snapshot{}, errors.New(why)
 	}
-	if _, err := run("send-keys", "-t", session, "-l", usageCommand); err != nil {
-		return snapshot{}, fmt.Errorf("не удалось набрать команду: %v", err)
+	if err := send("не удалось набрать команду", "-l", usageCommand); err != nil {
+		return snapshot{}, err
 	}
 	// Enter уходит только после того, как набранное видно в панели. Слэш
 	// открывает список команд, и в пустой список Enter попал бы мимо; а на
@@ -850,8 +862,8 @@ func snapUsagePanelWithin(ctx context.Context, q *quotaSpec, now time.Time, pane
 		}
 		return snapshot{}, fmt.Errorf("клиент не принял набранное %s за %s: Enter не отправлен, снимок не тронут", usageCommand, usageEchoTimeout)
 	}
-	if _, err := run("send-keys", "-t", session, "Enter"); err != nil {
-		return snapshot{}, fmt.Errorf("не удалось отправить команду: %v", err)
+	if err := send("не удалось отправить команду", "Enter"); err != nil {
+		return snapshot{}, err
 	}
 
 	var w panelWaiter
@@ -889,8 +901,8 @@ func snapUsagePanelWithin(ctx context.Context, q *quotaSpec, now time.Time, pane
 		if err := pauseQuotaPanel(ctx, usageRetryPauses[attempt]); err != nil {
 			return snapshot{}, fmt.Errorf("ожидание повторного запроса панели %s отменено: %w", usageCommand, err)
 		}
-		if _, e := run("send-keys", "-t", session, usageRetryKey); e != nil {
-			break
+		if err := send("не удалось повторить запрос панели "+usageCommand, usageRetryKey); err != nil {
+			return snapshot{}, err
 		}
 	}
 	if panelBlocked(pane) != "" {

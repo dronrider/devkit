@@ -1607,7 +1607,13 @@ while True:
 	}
 }
 
-func TestUsagePanelDoesNotRetryUnconfirmedRateLimit(t *testing.T) {
+func TestUsagePanelRetryReport(t *testing.T) {
+	t.Run("один кадр", func(t *testing.T) { testPanelRetryReport(t, false) })
+	t.Run("ошибка отправки повтора", func(t *testing.T) { testPanelRetryReport(t, true) })
+}
+
+func testPanelRetryReport(t *testing.T, failRetry bool) {
+	t.Helper()
 	bin := t.TempDir()
 	q := specAt(t, filepath.Join(t.TempDir(), "quota.local"))
 	initial := "taken = " + at(testNow) + "\nweek_all = 12%\n"
@@ -1622,7 +1628,12 @@ case "$1" in
       case "$key" in
         -l) : > "$PANEL_TEST_DIR/typed";;
         Enter) : > "$PANEL_TEST_DIR/entered";;
-        r) : > "$PANEL_TEST_DIR/retried";;
+        r)
+          : > "$PANEL_TEST_DIR/retried"
+          if [ "$PANEL_TEST_RETRY_FAIL" = 1 ]; then
+            echo 'tmux target disappeared' >&2
+            exit 9
+          fi;;
       esac
     done;;
   capture-pane)
@@ -1631,7 +1642,7 @@ case "$1" in
     elif [ ! -f "$PANEL_TEST_DIR/entered" ]; then
       cat "$PANEL_TEST_DIR/ready"
       if [ -f "$PANEL_TEST_DIR/typed" ]; then echo /usage; fi
-    elif [ ! -f "$PANEL_TEST_DIR/rate-shown" ]; then
+    elif [ "$PANEL_TEST_RETRY_FAIL" = 1 ] || [ ! -f "$PANEL_TEST_DIR/rate-shown" ]; then
       : > "$PANEL_TEST_DIR/rate-shown"
       echo 'Usage endpoint is rate limited'
     else
@@ -1648,17 +1659,31 @@ esac
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin:/bin")
 	t.Setenv("PANEL_TEST_DIR", bin)
+	if failRetry {
+		t.Setenv("PANEL_TEST_RETRY_FAIL", "1")
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	_, err := snapUsagePanelWithin(ctx, q, testNow, 2*time.Second)
-	if err == nil || !strings.Contains(err.Error(), "истёк срок чтения данных") || ctx.Err() != nil {
-		t.Errorf("ждали истечения срока этапа чтения: %v, тик: %v", err, ctx.Err())
-	}
-	if _, err := os.Stat(filepath.Join(bin, "capture-blocked")); err != nil {
-		t.Errorf("второй захват не начался: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(bin, "retried")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("по одному отказному кадру отправлен повтор: %v", err)
+	if failRetry {
+		const stage = "не удалось повторить запрос панели /usage"
+		diagnostic, ok := errors.AsType[*quotaCaptureError](err)
+		if !ok || diagnostic.reason != stage || !strings.Contains(err.Error(), "tmux target disappeared") {
+			t.Errorf("ждали этап отказа и вывод tmux: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(bin, "retried")); err != nil {
+			t.Errorf("подтверждённый отказ не вызвал попытку повтора: %v", err)
+		}
+	} else {
+		if err == nil || !strings.Contains(err.Error(), "истёк срок чтения данных") || ctx.Err() != nil {
+			t.Errorf("ждали истечения срока этапа чтения: %v, тик: %v", err, ctx.Err())
+		}
+		if _, err := os.Stat(filepath.Join(bin, "capture-blocked")); err != nil {
+			t.Errorf("второй захват не начался: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(bin, "retried")); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("по одному отказному кадру отправлен повтор: %v", err)
+		}
 	}
 	got, err := os.ReadFile(q.Path)
 	if err != nil || string(got) != initial {

@@ -288,7 +288,7 @@ func snapClaudeUsage(ctx context.Context, q *quotaSpec, now time.Time) (snapshot
 			return snapshot{}, notes, perr
 		}
 		if err != nil {
-			return snapshot{}, notes, fmt.Errorf("%v Кеш клиента до этого тоже не дался: %v.", perr, err)
+			return snapshot{}, notes, fmt.Errorf("%w Кеш клиента до этого тоже не дался: %v.", perr, err)
 		}
 		// Панель отказала, а протухший кеш есть. Он и уезжает в файл: свой
 		// момент снятия он везёт с собой, и возраст цифр виден и корректору, и

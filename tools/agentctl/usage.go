@@ -413,6 +413,17 @@ func captureQuota(ctx context.Context, q *quotaSpec, now time.Time) quotaRefresh
 		notes = append(notes, back)
 	}
 	if err := q.write(snap); err != nil {
+		if fallbackErr != nil {
+			const writeFailure = "не удалось записать резервный снимок"
+			panelReason := "панель не вернула снимок"
+			if panelErr, ok := errors.AsType[*quotaCaptureError](fallbackErr); ok {
+				panelReason = panelErr.reason
+			}
+			err = &quotaCaptureError{
+				err:    fmt.Errorf("%s: %w\n%w", writeFailure, err, fallbackErr),
+				reason: panelReason + ", затем " + writeFailure,
+			}
+		}
 		return quotaRefreshResult{err: err}
 	}
 	out, err := cmdQuota(q, now)
@@ -454,12 +465,10 @@ const quotaKeptMessage = "снимок не посвежел, съём буде�
 // Текстовый отчёт об успешном обходе начинается со счёта исходов.
 //
 // Исходов у подписки четыре, и «оставлено» среди них своё (DK-633): съём
-// прошёл без ошибки, а свежего снимка на диске после него нет, потому что
-// панель не далась и источником был протухший кеш либо сторож отката оставил
-// цифры прежними. Считать такое за «снято» значило бы врать журналу: снимок
-// при этом протух по-прежнему, и следующий тик обязан переснимать, что он по
-// --if-stale и делает. Codex на тике должен обновиться при любом возрасте
-// снимка, поэтому прежний снимок для него считается отказом.
+// вернул данные без свежего снимка на диске. Так бывает при срабатывании
+// сторожа отката. Ручная команда также оставляет просроченный кеш, если
+// панель отказала. Тик дашборда сообщает об этом отказе вместе с резервом.
+// Для Codex на тике прежний снимок также считается отказом.
 func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, ifStale, dashboard bool) (string, error) {
 	forced := -1
 	if dashboard {

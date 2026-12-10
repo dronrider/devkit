@@ -339,7 +339,7 @@ waitForStall:
 
 func TestQuotaPanelFailureWithFallback(t *testing.T) {
 	bin := buildQuotaTestAgentctl(t)
-	for _, cache := range []string{"missing", "stale", "fresh"} {
+	for _, cache := range []string{"missing", "stale", "fresh", "blocked"} {
 		t.Run(cache, func(t *testing.T) {
 			home, kit, stub := t.TempDir(), t.TempDir(), t.TempDir()
 			t.Setenv("DEVKIT_DASH_HOME", home)
@@ -378,13 +378,27 @@ spend_max = ["week_all"]
 			now := time.Now()
 			writeQuota(t, home, "claude", fmt.Sprintf("taken = %s\nweek_all = 12%%\n", now.Add(-4*time.Hour).Format(quotaTimeLayout)))
 			fetched := now.Add(-4 * time.Hour)
-			if cache == "stale" || cache == "fresh" {
+			if cache != "missing" {
 				fetched = now.Add(-3 * time.Hour)
 				if cache == "fresh" {
 					fetched = now.Add(-time.Minute)
 				}
 				write(filepath.Join(home, ".claude.json"), fmt.Sprintf(`{"cachedUsageUtilization":{"fetchedAtMs":%d,"utilization":{"limits":[{"kind":"weekly_all","percent":18,"resets_at":%q}]}}}`, fetched.UnixMilli(), now.Add(24*time.Hour).Format(time.RFC3339)), 0o644)
 			}
+			if cache == "blocked" {
+				quotaDir := filepath.Join(home, ".devkit", "quota")
+				if err := os.Chmod(quotaDir, 0o555); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = os.Chmod(quotaDir, 0o755) })
+				if probe, err := os.CreateTemp(quotaDir, "writable"); err == nil {
+					probe.Close()
+					os.Remove(probe.Name())
+					t.Skip("запись доступна в каталоге без права записи")
+				}
+				fetched = now.Add(-4 * time.Hour)
+			}
+
 			ready, err := os.ReadFile("../agentctl/testdata/pane-ready.txt")
 			if err != nil {
 				t.Fatal(err)
@@ -447,19 +461,23 @@ exit 0
 				}
 				return
 			}
-			if cache == "missing" || cache == "stale" {
-				frames, err := os.ReadFile(filepath.Join(stub, "captures"))
-				if err != nil || string(frames) != "2\n" {
-					t.Fatalf("ждали два отказных кадра: %q, %v", frames, err)
-				}
-				if _, err := os.Stat(filepath.Join(stub, "retried")); err != nil {
-					t.Fatal(err)
-				}
+			frames, err := os.ReadFile(filepath.Join(stub, "captures"))
+			if err != nil || string(frames) != "2\n" {
+				t.Fatalf("ждали два отказных кадра: %q, %v", frames, err)
 			}
-			const stage = "не удалось повторить запрос панели /usage"
+			if _, err := os.Stat(filepath.Join(stub, "retried")); err != nil {
+				t.Fatal(err)
+			}
+			stage := "не удалось повторить запрос панели /usage"
 			want := 12
 			if cache == "stale" {
 				want = 18
+			}
+			if cache == "blocked" {
+				stage += ", затем не удалось записать резервный снимок"
+				if !strings.Contains(log.String(), "permission denied") || !strings.Contains(log.String(), "не удалось записать резервный снимок") {
+					t.Error("журнал потерял причину отказа записи")
+				}
 			}
 			if used != want || !view.Harnesses[0].Stale || view.Harnesses[0].Taken != fetched.Format(quotaTimeLayout) || view.Fail == nil || view.Fail.Detail != "харнес claude: "+stage || !strings.Contains(log.String(), "DK1802-TMUX:") {
 				t.Fatalf("ждали %d%% с прежней давностью, этап %q в API и причину tmux в журнале", want, stage)

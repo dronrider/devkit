@@ -745,8 +745,8 @@ func TestQuotaRefreshScript(t *testing.T) {
 	})
 
 	t.Run("stdin съёмщику не даётся", func(t *testing.T) {
-		// Съёмщик ничего не спрашивает: сессия зовёт refresh хуком старта, и
-		// скрипт, ждущий ввода, повесил бы её.
+		// При прямом запуске refresh скрипт получает пустой stdin.
+		// Хук старта сессии отдельно перенаправляет свой stdin в /dev/null.
 		q := scriptSpec(t, "#!/bin/sh\nif [ -n \"$(cat)\" ]; then echo 'мне дали stdin' >&2; exit 1; fi\n"+
 			"printf '%s' \""+snapText+"\"\n")
 		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
@@ -1030,8 +1030,8 @@ home = "` + home + `"
 
 	// Траты окном и остаток деньгами: у провайдера с оплатой с баланса нет
 	// процентов подписки, и съёмщик пишет пары строк «N руб» сверх доли бюджета
-	// для корректора. Окно считается по истории сэмплов рядом со снимком,
-	// эндпоинт помнит только текущий баланс.
+	// для корректора. Окно считается по истории сэмплов в домашнем каталоге.
+	// Эндпоинт отдаёт текущий баланс.
 	t.Run("рублёвые строки окна и остатка", func(t *testing.T) {
 		q := routeraiHome(t, token, "budget = 400\n")
 		if _, _, err := cmdQuotaRefresh(context.Background(), q, testNow, false); err != nil {
@@ -1518,8 +1518,8 @@ func TestQuotaRefreshKeepsNewer(t *testing.T) {
 	})
 
 	t.Run("снимок из будущего обновление не запирает", func(t *testing.T) {
-		// Часы машины и метка источника расходятся штатно, и файл с датой
-		// вперёд иначе держал бы оборону до самого сброса.
+		// Метка будущего снимка может быть следствием расхождения часов.
+		// Такой снимок заменяется, даже если его метка новее полученной.
 		q := scriptSpec(t, snapText(testNow, 79))
 		if err := q.write(snapOf(-3*time.Hour, bucketAt("week_all", 82, halfWindow))); err != nil {
 			t.Fatalf("прежний снимок не лёг: %v", err)

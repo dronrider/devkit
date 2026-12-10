@@ -200,6 +200,7 @@ function viewBack(snap) {
 async function api(path, opts) {
   const init = {};
   if (opts && opts.method) init.method = opts.method;
+  if (opts && opts.signal) init.signal = opts.signal;
   if (opts && opts.body !== undefined) {
     init.headers = { "Content-Type": "application/json" };
     init.body = JSON.stringify(opts.body);
@@ -1646,6 +1647,8 @@ let harnessView = null;
 let harnessLoading = null;
 let harnessReload = false;
 let quotaProfiles = [];
+// Сервер ждёт agentctl до 30 секунд. Оставляем время на доставку ответа.
+const HARNESS_READ_MS = 35_000;
 
 // Список читается на каждой сборке экрана. Включённая на машине подписка
 // появляется в кнопке запуска без перезагрузки страницы. Стоит это
@@ -1663,8 +1666,8 @@ async function loadHarnesses() {
   if (!harnessView) await harnessLoading;
 }
 
-// Запросы одной вкладки доходят до сервера по очереди. Фокус окна и возврат
-// на вкладку могут попросить один повтор, пока первый запрос идёт.
+// Вкладка держит один запрос за раз. Фокус окна и возврат на вкладку могут
+// попросить один повтор, пока первый запрос идёт.
 function startHarnessRead() {
   harnessReload = false;
   harnessLoading = readHarnessView();
@@ -1675,16 +1678,21 @@ function startHarnessRead() {
 }
 
 async function readHarnessView() {
-  const { ok, status, body } = await api("/api/harnesses").catch((err) => ({
-    ok: false, body: { error: String(err) },
-  }));
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), HARNESS_READ_MS);
+  const { ok, status, body } = await api("/api/harnesses", { signal: controller.signal })
+    .catch((err) => ({
+      ok: false,
+      body: { error: controller.signal.aborted ? "истёк срок чтения списка подписок" : String(err) },
+    }))
+    .finally(() => clearTimeout(deadline));
   const first = !harnessView;
   const profiles = body?.quota_profiles;
   if (!ok || !Array.isArray(body?.harnesses)) {
     const note = body?.error || body?.note || "список подписок не прочитан (" + status + ")";
-    if (first) {
+    if (first || (!ok && status !== undefined)) {
       harnessView = { harnesses: [], note };
-      paintQuota();
+      if (first) paintQuota();
     } else {
       console.error(note);
     }

@@ -82,6 +82,7 @@ try {
 
     harnessStatus = 503;
     await refresh("Ошибка HTTP");
+    await page.waitForFunction(({ harnesses }) => harnesses().length === 0, harnessModule);
     assert.deepEqual(await names(), initial, `${width}: состав подписок при ошибке HTTP`);
 
     harnessStatus = 200;

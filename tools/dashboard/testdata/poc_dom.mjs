@@ -408,6 +408,7 @@ export function makeSandbox(appPath, reply, opts) {
     JSON,
     Math,
     Promise,
+    AbortController,
     document: {
       handlers: {},
       visibilityState: "visible",

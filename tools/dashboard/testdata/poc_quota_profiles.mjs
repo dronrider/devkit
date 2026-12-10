@@ -27,7 +27,7 @@ const agentctlFailure = { harnesses: [], quota_profiles: null, note: "agentctl �
 
 async function screen(readHarnesses) {
   focusDrop();
-  const { sandbox, byId } = makeSandbox(appPathArg(), (path) => {
+  const { sandbox, byId, timers } = makeSandbox(appPathArg(), (path) => {
     if (path === "/api/harnesses") return readHarnesses();
     if (path === "/api/quota") return {
       harnesses: snapshots, fail: { reason: "снимок не обновился", detail: "причина отказа" },
@@ -40,7 +40,13 @@ async function screen(readHarnesses) {
     : getById(id);
   await settle();
   const box = byId.get("quota");
-  return { sandbox, box, names: () => allByClass(box, "qsub").map((n) => n.textContent) };
+  return { sandbox, box, timers, names: () => allByClass(box, "qsub").map((n) => n.textContent) };
+}
+
+function runMenu(sandbox) {
+  const action = sandbox.rowAction("demo", { id: "XR-001", title: "Задача" }, "backlog");
+  byClass(action, "rdots").handlers.click({ stopPropagation() {} });
+  return byClass(action, "rmenu");
 }
 
 test("снимок скрывается при отключении и возвращается при включении", async () => {
@@ -82,24 +88,25 @@ test("поводы обновить список во время запроса 
   assert.deepEqual(Array.from(sandbox.harnesses(), (h) => h.name), ["active", "missing"]);
 });
 
-test("отказ agentctl убирает ручной выбор и показывает причину, квота остаётся", async () => {
-  let layout = disabled;
-  const { sandbox, names } = await screen(() => layout);
-  function menu() {
-    const action = sandbox.rowAction("demo", { id: "XR-001", title: "Задача" }, "backlog");
-    byClass(action, "rdots").handlers.click({ stopPropagation() {} });
-    return byClass(action, "rmenu");
-  }
-  assert.match(dump(menu()), /active-pro/);
+for (const { kind, reply, note } of [
+  { kind: "отказ agentctl", reply: agentctlFailure, note: agentctlFailure.note },
+  { kind: "HTTP 503", reply: { raw: { status: 503, text: '{"error":"список недоступен"}' } },
+    note: "список недоступен" },
+]) {
+  test(kind + " убирает ручной выбор и показывает причину, квота остаётся", async () => {
+    let layout = disabled;
+    const { sandbox, names } = await screen(() => layout);
+    assert.match(dump(runMenu(sandbox)), /active-pro/);
 
-  layout = agentctlFailure;
-  await sandbox.loadHarnesses();
-  await settle();
-  const after = menu();
-  assert.equal(allByClass(after, "hrow").length, 0, "меню предлагает модель из прежней раскладки");
-  assert.deepEqual(allByClass(after, "mwhy").map((n) => n.textContent), [agentctlFailure.note]);
-  assert.deepEqual(names(), initial);
-});
+    layout = reply;
+    await sandbox.loadHarnesses();
+    await settle();
+    const after = runMenu(sandbox);
+    assert.equal(allByClass(after, "hrow").length, 0, "меню предлагает модель из прежней раскладки");
+    assert.deepEqual(allByClass(after, "mwhy").map((n) => n.textContent), [note]);
+    assert.deepEqual(names(), initial);
+  });
+}
 
 test("сетевой сбой оставляет квоту и выбор ручного запуска", async () => {
   let offline = false;
@@ -109,8 +116,52 @@ test("сетевой сбой оставляет квоту и выбор руч
   await sandbox.loadHarnesses();
   await settle();
   assert.deepEqual(names(), initial);
-  assert.deepEqual(Array.from(sandbox.harnesses(), (h) => h.name), ["active", "missing"]);
+  assert.match(dump(runMenu(sandbox)), /active-pro/);
 });
+
+for (const stallBody of [false, true]) {
+  const phase = stallBody ? "при чтении тела" : "до заголовков";
+  test("если запрос завис " + phase + ", отмена даёт перечитать список", async () => {
+    let layout = enabled;
+    const { sandbox, timers, names } = await screen(() => layout);
+    assert.deepEqual(names(), withPaused);
+    layout = disabled;
+    const fetch = sandbox.fetch;
+    let reads = 0;
+    let signal;
+    let readingBody = false;
+    sandbox.fetch = (path, init) => {
+      if (path !== "/api/harnesses" || ++reads !== 1) return fetch(path, init);
+      signal = init.signal;
+      const pending = () => new Promise((_, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+      if (!stallBody) return pending();
+      return Promise.resolve({
+        ok: true, status: 200,
+        text() {
+          readingBody = true;
+          return pending();
+        },
+      });
+    };
+    const timerStart = timers.length;
+    await sandbox.loadHarnesses();
+    await sandbox.loadHarnesses();
+    await sandbox.loadHarnesses();
+    await settle();
+    assert.equal(reads, 1, "повтор обогнал незавершённый запрос");
+    assert.equal(readingBody, stallBody);
+    assert.deepEqual(names(), withPaused);
+    const [deadline] = timers.slice(timerStart);
+    assert.ok(deadline && deadline.ms > 0, "у чтения списка нет срока");
+    deadline.fn();
+    await settle();
+    assert.ok(signal?.aborted, "срок не отменил запрос");
+    assert.equal(reads, 2, "после отмены нужен один повтор");
+    assert.deepEqual(names(), initial);
+  });
+}
 
 for (const { title, failure, reject, before, after, expectedNames } of [
   { title: "после сетевого сбоя", failure: new Error("сеть недоступна"), reject: true,

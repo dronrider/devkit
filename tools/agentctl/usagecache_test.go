@@ -276,8 +276,8 @@ func TestSnapClaudeUsageStaleCache(t *testing.T) {
 		if !strings.Contains(said, usageCommand) {
 			t.Fatalf("съёмщик остался на протухшем кеше и на панель не пошёл: %v", notes)
 		}
-		if !strings.Contains(said, "4ч 0м назад") {
-			t.Fatalf("возраст кеша не назван: %v", notes)
+		if !strings.Contains(said, "доступен кеш клиента возрастом 4ч 0м назад") {
+			t.Fatalf("сообщение должно назвать доступный кеш и его возраст: %v", notes)
 		}
 		// Панель не далась, и в файл едет кеш со своим моментом снятия: он
 		// честно скажет и корректору, и человеку, что цифрам четыре часа.

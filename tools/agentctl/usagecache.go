@@ -291,10 +291,9 @@ func snapClaudeUsage(ctx context.Context, q *quotaSpec, now time.Time) (snap sna
 		if err != nil {
 			return snapshot{}, notes, nil, fmt.Errorf("%w Кеш клиента до этого тоже не дался: %v.", perr, err)
 		}
-		// Панель отказала, а протухший кеш есть. Он и уезжает в файл: свой
-		// момент снятия он везёт с собой, и возраст цифр виден и корректору, и
-		// человеку. Отказать тут значило бы оставить на диске снимок ещё старше.
-		notes = append(notes, fmt.Sprintf("панель не далась (%v), в снимок идёт кеш клиента возрастом %s", perr, cacheAge(c, now)))
+		// После отказа панели предлагаем кеш с исходным временем.
+		// Сторож отката оставит снимок на диске, если он новее кеша.
+		notes = append(notes, fmt.Sprintf("панель не далась (%v), доступен кеш клиента возрастом %s", perr, cacheAge(c, now)))
 		return c, notes, perr, nil
 	}
 	p, borrowed := borrowBreakdown(q, p, c, now, err == nil)

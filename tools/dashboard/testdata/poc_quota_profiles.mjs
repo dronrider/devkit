@@ -28,6 +28,7 @@ const agentctlFailure = { harnesses: [], quota_profiles: null, note: "agentctl �
 async function screen(readHarnesses) {
   focusDrop();
   const { sandbox, byId, timers } = makeSandbox(appPathArg(), (path) => {
+    if (path === "/api/projects") return { projects: [{ name: "demo" }] };
     if (path === "/api/harnesses") return readHarnesses();
     if (path === "/api/quota") return {
       harnesses: snapshots, fail: { reason: "снимок не обновился", detail: "причина отказа" },
@@ -42,6 +43,26 @@ async function screen(readHarnesses) {
   const box = byId.get("quota");
   return { sandbox, box, timers, names: () => allByClass(box, "qsub").map((n) => n.textContent) };
 }
+
+test("колонка фильтрует снимки только на главной", async () => {
+  const { sandbox, box, names } = await screen(() => disabled);
+  assert.deepEqual(names(), initial);
+
+  const why = () => box.querySelector(".qwhy-b");
+  sandbox.location.hash = "#demo/new/task";
+  await sandbox.refresh();
+  await settle();
+  assert.match(dump(sandbox.document.getElementById("groups")), /Завести задачу/);
+  assert.deepEqual(names(), withPaused);
+  assert.match(dump(box), /снимок 3ч назад/);
+  why().focus();
+
+  sandbox.location.hash = "";
+  await sandbox.refresh();
+  await settle();
+  assert.deepEqual(names(), initial);
+  assert.ok(sandbox.document.activeElement === why(), "возврат сбросил фокус в колонке");
+});
 
 function runMenu(sandbox) {
   const action = sandbox.rowAction("demo", { id: "XR-001", title: "Задача" }, "backlog");

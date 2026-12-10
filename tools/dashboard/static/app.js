@@ -21592,7 +21592,7 @@ function quotaTook(taken) {
   return m ? m[1] : "";
 }
 
-function quotaNodes(view, withHead) {
+function quotaNodes(view, withHead, profiles) {
   // Заголовок нужен карточке на главной, а в колонке его несёт шапка раздела.
   const out = withHead ? [el("h4", "", "Подписки")] : [];
   if (!view || !harnessView) {
@@ -21607,7 +21607,7 @@ function quotaNodes(view, withHead) {
   if (view.fail && view.fail.reason) {
     out.push(...quotaFailNodes(view.fail));
   }
-  for (const h of quotaEvery(view, quotaProfiles)) {
+  for (const h of quotaEvery(view, profiles)) {
     out.push(el("div", "qsub", h.plan ? h.name + " (Token Plan)" : h.name));
     // Подписка без снимка стоит строкой со словами, а не пропуском: список
     // снимков собирается по файлам каталога, и подписка без съёмщика не
@@ -21651,11 +21651,14 @@ function quotaWhyFocused(box) {
 // экраном, карточка живёт только на главной и несёт свой заголовок, потому что
 // шапки раздела колонки на ней нет.
 function paintQuota() {
+  const home = route().home;
   for (const id of ["quota", "quota-card"]) {
     const box = document.getElementById(id);
     if (!box) continue;
+    const withHead = id === "quota-card";
+    const profiles = home || withHead ? quotaProfiles : harnesses();
     const focused = quotaWhyFocused(box);
-    box.replaceChildren(...quotaNodes(quotaView, id === "quota-card"));
+    box.replaceChildren(...quotaNodes(quotaView, withHead, profiles));
     if (focused) box.querySelector(".qwhy-b")?.focus({ preventScroll: true });
   }
 }
@@ -22096,7 +22099,10 @@ async function paint() {
   // Переход это всегда сборка заново: под тем же ключом экрана лежит теперь
   // разметка соседнего раздела (доска сменилась накопителем и вернулась), и
   // отпечаток прошлой отрисовки к ней не относится.
-  if (screen !== wasScreen) boardPainted = { screen: "", sign: "" };
+  if (screen !== wasScreen) {
+    boardPainted = { screen: "", sign: "" };
+    paintQuota();
+  }
   shownScreen = screen;
   // Запрос в ключ экрана не входит нарочно (набор буквы это не переход), но
   // помнить набранное всё равно надо: по нему обновление отличает «сменился

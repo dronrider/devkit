@@ -26,6 +26,9 @@ try {
     let delayHarness;
     let note = "Исходные снимки";
     await page.route(base + "/**", (route) => route.fulfill({ json: {} }));
+    await page.route("**/api/projects", (route) => route.fulfill({
+      json: { projects: [{ name: "demo" }] },
+    }));
     await page.route(base + "/", (route) => route.fulfill({ path: "static/index.html" }));
     await page.route(base + "/assets/*", (route) =>
       route.fulfill({ path: "static/" + new URL(route.request().url()).pathname.split("/").pop() }));
@@ -103,8 +106,31 @@ try {
     await refresh("Профиль снова отключён");
     await box.getByText("снимок 3ч 14м назад", { exact: true }).waitFor({ state: "detached" });
     assert.deepEqual(await names(), initial, `${width}: отключение без перезагрузки`);
+
+    await page.evaluate(() => { location.hash = "demo/new/task"; });
+    const create = page.getByRole("button", { name: "Завести задачу", exact: true });
+    await create.waitFor();
+    if (width === 1440) {
+      assert.ok(await box.isVisible());
+      assert.deepEqual(await names(), ["active", "missing", "paused", "unlisted"]);
+      assert.ok(await box.getByText("снимок 3ч 14м назад", { exact: true }).isVisible());
+      await why.press("Enter");
+      await box.getByText("причина отказа", { exact: true }).waitFor();
+      await box.getByRole("button", { name: "скрыть" }).press("Enter");
+    } else {
+      await box.waitFor({ state: "detached" });
+    }
+
+    await page.evaluate(() => { location.hash = ""; });
+    await create.waitFor({ state: "detached" });
+    await box.getByText("снимка нет:", { exact: false }).waitFor();
+    assert.deepEqual(await names(), initial, `${width}: состав при возврате на главную`);
+    if (width === 1440) {
+      assert.ok(await why.evaluate((node) => node === document.activeElement),
+        "возврат на главную сбросил фокус в колонке подписок");
+    }
     await context.close();
-    console.log(`${width}: отключение, сбой списка, повторное включение и фокус прошли`);
+    console.log(`${width}: отключение, сбой списка, повторное включение, переходы и фокус прошли`);
   }
 } finally {
   await browser.close();

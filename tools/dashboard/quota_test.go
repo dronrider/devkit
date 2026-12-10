@@ -726,9 +726,11 @@ func TestQuotaHomeRefreshBrowser(t *testing.T) {
 	for _, width := range []string{"390", "1280"} {
 		t.Run(width, func(t *testing.T) {
 			e := newTestEnv(t)
+			today := time.Now()
+			start := time.Date(today.Year(), today.Month(), today.Day(), 13, 30, 0, 0, today.Location())
 			var elapsed atomic.Int64
-			e.s.now = func() time.Time { return quotaNow.Add(time.Duration(elapsed.Load()) * time.Minute) }
-			writeQuota(t, e.home, "codex", "taken = 2026-08-11T13:30\nweek_all = 12%\n")
+			e.s.now = func() time.Time { return start.Add(time.Duration(elapsed.Load()) * time.Minute) }
+			writeQuota(t, e.home, "codex", "taken = "+start.Format("2006-01-02T15:04")+"\nweek_all = 12%\n")
 			mux := http.NewServeMux()
 			mux.Handle("/", e.s.handler())
 			mux.HandleFunc("POST /test-quota/fail", func(w http.ResponseWriter, r *http.Request) {
@@ -739,7 +741,7 @@ func TestQuotaHomeRefreshBrowser(t *testing.T) {
 			mux.HandleFunc("POST /test-quota/recover", func(w http.ResponseWriter, r *http.Request) {
 				elapsed.Add(10)
 				if err := os.WriteFile(filepath.Join(quotaDir(e.home), "codex.local"),
-					[]byte("taken = 2026-08-11T14:00\nweek_all = 24%\n"), 0o644); err != nil {
+					[]byte("taken = "+start.Add(30*time.Minute).Format("2006-01-02T15:04")+"\nweek_all = 24%\n"), 0o644); err != nil {
 					http.Error(w, err.Error(), http.StatusInternalServerError)
 					return
 				}

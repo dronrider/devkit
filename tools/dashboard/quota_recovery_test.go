@@ -9,22 +9,43 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
 
 func TestQuotaRecoveryWhileOrdinaryRefreshRuns(t *testing.T) {
-	home, kit := t.TempDir(), t.TempDir()
 	bin := filepath.Join(t.TempDir(), "agentctl")
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".")
 	build.Dir = "../agentctl"
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("сборка agentctl: %v\n%s", err, out)
 	}
+	for _, tc := range []struct{ name, dir string }{
+		{"обычный путь", "kit"},
+		{"перенос строки", "kit\narchive"},
+		{"разделитель в пути", "kit отказал (архив): старый"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testQuotaRecovery(t, bin, filepath.Join(t.TempDir(), tc.dir))
+		})
+	}
+}
+
+func testQuotaRecovery(t *testing.T, bin, kit string) {
+	t.Helper()
+	home := t.TempDir()
 	t.Setenv("DEVKIT_DASH_HOME", home)
 	t.Setenv("DEVKIT_HOME", kit)
 	swapClientHome(t, home)
 	s := newServer(&Config{Home: home}, os.DirFS("static"), nil)
+	var logMu sync.Mutex
+	var log strings.Builder
+	s.logf = func(format string, args ...any) {
+		logMu.Lock()
+		defer logMu.Unlock()
+		fmt.Fprintf(&log, format+"\n", args...)
+	}
 	root := filepath.Join(kit, "kit", "harness")
 	if err := os.MkdirAll(filepath.Join(root, "snap"), 0o755); err != nil {
 		t.Fatal(err)
@@ -67,6 +88,7 @@ spend_max = ["week_all"]
 [ ! -e "$HOME/fail-silently" ] || exit 1
 if [ ! -e "$HOME/recover" ]; then
     echo 'источник Codex недоступен' >&2
+    echo 'подробности источника Codex' >&2
     exit 1
 fi
 printf '%s' '`+snapshot(now, 24)+`'
@@ -105,6 +127,12 @@ exit 1
 	if len(reasons) != 2 || reasons[0] != "харнес codex: источник Codex недоступен" ||
 		reasons[1] != "харнес other: соседний источник недоступен" {
 		t.Fatalf("после первого тика ждали разные причины отказа: %q", first.Fail.Detail)
+	}
+	for _, want := range []string{filepath.Join(root, "snap", "codex"), filepath.Join(root, "snap", "other"),
+		"exit status 1", "подробности источника Codex"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("в журнале тика нет %q: %s", want, &log)
+		}
 	}
 	write(filepath.Join(home, "recover"), "")
 	release := filepath.Join(home, "release")

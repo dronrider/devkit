@@ -345,9 +345,9 @@ func quotaCatch(t *testing.T, err error) *string {
 	t.Helper()
 	dir := new(string)
 	was := quotaRefreshRun
-	quotaRefreshRun = func(got, _ string, _ quotaRefreshPart) error {
+	quotaRefreshRun = func(got, _ string, _ quotaRefreshPart) (string, error) {
 		*dir = got
-		return err
+		return "", err
 	}
 	t.Cleanup(func() { quotaRefreshRun = was })
 	return dir
@@ -587,12 +587,6 @@ func TestQuotaFailWords(t *testing.T) {
 			"claude не залогинен, снимать нечего"},
 		{"agentctl не ответил за 2m0s и снят по сроку", "agentctl не ответил за 2m0s и снят по сроку"},
 		{"  ошибка: короткая\nвторая строка  ", "короткая"},
-		{"ошибка: харнес stub: съёмщик /tmp/kit: local/snap отказал (exit status 1): запрос не прошёл: срок истёк; снимок не тронут",
-			"харнес stub: запрос не прошёл: срок истёк"},
-		{"харнес stub: съёмщик /tmp/snap отказал (exit status 1): подписка истекла\nподробности; снимок не тронут",
-			"харнес stub: подписка истекла"},
-		{"ошибка: харнес stub: съёмщик /tmp/snap отказал (exit status 1): причины в stderr нет; снимок не тронут",
-			"харнес stub: причины в stderr нет"},
 	}
 	for _, c := range cases {
 		if got := quotaFailWords(c.in); got != c.want {
@@ -603,10 +597,33 @@ func TestQuotaFailWords(t *testing.T) {
 	if got := quotaFailWords(long); len([]rune(got)) > quotaFailMax+3 {
 		t.Fatalf("длинная причина не подрезана: %d знаков", len([]rune(got)))
 	}
-	longScript := "ошибка: харнес stub: съёмщик /tmp/snap отказал (exit status 1): " + strings.Repeat("длинн", 60)
-	if got := quotaFailWords(longScript); len([]rune(got)) != quotaFailMax+3 ||
-		!strings.HasPrefix(got, "харнес stub: длинн") || !strings.HasSuffix(got, "...") {
-		t.Fatalf("ждали сокращённую причину из stderr: %q", got)
+}
+
+func TestQuotaRefreshDetail(t *testing.T) {
+	long := strings.Repeat("длинн", 60)
+	out := fmt.Appendf(nil, `{"failures":[{"harness":"stub","reason":%q},{"harness":"other","reason":"запрос не прошёл: срок истёк\nподробности"}]}`, long)
+	detail, err := quotaRefreshDetail(out, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second, _ := strings.Cut(detail, "\n")
+	if len([]rune(first)) != quotaFailMax+3 || !strings.HasPrefix(first, "харнес stub: длинн") ||
+		!strings.HasSuffix(first, "...") || second != "харнес other: запрос не прошёл: срок истёк" {
+		t.Fatalf("ждали обе причины, подробности и длинный хвост должны быть обрезаны: %q", detail)
+	}
+	for _, tc := range []struct {
+		out    string
+		failed bool
+	}{
+		{`{}`, false},
+		{`{"failures":[]}`, true},
+		{`{"failures":[{"reason":"отказ"}]}`, false},
+		{`{"failures":[{"harness":"stub","reason":" "}]}`, true},
+		{`{"failures":[`, true},
+	} {
+		if detail, err := quotaRefreshDetail([]byte(tc.out), tc.failed); detail != "" || err == nil {
+			t.Errorf("негодный ответ принят: %q, %v -> %q, %v", tc.out, tc.failed, detail, err)
+		}
 	}
 }
 
@@ -729,19 +746,30 @@ func TestQuotaRefreshRunCoversAllSubscriptions(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "agentctl")
 	got := filepath.Join(dir, "args")
-	writeScript(t, dir, "agentctl", "printf '%s ' \"$@\" > "+got)
+	writeScript(t, dir, "agentctl", "printf '%s ' \"$@\" > "+got+"\nprintf '%s\\n' '{\"failures\":[]}'")
 	for _, part := range []quotaRefreshPart{quotaFrequent, quotaOrdinary} {
-		if err := quotaRefreshRun(dir, bin, part); err != nil {
-			t.Fatalf("вызов подставного бинаря: %v", err)
+		if detail, err := quotaRefreshRun(dir, bin, part); detail != "" || err != nil {
+			t.Fatalf("вызов подставного бинаря: %q, %v", detail, err)
 		}
 		data, err := os.ReadFile(got)
 		if err != nil {
 			t.Fatalf("подставной бинарь не позван: %v", err)
 		}
-		want := "quota refresh --all --if-stale --dashboard --dashboard-part=" + string(part)
+		want := "quota refresh --all --if-stale --dashboard --dashboard-part=" + string(part) + " --dashboard-json"
 		if args := strings.TrimSpace(string(data)); args != want {
 			t.Fatalf("аргументы тика %q, ждали %q", args, want)
 		}
+	}
+}
+
+func TestQuotaRefreshCannotStartAgentctl(t *testing.T) {
+	dir := t.TempDir()
+	home := t.TempDir()
+	swapClientHome(t, home)
+	s := newServer(&Config{Home: home}, nil, nil)
+	s.quotaRefreshOne(dir, filepath.Join(dir, "absent-agentctl"), quotaFrequent)
+	if got := s.quotaFail(); got == nil || !strings.Contains(got.Detail, "no such file or directory") {
+		t.Fatalf("ждали причину ошибки запуска agentctl: %+v", got)
 	}
 }
 
@@ -785,8 +813,10 @@ func TestQuotaHomeRefreshBrowser(t *testing.T) {
 			writeScript(t, e.bin, fixture, `
 case "$6" in
     --dashboard-part=frequent)
+        echo '{"failures":[{"harness":"codex","reason":"источник квоты недоступен"}]}'
         echo 'ошибка: харнес codex: съёмщик /stub/snap/codex отказал (exit status 1): источник квоты недоступен; снимок не тронут' >&2 ;;
     --dashboard-part=ordinary)
+        echo '{"failures":[{"harness":"other","reason":"соседний источник недоступен"}]}'
         echo 'ошибка: харнес other: съёмщик /stub/snap/other отказал (exit status 1): соседний источник недоступен; снимок не тронут' >&2 ;;
 esac
 exit 1

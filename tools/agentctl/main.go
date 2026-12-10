@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/frame"
+	"github.com/dronrider/devkit/internal/quotareport"
 	"github.com/dronrider/devkit/internal/stage"
 )
 
@@ -101,6 +103,8 @@ const usageText = `agentctl: выбор исполнителя под задач
                           refresh --all --if-stale;
                           --dashboard-part frequent|ordinary ограничивает
                           тик съёмом Codex или обходом остальных подписок;
+                          --dashboard-json с --dashboard-part выводит
+                          причины отказов части тика в JSON;
                           --json печатает
                           машинный вердикт по готовому снимку без съёма:
                           свежесть, полнота, возможность запуска
@@ -464,6 +468,7 @@ func main() {
 			part = value
 			return nil
 		})
+		dashboardJSON := fs.Bool("dashboard-json", false, "причины отказов части тика в JSON")
 		asJSON := fs.Bool("json", false, "машинный вердикт по готовому снимку JSON-ом, только чтение")
 		pos := frame.ParseArgs(fs, args[1:])
 		if *asJSON {
@@ -477,6 +482,9 @@ func main() {
 		}
 		if part != "" && !*dashboard {
 			fail(fmt.Errorf("флаг --dashboard-part идёт вместе с --dashboard"))
+		}
+		if *dashboardJSON && part == "" {
+			fail(fmt.Errorf("флаг --dashboard-json идёт вместе с --dashboard-part"))
 		}
 		if *asJSON && (len(pos) > 0 || *all || *ifStale) {
 			fail(fmt.Errorf("флаг --json только читает готовый снимок: с refresh, --all и --if-stale он не работает"))
@@ -500,6 +508,16 @@ func main() {
 			}
 			specs = quotaDashboardSpecs(specs, part)
 			msg, err = cmdQuotaRefreshAll(ctx, specs, timeNow(), *ifStale, *dashboard)
+			if *dashboardJSON {
+				if writeErr := writeQuotaDashboardResult(err); writeErr != nil {
+					fail(writeErr)
+				}
+				if err != nil {
+					fail(err)
+				}
+				logRun(0)
+				return
+			}
 			break
 		}
 		q, qerr := quotaSpecFor(gdir, *name)
@@ -656,4 +674,19 @@ func main() {
 	}
 	logRun(0)
 	fmt.Println(msg)
+}
+
+func writeQuotaDashboardResult(err error) error {
+	result := quotareport.Result{Failures: []quotareport.Failure{}}
+	switch e := err.(type) {
+	case nil:
+	case *quotaRefreshAllError:
+		result.Failures = e.failures
+	default:
+		result.Failures = append(result.Failures, quotareport.Failure{Reason: err.Error()})
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(result); err != nil {
+		return fmt.Errorf("записать ответ тика квоты: %w", err)
+	}
+	return nil
 }

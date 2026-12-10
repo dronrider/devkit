@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/quotareport"
 )
 
 func TestSpendPeekPreservesGoalCarrier(t *testing.T) {
@@ -300,6 +303,7 @@ done
 			{[]string{"quota", "--dashboard"}, "--dashboard идёт вместе с refresh --all --if-stale"},
 			{[]string{"quota", "refresh", "--all", "--if-stale", "--dashboard-part=ordinary"}, "--dashboard-part идёт вместе с --dashboard"},
 			{[]string{"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part="}, "неизвестная часть тика"},
+			{[]string{"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-json"}, "--dashboard-json идёт вместе с --dashboard-part"},
 		} {
 			cmd := exec.Command(bin, tc.args...)
 			cmd.Env = append(os.Environ(), "HOME="+home, "DEVKIT_HOME="+repoRoot(t))
@@ -352,8 +356,9 @@ printf '%s' '`+updated+`'
 			return cmd
 		}
 		cmd := tick()
-		var diagnostics bytes.Buffer
-		cmd.Stderr = &diagnostics
+		cmd.Args = append(cmd.Args, "--dashboard-part=frequent", "--dashboard-json")
+		var result, diagnostics bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &result, &diagnostics
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
@@ -407,6 +412,11 @@ printf '%s' '`+updated+`'
 		}
 		if err := <-done; err == nil || !strings.Contains(diagnostics.String(), "съём квоты отменён") {
 			t.Errorf("причина отмены тика: %v, %s", err, &diagnostics)
+		}
+		var report quotareport.Result
+		if err := json.Unmarshal(result.Bytes(), &report); err != nil || len(report.Failures) != 1 ||
+			report.Failures[0].Harness != "codex" || !strings.HasPrefix(report.Failures[0].Reason, "съём квоты отменён") {
+			t.Errorf("машинный отчёт об отмене: %s, %v", &result, err)
 		}
 		if n, err := readPipe(); n != 0 || err != nil {
 			_ = syscall.Kill(child, syscall.SIGKILL)

@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/clientdir"
 	"github.com/dronrider/devkit/internal/quotaconf"
+	"github.com/dronrider/devkit/internal/quotareport"
 )
 
 // Остаток подписок: GET /api/quota отдаёт снимки квоты из каталога
@@ -637,10 +640,26 @@ const (
 )
 
 // Тест подставляет вызов обновления без подъёма клиента.
-var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) error {
-	_, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, quotaRefreshStopGrace, bin,
-		"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part="+string(part))
-	return err
+var quotaRefreshRun = func(dir, bin string, part quotaRefreshPart) (string, error) {
+	out, err := runProcQuietWithin(realHome(), dir, true, quotaRefreshTimeout, quotaRefreshStopGrace, bin,
+		"quota", "refresh", "--all", "--if-stale", "--dashboard", "--dashboard-part="+string(part), "--dashboard-json")
+	if err != nil {
+		if pathErr, ok := errors.AsType[*os.PathError](err); ok {
+			return fmt.Sprintf("agentctl не запустился: %v", pathErr.Err), err
+		}
+		exitErr, ok := errors.AsType[*exec.ExitError](err)
+		if !ok || exitErr.ExitCode() != 1 || len(out) == 0 {
+			return "", err
+		}
+	}
+	detail, replyErr := quotaRefreshDetail(out, err != nil)
+	if replyErr != nil {
+		if err != nil {
+			return replyErr.Error(), fmt.Errorf("%v: %s", replyErr, procErr(err))
+		}
+		return "", replyErr
+	}
+	return detail, err
 }
 
 // quotaFailMin это длина фразы, которой хватает на причину: разрез идёт по
@@ -658,16 +677,39 @@ const quotaFailWhy = 120
 // путями и советами всё равно остаётся журналу.
 const quotaFailMax = 220
 
-// quotaFailWords сжимает причину для плашки. У скрипта причина идёт после
-// пути и кода выхода, поэтому общий разбор по двоеточиям её бы отбросил.
-func quotaFailWords(text string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-	line = strings.TrimSpace(line)
-	out := quotaScriptFailure(line)
-	if out == "" {
-		out = quotaFailPhrase(line)
+func quotaRefreshDetail(out []byte, failed bool) (string, error) {
+	var result quotareport.Result
+	if err := json.Unmarshal(out, &result); err != nil {
+		return "", fmt.Errorf("ответ agentctl на тик квоты не разобран: %w", err)
 	}
-	out = quotaFailSentence(out)
+	if result.Failures == nil || failed != (len(result.Failures) > 0) {
+		return "", fmt.Errorf("ответ agentctl на тик квоты не согласован с кодом выхода")
+	}
+	details := make([]string, 0, len(result.Failures))
+	for _, failure := range result.Failures {
+		line := quotaFirstLine(failure.Reason)
+		if line == "" {
+			return "", fmt.Errorf("в ответе agentctl на тик квоты пустая причина отказа")
+		}
+		if failure.Harness != "" {
+			line = "харнес " + failure.Harness + ": " + line
+		}
+		details = append(details, quotaLimitDetail(line))
+	}
+	return strings.Join(details, "\n"), nil
+}
+
+func quotaFirstLine(text string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	return strings.TrimSpace(line)
+}
+
+func quotaFailWords(text string) string {
+	return quotaLimitDetail(quotaFailPhrase(quotaFirstLine(text)))
+}
+
+func quotaLimitDetail(text string) string {
+	out := quotaFailSentence(text)
 	if r := []rune(out); len(r) > quotaFailMax {
 		cut := strings.TrimSpace(string(r[:quotaFailMax]))
 		// Обрыв идёт по концу фразы, когда он есть во второй половине куска:
@@ -678,27 +720,6 @@ func quotaFailWords(text string) string {
 		out = cut + "..."
 	}
 	return out
-}
-
-func quotaScriptFailure(line string) string {
-	line = strings.TrimPrefix(line, "ошибка: ")
-	harness, errText, ok := strings.Cut(line, ": ")
-	if !ok || !strings.HasPrefix(harness, "харнес ") || !strings.HasPrefix(errText, "съёмщик ") {
-		return ""
-	}
-	_, exit, ok := strings.Cut(errText, " отказал (")
-	if !ok {
-		return ""
-	}
-	_, reason, ok := strings.Cut(exit, "): ")
-	if !ok {
-		return ""
-	}
-	reason = strings.TrimSpace(strings.TrimSuffix(reason, "; снимок не тронут"))
-	if reason == "" {
-		return ""
-	}
-	return harness + ": " + reason
 }
 
 // quotaFailPhrase оставляет начало обычной ошибки. Короткие части до
@@ -805,9 +826,15 @@ func (s *server) quotaRefresh(bin string) {
 }
 
 func (s *server) quotaRefreshOne(dir, bin string, part quotaRefreshPart) {
-	if err := quotaRefreshRun(dir, bin, part); err != nil {
+	if detail, err := quotaRefreshRun(dir, bin, part); err != nil {
 		full := procErr(err)
-		if s.quotaOutcome(part, quotaFailWords(full)) {
+		if detail == "" {
+			detail = quotaFailWords(full)
+			if detail == "" {
+				detail = err.Error()
+			}
+		}
+		if s.quotaOutcome(part, detail) {
 			s.logf("снимок квоты не обновился (%s, каталог %q): %s", part, dir, full)
 		}
 		return

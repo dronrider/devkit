@@ -15,6 +15,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/dronrider/devkit/internal/quotareport"
 )
 
 // Съёмщик панели /usage: одноразовая tmux-сессия, claude по абсолюту пути из
@@ -425,16 +427,24 @@ func quotaDashboardSpecs(specs []*quotaSpec, part string) []*quotaSpec {
 	})
 }
 
+type quotaRefreshAllError struct {
+	report   string
+	failures []quotareport.Failure
+}
+
+func (e *quotaRefreshAllError) Error() string { return e.report }
+
+const quotaKeptMessage = "снимок не посвежел, съём будет повторён следующим тиком"
+
 // cmdQuotaRefreshAll освежает снимки переданных подписок машины: на этом
 // режиме стоит периодический съём (тик сторожка цикла цели и демон дашборда),
 // которому активный харнес не указ. Замок обычного обхода общий с SessionStart-хуком
 // (hooks/quota-refresh.sh): съём первой подписки поднимает клиента, старт
 // клиента дёргает хук, и без замка вышла бы воронка. Дашборд снимает
 // Codex параллельно обходу под отдельным замком, общим для всех съёмов Codex.
-// Снимки записываются по мере съёма. Причины отказов идут первыми в отчёте,
-// чтобы читателю плашки досталась причина, а не счёт.
-// При успехе первая строка это счёт исходов: по ней тик решает, писать ли
-// прогон в свой журнал.
+// Снимки записываются по мере съёма. Ошибка содержит текстовый отчёт и причины
+// по подпискам для машинного вызова дашборда.
+// Текстовый отчёт об успешном обходе начинается со счёта исходов.
 //
 // Исходов у подписки четыре, и «оставлено» среди них своё (DK-633): съём
 // прошёл без ошибки, а свежего снимка на диске после него нет, потому что
@@ -462,6 +472,7 @@ func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, 
 	}
 
 	var oks, fails []string
+	var failures []quotareport.Failure
 	var snapped, fresh, kept int
 	for i, r := range results {
 		if i != forced && ordinaryErr != nil {
@@ -471,6 +482,11 @@ func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, 
 		switch {
 		case r.err != nil:
 			fails = append(fails, fmt.Sprintf("харнес %s: %v", name, r.err))
+			reason := r.err.Error()
+			if scriptErr, ok := errors.AsType[*quotaScriptError](r.err); ok {
+				reason = scriptErr.reason
+			}
+			failures = append(failures, quotareport.Failure{Harness: name, Reason: reason})
 		case r.skipped:
 			fresh++
 			oks = append(oks, fmt.Sprintf("харнес %s: %s", name, r.out))
@@ -478,21 +494,26 @@ func cmdQuotaRefreshAll(ctx context.Context, specs []*quotaSpec, now time.Time, 
 			snapped++
 			oks = append(oks, fmt.Sprintf("харнес %s:\n%s", name, r.out))
 		case i == forced:
-			fails = append(fails, fmt.Sprintf("харнес %s: снимок не посвежел, съём будет повторён следующим тиком\n%s", name, r.out))
+			fails = append(fails, fmt.Sprintf("харнес %s: %s\n%s", name, quotaKeptMessage, r.out))
+			failures = append(failures, quotareport.Failure{Harness: name, Reason: quotaKeptMessage})
 		default:
 			kept++
-			oks = append(oks, fmt.Sprintf("харнес %s: снимок не посвежел, съём будет повторён следующим тиком\n%s", name, r.out))
+			oks = append(oks, fmt.Sprintf("харнес %s: %s\n%s", name, quotaKeptMessage, r.out))
 		}
 	}
 	refused := len(fails)
 	if ordinaryErr != nil {
 		fails = append(fails, ordinaryErr.Error())
+		failures = append(failures, quotareport.Failure{Reason: ordinaryErr.Error()})
 		refused += len(specs) - 1
 	}
 	head := fmt.Sprintf("подписок %d: снято %d, свежих %d, оставлено %d, отказов %d",
 		len(specs), snapped, fresh, kept, refused)
 	if len(fails) > 0 {
-		return "", errors.New(strings.Join(append(append(fails, head), oks...), "\n"))
+		return "", &quotaRefreshAllError{
+			report:   strings.Join(append(append(fails, head), oks...), "\n"),
+			failures: failures,
+		}
 	}
 	return strings.Join(append([]string{head}, oks...), "\n"), nil
 }
@@ -637,7 +658,7 @@ func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, e
 		if why == "" {
 			why = "причины в stderr нет"
 		}
-		return snapshot{}, fmt.Errorf("съёмщик %s отказал (%v): %s; снимок не тронут", path, err, why)
+		return snapshot{}, &quotaScriptError{path: path, err: err, reason: why}
 	}
 	s := q.parse(out.String())
 	// Разбор снимка прощает битую строку, а вывод съёмщика нет: файл на диске
@@ -654,6 +675,18 @@ func snapByScript(ctx context.Context, q *quotaSpec, now time.Time) (snapshot, e
 	}
 	return s, nil
 }
+
+type quotaScriptError struct {
+	path   string
+	err    error
+	reason string
+}
+
+func (e *quotaScriptError) Error() string {
+	return fmt.Sprintf("съёмщик %s отказал (%v): %s; снимок не тронут", e.path, e.err, e.reason)
+}
+
+func (e *quotaScriptError) Unwrap() error { return e.err }
 
 var usageSessionRe = regexp.MustCompile(`^agentctl-usage-(\d+)$`)
 

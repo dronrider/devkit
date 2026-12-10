@@ -66,21 +66,24 @@ spend_max = ["week_all"]
 	writeScript(t, filepath.Join(root, "snap"), "codex", `
 if [ ! -e "$HOME/recover" ]; then
     echo 'источник Codex недоступен' >&2
-    exit 1
+    exit 3
 fi
 printf '%s' '`+snapshot(now, 24)+`'
 `)
 	writeScript(t, filepath.Join(root, "snap"), "other", `
+if [ -e "$HOME/other-recover" ]; then
+    printf '%s' '`+snapshot(now, 20)+`'
+    exit 0
+fi
 if [ -e "$HOME/recover" ]; then
     : > "$HOME/other-started"
     for attempt in $(seq 300); do
         [ ! -e "$HOME/release" ] || break
         sleep 0.05
     done
-    echo 'соседний источник недоступен' >&2
-    exit 1
 fi
-printf '%s' '`+snapshot(now, 20)+`'
+echo 'соседний источник недоступен' >&2
+exit 7
 `)
 	read := func() QuotaView {
 		t.Helper()
@@ -94,11 +97,14 @@ printf '%s' '`+snapshot(now, 20)+`'
 	}
 	s.quotaRefresh(bin)
 	first := read()
-	if first.Fail == nil || !strings.HasPrefix(first.Fail.Detail, "харнес codex:") ||
-		len(first.Harnesses) != 2 || first.Harnesses[0].Buckets[0].Used != 12 {
-		t.Fatalf("после первого тика ждали 12%% и отказ Codex: %+v, %+v", first.Harnesses, first.Fail)
+	if first.Fail == nil || len(first.Harnesses) != 2 || first.Harnesses[0].Buckets[0].Used != 12 {
+		t.Fatalf("после первого тика ждали 12%% и оба отказа: %+v, %+v", first.Harnesses, first.Fail)
 	}
-	writeQuota(t, home, "other", snapshot(now.Add(-2*time.Hour), 20))
+	reasons := strings.Split(first.Fail.Detail, "\n")
+	if len(reasons) != 2 || !strings.HasPrefix(reasons[0], "харнес codex:") || !strings.Contains(reasons[0], "exit status 3") ||
+		!strings.HasPrefix(reasons[1], "харнес other:") || !strings.Contains(reasons[1], "exit status 7") {
+		t.Fatalf("после первого тика ждали разные причины отказа: %q", first.Fail.Detail)
+	}
 	write(filepath.Join(home, "recover"), "")
 	release := filepath.Join(home, "release")
 	done := make(chan struct{})
@@ -121,13 +127,14 @@ recovered:
 		case <-check.C:
 			during = read()
 			if _, err := os.Stat(filepath.Join(home, "other-started")); err == nil &&
-				len(during.Harnesses) == 2 && during.Harnesses[0].Buckets[0].Used == 24 && during.Fail == nil {
+				len(during.Harnesses) == 2 && during.Harnesses[0].Buckets[0].Used == 24 &&
+				during.Fail != nil && during.Fail.Detail == reasons[1] {
 				break recovered
 			}
 		case <-done:
 			t.Fatal("тик завершился до освобождения соседнего съёмщика")
 		case <-deadline.C:
-			t.Fatalf("во время соседнего съёма ждали 24%% без отказа Codex: %+v, %+v", during.Harnesses, during.Fail)
+			t.Fatalf("во время соседнего съёма ждали 24%% и только отказ соседа: %+v, %+v", during.Harnesses, during.Fail)
 		}
 	}
 	write(release, "")
@@ -136,8 +143,13 @@ recovered:
 	case <-time.After(5 * time.Second):
 		t.Fatal("соседний съёмщик не завершился после снятия барьера")
 	}
-	if after := read(); after.Fail == nil || !strings.HasPrefix(after.Fail.Detail, "харнес other:") ||
+	if after := read(); after.Fail == nil || after.Fail.Detail != reasons[1] ||
 		after.Harnesses[0].Buckets[0].Used != 24 {
 		t.Fatalf("после тика ждали 24%% и отказ соседа: %+v, %+v", after.Harnesses, after.Fail)
+	}
+	write(filepath.Join(home, "other-recover"), "")
+	s.quotaRefresh(bin)
+	if last := read(); last.Fail != nil || last.Harnesses[1].Buckets[0].Used != 20 {
+		t.Fatalf("после восстановления соседа ждали 20%% без отказа: %+v, %+v", last.Harnesses, last.Fail)
 	}
 }

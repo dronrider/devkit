@@ -121,9 +121,7 @@ type QuotaView struct {
 	Dir       string         `json:"dir"`
 	Note      string         `json:"note,omitempty"`
 	Harnesses []QuotaHarness `json:"harnesses"`
-	// Fail это отказ последнего обновления. Пусто, пока обновление проходит:
-	// молчание тут и означает, что снимок стар не потому, что его перестали
-	// снимать.
+	// Fail содержит причины частей тика, последние попытки которых завершились отказом.
 	Fail *QuotaFail `json:"fail,omitempty"`
 }
 
@@ -138,11 +136,11 @@ type QuotaFail struct {
 	// терминале целым абзацем, и абзац этот в строку панели не лезет (замечание
 	// пользователя, второй такой случай за день).
 	Reason string `json:"reason"`
-	// Detail это причина словами того, кто отказал. Живёт за нажатием «почему»,
-	// на экране сразу не разворачивается.
+	// Detail содержит причины отказа для кнопки «почему», по одной на строку.
 	Detail string `json:"detail,omitempty"`
 	Dir    string `json:"dir,omitempty"`
-	Age    string `json:"age,omitempty"`
+	// Age это давность самого свежего из показанных отказов.
+	Age string `json:"age,omitempty"`
 }
 
 // quotaFailSaid это строка отказа для экрана. Она одна на все причины: человеку
@@ -731,17 +729,25 @@ func quotaFailLabel(part string) bool {
 // quotaFail собирает отказ для ответа ручки. Каталог вызова тут же: у отказа
 // про доверие он и есть половина ответа на вопрос «почему».
 func (s *server) quotaFail() *QuotaFail {
+	var reasons []string
+	var latest time.Time
 	s.mu.Lock()
-	outcome := s.quotaOutcomes[quotaFrequent]
-	if outcome.reason == "" {
-		outcome = s.quotaOutcomes[quotaOrdinary]
+	for _, part := range [...]quotaRefreshPart{quotaFrequent, quotaOrdinary} {
+		outcome := s.quotaOutcomes[part]
+		if outcome.reason == "" {
+			continue
+		}
+		reasons = append(reasons, outcome.reason)
+		if outcome.at.After(latest) {
+			latest = outcome.at
+		}
 	}
 	s.mu.Unlock()
-	if outcome.reason == "" {
+	if len(reasons) == 0 {
 		return nil
 	}
-	return &QuotaFail{Reason: quotaFailSaid, Detail: outcome.reason, Dir: s.quotaRefreshDir(),
-		Age: humanAge(s.now().Sub(outcome.at))}
+	return &QuotaFail{Reason: quotaFailSaid, Detail: strings.Join(reasons, "\n"), Dir: s.quotaRefreshDir(),
+		Age: humanAge(s.now().Sub(latest))}
 }
 
 type quotaRefreshOutcome struct {

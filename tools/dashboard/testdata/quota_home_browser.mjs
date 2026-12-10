@@ -34,7 +34,7 @@ try {
   }
 
   await fixture("fail");
-  assert.ok((await poll()).fail, "API не показал отказ");
+  assert.equal((await poll()).fail?.detail, "источник квоты недоступен\nсоседний источник недоступен");
   await block.getByText("снимок не обновился", { exact: true }).waitFor();
   await block.getByText("12%", { exact: true }).waitFor();
   await block.locator(".qage").filter({ hasText: "снимок от 13:30, 10м назад" }).waitFor();
@@ -42,6 +42,8 @@ try {
   await block.getByRole("button", { name: "почему" }).press("Enter");
   const details = block.locator(".qwhy");
   await details.filter({ hasText: "источник квоты недоступен" }).waitFor();
+  await details.filter({ hasText: "соседний источник недоступен" }).waitFor();
+  assert.match(await details.innerText(), /источник квоты недоступен\nсоседний источник недоступен/);
   await fixture("fail");
   assert.ok((await poll()).fail);
   await block.locator(".qage").filter({ hasText: "снимок от 13:30, 20м назад" }).waitFor();
@@ -49,10 +51,16 @@ try {
   assert.equal(await page.locator(":focus").textContent(), "скрыть");
 
   await fixture("recover");
-  assert.equal((await poll()).fail, undefined, "API оставил прежний отказ");
+  assert.equal((await poll()).fail?.detail, "соседний источник недоступен");
   await block.getByText("24%", { exact: true }).waitFor();
   await block.locator(".qage").filter({ hasText: "снимок от 14:00" }).waitFor();
-  assert.equal(await block.locator(".qfail").count(), 0);
+  await details.filter({ hasText: "соседний источник недоступен" }).waitFor();
+  assert.doesNotMatch(await details.innerText(), /источник квоты недоступен/);
+  assert.equal(await page.locator(":focus").textContent(), "скрыть");
+
+  await fixture("recover-ordinary");
+  assert.equal((await poll()).fail, undefined, "API оставил прежний отказ");
+  await block.locator(".qfail").waitFor({ state: "detached" });
   assert.equal(projectsReads, 0, "опрос квоты перечитал главную");
   assert.equal(page.url(), documentURL);
 } finally {

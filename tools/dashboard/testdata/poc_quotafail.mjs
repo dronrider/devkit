@@ -100,6 +100,26 @@ if (focused() !== deepBtn(plate, "скрыть")) {
   fail("фокус ушёл с кнопки после обновления квоты");
 }
 
+const otherDetail = "соседний съёмщик не ответил";
+quota = { ...quota, fail: { ...quota.fail, detail: detail + "\n" + otherDetail } };
+await sandbox.refreshQuota();
+await settle();
+const both = dump(byClass(plate, "qwhy"));
+if (!both.includes(detail) || !both.includes(otherDetail)) {
+  fail("раскрытая плашка не показала оба отказа: " + both);
+}
+
+quota = { ...quota, fail: { ...quota.fail, detail: otherDetail } };
+await sandbox.refreshQuota();
+await settle();
+const remaining = dump(byClass(plate, "qwhy"));
+if (remaining.includes(detail) || !remaining.includes(otherDetail)) {
+  fail("после успешного съёма ждали только отказ соседа: " + remaining);
+}
+if (focused() !== deepBtn(plate, "скрыть")) {
+  fail("фокус ушёл с кнопки после успешного съёма");
+}
+
 // Обновление прошло: строка отказа уходит целиком, а не остаётся висеть.
 quota = Object.assign({}, quota, { fail: null });
 await sandbox.refreshQuota();

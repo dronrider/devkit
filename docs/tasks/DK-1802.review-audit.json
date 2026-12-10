@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1802",
   "base_sha": "43e904d150c74c6ccb92546528e0cf4d70111a65",
-  "head_sha": "d8977221af7b40d1bebb17e61f4bbb2a124e7f86",
-  "code_hash": "4d26036ae14d64bbcd3b1081a67fe1dc87754db4c852ae3d7f172e1d121c9674",
+  "head_sha": "ea54feaa3417824472c0d4bf217e2ba775e42785",
+  "code_hash": "0bbb3ac9e09ca5c24bebf312d550a18d1cd824a8901a82bf8600a2e799e54e0a",
   "task_hash": "27d3a16870dff7e1e3aa0002150c7f61e9752f5200e91d970a35bb11a729ddd7",
   "sources": [
     {
@@ -39,19 +39,21 @@
   ],
   "architecture": {
     "goal": "Открытая главная показывает новый снимок Codex после тика. При отказе остаётся предыдущий снимок и видна причина.",
-    "decision": "Agentctl ведёт два независимых вызова съёма. Дашборд сохраняет исходы частей и отдаёт их прежней ручкой. Браузер опрашивает ручку отдельно. Квотный вызов захватывает stderr для журнала и читает stdout как JSON.",
+    "decision": "Agentctl ведёт два независимых вызова съёма. Дашборд читает stdout как JSON, передаёт stderr в журнал и сохраняет оба канала после SIGTERM. Браузер опрашивает прежнюю ручку отдельно.",
     "boundaries": "Agentctl выбирает подписки, управляет замками, проверяет и пишет снимки. Дашборд владеет сроком вызова и выдачей исходов. Браузер читает снимок и раскрывает краткую причину. Полный отчёт получает журнал.",
     "alternative": "Оставить общий обход для Codex означало бы ждать обычный обход и его замок. Один запуск с обменом промежуточными событиями потребовал бы отдельного протокола. Для полного отчёта достаточно задать writer существующему запуску и сохранить полученные каналы при отказе.",
     "justification": "Отдельный вызов Codex сохраняет порог обычного обхода и подбора модели. Два канала позволяют передавать причины без разбора пути и ограничивать текст для API, сохраняя полную диагностику для журнала.",
     "result": "violated",
-    "reason": "Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину.",
-    "heading": "### При отмене тика теряется готовый отчёт",
+    "reason": "В штатном тике съёмщик stall написал DK1802-STALL-STDERR и подтвердил старт файлом. После отмены cmd.Run собрал stderr, но captureQuota заменил ошибку на context canceled. Журнал сохранил таймаут и причину ранее завершившегося съёмщика, а маркер stall пропал.",
+    "heading": "### Журнал теряет stderr отменённого съёмщика",
     "evidence": [
       "tools/agentctl/usage.go:421. Частый вызов выбирает Codex, обычный оставляет остальные подписки. Профильные CLI-тесты с -race сохранили порог пригодности и работу соседа.",
-      "tools/dashboard/quota.go:826. Части запускаются одновременно. tools/dashboard/quota_recovery_test.go:160 подтверждает 24% до снятия барьера с обычного съёмщика.",
+      "tools/dashboard/quota.go:844. Части запускаются одновременно. tools/dashboard/quota_recovery_test.go:160 подтверждает 24% до снятия барьера с обычного съёмщика.",
       "tools/dashboard/static/app.js:21616. Отдельный опрос, повтор после срока чтения и показ без перезагрузки проверены в DOM. Chromium на 242785abd проверил 390 и 1280.",
-      "tools/dashboard/quota.go:645 и tools/dashboard/quota.go:847. Штатный тик с настоящим agentctl сохранил обе различавшиеся строки в середине stderr около 80 КБ. Точный повтор пропущен, обе краткие причины по-прежнему видны в API. Regcheck подтвердил регрессию на 917af3776.",
-      "tools/dashboard/peers.go:467, tools/dashboard/peers.go:469, tools/dashboard/quota.go:656. Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину."
+      "tools/dashboard/quota.go:650 и tools/dashboard/quota.go:865. Штатный тик с настоящим agentctl сохранил обе различавшиеся строки в середине stderr около 80 КБ. Точный повтор пропущен, обе краткие причины по-прежнему видны в API. Regcheck подтвердил регрессию на 917af3776.",
+      "tools/dashboard/peers.go:471 и tools/dashboard/quota.go:654. На ea54feaa3 настоящий agentctl после SIGTERM вернул причину завершившегося съёмщика. В API и журнале остались причина и таймаут, снимки сохранили 24% и 20%.",
+      "tools/agentctl/usage.go:394 и tools/agentctl/usage.go:684. В штатном тике съёмщик stall написал DK1802-STALL-STDERR и подтвердил старт файлом. После отмены cmd.Run собрал stderr, но captureQuota заменил ошибку на context canceled. Журнал сохранил таймаут и причину ранее завершившегося съёмщика, а маркер stall пропал.",
+      "tools/dashboard/peers.go:447 и :473. Общий вызов без отсрочки сохраняет прежний пустой stdout по сроку. Схема ответа API и владельцы снимков не меняются."
     ]
   },
   "rules": [
@@ -82,8 +84,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:826",
-          "location": "tools/dashboard/quota.go:826",
+          "object": "tools/dashboard/quota.go:844",
+          "location": "tools/dashboard/quota.go:844",
           "observation": "Дашборд запускает тик и публикует исходы. CLI определяет состав подписок, блокировки и запись снимка.",
           "result": "checked"
         },
@@ -91,6 +93,12 @@
           "object": "Захват stderr процесса",
           "location": "tools/dashboard/peers.go:466",
           "observation": "Помощник лишь направляет поток, а квотный вызов владеет буфером и решает, что показать.",
+          "result": "checked"
+        },
+        {
+          "object": "Выдача результата после SIGTERM",
+          "location": "tools/dashboard/quota.go:653",
+          "observation": "Общий запуск возвращает полученные байты и системный срок. Домен квоты разбирает JSON, сокращает причины для API и добавляет сырой stderr в ошибку для журнала. Съём и запись остаются в agentctl.",
           "result": "checked"
         }
       ]
@@ -105,19 +113,19 @@
       "evidence": [
         {
           "object": "Ручка",
-          "location": "tools/dashboard/quota.go:531",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Клиент получает опубликованное представление QuotaView через GET. Формат снимка клиент не разбирает.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:641",
-          "location": "tools/dashboard/quota.go:687",
+          "object": "tools/dashboard/quota.go:642",
+          "location": "tools/dashboard/quota.go:705",
           "observation": "Демон читает общую схему quotareport.Result, проверяет массив отказов и согласованность с кодом выхода. Новое поле Diagnostic опционально, старые ответы без него остаются допустимыми в TestQuotaRefreshRunCoversAllSubscriptions.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:685",
-          "location": "tools/dashboard/quota.go:685",
+          "object": "tools/dashboard/quota.go:703",
+          "location": "tools/dashboard/quota.go:703",
           "observation": "Машинный договор общий для CLI и потребителя. Поле failures проверяется до записи исхода.",
           "result": "checked"
         },
@@ -558,7 +566,7 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:637",
+          "object": "tools/dashboard/quota.go:638",
           "location": "tools/agentctl/usage.go:421",
           "observation": "Разделение на частый и обычный съём относится к квоте. Демон формирует аргумент части, agentctl проверяет его и выбирает профили. Схема результата принадлежит общему quotareport.",
           "result": "checked",
@@ -586,7 +594,7 @@
             ],
             "change": [
               {
-                "location": "tools/dashboard/quota.go:647",
+                "location": "tools/dashboard/quota.go:652",
                 "text": "Смена части меняет аргумент запроса, схема ответа остаётся общей."
               }
             ],
@@ -611,7 +619,7 @@
         "tools/agentctl/usage.go:573",
         "tools/dashboard/static/app.js:200",
         "tools/dashboard/static/app.js:21618",
-        "tools/dashboard/quota.go:637"
+        "tools/dashboard/quota.go:638"
       ]
     },
     {
@@ -647,8 +655,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:816",
-          "location": "tools/dashboard/quota.go:816",
+          "object": "tools/dashboard/quota.go:834",
+          "location": "tools/dashboard/quota.go:834",
           "observation": "Две записи нужны для независимого срока жизни ошибки. Тот же s.mu защищает запись и чтение. Отдельное хранилище отсутствует.",
           "result": "checked"
         },
@@ -660,7 +668,7 @@
         },
         {
           "object": "Полный stderr только у квотного вызова",
-          "location": "tools/dashboard/quota.go:645",
+          "location": "tools/dashboard/quota.go:650",
           "observation": "Один параметр io.Writer у существующего помощника покрывает нужный поток без нового исполнителя.",
           "result": "checked"
         }
@@ -996,15 +1004,15 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:531 повтор Codex",
-          "location": "tools/dashboard/quota.go:128",
+          "object": "tools/dashboard/quota.go:532 повтор Codex",
+          "location": "tools/dashboard/quota.go:129",
           "observation": "Штатный тик вернул 24% до снятия барьера. В поле fail остался только исход соседнего обхода; после его успешного повтора fail отсутствует.",
           "result": "checked",
           "check": "schema",
           "facts": {
             "schema": [
               {
-                "location": "tools/dashboard/quota.go:129",
+                "location": "tools/dashboard/quota.go:130",
                 "text": "Поле можно опустить при успешном обновлении.",
                 "quote": "Fail *QuotaFail `json:\"fail,omitempty\"`",
                 "case": "успешный повтор Codex при незавершённом съёме соседа",
@@ -1016,8 +1024,8 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:531 повтор Codex",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532 повтор Codex",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Штатный тик вернул 24% до снятия барьера. В поле fail остался только исход соседнего обхода; после его успешного повтора fail отсутствует.",
           "result": "checked",
           "check": "output",
@@ -1043,7 +1051,7 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:531 повтор Codex",
+          "object": "tools/dashboard/quota.go:532 повтор Codex",
           "location": "tools/dashboard/quota_recovery_test.go:160",
           "observation": "Штатный тик вернул 24% до снятия барьера. В поле fail остался только исход соседнего обхода; после его успешного повтора fail отсутствует.",
           "result": "checked",
@@ -1060,15 +1068,15 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:129 два обычных отказа при произвольном пути",
-          "location": "tools/dashboard/quota.go:129",
+          "object": "tools/dashboard/quota.go:130 два обычных отказа при произвольном пути",
+          "location": "tools/dashboard/quota.go:130",
           "observation": "Ошибки сериализуются в существующий объект fail.",
           "result": "checked",
           "check": "schema",
           "facts": {
             "schema": [
               {
-                "location": "tools/dashboard/quota.go:129",
+                "location": "tools/dashboard/quota.go:130",
                 "text": "Объект присутствует при отказе.",
                 "quote": "Fail *QuotaFail `json:\"fail,omitempty\"`",
                 "case": "два обычных отказа при произвольном пути",
@@ -1081,7 +1089,7 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:129 два обычных отказа при произвольном пути",
+          "object": "tools/dashboard/quota.go:130 два обычных отказа при произвольном пути",
           "location": "tools/dashboard/quota_recovery_test.go:128",
           "observation": "Оба скрипта завершились кодом 1 с разными причинами. Обычный путь, перенос строки и разделитель в DEVKIT_HOME дали одинаковые две причины в API. Путь и полный stderr короткой фикстуры есть в журнале.",
           "result": "checked",
@@ -1108,7 +1116,7 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:129 два обычных отказа при произвольном пути",
+          "object": "tools/dashboard/quota.go:130 два обычных отказа при произвольном пути",
           "location": "tools/dashboard/static/app.js:21543",
           "observation": "Оба скрипта завершились кодом 1 с разными причинами. Обычный путь, перенос строки и разделитель в DEVKIT_HOME дали одинаковые две причины в API. Путь и полный stderr короткой фикстуры есть в журнале.",
           "result": "checked",
@@ -1125,15 +1133,15 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:129 операционная система не запустила скрипт",
-          "location": "tools/dashboard/quota.go:129",
+          "object": "tools/dashboard/quota.go:130 операционная система не запустила скрипт",
+          "location": "tools/dashboard/quota.go:130",
           "observation": "Ошибки сериализуются в существующий объект fail.",
           "result": "checked",
           "check": "schema",
           "facts": {
             "schema": [
               {
-                "location": "tools/dashboard/quota.go:129",
+                "location": "tools/dashboard/quota.go:130",
                 "text": "Объект присутствует при отказе.",
                 "quote": "Fail *QuotaFail `json:\"fail,omitempty\"`",
                 "case": "операционная система не запустила скрипт",
@@ -1146,7 +1154,7 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:129 операционная система не запустила скрипт",
+          "object": "tools/dashboard/quota.go:130 операционная система не запустила скрипт",
           "location": "tools/dashboard/quota_recovery_test.go:204",
           "observation": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
           "result": "checked",
@@ -1173,7 +1181,7 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:129 операционная система не запустила скрипт",
+          "object": "tools/dashboard/quota.go:130 операционная система не запустила скрипт",
           "location": "tools/dashboard/static/app.js:21543",
           "observation": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
           "result": "checked",
@@ -1190,15 +1198,15 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:129 файл съёмщика отсутствует при переводе строки в пути",
-          "location": "tools/dashboard/quota.go:129",
+          "object": "tools/dashboard/quota.go:130 файл съёмщика отсутствует при переводе строки в пути",
+          "location": "tools/dashboard/quota.go:130",
           "observation": "Отказ отдаётся в существующем объекте fail.",
           "result": "checked",
           "check": "schema",
           "facts": {
             "schema": [
               {
-                "location": "tools/dashboard/quota.go:129",
+                "location": "tools/dashboard/quota.go:130",
                 "text": "Объект появляется при отказе.",
                 "quote": "Fail *QuotaFail `json:\"fail,omitempty\"`",
                 "case": "файл съёмщика отсутствует при переводе строки в пути",
@@ -1211,8 +1219,8 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:129 файл съёмщика отсутствует при переводе строки в пути",
-          "location": "tools/dashboard/quota.go:695",
+          "object": "tools/dashboard/quota.go:130 файл съёмщика отсутствует при переводе строки в пути",
+          "location": "tools/dashboard/quota.go:713",
           "observation": "Штатный тик с настоящим agentctl возвращает причину ОС без пути, отдельный отказ соседа и прежние 24% и 20%. При первом таком отказе в журнал попадает полный путь. Проверено с четырьмя вариантами каталога, включая перенос строки и длинный путь.",
           "result": "checked",
           "check": "output",
@@ -1226,7 +1234,7 @@
             ],
             "output": [
               {
-                "location": "tools/dashboard/quota.go:695",
+                "location": "tools/dashboard/quota.go:713",
                 "text": "Штатный тик с настоящим agentctl возвращает причину ОС без пути, отдельный отказ соседа и прежние 24% и 20%. При первом таком отказе в журнал попадает полный путь. Проверено с четырьмя вариантами каталога, включая перенос строки и длинный путь.",
                 "case": "файл съёмщика отсутствует при переводе строки в пути",
                 "forms": [
@@ -1238,8 +1246,8 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:129 файл съёмщика отсутствует при переводе строки в пути",
-          "location": "tools/dashboard/quota.go:803",
+          "object": "tools/dashboard/quota.go:130 файл съёмщика отсутствует при переводе строки в пути",
+          "location": "tools/dashboard/quota.go:821",
           "observation": "Штатный тик с настоящим agentctl возвращает причину ОС без пути, отдельный отказ соседа и прежние 24% и 20%. При первом таком отказе в журнал попадает полный путь. Проверено с четырьмя вариантами каталога, включая перенос строки и длинный путь.",
           "result": "checked",
           "check": "consumer",
@@ -1261,10 +1269,10 @@
         "tools/agentctl/main.go:462 старый флаг или неверное сочетание",
         "tools/agentctl/main.go:462 съёмщик Codex отказал",
         "tools/dashboard/static/app.js:21631 зависший запрос квоты",
-        "tools/dashboard/quota.go:531 повтор Codex",
-        "tools/dashboard/quota.go:129 два обычных отказа при произвольном пути",
-        "tools/dashboard/quota.go:129 операционная система не запустила скрипт",
-        "tools/dashboard/quota.go:129 файл съёмщика отсутствует при переводе строки в пути"
+        "tools/dashboard/quota.go:532 повтор Codex",
+        "tools/dashboard/quota.go:130 два обычных отказа при произвольном пути",
+        "tools/dashboard/quota.go:130 операционная система не запустила скрипт",
+        "tools/dashboard/quota.go:130 файл съёмщика отсутствует при переводе строки в пути"
       ]
     },
     {
@@ -1300,8 +1308,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:816",
-          "location": "tools/dashboard/quota.go:816",
+          "object": "tools/dashboard/quota.go:834",
+          "location": "tools/dashboard/quota.go:834",
           "observation": "Под s.mu обновляется только исход завершившейся части. Соседнее состояние остаётся доступным.",
           "result": "checked"
         }
@@ -1328,14 +1336,14 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:532",
-          "location": "tools/dashboard/quota.go:532",
+          "object": "tools/dashboard/quota.go:533",
+          "location": "tools/dashboard/quota.go:533",
           "observation": "Поля HTTP и путь JSON на диске не изменились.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:129",
-          "location": "tools/dashboard/quota.go:129",
+          "object": "tools/dashboard/quota.go:130",
+          "location": "tools/dashboard/quota.go:130",
           "observation": "Набор полей QuotaView сохранён. В ветке с двумя отказами изменён выбор Detail при прежней форме JSON.",
           "result": "checked"
         },
@@ -1375,7 +1383,7 @@
       "evidence": [
         {
           "object": "Чтение",
-          "location": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:533",
           "observation": "Квота берётся с диска на каждый запрос. Ответ HTTP и quotaView содержат представление файла, запись из браузера отсутствует.",
           "result": "checked"
         },
@@ -1386,8 +1394,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:532",
-          "location": "tools/dashboard/quota.go:532",
+          "object": "tools/dashboard/quota.go:533",
+          "location": "tools/dashboard/quota.go:533",
           "observation": "Файл снимка читается каждую выдачу, исход подпроцесса хранится в памяти. Тест удерживает соседа и читает новый файл и изменённый исход Codex из API.",
           "result": "checked"
         },
@@ -1399,7 +1407,7 @@
         },
         {
           "object": "Снимок, журнал и состояние тика",
-          "location": "tools/dashboard/quota.go:820",
+          "location": "tools/dashboard/quota.go:838",
           "observation": "Краткая причина и признак изменения живут под s.mu; длинный stderr идёт в журнал после вызова.",
           "result": "checked"
         }
@@ -1454,6 +1462,12 @@
           "location": "tools/dashboard/peers.go:461",
           "observation": "Тест TestQuotaRefreshDeadlineAllowsCleanup подтвердил SIGTERM и создание файла cleanup после истечения срока.",
           "result": "checked"
+        },
+        {
+          "object": "Завершение по сроку тика",
+          "location": "tools/dashboard/peers.go:463",
+          "observation": "Окно на завершение процесса остаётся пять секунд. TestQuotaRefreshDeadlineAllowsCleanup подтвердил метку обработки SIGTERM. TestQuotaDashboardCLI подтвердил выход дочернего процесса, снятие замка и следующий съём.",
+          "result": "checked"
         }
       ]
     },
@@ -1478,8 +1492,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:816",
-          "location": "tools/dashboard/quota.go:816",
+          "object": "tools/dashboard/quota.go:834",
+          "location": "tools/dashboard/quota.go:834",
           "observation": "Атомарное обновление записи части под s.mu. Связанный тест чтения API во время второго тика прошёл с -race.",
           "result": "checked"
         },
@@ -1491,7 +1505,7 @@
         },
         {
           "object": "Буферы частей тика",
-          "location": "tools/dashboard/quota.go:645",
+          "location": "tools/dashboard/quota.go:650",
           "observation": "Каждый вызов выделяет свой буфер, параллельные части используют разные экземпляры. Интеграционный тест прошёл с -race.",
           "result": "checked"
         }
@@ -1518,14 +1532,14 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:532",
-          "location": "tools/dashboard/quota.go:532",
+          "object": "tools/dashboard/quota.go:533",
+          "location": "tools/dashboard/quota.go:533",
           "observation": "Существующая ручка остаётся под прежней авторизацией. Новых полей или прав нет.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:643",
-          "location": "tools/dashboard/quota.go:687",
+          "object": "tools/dashboard/quota.go:644",
+          "location": "tools/dashboard/quota.go:705",
           "observation": "На входе из stdout проверяются JSON, признаки отказа и непустая причина. TestQuotaRefreshDetail отвергает обрезанный JSON, пустую причину и расхождение с кодом выхода. Диагностика служит для сравнения внутри демона и не попадает в QuotaFail.",
           "result": "checked"
         },
@@ -1558,21 +1572,27 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:826",
-          "location": "tools/dashboard/quota.go:826",
+          "object": "tools/dashboard/quota.go:844",
+          "location": "tools/dashboard/quota.go:844",
           "observation": "Снимок 24% появился до завершения обычного обхода, и отказ соседа остался в API.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:789",
+          "object": "tools/dashboard/quota.go:807",
           "location": "tools/dashboard/quota_recovery_test.go:128",
           "observation": "Тик с настоящим agentctl, обычным путём и двумя кодами 1 передал обе разные причины. До окончания обхода API показал 24% и сохранил только отказ соседа. Пустой stderr даёт запасное сообщение.",
           "result": "checked"
         },
         {
           "object": "Успех и отказ при завершении процесса",
-          "location": "tools/dashboard/quota.go:652",
+          "location": "tools/dashboard/quota.go:670",
           "observation": "В ветке кода 1 остаются машинная причина и полный журнал. Потеря причины при истечении срока отражена в ARCH-014.",
+          "result": "checked"
+        },
+        {
+          "object": "Успешная часть тика и частичный отказ",
+          "location": "tools/dashboard/quota.go:856",
+          "observation": "Вызовы частого и обычного съёма обновляют свои исходы отдельно. При таймауте обычной части остаются её ошибка и прежние снимки. Проверено штатным тиком.",
           "result": "checked"
         }
       ]
@@ -1623,7 +1643,7 @@
       "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
       "applicability": "applicable",
       "result": "violated",
-      "reason": "Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину.",
+      "reason": "В штатном тике съёмщик stall написал DK1802-STALL-STDERR и подтвердил старт файлом. После отмены cmd.Run собрал stderr, но captureQuota заменил ошибку на context canceled. Журнал сохранил таймаут и причину ранее завершившегося съёмщика, а маркер stall пропал.",
       "evidence": [
         {
           "object": "tools/agentctl/main.go:505",
@@ -2242,7 +2262,7 @@
             ],
             "message": [
               {
-                "location": "tools/dashboard/quota.go:700",
+                "location": "tools/dashboard/quota.go:718",
                 "text": "Имя и причина выводятся один раз на подписку.",
                 "verdict": "once"
               }
@@ -2251,7 +2271,7 @@
         },
         {
           "object": "tools/agentctl/usage.go:619",
-          "location": "tools/dashboard/quota.go:695",
+          "location": "tools/dashboard/quota.go:713",
           "observation": "Штатный тик с настоящим agentctl возвращает причину ОС без пути, отдельный отказ соседа и прежние 24% и 20%. При первом таком отказе в журнал попадает полный путь. Проверено с четырьмя вариантами каталога, включая перенос строки и длинный путь.",
           "result": "checked",
           "facts": {
@@ -2281,7 +2301,7 @@
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/quota.go:803",
+                "location": "tools/dashboard/quota.go:821",
                 "text": "API отдаёт причину ОС с именем подписки.",
                 "value": "fail.detail, HTTP 200"
               }
@@ -2295,7 +2315,7 @@
             ],
             "message": [
               {
-                "location": "tools/dashboard/quota.go:700",
+                "location": "tools/dashboard/quota.go:718",
                 "text": "Имя подписки добавляется один раз к краткому тексту.",
                 "verdict": "once"
               }
@@ -2304,110 +2324,110 @@
         },
         {
           "object": "tools/dashboard/peers.go:467",
-          "location": "tools/dashboard/quota.go:654",
-          "observation": "Штатный тик с настоящим agentctl сохранил обе различавшиеся строки в середине stderr около 80 КБ. Точный повтор пропущен, обе краткие причины по-прежнему видны в API. Regcheck подтвердил регрессию на 917af3776.",
+          "location": "tools/dashboard/quota.go:865",
+          "observation": "На ea54feaa3 настоящий agentctl после SIGTERM вернул причину завершившегося съёмщика. В API и журнале остались причина и таймаут, снимки сохранили 24% и 20%.",
           "result": "checked",
           "facts": {
             "origin": [
               {
                 "location": "tools/dashboard/peers.go:467",
-                "text": "Ошибка завершившегося agentctl приходит из запуска.",
+                "text": "В этом вызове появляется причина отказа.",
                 "quote": "out, err := cmd.Output()"
               }
             ],
             "classification": [
               {
-                "location": "tools/dashboard/quota.go:652",
-                "text": "Код 1 процесса позволяет разобрать JSON в ветке отказа.",
-                "quote": "exitErr, ok := errors.AsType[*exec.ExitError](err)",
-                "value": "ExitError",
+                "location": "tools/dashboard/peers.go:471",
+                "text": "Ошибка классифицирована на границе вызова.",
+                "quote": "return out, fmt.Errorf(\"%s не ответил за %s и снят по сроку: %w\", name, limit, ctx.Err())",
+                "value": "DeadlineExceeded",
                 "verdict": "forwarded"
               }
             ],
             "classification_definition": [
               {
-                "location": "tools/dashboard/peers.go:467",
-                "text": "Исход процесса сохранён в err.",
-                "quote": "out, err := cmd.Output()",
-                "value": "ExitError"
+                "location": "tools/dashboard/peers.go:471",
+                "text": "Исход отказа представлен этой операцией.",
+                "quote": "return out, fmt.Errorf(\"%s не ответил за %s и снят по сроку: %w\", name, limit, ctx.Err())",
+                "value": "DeadlineExceeded"
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/quota.go:847",
-                "text": "Журнал получает полный текст отказа.",
+                "location": "tools/dashboard/quota.go:865",
+                "text": "Потребитель получает результат попытки в журнале демона.",
                 "value": "журнал демона"
               }
             ],
             "cause": [
               {
-                "location": "tools/dashboard/quota.go:654",
-                "text": "Штатный тик с настоящим agentctl сохранил обе различавшиеся строки в середине stderr около 80 КБ. Точный повтор пропущен, обе краткие причины по-прежнему видны в API. Regcheck подтвердил регрессию на 917af3776.",
+                "location": "tools/dashboard/quota.go:662",
+                "text": "На ea54feaa3 настоящий agentctl после SIGTERM вернул причину завершившегося съёмщика. В API и журнале остались причина и таймаут, снимки сохранили 24% и 20%.",
                 "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "tools/dashboard/quota.go:846",
-                "text": "Точный повтор подавлен. Проверено штатным тиком.",
+                "location": "tools/dashboard/quota.go:865",
+                "text": "Причина завершившегося съёмщика напечатана однократно.",
                 "verdict": "once"
               }
             ]
           }
         },
         {
-          "object": "tools/dashboard/peers.go:469",
-          "location": "tools/dashboard/quota.go:847",
-          "observation": "Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину.",
+          "object": "tools/agentctl/usage.go:390",
+          "location": "tools/dashboard/quota.go:865",
+          "observation": "В штатном тике съёмщик stall написал DK1802-STALL-STDERR и подтвердил старт файлом. После отмены cmd.Run собрал stderr, но captureQuota заменил ошибку на context canceled. Журнал сохранил таймаут и причину ранее завершившегося съёмщика, а маркер stall пропал.",
           "result": "violated",
-          "heading": "### При отмене тика теряется готовый отчёт",
           "facts": {
             "origin": [
               {
-                "location": "tools/dashboard/peers.go:469",
-                "text": "После завершения процесса helper заменяет результат сообщением о сроке.",
-                "quote": "return nil, fmt.Errorf(\"%s не ответил за %s и снят по сроку\", name, limit)"
+                "location": "tools/agentctl/usage.go:390",
+                "text": "В этом вызове появляется причина отказа.",
+                "quote": "snap, err = snapByScript(ctx, q, now)"
               }
             ],
             "classification": [
               {
-                "location": "tools/dashboard/peers.go:468",
-                "text": "Истёкший контекст проверяется даже при уже полученном отчёте.",
-                "quote": "if ctx.Err() != nil {",
-                "value": "ctx",
-                "verdict": "match"
+                "location": "tools/agentctl/usage.go:395",
+                "text": "Ошибка классифицирована на границе вызова.",
+                "quote": "return \"\", false, fmt.Errorf(\"съём квоты отменён: %w\", ctx.Err())",
+                "value": "Canceled",
+                "verdict": "forwarded"
               }
             ],
             "classification_definition": [
               {
-                "location": "tools/dashboard/peers.go:454",
-                "text": "Срок задаёт контекст запуска.",
-                "quote": "ctx, cancel := context.WithTimeout(context.Background(), limit)",
-                "value": "ctx"
+                "location": "tools/agentctl/usage.go:395",
+                "text": "Исход отказа представлен этой операцией.",
+                "quote": "return \"\", false, fmt.Errorf(\"съём квоты отменён: %w\", ctx.Err())",
+                "value": "Canceled"
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/quota.go:847",
-                "text": "В журнале и в API остаётся ошибка срока.",
-                "value": "ошибка срока"
+                "location": "tools/dashboard/quota.go:865",
+                "text": "Потребитель получает результат попытки в журнале демона.",
+                "value": "журнал демона"
               }
             ],
             "cause": [
               {
-                "location": "tools/dashboard/peers.go:467",
-                "text": "Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину.",
+                "location": "tools/agentctl/usage.go:395",
+                "text": "В штатном тике съёмщик stall написал DK1802-STALL-STDERR и подтвердил старт файлом. После отмены cmd.Run собрал stderr, но captureQuota заменил ошибку на context canceled. Журнал сохранил таймаут и причину ранее завершившегося съёмщика, а маркер stall пропал.",
                 "verdict": "lost"
               }
             ],
             "message": [
               {
-                "location": "tools/dashboard/quota.go:847",
-                "text": "Для обычного обхода журнал записал одно сообщение о сроке.",
+                "location": "tools/dashboard/quota.go:865",
+                "text": "Причина завершившегося съёмщика напечатана однократно.",
                 "verdict": "once"
               }
             ]
-          }
+          },
+          "heading": "### Журнал теряет stderr отменённого съёмщика"
         }
       ],
       "objects": [
@@ -2425,7 +2445,7 @@
         "tools/agentctl/usage.go:671",
         "tools/agentctl/usage.go:619",
         "tools/dashboard/peers.go:467",
-        "tools/dashboard/peers.go:469"
+        "tools/agentctl/usage.go:390"
       ]
     },
     {
@@ -2441,8 +2461,8 @@
       ],
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:532",
-          "location": "tools/dashboard/quota.go:532",
+          "object": "tools/dashboard/quota.go:533",
+          "location": "tools/dashboard/quota.go:533",
           "observation": "Проверенные цепочки читают локальные снимки и обмениваются JSON. Запросов к драйверу БД, SQL и транзакций между подписками нет.",
           "result": "not_applicable"
         }
@@ -2461,8 +2481,8 @@
       ],
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:532",
-          "location": "tools/dashboard/quota.go:532",
+          "object": "tools/dashboard/quota.go:533",
+          "location": "tools/dashboard/quota.go:533",
           "observation": "Проверенные цепочки читают локальные снимки и обмениваются JSON. Запросов к драйверу БД, SQL и транзакций между подписками нет.",
           "result": "not_applicable"
         }
@@ -2477,8 +2497,8 @@
       "reason": "Проверенные цепочки читают локальные снимки и обмениваются JSON. Запросов к драйверу БД, SQL и транзакций между подписками нет.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:532",
-          "location": "tools/dashboard/quota.go:532",
+          "object": "tools/dashboard/quota.go:533",
+          "location": "tools/dashboard/quota.go:533",
           "observation": "Проверенные цепочки читают локальные снимки и обмениваются JSON. Запросов к драйверу БД, SQL и транзакций между подписками нет.",
           "result": "not_applicable"
         }
@@ -2620,8 +2640,8 @@
       ],
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:532",
-          "location": "tools/dashboard/quota.go:532",
+          "object": "tools/dashboard/quota.go:533",
+          "location": "tools/dashboard/quota.go:533",
           "observation": "Проверенные цепочки читают локальные снимки и обмениваются JSON. Запросов к драйверу БД, SQL и транзакций между подписками нет.",
           "result": "not_applicable"
         }
@@ -2652,8 +2672,8 @@
       "reason": "Ветка устаревшего механизма, миграция или замена протокола отсутствуют.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:532",
-          "location": "tools/dashboard/quota.go:532",
+          "object": "tools/dashboard/quota.go:533",
+          "location": "tools/dashboard/quota.go:533",
           "observation": "Ветка устаревшего механизма, миграция или замена протокола отсутствуют.",
           "result": "not_applicable"
         }
@@ -2875,7 +2895,7 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:643",
+          "object": "tools/dashboard/quota.go:644",
           "location": "tools/dashboard/quota_recovery_test.go:230",
           "observation": "Смена единственного поля script в профиле вступила в силу на следующем тике. Повтор провёл новый agentctl с тем же каталогом и теми же флагами. Журнал указал новый путь, API сохранил причину ОС.",
           "result": "checked"
@@ -2998,16 +3018,17 @@
         {
           "path": "tools/dashboard/quota.go",
           "objects": [
-            "tools/dashboard/quota.go:685#quotaRefreshDetail",
-            "tools/dashboard/quota.go:707#quotaFirstLine",
-            "tools/dashboard/quota.go:712#quotaFailWords",
-            "tools/dashboard/quota.go:716#quotaLimitDetail",
-            "tools/dashboard/quota.go:732#quotaFailPhrase",
-            "tools/dashboard/quota.go:785#server.quotaFail",
-            "tools/dashboard/quota.go:816#server.quotaOutcome",
-            "tools/dashboard/quota.go:826#server.quotaRefresh",
-            "tools/dashboard/quota.go:834#server.quotaRefreshOne",
-            "tools/dashboard/quota.go:858#server.quotaKeeper"
+            "tools/dashboard/quota.go:649#runQuotaRefresh",
+            "tools/dashboard/quota.go:703#quotaRefreshDetail",
+            "tools/dashboard/quota.go:725#quotaFirstLine",
+            "tools/dashboard/quota.go:730#quotaFailWords",
+            "tools/dashboard/quota.go:734#quotaLimitDetail",
+            "tools/dashboard/quota.go:750#quotaFailPhrase",
+            "tools/dashboard/quota.go:803#server.quotaFail",
+            "tools/dashboard/quota.go:834#server.quotaOutcome",
+            "tools/dashboard/quota.go:844#server.quotaRefresh",
+            "tools/dashboard/quota.go:852#server.quotaRefreshOne",
+            "tools/dashboard/quota.go:876#server.quotaKeeper"
           ]
         },
         {
@@ -3268,54 +3289,59 @@
           "location": "tools/dashboard/peers.go:450"
         },
         {
-          "object": "tools/dashboard/quota.go:685#quotaRefreshDetail",
+          "object": "tools/dashboard/quota.go:649#runQuotaRefresh",
+          "symbol": "runQuotaRefresh",
+          "location": "tools/dashboard/quota.go:649"
+        },
+        {
+          "object": "tools/dashboard/quota.go:703#quotaRefreshDetail",
           "symbol": "quotaRefreshDetail",
-          "location": "tools/dashboard/quota.go:685"
+          "location": "tools/dashboard/quota.go:703"
         },
         {
-          "object": "tools/dashboard/quota.go:707#quotaFirstLine",
+          "object": "tools/dashboard/quota.go:725#quotaFirstLine",
           "symbol": "quotaFirstLine",
-          "location": "tools/dashboard/quota.go:707"
+          "location": "tools/dashboard/quota.go:725"
         },
         {
-          "object": "tools/dashboard/quota.go:712#quotaFailWords",
+          "object": "tools/dashboard/quota.go:730#quotaFailWords",
           "symbol": "quotaFailWords",
-          "location": "tools/dashboard/quota.go:712"
+          "location": "tools/dashboard/quota.go:730"
         },
         {
-          "object": "tools/dashboard/quota.go:716#quotaLimitDetail",
+          "object": "tools/dashboard/quota.go:734#quotaLimitDetail",
           "symbol": "quotaLimitDetail",
-          "location": "tools/dashboard/quota.go:716"
+          "location": "tools/dashboard/quota.go:734"
         },
         {
-          "object": "tools/dashboard/quota.go:732#quotaFailPhrase",
+          "object": "tools/dashboard/quota.go:750#quotaFailPhrase",
           "symbol": "quotaFailPhrase",
-          "location": "tools/dashboard/quota.go:732"
+          "location": "tools/dashboard/quota.go:750"
         },
         {
-          "object": "tools/dashboard/quota.go:785#server.quotaFail",
+          "object": "tools/dashboard/quota.go:803#server.quotaFail",
           "symbol": "quotaFail",
-          "location": "tools/dashboard/quota.go:785"
+          "location": "tools/dashboard/quota.go:803"
         },
         {
-          "object": "tools/dashboard/quota.go:816#server.quotaOutcome",
+          "object": "tools/dashboard/quota.go:834#server.quotaOutcome",
           "symbol": "quotaOutcome",
-          "location": "tools/dashboard/quota.go:816"
-        },
-        {
-          "object": "tools/dashboard/quota.go:826#server.quotaRefresh",
-          "symbol": "quotaRefresh",
-          "location": "tools/dashboard/quota.go:826"
-        },
-        {
-          "object": "tools/dashboard/quota.go:834#server.quotaRefreshOne",
-          "symbol": "quotaRefreshOne",
           "location": "tools/dashboard/quota.go:834"
         },
         {
-          "object": "tools/dashboard/quota.go:858#server.quotaKeeper",
+          "object": "tools/dashboard/quota.go:844#server.quotaRefresh",
+          "symbol": "quotaRefresh",
+          "location": "tools/dashboard/quota.go:844"
+        },
+        {
+          "object": "tools/dashboard/quota.go:852#server.quotaRefreshOne",
+          "symbol": "quotaRefreshOne",
+          "location": "tools/dashboard/quota.go:852"
+        },
+        {
+          "object": "tools/dashboard/quota.go:876#server.quotaKeeper",
           "symbol": "quotaKeeper",
-          "location": "tools/dashboard/quota.go:858"
+          "location": "tools/dashboard/quota.go:876"
         },
         {
           "object": "tools/dashboard/quota_recovery_test.go:17#TestQuotaRecoveryWhileOrdinaryRefreshRuns",
@@ -3434,16 +3460,17 @@
         "tools/agentctl/usagetcc_test.go:168#TestSnapByScriptNamesDir",
         "tools/dashboard/peers.go:446#runProcQuietAt",
         "tools/dashboard/peers.go:450#runProcQuietWithin",
-        "tools/dashboard/quota.go:685#quotaRefreshDetail",
-        "tools/dashboard/quota.go:707#quotaFirstLine",
-        "tools/dashboard/quota.go:712#quotaFailWords",
-        "tools/dashboard/quota.go:716#quotaLimitDetail",
-        "tools/dashboard/quota.go:732#quotaFailPhrase",
-        "tools/dashboard/quota.go:785#server.quotaFail",
-        "tools/dashboard/quota.go:816#server.quotaOutcome",
-        "tools/dashboard/quota.go:826#server.quotaRefresh",
-        "tools/dashboard/quota.go:834#server.quotaRefreshOne",
-        "tools/dashboard/quota.go:858#server.quotaKeeper",
+        "tools/dashboard/quota.go:649#runQuotaRefresh",
+        "tools/dashboard/quota.go:703#quotaRefreshDetail",
+        "tools/dashboard/quota.go:725#quotaFirstLine",
+        "tools/dashboard/quota.go:730#quotaFailWords",
+        "tools/dashboard/quota.go:734#quotaLimitDetail",
+        "tools/dashboard/quota.go:750#quotaFailPhrase",
+        "tools/dashboard/quota.go:803#server.quotaFail",
+        "tools/dashboard/quota.go:834#server.quotaOutcome",
+        "tools/dashboard/quota.go:844#server.quotaRefresh",
+        "tools/dashboard/quota.go:852#server.quotaRefreshOne",
+        "tools/dashboard/quota.go:876#server.quotaKeeper",
         "tools/dashboard/quota_recovery_test.go:17#TestQuotaRecoveryWhileOrdinaryRefreshRuns",
         "tools/dashboard/quota_recovery_test.go:36#testQuotaRecovery",
         "tools/dashboard/quota_test.go:344#quotaCatch",
@@ -3490,8 +3517,8 @@
           "location": "tools/agentctl/main.go:267",
           "observation": "Какое временное или сохранённое состояние main меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3545,6 +3572,7 @@
           "location": "tools/agentctl/main.go:679",
           "observation": "Кодирует и пишет JSON с отказами части тика в stdout, возвращает ошибку записи. Какой потребитель получает итог и как он обрабатывает отказ?",
           "result": "pending",
+          "check": "result",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
@@ -3554,7 +3582,6 @@
               }
             ]
           },
-          "check": "result",
           "kind": "contract"
         },
         {
@@ -3562,6 +3589,7 @@
           "location": "tools/agentctl/main.go:679",
           "observation": "Кодирует и пишет JSON с отказами части тика в stdout, возвращает ошибку записи. Какие данные меняются и кто наблюдает запись на штатном пути и при отказе?",
           "result": "pending",
+          "check": "writes",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
@@ -3571,7 +3599,6 @@
               }
             ]
           },
-          "check": "writes",
           "kind": "contract"
         },
         {
@@ -3624,8 +3651,8 @@
           "location": "tools/agentctl/main_test.go:206",
           "observation": "Какое временное или сохранённое состояние TestQuotaDashboardCLI меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3665,8 +3692,8 @@
           "location": "tools/agentctl/usage.go:317",
           "observation": "Какой получатель использует полный результат tmuxRun в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3682,8 +3709,8 @@
           "location": "tools/agentctl/usage.go:317",
           "observation": "Какое временное или сохранённое состояние tmuxRun меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3730,8 +3757,8 @@
           "location": "tools/agentctl/usage.go:335",
           "observation": "Какой получатель использует полный результат cmdQuotaRefresh в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3747,8 +3774,8 @@
           "location": "tools/agentctl/usage.go:335",
           "observation": "Какое временное или сохранённое состояние cmdQuotaRefresh меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3802,8 +3829,8 @@
           "location": "tools/agentctl/usage.go:347",
           "observation": "Какой получатель использует полный результат quotaFreshMessage в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3850,8 +3877,8 @@
           "location": "tools/agentctl/usage.go:356",
           "observation": "Какой получатель использует полный результат refreshQuotaSpec в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3867,8 +3894,8 @@
           "location": "tools/agentctl/usage.go:356",
           "observation": "Какое временное или сохранённое состояние refreshQuotaSpec меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3908,8 +3935,8 @@
           "location": "tools/agentctl/usage.go:378",
           "observation": "Какой получатель использует полный результат captureQuota в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3925,8 +3952,8 @@
           "location": "tools/agentctl/usage.go:378",
           "observation": "Какое временное или сохранённое состояние captureQuota меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3973,8 +4000,8 @@
           "location": "tools/agentctl/usage.go:421",
           "observation": "Какой получатель использует полный результат quotaDashboardSpecs в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -3990,8 +4017,8 @@
           "location": "tools/agentctl/usage.go:421",
           "observation": "Какое временное или сохранённое состояние quotaDashboardSpecs меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4024,6 +4051,7 @@
           "location": "tools/agentctl/usage.go:435",
           "observation": "Возвращает текстовый отчёт обхода в реализации error. Поля машинного ответа читаются отдельно. Какой потребитель получает итог и как он обрабатывает отказ?",
           "result": "pending",
+          "check": "result",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
@@ -4033,7 +4061,6 @@
               }
             ]
           },
-          "check": "result",
           "kind": "contract"
         },
         {
@@ -4086,8 +4113,8 @@
           "location": "tools/agentctl/usage.go:456",
           "observation": "Какой получатель использует полный результат cmdQuotaRefreshAll в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4103,8 +4130,8 @@
           "location": "tools/agentctl/usage.go:456",
           "observation": "Какое временное или сохранённое состояние cmdQuotaRefreshAll меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4158,8 +4185,8 @@
           "location": "tools/agentctl/usage.go:523",
           "observation": "Какой получатель использует полный результат refreshOrdinaryQuotaSpecs в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4175,8 +4202,8 @@
           "location": "tools/agentctl/usage.go:523",
           "observation": "Какое временное или сохранённое состояние refreshOrdinaryQuotaSpecs меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4237,8 +4264,8 @@
           "location": "tools/agentctl/usage.go:552",
           "observation": "Какое временное или сохранённое состояние waitQuotaRefreshLock меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4285,8 +4312,8 @@
           "location": "tools/agentctl/usage.go:573",
           "observation": "Какой получатель использует полный результат lockCodexQuota в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4302,8 +4329,8 @@
           "location": "tools/agentctl/usage.go:573",
           "observation": "Какое временное или сохранённое состояние lockCodexQuota меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4350,8 +4377,8 @@
           "location": "tools/agentctl/usage.go:617",
           "observation": "Какой получатель использует полный результат snapByScript в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4367,8 +4394,8 @@
           "location": "tools/agentctl/usage.go:617",
           "observation": "Какое временное или сохранённое состояние snapByScript меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4401,6 +4428,7 @@
           "location": "tools/agentctl/usage.go:715",
           "observation": "Форматирует путь скрипта, исход процесса и текст причины для stderr. Какой потребитель получает итог и как он обрабатывает отказ?",
           "result": "pending",
+          "check": "result",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
@@ -4410,7 +4438,6 @@
               }
             ]
           },
-          "check": "result",
           "kind": "contract"
         },
         {
@@ -4442,6 +4469,7 @@
           "location": "tools/agentctl/usage.go:717",
           "observation": "Возвращает исходную ошибку процесса через контракт errors.Unwrap. Какой потребитель получает итог и как он обрабатывает отказ?",
           "result": "pending",
+          "check": "result",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
@@ -4451,7 +4479,6 @@
               }
             ]
           },
-          "check": "result",
           "kind": "contract"
         },
         {
@@ -4497,8 +4524,8 @@
           "location": "tools/agentctl/usage.go:770",
           "observation": "Какой получатель использует полный результат snapUsagePanel в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4514,8 +4541,8 @@
           "location": "tools/agentctl/usage.go:770",
           "observation": "Какое временное или сохранённое состояние snapUsagePanel меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4673,8 +4700,8 @@
           "location": "tools/agentctl/usage_test.go:578",
           "observation": "Какое временное или сохранённое состояние TestCmdQuotaRefreshIfStale меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4735,8 +4762,8 @@
           "location": "tools/agentctl/usage_test.go:628",
           "observation": "Какое временное или сохранённое состояние TestQuotaRefreshScript меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4804,8 +4831,8 @@
           "location": "tools/agentctl/usage_test.go:760",
           "observation": "Какое временное или сохранённое состояние TestGlmCodeSnapScript меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4866,8 +4893,8 @@
           "location": "tools/agentctl/usage_test.go:945",
           "observation": "Какое временное или сохранённое состояние TestRouteraiSnapScript меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4928,8 +4955,8 @@
           "location": "tools/agentctl/usage_test.go:1159",
           "observation": "Какое временное или сохранённое состояние TestMimoSnapScript меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -4997,8 +5024,8 @@
           "location": "tools/agentctl/usage_test.go:1457",
           "observation": "Какое временное или сохранённое состояние TestQuotaRefreshKeepsNewer меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5080,8 +5107,8 @@
           "location": "tools/agentctl/usage_test.go:1535",
           "observation": "Какое временное или сохранённое состояние TestSnapUsagePanelRetriesRateLimit меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5149,8 +5176,8 @@
           "location": "tools/agentctl/usage_test.go:1604",
           "observation": "Какое временное или сохранённое состояние TestQuotaRefreshAllKept меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5239,8 +5266,8 @@
           "location": "tools/agentctl/usage_test.go:1665",
           "observation": "Какое временное или сохранённое состояние TestQuotaRefreshAllDashboardKeepsFreshnessThreshold меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5336,8 +5363,8 @@
           "location": "tools/agentctl/usage_test.go:1702",
           "observation": "Какое временное или сохранённое состояние TestQuotaRefreshAllDashboardWithBusyOrdinaryLock меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5419,8 +5446,8 @@
           "location": "tools/agentctl/usage_test.go:1744",
           "observation": "Какое временное или сохранённое состояние TestQuotaRefreshWaitsForCodexLock меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5467,8 +5494,8 @@
           "location": "tools/agentctl/usagecache.go:274",
           "observation": "Какой получатель использует полный результат snapClaudeUsage в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5484,8 +5511,8 @@
           "location": "tools/agentctl/usagecache.go:274",
           "observation": "Какое временное или сохранённое состояние snapClaudeUsage меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5560,8 +5587,8 @@
           "location": "tools/agentctl/usagecache_test.go:216",
           "observation": "Какое временное или сохранённое состояние TestSnapClaudeUsageFallsBack меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5636,8 +5663,8 @@
           "location": "tools/agentctl/usagecache_test.go:260",
           "observation": "Какое временное или сохранённое состояние TestSnapClaudeUsageStaleCache меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5712,8 +5739,8 @@
           "location": "tools/agentctl/usagetcc_test.go:17",
           "observation": "Какое временное или сохранённое состояние TestSnapUsagePanelNamesDir меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5795,8 +5822,8 @@
           "location": "tools/agentctl/usagetcc_test.go:62",
           "observation": "Какое временное или сохранённое состояние TestSnapUsagePanelRaisesClientPath меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5885,8 +5912,8 @@
           "location": "tools/agentctl/usagetcc_test.go:100",
           "observation": "Какое временное или сохранённое состояние TestSnapUsagePanelRaisesClientPathRelative меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -5961,8 +5988,8 @@
           "location": "tools/agentctl/usagetcc_test.go:168",
           "observation": "Какое временное или сохранённое состояние TestSnapByScriptNamesDir меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -6016,8 +6043,8 @@
           "location": "tools/dashboard/peers.go:446",
           "observation": "Какой получатель использует полный результат runProcQuietAt в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -6033,8 +6060,8 @@
           "location": "tools/dashboard/peers.go:446",
           "observation": "Какое временное или сохранённое состояние runProcQuietAt меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -6088,8 +6115,8 @@
           "location": "tools/dashboard/peers.go:450",
           "observation": "Какой получатель использует полный результат runProcQuietWithin в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -6105,8 +6132,8 @@
           "location": "tools/dashboard/peers.go:450",
           "observation": "Какое временное или сохранённое состояние runProcQuietWithin меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -6118,149 +6145,149 @@
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:685#quotaRefreshDetail",
-          "location": "tools/dashboard/quota.go:685",
+          "object": "tools/dashboard/quota.go:703#quotaRefreshDetail",
+          "location": "tools/dashboard/quota.go:703",
           "observation": "Разбирает JSON тика, проверяет согласованность кода выхода и формирует строки для fail.detail.",
           "result": "checked",
-          "check": "meaning",
           "symbol": "quotaRefreshDetail",
           "word_checks": [
             {
               "word": "quota",
               "meaning": "квота",
               "fact": "Разбирает JSON тика, проверяет согласованность кода выхода и формирует строки для fail.detail.",
-              "location": "tools/dashboard/quota.go:704",
+              "location": "tools/dashboard/quota.go:722",
               "result": "checked"
             },
             {
               "word": "Refresh",
               "meaning": "обновление",
               "fact": "Разбирает JSON тика, проверяет согласованность кода выхода и формирует строки для fail.detail.",
-              "location": "tools/dashboard/quota.go:704",
+              "location": "tools/dashboard/quota.go:722",
               "result": "checked"
             },
             {
               "word": "Detail",
               "meaning": "раскрываемая причина",
               "fact": "Разбирает JSON тика, проверяет согласованность кода выхода и формирует строки для fail.detail.",
-              "location": "tools/dashboard/quota.go:704",
+              "location": "tools/dashboard/quota.go:722",
               "result": "checked"
             }
-          ]
+          ],
+          "check": "meaning"
         },
         {
-          "object": "tools/dashboard/quota.go:685#quotaRefreshDetail",
-          "location": "tools/dashboard/quota.go:685",
+          "object": "tools/dashboard/quota.go:703#quotaRefreshDetail",
+          "location": "tools/dashboard/quota.go:703",
           "observation": "Разбирает JSON тика, проверяет согласованность кода выхода и формирует строки для fail.detail. Какой потребитель получает итог и как он обрабатывает отказ?",
           "result": "pending",
+          "check": "result",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/quota.go:685",
+                "location": "tools/dashboard/quota.go:703",
                 "text": "Разбирает JSON тика, проверяет согласованность кода выхода и формирует строки для fail.detail. Какой потребитель получает итог и как он обрабатывает отказ?"
               }
             ]
           },
-          "check": "result",
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:685#quotaRefreshDetail",
-          "location": "tools/dashboard/quota.go:685",
+          "object": "tools/dashboard/quota.go:703#quotaRefreshDetail",
+          "location": "tools/dashboard/quota.go:703",
           "observation": "Операция читает вход и работает с локальными строками или структурой декодирования. Предметное состояние не меняется.",
           "result": "not_applicable",
           "check": "writes"
         },
         {
-          "object": "tools/dashboard/quota.go:707#quotaFirstLine",
-          "location": "tools/dashboard/quota.go:707",
+          "object": "tools/dashboard/quota.go:725#quotaFirstLine",
+          "location": "tools/dashboard/quota.go:725",
           "observation": "Возвращает первую строку после удаления краевых пробельных символов.",
           "result": "checked",
-          "check": "meaning",
           "symbol": "quotaFirstLine",
           "word_checks": [
             {
               "word": "quota",
               "meaning": "квота",
               "fact": "Возвращает первую строку после удаления краевых пробельных символов.",
-              "location": "tools/dashboard/quota.go:709",
+              "location": "tools/dashboard/quota.go:727",
               "result": "checked"
             },
             {
               "word": "First",
               "meaning": "первая",
               "fact": "Возвращает первую строку после удаления краевых пробельных символов.",
-              "location": "tools/dashboard/quota.go:709",
+              "location": "tools/dashboard/quota.go:727",
               "result": "checked"
             },
             {
               "word": "Line",
               "meaning": "строка",
               "fact": "Возвращает первую строку после удаления краевых пробельных символов.",
-              "location": "tools/dashboard/quota.go:709",
+              "location": "tools/dashboard/quota.go:727",
               "result": "checked"
             }
-          ]
+          ],
+          "check": "meaning"
         },
         {
-          "object": "tools/dashboard/quota.go:707#quotaFirstLine",
-          "location": "tools/dashboard/quota.go:707",
+          "object": "tools/dashboard/quota.go:725#quotaFirstLine",
+          "location": "tools/dashboard/quota.go:725",
           "observation": "Возвращает первую строку после удаления краевых пробельных символов. Какой потребитель получает итог и как он обрабатывает отказ?",
           "result": "pending",
+          "check": "result",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/quota.go:707",
+                "location": "tools/dashboard/quota.go:725",
                 "text": "Возвращает первую строку после удаления краевых пробельных символов. Какой потребитель получает итог и как он обрабатывает отказ?"
               }
             ]
           },
-          "check": "result",
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:707#quotaFirstLine",
-          "location": "tools/dashboard/quota.go:707",
+          "object": "tools/dashboard/quota.go:725#quotaFirstLine",
+          "location": "tools/dashboard/quota.go:725",
           "observation": "Операция читает вход и работает с локальными строками или структурой декодирования. Предметное состояние не меняется.",
           "result": "not_applicable",
           "check": "writes"
         },
         {
-          "object": "tools/dashboard/quota.go:712#quotaFailWords",
-          "location": "tools/dashboard/quota.go:712",
+          "object": "tools/dashboard/quota.go:730#quotaFailWords",
+          "location": "tools/dashboard/quota.go:730",
           "observation": "Имя описывает строка краткой причины отказа квоты.",
           "result": "checked",
-          "check": "meaning",
           "symbol": "quotaFailWords",
           "word_checks": [
             {
               "word": "quota",
               "meaning": "квота",
               "fact": "Имя описывает строка краткой причины отказа квоты.",
-              "location": "tools/dashboard/quota.go:727",
+              "location": "tools/dashboard/quota.go:745",
               "result": "checked"
             },
             {
               "word": "Fail",
               "meaning": "отказ тика",
               "fact": "Имя описывает строка краткой причины отказа квоты.",
-              "location": "tools/dashboard/quota.go:727",
+              "location": "tools/dashboard/quota.go:745",
               "result": "checked"
             },
             {
               "word": "Words",
               "meaning": "краткий текст для плашки",
               "fact": "Имя описывает строка краткой причины отказа квоты.",
-              "location": "tools/dashboard/quota.go:727",
+              "location": "tools/dashboard/quota.go:745",
               "result": "checked"
             }
-          ]
+          ],
+          "check": "meaning"
         },
         {
-          "object": "tools/dashboard/quota.go:712#quotaFailWords",
-          "location": "tools/dashboard/quota.go:727",
+          "object": "tools/dashboard/quota.go:730#quotaFailWords",
+          "location": "tools/dashboard/quota.go:745",
           "observation": "quotaFailWords возвращает строку краткой причины отказа квоты в ветке успешного разбора. Какой контракт возврата действует для остальных форм отказа съёмщика после исправления разделителей?",
           "result": "pending",
           "check": "result",
@@ -6269,108 +6296,108 @@
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/quota.go:727",
+                "location": "tools/dashboard/quota.go:745",
                 "text": "quotaFailWords возвращает строку краткой причины отказа квоты в ветке успешного разбора. Какой контракт возврата действует для остальных форм отказа съёмщика после исправления разделителей?"
               }
             ]
           }
         },
         {
-          "object": "tools/dashboard/quota.go:712#quotaFailWords",
-          "location": "tools/dashboard/quota.go:727",
+          "object": "tools/dashboard/quota.go:730#quotaFailWords",
+          "location": "tools/dashboard/quota.go:745",
           "observation": "Функция работает с локальной строкой и не пишет предметные данные.",
           "result": "not_applicable",
           "check": "writes"
         },
         {
-          "object": "tools/dashboard/quota.go:716#quotaLimitDetail",
-          "location": "tools/dashboard/quota.go:716",
+          "object": "tools/dashboard/quota.go:734#quotaLimitDetail",
+          "location": "tools/dashboard/quota.go:734",
           "observation": "Сокращает текст до фразы и установленного предела длины.",
           "result": "checked",
-          "check": "meaning",
           "symbol": "quotaLimitDetail",
           "word_checks": [
             {
               "word": "quota",
               "meaning": "квота",
               "fact": "Сокращает текст до фразы и установленного предела длины.",
-              "location": "tools/dashboard/quota.go:725",
+              "location": "tools/dashboard/quota.go:743",
               "result": "checked"
             },
             {
               "word": "Limit",
               "meaning": "ограничение",
               "fact": "Сокращает текст до фразы и установленного предела длины.",
-              "location": "tools/dashboard/quota.go:725",
+              "location": "tools/dashboard/quota.go:743",
               "result": "checked"
             },
             {
               "word": "Detail",
               "meaning": "раскрываемая причина",
               "fact": "Сокращает текст до фразы и установленного предела длины.",
-              "location": "tools/dashboard/quota.go:725",
+              "location": "tools/dashboard/quota.go:743",
               "result": "checked"
             }
-          ]
+          ],
+          "check": "meaning"
         },
         {
-          "object": "tools/dashboard/quota.go:716#quotaLimitDetail",
-          "location": "tools/dashboard/quota.go:716",
+          "object": "tools/dashboard/quota.go:734#quotaLimitDetail",
+          "location": "tools/dashboard/quota.go:734",
           "observation": "Сокращает текст до фразы и установленного предела длины. Какой потребитель получает итог и как он обрабатывает отказ?",
           "result": "pending",
+          "check": "result",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/quota.go:716",
+                "location": "tools/dashboard/quota.go:734",
                 "text": "Сокращает текст до фразы и установленного предела длины. Какой потребитель получает итог и как он обрабатывает отказ?"
               }
             ]
           },
-          "check": "result",
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:716#quotaLimitDetail",
-          "location": "tools/dashboard/quota.go:716",
+          "object": "tools/dashboard/quota.go:734#quotaLimitDetail",
+          "location": "tools/dashboard/quota.go:734",
           "observation": "Операция читает вход и работает с локальными строками или структурой декодирования. Предметное состояние не меняется.",
           "result": "not_applicable",
           "check": "writes"
         },
         {
-          "object": "tools/dashboard/quota.go:732#quotaFailPhrase",
-          "location": "tools/dashboard/quota.go:732",
+          "object": "tools/dashboard/quota.go:750#quotaFailPhrase",
+          "location": "tools/dashboard/quota.go:750",
           "observation": "Имя описывает строка начала сообщения об отказе съёма квоты.",
           "result": "checked",
-          "check": "meaning",
           "symbol": "quotaFailPhrase",
           "word_checks": [
             {
               "word": "quota",
               "meaning": "квота",
               "fact": "Имя описывает строка начала сообщения об отказе съёма квоты.",
-              "location": "tools/dashboard/quota.go:753",
+              "location": "tools/dashboard/quota.go:771",
               "result": "checked"
             },
             {
               "word": "Fail",
               "meaning": "отказ тика",
               "fact": "Имя описывает строка начала сообщения об отказе съёма квоты.",
-              "location": "tools/dashboard/quota.go:753",
+              "location": "tools/dashboard/quota.go:771",
               "result": "checked"
             },
             {
               "word": "Phrase",
               "meaning": "начальные фразы сообщения",
               "fact": "Имя описывает строка начала сообщения об отказе съёма квоты.",
-              "location": "tools/dashboard/quota.go:753",
+              "location": "tools/dashboard/quota.go:771",
               "result": "checked"
             }
-          ]
+          ],
+          "check": "meaning"
         },
         {
-          "object": "tools/dashboard/quota.go:732#quotaFailPhrase",
-          "location": "tools/dashboard/quota.go:753",
+          "object": "tools/dashboard/quota.go:750#quotaFailPhrase",
+          "location": "tools/dashboard/quota.go:771",
           "observation": "quotaFailPhrase возвращает строку начала сообщения об отказе съёма квоты в ветке успешного разбора. Какой контракт возврата действует для остальных форм отказа съёмщика после исправления разделителей?",
           "result": "pending",
           "check": "result",
@@ -6379,74 +6406,74 @@
           "facts": {
             "question": [
               {
-                "location": "tools/dashboard/quota.go:753",
+                "location": "tools/dashboard/quota.go:771",
                 "text": "quotaFailPhrase возвращает строку начала сообщения об отказе съёма квоты в ветке успешного разбора. Какой контракт возврата действует для остальных форм отказа съёмщика после исправления разделителей?"
               }
             ]
           }
         },
         {
-          "object": "tools/dashboard/quota.go:732#quotaFailPhrase",
-          "location": "tools/dashboard/quota.go:753",
+          "object": "tools/dashboard/quota.go:750#quotaFailPhrase",
+          "location": "tools/dashboard/quota.go:771",
           "observation": "Функция работает с локальной строкой и не пишет предметные данные.",
           "result": "not_applicable",
           "check": "writes"
         },
         {
-          "object": "tools/dashboard/quota.go:785#server.quotaFail",
-          "location": "tools/dashboard/quota.go:785",
+          "object": "tools/dashboard/quota.go:803#server.quotaFail",
+          "location": "tools/dashboard/quota.go:803",
           "observation": "Какое наблюдаемое действие или значение обозначает quotaFail во всех ветвях вызова?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
-          "check": "meaning",
           "symbol": "quotaFail",
+          "check": "meaning",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какое наблюдаемое действие или значение обозначает quotaFail во всех ветвях вызова?",
-                "location": "tools/dashboard/quota.go:785"
+                "location": "tools/dashboard/quota.go:803"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:785#server.quotaFail",
-          "location": "tools/dashboard/quota.go:785",
+          "object": "tools/dashboard/quota.go:803#server.quotaFail",
+          "location": "tools/dashboard/quota.go:803",
           "observation": "Какой получатель использует полный результат quotaFail в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какой получатель использует полный результат quotaFail в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota.go:785"
+                "location": "tools/dashboard/quota.go:803"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:785#server.quotaFail",
-          "location": "tools/dashboard/quota.go:785",
+          "object": "tools/dashboard/quota.go:803#server.quotaFail",
+          "location": "tools/dashboard/quota.go:803",
           "observation": "Какое временное или сохранённое состояние quotaFail меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние quotaFail меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota.go:785"
+                "location": "tools/dashboard/quota.go:803"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:816#server.quotaOutcome",
-          "location": "tools/dashboard/quota.go:816",
+          "object": "tools/dashboard/quota.go:834#server.quotaOutcome",
+          "location": "tools/dashboard/quota.go:834",
           "observation": "Какое наблюдаемое действие или значение обозначает quotaOutcome во всех ветвях вызова?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -6456,15 +6483,15 @@
             "question": [
               {
                 "text": "Какое наблюдаемое действие или значение обозначает quotaOutcome во всех ветвях вызова?",
-                "location": "tools/dashboard/quota.go:816"
+                "location": "tools/dashboard/quota.go:834"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:816#server.quotaOutcome",
-          "location": "tools/dashboard/quota.go:816",
+          "object": "tools/dashboard/quota.go:834#server.quotaOutcome",
+          "location": "tools/dashboard/quota.go:834",
           "observation": "Какой получатель использует полный результат quotaOutcome в ветке отказа или отмены?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -6473,15 +6500,15 @@
             "question": [
               {
                 "text": "Какой получатель использует полный результат quotaOutcome в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota.go:816"
+                "location": "tools/dashboard/quota.go:834"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:816#server.quotaOutcome",
-          "location": "tools/dashboard/quota.go:816",
+          "object": "tools/dashboard/quota.go:834#server.quotaOutcome",
+          "location": "tools/dashboard/quota.go:834",
           "observation": "Какое временное или сохранённое состояние quotaOutcome меняет до отказа и кто затем его читает?",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
@@ -6490,119 +6517,119 @@
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние quotaOutcome меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota.go:816"
+                "location": "tools/dashboard/quota.go:834"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:826#server.quotaRefresh",
-          "location": "tools/dashboard/quota.go:826",
+          "object": "tools/dashboard/quota.go:844#server.quotaRefresh",
+          "location": "tools/dashboard/quota.go:844",
           "observation": "Какое наблюдаемое действие или значение обозначает quotaRefresh во всех ветвях вызова?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
-          "check": "meaning",
           "symbol": "quotaRefresh",
+          "check": "meaning",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какое наблюдаемое действие или значение обозначает quotaRefresh во всех ветвях вызова?",
-                "location": "tools/dashboard/quota.go:826"
+                "location": "tools/dashboard/quota.go:844"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:826#server.quotaRefresh",
-          "location": "tools/dashboard/quota.go:826",
+          "object": "tools/dashboard/quota.go:844#server.quotaRefresh",
+          "location": "tools/dashboard/quota.go:844",
           "observation": "Какой получатель использует полный результат quotaRefresh в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какой получатель использует полный результат quotaRefresh в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota.go:826"
+                "location": "tools/dashboard/quota.go:844"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:826#server.quotaRefresh",
-          "location": "tools/dashboard/quota.go:826",
+          "object": "tools/dashboard/quota.go:844#server.quotaRefresh",
+          "location": "tools/dashboard/quota.go:844",
           "observation": "Какое временное или сохранённое состояние quotaRefresh меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние quotaRefresh меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota.go:826"
+                "location": "tools/dashboard/quota.go:844"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:834#server.quotaRefreshOne",
-          "location": "tools/dashboard/quota.go:834",
+          "object": "tools/dashboard/quota.go:852#server.quotaRefreshOne",
+          "location": "tools/dashboard/quota.go:852",
           "observation": "Какое наблюдаемое действие или значение обозначает quotaRefreshOne во всех ветвях вызова?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
-          "check": "meaning",
           "symbol": "quotaRefreshOne",
+          "check": "meaning",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какое наблюдаемое действие или значение обозначает quotaRefreshOne во всех ветвях вызова?",
-                "location": "tools/dashboard/quota.go:834"
+                "location": "tools/dashboard/quota.go:852"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:834#server.quotaRefreshOne",
-          "location": "tools/dashboard/quota.go:834",
+          "object": "tools/dashboard/quota.go:852#server.quotaRefreshOne",
+          "location": "tools/dashboard/quota.go:852",
           "observation": "Какой получатель использует полный результат quotaRefreshOne в ветке отказа или отмены?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "result",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какой получатель использует полный результат quotaRefreshOne в ветке отказа или отмены?",
-                "location": "tools/dashboard/quota.go:834"
+                "location": "tools/dashboard/quota.go:852"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:834#server.quotaRefreshOne",
-          "location": "tools/dashboard/quota.go:834",
+          "object": "tools/dashboard/quota.go:852#server.quotaRefreshOne",
+          "location": "tools/dashboard/quota.go:852",
           "observation": "Какое временное или сохранённое состояние quotaRefreshOne меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние quotaRefreshOne меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota.go:834"
+                "location": "tools/dashboard/quota.go:852"
               }
             ]
           },
           "kind": "contract"
         },
         {
-          "object": "tools/dashboard/quota.go:858#server.quotaKeeper",
-          "location": "tools/dashboard/quota.go:858",
+          "object": "tools/dashboard/quota.go:876#server.quotaKeeper",
+          "location": "tools/dashboard/quota.go:876",
           "observation": "Поддерживает снимки периодическими попытками на протяжении жизни демона.",
           "result": "checked",
           "symbol": "quotaKeeper",
@@ -6611,38 +6638,38 @@
               "word": "quota",
               "meaning": "данные квоты",
               "fact": "Поддерживает снимки периодическими попытками на протяжении жизни демона.",
-              "location": "tools/dashboard/quota.go:875",
+              "location": "tools/dashboard/quota.go:893",
               "result": "checked"
             },
             {
               "word": "Keeper",
               "meaning": "периодический съём",
               "fact": "Поддерживает снимки периодическими попытками на протяжении жизни демона.",
-              "location": "tools/dashboard/quota.go:875",
+              "location": "tools/dashboard/quota.go:893",
               "result": "checked"
             }
           ],
           "check": "meaning"
         },
         {
-          "object": "tools/dashboard/quota.go:858#server.quotaKeeper",
-          "location": "tools/dashboard/quota.go:858",
+          "object": "tools/dashboard/quota.go:876#server.quotaKeeper",
+          "location": "tools/dashboard/quota.go:876",
           "observation": "Функция выполняет цикл и не возвращает прикладных данных.",
           "result": "not_applicable",
           "check": "result"
         },
         {
-          "object": "tools/dashboard/quota.go:858#server.quotaKeeper",
-          "location": "tools/dashboard/quota.go:858",
+          "object": "tools/dashboard/quota.go:876#server.quotaKeeper",
+          "location": "tools/dashboard/quota.go:876",
           "observation": "Какое временное или сохранённое состояние quotaKeeper меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Какое временное или сохранённое состояние quotaKeeper меняет до отказа и кто затем его читает?",
-                "location": "tools/dashboard/quota.go:858"
+                "location": "tools/dashboard/quota.go:876"
               }
             ]
           },
@@ -6719,8 +6746,8 @@
           "location": "tools/dashboard/quota_recovery_test.go:17",
           "observation": "Какое временное или сохранённое состояние TestQuotaRecoveryWhileOrdinaryRefreshRuns меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -6774,6 +6801,7 @@
           "location": "tools/dashboard/quota_recovery_test.go:36",
           "observation": "Готовит временные подписки, запускает настоящий agentctl и проверяет восстановление каждой части по API. Какие данные меняются и кто наблюдает запись на штатном пути и при отказе?",
           "result": "pending",
+          "check": "writes",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
@@ -6783,7 +6811,6 @@
               }
             ]
           },
-          "check": "writes",
           "kind": "contract"
         },
         {
@@ -6923,8 +6950,8 @@
           "location": "tools/dashboard/quota_test.go:356",
           "observation": "Какое временное или сохранённое состояние TestQuotaFailKeepsOrdinaryOutcomeAfterFrequentRecovery меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -7259,8 +7286,8 @@
           "location": "tools/dashboard/quota_test.go:742",
           "observation": "Какое наблюдаемое действие или значение обозначает TestQuotaRefreshRunCoversAllSubscriptions во всех ветвях вызова?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "meaning",
+          "heading": "### Открытые проверки по правилам",
           "symbol": "TestQuotaRefreshRunCoversAllSubscriptions",
           "facts": {
             "question": [
@@ -7277,8 +7304,8 @@
           "location": "tools/dashboard/quota_test.go:742",
           "observation": "Какое временное или сохранённое состояние TestQuotaRefreshRunCoversAllSubscriptions меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -7353,6 +7380,7 @@
           "location": "tools/dashboard/quota_test.go:765",
           "observation": "Проверяет причину запуска отсутствующего agentctl через состояние отказа API. Какие данные меняются и кто наблюдает запись на штатном пути и при отказе?",
           "result": "pending",
+          "check": "writes",
           "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
@@ -7362,7 +7390,6 @@
               }
             ]
           },
-          "check": "writes",
           "kind": "contract"
         },
         {
@@ -7429,8 +7456,8 @@
           "location": "tools/dashboard/quota_test.go:776",
           "observation": "Какое временное или сохранённое состояние TestQuotaRefreshDeadlineAllowsCleanup меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -7498,8 +7525,8 @@
           "location": "tools/dashboard/quota_test.go:792",
           "observation": "Какое временное или сохранённое состояние TestQuotaHomeRefreshBrowser меняет до отказа и кто затем его читает?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "check": "writes",
+          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
@@ -7561,6 +7588,71 @@
             ]
           },
           "kind": "contract"
+        },
+        {
+          "object": "tools/dashboard/quota.go:649#runQuotaRefresh",
+          "location": "tools/dashboard/quota.go:649",
+          "observation": "Запускает одну часть тика квоты и возвращает причины, диагностику и ошибку.",
+          "result": "checked",
+          "symbol": "runQuotaRefresh",
+          "word_checks": [
+            {
+              "word": "run",
+              "meaning": "запустить",
+              "fact": "Вызывает системный запуск agentctl.",
+              "location": "tools/dashboard/quota.go:651",
+              "result": "checked"
+            },
+            {
+              "word": "Quota",
+              "meaning": "квота подписки",
+              "fact": "Передаёт подкоманду quota и часть тика.",
+              "location": "tools/dashboard/quota.go:652",
+              "result": "checked"
+            },
+            {
+              "word": "Refresh",
+              "meaning": "обновление снимка",
+              "fact": "Передаёт refresh и режим тика, возвращает его исход.",
+              "location": "tools/dashboard/quota.go:652",
+              "result": "checked"
+            }
+          ],
+          "check": "meaning"
+        },
+        {
+          "object": "tools/dashboard/quota.go:649#runQuotaRefresh",
+          "location": "tools/dashboard/quota.go:649",
+          "observation": "Как передача результата runQuotaRefresh через подменяемую quotaRefreshRun описывается для всех исходов, включая запуск без отчёта?",
+          "result": "pending",
+          "check": "result",
+          "kind": "contract",
+          "heading": "### Открытые проверки по правилам",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/quota.go:649",
+                "text": "Как передача результата runQuotaRefresh через подменяемую quotaRefreshRun описывается для всех исходов, включая запуск без отчёта?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/quota.go:649#runQuotaRefresh",
+          "location": "tools/dashboard/quota.go:649",
+          "observation": "Какие записи снимка происходят при каждом частичном исходе runQuotaRefresh, в том числе при завершении между SIGTERM и предельным сроком?",
+          "result": "pending",
+          "check": "writes",
+          "kind": "contract",
+          "heading": "### Открытые проверки по правилам",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/quota.go:649",
+                "text": "Какие записи снимка происходят при каждом частичном исходе runQuotaRefresh, в том числе при завершении между SIGTERM и предельным сроком?"
+              }
+            ]
+          }
         }
       ]
     },
@@ -7621,8 +7713,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:816",
-          "location": "tools/dashboard/quota.go:816",
+          "object": "tools/dashboard/quota.go:834",
+          "location": "tools/dashboard/quota.go:834",
           "observation": "quotaOutcome сохраняет результат части, bool нужен для подавления повтора журнальной строки.",
           "result": "checked"
         }
@@ -7661,8 +7753,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:636",
-          "location": "tools/dashboard/quota.go:636",
+          "object": "tools/dashboard/quota.go:637",
+          "location": "tools/dashboard/quota.go:637",
           "observation": "Смысл frequent и ordinary совпадает в параметре агента, вызове дашборда и ключе сохранённого исхода.",
           "result": "checked"
         }
@@ -7677,8 +7769,8 @@
       "reason": "Выводы проверены по указанным местам на вершине.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:631",
-          "location": "tools/dashboard/quota.go:631",
+          "object": "tools/dashboard/quota.go:632",
+          "location": "tools/dashboard/quota.go:632",
           "observation": "Внешний срок выражен в минутах.",
           "result": "checked"
         },
@@ -7707,8 +7799,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:807",
-          "location": "tools/dashboard/quota.go:807",
+          "object": "tools/dashboard/quota.go:825",
+          "location": "tools/dashboard/quota.go:825",
           "observation": "Время исхода представлено time.Time, длительность вычисляется вычитанием и передаётся в humanAge.",
           "result": "checked"
         }
@@ -7747,8 +7839,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:807",
-          "location": "tools/dashboard/quota.go:807",
+          "object": "tools/dashboard/quota.go:825",
+          "location": "tools/dashboard/quota.go:825",
           "observation": "Короткие имена reason и at принадлежат типу quotaRefreshOutcome и читаются через outcome.",
           "result": "checked"
         }
@@ -7787,8 +7879,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:834",
-          "location": "tools/dashboard/quota.go:834",
+          "object": "tools/dashboard/quota.go:852",
+          "location": "tools/dashboard/quota.go:852",
           "observation": "dir и bin определяют процесс, part определяет аргумент и ключ исхода.",
           "result": "checked"
         },
@@ -7809,8 +7901,8 @@
       "reason": "Выводы проверены по указанным местам на вершине.",
       "evidence": [
         {
-          "object": "tools/dashboard/peers.go:471",
-          "location": "tools/dashboard/peers.go:471",
+          "object": "tools/dashboard/peers.go:475",
+          "location": "tools/dashboard/peers.go:475",
           "observation": "stdout остаётся для потребителей старой обёртки. В тике используется только error.",
           "result": "checked"
         },
@@ -7839,15 +7931,21 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:816",
-          "location": "tools/dashboard/quota.go:816",
+          "object": "tools/dashboard/quota.go:834",
+          "location": "tools/dashboard/quota.go:834",
           "observation": "bool читается в обоих исходах quotaRefreshOne. Возвращённый quotaFail устанавливается в QuotaView.Fail.",
           "result": "checked"
         },
         {
           "object": "stdout и ошибка запуска",
-          "location": "tools/dashboard/quota.go:660",
+          "location": "tools/dashboard/quota.go:678",
           "observation": "stdout разбирает quotaRefreshDetail. Ошибку использует quotaRefreshOne для отдельного состояния и журнала.",
+          "result": "checked"
+        },
+        {
+          "object": "Вывод процесса при истечении срока",
+          "location": "tools/dashboard/quota.go:655",
+          "observation": "Сырой stdout потребляет quotaRefreshDetail. Строка полного JSON отличает повторы диагностики. Служебные запуски без отсрочки сохраняют прежний возврат.",
           "result": "checked"
         }
       ]
@@ -7861,8 +7959,8 @@
       "reason": "Проверено удаление прежних полей состояния и сохранение формы JSON у обоих потребителей.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:129",
-          "location": "tools/dashboard/quota.go:129",
+          "object": "tools/dashboard/quota.go:130",
+          "location": "tools/dashboard/quota.go:130",
           "observation": "Поля QuotaView и QuotaFail сохранились. Три поля прежнего состояния были внутренними для quota.go и заменены картой исходов.",
           "result": "checked"
         }
@@ -7901,14 +7999,14 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:826",
-          "location": "tools/dashboard/quota.go:826",
+          "object": "tools/dashboard/quota.go:844",
+          "location": "tools/dashboard/quota.go:844",
           "observation": "quotaRefresh запускает и ждёт обе части. quotaRefreshOne обрабатывает один результат и пишет смену исхода.",
           "result": "checked"
         },
         {
           "object": "Вывод stderr у квотного вызова",
-          "location": "tools/dashboard/quota.go:645",
+          "location": "tools/dashboard/quota.go:650",
           "observation": "Буфер отведён на жизнь одного процесса. После кода 1 его читает procErr, при успехе он не сохраняется.",
           "result": "checked"
         }
@@ -7929,8 +8027,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:631",
-          "location": "tools/dashboard/quota.go:631",
+          "object": "tools/dashboard/quota.go:632",
+          "location": "tools/dashboard/quota.go:632",
           "observation": "Предел назван quotaRefreshTimeout.",
           "result": "checked"
         },
@@ -7947,9 +8045,15 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:636",
-          "location": "tools/dashboard/quota.go:636",
+          "object": "tools/dashboard/quota.go:637",
+          "location": "tools/dashboard/quota.go:637",
           "observation": "В дашборде две части имеют тип quotaRefreshPart и имена. Передача имён сверена с CLI.",
+          "result": "checked"
+        },
+        {
+          "object": "Контекст и предел запуска",
+          "location": "tools/dashboard/quota.go:651",
+          "observation": "limit и quotaRefreshStopGrace заданы типом time.Duration. Логическое true в разборе на строке 655 означает наличие отказа, что проверяет quotaRefreshDetail.",
           "result": "checked"
         }
       ]
@@ -8236,19 +8340,19 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:820",
-          "location": "tools/dashboard/quota.go:820",
+          "object": "tools/dashboard/quota.go:838",
+          "location": "tools/dashboard/quota.go:838",
           "observation": "Где после одновременного отказа используется сохранённый исход ordinary?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "facts": {
             "question": [
               {
                 "text": "Где после одновременного отказа используется сохранённый исход ordinary?",
-                "location": "tools/dashboard/quota.go:820"
+                "location": "tools/dashboard/quota.go:838"
               }
             ]
-          }
+          },
+          "heading": "### Открытые проверки по правилам"
         }
       ],
       "objects": [
@@ -8256,7 +8360,7 @@
         "tools/dashboard/static/app.js:21631 Promise обновления",
         "tools/agentctl/usage.go:456 режим дашборда",
         "tools/agentctl/usage.go:356 одиночный съём",
-        "tools/dashboard/quota.go:820"
+        "tools/dashboard/quota.go:838"
       ]
     },
     {
@@ -8292,8 +8396,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:828",
-          "location": "tools/dashboard/quota.go:828",
+          "object": "tools/dashboard/quota.go:846",
+          "location": "tools/dashboard/quota.go:846",
           "observation": "Параллельный вызов использует WaitGroup.Go и Wait из Go 1.26. Мутаций форматирования инструмента нет.",
           "result": "checked"
         },
@@ -8311,7 +8415,7 @@
       "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
       "applicability": "applicable",
       "result": "violated",
-      "reason": "Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину.",
+      "reason": "В штатном тике съёмщик stall написал DK1802-STALL-STDERR и подтвердил старт файлом. После отмены cmd.Run собрал stderr, но captureQuota заменил ошибку на context canceled. Журнал сохранил таймаут и причину ранее завершившегося съёмщика, а маркер stall пропал.",
       "evidence": [
         {
           "object": "tools/agentctl/usage.go:536",
@@ -8320,8 +8424,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:836",
-          "location": "tools/dashboard/quota.go:836",
+          "object": "tools/dashboard/quota.go:854",
+          "location": "tools/dashboard/quota.go:854",
           "observation": "Ошибка запуска отделена от успеха и передаётся в quotaOutcome.",
           "result": "checked"
         },
@@ -8338,8 +8442,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/quota.go:814",
-          "location": "tools/dashboard/quota.go:663",
+          "object": "tools/dashboard/quota.go:832",
+          "location": "tools/dashboard/quota.go:681",
           "observation": "Ветка с негодным JSON и неуспешным завершением передаёт причину ошибки разбора в API и добавляет stderr процесса к ошибке для журнала. При отсутствии JSON на неуспешном выходе исходная ошибка процесса остаётся доступна quotaRefreshOne по строке 830. Потеря длинного stderr до этой обработки разобрана отдельно.",
           "result": "checked"
         },
@@ -8351,7 +8455,7 @@
         },
         {
           "object": "Отсутствующий файл съёмщика",
-          "location": "tools/dashboard/quota.go:695",
+          "location": "tools/dashboard/quota.go:713",
           "observation": "Штатный тик с настоящим agentctl возвращает причину ОС без пути, отдельный отказ соседа и прежние 24% и 20%. При первом таком отказе в журнал попадает полный путь. Проверено с четырьмя вариантами каталога, включая перенос строки и длинный путь.",
           "result": "checked"
         },
@@ -8363,16 +8467,22 @@
         },
         {
           "object": "Завершившийся отказ",
-          "location": "tools/dashboard/quota.go:654",
+          "location": "tools/dashboard/quota.go:672",
           "observation": "Штатный тик с настоящим agentctl сохранил обе различавшиеся строки в середине stderr около 80 КБ. Точный повтор пропущен, обе краткие причины по-прежнему видны в API. Regcheck подтвердил регрессию на 917af3776.",
           "result": "checked"
         },
         {
-          "object": "Отказ уже завершившегося съёмщика при отмене",
-          "location": "tools/dashboard/peers.go:469",
-          "observation": "Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину.",
+          "object": "Отказ завершившегося съёмщика при отмене",
+          "location": "tools/dashboard/quota.go:662",
+          "observation": "На ea54feaa3 настоящий agentctl после SIGTERM вернул причину завершившегося съёмщика. В API и журнале остались причина и таймаут, снимки сохранили 24% и 20%.",
+          "result": "checked"
+        },
+        {
+          "object": "Диагностика отменённого съёмщика",
+          "location": "tools/agentctl/usage.go:395",
+          "observation": "В штатном тике съёмщик stall написал DK1802-STALL-STDERR и подтвердил старт файлом. После отмены cmd.Run собрал stderr, но captureQuota заменил ошибку на context canceled. Журнал сохранил таймаут и причину ранее завершившегося съёмщика, а маркер stall пропал.",
           "result": "violated",
-          "heading": "### При отмене тика теряется готовый отчёт"
+          "heading": "### Журнал теряет stderr отменённого съёмщика"
         }
       ]
     },
@@ -8397,8 +8507,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/peers.go:469",
-          "location": "tools/dashboard/peers.go:469",
+          "object": "tools/dashboard/peers.go:473",
+          "location": "tools/dashboard/peers.go:473",
           "observation": "Пользователь видит процесс и исчерпанный срок.",
           "result": "checked"
         },
@@ -8416,7 +8526,7 @@
         },
         {
           "object": "Отсутствующий файл съёмщика",
-          "location": "tools/dashboard/quota.go:695",
+          "location": "tools/dashboard/quota.go:713",
           "observation": "Штатный тик с настоящим agentctl возвращает причину ОС без пути, отдельный отказ соседа и прежние 24% и 20%. При первом таком отказе в журнал попадает полный путь. Проверено с четырьмя вариантами каталога, включая перенос строки и длинный путь.",
           "result": "checked"
         }
@@ -8567,26 +8677,27 @@
         {
           "path": "tools/dashboard/peers.go",
           "objects": [
-            "tools/dashboard/peers.go:439"
+            "tools/dashboard/peers.go:439",
+            "tools/dashboard/peers.go:470"
           ]
         },
         {
           "path": "tools/dashboard/quota.go",
           "objects": [
-            "tools/dashboard/quota.go:128",
-            "tools/dashboard/quota.go:143",
-            "tools/dashboard/quota.go:146",
-            "tools/dashboard/quota.go:630",
-            "tools/dashboard/quota.go:633",
-            "tools/dashboard/quota.go:643",
-            "tools/dashboard/quota.go:720",
-            "tools/dashboard/quota.go:730",
-            "tools/dashboard/quota.go:739",
-            "tools/dashboard/quota.go:783",
-            "tools/dashboard/quota.go:813",
-            "tools/dashboard/quota.go:824",
-            "tools/dashboard/quota.go:856",
-            "tools/dashboard/quota.go:864"
+            "tools/dashboard/quota.go:129",
+            "tools/dashboard/quota.go:144",
+            "tools/dashboard/quota.go:147",
+            "tools/dashboard/quota.go:631",
+            "tools/dashboard/quota.go:634",
+            "tools/dashboard/quota.go:644",
+            "tools/dashboard/quota.go:738",
+            "tools/dashboard/quota.go:748",
+            "tools/dashboard/quota.go:757",
+            "tools/dashboard/quota.go:801",
+            "tools/dashboard/quota.go:831",
+            "tools/dashboard/quota.go:842",
+            "tools/dashboard/quota.go:874",
+            "tools/dashboard/quota.go:882"
           ]
         },
         {
@@ -9346,91 +9457,99 @@
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:128",
+          "object": "tools/dashboard/peers.go:470",
+          "symbol": "runProcQuietWithin",
+          "location": "tools/dashboard/peers.go:470",
+          "comment_fragments": [
+            "Обработчик SIGTERM ещё может дописать отчёт перед выходом."
+          ]
+        },
+        {
+          "object": "tools/dashboard/quota.go:129",
           "symbol": "",
-          "location": "tools/dashboard/quota.go:128",
+          "location": "tools/dashboard/quota.go:129",
           "comment_fragments": [
             "Fail содержит причины частей тика, последние попытки которых завершились отказом."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:143",
+          "object": "tools/dashboard/quota.go:144",
           "symbol": "",
-          "location": "tools/dashboard/quota.go:143",
+          "location": "tools/dashboard/quota.go:144",
           "comment_fragments": [
             "Detail содержит причины отказа для кнопки «почему», по одной на строку."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:146",
+          "object": "tools/dashboard/quota.go:147",
           "symbol": "",
-          "location": "tools/dashboard/quota.go:146",
+          "location": "tools/dashboard/quota.go:147",
           "comment_fragments": [
             "Age это давность самого свежего из показанных отказов."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:630",
+          "object": "tools/dashboard/quota.go:631",
           "symbol": "",
-          "location": "tools/dashboard/quota.go:630",
+          "location": "tools/dashboard/quota.go:631",
           "comment_fragments": [
             "Ожидание замков входит в общий срок съёма."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:633",
+          "object": "tools/dashboard/quota.go:634",
           "symbol": "",
-          "location": "tools/dashboard/quota.go:633",
+          "location": "tools/dashboard/quota.go:634",
           "comment_fragments": [
             "После SIGTERM agentctl останавливает съёмщики и освобождает их замки."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:643",
+          "object": "tools/dashboard/quota.go:644",
           "symbol": "",
-          "location": "tools/dashboard/quota.go:643",
+          "location": "tools/dashboard/quota.go:644",
           "comment_fragments": [
             "Тест подставляет вызов обновления без подъёма клиента."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:720",
+          "object": "tools/dashboard/quota.go:738",
           "symbol": "quotaLimitDetail",
-          "location": "tools/dashboard/quota.go:720",
+          "location": "tools/dashboard/quota.go:738",
           "comment_fragments": [
             "Обрыв идёт по концу фразы, когда он есть во второй половине куска: оборванное на полуслове предложение читается хуже, чем целое."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:730",
+          "object": "tools/dashboard/quota.go:748",
           "symbol": "quotaFailPhrase",
-          "location": "tools/dashboard/quota.go:730",
+          "location": "tools/dashboard/quota.go:748",
           "comment_fragments": [
             "quotaFailPhrase оставляет начало обычной ошибки.",
             "Короткие части до двоеточия могут быть подписями, а после причины часто идёт совет."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:739",
+          "object": "tools/dashboard/quota.go:757",
           "symbol": "quotaFailPhrase",
-          "location": "tools/dashboard/quota.go:739",
+          "location": "tools/dashboard/quota.go:757",
           "comment_fragments": [
             "Голая подпись подпроцесса это не причина: с неё начинается всякий его отказ, и в плашке она заняла бы место того, что стоит прочитать."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:783",
+          "object": "tools/dashboard/quota.go:801",
           "symbol": "server.quotaFail",
-          "location": "tools/dashboard/quota.go:783",
+          "location": "tools/dashboard/quota.go:801",
           "comment_fragments": [
             "quotaFail собирает отказ для ответа ручки.",
             "Каталог вызова тут же: у отказа про доверие он и есть половина ответа на вопрос «почему»."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:813",
+          "object": "tools/dashboard/quota.go:831",
           "symbol": "server.quotaOutcome",
-          "location": "tools/dashboard/quota.go:813",
+          "location": "tools/dashboard/quota.go:831",
           "comment_fragments": [
             "quotaOutcome помнит исход обновления и отвечает, сменился ли он.",
             "По этому ответу пишется журнал.",
@@ -9438,27 +9557,27 @@
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:824",
+          "object": "tools/dashboard/quota.go:842",
           "symbol": "server.quotaRefresh",
-          "location": "tools/dashboard/quota.go:824",
+          "location": "tools/dashboard/quota.go:842",
           "comment_fragments": [
             "quotaRefresh ведёт обе части тика одновременно.",
             "Каждая обновляет свой исход сразу после завершения съёма, пока другая ещё может ждать источник."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:856",
+          "object": "tools/dashboard/quota.go:874",
           "symbol": "server.quotaKeeper",
-          "location": "tools/dashboard/quota.go:856",
+          "location": "tools/dashboard/quota.go:874",
           "comment_fragments": [
             "quotaKeeper обновляет снимок квоты по кругу, пока жив демон.",
             "Вызов служебный: хуки devkit на нём молчат, и лента уведомлений от него не наполняется."
           ]
         },
         {
-          "object": "tools/dashboard/quota.go:864",
+          "object": "tools/dashboard/quota.go:882",
           "symbol": "server.quotaKeeper",
-          "location": "tools/dashboard/quota.go:864",
+          "location": "tools/dashboard/quota.go:882",
           "comment_fragments": [
             "Первый снимок снимается сразу: демон перезапускается каждой пересборкой, и ждать десять минут значило бы держать на экране снимок, который к этому времени уже протух."
           ]
@@ -9576,6 +9695,7 @@
       "objects": [
         "internal/quotareport/report.go:1",
         "internal/quotareport/report.go:9",
+        "internal/quotareport/report.go:11",
         "tools/agentctl/main.go:271",
         "tools/agentctl/main.go:334",
         "tools/agentctl/main.go:385",
@@ -9653,20 +9773,21 @@
         "tools/agentctl/usagetcc_test.go:122",
         "tools/agentctl/usagetcc_test.go:160",
         "tools/dashboard/peers.go:439",
-        "tools/dashboard/quota.go:128",
-        "tools/dashboard/quota.go:143",
-        "tools/dashboard/quota.go:146",
-        "tools/dashboard/quota.go:630",
-        "tools/dashboard/quota.go:633",
-        "tools/dashboard/quota.go:643",
-        "tools/dashboard/quota.go:720",
-        "tools/dashboard/quota.go:730",
-        "tools/dashboard/quota.go:739",
-        "tools/dashboard/quota.go:783",
-        "tools/dashboard/quota.go:813",
-        "tools/dashboard/quota.go:824",
-        "tools/dashboard/quota.go:856",
-        "tools/dashboard/quota.go:864",
+        "tools/dashboard/peers.go:470",
+        "tools/dashboard/quota.go:129",
+        "tools/dashboard/quota.go:144",
+        "tools/dashboard/quota.go:147",
+        "tools/dashboard/quota.go:631",
+        "tools/dashboard/quota.go:634",
+        "tools/dashboard/quota.go:644",
+        "tools/dashboard/quota.go:738",
+        "tools/dashboard/quota.go:748",
+        "tools/dashboard/quota.go:757",
+        "tools/dashboard/quota.go:801",
+        "tools/dashboard/quota.go:831",
+        "tools/dashboard/quota.go:842",
+        "tools/dashboard/quota.go:874",
+        "tools/dashboard/quota.go:882",
         "tools/dashboard/quota_test.go:342",
         "tools/dashboard/quota_test.go:389",
         "tools/dashboard/quota_test.go:424",
@@ -9679,8 +9800,7 @@
         "tools/dashboard/quota_test.go:556",
         "tools/dashboard/quota_test.go:661",
         "tools/dashboard/quota_test.go:690",
-        "tools/dashboard/quota_test.go:740",
-        "internal/quotareport/report.go:11"
+        "tools/dashboard/quota_test.go:740"
       ],
       "evidence": [
         {
@@ -11868,63 +11988,63 @@
           "comment_quote": "runProcQuietAt это тот же служебный запуск под названным домом."
         },
         {
-          "object": "tools/dashboard/quota.go:128",
+          "object": "tools/dashboard/quota.go:129",
           "location": "",
           "observation": "Какое условие или ограничение из этого комментария подтверждается на изменённом пути?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
+          "comment_quote": "Fail содержит причины частей тика, последние попытки которых завершились отказом.",
           "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/quota.go:128",
-                "text": "Какое условие или ограничение из этого комментария подтверждается на изменённом пути?"
-              }
-            ],
             "claim": [
               {
-                "location": "tools/dashboard/quota.go:128",
+                "location": "tools/dashboard/quota.go:129",
                 "text": "Какое условие или ограничение из этого комментария подтверждается на изменённом пути?",
                 "quote": "Fail содержит причины частей тика, последние попытки которых завершились отказом.",
                 "verdict": "pending"
               }
+            ],
+            "question": [
+              {
+                "location": "tools/dashboard/quota.go:129",
+                "text": "Какое условие или ограничение из этого комментария подтверждается на изменённом пути?"
+              }
             ]
           },
-          "comment_quote": "Fail содержит причины частей тика, последние попытки которых завершились отказом."
+          "heading": "### Открытые проверки по правилам"
         },
         {
-          "object": "tools/dashboard/quota.go:143",
+          "object": "tools/dashboard/quota.go:144",
           "location": "",
           "observation": "Какое условие или ограничение из этого комментария подтверждается на изменённом пути?",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
+          "comment_quote": "Detail содержит причины отказа для кнопки «почему», по одной на строку.",
           "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/quota.go:143",
-                "text": "Какое условие или ограничение из этого комментария подтверждается на изменённом пути?"
-              }
-            ],
             "claim": [
               {
-                "location": "tools/dashboard/quota.go:143",
+                "location": "tools/dashboard/quota.go:144",
                 "text": "Какое условие или ограничение из этого комментария подтверждается на изменённом пути?",
                 "quote": "Detail содержит причины отказа для кнопки «почему», по одной на строку.",
                 "verdict": "pending"
               }
+            ],
+            "question": [
+              {
+                "location": "tools/dashboard/quota.go:144",
+                "text": "Какое условие или ограничение из этого комментария подтверждается на изменённом пути?"
+              }
             ]
           },
-          "comment_quote": "Detail содержит причины отказа для кнопки «почему», по одной на строку."
+          "heading": "### Открытые проверки по правилам"
         },
         {
-          "object": "tools/dashboard/quota.go:146",
-          "location": "tools/dashboard/quota.go:804",
-          "comment_quote": "Age это давность самого свежего из показанных отказов.",
+          "object": "tools/dashboard/quota.go:147",
+          "location": "tools/dashboard/quota.go:822",
           "observation": "Когда обычный обход отказал двумя минутами позже Codex, Age равно 2м. После успеха Codex значение остаётся 2м.",
           "result": "checked",
+          "comment_quote": "Age это давность самого свежего из показанных отказов.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/quota.go:804",
+                "location": "tools/dashboard/quota.go:822",
                 "text": "Когда обычный обход отказал двумя минутами позже Codex, Age равно 2м. После успеха Codex значение остаётся 2м.",
                 "quote": "Age это давность самого свежего из показанных отказов.",
                 "value": "Age: humanAge(s.now().Sub(latest))",
@@ -11933,270 +12053,246 @@
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/quota.go:795",
+                "location": "tools/dashboard/quota.go:813",
                 "text": "Документирует, чей возраст возвращается при двух накопленных отказах."
               }
             ]
           }
         },
         {
-          "object": "tools/dashboard/quota.go:630",
+          "object": "tools/dashboard/quota.go:631",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "comment_quote": "Ожидание замков входит в общий срок съёма.",
           "facts": {
             "claim": [
               {
-                "quote": "Ожидание замков входит в общий срок съёма.",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации.",
+                "quote": "Ожидание замков входит в общий срок съёма.",
                 "verdict": "pending"
               }
             ],
             "question": [
               {
-                "location": "tools/dashboard/quota.go:630",
+                "location": "tools/dashboard/quota.go:631",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
-          }
+          },
+          "heading": "### Открытые проверки по правилам"
         },
         {
-          "object": "tools/dashboard/quota.go:633",
+          "object": "tools/dashboard/quota.go:634",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "comment_quote": "После SIGTERM agentctl останавливает съёмщики и освобождает их замки.",
           "facts": {
             "claim": [
               {
-                "quote": "После SIGTERM agentctl останавливает съёмщики и освобождает их замки.",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации.",
+                "quote": "После SIGTERM agentctl останавливает съёмщики и освобождает их замки.",
                 "verdict": "pending"
               }
             ],
             "question": [
               {
-                "location": "tools/dashboard/quota.go:633",
+                "location": "tools/dashboard/quota.go:634",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
-          }
+          },
+          "heading": "### Открытые проверки по правилам"
         },
         {
-          "object": "tools/dashboard/quota.go:643",
-          "location": "tools/dashboard/quota_test.go:349",
-          "observation": "Тест меняет переменную quotaRefreshRun на функцию, которая только запоминает каталог и возвращает заданную ошибку.",
-          "result": "checked",
-          "comment_quote": "Тест подставляет вызов обновления без подъёма клиента.",
-          "facts": {
-            "claim": [
-              {
-                "quote": "Тест подставляет вызов обновления без подъёма клиента.",
-                "location": "tools/dashboard/quota_test.go:349",
-                "text": "Тест меняет переменную quotaRefreshRun на функцию, которая только запоминает каталог и возвращает заданную ошибку.",
-                "value": "*dir = got",
-                "verdict": "checked"
-              }
-            ],
-            "purpose": [
-              {
-                "location": "tools/dashboard/quota_test.go:349",
-                "text": "Тест меняет переменную quotaRefreshRun на функцию, которая только запоминает каталог и возвращает заданную ошибку."
-              }
-            ]
-          }
-        },
-        {
-          "object": "tools/dashboard/quota.go:720",
-          "location": "tools/dashboard/quota.go:722",
+          "object": "tools/dashboard/quota.go:738",
+          "location": "tools/dashboard/quota.go:740",
           "observation": "Пояснение объясняет выбор последней точки после половины предела.",
           "result": "checked",
           "comment_quote": "Обрыв идёт по концу фразы, когда он есть во второй половине куска: оборванное на полуслове предложение читается хуже, чем целое.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/quota.go:722",
+                "location": "tools/dashboard/quota.go:740",
                 "text": "Пояснение объясняет выбор последней точки после половины предела.",
                 "quote": "Обрыв идёт по концу фразы, когда он есть во второй половине куска: оборванное на полуслове предложение читается хуже, чем целое.",
-                "verdict": "checked",
-                "value": "i"
+                "value": "i",
+                "verdict": "checked"
               }
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/quota.go:722",
+                "location": "tools/dashboard/quota.go:740",
                 "text": "Пояснение объясняет выбор последней точки после половины предела."
               }
             ]
           }
         },
         {
-          "object": "tools/dashboard/quota.go:730",
-          "location": "tools/dashboard/quota.go:749",
+          "object": "tools/dashboard/quota.go:748",
+          "location": "tools/dashboard/quota.go:767",
           "observation": "Пояснение объясняет отбор частей до двоеточий. Разбор подписи и порог видны в quotaFailPhrase.",
           "result": "checked",
           "comment_quote": "quotaFailPhrase оставляет начало обычной ошибки. Короткие части до двоеточия могут быть подписями, а после причины часто идёт совет.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/quota.go:749",
+                "location": "tools/dashboard/quota.go:767",
                 "text": "Пояснение объясняет отбор частей до двоеточий. Разбор подписи и порог видны в quotaFailPhrase.",
                 "quote": "quotaFailPhrase оставляет начало обычной ошибки.",
-                "verdict": "checked",
-                "value": "quotaFailMin"
+                "value": "quotaFailMin",
+                "verdict": "checked"
               },
               {
-                "location": "tools/dashboard/quota.go:749",
+                "location": "tools/dashboard/quota.go:767",
                 "text": "Пояснение объясняет отбор частей до двоеточий. Разбор подписи и порог видны в quotaFailPhrase.",
                 "quote": "Короткие части до двоеточия могут быть подписями, а после причины часто идёт совет.",
-                "verdict": "checked",
-                "value": "quotaFailMin"
+                "value": "quotaFailMin",
+                "verdict": "checked"
               }
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/quota.go:749",
+                "location": "tools/dashboard/quota.go:767",
                 "text": "Пояснение объясняет отбор частей до двоеточий. Разбор подписи и порог видны в quotaFailPhrase."
               }
             ]
           }
         },
         {
-          "object": "tools/dashboard/quota.go:739",
-          "location": "tools/dashboard/quota.go:741",
+          "object": "tools/dashboard/quota.go:757",
+          "location": "tools/dashboard/quota.go:759",
           "observation": "Пояснение называет причину отбрасывания подписи. Пропускается только первый фрагмент с известной меткой.",
           "result": "checked",
           "comment_quote": "Голая подпись подпроцесса это не причина: с неё начинается всякий его отказ, и в плашке она заняла бы место того, что стоит прочитать.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/quota.go:741",
+                "location": "tools/dashboard/quota.go:759",
                 "text": "Пояснение называет причину отбрасывания подписи. Пропускается только первый фрагмент с известной меткой.",
                 "quote": "Голая подпись подпроцесса это не причина: с неё начинается всякий его отказ, и в плашке она заняла бы место того, что стоит прочитать.",
-                "verdict": "checked",
-                "value": "quotaFailLabel"
+                "value": "quotaFailLabel",
+                "verdict": "checked"
               }
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/quota.go:741",
+                "location": "tools/dashboard/quota.go:759",
                 "text": "Пояснение называет причину отбрасывания подписи. Пропускается только первый фрагмент с известной меткой."
               }
             ]
           }
         },
         {
-          "object": "tools/dashboard/quota.go:783",
+          "object": "tools/dashboard/quota.go:801",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "comment_quote": "quotaFail собирает отказ для ответа ручки. Каталог вызова тут же: у отказа про доверие он и есть половина ответа на вопрос «почему».",
           "facts": {
             "claim": [
               {
-                "quote": "quotaFail собирает отказ для ответа ручки.",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации.",
+                "quote": "quotaFail собирает отказ для ответа ручки.",
                 "verdict": "pending"
               },
               {
-                "quote": "Каталог вызова тут же: у отказа про доверие он и есть половина ответа на вопрос «почему».",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации.",
+                "quote": "Каталог вызова тут же: у отказа про доверие он и есть половина ответа на вопрос «почему».",
                 "verdict": "pending"
               }
             ],
             "question": [
               {
-                "location": "tools/dashboard/quota.go:783",
+                "location": "tools/dashboard/quota.go:801",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
-          }
+          },
+          "heading": "### Открытые проверки по правилам"
         },
         {
-          "object": "tools/dashboard/quota.go:824",
-          "location": "tools/dashboard/quota.go:829",
+          "object": "tools/dashboard/quota.go:842",
+          "location": "tools/dashboard/quota.go:847",
           "observation": "WaitGroup.Go начинает частый съём, затем текущая горутина выполняет обычный обход. quotaRefreshOne сохраняет состояние до общего Wait.",
           "result": "checked",
           "comment_quote": "quotaRefresh ведёт обе части тика одновременно. Каждая обновляет свой исход сразу после завершения съёма, пока другая ещё может ждать источник.",
           "facts": {
             "claim": [
               {
-                "quote": "quotaRefresh ведёт обе части тика одновременно.",
-                "location": "tools/dashboard/quota.go:829",
+                "location": "tools/dashboard/quota.go:847",
                 "text": "WaitGroup.Go начинает частый съём, затем текущая горутина выполняет обычный обход. quotaRefreshOne сохраняет состояние до общего Wait.",
+                "quote": "quotaRefresh ведёт обе части тика одновременно.",
                 "value": "quotaRefreshOne",
                 "verdict": "checked"
               },
               {
-                "quote": "Каждая обновляет свой исход сразу после завершения съёма, пока другая ещё может ждать источник.",
-                "location": "tools/dashboard/quota.go:829",
+                "location": "tools/dashboard/quota.go:847",
                 "text": "WaitGroup.Go начинает частый съём, затем текущая горутина выполняет обычный обход. quotaRefreshOne сохраняет состояние до общего Wait.",
+                "quote": "Каждая обновляет свой исход сразу после завершения съёма, пока другая ещё может ждать источник.",
                 "value": "quotaRefreshOne",
                 "verdict": "checked"
               }
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/quota.go:829",
+                "location": "tools/dashboard/quota.go:847",
                 "text": "WaitGroup.Go начинает частый съём, затем текущая горутина выполняет обычный обход. quotaRefreshOne сохраняет состояние до общего Wait."
               }
             ]
           }
         },
         {
-          "object": "tools/dashboard/quota.go:856",
+          "object": "tools/dashboard/quota.go:874",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "comment_quote": "quotaKeeper обновляет снимок квоты по кругу, пока жив демон. Вызов служебный: хуки devkit на нём молчат, и лента уведомлений от него не наполняется.",
           "facts": {
             "claim": [
               {
-                "quote": "quotaKeeper обновляет снимок квоты по кругу, пока жив демон.",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации.",
+                "quote": "quotaKeeper обновляет снимок квоты по кругу, пока жив демон.",
                 "verdict": "pending"
               },
               {
-                "quote": "Вызов служебный: хуки devkit на нём молчат, и лента уведомлений от него не наполняется.",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации.",
+                "quote": "Вызов служебный: хуки devkit на нём молчат, и лента уведомлений от него не наполняется.",
                 "verdict": "pending"
               }
             ],
             "question": [
               {
-                "location": "tools/dashboard/quota.go:856",
+                "location": "tools/dashboard/quota.go:874",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
-          }
+          },
+          "heading": "### Открытые проверки по правилам"
         },
         {
-          "object": "tools/dashboard/quota.go:864",
+          "object": "tools/dashboard/quota.go:882",
           "location": "",
           "observation": "Для блока комментария не перенесена сверка утверждений с актуальной реализацией.",
           "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "comment_quote": "Первый снимок снимается сразу: демон перезапускается каждой пересборкой, и ждать десять минут значило бы держать на экране снимок, который к этому времени уже протух.",
           "facts": {
             "claim": [
               {
-                "quote": "Первый снимок снимается сразу: демон перезапускается каждой пересборкой, и ждать десять минут значило бы держать на экране снимок, который к этому времени уже протух.",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации.",
+                "quote": "Первый снимок снимается сразу: демон перезапускается каждой пересборкой, и ждать десять минут значило бы держать на экране снимок, который к этому времени уже протух.",
                 "verdict": "pending"
               }
             ],
             "question": [
               {
-                "location": "tools/dashboard/quota.go:864",
+                "location": "tools/dashboard/quota.go:882",
                 "text": "Для этого комментария осталась сверка утверждений по строкам реализации."
               }
             ]
-          }
+          },
+          "heading": "### Открытые проверки по правилам"
         },
         {
           "object": "tools/dashboard/quota_test.go:342",
@@ -12547,29 +12643,29 @@
           }
         },
         {
-          "object": "tools/dashboard/quota.go:813",
-          "location": "tools/dashboard/quota.go:821",
+          "object": "tools/dashboard/quota.go:831",
+          "location": "tools/dashboard/quota.go:839",
           "observation": "Штатный тик с настоящим agentctl записал новый путь отсутствующего съёмщика при прежнем тексте fail.detail. Повтор того же пути не дал записи. Regcheck красный на a2b0f8a853.",
           "result": "checked",
           "comment_quote": "quotaOutcome помнит исход обновления и отвечает, сменился ли он. По этому ответу пишется журнал. Диагностика может измениться при прежней причине в плашке, например, если профиль указывает на другой файл съёмщика.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/quota.go:821",
+                "location": "tools/dashboard/quota.go:839",
                 "text": "Штатный тик с настоящим agentctl записал новый путь отсутствующего съёмщика при прежнем тексте fail.detail. Повтор того же пути не дал записи. Regcheck красный на a2b0f8a853.",
                 "quote": "quotaOutcome помнит исход обновления и отвечает, сменился ли он.",
                 "value": "old.diagnostic != diagnostic",
                 "verdict": "checked"
               },
               {
-                "location": "tools/dashboard/quota.go:821",
+                "location": "tools/dashboard/quota.go:839",
                 "text": "Штатный тик с настоящим agentctl записал новый путь отсутствующего съёмщика при прежнем тексте fail.detail. Повтор того же пути не дал записи. Regcheck красный на a2b0f8a853.",
                 "quote": "По этому ответу пишется журнал.",
                 "value": "old.diagnostic != diagnostic",
                 "verdict": "checked"
               },
               {
-                "location": "tools/dashboard/quota.go:821",
+                "location": "tools/dashboard/quota.go:839",
                 "text": "Штатный тик с настоящим agentctl записал новый путь отсутствующего съёмщика при прежнем тексте fail.detail. Повтор того же пути не дал записи. Regcheck красный на a2b0f8a853.",
                 "quote": "Диагностика может измениться при прежней причине в плашке, например, если профиль указывает на другой файл съёмщика.",
                 "value": "old.diagnostic != diagnostic",
@@ -12578,8 +12674,56 @@
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/quota.go:821",
+                "location": "tools/dashboard/quota.go:839",
                 "text": "Штатный тик с настоящим agentctl записал новый путь отсутствующего съёмщика при прежнем тексте fail.detail. Повтор того же пути не дал записи. Regcheck красный на a2b0f8a853."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/peers.go:470",
+          "location": "tools/agentctl/main.go:512",
+          "observation": "При SIGTERM сбор отменяется через signal.NotifyContext. После возврата сбора команда всё ещё печатает отчёт. Это проверено штатным тиком.",
+          "result": "checked",
+          "comment_quote": "Обработчик SIGTERM ещё может дописать отчёт перед выходом.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/main.go:512",
+                "text": "При SIGTERM сбор отменяется через signal.NotifyContext. После возврата сбора команда всё ещё печатает отчёт. Это проверено штатным тиком.",
+                "quote": "Обработчик SIGTERM ещё может дописать отчёт перед выходом.",
+                "value": "writeQuotaDashboardResult(err)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/main.go:512",
+                "text": "При SIGTERM сбор отменяется через signal.NotifyContext. После возврата сбора команда всё ещё печатает отчёт. Это проверено штатным тиком."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/quota.go:644",
+          "location": "tools/dashboard/quota_test.go:350",
+          "observation": "В тесте выбора каталога замена перехватывает dir и возвращает ошибку без вызова процесса.",
+          "result": "checked",
+          "comment_quote": "Тест подставляет вызов обновления без подъёма клиента.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/quota_test.go:350",
+                "text": "В тесте выбора каталога замена перехватывает dir и возвращает ошибку без вызова процесса.",
+                "quote": "Тест подставляет вызов обновления без подъёма клиента.",
+                "value": "return \"\", \"\", err",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/quota_test.go:350",
+                "text": "В тесте выбора каталога замена перехватывает dir и возвращает ошибку без вызова процесса."
               }
             ]
           }
@@ -12591,8 +12735,8 @@
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину.",
+      "result": "checked",
+      "reason": "Описание полученного отчёта сверено с таймаутом, отказом скрипта, запретом запуска и отсутствием файла.",
       "evidence": [
         {
           "object": "tools/agentctl/README.md:662",
@@ -12679,14 +12823,14 @@
           }
         },
         {
-          "object": "tools/dashboard/README.md:2743",
+          "object": "tools/dashboard/README.md:2745",
           "location": "tools/dashboard/static/app.js:21618",
           "observation": "Следующий опрос ставится после await. Чтение тела включено в срок десять секунд. После отмены следует один повтор на видимой вкладке.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/dashboard/README.md:2743",
+                "location": "tools/dashboard/README.md:2745",
                 "text": "Описание поведения.",
                 "quote": "На открытой главной блок подписок перечитывается через 30 секунд после"
               }
@@ -12721,14 +12865,14 @@
           }
         },
         {
-          "object": "tools/dashboard/README.md:2745",
+          "object": "tools/dashboard/README.md:2747",
           "location": "tools/dashboard/static/app.js:21620",
           "observation": "Таймер 10000 отправляет abort и остаётся активен до чтения тела.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/dashboard/README.md:2745",
+                "location": "tools/dashboard/README.md:2747",
                 "text": "Описание поведения.",
                 "quote": "целиком до 10 секунд. По истечении срока браузер отменяет запрос и сразу"
               }
@@ -12742,14 +12886,14 @@
           }
         },
         {
-          "object": "tools/dashboard/README.md:2746",
+          "object": "tools/dashboard/README.md:2748",
           "location": "tools/dashboard/static/app.js:21637",
           "observation": "Единственный повтор следует из readQuota. Ошибка не меняет quotaView.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "tools/dashboard/README.md:2746",
+                "location": "tools/dashboard/README.md:2748",
                 "text": "Описание поведения.",
                 "quote": "повторяет его один раз. Пока новый ответ не пришёл, в блоке остаются прежние"
               }
@@ -12847,23 +12991,51 @@
           }
         },
         {
+          "object": "Описание отчёта при истечении срока",
+          "location": "tools/dashboard/README.md:2743",
+          "observation": "На ea54feaa3 настоящий agentctl после SIGTERM вернул причину завершившегося съёмщика. В API и журнале остались причина и таймаут, снимки сохранили 24% и 20%.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/dashboard/README.md:2744",
+                "text": "Отчёт относится к данным, успевшим дойти от agentctl.",
+                "quote": "отчёта, который agentctl успел вернуть. Журнал сохраняет полученный stderr."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/quota.go:655",
+                "text": "На ea54feaa3 настоящий agentctl после SIGTERM вернул причину завершившегося съёмщика. В API и журнале остались причина и таймаут, снимки сохранили 24% и 20%."
+              },
+              {
+                "location": "tools/dashboard/quota.go:662",
+                "text": "Журнал получает накопленный stderr через ошибку срока."
+              }
+            ]
+          }
+        },
+        {
           "object": "Полный отчёт в журнале",
-          "location": "tools/dashboard/quota.go:847",
-          "observation": "Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину.",
-          "result": "violated",
-          "heading": "### При отмене тика теряется готовый отчёт",
+          "location": "tools/dashboard/quota.go:865",
+          "observation": "Демон пишет полученный stderr целиком по обещанию README. В штатных тиках проверены разные маркеры в длинном отчёте, подавление точного повтора и причина ранее завершившегося съёмщика при таймауте.",
+          "result": "checked",
           "facts": {
             "statement": [
               {
                 "location": "tools/dashboard/README.md:2741",
-                "text": "Журнал обещает полный отчёт.",
+                "text": "Описание журнала тика.",
                 "quote": "выхода и полный отчёт видны в журнале демона."
               }
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/peers.go:469",
-                "text": "Первый обычный съёмщик завершился с кодом 1, второй ждал отмены. На выходе cmd.Output были JSON и stderr с причиной первого отказа. Помощник вернул только общий таймаут. API и журнал потеряли полученную причину."
+                "location": "tools/dashboard/quota.go:662",
+                "text": "Добавляется полученный stderr."
+              },
+              {
+                "location": "tools/dashboard/quota.go:865",
+                "text": "В журнал передаётся текст полной ошибки."
               }
             ]
           }
@@ -12874,15 +13046,16 @@
         "tools/agentctl/README.md:665",
         "tools/agentctl/README.md:667",
         "tools/agentctl/README.md:669",
-        "tools/dashboard/README.md:2743",
-        "tools/agentctl/usage.go:331",
         "tools/dashboard/README.md:2745",
-        "tools/dashboard/README.md:2746",
+        "tools/agentctl/usage.go:331",
+        "tools/dashboard/README.md:2747",
+        "tools/dashboard/README.md:2748",
         "tools/dashboard/README.md:2735",
         "tools/agentctl/README.md:683",
         "tools/dashboard/README.md:2738",
         "Полный отчёт в журнале",
-        "Путь в журнале"
+        "Путь в журнале",
+        "Описание отчёта при истечении срока"
       ]
     },
     {
@@ -12945,6 +13118,12 @@
           "object": "Длинный stderr",
           "location": "tools/dashboard/quota_recovery_test.go:250",
           "observation": "Два отказа различаются в середине потока, затем повторяется второй. Тест входит в тот же коммит.",
+          "result": "checked"
+        },
+        {
+          "object": "Красный прогон отчёта по сроку",
+          "location": "tools/dashboard/quota_recovery_test.go:281",
+          "observation": "Regcheck подтвердил красноту на d8977221af с выделением неизменённого тела запуска в runQuotaRefresh для короткого срока. На ea54feaa3 тот же тест зелёный.",
           "result": "checked"
         }
       ]
@@ -13061,6 +13240,12 @@
           "object": "tools/dashboard/quota_recovery_test.go:204",
           "location": "tools/dashboard/quota_recovery_test.go:204",
           "observation": "Штатный тик с реальным agentctl передал permission denied для файла 0644, сохранил снимки 24% и 20% и отдельный отказ соседа. Скрипт с кодом 1 и пустым stderr дал запасной текст. Оба случая проверены в TestQuotaRecoveryWhileOrdinaryRefreshRuns; regcheck красный на ce53d23f04.",
+          "result": "checked"
+        },
+        {
+          "object": "Отчёт по сроку на границе API и журнала",
+          "location": "tools/dashboard/quota_recovery_test.go:286",
+          "observation": "Штатный тик и реальный агент подтвердили передачу причины и срока в API и журнал. Отдельные TestQuotaRefreshDetail и TestQuotaRefreshDeadlineAllowsCleanup проверяют декодирование и окно сигнала.",
           "result": "checked"
         }
       ]
@@ -13397,7 +13582,6 @@
           "location": "tools/agentctl/usage_test.go:1697",
           "observation": "Соседний тест проверяет отдельное условие на другой границе.",
           "result": "checked",
-          "kind": "single",
           "check": "overlap",
           "facts": {
             "first": [
@@ -13422,7 +13606,8 @@
                 "value": "system"
               }
             ]
-          }
+          },
+          "kind": "single"
         },
         {
           "object": "tools/dashboard/quota_test.go:632",
@@ -13457,7 +13642,6 @@
           "location": "tools/dashboard/testdata/poc_quotafail.mjs:143",
           "observation": "Соседний тест проверяет отдельное условие на другой границе.",
           "result": "checked",
-          "kind": "single",
           "check": "overlap",
           "facts": {
             "first": [
@@ -13482,7 +13666,8 @@
                 "value": "system"
               }
             ]
-          }
+          },
+          "kind": "single"
         },
         {
           "object": "tools/dashboard/quota_test.go:792",
@@ -13517,7 +13702,6 @@
           "location": "tools/dashboard/testdata/quota_home_browser.mjs:64",
           "observation": "Соседний тест проверяет отдельное условие на другой границе.",
           "result": "checked",
-          "kind": "single",
           "check": "overlap",
           "facts": {
             "first": [
@@ -13542,7 +13726,8 @@
                 "value": "component"
               }
             ]
-          }
+          },
+          "kind": "single"
         },
         {
           "object": "tools/agentctl/usage_test.go:1702",
@@ -13578,7 +13763,6 @@
           "observation": "В CLI сравниваются оба файла после параллельного старта. В компонентном тесте файл читается до освобождения общего замка, покрытие этого входа в CLI отсутствует.",
           "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
@@ -13602,7 +13786,8 @@
                 "value": "integration"
               }
             ]
-          }
+          },
+          "kind": "single"
         },
         {
           "object": "tools/agentctl/usage_test.go:1744",
@@ -13638,7 +13823,6 @@
           "observation": "Проверка CLI наблюдает владение замком запущенным съёмщиком. Компонентная проверяет, что конкурент не записал снимок, а также ожидание, срок и отмену.",
           "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
@@ -13662,15 +13846,15 @@
                 "value": "integration"
               }
             ]
-          }
+          },
+          "kind": "single"
         },
         {
           "object": "tools/agentctl/main_test.go:206",
           "location": "tools/agentctl/main_test.go:206",
-          "check": "overlap",
-          "result": "pending",
-          "heading": "### Открытые проверки по правилам",
           "observation": "Какие из утверждений CLI и интеграционного теста дашборда проверяют один дефект, а какие подтверждают переход между компонентами?",
+          "result": "pending",
+          "check": "overlap",
           "facts": {
             "question": [
               {
@@ -13678,7 +13862,8 @@
                 "location": "tools/agentctl/main_test.go:206"
               }
             ]
-          }
+          },
+          "heading": "### Открытые проверки по правилам"
         },
         {
           "object": "tools/dashboard/quota_recovery_test.go:127",
@@ -13699,10 +13884,9 @@
         {
           "object": "tools/dashboard/quota_recovery_test.go:127",
           "location": "tools/dashboard/quota_recovery_test.go:127",
-          "check": "overlap",
+          "observation": "После исправления надо сверить, какое утверждение о тексте stderr остаётся на границе API, а какое относится к отображению.",
           "result": "pending",
           "heading": "### Открытые проверки по правилам",
-          "observation": "После исправления надо сверить, какое утверждение о тексте stderr остаётся на границе API, а какое относится к отображению.",
           "facts": {
             "question": [
               {
@@ -13710,7 +13894,8 @@
                 "text": "Какие проверки останутся отдельными для вывода stderr и отображения готовой причины?"
               }
             ]
-          }
+          },
+          "check": "overlap"
         },
         {
           "object": "tools/dashboard/quota_recovery_test.go:250",
@@ -13728,7 +13913,7 @@
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/quota.go:847",
+                "location": "tools/dashboard/quota.go:865",
                 "text": "Текст, переданный командой штатному логгеру."
               }
             ],
@@ -13746,7 +13931,6 @@
           "observation": "Браузер проверяет короткое представление в API и DOM. Маркер из середины stderr проверяется только у границы журнала.",
           "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
@@ -13771,7 +13955,52 @@
                 "value": "system"
               }
             ]
+          },
+          "kind": "single"
+        },
+        {
+          "object": "Отчёт по сроку",
+          "location": "tools/dashboard/quota_recovery_test.go:281",
+          "observation": "Удаление ветки возврата stdout по сроку ломает проверку причины в API. Проверка журнала обнаруживает потерю stderr.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:282",
+                "text": "Причина пришла в API.",
+                "quote": "!strings.Contains(after.Fail.Detail, confirmed)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:278",
+                "text": "Данные читаются вызовом handleQuota."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/peers.go:473",
+                "text": "Возврат nil при сроке теряет JSON. Проверено красным прогоном."
+              }
+            ]
           }
+        },
+        {
+          "object": "Отчёт по сроку",
+          "location": "tools/dashboard/quota_recovery_test.go:286",
+          "observation": "Отдельный тест SIGTERM не проверяет сохранение отчёта. Сопоставление утверждений обоих прогонов ещё не сведено по уровням.",
+          "result": "pending",
+          "check": "overlap",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/quota_recovery_test.go:286",
+                "text": "Какие утверждения теста срока и проверки SIGTERM пересекаются и какую дополнительную гарантию проверяет каждый из них?"
+              }
+            ]
+          },
+          "heading": "### Открытые проверки по правилам"
         }
       ],
       "objects": [
@@ -13782,7 +14011,8 @@
         "tools/agentctl/usage_test.go:1702",
         "tools/agentctl/usage_test.go:1744",
         "tools/dashboard/quota_recovery_test.go:127",
-        "tools/dashboard/quota_recovery_test.go:250"
+        "tools/dashboard/quota_recovery_test.go:250",
+        "Отчёт по сроку"
       ]
     },
     {
@@ -13818,8 +14048,8 @@
       "source": "common-tests",
       "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
       "applicability": "applicable",
-      "result": "checked",
-      "reason": "Выводы проверены по указанным местам на вершине.",
+      "result": "violated",
+      "reason": "Задержка в три секунды до отказа первого скрипта на неизменной вершине приводит к падению обеих проверок контрпробы. Двухсекундный предел отсчитывается до запуска agentctl. События готовности второго скрипта в исходном тесте нет.",
       "evidence": [
         {
           "object": "параллелизм",
@@ -13868,6 +14098,13 @@
           "location": "tools/dashboard/quota_recovery_test.go:97",
           "observation": "Шелл-съёмщик сообщает о начале файлом и ждёт release. Условия проверяются через HTTP с предельным сроком. DOM-тест управляет таймерами и выдачей тела.",
           "result": "checked"
+        },
+        {
+          "object": "Очередность отказа и отмены",
+          "location": "tools/dashboard/quota_recovery_test.go:272",
+          "observation": "Задержка в три секунды до отказа первого скрипта на неизменной вершине приводит к падению обеих проверок контрпробы. Двухсекундный предел отсчитывается до запуска agentctl. События готовности второго скрипта в исходном тесте нет.",
+          "result": "violated",
+          "heading": "### Тест зависит от скорости запуска"
         }
       ]
     },
@@ -13967,8 +14204,8 @@
       "reason": "Сопоставлены вход, действие и потребитель в перечисленных объектах.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:860",
-          "location": "tools/dashboard/quota.go:860",
+          "object": "tools/dashboard/quota.go:878",
+          "location": "tools/dashboard/quota.go:878",
           "observation": "Правится существующая семья quota, новый домен не заводится.",
           "result": "checked"
         }
@@ -13983,8 +14220,8 @@
       "reason": "Сопоставлены вход, действие и потребитель в перечисленных объектах.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Действующий маршрут handleQuota выдаёт результат, JS рисует проценты и время по ответу.",
           "result": "checked"
         }
@@ -13999,8 +14236,8 @@
       "reason": "Сопоставлены вход, действие и потребитель в перечисленных объектах.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Квота берётся из файлов и состояния сервера. Работа с данными доски в сценарии отсутствует.",
           "result": "checked"
         }
@@ -14031,8 +14268,8 @@
       "reason": "Замены ID моделей и запуск нового чата не изменены.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Замены ID моделей и запуск нового чата не изменены.",
           "result": "not_applicable"
         }
@@ -14056,8 +14293,8 @@
       "reason": "Сопоставлены вход, действие и потребитель в перечисленных объектах.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Обработчик сохранил прежний writeJSON и контракт QuotaView.",
           "result": "checked"
         }
@@ -14072,8 +14309,8 @@
       "reason": "Изменения не разбирают транскрипты или вызовы из ответов чата.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Изменения не разбирают транскрипты или вызовы из ответов чата.",
           "result": "not_applicable"
         }
@@ -14088,8 +14325,8 @@
       "reason": "Данные квоты находятся в существующем блоке, поверхность чата не меняется.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Данные квоты находятся в существующем блоке, поверхность чата не меняется.",
           "result": "not_applicable"
         }
@@ -14104,8 +14341,8 @@
       "reason": "PreparedQuestion и обработка ожидания согласия не входят в вызовы квоты.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "PreparedQuestion и обработка ожидания согласия не входят в вызовы квоты.",
           "result": "not_applicable"
         }
@@ -14120,8 +14357,8 @@
       "reason": "Форма taskForm не затронута ни на уровне сервера, ни в DOM.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Форма taskForm не затронута ни на уровне сервера, ни в DOM.",
           "result": "not_applicable"
         }
@@ -14136,8 +14373,8 @@
       "reason": "Форма и операции над prepared-черновиком не вызываются.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Форма и операции над prepared-черновиком не вызываются.",
           "result": "not_applicable"
         }
@@ -14152,8 +14389,8 @@
       "reason": "Проверены входы и результат в указанных местах.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:817",
-          "location": "tools/dashboard/quota.go:817",
+          "object": "tools/dashboard/quota.go:835",
+          "location": "tools/dashboard/quota.go:835",
           "observation": "Память результата квоты защищена существующим s.mu.",
           "result": "checked"
         }
@@ -14168,8 +14405,8 @@
       "reason": "Создание чатов и agentctl exec не меняются. Съём данных использует существующий служебный скрипт.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Создание чатов и agentctl exec не меняются. Съём данных использует существующий служебный скрипт.",
           "result": "not_applicable"
         }
@@ -14184,8 +14421,8 @@
       "reason": "Протокол app-server для чата и завершение хода не меняются. Источник квоты лишь читает лимиты.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Протокол app-server для чата и завершение хода не меняются. Источник квоты лишь читает лимиты.",
           "result": "not_applicable"
         }
@@ -14200,8 +14437,8 @@
       "reason": "Финальные ответы модели и outputSchema не задействованы.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Финальные ответы модели и outputSchema не задействованы.",
           "result": "not_applicable"
         }
@@ -14216,8 +14453,8 @@
       "reason": "Тик квоты не поднимает task-run, не управляет токенами задач и Unix-сокетом.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Тик квоты не поднимает task-run, не управляет токенами задач и Unix-сокетом.",
           "result": "not_applicable"
         }
@@ -14289,8 +14526,8 @@
       "reason": "Сопоставлены вход, действие и потребитель в перечисленных объектах.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:860",
-          "location": "tools/dashboard/quota.go:860",
+          "object": "tools/dashboard/quota.go:878",
+          "location": "tools/dashboard/quota.go:878",
           "observation": "Новый домен отсутствует, изменение в существующем quota.go.",
           "result": "checked"
         }
@@ -14314,8 +14551,8 @@
       "reason": "Восстановление taskhead, PID и состояние остановки не связаны с замком съёма квоты.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Восстановление taskhead, PID и состояние остановки не связаны с замком съёма квоты.",
           "result": "not_applicable"
         }
@@ -14330,8 +14567,8 @@
       "reason": "Операция recovery.py не участвует в съёме.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Операция recovery.py не участвует в съёме.",
           "result": "not_applicable"
         }
@@ -14346,8 +14583,8 @@
       "reason": "Даты снимков не участвуют в определении принадлежности рабочего запуска.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Даты снимков не участвуют в определении принадлежности рабочего запуска.",
           "result": "not_applicable"
         }
@@ -14362,8 +14599,8 @@
       "reason": "Процедура восстановления конвейера не задействована.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Процедура восстановления конвейера не задействована.",
           "result": "not_applicable"
         }
@@ -14405,8 +14642,8 @@
       "reason": "Проверочная утилита с результатом «находки» не вводится. agentctl quota выполняет сбор.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Проверочная утилита с результатом «находки» не вводится. agentctl quota выполняет сбор.",
           "result": "not_applicable"
         }
@@ -14421,8 +14658,8 @@
       "reason": "Рубеж hook-а не меняется.",
       "evidence": [
         {
-          "object": "tools/dashboard/quota.go:531",
-          "location": "tools/dashboard/quota.go:531",
+          "object": "tools/dashboard/quota.go:532",
+          "location": "tools/dashboard/quota.go:532",
           "observation": "Рубеж hook-а не меняется.",
           "result": "not_applicable"
         }

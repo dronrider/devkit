@@ -381,16 +381,16 @@ spend_max = ["week_all"]
 				previous = now.Add(time.Hour)
 			}
 			writeQuota(t, home, "claude", fmt.Sprintf("taken = %s\nweek_all = 12%%\n", previous.Format(quotaTimeLayout)))
-			fetched := previous
+			var cacheFetched time.Time
 			if cache != "missing" {
-				fetched = now.Add(-3 * time.Hour)
+				cacheFetched = now.Add(-3 * time.Hour)
 				if cache == "older" || cache == "blocked-older" {
-					fetched = now.Add(-5 * time.Hour)
+					cacheFetched = now.Add(-5 * time.Hour)
 				}
 				if cache == "fresh" {
-					fetched = now.Add(-time.Minute)
+					cacheFetched = now.Add(-time.Minute)
 				}
-				write(filepath.Join(home, ".claude.json"), fmt.Sprintf(`{"cachedUsageUtilization":{"fetchedAtMs":%d,"utilization":{"limits":[{"kind":"weekly_all","percent":18,"resets_at":%q}]}}}`, fetched.UnixMilli(), now.Add(24*time.Hour).Format(time.RFC3339)), 0o644)
+				write(filepath.Join(home, ".claude.json"), fmt.Sprintf(`{"cachedUsageUtilization":{"fetchedAtMs":%d,"utilization":{"limits":[{"kind":"weekly_all","percent":18,"resets_at":%q}]}}}`, cacheFetched.UnixMilli(), now.Add(24*time.Hour).Format(time.RFC3339)), 0o644)
 			}
 			if cache == "blocked" || cache == "blocked-older" {
 				quotaDir := filepath.Join(home, ".devkit", "quota")
@@ -403,7 +403,6 @@ spend_max = ["week_all"]
 					os.Remove(probe.Name())
 					t.Skip("запись доступна в каталоге без права записи")
 				}
-				fetched = now.Add(-4 * time.Hour)
 			}
 
 			ready, err := os.ReadFile("../agentctl/testdata/pane-ready.txt")
@@ -460,7 +459,7 @@ exit 0
 			used := view.Harnesses[0].Buckets[0].Used
 			if cache == "fresh" {
 				if used != 18 || view.Fail != nil || view.Harnesses[0].Stale ||
-					view.Harnesses[0].Taken != fetched.Format(quotaTimeLayout) {
+					view.Harnesses[0].Taken != cacheFetched.Format(quotaTimeLayout) {
 					t.Fatalf("свежий кеш должен стать снимком без отказа: %d, %+v", used, view.Fail)
 				}
 				if _, err := os.Stat(filepath.Join(stub, "entered")); !os.IsNotExist(err) {
@@ -477,11 +476,10 @@ exit 0
 			}
 			stage := "не удалось повторить запрос панели /usage"
 			want := 12
-			switch cache {
-			case "older":
-				fetched = previous
-			case "stale", "future":
+			wantTaken := previous
+			if cache == "stale" || cache == "future" {
 				want = 18
+				wantTaken = cacheFetched
 			}
 			if cache == "blocked" || cache == "blocked-older" {
 				writeFailure := "не удалось записать резервный снимок"
@@ -493,7 +491,7 @@ exit 0
 					t.Error("журнал потерял причину отказа записи")
 				}
 			}
-			if used != want || !view.Harnesses[0].Stale || view.Harnesses[0].Taken != fetched.Format(quotaTimeLayout) || view.Fail == nil || view.Fail.Detail != "харнес claude: "+stage || !strings.Contains(log.String(), "DK1802-TMUX:") {
+			if used != want || !view.Harnesses[0].Stale || view.Harnesses[0].Taken != wantTaken.Format(quotaTimeLayout) || view.Fail == nil || view.Fail.Detail != "харнес claude: "+stage || !strings.Contains(log.String(), "DK1802-TMUX:") {
 				t.Fatalf("ждали %d%% с прежней давностью, этап %q в API и причину tmux в журнале", want, stage)
 			}
 		})

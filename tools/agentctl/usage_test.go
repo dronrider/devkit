@@ -1605,7 +1605,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 		stale := "taken = " + at(testNow.Add(-2*time.Hour)) +
 			"\nweek_all = 40% сброс " + at(testNow.Add(halfWindow)) + "\n"
 		q := scriptSpec(t, "#!/bin/sh\nprintf '%s' \""+stale+"\"\n")
-		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false)
+		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, "")
 		if err != nil {
 			t.Fatalf("оставленный исход не отказ: %v", err)
 		}
@@ -1629,7 +1629,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 		if err := os.WriteFile(q.Path, []byte(disk), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false)
+		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, "")
 		if err != nil {
 			t.Fatalf("оставленный исход не отказ: %v", err)
 		}
@@ -1649,7 +1649,7 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 		fresh := "taken = " + at(testNow) +
 			"\nweek_all = 40% сброс " + at(testNow.Add(halfWindow)) + "\n"
 		q := scriptSpec(t, "#!/bin/sh\nprintf '%s' \""+fresh+"\"\n")
-		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false)
+		out, err := cmdQuotaRefreshAll([]*quotaSpec{q}, testNow, false, "")
 		if err != nil {
 			t.Fatalf("refresh: %v", err)
 		}
@@ -1657,6 +1657,43 @@ func TestQuotaRefreshAllKept(t *testing.T) {
 			t.Fatalf("свежий съём перестал считаться снятым:\n%s", out)
 		}
 	})
+}
+
+func TestQuotaRefreshAllAlwaysRefresh(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	tick := testNow.Add(10 * time.Minute)
+	codex := scriptSpec(t, "#!/bin/sh\nprintf '%s\\n' 'taken = "+at(tick)+"' 'week_all = 24%'\n")
+	codex.Harness = "codex"
+	other := scriptSpec(t, "#!/bin/sh\nexit 1\n")
+	initial := "taken = " + at(testNow) + "\nweek_all = 12%\n"
+	seedSnapshot(t, codex, initial)
+	otherBefore := seedSnapshot(t, other, initial)
+	specs := []*quotaSpec{codex, other}
+
+	if _, err := cmdQuotaRefreshAll(specs, tick, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	sameFile(t, codex.Path, []byte(initial))
+
+	out, err := cmdQuotaRefreshAll(specs, tick, true, "codex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "снято 1, свежих 1") {
+		t.Fatalf("на тике ожидали один новый снимок Codex: %s", out)
+	}
+	snap, err := codex.read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	week, ok := snap.bucket("week_all")
+	if !snap.Taken.Equal(tick) || !ok || week.Used != 0.24 {
+		t.Fatalf("снимок Codex после тика: %+v", snap)
+	}
+	sameFile(t, other.Path, otherBefore)
+	if !snap.fresh(tick.Add(30 * time.Minute)) {
+		t.Fatal("снимок Codex должен быть пригоден для подбора модели через полчаса")
+	}
 }
 
 // TestPanelDir: клиент для съёма панели поднимается в каталоге, которому он

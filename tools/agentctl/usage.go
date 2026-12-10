@@ -380,7 +380,7 @@ func cmdQuotaRefresh(q *quotaSpec, now time.Time, ifStale bool) (string, bool, e
 // цифры прежними. Считать такое за «снято» значило бы врать журналу: снимок
 // при этом протух по-прежнему, и следующий тик обязан переснимать, что он по
 // --if-stale и делает.
-func cmdQuotaRefreshAll(specs []*quotaSpec, now time.Time, ifStale bool) (string, error) {
+func cmdQuotaRefreshAll(specs []*quotaSpec, now time.Time, ifStale bool, alwaysRefresh string) (string, error) {
 	lock := refreshLockPath()
 	if !takeRefreshLock(lock, now) {
 		return fmt.Sprintf("съём уже идёт (замок %s), второй раз не снимаем", lock), nil
@@ -389,7 +389,7 @@ func cmdQuotaRefreshAll(specs []*quotaSpec, now time.Time, ifStale bool) (string
 	var oks, fails []string
 	var snapped, fresh, kept int
 	for _, q := range specs {
-		if ifStale {
+		if ifStale && q.Harness != alwaysRefresh {
 			if s, err := q.read(); err == nil && !s.empty() && s.fresh(now) {
 				fresh++
 				oks = append(oks, fmt.Sprintf("харнес %s: снимок свежий (возраст %s при пороге %s), не снимаем",

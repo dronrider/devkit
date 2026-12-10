@@ -85,6 +85,42 @@ test("сетевой сбой оставляет квоту и выбор руч
   assert.deepEqual(Array.from(sandbox.harnesses(), (h) => h.name), ["active", "missing"]);
 });
 
+for (const { title, before, after, failure } of [
+  {
+    title: "более новый сетевой сбой не отбрасывает отключение",
+    before: enabled,
+    after: disabled,
+    failure: () => Promise.reject(new Error("сеть недоступна")),
+  },
+  {
+    title: "более новый отказ agentctl не отбрасывает включение",
+    before: disabled,
+    after: enabled,
+    failure: () => ({ harnesses: [], quota_profiles: null, note: "agentctl не ответил" }),
+  },
+]) {
+  test(title, async () => {
+    let read = () => before;
+    const { sandbox, names } = await screen(() => read());
+    const launchNames = () => Array.from(sandbox.harnesses(), (h) => h.name);
+    let respond;
+    const pending = new Promise((resolve) => { respond = resolve; });
+    read = () => pending;
+    await sandbox.loadHarnesses();
+
+    read = failure;
+    await sandbox.loadHarnesses();
+    await settle();
+    const launchAfterFailure = launchNames();
+
+    respond(after);
+    await settle();
+    assert.deepEqual(names(), after === disabled ? initial : ["active", "missing", "paused", "unlisted"]);
+    assert.deepEqual(launchAfterFailure, before.harnesses.map((h) => h.name));
+    assert.deepEqual(launchNames(), after.harnesses.map((h) => h.name));
+  });
+}
+
 test("повтор списка сохраняет узел под фокусом, а смена списка возвращает фокус", async () => {
   let layout = disabled;
   const { sandbox, box, names } = await screen(() => layout);

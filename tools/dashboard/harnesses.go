@@ -348,24 +348,31 @@ func (v HarnessView) byDefault() *Harness {
 // руками, поэтому подпроцесс за ней ходит не чаще раза в полминуты.
 const harnessTTL = 30 * time.Second
 
-// harnesses отдаёт раскладку, свежую или из памяти. Ответ с причиной вместо
-// списка не запоминается вовсе: «agentctl не нашёлся» это причина, а не ответ,
-// и поставленный бинарь обязан доезжать до экрана сразу, а не по выходе срока
-// (то же правило, что у доски в cache.go).
+// harnesses отдаёт раскладку, свежую или из памяти. При ошибке чтения или
+// пустом списке запуска следующий запрос снова читает agentctl.
 func (s *server) harnesses() HarnessView {
 	now := s.now()
 	s.mu.Lock()
-	v, born := s.harn, s.harnBorn
-	s.mu.Unlock()
-	if v != nil && now.Sub(born) < harnessTTL {
+	if v := s.harn; v != nil && len(v.Harnesses) > 0 && now.Sub(s.harnBorn) < harnessTTL {
+		s.mu.Unlock()
 		return *v
 	}
+	s.harnRead++
+	read := s.harnRead
+	s.mu.Unlock()
+
 	got := readHarnesses()
-	if len(got.Harnesses) > 0 {
-		s.mu.Lock()
-		s.harn, s.harnBorn = &got, now
-		s.mu.Unlock()
+	if got.QuotaProfiles == nil {
+		return got
 	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// Даже при пустом списке запуска успешное чтение задаёт порядок ответов.
+	if read < s.harnAccepted {
+		return *s.harn
+	}
+	s.harn, s.harnBorn, s.harnAccepted = &got, now, read
 	return got
 }
 

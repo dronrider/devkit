@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Подписки машины и запуск на выбранной (DK-326). Живого agentctl в тестах нет,
@@ -146,6 +148,60 @@ func TestReadHarnessQuotaProfiles(t *testing.T) {
 	writeScript(t, bin, "agentctl", "exit 1")
 	if profiles := readHarnesses().QuotaProfiles; profiles != nil {
 		t.Errorf("ошибка чтения: %+v, жду null", profiles)
+	}
+}
+
+func TestHarnessesCacheKeepsNewerProfiles(t *testing.T) {
+	for _, otherEnabled := range []bool{true, false} {
+		t.Run(fmt.Sprintf("другой_профиль_включён=%t", otherEnabled), func(t *testing.T) {
+			bin := t.TempDir()
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			work := t.TempDir()
+			swapClientHome(t, work)
+			started := filepath.Join(work, "started")
+			finish := filepath.Join(work, "finish")
+			layout := func(enabled bool) string {
+				return fmt.Sprintf(`{"harnesses":[{"name":"paused","enabled":%t,"bin":"client"},
+				{"name":"other","enabled":%t,"bin":"client"}]}`, enabled, otherEnabled)
+			}
+			slow := blockingScript(started, finish, fmt.Sprintf("echo '%s'", layout(true)))
+			writeScript(t, bin, "agentctl", fmt.Sprintf("if [ ! -f %q ]; then\n%s\nelse\necho '%s'\nfi",
+				started, slow, layout(false)))
+			t.Cleanup(func() { release(t, finish) })
+			now := time.Now()
+			s := &server{now: func() time.Time { return now }}
+			request := func() *httptest.ResponseRecorder {
+				w := httptest.NewRecorder()
+				s.handleHarnesses(w, httptest.NewRequest("GET", "/api/harnesses", nil))
+				return w
+			}
+			check := func(w *httptest.ResponseRecorder) {
+				t.Helper()
+				var v HarnessView
+				if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil || w.Code != http.StatusOK {
+					t.Fatalf("ответ /api/harnesses: %d %s (%v)", w.Code, w.Body, err)
+				}
+				want := []quotaProfile{{Name: "paused"}, {Name: "other", Enabled: otherEnabled}}
+				if !slices.Equal(v.QuotaProfiles, want) {
+					t.Errorf("профили квоты: %+v, жду %+v", v.QuotaProfiles, want)
+				}
+			}
+			first := make(chan *httptest.ResponseRecorder, 1)
+			go func() { first <- request() }()
+			for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(started); err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("первое чтение раскладки не началось")
+				}
+			}
+			check(request())
+			release(t, finish)
+			late := <-first
+			check(request())
+			check(late)
+		})
 	}
 }
 

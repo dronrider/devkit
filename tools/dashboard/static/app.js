@@ -1644,7 +1644,7 @@ const SECT_WORD = {
 // подписка появится в списке сама, стоит ей включиться на машине.
 let harnessView = null;
 let harnessRequest = 0;
-let lastHarnessResponse = 0;
+let lastHarnessSuccess = 0;
 let quotaProfiles = [];
 
 // Список читается на каждой сборке экрана. Включённая на машине подписка
@@ -1659,11 +1659,11 @@ async function loadHarnesses() {
   const going = api("/api/harnesses").catch((err) => ({
     ok: false, body: { error: String(err) },
   })).then(({ ok, status, body }) => {
-    if (request < lastHarnessResponse) return;
-    lastHarnessResponse = request;
+    if (request < lastHarnessSuccess) return;
     const first = !harnessView;
-    if (!ok || !Array.isArray(body?.harnesses)) {
-      const note = body?.error || "список подписок не прочитан (" + status + ")";
+    const profiles = body?.quota_profiles;
+    if (!ok || !Array.isArray(body?.harnesses) || (profiles !== undefined && !Array.isArray(profiles))) {
+      const note = body?.error || body?.note || "список подписок не прочитан (" + status + ")";
       if (first) {
         harnessView = { harnesses: [], note };
         paintQuota();
@@ -1672,8 +1672,10 @@ async function loadHarnesses() {
       }
       return;
     }
+    lastHarnessSuccess = request;
     harnessView = body;
-    const changed = updateQuotaProfiles(body);
+    // Старый сервер отдаёт только список запуска.
+    const changed = updateQuotaProfiles(profiles ?? body.harnesses.map(({ name }) => ({ name, enabled: true })));
     if (first || changed) paintQuota();
   });
   if (harnessView) {
@@ -1683,13 +1685,7 @@ async function loadHarnesses() {
   await going;
 }
 
-function updateQuotaProfiles(body) {
-  // Старый сервер отдаёт только список запуска. Явный null означает отказ
-  // чтения профилей, при нём для квоты годится прежний список.
-  const profiles = body.quota_profiles === undefined
-    ? body.harnesses.map(({ name }) => ({ name, enabled: true }))
-    : body.quota_profiles;
-  if (!Array.isArray(profiles)) return false;
+function updateQuotaProfiles(profiles) {
   const sorted = [...profiles].sort((a, b) => a.name.localeCompare(b.name));
   const changed = sorted.length !== quotaProfiles.length || sorted.some((profile, i) =>
     profile.name !== quotaProfiles[i].name || profile.enabled !== quotaProfiles[i].enabled);

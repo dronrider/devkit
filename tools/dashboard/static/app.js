@@ -1643,7 +1643,9 @@ const SECT_WORD = {
 // agentctl. Имён харнесов в клиенте нет ни одного, как и в сервере: третья
 // подписка появится в списке сама, стоит ей включиться на машине.
 let harnessView = null;
-let quotaProfiles = null;
+let harnessRequest = 0;
+let lastHarnessResponse = 0;
+let quotaProfiles = [];
 
 // Список читается на каждой сборке экрана. Включённая на машине подписка
 // появляется в кнопке запуска без перезагрузки страницы. Стоит это
@@ -1653,21 +1655,46 @@ let quotaProfiles = null;
 // мгновение назад. Ожидание на каждом переходе стоило человеку круга по сети
 // перед формой задачи (замер poc_bench_task).
 async function loadHarnesses() {
+  const request = ++harnessRequest;
   const going = api("/api/harnesses").catch((err) => ({
     ok: false, body: { error: String(err) },
-  })).then((r) => {
-    harnessView = r.ok && r.body ? r.body
-      : { harnesses: [], note: r.body.error || "список подписок не прочитан (" + r.status + ")" };
-    if (Array.isArray(harnessView.quota_profiles)) {
-      quotaProfiles = harnessView.quota_profiles;
+  })).then(({ ok, status, body }) => {
+    if (request < lastHarnessResponse) return;
+    lastHarnessResponse = request;
+    const first = !harnessView;
+    if (!ok || !Array.isArray(body?.harnesses)) {
+      const note = body?.error || "список подписок не прочитан (" + status + ")";
+      if (first) {
+        harnessView = { harnesses: [], note };
+        paintQuota();
+      } else {
+        console.error(note);
+      }
+      return;
     }
-    paintQuota();
+    harnessView = body;
+    const changed = updateQuotaProfiles(body);
+    if (first || changed) paintQuota();
   });
   if (harnessView) {
     going.catch(console.error);
     return;
   }
   await going;
+}
+
+function updateQuotaProfiles(body) {
+  // Старый сервер отдаёт только список запуска. Явный null означает отказ
+  // чтения профилей, при нём для квоты годится прежний список.
+  const profiles = body.quota_profiles === undefined
+    ? body.harnesses.map(({ name }) => ({ name, enabled: true }))
+    : body.quota_profiles;
+  if (!Array.isArray(profiles)) return false;
+  const sorted = [...profiles].sort((a, b) => a.name.localeCompare(b.name));
+  const changed = sorted.length !== quotaProfiles.length || sorted.some((profile, i) =>
+    profile.name !== quotaProfiles[i].name || profile.enabled !== quotaProfiles[i].enabled);
+  if (changed) quotaProfiles = sorted;
+  return changed;
 }
 
 function harnesses() {
@@ -20591,6 +20618,7 @@ async function renderHome(projects) {
   // непрерывным сквозь перерисовку, какую бы она ни пришла.
   const wasTyping = document.activeElement && document.activeElement.classList &&
     document.activeElement.classList.contains("qtext");
+  const quotaWasFocused = quotaWhyFocused(document.getElementById("quota-card"));
   // Своя раскладка главной держится классом колонки: карточки главной несут
   // вертикальные отступы, прочие экраны раскладываются своими правилами
   // (находка 3 DK-1503).
@@ -20652,6 +20680,7 @@ async function renderHome(projects) {
   resCard.id = "res-card";
   groups.append(resCard);
   paintQuota();
+  if (quotaWasFocused) quota.querySelector(".qwhy-b")?.focus({ preventScroll: true });
   paintResources();
 }
 
@@ -21561,7 +21590,7 @@ function quotaNodes(view, withHead) {
   if (view.fail && view.fail.reason) {
     out.push(...quotaFailNodes(view.fail));
   }
-  for (const h of quotaEvery(view, quotaProfiles || harnesses())) {
+  for (const h of quotaEvery(view, quotaProfiles)) {
     out.push(el("div", "qsub", h.plan ? h.name + " (Token Plan)" : h.name));
     // Подписка без снимка стоит строкой со словами, а не пропуском: список
     // снимков собирается по файлам каталога, и подписка без съёмщика не
@@ -21596,14 +21625,22 @@ function quotaNodes(view, withHead) {
   return out;
 }
 
+function quotaWhyFocused(box) {
+  const active = document.activeElement;
+  return active?.classList.contains("qwhy-b") && box?.contains(active);
+}
+
 // paintQuota рисует блок там, где он сейчас есть: колонка стоит над любым
 // экраном, карточка живёт только на главной и несёт свой заголовок, потому что
 // шапки раздела колонки на ней нет.
 function paintQuota() {
-  const col = document.getElementById("quota");
-  if (col) col.replaceChildren(...quotaNodes(quotaView, false));
-  const card = document.getElementById("quota-card");
-  if (card) card.replaceChildren(...quotaNodes(quotaView, true));
+  for (const id of ["quota", "quota-card"]) {
+    const box = document.getElementById(id);
+    if (!box) continue;
+    const focused = quotaWhyFocused(box);
+    box.replaceChildren(...quotaNodes(quotaView, id === "quota-card"));
+    if (focused) box.querySelector(".qwhy-b")?.focus({ preventScroll: true });
+  }
 }
 
 async function refreshQuota() {

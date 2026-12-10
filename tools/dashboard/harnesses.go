@@ -95,7 +95,7 @@ type HarnessView struct {
 	ProfileDir string    `json:"-"`
 	Harnesses  []Harness `json:"harnesses"`
 	// При ошибке чтения quota_profiles равно null. Пустой список означает,
-	// что раскладка прочитана и в ней нет профилей.
+	// что раскладка прочитана и в ней нет профилей с известным состоянием.
 	QuotaProfiles []quotaProfile `json:"quota_profiles"`
 	// ExecRotateTokens это порог ротации исполнителя-субагента: суммарный
 	// контекст, после которого диспетчер отдаёт следующее задание свежему

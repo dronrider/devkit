@@ -350,7 +350,7 @@ func (s *server) handleTaskCreate(w http.ResponseWriter, r *http.Request) {
 	// Кривой ранг, пустой заголовок и незнакомый тип отбивает утилита своими
 	// словами: правду про формат строки держит она.
 	if strings.TrimSpace(body.Body) != "" {
-		args = append(args, "--body-file", "-")
+		args = append(args, "--body-file", "-", "--defer-ui-classification")
 	}
 	out, code, err := s.taskctlWriteIn(found.Path, body.Body, args...)
 	if err != nil {

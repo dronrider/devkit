@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -999,5 +1001,44 @@ func TestDraftQuickEmpty(t *testing.T) {
 	}
 	if text := body(t, resp); !strings.Contains(text, "поле обязательно для заполнения") {
 		t.Errorf("отказ пустой записи не теми словами: %s", text)
+	}
+}
+
+func TestTaskCreateWithUIPolicy(t *testing.T) {
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, c, _ := tasksEnv(t)
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command(realGit, append([]string{"-C", e.proj}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "-b", "main")
+	git("config", "user.name", "test")
+	git("config", "user.email", "test@example.invalid")
+	git("add", ".")
+	git("commit", "-qm", "board")
+	policy := fmt.Sprintf(`{"version":1,"board_commit":%q}`, git("rev-parse", "HEAD"))
+	if err := os.WriteFile(filepath.Join(e.proj, "docs", ".ui-policy.json"), []byte(policy), 0644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "docs/.ui-policy.json")
+	git("commit", "-qm", "policy")
+	writeScript(t, e.bin, "git", fmt.Sprintf(`if [ "$3" = push ]; then exit 0; fi
+exec %q "$@"`, realGit))
+	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/tasks", taskCreateJSON(t, `{"title":"Ручная задача","r_parts":[25,1,1,0,0]}`))
+	got := newResp(t, resp, "ручное создание при политике UI")
+	id, _ := got["id"].(string)
+	if id == "" {
+		t.Fatalf("нет ID: %v", got)
+	}
+	if !strings.Contains(readFile(t, filepath.Join(e.proj, "docs", "TASKS.md")), id) {
+		t.Fatalf("нет строки %s", id)
 	}
 }

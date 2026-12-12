@@ -1,10 +1,13 @@
 package main
 
 import (
+	"flag"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 const fixtureRankReasons = "- Серьёзность 0: работа продолжается.\n- Ценность 1: касается одного сценария.\n- Неопределённость 1: место правки известно.\n- Поправка на баг 0: новая работа.\n- Рычаг 1: убирает повторный разбор.\n"
@@ -132,5 +135,92 @@ func TestPromotedDraftPreservesProtection(t *testing.T) {
 	}
 	if !strings.Contains(body, "защита: locked") || !strings.Contains(body, "Тип task, источник mail") {
 		t.Fatalf("provenance: %s", body)
+	}
+}
+
+func TestAddRequiresUIClassificationUnderPolicy(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	enableUITestPolicy(t, root)
+	p := AddParams{Title: "Проверка", Type: "bug", Rank: "25+4+2+5+2", Accept: "agent", BodyFile: fixtureAddBody(t, root, "")}
+	before, err := os.ReadFile(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdAdd(root, p); err == nil || !strings.Contains(err.Error(), "Проектирование UI") {
+		t.Fatalf("ожидался отказ с разделом UI: %v", err)
+	}
+	after, err := os.ReadFile(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("доска изменилась")
+	}
+	if _, err := os.Stat(taskFileAbs(root, "XR-008")); !os.IsNotExist(err) {
+		t.Fatalf("карточка создана: %v", err)
+	}
+	body := fixtureTaskBody + "\n## Проектирование UI\n\n```json\n{\"version\":1,\"role\":\"none\",\"reason\":\"интерфейс не меняется\",\"verification\":\"проверить прежний сценарий\"}\n```\n"
+	if err := os.WriteFile(p.BodyFile, []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdAdd(root, p); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, root, "add", ".")
+	gitOut(t, root, "commit", "-qm", "новая задача")
+	if result := uigate.LoadProject(root).LoadWorkAdmission(root, "XR-008").Result; result.Status != "ready" || result.Code != "no-ui" {
+		t.Fatalf("допуск: %+v", result)
+	}
+}
+
+func TestAddUIClassificationVariants(t *testing.T) {
+	for _, tc := range []struct {
+		name, section     string
+		manual, wantError bool
+	}{
+		{"manual missing", "", true, false},
+		{"manual invalid", "## Проектирование UI\n\n```json\n{\"version\":1,\"role\":\"none\"}\n```\n", true, true},
+		{"invalid", "## Проектирование UI\n\n```json\n{\"version\":1,\"role\":\"none\"}\n```\n", false, true},
+		{"design without material", "## Проектирование UI\n\n```json\n{\"version\":1,\"role\":\"implementation\",\"basis\":\"design\",\"subject\":{\"summary\":\"экран\",\"scenarios\":{\"s\":\"сценарий\"},\"elements\":{\"e\":\"элемент\"},\"constraints\":{\"c\":\"граница\"},\"consumers\":{\"c\":\"потребитель\"},\"changes\":{\"c\":\"изменение\"}}}\n```\n", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := setup(t)
+			gitSetup(t, root)
+			enableUITestPolicy(t, root)
+			source := fixtureAddBody(t, root, "")
+			if err := os.WriteFile(source, []byte(fixtureTaskBody+"\n"+tc.section), 0644); err != nil {
+				t.Fatal(err)
+			}
+			p := AddParams{}
+			if tc.manual {
+				fs := flag.NewFlagSet("add", flag.ContinueOnError)
+				addFlags(fs, &p)
+				if err := fs.Parse([]string{"--defer-ui-classification"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			p.Title, p.Type, p.Rank, p.Accept, p.BodyFile = "Проверка", "task", "25+4+2+0+2", "agent", source
+			_, err := cmdAdd(root, p)
+			if (err != nil) != tc.wantError {
+				t.Fatalf("ошибка: %v", err)
+			}
+		})
+	}
+}
+
+func TestAddUIStagingBoardKeepsPreparedPath(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	enableUITestPolicy(t, root)
+	stage, err := newStagingBoard(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stage.Close()
+	source := fixtureAddBody(t, stage.root, "")
+	_, err = cmdAdd(stage.root, AddParams{Title: "Проверка", Type: "task", Rank: "25+4+2+0+2", Accept: "agent", BodyFile: source})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

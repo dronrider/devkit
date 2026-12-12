@@ -410,6 +410,7 @@ func commitFlags(fs *flag.FlagSet, c *CommitOpts) {
 func addFlags(fs *flag.FlagSet, p *AddParams) {
 	fs.StringVar(&p.ID, "id", "", "ID задачи, по умолчанию следующий свободный")
 	fs.StringVar(&p.BodyFile, "body-file", "", "готовая постановка по TASKFORM.md, - читает stdin")
+	fs.BoolVar(&p.DeferUIClassification, "defer-ui-classification", false, "отложить отсутствующую классификацию UI при ручном создании")
 	fs.StringVar(&p.Title, "title", "", "заголовок строки")
 	fs.StringVar(&p.Type, "type", "task", "тип: bug / task / LLD")
 	fs.StringVar(&p.Rank, "rank", "", "разбивка ранга «а+б+в+г+д»")

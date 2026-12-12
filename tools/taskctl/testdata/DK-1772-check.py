@@ -44,7 +44,7 @@ class Board(Project):
         barrier = ["--barrier", "согласие"] if acceptance == "user" else []
         out = self.run("taskctl", "add", "--title", title, "--type", "task",
                        "--rank", rank, "--cost", "S", "--accept", acceptance,
-                       "--body-file", "task.md", *barrier)
+                       "--body-file", "task.md", "--defer-ui-classification", *barrier)
         return re.search(r"\bXR-\d+\b", out)[0]
 
     def activate(self):

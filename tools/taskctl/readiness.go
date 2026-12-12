@@ -9,6 +9,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/draftmeta"
 	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 func prepareTaskBody(root, id string, p AddParams, rank string) (string, bool, error) {
@@ -41,14 +42,12 @@ func prepareTaskBody(root, id string, p AddParams, rank string) (string, bool, e
 			body = string(protected)
 		}
 	case p.BodyFile != "":
-		var data []byte
-		if p.BodyFile == "-" {
-			data, err = io.ReadAll(os.Stdin)
-		} else {
-			data, err = os.ReadFile(p.BodyFile)
-		}
-		if err != nil {
-			return "", false, fmt.Errorf("--body-file: %w", err)
+		data := p.bodyData
+		if !p.bodyRead {
+			data, err = readAddBody(p.BodyFile)
+			if err != nil {
+				return "", false, err
+			}
 		}
 		text := strings.TrimSpace(string(data))
 		if strings.HasPrefix(text, "# ") {
@@ -67,7 +66,43 @@ func prepareTaskBody(root, id string, p AddParams, rank string) (string, bool, e
 			return "", false, fmt.Errorf("%s: %w (прямое создание: --body-file <путь>)", id, err)
 		}
 	}
+	if !promoted {
+		if err := validateAddUI(root, p, body); err != nil {
+			return "", false, err
+		}
+	}
 	return body, promoted, nil
+}
+
+func readAddBody(path string) ([]byte, error) {
+	var data []byte
+	var err error
+	if path == "-" {
+		data, err = io.ReadAll(os.Stdin)
+	} else {
+		data, err = os.ReadFile(path)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("--body-file: %w", err)
+	}
+	return data, nil
+}
+
+func validateAddUI(root string, p AddParams, body string) error {
+	if isStagingBoard(root) || p.BodyFile == "" || !needsDoD(p.Type, p.Title) || !uigate.LoadProject(root).Enforced {
+		return nil
+	}
+	record, err := uigate.ReadRecord(body)
+	if err == nil && record == nil && !p.DeferUIClassification {
+		err = fmt.Errorf("раздел отсутствует или пуст")
+	}
+	if err == nil && record != nil {
+		err = record.Classification.Validate()
+	}
+	if err != nil {
+		return fmt.Errorf("Проектирование UI: %w; дополните --body-file классификацией, для отсутствия UI укажите role: none, reason и verification", err)
+	}
+	return nil
 }
 
 func hasStageSection(doc string) bool {

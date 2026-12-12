@@ -462,7 +462,10 @@ type AddParams struct {
 	// OwnsReserve разрешает занять номер, закреплённый за подготовленной
 	// задачей: его ставит только подтверждение владельца резерва, явное
 	// заведение человека чужой резерв забрать не может (DK-1564, решение 6).
-	OwnsReserve bool
+	OwnsReserve           bool
+	DeferUIClassification bool
+	bodyData              []byte
+	bodyRead              bool
 }
 
 func cmdAdd(root string, p AddParams) (string, error) {
@@ -577,9 +580,17 @@ func cmdAdd(root string, p AddParams) (string, error) {
 		return "", fmt.Errorf("новую задачу в blocked не заводят: блокировать нечего, пока её не взяли в работу; строка ждёт в Backlog, а зависимость от своей задачи ставится через taskctl dep add")
 	}
 	rankLine := fmt.Sprintf("`%d+%d+%d+%d+%d = %d`, %s.", parts[0], parts[1], parts[2], parts[3], parts[4], total, bucket(total))
-	// Свой номер строка получает перед первой записью на диск, а не до
-	// валидации: отказ проверки не сжигает номер в общей области, и счёт доски
-	// не дырявит каждая неудачная попытка заведения.
+	// Прямой ввод проверяется до выдачи номера и читается только один раз.
+	if id == "" && p.BodyFile != "" && !isStagingBoard(root) && needsDoD(p.Type, p.Title) {
+		p.bodyData, err = readAddBody(p.BodyFile)
+		if err != nil {
+			return "", err
+		}
+		p.bodyRead = true
+		if err := validateAddUI(root, p, string(p.bodyData)); err != nil {
+			return "", err
+		}
+	}
 	if id == "" {
 		if id, err = allocID(root, b, arch, drafts); err != nil {
 			return "", err

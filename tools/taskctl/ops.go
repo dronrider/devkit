@@ -580,7 +580,7 @@ func cmdAdd(root string, p AddParams) (string, error) {
 		return "", fmt.Errorf("новую задачу в blocked не заводят: блокировать нечего, пока её не взяли в работу; строка ждёт в Backlog, а зависимость от своей задачи ставится через taskctl dep add")
 	}
 	rankLine := fmt.Sprintf("`%d+%d+%d+%d+%d = %d`, %s.", parts[0], parts[1], parts[2], parts[3], parts[4], total, bucket(total))
-	// Прямой ввод проверяется до выдачи номера и читается только один раз.
+	// Проверка до allocID оставляет номер свободным при отказе.
 	if id == "" && p.BodyFile != "" && !isStagingBoard(root) && needsDoD(p.Type, p.Title) {
 		p.bodyData, err = readAddBody(p.BodyFile)
 		if err != nil {

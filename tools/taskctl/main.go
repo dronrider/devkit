@@ -133,6 +133,7 @@ const usageText = `taskctl: механика канбан-доски docs/TASKS.
   add --title "..." --type bug|task|LLD --rank "а+б+в+г+д" --accept agent|mixed|user
       [--cost S|M|L|XL] [--link "..."] [--status ...] [--id XR-NNN] [--reason "..."]
       [--barrier глаза|доступ|необратимость|секрет|согласие|событие] [--debt]
+      [--defer-ui-classification]            отложить классификацию при ручном вводе
       [--body-file путь|-]                     готовая постановка; без флага только
                                               оформление черновика через --id
                                               завести задачу (по умолчанию в Backlog;

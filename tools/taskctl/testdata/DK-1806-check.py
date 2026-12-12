@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as directory:
     before = (project.root / "docs/TASKS.md").read_bytes()
     args = ("taskctl", "add", "--title", "Проверка", "--type", "task",
             "--rank", "25+4+2+0+1", "--accept", "agent", "--body-file", "task.md")
-    refusal = subprocess.run(args, cwd=project.root, env=project.env, text=True, capture_output=True)
+    refusal = subprocess.run(args, cwd=project.root, env=project.env, text=True, capture_output=True, timeout=30)
     assert refusal.returncode and "Проектирование UI" in refusal.stdout + refusal.stderr, refusal
     assert (project.root / "docs/TASKS.md").read_bytes() == before
     assert not list((project.root / "docs/tasks").glob("XR-*.md"))

@@ -631,7 +631,7 @@ func (s *server) quotaRefreshDir() string {
 // Ожидание замков входит в общий срок съёма.
 const quotaRefreshTimeout = 4 * time.Minute
 
-// После SIGTERM agentctl останавливает съёмщики и освобождает их замки.
+// После SIGTERM ждём завершения agentctl до принудительной остановки.
 const quotaRefreshStopGrace = 5 * time.Second
 
 type quotaRefreshPart string
@@ -879,9 +879,9 @@ func (s *server) quotaKeeper(stop <-chan struct{}) {
 		s.logf("снимок квоты обновлять нечем: agentctl не нашёлся")
 		return
 	}
-	// Первый снимок снимается сразу: демон перезапускается каждой пересборкой,
-	// и ждать десять минут значило бы держать на экране снимок, который к этому
-	// времени уже протух.
+	// Первую попытку обновления делаем до ожидания тика.
+	// Для обычных подписок пригодность снимка проверяет agentctl.
+	// Следующие попытки запускаются по таймеру.
 	t := time.NewTicker(quotaTick)
 	defer t.Stop()
 	s.quotaRefresh(bin)

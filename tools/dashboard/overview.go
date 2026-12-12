@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -110,6 +111,7 @@ type overviewBundle struct {
 	drafts                          []overviewDraft
 	done                            []overviewDone
 	err                             string
+	draftErrors                     []string
 }
 
 // overviewProject собирает вклад одного проекта. Сбор идёт по живой доске:
@@ -149,7 +151,7 @@ func (s *server) overviewProject(p Project, now time.Time) (overviewBundle, erro
 		}
 	}
 	out.goals = s.overviewGoals(p, sects, view.Prefix, rows)
-	out.drafts = overviewDrafts(p.Name, p.Path, overviewDraftLimit)
+	out.drafts, out.draftErrors = overviewDrafts(p.Name, p.Path, overviewDraftLimit)
 	out.done = overviewDoneWeekRows(p.Name, s.archiveRows(p.Path), now, overviewDoneLimit)
 	return out, nil
 }
@@ -189,17 +191,21 @@ func (s *server) overviewGoals(p Project, sects []boardSect, prefix string, rows
 // taskctl: состояние разбора читается тем же загрузчиком, что и накопитель.
 // Порядок по времени файла: «новое без разбора» спрашивает, что записалось
 // последним, а не что стоит первым по ID.
-func overviewDrafts(name, projectPath string, limit int) []overviewDraft {
+func overviewDrafts(name, projectPath string, limit int) ([]overviewDraft, []string) {
 	dir := filepath.Join(projectPath, "docs", "tasks", "drafts")
 	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil
+		return nil, []string{fmt.Sprintf("накопитель: %v", err)}
 	}
 	type held struct {
 		item overviewDraft
 		at   time.Time
 	}
 	var out []held
+	var errors []string
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
 			continue
@@ -207,10 +213,15 @@ func overviewDrafts(name, projectPath string, limit int) []overviewDraft {
 		id := strings.TrimSuffix(e.Name(), ".md")
 		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
 		if err != nil {
+			errors = append(errors, fmt.Sprintf("черновик %s: %v", id, err))
 			continue
 		}
 		state, err := draftproposal.Load(projectPath, id, data)
-		if err != nil || state.State == "history" {
+		if err != nil {
+			errors = append(errors, fmt.Sprintf("черновик %s: %v", id, err))
+			continue
+		}
+		if state.State == "history" {
 			continue
 		}
 		item := overviewDraft{Project: name, ID: id}
@@ -230,7 +241,7 @@ func overviewDrafts(name, projectPath string, limit int) []overviewDraft {
 		}
 		items = append(items, h.item)
 	}
-	return items
+	return items, errors
 }
 
 // overviewDoneWeekRows отбирает из архива закрытое за неделю. Дата закрытия
@@ -374,6 +385,9 @@ func (s *server) overview() overviewView {
 		if b.err != "" {
 			errs = append(errs, projects[i].Name+": "+b.err)
 			continue
+		}
+		for _, err := range b.draftErrors {
+			errs = append(errs, projects[i].Name+": "+err)
 		}
 		view.Overdue = append(view.Overdue, b.overdue...)
 		view.Today = append(view.Today, b.today...)

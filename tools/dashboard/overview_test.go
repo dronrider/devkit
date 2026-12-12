@@ -305,3 +305,22 @@ func TestOverviewDraftsExcludesHistoryBeforeLimit(t *testing.T) {
 		t.Fatalf("история: %+v %v", state, err)
 	}
 }
+
+func TestOverviewReportsBrokenDraftState(t *testing.T) {
+	e, c := ovEnv(t, ovBoardOther)
+	other := filepath.Join(e.home, "projects", "other")
+	ovWriteDraft(t, e.proj, "XR-010", "повреждённая запись", ovDate)
+	ovWrite(t, filepath.Join(e.proj, "docs/tasks/prepared/XR-010.md"), "неверный формат")
+	ovWriteDraft(t, e.proj, "XR-011", "исправная запись", ovDate.Add(-time.Hour))
+	ovWriteDraft(t, other, "OR-301", "запись соседа", ovDate.Add(-2*time.Hour))
+	got := getOverview(t, e, c)
+	if len(got.Errors) == 0 || !strings.Contains(strings.Join(got.Errors, " "), "XR-010") || !strings.Contains(strings.Join(got.Errors, " "), "demo") {
+		t.Fatalf("ошибка состояния не названа: %v", got.Errors)
+	}
+	if ids := ovIDs(got.Drafts); ids != "XR-011,OR-301" {
+		t.Errorf("исправные записи: %s", ids)
+	}
+	if ids := ovIDs(got.Today); ids != "XR-102" {
+		t.Errorf("вклад доски при ошибке черновика потерян: %s", ids)
+	}
+}

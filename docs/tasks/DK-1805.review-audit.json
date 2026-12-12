@@ -1,0 +1,3551 @@
+{
+  "architecture": {
+    "goal": "Главная показывает последние активные черновики, завершённые доступны в истории; ошибки чтения различимы.",
+    "decision": "Сбор обзора читает состояние общим draftproposal.Load, исключает history до сортировки и лимита и собирает ошибки рядом с результатом.",
+    "boundaries": "Форматом и совместимостью состояния владеет internal/draftproposal; overviewDrafts только читает данные, overview добавляет ошибки с проектом, UI показывает errors. Сохранённый исходный файл не удаляется.",
+    "alternative": "Вызов taskctl на каждый проект повторяет запуск процесса и разбор списка; независимый разбор состояния создаёт второй источник правил.",
+    "justification": "Общий загрузчик обеспечивает тот же критерий завершённости, что у taskctl, сохраняя существующий порядок по времени и лимит.",
+    "result": "checked",
+    "evidence": [
+      "tools/dashboard/overview.go:194 отбор, ошибка и порядок",
+      "internal/draftproposal/prepared.go:82 приоритет prepared и legacy",
+      "tools/taskctl/draft.go:237 тот же загрузчик",
+      "tools/dashboard/overview.go:389 включение ошибок в ответ",
+      "tools/dashboard/overview_test.go:284 пять активных и history",
+      "tools/dashboard/overview_test.go:309 ошибка и неповреждённые данные",
+      "base@tools/dashboard/overview.go:192 сортировка по времени до лимита"
+    ]
+  },
+  "base_sha": "f67375537e3af1547f63729194ba87d481085454",
+  "code_hash": "942e14d5b9aa9088ee54c0c61f15d051fff028053c290a6c9c8ec5edcb933fa9",
+  "head_sha": "9e82b38d98ec17ae566581ac3724f081a7bcdfac",
+  "id": "DK-1805",
+  "rules": [
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Функция собирает записи обзора; статус берёт из доменного загрузчика, сортирует и ограничивает результат.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-001",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "draftproposal.Load",
+          "location": "internal/draftproposal/prepared.go:82",
+          "observation": "Обзор вызывает экспортируемый Load с корнем, ID и содержимым записи; разбор и совместимость остаются внутри пакета.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-002",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "draftproposal.Load",
+          "symbol": "Load",
+          "location": "internal/draftproposal/prepared.go:82",
+          "observation": "Разбор состояния владеет доменный пакет; обзор и taskctl пользуются одной реализацией.",
+          "result": "checked",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/draftproposal/prepared.go:82",
+                "text": "Загрузчик выбирает prepared и совместимый старый блок.",
+                "quote": "func Load(root, id string, record []byte) (State, error) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/dashboard/overview.go:219",
+                "text": "Обзор вызывает Load."
+              },
+              {
+                "location": "tools/taskctl/draft.go:237",
+                "text": "Список taskctl вызывает тот же Load."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/draftproposal/prepared.go:82",
+                "text": "Состояние разбора входит в область ответственности draftproposal.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/overview.go:219",
+                "text": "Добавлен вызов общего загрузчика, копия парсера не добавлена."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/draftproposal/prepared.go:82",
+                "text": "Общий пакет internal используется обоими потребителями.",
+                "value": "internal/draftproposal"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-003",
+      "objects": [
+        "draftproposal.Load"
+      ],
+      "reason": "Проверен владелец разбора состояния.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "draftproposal",
+          "location": "tools/dashboard/overview.go:219",
+          "observation": "Использован существующий внутренний пакет, новая внешняя зависимость или слой не вводятся.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-004",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются."
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": [
+        {
+          "object": "overview.drafts",
+          "check": "schema",
+          "location": "tools/dashboard/overview.go:100",
+          "observation": "Поле drafts задано без omitempty и инициализируется пустым массивом.",
+          "result": "checked",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/overview.go:100",
+                "text": "Поле drafts всегда сериализуется как массив; состав определён документацией.",
+                "quote": "Drafts     []overviewDraft `json:\"drafts\"`",
+                "case": "активная запись",
+                "forms": [
+                  "array"
+                ]
+              },
+              {
+                "location": "tools/dashboard/overview.go:100",
+                "text": "Поле drafts всегда сериализуется как массив; состав определён документацией.",
+                "quote": "Drafts     []overviewDraft `json:\"drafts\"`",
+                "case": "завершённая запись",
+                "forms": [
+                  "array"
+                ]
+              },
+              {
+                "location": "tools/dashboard/overview.go:100",
+                "text": "Поле drafts всегда сериализуется как массив; состав определён документацией.",
+                "quote": "Drafts     []overviewDraft `json:\"drafts\"`",
+                "case": "ошибка состояния",
+                "forms": [
+                  "array"
+                ]
+              },
+              {
+                "location": "tools/dashboard/overview.go:100",
+                "text": "Поле drafts всегда сериализуется как массив; состав определён документацией.",
+                "quote": "Drafts     []overviewDraft `json:\"drafts\"`",
+                "case": "нет записей",
+                "forms": [
+                  "array"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "overview.drafts",
+          "check": "output",
+          "location": "tools/dashboard/overview.go:219",
+          "observation": "Проверены активная, history, ошибка и пустой вход.",
+          "result": "checked",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/overview.go:227",
+                "text": "В ответе элемент с ID и проектом.",
+                "case": "активная запись"
+              },
+              {
+                "location": "tools/dashboard/overview.go:224",
+                "text": "Завершённая запись исключается до лимита.",
+                "case": "завершённая запись"
+              },
+              {
+                "location": "tools/dashboard/overview.go:219",
+                "text": "Запись исключается, причина в errors; прочие данные остаются.",
+                "case": "ошибка состояния"
+              },
+              {
+                "location": "tools/dashboard/overview.go:381",
+                "text": "Пустой результат имеет вид [], поле присутствует и не равно null.",
+                "case": "нет записей"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/overview.go:227",
+                "text": "В ответе элемент с ID и проектом.",
+                "case": "активная запись",
+                "forms": [
+                  "array"
+                ]
+              },
+              {
+                "location": "tools/dashboard/overview.go:224",
+                "text": "Завершённая запись исключается до лимита.",
+                "case": "завершённая запись",
+                "forms": [
+                  "array"
+                ]
+              },
+              {
+                "location": "tools/dashboard/overview.go:219",
+                "text": "Запись исключается, причина в errors; прочие данные остаются.",
+                "case": "ошибка состояния",
+                "forms": [
+                  "array"
+                ]
+              },
+              {
+                "location": "tools/dashboard/overview.go:381",
+                "text": "Пустой результат имеет вид [], поле присутствует и не равно null.",
+                "case": "нет записей",
+                "forms": [
+                  "array"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "overview.drafts",
+          "check": "consumer",
+          "location": "tools/dashboard/README.md:1517",
+          "observation": "README описывает отбор, интерфейс показывает строки и ошибки.",
+          "result": "checked",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:13",
+                "text": "В ответе элемент с ID и проектом.",
+                "quote": "Свежие активные записи видны в блоке.",
+                "case": "активная запись"
+              },
+              {
+                "location": "task:13",
+                "text": "Завершённая запись исключается до лимита.",
+                "quote": "Завершённые доступны в истории.",
+                "case": "завершённая запись"
+              },
+              {
+                "location": "base@tools/dashboard/README.md:1522",
+                "text": "Запись исключается, причина в errors; прочие данные остаются.",
+                "quote": "собираются параллельно, отказ одной не отменяет остальных и называется",
+                "case": "ошибка состояния"
+              },
+              {
+                "location": "base@tools/dashboard/overview.go:361",
+                "text": "Пустой результат имеет вид [], поле присутствует и не равно null.",
+                "quote": "Drafts: []overviewDraft{}, Done: []overviewDone{},",
+                "case": "нет записей"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-005",
+      "objects": [
+        "overview.drafts"
+      ],
+      "reason": "Форма массива и отбор сопоставлены с контрактом и UI.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-006",
+      "reason": "Правка только читает состояние, не меняет его; overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overview API",
+          "location": "tools/dashboard/overview.go:289",
+          "observation": "Форма drafts и errors сохраняется, изменение состава drafts задано задачей; существующий интерфейс читает errors в app.js:20478.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-007",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overview cache",
+          "location": "tools/dashboard/overview.go:275",
+          "observation": "Источник состояния prepared или legacy выбирает Load, обзор использует существующий overviewTTL = boardTTL.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-008",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-009",
+      "reason": "Новых фоновых работ и открытых вручную ресурсов нет: overview.go:194 использует os.ReadFile и os.ReadDir.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-010",
+      "reason": "Правка не выполняет изменение состояния и read-modify-write: overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-011",
+      "reason": "Правка не меняет аутентификацию и права: overview.go:194 читает локальные данные проекта после существующего входа.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:219",
+          "observation": "Ошибка загрузки передаётся в errors через overview.go:389, остальные записи и данные проекта сохраняются; тест overview_test.go:309.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-012",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-013",
+      "reason": "Новых повторов внешних вызовов и очередей нет: overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/dashboard/overview.go:196",
+          "location": "tools/dashboard/overview.go:201",
+          "observation": "ошибка чтения каталога передаётся в errors с контекстом, другие данные сохраняются.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/overview.go:196",
+                "text": "ошибка чтения каталога"
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/overview.go:201",
+                "text": "Исходная ошибка передаётся как текст с контекстом.",
+                "quote": "return nil, []string{fmt.Sprintf(\"накопитель: %v\", err)}",
+                "value": "errors",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/overview.go:102",
+                "text": "Поле ошибок в ответе.",
+                "quote": "Errors     []string        `json:\"errors\"`"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/overview.go:400",
+                "text": "Сводный ответ содержит ошибки, HTTP выдаёт overview через writeJSON.",
+                "value": "errors"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/overview.go:201",
+                "text": "Исходный err включён в сообщение через %v.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/overview.go:389",
+                "text": "Имя проекта добавляется один раз, ID записи содержится в исходном сообщении.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:214",
+          "location": "tools/dashboard/overview.go:216",
+          "observation": "ошибка чтения записи передаётся в errors с контекстом, другие данные сохраняются.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/overview.go:214",
+                "text": "ошибка чтения записи"
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/overview.go:216",
+                "text": "Исходная ошибка передаётся как текст с контекстом.",
+                "quote": "errors = append(errors, fmt.Sprintf(\"черновик %s: %v\", id, err))",
+                "value": "errors",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/overview.go:102",
+                "text": "Поле ошибок в ответе.",
+                "quote": "Errors     []string        `json:\"errors\"`"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/overview.go:400",
+                "text": "Сводный ответ содержит ошибки, HTTP выдаёт overview через writeJSON.",
+                "value": "errors"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/overview.go:216",
+                "text": "Исходный err включён в сообщение через %v.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/overview.go:389",
+                "text": "Имя проекта добавляется один раз, ID записи содержится в исходном сообщении.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:219",
+          "location": "tools/dashboard/overview.go:221",
+          "observation": "ошибка состояния разбора передаётся в errors с контекстом, другие данные сохраняются.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/dashboard/overview.go:219",
+                "text": "ошибка состояния разбора"
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/overview.go:221",
+                "text": "Исходная ошибка передаётся как текст с контекстом.",
+                "quote": "errors = append(errors, fmt.Sprintf(\"черновик %s: %v\", id, err))",
+                "value": "errors",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/overview.go:102",
+                "text": "Поле ошибок в ответе.",
+                "quote": "Errors     []string        `json:\"errors\"`"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/overview.go:400",
+                "text": "Сводный ответ содержит ошибки, HTTP выдаёт overview через writeJSON.",
+                "value": "errors"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/overview.go:221",
+                "text": "Исходный err включён в сообщение через %v.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/overview.go:389",
+                "text": "Имя проекта добавляется один раз, ID записи содержится в исходном сообщении.",
+                "verdict": "once"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-014",
+      "reason": "Проверены три источника отказа и путь в ответ.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "objects": [
+        "tools/dashboard/overview.go:196",
+        "tools/dashboard/overview.go:214",
+        "tools/dashboard/overview.go:219"
+      ]
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-015",
+      "reason": "SQL-запросов нет; overview.go:194 читает файлы.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-016",
+      "reason": "Обращений к базе нет; overview.go:194 читает файлы.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-017",
+      "reason": "Транзакций и записи в БД нет; overview.go:194 только читает файлы.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "evidence": [],
+      "files": [
+        {
+          "path": "tools/dashboard/README.md",
+          "reason": "Нет обращения к драйверу БД: tools/dashboard/README.md"
+        },
+        {
+          "path": "tools/dashboard/overview.go",
+          "reason": "Нет обращения к драйверу БД: tools/dashboard/overview.go"
+        },
+        {
+          "path": "tools/dashboard/overview_test.go",
+          "reason": "Нет обращения к драйверу БД: tools/dashboard/overview_test.go"
+        }
+      ],
+      "id": "common-architecture:ARCH-018",
+      "reason": "Обращений к драйверу БД нет; overview.go:194 читает файлы и вызывает draftproposal.Load.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-019",
+      "reason": "SQL и слой базы не затронуты: overview.go:194 читает файлы.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-020",
+      "reason": "Правка использует действующие обзор и общий загрузчик; их deprecated-статус не объявлен.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-021",
+      "reason": "Правка не добавляет механизм legacy; draftproposal.Load поддерживает старые данные как действующий контракт.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-022",
+      "reason": "Настройка не добавлена и не изменена; overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-023",
+      "reason": "Настройка не добавлена и не изменена; overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-024",
+      "reason": "Источник настройки не добавлен и не изменён; overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-025",
+      "reason": "Настройка не добавлена и не изменена; overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-026",
+      "reason": "Источник конфигурации не добавлен; overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-027",
+      "reason": "Настройка не добавлена и не изменена; overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-028",
+      "reason": "Настройка не добавлена и не изменена; overview.go:194.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность."
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "evidence": [
+        {
+          "object": "tools/dashboard/overview.go:119#server.overviewProject",
+          "check": "meaning",
+          "location": "tools/dashboard/overview.go:119",
+          "observation": "Собирает вклад одного проекта в обзор: читает доску, черновики и архив, возвращает overviewBundle и ошибку.",
+          "result": "checked",
+          "symbol": "overviewProject",
+          "word_checks": [
+            {
+              "word": "overview",
+              "meaning": "Собирает вклад одного проекта в обзор: читает доску, черновики и архив, возвращает overviewBundle и ошибку.",
+              "fact": "Собирает вклад одного проекта в обзор: читает доску, черновики и архив, возвращает overviewBundle и ошибку.",
+              "location": "tools/dashboard/overview.go:119",
+              "result": "checked"
+            },
+            {
+              "word": "Project",
+              "meaning": "Собирает вклад одного проекта в обзор: читает доску, черновики и архив, возвращает overviewBundle и ошибку.",
+              "fact": "Собирает вклад одного проекта в обзор: читает доску, черновики и архив, возвращает overviewBundle и ошибку.",
+              "location": "tools/dashboard/overview.go:119",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:194#overviewDrafts",
+          "check": "meaning",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Собирает последние активные записи накопителя для обзора и возвращает список и ошибки чтения.",
+          "result": "checked",
+          "symbol": "overviewDrafts",
+          "word_checks": [
+            {
+              "word": "overview",
+              "meaning": "Собирает последние активные записи накопителя для обзора и возвращает список и ошибки чтения.",
+              "fact": "Собирает последние активные записи накопителя для обзора и возвращает список и ошибки чтения.",
+              "location": "tools/dashboard/overview.go:194",
+              "result": "checked"
+            },
+            {
+              "word": "Drafts",
+              "meaning": "Собирает последние активные записи накопителя для обзора и возвращает список и ошибки чтения.",
+              "fact": "Собирает последние активные записи накопителя для обзора и возвращает список и ошибки чтения.",
+              "location": "tools/dashboard/overview.go:194",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:361#server.overview",
+          "check": "meaning",
+          "location": "tools/dashboard/overview.go:361",
+          "observation": "Собирает сводный обзор всех проектов и возвращает overviewView.",
+          "result": "checked",
+          "symbol": "overview",
+          "word_checks": [
+            {
+              "word": "overview",
+              "meaning": "Собирает сводный обзор всех проектов и возвращает overviewView.",
+              "fact": "Собирает сводный обзор всех проектов и возвращает overviewView.",
+              "location": "tools/dashboard/overview.go:361",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:284#TestOverviewDraftsExcludesHistoryBeforeLimit",
+          "check": "meaning",
+          "location": "tools/dashboard/overview_test.go:284",
+          "observation": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+          "result": "checked",
+          "symbol": "TestOverviewDraftsExcludesHistoryBeforeLimit",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "fact": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "location": "tools/dashboard/overview_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "Overview",
+              "meaning": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "fact": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "location": "tools/dashboard/overview_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "Drafts",
+              "meaning": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "fact": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "location": "tools/dashboard/overview_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "Excludes",
+              "meaning": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "fact": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "location": "tools/dashboard/overview_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "History",
+              "meaning": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "fact": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "location": "tools/dashboard/overview_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "Before",
+              "meaning": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "fact": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "location": "tools/dashboard/overview_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "Limit",
+              "meaning": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "fact": "Проверяет, что обзор исключает завершённый черновик до ограничения пяти записей.",
+              "location": "tools/dashboard/overview_test.go:284",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:309#TestOverviewReportsBrokenDraftState",
+          "check": "meaning",
+          "location": "tools/dashboard/overview_test.go:309",
+          "observation": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+          "result": "checked",
+          "symbol": "TestOverviewReportsBrokenDraftState",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "fact": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "location": "tools/dashboard/overview_test.go:309",
+              "result": "checked"
+            },
+            {
+              "word": "Overview",
+              "meaning": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "fact": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "location": "tools/dashboard/overview_test.go:309",
+              "result": "checked"
+            },
+            {
+              "word": "Reports",
+              "meaning": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "fact": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "location": "tools/dashboard/overview_test.go:309",
+              "result": "checked"
+            },
+            {
+              "word": "Broken",
+              "meaning": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "fact": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "location": "tools/dashboard/overview_test.go:309",
+              "result": "checked"
+            },
+            {
+              "word": "Draft",
+              "meaning": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "fact": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "location": "tools/dashboard/overview_test.go:309",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "fact": "Проверяет, что обзор сообщает ошибку состояния черновика и сохраняет соседние данные.",
+              "location": "tools/dashboard/overview_test.go:309",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:194#overviewDrafts",
+          "check": "writes",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Функция читает файлы и строит локальные срезы, внешних данных не меняет; результат возвращается в строке 244.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/overview.go:194#overviewDrafts",
+          "check": "result",
+          "location": "tools/dashboard/overview.go:244",
+          "observation": "Возвращает список активных черновиков для обзора и ошибки их чтения; вызывающий помещает их во вклад проекта.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "overview",
+              "Drafts"
+            ],
+            "actual": "items",
+            "actual_at": "tools/dashboard/overview.go:237",
+            "proof": {
+              "expression": "items",
+              "type": "[]overviewDraft",
+              "words": [
+                {
+                  "word": "overview",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview.go:237",
+                    "text": "Тип элементов overviewDraft отражает назначение данных для обзора.",
+                    "quote": "items := make([]overviewDraft, 0, len(out))",
+                    "value": "items"
+                  }
+                },
+                {
+                  "word": "Drafts",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/dashboard/overview.go:237",
+                    "text": "items := make([]overviewDraft, 0, len(out))",
+                    "value": "items",
+                    "quote": "items := make([]overviewDraft, 0, len(out))"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Drafts",
+            "returned": "items, errors",
+            "return_at": "tools/dashboard/overview.go:244",
+            "consumer": "overviewProject помещает значения во вклад проекта, overview добавляет их к итоговому ответу.",
+            "consumer_at": "tools/dashboard/overview.go:397"
+          }
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:284#TestOverviewDraftsExcludesHistoryBeforeLimit",
+          "check": "result",
+          "location": "tools/dashboard/overview_test.go:284",
+          "observation": "Тест не возвращает значение: исход выражен проверками testing.T в строках 296, 297, 303 и 305; эти утверждения проверяются отдельно по TEST-005.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:309#TestOverviewReportsBrokenDraftState",
+          "check": "result",
+          "location": "tools/dashboard/overview_test.go:309",
+          "observation": "Тест не возвращает значение: исход выражен проверками testing.T в строках с 317 по 324; эти утверждения проверяются отдельно по TEST-005.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/overview.go:119#server.overviewProject",
+          "check": "result",
+          "location": "tools/dashboard/overview.go:156",
+          "observation": "Возвращает обзорный вклад одного проекта out и ошибку. Поля out формируются из p, включая p.Name и p.Path.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "overview",
+              "Project"
+            ],
+            "actual": "out",
+            "actual_at": "tools/dashboard/overview.go:120",
+            "proof": {
+              "expression": "out",
+              "type": "overviewBundle",
+              "words": [
+                {
+                  "word": "overview",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview.go:120",
+                    "quote": "var out overviewBundle",
+                    "value": "out",
+                    "text": "Тип обозначает вклад для обзора."
+                  }
+                },
+                {
+                  "word": "Project",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/dashboard/overview.go:154",
+                    "quote": "out.drafts, out.draftErrors = overviewDrafts(p.Name, p.Path, overviewDraftLimit)",
+                    "value": "out.drafts",
+                    "text": "Поля результата собираются из пути и имени одного проекта p."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Project",
+            "returned": "out, nil",
+            "return_at": "tools/dashboard/overview.go:156",
+            "consumer": "overview получает b и добавляет его данные в view.",
+            "consumer_at": "tools/dashboard/overview.go:365"
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:361#server.overview",
+          "check": "result",
+          "location": "tools/dashboard/overview.go:456",
+          "observation": "Возвращает view, сводный обзор всех проектов с виджетами и ошибками.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "overview"
+            ],
+            "actual": "view",
+            "actual_at": "tools/dashboard/overview.go:378",
+            "proof": {
+              "expression": "view",
+              "type": "overviewView",
+              "words": [
+                {
+                  "word": "overview",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/dashboard/overview.go:378",
+                    "quote": "view := overviewView{",
+                    "value": "view",
+                    "text": "Структура обзора view заполняется данными проектов."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "overview",
+            "returned": "view",
+            "return_at": "tools/dashboard/overview.go:456",
+            "consumer": "overviewFly сохраняет результат в кэш обзора.",
+            "consumer_at": "tools/dashboard/overview.go:338"
+          }
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:328#TestOverviewDraftSelectionUnit",
+          "check": "meaning",
+          "location": "tools/dashboard/overview_test.go:328",
+          "observation": "Проверяет отбор активных черновиков обзором без HTTP и внешнего процесса при ограничении; имя отражает тестируемое поведение и уровень.",
+          "result": "checked",
+          "symbol": "TestOverviewDraftSelectionUnit",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "fact": "testing.T и проверки в теле",
+              "location": "tools/dashboard/overview_test.go:328",
+              "result": "checked"
+            },
+            {
+              "word": "Overview",
+              "meaning": "обзор",
+              "fact": "вызов overviewDrafts",
+              "location": "tools/dashboard/overview_test.go:336",
+              "result": "checked"
+            },
+            {
+              "word": "Draft",
+              "meaning": "черновик",
+              "fact": "создаёт записи черновиков",
+              "location": "tools/dashboard/overview_test.go:330",
+              "result": "checked"
+            },
+            {
+              "word": "Selection",
+              "meaning": "отбор",
+              "fact": "проверяет единственный ID активной записи",
+              "location": "tools/dashboard/overview_test.go:337",
+              "result": "checked"
+            },
+            {
+              "word": "Unit",
+              "meaning": "изолированная проверка",
+              "fact": "временный каталог и прямой вызов без сети",
+              "location": "tools/dashboard/overview_test.go:329",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:328#TestOverviewDraftSelectionUnit",
+          "check": "result",
+          "location": "tools/dashboard/overview_test.go:328",
+          "observation": "Тест не возвращает значение; проверки testing.T указывают его исход в строках 334, 337 и 338.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:309#TestOverviewReportsBrokenDraftState",
+          "check": "writes",
+          "location": "tools/dashboard/overview_test.go:313",
+          "observation": "Записывает повреждённый prepared-файл в синтетическом проекте, чтобы проверить сообщение об ошибке обзора.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Overview",
+              "Reports",
+              "Broken",
+              "Draft",
+              "State"
+            ],
+            "actual": "path",
+            "actual_at": "tools/dashboard/overview_test.go:29",
+            "proof": {
+              "expression": "filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\")",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:313",
+                    "quote": "ovWrite(t, filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\"), \"неверный формат\")",
+                    "text": "Файл состояния нужен только как фикстура теста ошибки обзора.",
+                    "value": "filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\")"
+                  }
+                },
+                {
+                  "word": "Overview",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:313",
+                    "quote": "ovWrite(t, filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\"), \"неверный формат\")",
+                    "text": "Файл состояния нужен только как фикстура теста ошибки обзора.",
+                    "value": "filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\")"
+                  }
+                },
+                {
+                  "word": "Reports",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:313",
+                    "quote": "ovWrite(t, filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\"), \"неверный формат\")",
+                    "text": "Файл состояния нужен только как фикстура теста ошибки обзора.",
+                    "value": "filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\")"
+                  }
+                },
+                {
+                  "word": "Broken",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:313",
+                    "quote": "ovWrite(t, filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\"), \"неверный формат\")",
+                    "text": "Файл состояния нужен только как фикстура теста ошибки обзора.",
+                    "value": "filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\")"
+                  }
+                },
+                {
+                  "word": "Draft",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:313",
+                    "quote": "ovWrite(t, filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\"), \"неверный формат\")",
+                    "text": "Файл состояния нужен только как фикстура теста ошибки обзора.",
+                    "value": "filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\")"
+                  }
+                },
+                {
+                  "word": "State",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:313",
+                    "quote": "ovWrite(t, filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\"), \"неверный формат\")",
+                    "text": "Файл состояния нужен только как фикстура теста ошибки обзора.",
+                    "value": "filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\")"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "State",
+            "target": "path",
+            "value": "[]byte(text)",
+            "write_at": "tools/dashboard/overview_test.go:29",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/overview_test.go:313",
+                "declaration": "tools/dashboard/overview_test.go:24",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "filepath.Join(e.proj, \"docs/tasks/prepared/XR-010.md\")"
+                  },
+                  {
+                    "parameter": "text",
+                    "argument": "\"неверный формат\""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:284#TestOverviewDraftsExcludesHistoryBeforeLimit",
+          "check": "writes",
+          "location": "tools/dashboard/overview_test.go:289",
+          "observation": "Создаёт файл фикстуры черновика во временном проекте для проверки отбора обзора.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Overview",
+              "Drafts",
+              "Excludes",
+              "History",
+              "Before",
+              "Limit"
+            ],
+            "actual": "path",
+            "actual_at": "tools/dashboard/overview_test.go:29",
+            "proof": {
+              "expression": "e.proj",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:289",
+                    "quote": "ovWriteDraft(t, e.proj, \"XR-099\", \"разобранная запись\", ovDate)",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "e.proj"
+                  }
+                },
+                {
+                  "word": "Overview",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:289",
+                    "quote": "ovWriteDraft(t, e.proj, \"XR-099\", \"разобранная запись\", ovDate)",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "e.proj"
+                  }
+                },
+                {
+                  "word": "Drafts",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:289",
+                    "quote": "ovWriteDraft(t, e.proj, \"XR-099\", \"разобранная запись\", ovDate)",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "e.proj"
+                  }
+                },
+                {
+                  "word": "Excludes",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:289",
+                    "quote": "ovWriteDraft(t, e.proj, \"XR-099\", \"разобранная запись\", ovDate)",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "e.proj"
+                  }
+                },
+                {
+                  "word": "History",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:289",
+                    "quote": "ovWriteDraft(t, e.proj, \"XR-099\", \"разобранная запись\", ovDate)",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "e.proj"
+                  }
+                },
+                {
+                  "word": "Before",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:289",
+                    "quote": "ovWriteDraft(t, e.proj, \"XR-099\", \"разобранная запись\", ovDate)",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "e.proj"
+                  }
+                },
+                {
+                  "word": "Limit",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:289",
+                    "quote": "ovWriteDraft(t, e.proj, \"XR-099\", \"разобранная запись\", ovDate)",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "e.proj"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Limit",
+            "target": "path",
+            "value": "[]byte(text)",
+            "write_at": "tools/dashboard/overview_test.go:29",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/overview_test.go:289",
+                "declaration": "tools/dashboard/overview_test.go:97",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "proj",
+                    "argument": "e.proj"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "\"XR-099\""
+                  },
+                  {
+                    "parameter": "title",
+                    "argument": "\"разобранная запись\""
+                  },
+                  {
+                    "parameter": "at",
+                    "argument": "ovDate"
+                  }
+                ]
+              },
+              {
+                "at": "tools/dashboard/overview_test.go:104",
+                "declaration": "tools/dashboard/overview_test.go:24",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "text",
+                    "argument": "\"# \" + id + \": \" + title + \"\\n\\n### Ситуация\\n\\nтекст записи.\\n\""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:328#TestOverviewDraftSelectionUnit",
+          "check": "writes",
+          "location": "tools/dashboard/overview_test.go:330",
+          "observation": "Создаёт файл фикстуры черновика во временном проекте для проверки отбора обзора.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Overview",
+              "Draft",
+              "Selection",
+              "Unit"
+            ],
+            "actual": "path",
+            "actual_at": "tools/dashboard/overview_test.go:29",
+            "proof": {
+              "expression": "project",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:330",
+                    "quote": "ovWriteDraft(t, project, \"XR-001\", \"активная\", ovDate.Add(-time.Hour))",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "project"
+                  }
+                },
+                {
+                  "word": "Overview",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:330",
+                    "quote": "ovWriteDraft(t, project, \"XR-001\", \"активная\", ovDate.Add(-time.Hour))",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "project"
+                  }
+                },
+                {
+                  "word": "Draft",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:330",
+                    "quote": "ovWriteDraft(t, project, \"XR-001\", \"активная\", ovDate.Add(-time.Hour))",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "project"
+                  }
+                },
+                {
+                  "word": "Selection",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:330",
+                    "quote": "ovWriteDraft(t, project, \"XR-001\", \"активная\", ovDate.Add(-time.Hour))",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "project"
+                  }
+                },
+                {
+                  "word": "Unit",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview_test.go:330",
+                    "quote": "ovWriteDraft(t, project, \"XR-001\", \"активная\", ovDate.Add(-time.Hour))",
+                    "text": "Тест записывает входную фикстуру для проверки отбора обзора.",
+                    "value": "project"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Unit",
+            "target": "path",
+            "value": "[]byte(text)",
+            "write_at": "tools/dashboard/overview_test.go:29",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/overview_test.go:330",
+                "declaration": "tools/dashboard/overview_test.go:97",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "proj",
+                    "argument": "project"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "\"XR-001\""
+                  },
+                  {
+                    "parameter": "title",
+                    "argument": "\"активная\""
+                  },
+                  {
+                    "parameter": "at",
+                    "argument": "ovDate.Add(-time.Hour)"
+                  }
+                ]
+              },
+              {
+                "at": "tools/dashboard/overview_test.go:104",
+                "declaration": "tools/dashboard/overview_test.go:24",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "text",
+                    "argument": "\"# \" + id + \": \" + title + \"\\n\\n### Ситуация\\n\\nтекст записи.\\n\""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:119#server.overviewProject",
+          "check": "writes",
+          "location": "tools/dashboard/overview.go:121",
+          "observation": "Для обзора проекта присваивает raw ответ доски по p.Path и передаёт его в parseBoardSects.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "overview",
+              "Project"
+            ],
+            "actual": "raw",
+            "actual_at": "tools/dashboard/overview.go:121",
+            "proof": {
+              "expression": "raw",
+              "words": [
+                {
+                  "word": "overview",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview.go:121",
+                    "quote": "raw, err := s.projectBoard(p.Path)",
+                    "value": "raw",
+                    "text": "Данные доски входят во вклад обзора."
+                  }
+                },
+                {
+                  "word": "Project",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/dashboard/overview.go:121",
+                    "quote": "raw, err := s.projectBoard(p.Path)",
+                    "value": "p.Path",
+                    "text": "Путь проекта задаёт источник доски."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/overview.go:121",
+                    "target": "raw",
+                    "value": "s.projectBoard(p.Path)"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/overview.go:119",
+                  "at": "tools/dashboard/overview.go:125",
+                  "expression": "parseBoardSects(raw)"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Project",
+            "target": "raw",
+            "value": "s.projectBoard(p.Path)",
+            "write_at": "tools/dashboard/overview.go:121"
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:361#server.overview",
+          "check": "writes",
+          "location": "tools/dashboard/overview.go:362",
+          "observation": "Получает projects со списком проектов машины, создаёт по нему срез вкладов для сводного обзора.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "overview"
+            ],
+            "actual": "projects",
+            "actual_at": "tools/dashboard/overview.go:362",
+            "proof": {
+              "expression": "projects",
+              "words": [
+                {
+                  "word": "overview",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/overview.go:362",
+                    "quote": "projects, errs := s.projects()",
+                    "value": "projects",
+                    "text": "Эти проекты используются для сводного обзора."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/overview.go:362",
+                    "target": "projects",
+                    "value": "s.projects()"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/overview.go:361",
+                  "at": "tools/dashboard/overview.go:363",
+                  "expression": "len(projects)"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "overview",
+            "target": "projects",
+            "value": "s.projects()",
+            "write_at": "tools/dashboard/overview.go:362"
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/README.md",
+          "reason": "В README нет объявлений кода или изменённых имён."
+        },
+        {
+          "path": "tools/dashboard/overview.go",
+          "objects": [
+            "tools/dashboard/overview.go:119#server.overviewProject",
+            "tools/dashboard/overview.go:194#overviewDrafts",
+            "tools/dashboard/overview.go:361#server.overview"
+          ]
+        },
+        {
+          "path": "tools/dashboard/overview_test.go",
+          "objects": [
+            "tools/dashboard/overview_test.go:284#TestOverviewDraftsExcludesHistoryBeforeLimit",
+            "tools/dashboard/overview_test.go:309#TestOverviewReportsBrokenDraftState",
+            "tools/dashboard/overview_test.go:328#TestOverviewDraftSelectionUnit"
+          ]
+        }
+      ],
+      "id": "common-style:STYLE-001",
+      "objects": [
+        "tools/dashboard/overview.go:119#server.overviewProject",
+        "tools/dashboard/overview.go:194#overviewDrafts",
+        "tools/dashboard/overview.go:361#server.overview",
+        "tools/dashboard/overview_test.go:284#TestOverviewDraftsExcludesHistoryBeforeLimit",
+        "tools/dashboard/overview_test.go:309#TestOverviewReportsBrokenDraftState",
+        "tools/dashboard/overview_test.go:328#TestOverviewDraftSelectionUnit"
+      ],
+      "reason": "Шесть изменённых функций сопоставлены с назначением, результатом и записью.",
+      "result": "checked",
+      "source": "common-style",
+      "targets": [
+        {
+          "object": "tools/dashboard/overview.go:119#server.overviewProject",
+          "symbol": "overviewProject",
+          "location": "tools/dashboard/overview.go:119"
+        },
+        {
+          "object": "tools/dashboard/overview.go:194#overviewDrafts",
+          "symbol": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:194"
+        },
+        {
+          "object": "tools/dashboard/overview.go:361#server.overview",
+          "symbol": "overview",
+          "location": "tools/dashboard/overview.go:361"
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:284#TestOverviewDraftsExcludesHistoryBeforeLimit",
+          "symbol": "TestOverviewDraftsExcludesHistoryBeforeLimit",
+          "location": "tools/dashboard/overview_test.go:284"
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:309#TestOverviewReportsBrokenDraftState",
+          "symbol": "TestOverviewReportsBrokenDraftState",
+          "location": "tools/dashboard/overview_test.go:309"
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:328#TestOverviewDraftSelectionUnit",
+          "symbol": "TestOverviewDraftSelectionUnit",
+          "location": "tools/dashboard/overview_test.go:328"
+        }
+      ],
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Возвращает записи обзора и ошибки сбора.",
+          "result": "checked"
+        },
+        {
+          "object": "overviewProject",
+          "location": "tools/dashboard/overview.go:119",
+          "observation": "Собирает данные одного проекта для обзора.",
+          "result": "checked"
+        },
+        {
+          "object": "overview",
+          "location": "tools/dashboard/overview.go:361",
+          "observation": "Сводит вклады проектов в один overviewView.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-002",
+      "reason": "Проверено по реализации и вызовам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "state",
+          "location": "tools/dashboard/overview.go:219",
+          "observation": "State и history используются как в draftproposal и taskctl/draft.go:237.",
+          "result": "checked"
+        },
+        {
+          "object": "draftErrors",
+          "location": "tools/dashboard/overview.go:154",
+          "observation": "Ошибки записей передаются в errors итогового обзора на overview.go:389.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-003",
+      "reason": "Проверено по реализации и вызовам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-style:STYLE-004",
+      "reason": "Новых единиц измерения или систем отсчёта в диффе нет; overview.go:194.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Параметры name, projectPath, limit описывают источник и ограничение; локальные err и id ограничены областью цикла.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-005",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "name записывается в item.Project, projectPath задаёт каталог и Load, limit ограничивает результат.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-006",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:154",
+          "observation": "Оба возвращаемых значения используются как out.drafts и out.draftErrors; второй доходит до errors обзора в строке 389.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-007",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-style:STYLE-008",
+      "reason": "Параметры и поля публичного ответа не удалены; overview.go:94 и overview.go:194.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Чтение, фильтрация, сортировка и лимит образуют сбор записей одного виджета; ошибки возвращаются вызывающему.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-009",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "history",
+          "location": "tools/dashboard/overview.go:224",
+          "observation": "Состояние history задано и проверяется в draftproposal/proposal.go:150; литерал означает завершённый разбор.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-010",
+      "reason": "Проверено по реализации и вызовам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/dashboard/overview.go:194",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Ошибки собираются отдельно; успешные записи фильтруются, сортируются и ограничиваются.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/dashboard/overview.go:194",
+                "text": "На вход подаются проект и лимит."
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/dashboard/overview.go:224",
+                "text": "history исключается; ошибочное состояние попадает в errors."
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/dashboard/overview.go:239",
+                "text": "Лимит применяется после фильтрации и сортировки."
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/dashboard/overview.go:244",
+                "text": "Возвращает список и ошибки."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/dashboard/overview.go:244",
+                "text": "Список активных записей.",
+                "value": "items"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/dashboard/overview.go:244",
+                "text": "Причины отказа.",
+                "value": "errors"
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/dashboard/overview.go:214",
+                "text": "Читает исходник.",
+                "failure": true
+              },
+              {
+                "location": "tools/dashboard/overview.go:219",
+                "text": "Загружает состояние.",
+                "failure": true
+              },
+              {
+                "location": "tools/dashboard/overview.go:236",
+                "text": "Сортирует записи.",
+                "failure": false
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/dashboard/overview.go:219",
+                "text": "Результат используется на следующем шаге.",
+                "related": "tools/dashboard/overview.go:214",
+                "value": "data",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/overview.go:224",
+                "text": "Результат используется на следующем шаге.",
+                "related": "tools/dashboard/overview.go:219",
+                "value": "state.State",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/overview.go:238",
+                "text": "Результат используется на следующем шаге.",
+                "related": "tools/dashboard/overview.go:236",
+                "value": "out",
+                "verdict": "used"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-style:STYLE-011",
+      "reason": "Пути успеха и ошибок прослежены.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "objects": [
+        "tools/dashboard/overview.go:194"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overview.go",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Go-код использует стандартные os.ReadFile и проверки err; форматирование gofmt сохранено.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-012",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:219",
+          "observation": "Ошибка Load передаётся текстом с ID через errors, добавляется проектом в overview.go:389 и выводится в app.js:20478.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-013",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:220",
+          "observation": "Диагностика называет черновик и исходную ошибку; вызывающий добавляет имя проекта.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-014",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/dashboard/overview.go:117",
+          "location": "tools/dashboard/overview.go:154",
+          "observation": "Описывает границу одного проекта и источник виджетов.",
+          "result": "checked",
+          "comment_quote": "overviewProject собирает вклад одного проекта.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/overview.go:154",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "overviewProject собирает вклад одного проекта.",
+                "value": "out.drafts, out.draftErrors = overviewDrafts(p.Name, p.Path, overviewDraftLimit)",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/overview.go:155",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "Сбор идёт по живой доске: закрытые строки уехали в архив и попадают в обзор только виджетом сделанного.",
+                "value": "out.done = overviewDoneWeekRows(p.Name, s.archiveRows(p.Path), now, overviewDoneLimit)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/overview.go:117",
+                "text": "Описывает границу одного проекта и источник виджетов."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:144",
+          "location": "tools/dashboard/overview.go:148",
+          "observation": "Объясняет исключение цели из общей очереди, чтобы не показывать её дважды.",
+          "result": "checked",
+          "comment_quote": "Цель живёт своим виджетом с прогрессом состава, и в вершину очереди она не встаёт: у очереди стоят задачи, а цель это контейнер задач, и двойное место на главной говорило бы о ней дважды.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/overview.go:148",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "Цель живёт своим виджетом с прогрессом состава, и в вершину очереди она не встаёт: у очереди стоят задачи, а цель это контейнер задач, и двойное место на главной говорило бы о ней дважды.",
+                "value": "if !strings.HasPrefix(row.Title, goalPrefix) {",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/overview.go:144",
+                "text": "Объясняет исключение цели из общей очереди, чтобы не показывать её дважды."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:190",
+          "location": "tools/dashboard/overview.go:219",
+          "observation": "Объясняет выбор общего загрузчика и порядка по времени вместо порядка ID.",
+          "result": "checked",
+          "comment_quote": "overviewDrafts читает записи накопителя каталогом, а не подпроцессом taskctl: состояние разбора читается тем же загрузчиком, что и накопитель.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/overview.go:219",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "overviewDrafts читает записи накопителя каталогом, а не подпроцессом taskctl: состояние разбора читается тем же загрузчиком, что и накопитель.",
+                "value": "state, err := draftproposal.Load(projectPath, id, data)",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/overview.go:219",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "Порядок по времени файла: «новое без разбора» спрашивает, что записалось последним, а не что стоит первым по ID.",
+                "value": "state, err := draftproposal.Load(projectPath, id, data)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/overview.go:190",
+                "text": "Объясняет выбор общего загрузчика и порядка по времени вместо порядка ID."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:358",
+          "location": "tools/dashboard/overview.go:365",
+          "observation": "Комментарий указывает параллельность и вызов taskctl при обновлении; свежий кэш возвращается отдельно.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/overview.go:365",
+                "text": "Внутри inParallel каждый индекс проекта обрабатывается overviewProject.",
+                "quote": "overview собирает ответ по всем проектам машины.",
+                "value": "b, err := s.overviewProject(projects[i], s.now())",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/overview.go:365",
+                "text": "Внутри inParallel каждый индекс проекта обрабатывается overviewProject.",
+                "quote": "Доски читаются параллельно тем же числом рабочих, что список проектов.",
+                "value": "b, err := s.overviewProject(projects[i], s.now())",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/cache.go:245",
+                "text": "При обновлении fly вызывает загрузку boardJSON; проекты собираются параллельно.",
+                "quote": "При обновлении данных доски вызывается taskctl; параллельный сбор не ждёт все вызовы по очереди.",
+                "value": "raw, err := boardJSON(s.cfg.Home, dir)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/overview.go:364",
+                "text": "Объясняет параллельный сбор и стоимость обновления."
+              }
+            ]
+          },
+          "comment_quote": "overview собирает ответ по всем проектам машины."
+        },
+        {
+          "object": "tools/dashboard/overview.go:371",
+          "location": "tools/dashboard/overview.go:375",
+          "observation": "Объясняет зачем паника называется проектом в итоговой ошибке.",
+          "result": "checked",
+          "comment_quote": "Паника воркера не оставляет виджет молчанием: проект назван причиной, как его называет список проектов.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/overview.go:375",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "Паника воркера не оставляет виджет молчанием: проект назван причиной, как его называет список проектов.",
+                "value": "bundles[i].err = s.notePanic(\"обзор \"+projects[i].Name, err)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/overview.go:371",
+                "text": "Объясняет зачем паника называется проектом в итоговой ошибке."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:401",
+          "location": "tools/dashboard/overview.go:405",
+          "observation": "Объясняет разные порядки просроченного и сегодняшнего.",
+          "result": "checked",
+          "comment_quote": "Просроченное стоит по сроку: дольше всех горящее первым.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/overview.go:405",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "Просроченное стоит по сроку: дольше всех горящее первым.",
+                "value": "return view.Overdue[i].Due < view.Overdue[j].Due",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/overview.go:410",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "Сегодня без своего порядка ранжируется: день один, и внутри него очередь по рангу.",
+                "value": "return rankFirst(view.Today[i], view.Today[j])",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/overview.go:401",
+                "text": "Объясняет разные порядки просроченного и сегодняшнего."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:418",
+          "location": "tools/dashboard/overview.go:420",
+          "observation": "Объясняет, почему ближайшие сроки попадают в ограниченную порцию.",
+          "result": "checked",
+          "comment_quote": "Вехи лентой по датам: ближайшая дата первой, дальние уезжают за порцию.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/overview.go:420",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "Вехи лентой по датам: ближайшая дата первой, дальние уезжают за порцию.",
+                "value": "if view.Milestones[i].Due != view.Milestones[j].Due {",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/overview.go:418",
+                "text": "Объясняет, почему ближайшие сроки попадают в ограниченную порцию."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview.go:428",
+          "location": "tools/dashboard/overview.go:441",
+          "observation": "Объясняет необходимость глобального лимита после слияния проектов.",
+          "result": "checked",
+          "comment_quote": "Накопитель и сделанное сортируются и режутся после слияния: порция на проект это только глубина чтения, а виджет держит порцию по всей машине.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/overview.go:441",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "Накопитель и сделанное сортируются и режутся после слияния: порция на проект это только глубина чтения, а виджет держит порцию по всей машине.",
+                "value": "if len(view.Drafts) > overviewDraftLimit {",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/overview.go:441",
+                "text": "Сопоставлено с реализацией и ролью комментария.",
+                "quote": "Без общего реза десяток проектов растягивал бы оба списка во столько же раз, и «новое без разбора» переставало быть одним взглядом.",
+                "value": "if len(view.Drafts) > overviewDraftLimit {",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/overview.go:428",
+                "text": "Объясняет необходимость глобального лимита после слияния проектов."
+              }
+            ]
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/README.md",
+          "reason": "В README нет комментариев кода."
+        },
+        {
+          "path": "tools/dashboard/overview.go",
+          "objects": [
+            "tools/dashboard/overview.go:117",
+            "tools/dashboard/overview.go:144",
+            "tools/dashboard/overview.go:190",
+            "tools/dashboard/overview.go:358",
+            "tools/dashboard/overview.go:371",
+            "tools/dashboard/overview.go:401",
+            "tools/dashboard/overview.go:418",
+            "tools/dashboard/overview.go:428"
+          ]
+        },
+        {
+          "path": "tools/dashboard/overview_test.go",
+          "reason": "В диффе тестового файла комментариев нет."
+        }
+      ],
+      "id": "common-style:STYLE-015",
+      "objects": [
+        "tools/dashboard/overview.go:117",
+        "tools/dashboard/overview.go:144",
+        "tools/dashboard/overview.go:190",
+        "tools/dashboard/overview.go:358",
+        "tools/dashboard/overview.go:371",
+        "tools/dashboard/overview.go:401",
+        "tools/dashboard/overview.go:418",
+        "tools/dashboard/overview.go:428"
+      ],
+      "reason": "Затронутые комментарии сопоставлены с кодом, описание кэша уточнено.",
+      "result": "checked",
+      "source": "common-style",
+      "targets": [
+        {
+          "object": "tools/dashboard/overview.go:117",
+          "symbol": "server.overviewProject",
+          "location": "tools/dashboard/overview.go:117",
+          "comment_fragments": [
+            "overviewProject собирает вклад одного проекта.",
+            "Сбор идёт по живой доске: закрытые строки уехали в архив и попадают в обзор только виджетом сделанного."
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:144",
+          "symbol": "server.overviewProject",
+          "location": "tools/dashboard/overview.go:144",
+          "comment_fragments": [
+            "Цель живёт своим виджетом с прогрессом состава, и в вершину очереди она не встаёт: у очереди стоят задачи, а цель это контейнер задач, и двойное место на главной говорило бы о ней дважды."
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:190",
+          "symbol": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:190",
+          "comment_fragments": [
+            "overviewDrafts читает записи накопителя каталогом, а не подпроцессом taskctl: состояние разбора читается тем же загрузчиком, что и накопитель.",
+            "Порядок по времени файла: «новое без разбора» спрашивает, что записалось последним, а не что стоит первым по ID."
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:358",
+          "symbol": "server.overview",
+          "location": "tools/dashboard/overview.go:358",
+          "comment_fragments": [
+            "overview собирает ответ по всем проектам машины.",
+            "Доски читаются параллельно тем же числом рабочих, что список проектов.",
+            "При обновлении данных доски вызывается taskctl; параллельный сбор не ждёт все вызовы по очереди."
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:371",
+          "symbol": "server.overview",
+          "location": "tools/dashboard/overview.go:371",
+          "comment_fragments": [
+            "Паника воркера не оставляет виджет молчанием: проект назван причиной, как его называет список проектов."
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:401",
+          "symbol": "server.overview",
+          "location": "tools/dashboard/overview.go:401",
+          "comment_fragments": [
+            "Просроченное стоит по сроку: дольше всех горящее первым.",
+            "Сегодня без своего порядка ранжируется: день один, и внутри него очередь по рангу."
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:418",
+          "symbol": "server.overview",
+          "location": "tools/dashboard/overview.go:418",
+          "comment_fragments": [
+            "Вехи лентой по датам: ближайшая дата первой, дальние уезжают за порцию."
+          ]
+        },
+        {
+          "object": "tools/dashboard/overview.go:428",
+          "symbol": "server.overview",
+          "location": "tools/dashboard/overview.go:428",
+          "comment_fragments": [
+            "Накопитель и сделанное сортируются и режутся после слияния: порция на проект это только глубина чтения, а виджет держит порцию по всей машине.",
+            "Без общего реза десяток проектов растягивал бы оба списка во столько же раз, и «новое без разбора» переставало быть одним взглядом."
+          ]
+        }
+      ],
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/dashboard/README.md:1519",
+          "location": "tools/dashboard/overview.go:224",
+          "observation": "Описание сопоставлено с реализацией.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/dashboard/README.md:1519",
+                "text": "Описание результата.",
+                "quote": "Завершённые разборы доступны в истории накопителя и в `drafts` не входят."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/overview.go:224",
+                "text": "Проверено по коду; проект добавляется в overview.go:389.",
+                "quote": "if state.State == \"history\" {"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/README.md:1520",
+          "location": "tools/dashboard/overview.go:221",
+          "observation": "Описание сопоставлено с реализацией.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/dashboard/README.md:1520",
+                "text": "Описание результата.",
+                "quote": "При ошибке чтения записи или состояния разбора в `errors` называются проект"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/overview.go:221",
+                "text": "Проверено по коду; проект добавляется в overview.go:389.",
+                "quote": "errors = append(errors, fmt.Sprintf(\"черновик %s: %v\", id, err))"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-style:STYLE-016",
+      "reason": "Описание overview сверено с фильтрацией и отказами.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
+      "objects": [
+        "tools/dashboard/README.md:1519",
+        "tools/dashboard/README.md:1520"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overview tests",
+          "location": "tools/dashboard/overview_test.go:284",
+          "observation": "Два теста проверяют историю до лимита и ошибку состояния в том же модуле, что исправление.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-001",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "regcheck",
+          "location": "tools/dashboard/overview_test.go:284",
+          "observation": "На fa9fd4c76 regcheck --base main подтвердил красный основной тест на базе и зелёный на вершине; тест ошибки красный на 7529855f4.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-002",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-tests:TEST-003",
+      "reason": "Новой функциональности нет, исправляется отбор существующего обзора; docs/tasks/DK-1805.md.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/dashboard/overview_test.go:284",
+          "location": "tools/dashboard/overview_test.go:284",
+          "observation": "TestOverviewDraftsExcludesHistoryBeforeLimit классифицирован как integration.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/overview_test.go:284",
+                "text": "TestOverviewDraftsExcludesHistoryBeforeLimit"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/server_test.go:186",
+                "text": "ovEnv вызывает newTestEnv, создающий httptest.NewServer и процессы-фикстуры.",
+                "verdict": "integration"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/README.md:6347",
+                "text": "Команда не выбирает этот интеграционный тест; проверено -v."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/README.md:6348",
+                "text": "Команда выбирает этот тест; проверено -v."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:309",
+          "location": "tools/dashboard/overview_test.go:309",
+          "observation": "TestOverviewReportsBrokenDraftState классифицирован как integration.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/overview_test.go:309",
+                "text": "TestOverviewReportsBrokenDraftState"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/server_test.go:186",
+                "text": "ovEnv вызывает newTestEnv, создающий httptest.NewServer и процессы-фикстуры.",
+                "verdict": "integration"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/README.md:6347",
+                "text": "Команда не выбирает этот интеграционный тест; проверено -v."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/README.md:6348",
+                "text": "Команда выбирает этот тест; проверено -v."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/overview_test.go:328",
+          "location": "tools/dashboard/overview_test.go:328",
+          "observation": "TestOverviewDraftSelectionUnit классифицирован как unit.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/overview_test.go:328",
+                "text": "TestOverviewDraftSelectionUnit"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/overview_test.go:329",
+                "text": "t.TempDir, локальные файлы и прямой вызов; HTTP и процессы не запускаются.",
+                "verdict": "unit"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/README.md:6347",
+                "text": "Команда выбирает только этот тест; проверено -v."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/README.md:6348",
+                "text": "Команда выбирает оба интеграционных теста, этот исключён; проверено -v."
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-tests:TEST-004",
+      "reason": "Фактические зависимости и документированные отдельные выборки проверены.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
+      "objects": [
+        "tools/dashboard/overview_test.go:284",
+        "tools/dashboard/overview_test.go:309",
+        "tools/dashboard/overview_test.go:328"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": [
+        {
+          "object": "отбор и лимит",
+          "check": "strength",
+          "location": "tools/dashboard/overview_test.go:337",
+          "observation": "Прямой результат overviewDrafts проверяется явно.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/overview_test.go:337",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:328",
+                "quote": "if len(errs) != 0 || len(drafts) != 1 || drafts[0].ID != \"XR-001\" {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/overview_test.go:337",
+                "text": "Прямой результат overviewDrafts",
+                "value": "Прямой результат overviewDrafts"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/overview_test.go:337",
+                "text": "Отсутствие фильтра history или неверная граница вернут неправильный набор."
+              }
+            ]
+          }
+        },
+        {
+          "object": "отбор и лимит",
+          "check": "overlap",
+          "location": "tools/dashboard/overview_test.go:337",
+          "observation": "Уровни дают разные гарантии.",
+          "result": "checked",
+          "kind": "cross_level",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/overview_test.go:337",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:328",
+                "quote": "if len(errs) != 0 || len(drafts) != 1 || drafts[0].ID != \"XR-001\" {"
+              }
+            ],
+            "second": [
+              {
+                "location": "tools/dashboard/overview_test.go:296",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:284",
+                "quote": "if ids := ovIDs(getOverview(t, e, c).Drafts); ids != \"XR-001,XR-002,XR-003,XR-004,XR-005\" {"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/overview_test.go:328",
+                "text": "Прямой вызов без сервера.",
+                "value": "unit"
+              }
+            ],
+            "second_level": [
+              {
+                "location": "tools/dashboard/overview_test.go:284",
+                "text": "HTTP и процессы-фикстуры.",
+                "value": "integration"
+              }
+            ],
+            "first_input": [
+              {
+                "location": "tools/dashboard/overview_test.go:330",
+                "text": "Две активные, одна history, лимит один."
+              }
+            ],
+            "second_input": [
+              {
+                "location": "tools/dashboard/overview_test.go:286",
+                "text": "Пять активных, одна history, лимит пять."
+              }
+            ],
+            "first_command": [
+              {
+                "location": "tools/dashboard/README.md:6347",
+                "text": "Отдельный unit запуск."
+              }
+            ],
+            "second_command": [
+              {
+                "location": "tools/dashboard/README.md:6348",
+                "text": "Отдельный HTTP запуск."
+              }
+            ],
+            "common_failure": [
+              {
+                "location": "tools/dashboard/overview.go:224",
+                "text": "Включение history ломает оба теста."
+              }
+            ],
+            "guarantees": [
+              {
+                "location": "tools/dashboard/overview_test.go:337",
+                "text": "Unit проверяет границу и чистый результат; HTTP дополнительно проверяет прохождение через маршрут и сводку проектов."
+              }
+            ]
+          }
+        },
+        {
+          "object": "исходный файл",
+          "check": "strength",
+          "location": "tools/dashboard/overview_test.go:293",
+          "observation": "Файловая система временного проекта проверяется явно.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/overview_test.go:293",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:284",
+                "quote": "if _, err := os.Stat(filepath.Join(e.proj, \"docs/tasks/drafts/XR-099.md\")); err != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/overview_test.go:293",
+                "text": "Файловая система временного проекта",
+                "value": "Файловая система временного проекта"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/overview_test.go:293",
+                "text": "Удаление исходного файла после разбора даст ошибку stat."
+              }
+            ]
+          }
+        },
+        {
+          "object": "исходный файл",
+          "check": "overlap",
+          "location": "tools/dashboard/overview_test.go:293",
+          "observation": "Сверен поиск на другом уровне.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/overview_test.go:293",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:284",
+                "quote": "if _, err := os.Stat(filepath.Join(e.proj, \"docs/tasks/drafts/XR-099.md\")); err != nil {"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/overview_test.go:284",
+                "text": "HTTP-стенд с фикстурами.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/overview_test.go:328",
+                "text": "Проверен unit тест отбора; отдельного unit утверждения этого свойства нет.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "история состояния",
+          "check": "strength",
+          "location": "tools/dashboard/overview_test.go:304",
+          "observation": "Состояние из Load проверяется явно.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/overview_test.go:304",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:284",
+                "quote": "if err != nil || state.State != \"history\" {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/overview_test.go:304",
+                "text": "Состояние из Load",
+                "value": "Состояние из Load"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/overview_test.go:304",
+                "text": "История изменится или не прочитается."
+              }
+            ]
+          }
+        },
+        {
+          "object": "история состояния",
+          "check": "overlap",
+          "location": "tools/dashboard/overview_test.go:304",
+          "observation": "Сверен поиск на другом уровне.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/overview_test.go:304",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:284",
+                "quote": "if err != nil || state.State != \"history\" {"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/overview_test.go:284",
+                "text": "HTTP-стенд с фикстурами.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/overview_test.go:328",
+                "text": "Проверен unit тест отбора; отдельного unit утверждения этого свойства нет.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "ошибка состояния",
+          "check": "strength",
+          "location": "tools/dashboard/overview_test.go:317",
+          "observation": "Поле errors HTTP-обзора проверяется явно.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/overview_test.go:317",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:309",
+                "quote": "if len(got.Errors) == 0 || !strings.Contains(strings.Join(got.Errors, \" \"), \"XR-010\") || !strings.Contains(strings.Join(got.Errors, \" \"), \"demo\") {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/overview_test.go:317",
+                "text": "Поле errors HTTP-обзора",
+                "value": "Поле errors HTTP-обзора"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/overview_test.go:317",
+                "text": "Пропуск причины или идентификатора не вызовет ожидаемое сообщение."
+              }
+            ]
+          }
+        },
+        {
+          "object": "ошибка состояния",
+          "check": "overlap",
+          "location": "tools/dashboard/overview_test.go:317",
+          "observation": "Сверен поиск на другом уровне.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/overview_test.go:317",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:309",
+                "quote": "if len(got.Errors) == 0 || !strings.Contains(strings.Join(got.Errors, \" \"), \"XR-010\") || !strings.Contains(strings.Join(got.Errors, \" \"), \"demo\") {"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/overview_test.go:309",
+                "text": "HTTP-стенд с фикстурами.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/overview_test.go:328",
+                "text": "Проверен unit тест отбора; отдельного unit утверждения этого свойства нет.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "соседние записи",
+          "check": "strength",
+          "location": "tools/dashboard/overview_test.go:320",
+          "observation": "Поле drafts HTTP-обзора проверяется явно.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/overview_test.go:320",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:309",
+                "quote": "if ids := ovIDs(got.Drafts); ids != \"XR-011,OR-301\" {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/overview_test.go:320",
+                "text": "Поле drafts HTTP-обзора",
+                "value": "Поле drafts HTTP-обзора"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/overview_test.go:320",
+                "text": "Отказ одной записи скроет исправные записи."
+              }
+            ]
+          }
+        },
+        {
+          "object": "соседние записи",
+          "check": "overlap",
+          "location": "tools/dashboard/overview_test.go:320",
+          "observation": "Сверен поиск на другом уровне.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/overview_test.go:320",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:309",
+                "quote": "if ids := ovIDs(got.Drafts); ids != \"XR-011,OR-301\" {"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/overview_test.go:309",
+                "text": "HTTP-стенд с фикстурами.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/overview_test.go:328",
+                "text": "Проверен unit тест отбора; отдельного unit утверждения этого свойства нет.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "остальные виджеты",
+          "check": "strength",
+          "location": "tools/dashboard/overview_test.go:323",
+          "observation": "Поле today HTTP-обзора проверяется явно.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/overview_test.go:323",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:309",
+                "quote": "if ids := ovIDs(got.Today); ids != \"XR-102\" {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/overview_test.go:323",
+                "text": "Поле today HTTP-обзора",
+                "value": "Поле today HTTP-обзора"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/overview_test.go:323",
+                "text": "Ошибка черновика обнулит остальные виджеты проекта."
+              }
+            ]
+          }
+        },
+        {
+          "object": "остальные виджеты",
+          "check": "overlap",
+          "location": "tools/dashboard/overview_test.go:323",
+          "observation": "Сверен поиск на другом уровне.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/overview_test.go:323",
+                "text": "Проверяемое условие.",
+                "related": "tools/dashboard/overview_test.go:309",
+                "quote": "if ids := ovIDs(got.Today); ids != \"XR-102\" {"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/overview_test.go:309",
+                "text": "HTTP-стенд с фикстурами.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/overview_test.go:328",
+                "text": "Проверен unit тест отбора; отдельного unit утверждения этого свойства нет.",
+                "value": "unit"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-tests:TEST-005",
+      "reason": "Сверены утверждения, уровни, входы и отличающиеся гарантии.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
+      "objects": [
+        "отбор и лимит",
+        "исходный файл",
+        "история состояния",
+        "ошибка состояния",
+        "соседние записи",
+        "остальные виджеты"
+      ]
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Снятие фильтра history, обратная ветка, сдвиг >= на >, подавление errors и пустой возврат по очереди вызвали падение как минимум одного из трёх новых тестов; прогоны /tmp/dk1805-mutations.py и /tmp/dk1805-mutations-extra.py.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-006",
+      "reason": "Мутации выполнены во временной копии на 9e82b38d.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overview tests",
+          "location": "tools/dashboard/overview_test.go:284",
+          "observation": "Тест задаёт времена через ovDate и интервалы, не зависит от текущего времени или сна.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-007",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-tests:TEST-008",
+      "reason": "Исключение слоя из тестирования правка не вводит; overview_test.go:284 и 309.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestMain",
+          "location": "tools/dashboard/tasks_test.go:125",
+          "observation": "TestMain передаёт выполнение runsguard.Guard в строке 148.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-009",
+      "reason": "Проверено по коду.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-927d754447cbe51a",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Границы"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "diff",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Новых файлов и языков в диффе нет; старый Go-модуль dashboard изменён на месте.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "reason": "Проверено по коду.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overview",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Правка существующего семейства обзора остаётся в его файле; новый домен не добавляется.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "reason": "Проверено по коду.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "reason": "Не затронуто: добавление маршрута HTTP; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3795ec1243732caa",
+      "reason": "Не затронуто: запись строк доски; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112)."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/draftproposal",
+          "location": "tools/dashboard/overview.go:10",
+          "observation": "Dashboard импортирует общий внутренний пакет draftproposal, а не воспроизводит разбор состояния.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "reason": "Не затронуто: каталог моделей для чата; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-feefa59680bc01df",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Инварианты"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "handleOverview",
+          "location": "tools/dashboard/overview.go:289",
+          "observation": "Ответ обзора по-прежнему идёт через writeJSON.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "reason": "Не затронуто: сворачивание текста вызовов агента; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-746f66466c253955",
+      "reason": "Не затронуто: поверхность чата; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "reason": "Не затронуто: ожидание согласия на груминг; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "reason": "Не затронуто: форма обычной и подготовленной задачи; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "reason": "Не затронуто: состав разделов формы черновика; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "reason": "Не затронуто: новое состояние в памяти процесса; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "reason": "Не затронуто: запуск чатов подписок; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "reason": "Не затронуто: носитель чужого протокола чата; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-cb2e71352723d930",
+      "reason": "Не затронуто: завершение хода Codex; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Финальный ответ обычного чата Codex передаёт дашборду текст для ленты\n  и исход хода через `turn/start.outputSchema`. Только подтверждённое\n  ожидание операции сохраняет билет. Ход и поколение билета сверяются\n  с историей исходной нити при восстановлении или повторной доставке."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3380b0e14dbf5e5c",
+      "reason": "Не затронуто: запуск и продолжение конвейера задач; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. После 30 минут без\n  событий текущего хода дашборд запрашивает состояние нити через\n  `thread/read`. Если Codex подтвердил завершение этого хода, дашборд\n  снимает занятость и принимает исход из ответа. Носитель включается внутри\n  дашборда для профиля `protocol=codex`; у прочих запусков остаётся `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "reason": "Не затронуто: сетевые операции fetch и push; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-9c814a6998496b37",
+      "reason": "Не затронуто: подъём процессов дашборда; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "reason": "Не затронуто: расположение новых файлов; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "reason": "Не затронуто: добавление нового домена дашборда; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-414cfee6ece27659",
+      "reason": "Не затронуто: подъём запуска taskhead; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-2896dde8774e1968",
+      "reason": "Не затронуто: восстановление конвейера recovery.py; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-94b25098e47c91a3",
+      "reason": "Не затронуто: восстановление по журналу оболочки; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВ сохранённом времени старта `Z` и `+00:00` означают UTC. Оба варианта\nчитаются на системном Python 3.9.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "reason": "Не затронуто: подтверждение восстановления; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-8bfebc193cc45790",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "# Стиль devkit"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-2f21840e1463a01e",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-9c4dd47968139c01",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Ошибки и отказы"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-88e50c4f780c246c",
+      "reason": "Не затронуто: вывод проверочной утилиты; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-2212761035e243fb",
+      "reason": "Не затронуто: отказ hook; дифф ограничен overview.go, overview_test.go и README дашборда.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-41b95475184c2aef",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Раскладка тестов"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overview_test.go",
+          "location": "tools/dashboard/overview_test.go:284",
+          "observation": "Тест Go лежит рядом с overview.go.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-519646d7d9f951be",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ovEnv",
+          "location": "tools/dashboard/overview_test.go:66",
+          "observation": "Тестовая среда использует newTestEnv и временный проект, боевые данные не меняются.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-9573ef33db114342",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "regcheck",
+          "location": "tools/dashboard/overview_test.go:284",
+          "observation": "regcheck подтвердил красный основной тест на main, зелёный на исправленном SHA.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ovEnv",
+          "location": "tools/dashboard/overview_test.go:66",
+          "observation": "ovEnv использует newTestEnv для отдельной фикстуры и временного HOME.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "reason": "Проверено по коду и тестам.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "UI scenario",
+          "location": "docs/tasks/DK-1805.md:50",
+          "observation": "Браузер проверочного стенда запускается на временном проекте; к рабочей доске не обращается.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-b03ef741121d44a0",
+      "reason": "Проверено по коду.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-a969903cd6ddc137",
+      "reason": "Заголовок или вводное описание источника, отдельного требования нет.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Имена"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overview.go",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Семейство overview сохранено в одноимённом файле; новых обработчиков нет.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-c785ad31965daade",
+      "reason": "Проверено по коду.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "overviewDrafts",
+          "location": "tools/dashboard/overview.go:194",
+          "observation": "Имя функции и соседние имена в принятом Go-формате, описание порядка и ошибки по-русски.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-b3298c360a523f07",
+      "reason": "Проверено по коду.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
+    }
+  ],
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "58d345c7bb5963507781803cf68e9e9e675763ff8f7af841a247cfcb709c7650"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "task_hash": "3b3edc33e354c1dd481c4f54219afb52c4b65aafda6d51bf5a4fe4b50347ec3d",
+  "version": 1
+}

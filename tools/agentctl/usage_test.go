@@ -820,7 +820,7 @@ func TestGlmCodeSnapScript(t *testing.T) {
 	t.Run("нетронутое окно с null вместо сброса ложится в снимок", func(t *testing.T) {
 		// Заготовка содержит нулевой расход и nextResetTime: null.
 		// Для такого ответа съёмщик сохраняет оба окна.
-		// Проверка сверяет нулевой расход и время сброса по длине окна.
+		// Тест ждёт нулевой расход и сброс в ближайшие шесть часов.
 		// Ответ без ключа nextResetTime проверяется отдельно ниже.
 		fresh := readFixture(t, "glm-quota-fresh-window.json")
 		quiet := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

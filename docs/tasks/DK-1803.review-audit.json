@@ -1,42 +1,4 @@
 {
-  "version": 1,
-  "id": "DK-1803",
-  "base_sha": "12a82bab6374c19cd92d5c0989875be6fe65c3f5",
-  "head_sha": "280eb7859ebb290adf3b72389c7c90eb119ef171",
-  "code_hash": "3162ac366dde5585110be3d47bbfc448917b1349235b97b78a07e2d647aadc9f",
-  "task_hash": "eb61c7f7579abba0e6637f6f43b4892d7b1ac5ac1e794afa11474f3644856be3",
-  "sources": [
-    {
-      "name": "common-architecture",
-      "path": "common:RULES.architecture.md",
-      "status": "present",
-      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
-    },
-    {
-      "name": "common-style",
-      "path": "common:RULES.style.md",
-      "status": "present",
-      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
-    },
-    {
-      "name": "common-tests",
-      "path": "common:RULES.md",
-      "status": "present",
-      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
-    },
-    {
-      "name": "project-architecture",
-      "path": "project:docs/ARCHITECTURE.md",
-      "status": "present",
-      "hash": "58d345c7bb5963507781803cf68e9e9e675763ff8f7af841a247cfcb709c7650"
-    },
-    {
-      "name": "project-style",
-      "path": "project:docs/STYLEGUIDE.md",
-      "status": "present",
-      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
-    }
-  ],
   "architecture": {
     "alternative": "Выбор проекции и ожидания сосредоточен в paintQuota, где известен маршрут. Общий сборщик узлов принимает готовый вид. Дополнительный запрос за enabled или изменение списка запуска увеличили бы число чтений либо связали фильтр с допуском к запуску.",
     "boundaries": "agentctl задаёт enabled, /api/quota отдаёт сохранённые снимки и их возраст. Сервер ведёт кеш и срок процесса. Клиент выбирает проекцию и отображает её. База показывает готовые снимки до ответа списка, если читатель открыл форму напрямую.",
@@ -44,9 +6,9 @@
     "evidence": [
       "tools/dashboard/harnesses.go:199 Состояние профиля берётся из agentctl до отбора ручного запуска.",
       "tools/dashboard/harnesses.go:367 При промахе кеша один вызов читает раскладку, два запроса получают один результат. При задержке до чтения оба получили изменённый enabled. При задержке после чтения первый промах после TTL получил новый enabled.",
-      "tools/dashboard/harnesses.go:392 После exit 1 и исчерпания срока оба HTTP-ответа содержат одинаковый Note, harnesses:[] и quota_profiles:null. Следующий GET получил раскладку из нового чтения.",
+      "tools/dashboard/harnesses.go:392 После exit 1 и исчерпания срока оба результата чтения содержат одинаковый Note, harnesses:[] и quota_profiles:null. Следующий вызов получил раскладку из нового чтения.",
       "tools/dashboard/harnesses.go:363 TTL составляет 30 секунд от начала вызова. Пустой список пропускает кеш, отказ не продлевает его.",
-      "tools/dashboard/harnesses_test.go:294 На прежнем списке запуска сохраняются ручной и автоматический выбор. runAssign отверг отключённый paused и назначил повторно включённый paused после промахов кеша.",
+      "tools/dashboard/harnesses_test.go:287 На прежнем списке запуска сохраняются ручной и автоматический выбор. runAssign отверг отключённый paused и назначил повторно включённый paused после промахов кеша.",
       "tools/dashboard/static/app.js:1683 Таймер прерывает ожидание заголовков и тела.",
       "tools/dashboard/static/app.js:21668 Снимки читаются отдельно, фильтрация их не записывает.",
       "tools/dashboard/static/app.js:21660 После ответа списка на форме видны active, missing, paused и unlisted. На главной обе раскладки показывают active, missing и unlisted.",
@@ -60,6 +22,10 @@
     "justification": "Две проекции разделяют допуск к запуску и состояние профиля. Общее чтение устраняет пересечение публикаций. Для немедленного показа уже полученного снимка на форме отдельный список не требуется.",
     "result": "checked"
   },
+  "base_sha": "12a82bab6374c19cd92d5c0989875be6fe65c3f5",
+  "code_hash": "e56f3816f94ee5e48d9605992069851124ac5e5cc9d5faecd4e1cb48ec0dd330",
+  "head_sha": "4ab2fffd4e285ba963c927d9fca81ce5ce1cdc34",
+  "id": "DK-1803",
   "rules": [
     {
       "id": "common-architecture:ARCH-001",
@@ -922,15 +888,15 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:286",
+          "location": "tools/dashboard/harnesses_test.go:279",
           "object": "ARCH-007, текущая реализация 1",
           "observation": "На прежнем списке запуска сохраняются ручной и автоматический выбор. runAssign отверг отключённый paused и назначил повторно включённый paused после промахов кеша.",
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:324",
+          "location": "tools/dashboard/harnesses_test.go:317",
           "object": "ARCH-007, текущая реализация 2",
-          "observation": "После exit 1 и исчерпания срока оба HTTP-ответа содержат одинаковый Note, harnesses:[] и quota_profiles:null. Следующий GET получил раскладку из нового чтения.",
+          "observation": "После exit 1 и исчерпания срока оба результата чтения содержат одинаковый Note, harnesses:[] и quota_profiles:null. Следующий вызов получил раскладку из нового чтения.",
           "result": "checked"
         },
         {
@@ -996,7 +962,7 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:129",
+          "location": "tools/dashboard/harnesses_test.go:137",
           "object": "фиктивный agentctl",
           "observation": "t.TempDir и t.Setenv ограничивают время жизни.",
           "result": "checked"
@@ -1476,7 +1442,7 @@
           "check": "with_consumer",
           "location": "tools/dashboard/harnesses.go:401",
           "object": "tools/dashboard/harnesses.go:401",
-          "observation": "После exit 1 и исчерпания срока оба HTTP-ответа содержат одинаковый Note, harnesses:[] и quota_profiles:null. Следующий GET получил раскладку из нового чтения.",
+          "observation": "После exit 1 и исчерпания срока оба результата чтения содержат одинаковый Note, harnesses:[] и quota_profiles:null. Следующий вызов получил раскладку из нового чтения.",
           "read_scenario": {
             "call_at": "tools/dashboard/harnesses.go:401",
             "consumers": [
@@ -1485,9 +1451,9 @@
             ],
             "expected": 1,
             "failure": "Оба ответа содержат одинаковую причину",
-            "failure_at": "tools/dashboard/harnesses_test.go:328",
-            "input": "Два перекрывшихся GET при промахе кеша",
-            "input_at": "tools/dashboard/harnesses_test.go:324",
+            "failure_at": "tools/dashboard/harnesses_test.go:320",
+            "input": "Два перекрывшихся вызова при промахе кеша",
+            "input_at": "tools/dashboard/harnesses_test.go:317",
             "observed": 1
           },
           "result": "checked"
@@ -1503,8 +1469,8 @@
             "expected": 0,
             "failure": "Действующая копия отдаётся до запуска процесса",
             "failure_at": "tools/dashboard/harnesses.go:365",
-            "input": "GET при действующем непустом кеше",
-            "input_at": "tools/dashboard/harnesses_test.go:282",
+            "input": "Вызов при действующем непустом кеше",
+            "input_at": "tools/dashboard/harnesses_test.go:275",
             "observed": 0
           },
           "result": "checked"
@@ -1641,13 +1607,13 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:274",
+          "location": "tools/dashboard/harnesses_test.go:267",
           "object": "ARCH-022, текущая реализация 1",
           "observation": "При промахе кеша один вызов читает раскладку, два запроса получают один результат. При задержке до чтения оба получили изменённый enabled. При задержке после чтения первый промах после TTL получил новый enabled.",
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:291",
+          "location": "tools/dashboard/harnesses_test.go:284",
           "object": "ARCH-022, текущая реализация 2",
           "observation": "На прежнем списке запуска сохраняются ручной и автоматический выбор. runAssign отверг отключённый paused и назначил повторно включённый paused после промахов кеша.",
           "result": "checked"
@@ -1701,7 +1667,7 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:284",
+          "location": "tools/dashboard/harnesses_test.go:277",
           "object": "ARCH-024, текущая реализация 2",
           "observation": "При промахе кеша один вызов читает раскладку, два запроса получают один результат. При задержке до чтения оба получили изменённый enabled. При задержке после чтения первый промах после TTL получил новый enabled.",
           "result": "checked"
@@ -1810,12 +1776,12 @@
         {
           "path": "tools/dashboard/harnesses_test.go",
           "objects": [
-            "tools/dashboard/harnesses_test.go:128#TestReadHarnessQuotaProfiles",
-            "tools/dashboard/harnesses_test.go:158#recordHarnesses",
-            "tools/dashboard/harnesses_test.go:164#decodeHarnesses",
-            "tools/dashboard/harnesses_test.go:175#overlapHarnessRequests",
-            "tools/dashboard/harnesses_test.go:222#TestHarnessesShareRead",
-            "tools/dashboard/harnesses_test.go:302#TestHarnessesShareReadFailure"
+            "tools/dashboard/harnesses_test.go:136#TestReadHarnessQuotaProfiles",
+            "tools/dashboard/harnesses_test.go:215#TestHarnessesShareRead",
+            "tools/dashboard/harnesses_test.go:295#TestHarnessesShareReadFailure",
+            "tools/dashboard/harnesses_test.go:110#TestHarnessesFromAgentctl",
+            "tools/dashboard/harnesses_test.go:168#overlapHarnessReads",
+            "tools/dashboard/harnesses_test.go:431#TestHarnessesNoteInsteadOfSilence"
           ]
         },
         {
@@ -1902,34 +1868,34 @@
           "location": "tools/dashboard/harnesses.go:379"
         },
         {
-          "object": "tools/dashboard/harnesses_test.go:128#TestReadHarnessQuotaProfiles",
+          "object": "tools/dashboard/harnesses_test.go:110#TestHarnessesFromAgentctl",
+          "symbol": "TestHarnessesFromAgentctl",
+          "location": "tools/dashboard/harnesses_test.go:110"
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:136#TestReadHarnessQuotaProfiles",
           "symbol": "TestReadHarnessQuotaProfiles",
-          "location": "tools/dashboard/harnesses_test.go:128"
+          "location": "tools/dashboard/harnesses_test.go:136"
         },
         {
-          "object": "tools/dashboard/harnesses_test.go:158#recordHarnesses",
-          "symbol": "recordHarnesses",
-          "location": "tools/dashboard/harnesses_test.go:158"
+          "object": "tools/dashboard/harnesses_test.go:168#overlapHarnessReads",
+          "symbol": "overlapHarnessReads",
+          "location": "tools/dashboard/harnesses_test.go:168"
         },
         {
-          "object": "tools/dashboard/harnesses_test.go:164#decodeHarnesses",
-          "symbol": "decodeHarnesses",
-          "location": "tools/dashboard/harnesses_test.go:164"
-        },
-        {
-          "object": "tools/dashboard/harnesses_test.go:175#overlapHarnessRequests",
-          "symbol": "overlapHarnessRequests",
-          "location": "tools/dashboard/harnesses_test.go:175"
-        },
-        {
-          "object": "tools/dashboard/harnesses_test.go:222#TestHarnessesShareRead",
+          "object": "tools/dashboard/harnesses_test.go:215#TestHarnessesShareRead",
           "symbol": "TestHarnessesShareRead",
-          "location": "tools/dashboard/harnesses_test.go:222"
+          "location": "tools/dashboard/harnesses_test.go:215"
         },
         {
-          "object": "tools/dashboard/harnesses_test.go:302#TestHarnessesShareReadFailure",
+          "object": "tools/dashboard/harnesses_test.go:295#TestHarnessesShareReadFailure",
           "symbol": "TestHarnessesShareReadFailure",
-          "location": "tools/dashboard/harnesses_test.go:302"
+          "location": "tools/dashboard/harnesses_test.go:295"
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:431#TestHarnessesNoteInsteadOfSilence",
+          "symbol": "TestHarnessesNoteInsteadOfSilence",
+          "location": "tools/dashboard/harnesses_test.go:431"
         },
         {
           "object": "tools/dashboard/peers.go:421#runProcHome",
@@ -1964,7 +1930,7 @@
       ],
       "objects": [
         "tools/dashboard/harnesses.go:171#readHarnesses",
-        "tools/dashboard/harnesses_test.go:128#TestReadHarnessQuotaProfiles",
+        "tools/dashboard/harnesses_test.go:136#TestReadHarnessQuotaProfiles",
         "tools/dashboard/quota_test.go:581#TestStaticQuotaProfiles",
         "tools/dashboard/quota_test.go:592#TestQuotaProfileVisibilityBrowser",
         "tools/dashboard/harnesses.go:102#QuotaProfiles",
@@ -1992,11 +1958,8 @@
         "tools/dashboard/peers.go:457#runProcQuietAtContext",
         "tools/dashboard/harnesses.go:360#server.harnesses",
         "tools/dashboard/harnesses.go:379#server.refreshHarnesses",
-        "tools/dashboard/harnesses_test.go:158#recordHarnesses",
-        "tools/dashboard/harnesses_test.go:164#decodeHarnesses",
-        "tools/dashboard/harnesses_test.go:175#overlapHarnessRequests",
-        "tools/dashboard/harnesses_test.go:222#TestHarnessesShareRead",
-        "tools/dashboard/harnesses_test.go:302#TestHarnessesShareReadFailure",
+        "tools/dashboard/harnesses_test.go:215#TestHarnessesShareRead",
+        "tools/dashboard/harnesses_test.go:295#TestHarnessesShareReadFailure",
         "tools/dashboard/server.go:136#harnFlight",
         "tools/dashboard/harnesses.go:353#harnessFlight",
         "tools/dashboard/harnesses.go:354#done",
@@ -2008,7 +1971,10 @@
         "tools/dashboard/static/app.js:21659#hideDisabledProfiles",
         "tools/dashboard/static/app.js:21661#view",
         "tools/dashboard/testdata/poc_quota_profiles.mjs:30#quota",
-        "tools/dashboard/testdata/poc_quota_profiles.mjs:28#quotaReady"
+        "tools/dashboard/testdata/poc_quota_profiles.mjs:28#quotaReady",
+        "tools/dashboard/harnesses_test.go:110#TestHarnessesFromAgentctl",
+        "tools/dashboard/harnesses_test.go:168#overlapHarnessReads",
+        "tools/dashboard/harnesses_test.go:431#TestHarnessesNoteInsteadOfSilence"
       ],
       "evidence": [
         {
@@ -2068,43 +2034,43 @@
         },
         {
           "check": "meaning",
-          "location": "tools/dashboard/harnesses_test.go:128",
-          "object": "tools/dashboard/harnesses_test.go:128#TestReadHarnessQuotaProfiles",
+          "location": "tools/dashboard/harnesses_test.go:136",
+          "object": "tools/dashboard/harnesses_test.go:136#TestReadHarnessQuotaProfiles",
           "observation": "Назначение соответствует подсказкам в имени. сигнатура теста. вызов readHarnesses. имитируется один CLI. проверяется QuotaProfiles. сравнение списка с want.",
           "result": "checked",
           "symbol": "TestReadHarnessQuotaProfiles",
           "word_checks": [
             {
               "fact": "сигнатура теста",
-              "location": "tools/dashboard/harnesses_test.go:128",
+              "location": "tools/dashboard/harnesses_test.go:136",
               "meaning": "Go-тест",
               "result": "checked",
               "word": "Test"
             },
             {
               "fact": "вызов readHarnesses",
-              "location": "tools/dashboard/harnesses_test.go:137",
+              "location": "tools/dashboard/harnesses_test.go:145",
               "meaning": "чтение",
               "result": "checked",
               "word": "Read"
             },
             {
               "fact": "имитируется один CLI",
-              "location": "tools/dashboard/harnesses_test.go:130",
+              "location": "tools/dashboard/harnesses_test.go:138",
               "meaning": "раскладка agentctl",
               "result": "checked",
               "word": "Harness"
             },
             {
               "fact": "проверяется QuotaProfiles",
-              "location": "tools/dashboard/harnesses_test.go:141",
+              "location": "tools/dashboard/harnesses_test.go:149",
               "meaning": "представление квоты",
               "result": "checked",
               "word": "Quota"
             },
             {
               "fact": "сравнение списка с want",
-              "location": "tools/dashboard/harnesses_test.go:141",
+              "location": "tools/dashboard/harnesses_test.go:149",
               "meaning": "ожидаемые профили",
               "result": "checked",
               "word": "Profiles"
@@ -2113,8 +2079,8 @@
         },
         {
           "check": "result",
-          "location": "tools/dashboard/harnesses_test.go:128",
-          "object": "tools/dashboard/harnesses_test.go:128#TestReadHarnessQuotaProfiles",
+          "location": "tools/dashboard/harnesses_test.go:136",
+          "object": "tools/dashboard/harnesses_test.go:136#TestReadHarnessQuotaProfiles",
           "observation": "Символ не обещает отдельного результата функции, который получает вызывающий.",
           "result": "not_applicable",
           "symbol": "TestReadHarnessQuotaProfiles"
@@ -2784,8 +2750,8 @@
         },
         {
           "check": "writes",
-          "location": "tools/dashboard/harnesses_test.go:128",
-          "object": "tools/dashboard/harnesses_test.go:128#TestReadHarnessQuotaProfiles",
+          "location": "tools/dashboard/harnesses_test.go:136",
+          "object": "tools/dashboard/harnesses_test.go:136#TestReadHarnessQuotaProfiles",
           "observation": "Тест обновляет одну фиктивную команду в каталоге bin. На 131 пишет JSON профилей, на 147 заменяет его пустой раскладкой, на 152 задаёт exit 1. Три чтения на 139, 149 и 153 дают соответственно список, [] и null.",
           "result": "checked",
           "symbol": "TestReadHarnessQuotaProfiles",
@@ -2806,7 +2772,7 @@
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:152",
+                    "location": "tools/dashboard/harnesses_test.go:160",
                     "quote": "writeScript(t, bin, \"agentctl\", \"exit 1\")",
                     "value": "bin",
                     "text": "Тест пишет фиктивную команду во временный каталог."
@@ -2816,7 +2782,7 @@
                   "word": "Read",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:152",
+                    "location": "tools/dashboard/harnesses_test.go:160",
                     "quote": "writeScript(t, bin, \"agentctl\", \"exit 1\")",
                     "value": "agentctl",
                     "text": "Чтение раскладки находит эту команду через временный PATH."
@@ -2826,7 +2792,7 @@
                   "word": "Harness",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:152",
+                    "location": "tools/dashboard/harnesses_test.go:160",
                     "quote": "writeScript(t, bin, \"agentctl\", \"exit 1\")",
                     "value": "agentctl",
                     "text": "Команда имитирует источник раскладки профилей."
@@ -2836,7 +2802,7 @@
                   "word": "Quota",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:152",
+                    "location": "tools/dashboard/harnesses_test.go:160",
                     "quote": "writeScript(t, bin, \"agentctl\", \"exit 1\")",
                     "value": "exit 1",
                     "text": "Отказ чтения позволяет проверить квотную проекцию."
@@ -2846,7 +2812,7 @@
                   "word": "Profiles",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:152",
+                    "location": "tools/dashboard/harnesses_test.go:160",
                     "quote": "writeScript(t, bin, \"agentctl\", \"exit 1\")",
                     "value": "exit 1",
                     "text": "Непригодное чтение возвращает null профилей в отличие от пустой раскладки."
@@ -2862,7 +2828,7 @@
             "write_at": "tools/dashboard/server_test.go:96",
             "calls": [
               {
-                "at": "tools/dashboard/harnesses_test.go:152",
+                "at": "tools/dashboard/harnesses_test.go:160",
                 "declaration": "tools/dashboard/server_test.go:94",
                 "bindings": [
                   {
@@ -3658,15 +3624,15 @@
               "harnesses"
             ],
             "actual": "view",
-            "actual_at": "tools/dashboard/harnesses_test.go:139",
-            "equivalent_at": "tools/dashboard/harnesses_test.go:139"
+            "actual_at": "tools/dashboard/harnesses_test.go:147",
+            "equivalent_at": "tools/dashboard/harnesses_test.go:147"
           },
           "result_evidence": {
             "word": "harnesses",
             "returned": "view содержит списки запуска и квотных профилей, Note и порог ротации; ветка кеша возвращает *v, обе ветки чтения возвращают fl.view.",
             "return_at": "tools/dashboard/harnesses.go:376",
             "consumer": "Тест сверяет view.QuotaProfiles и view.Harnesses, HTTP сериализует оба поля, runAssign читает Harnesses для назначения.",
-            "consumer_at": "tools/dashboard/harnesses_test.go:141"
+            "consumer_at": "tools/dashboard/harnesses_test.go:149"
           }
         },
         {
@@ -3739,330 +3705,36 @@
         },
         {
           "check": "meaning",
-          "location": "tools/dashboard/harnesses_test.go:158",
-          "object": "tools/dashboard/harnesses_test.go:158#recordHarnesses",
-          "observation": "Записывает ответ обработчика GET /api/harnesses в Recorder и отдаёт Recorder.",
-          "result": "checked",
-          "symbol": "recordHarnesses",
-          "word_checks": [
-            {
-              "fact": "Записывает ответ обработчика GET /api/harnesses в Recorder и отдаёт Recorder.",
-              "location": "tools/dashboard/harnesses_test.go:160",
-              "meaning": "запись HTTP-ответа",
-              "result": "checked",
-              "word": "record"
-            },
-            {
-              "fact": "Записывает ответ обработчика GET /api/harnesses в Recorder и отдаёт Recorder.",
-              "location": "tools/dashboard/harnesses_test.go:160",
-              "meaning": "список подписок",
-              "result": "checked",
-              "word": "Harnesses"
-            }
-          ]
-        },
-        {
-          "object": "tools/dashboard/harnesses_test.go:158#recordHarnesses",
-          "check": "result",
-          "location": "tools/dashboard/harnesses_test.go:158",
-          "result": "checked",
-          "observation": "Возвращает объект записи HTTP-ответа обработчика раскладки. Обёртка передаёт его по каналу, тест декодирует тело как HarnessView и проверяет код 200.",
-          "object_comparison": {
-            "expected": [
-              "record",
-              "Harnesses"
-            ],
-            "actual": "w",
-            "actual_at": "tools/dashboard/harnesses_test.go:161",
-            "proof": {
-              "expression": "w",
-              "type": "*httptest.ResponseRecorder",
-              "words": [
-                {
-                  "word": "record",
-                  "role": "object",
-                  "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:159",
-                    "quote": "w := httptest.NewRecorder()",
-                    "value": "httptest.NewRecorder()",
-                    "text": "Создаёт Recorder для заголовков, кода и тела ответа."
-                  }
-                },
-                {
-                  "word": "Harnesses",
-                  "role": "context",
-                  "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:160",
-                    "quote": "s.handleHarnesses(w, httptest.NewRequest(\"GET\", \"/api/harnesses\", nil))",
-                    "value": "w",
-                    "text": "Этот же Recorder получает обработчик GET /api/harnesses, поэтому результат содержит его ответ."
-                  }
-                }
-              ]
-            }
-          },
-          "result_evidence": {
-            "word": "Harnesses",
-            "returned": "w",
-            "return_at": "tools/dashboard/harnesses_test.go:161",
-            "consumer": "Подтест передаёт ответ в decodeHarnesses, который декодирует тело в HarnessView и проверяет код.",
-            "consumer_at": "tools/dashboard/harnesses_test.go:167",
-            "facts": [
-              {
-                "location": "tools/dashboard/harnesses_test.go:190",
-                "quote": "result <- recordHarnesses(s)",
-                "text": "Ответ попадает в канал."
-              },
-              {
-                "location": "tools/dashboard/harnesses_test.go:219",
-                "quote": "return [2]*httptest.ResponseRecorder{<-first, <-second}",
-                "text": "Вызов возвращает оба ответа."
-              },
-              {
-                "location": "tools/dashboard/harnesses_test.go:276",
-                "quote": "check(decodeHarnesses(t, response), !tc.beforeRead)",
-                "text": "Тест разбирает каждый из возвращённых ответов."
-              }
-            ]
-          }
-        },
-        {
-          "check": "writes",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/harnesses_test.go:160",
-                "text": "Подтверждён переход через handleHarnesses. Хендлер пишет JSON через writeJSON в переданный Recorder. Как связать запись HTTP-тела в Recorder с его чтением в decodeHarnesses через несколько вызовов?",
-                "value": "handleHarnesses"
-              }
-            ]
-          },
-          "heading": "### Открытые подпроверки имён",
-          "kind": "flow",
-          "location": "tools/dashboard/harnesses_test.go:158",
-          "object": "tools/dashboard/harnesses_test.go:158#recordHarnesses",
-          "observation": "Подтверждён переход через handleHarnesses. Хендлер пишет JSON через writeJSON в переданный Recorder. Как связать запись HTTP-тела в Recorder с его чтением в decodeHarnesses через несколько вызовов?",
-          "result": "pending"
-        },
-        {
-          "check": "meaning",
-          "location": "tools/dashboard/harnesses_test.go:164",
-          "object": "tools/dashboard/harnesses_test.go:164#decodeHarnesses",
-          "observation": "Декодирует тело ответа в HarnessView и завершает тест при нарушении протокола.",
-          "result": "checked",
-          "symbol": "decodeHarnesses",
-          "word_checks": [
-            {
-              "fact": "Декодирует тело ответа в HarnessView и завершает тест при нарушении протокола.",
-              "location": "tools/dashboard/harnesses_test.go:167",
-              "meaning": "разбор тела",
-              "result": "checked",
-              "word": "decode"
-            },
-            {
-              "fact": "Декодирует тело ответа в HarnessView и завершает тест при нарушении протокола.",
-              "location": "tools/dashboard/harnesses_test.go:167",
-              "meaning": "список подписок",
-              "result": "checked",
-              "word": "Harnesses"
-            }
-          ]
-        },
-        {
-          "check": "result",
-          "location": "tools/dashboard/harnesses_test.go:164",
-          "object": "tools/dashboard/harnesses_test.go:164#decodeHarnesses",
-          "observation": "Декодирует тело ResponseRecorder после проверки статуса и результата разбора, тесты используют поля раскладки.",
-          "result": "checked",
-          "object_comparison": {
-            "expected": [
-              "decode",
-              "Harnesses"
-            ],
-            "actual": "view",
-            "actual_at": "tools/dashboard/harnesses_test.go:326",
-            "equivalent_at": "tools/dashboard/harnesses_test.go:326"
-          },
-          "result_evidence": {
-            "word": "Harnesses",
-            "returned": "view у вызывающего получает значение v типа HarnessView.",
-            "return_at": "tools/dashboard/harnesses_test.go:170",
-            "consumer": "Тест проверяет Note, пустой список запуска и null в квотных профилях в обоих телах.",
-            "consumer_at": "tools/dashboard/harnesses_test.go:327"
-          }
-        },
-        {
-          "check": "writes",
-          "location": "tools/dashboard/harnesses_test.go:164",
-          "object": "tools/dashboard/harnesses_test.go:164#decodeHarnesses",
-          "observation": "Разбор пишет локальную переменную v. Предметный результат передаётся возвратом, Recorder только читается.",
-          "result": "not_applicable",
-          "symbol": "decodeHarnesses"
-        },
-        {
-          "check": "meaning",
-          "location": "tools/dashboard/harnesses_test.go:175",
-          "object": "tools/dashboard/harnesses_test.go:175#overlapHarnessRequests",
-          "observation": "Запускает второй запрос до освобождения первого и возвращает два записанных ответа.",
-          "result": "checked",
-          "symbol": "overlapHarnessRequests",
-          "word_checks": [
-            {
-              "fact": "Запускает второй запрос до освобождения первого и возвращает два записанных ответа.",
-              "location": "tools/dashboard/harnesses_test.go:209",
-              "meaning": "пересечение двух запросов",
-              "result": "checked",
-              "word": "overlap"
-            },
-            {
-              "fact": "Запускает второй запрос до освобождения первого и возвращает два записанных ответа.",
-              "location": "tools/dashboard/harnesses_test.go:209",
-              "meaning": "запрос списка подписок",
-              "result": "checked",
-              "word": "Harness"
-            },
-            {
-              "fact": "Запускает второй запрос до освобождения первого и возвращает два записанных ответа.",
-              "location": "tools/dashboard/harnesses_test.go:209",
-              "meaning": "HTTP-запросы",
-              "result": "checked",
-              "word": "Requests"
-            }
-          ]
-        },
-        {
-          "check": "result",
-          "location": "tools/dashboard/harnesses_test.go:175",
-          "object": "tools/dashboard/harnesses_test.go:175#overlapHarnessRequests",
-          "observation": "Получает два ответа из каналов и возвращает их как пару. Тест отдельно декодирует каждый ответ.",
-          "result": "checked",
-          "object_comparison": {
-            "expected": [
-              "overlap",
-              "Harness",
-              "Requests"
-            ],
-            "actual": "responses",
-            "actual_at": "tools/dashboard/harnesses_test.go:274",
-            "equivalent_at": "tools/dashboard/harnesses_test.go:274"
-          },
-          "result_evidence": {
-            "word": "Requests",
-            "returned": "responses содержит два *httptest.ResponseRecorder в порядке первого и второго запросов.",
-            "return_at": "tools/dashboard/harnesses_test.go:219",
-            "consumer": "Тест обходит responses и передаёт каждый в decodeHarnesses.",
-            "consumer_at": "tools/dashboard/harnesses_test.go:275"
-          }
-        },
-        {
-          "check": "writes",
-          "location": "tools/dashboard/harnesses_test.go:175",
-          "object": "tools/dashboard/harnesses_test.go:175#overlapHarnessRequests",
-          "observation": "После входа второго запроса release записывает пустой файл finish. Фиктивная команда ждёт именно finish в blockingScript. Результаты обеих ручек затем извлекаются из двух каналов.",
-          "result": "checked",
-          "object_comparison": {
-            "expected": [
-              "overlap",
-              "Harness",
-              "Requests"
-            ],
-            "actual": "path",
-            "actual_at": "tools/dashboard/boardflight_test.go:45",
-            "proof": {
-              "expression": "path",
-              "words": [
-                {
-                  "word": "overlap",
-                  "role": "context",
-                  "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:218",
-                    "quote": "release(t, finish)",
-                    "value": "release",
-                    "text": "Файл освобождает первый процесс после того, как второй дошёл до ожидания."
-                  }
-                },
-                {
-                  "word": "Harness",
-                  "role": "context",
-                  "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:218",
-                    "quote": "release(t, finish)",
-                    "value": "finish",
-                    "text": "Сценарий использует эту отмашку для процесса чтения раскладки."
-                  }
-                },
-                {
-                  "word": "Requests",
-                  "role": "context",
-                  "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:218",
-                    "quote": "release(t, finish)",
-                    "value": "release",
-                    "text": "Отмашка стоит до чтения результатов обоих HTTP-запросов."
-                  }
-                }
-              ]
-            }
-          },
-          "write_evidence": {
-            "word": "Requests",
-            "target": "path",
-            "value": "nil",
-            "write_at": "tools/dashboard/boardflight_test.go:45",
-            "calls": [
-              {
-                "at": "tools/dashboard/harnesses_test.go:218",
-                "declaration": "tools/dashboard/boardflight_test.go:43",
-                "bindings": [
-                  {
-                    "parameter": "t",
-                    "argument": "t"
-                  },
-                  {
-                    "parameter": "path",
-                    "argument": "finish"
-                  }
-                ]
-              }
-            ],
-            "file": {
-              "path": "path",
-              "role": "destination"
-            }
-          }
-        },
-        {
-          "check": "meaning",
-          "location": "tools/dashboard/harnesses_test.go:222",
-          "object": "tools/dashboard/harnesses_test.go:222#TestHarnessesShareRead",
+          "location": "tools/dashboard/harnesses_test.go:215",
+          "object": "tools/dashboard/harnesses_test.go:215#TestHarnessesShareRead",
           "observation": "Проверяет общий успешный вызов, число запусков и смену enabled через TTL.",
           "result": "checked",
           "symbol": "TestHarnessesShareRead",
           "word_checks": [
             {
               "fact": "Проверяет общий успешный вызов, число запусков и смену enabled через TTL.",
-              "location": "tools/dashboard/harnesses_test.go:278",
+              "location": "tools/dashboard/harnesses_test.go:271",
               "meaning": "проверка поведения",
               "result": "checked",
               "word": "Test"
             },
             {
               "fact": "Проверяет общий успешный вызов, число запусков и смену enabled через TTL.",
-              "location": "tools/dashboard/harnesses_test.go:278",
+              "location": "tools/dashboard/harnesses_test.go:271",
               "meaning": "список подписок",
               "result": "checked",
               "word": "Harnesses"
             },
             {
               "fact": "Проверяет общий успешный вызов, число запусков и смену enabled через TTL.",
-              "location": "tools/dashboard/harnesses_test.go:278",
+              "location": "tools/dashboard/harnesses_test.go:271",
               "meaning": "один процесс на двух потребителей",
               "result": "checked",
               "word": "Share"
             },
             {
               "fact": "Проверяет общий успешный вызов, число запусков и смену enabled через TTL.",
-              "location": "tools/dashboard/harnesses_test.go:278",
+              "location": "tools/dashboard/harnesses_test.go:271",
               "meaning": "чтение agentctl",
               "result": "checked",
               "word": "Read"
@@ -4071,17 +3743,17 @@
         },
         {
           "check": "result",
-          "location": "tools/dashboard/harnesses_test.go:222",
-          "object": "tools/dashboard/harnesses_test.go:222#TestHarnessesShareRead",
+          "location": "tools/dashboard/harnesses_test.go:215",
+          "object": "tools/dashboard/harnesses_test.go:215#TestHarnessesShareRead",
           "observation": "Функция Go-теста с параметром *testing.T завершает проверку без возвращаемого значения.",
           "result": "not_applicable",
           "symbol": "TestHarnessesShareRead"
         },
         {
           "check": "writes",
-          "location": "tools/dashboard/harnesses_test.go:222",
-          "object": "tools/dashboard/harnesses_test.go:222#TestHarnessesShareRead",
-          "observation": "writeLayout пишет layout.json, переданный cat на строке 248. Варианты 249 и 251 определяют момент чтения. После записи новой конфигурации оба HTTP-ответа сверяются со строки 274 по 276, а после TTL на строке 285.",
+          "location": "tools/dashboard/harnesses_test.go:215",
+          "object": "tools/dashboard/harnesses_test.go:215#TestHarnessesShareRead",
+          "observation": "writeLayout пишет layout.json, переданный cat на строке 248. Варианты 249 и 251 определяют момент чтения. После записи новой конфигурации оба результата чтения сверяются на строках с 267 по 269, а после TTL на строке 278.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -4091,7 +3763,7 @@
               "Read"
             ],
             "actual": "config",
-            "actual_at": "tools/dashboard/harnesses_test.go:243",
+            "actual_at": "tools/dashboard/harnesses_test.go:236",
             "proof": {
               "expression": "config",
               "words": [
@@ -4099,7 +3771,7 @@
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:243",
+                    "location": "tools/dashboard/harnesses_test.go:236",
                     "quote": "os.WriteFile(config, []byte(layout), 0o600)",
                     "value": "os.WriteFile",
                     "text": "Тест сохраняет управляемый вход в каталог work."
@@ -4109,7 +3781,7 @@
                   "word": "Harnesses",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:243",
+                    "location": "tools/dashboard/harnesses_test.go:236",
                     "quote": "os.WriteFile(config, []byte(layout), 0o600)",
                     "value": "layout",
                     "text": "Раскладка определяет состояние paused и other."
@@ -4119,7 +3791,7 @@
                   "word": "Share",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:243",
+                    "location": "tools/dashboard/harnesses_test.go:236",
                     "quote": "os.WriteFile(config, []byte(layout), 0o600)",
                     "value": "layout",
                     "text": "Оба ответа при пересечении чтений получают результат одного процесса."
@@ -4129,7 +3801,7 @@
                   "word": "Read",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:243",
+                    "location": "tools/dashboard/harnesses_test.go:236",
                     "quote": "os.WriteFile(config, []byte(layout), 0o600)",
                     "value": "config",
                     "text": "Фиктивный процесс читает этот путь до или после барьера."
@@ -4142,7 +3814,7 @@
             "word": "Read",
             "target": "config",
             "value": "[]byte(layout)",
-            "write_at": "tools/dashboard/harnesses_test.go:243",
+            "write_at": "tools/dashboard/harnesses_test.go:236",
             "calls": [],
             "file": {
               "path": "config",
@@ -4152,43 +3824,43 @@
         },
         {
           "check": "meaning",
-          "location": "tools/dashboard/harnesses_test.go:302",
-          "object": "tools/dashboard/harnesses_test.go:302#TestHarnessesShareReadFailure",
-          "observation": "Проверяет общий отказ двух запросов и восстановление на следующем GET.",
+          "location": "tools/dashboard/harnesses_test.go:295",
+          "object": "tools/dashboard/harnesses_test.go:295#TestHarnessesShareReadFailure",
+          "observation": "Проверяет общий отказ двух запросов и восстановление на следующем чтении.",
           "result": "checked",
           "symbol": "TestHarnessesShareReadFailure",
           "word_checks": [
             {
-              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем GET.",
-              "location": "tools/dashboard/harnesses_test.go:332",
+              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем чтении.",
+              "location": "tools/dashboard/harnesses_test.go:324",
               "meaning": "проверка поведения",
               "result": "checked",
               "word": "Test"
             },
             {
-              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем GET.",
-              "location": "tools/dashboard/harnesses_test.go:332",
+              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем чтении.",
+              "location": "tools/dashboard/harnesses_test.go:324",
               "meaning": "список подписок",
               "result": "checked",
               "word": "Harnesses"
             },
             {
-              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем GET.",
-              "location": "tools/dashboard/harnesses_test.go:332",
+              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем чтении.",
+              "location": "tools/dashboard/harnesses_test.go:324",
               "meaning": "один процесс на двух потребителей",
               "result": "checked",
               "word": "Share"
             },
             {
-              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем GET.",
-              "location": "tools/dashboard/harnesses_test.go:332",
+              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем чтении.",
+              "location": "tools/dashboard/harnesses_test.go:324",
               "meaning": "чтение agentctl",
               "result": "checked",
               "word": "Read"
             },
             {
-              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем GET.",
-              "location": "tools/dashboard/harnesses_test.go:332",
+              "fact": "Проверяет общий отказ двух запросов и восстановление на следующем чтении.",
+              "location": "tools/dashboard/harnesses_test.go:324",
               "meaning": "отказ чтения",
               "result": "checked",
               "word": "Failure"
@@ -4197,17 +3869,17 @@
         },
         {
           "check": "result",
-          "location": "tools/dashboard/harnesses_test.go:302",
-          "object": "tools/dashboard/harnesses_test.go:302#TestHarnessesShareReadFailure",
+          "location": "tools/dashboard/harnesses_test.go:295",
+          "object": "tools/dashboard/harnesses_test.go:295#TestHarnessesShareReadFailure",
           "observation": "Функция Go-теста с параметром *testing.T завершает проверку без возвращаемого значения.",
           "result": "not_applicable",
           "symbol": "TestHarnessesShareReadFailure"
         },
         {
           "check": "writes",
-          "location": "tools/dashboard/harnesses_test.go:302",
-          "object": "tools/dashboard/harnesses_test.go:302#TestHarnessesShareReadFailure",
-          "observation": "Временная команда на первом чтении выполняет exit 1 или исчерпывает срок. Тест наблюдает одну причину в обоих HTTP-ответах, затем успешный ответ с двухэлементным списком.",
+          "location": "tools/dashboard/harnesses_test.go:295",
+          "object": "tools/dashboard/harnesses_test.go:295#TestHarnessesShareReadFailure",
+          "observation": "Временная команда на первом чтении выполняет exit 1 или исчерпывает срок. Тест наблюдает одну причину в обоих результата чтениях, затем успешный ответ с двухэлементным списком.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -4226,7 +3898,7 @@
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:320",
+                    "location": "tools/dashboard/harnesses_test.go:313",
                     "quote": "writeScript(t, bin, \"agentctl\", fmt.Sprintf(",
                     "value": "bin",
                     "text": "Тест записывает команду во временный PATH."
@@ -4236,7 +3908,7 @@
                   "word": "Harnesses",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:320",
+                    "location": "tools/dashboard/harnesses_test.go:313",
                     "quote": "writeScript(t, bin, \"agentctl\", fmt.Sprintf(",
                     "value": "agentctl",
                     "text": "Имитируется машинный источник раскладки."
@@ -4246,7 +3918,7 @@
                   "word": "Share",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:320",
+                    "location": "tools/dashboard/harnesses_test.go:313",
                     "quote": "writeScript(t, bin, \"agentctl\", fmt.Sprintf(",
                     "value": "writeScript",
                     "text": "Два перекрывающихся запроса получают результат одного процесса."
@@ -4256,7 +3928,7 @@
                   "word": "Read",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:320",
+                    "location": "tools/dashboard/harnesses_test.go:313",
                     "quote": "writeScript(t, bin, \"agentctl\", fmt.Sprintf(",
                     "value": "agentctl",
                     "text": "Чтение выполняется через эту команду."
@@ -4266,7 +3938,7 @@
                   "word": "Failure",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/harnesses_test.go:320",
+                    "location": "tools/dashboard/harnesses_test.go:313",
                     "quote": "writeScript(t, bin, \"agentctl\", fmt.Sprintf(",
                     "value": "fmt.Sprintf",
                     "text": "Первое чтение получает отказ, следующее получает живую раскладку."
@@ -4282,7 +3954,7 @@
             "write_at": "tools/dashboard/server_test.go:96",
             "calls": [
               {
-                "at": "tools/dashboard/harnesses_test.go:320",
+                "at": "tools/dashboard/harnesses_test.go:313",
                 "declaration": "tools/dashboard/server_test.go:94",
                 "bindings": [
                   {
@@ -4747,6 +4419,452 @@
           "result": "not_applicable",
           "symbol": "quotaReady",
           "check": "writes"
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:168#overlapHarnessReads",
+          "location": "tools/dashboard/harnesses_test.go:168",
+          "check": "meaning",
+          "observation": "Запускает второе чтение до освобождения первого и возвращает два результата.",
+          "result": "checked",
+          "symbol": "overlapHarnessReads",
+          "word_checks": [
+            {
+              "word": "overlap",
+              "location": "tools/dashboard/harnesses_test.go:211",
+              "meaning": "пересечение во времени",
+              "fact": "Первый вызов освобождается лишь после входа второго.",
+              "result": "checked"
+            },
+            {
+              "word": "Harness",
+              "location": "tools/dashboard/harnesses_test.go:183",
+              "meaning": "раскладка подписок",
+              "fact": "Горутина запрашивает раскладку у того же сервера.",
+              "result": "checked"
+            },
+            {
+              "word": "Reads",
+              "location": "tools/dashboard/harnesses_test.go:212",
+              "meaning": "два чтения",
+              "fact": "Первый и второй вызовы возвращают пару HarnessView.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:168#overlapHarnessReads",
+          "location": "tools/dashboard/harnesses_test.go:168",
+          "check": "result",
+          "observation": "Возвращает два HarnessView в порядке запуска.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "overlap",
+              "Harness",
+              "Reads"
+            ],
+            "actual": "views",
+            "actual_at": "tools/dashboard/harnesses_test.go:267",
+            "equivalent_at": "tools/dashboard/harnesses_test.go:267"
+          },
+          "result_evidence": {
+            "word": "Reads",
+            "returned": "Массив views содержит две раскладки HarnessView, прочитанные из первого и второго канала.",
+            "return_at": "tools/dashboard/harnesses_test.go:212",
+            "consumer": "Тест проверяет обе раскладки и число чтений источника.",
+            "consumer_at": "tools/dashboard/harnesses_test.go:268"
+          }
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:168#overlapHarnessReads",
+          "location": "tools/dashboard/harnesses_test.go:168",
+          "check": "writes",
+          "observation": "Записывает файл finish после того, как второй вызов начал чтение; первый фиктивный процесс читает эту отмашку.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "overlap",
+              "Harness",
+              "Reads"
+            ],
+            "actual": "path",
+            "actual_at": "tools/dashboard/boardflight_test.go:45",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "overlap",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:211",
+                    "quote": "release(t, finish)",
+                    "value": "release",
+                    "text": "Отмашка даётся только после входа второго чтения."
+                  }
+                },
+                {
+                  "word": "Harness",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:211",
+                    "quote": "release(t, finish)",
+                    "value": "finish",
+                    "text": "Первый процесс чтения раскладки ждёт файл finish."
+                  }
+                },
+                {
+                  "word": "Reads",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:211",
+                    "quote": "release(t, finish)",
+                    "value": "release",
+                    "text": "После отмашки тест получает результаты обоих чтений."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Reads",
+            "target": "path",
+            "value": "nil",
+            "write_at": "tools/dashboard/boardflight_test.go:45",
+            "file": {
+              "role": "destination",
+              "path": "path"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/harnesses_test.go:211",
+                "declaration": "tools/dashboard/boardflight_test.go:43",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "finish"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:110#TestHarnessesFromAgentctl",
+          "location": "tools/dashboard/harnesses_test.go:110",
+          "check": "meaning",
+          "observation": "Проверяет по HTTP обе проекции подписок, полученные от подставного agentctl.",
+          "result": "checked",
+          "symbol": "TestHarnessesFromAgentctl",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "tools/dashboard/harnesses_test.go:113",
+              "meaning": "проверка маршрута",
+              "fact": "Запрашивает штатный маршрут через клиента с авторизацией.",
+              "result": "checked"
+            },
+            {
+              "word": "Harnesses",
+              "location": "tools/dashboard/harnesses_test.go:131",
+              "meaning": "обе проекции подписок",
+              "fact": "Список запуска проверяется выше, эта проверка сравнивает квотные профили.",
+              "result": "checked"
+            },
+            {
+              "word": "From",
+              "location": "tools/dashboard/harnesses_test.go:112",
+              "meaning": "источник раскладки",
+              "fact": "Вход теста задаёт машинную раскладку через фикстуру команды.",
+              "result": "checked"
+            },
+            {
+              "word": "Agentctl",
+              "location": "tools/dashboard/harnesses_test.go:49",
+              "meaning": "машинная команда",
+              "fact": "Подставная программа под именем agentctl выдаёт JSON фикстуры.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:110#TestHarnessesFromAgentctl",
+          "location": "tools/dashboard/harnesses_test.go:110",
+          "check": "result",
+          "observation": "Тест сообщает исход утверждениями testing.T; сигнатура не объявляет возвращаемых значений.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:110#TestHarnessesFromAgentctl",
+          "location": "tools/dashboard/harnesses_test.go:110",
+          "check": "writes",
+          "observation": "Тест записывает подставной agentctl в изолированный каталог. HTTP-запрос читает его раскладку. Тест сверяет данные запуска и квотные профили.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Harnesses"
+            ],
+            "actual": "filepath.Join(dir, scriptBody(name))",
+            "actual_at": "tools/dashboard/server_test.go:96",
+            "proof": {
+              "expression": "filepath.Join(dir, scriptBody(name))",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:112",
+                    "quote": "writeAgentctlFake(t, e.bin, harnessJSONFixture)",
+                    "value": "writeAgentctlFake",
+                    "text": "Тест записывает источник данных во временный каталог стенда."
+                  }
+                },
+                {
+                  "word": "Harnesses",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:112",
+                    "quote": "writeAgentctlFake(t, e.bin, harnessJSONFixture)",
+                    "value": "harnessJSONFixture",
+                    "text": "Программа выдаёт размещённую в фикстуре раскладку подписок."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Harnesses",
+            "target": "filepath.Join(dir, scriptBody(name))",
+            "value": "[]byte(\"#!/bin/sh\\n\"+body+\"\\n\")",
+            "write_at": "tools/dashboard/server_test.go:96",
+            "file": {
+              "role": "destination",
+              "path": "filepath.Join(dir, scriptBody(name))"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/harnesses_test.go:112",
+                "declaration": "tools/dashboard/harnesses_test.go:47",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "bin",
+                    "argument": "e.bin"
+                  },
+                  {
+                    "parameter": "out",
+                    "argument": "harnessJSONFixture"
+                  }
+                ]
+              },
+              {
+                "at": "tools/dashboard/harnesses_test.go:49",
+                "declaration": "tools/dashboard/server_test.go:94",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "dir",
+                    "argument": "bin"
+                  },
+                  {
+                    "parameter": "name",
+                    "argument": "\"agentctl\""
+                  },
+                  {
+                    "parameter": "body",
+                    "argument": "\"/bin/cat <<'JSON'\\n\"+out+\"\\nJSON\""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:431#TestHarnessesNoteInsteadOfSilence",
+          "location": "tools/dashboard/harnesses_test.go:431",
+          "check": "meaning",
+          "observation": "Проверяет причину в ответе маршрута при отказе источника и при пустой раскладке.",
+          "result": "checked",
+          "symbol": "TestHarnessesNoteInsteadOfSilence",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "tools/dashboard/harnesses_test.go:454",
+              "meaning": "проверка HTTP",
+              "fact": "Запрашивает реальный маршрут от имени авторизованного клиента.",
+              "result": "checked"
+            },
+            {
+              "word": "Harnesses",
+              "location": "tools/dashboard/harnesses_test.go:455",
+              "meaning": "список запуска",
+              "fact": "Пустой список запуска представлен массивом.",
+              "result": "checked"
+            },
+            {
+              "word": "Note",
+              "location": "tools/dashboard/harnesses_test.go:461",
+              "meaning": "причина",
+              "fact": "У ответа проверяется причина для каждой строки теста.",
+              "result": "checked"
+            },
+            {
+              "word": "Instead",
+              "location": "tools/dashboard/harnesses_test.go:458",
+              "meaning": "различение ответов",
+              "fact": "Поле квоты различает отказ источника и успешную пустую раскладку.",
+              "result": "checked"
+            },
+            {
+              "word": "Of",
+              "location": "tools/dashboard/harnesses_test.go:461",
+              "meaning": "связь с причиной",
+              "fact": "Проверяемая причина входит в ответ маршрута.",
+              "result": "checked"
+            },
+            {
+              "word": "Silence",
+              "location": "tools/dashboard/harnesses_test.go:462",
+              "meaning": "нет ответа без объяснения",
+              "fact": "Отсутствие ожидаемой причины делает тест красным.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:431#TestHarnessesNoteInsteadOfSilence",
+          "location": "tools/dashboard/harnesses_test.go:431",
+          "check": "result",
+          "observation": "Тест отмечает исход утверждениями testing.T; сигнатура не объявляет возвращаемых значений.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:431#TestHarnessesNoteInsteadOfSilence",
+          "location": "tools/dashboard/harnesses_test.go:431",
+          "check": "writes",
+          "observation": "Тест записывает подставной agentctl; HTTP-запрос проверяет причину для его отказа или пустой раскладки.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Harnesses",
+              "Note",
+              "Instead",
+              "Of",
+              "Silence"
+            ],
+            "actual": "filepath.Join(dir, scriptBody(name))",
+            "actual_at": "tools/dashboard/server_test.go:96",
+            "proof": {
+              "expression": "filepath.Join(dir, scriptBody(name))",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:447",
+                    "quote": "writeScript(t, e.bin, \"agentctl\", c.script)",
+                    "value": "writeScript",
+                    "text": "Тест записывает фикстуру источника во временный каталог."
+                  }
+                },
+                {
+                  "word": "Harnesses",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:447",
+                    "quote": "writeScript(t, e.bin, \"agentctl\", c.script)",
+                    "value": "c.script",
+                    "text": "Скрипт задаёт поведение источника раскладки."
+                  }
+                },
+                {
+                  "word": "Note",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:447",
+                    "quote": "writeScript(t, e.bin, \"agentctl\", c.script)",
+                    "value": "c.script",
+                    "text": "Скрипт подставляет отказ или пустую раскладку, которым соответствуют причины в ответе."
+                  }
+                },
+                {
+                  "word": "Instead",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:447",
+                    "quote": "writeScript(t, e.bin, \"agentctl\", c.script)",
+                    "value": "c.script",
+                    "text": "Скрипт даёт наблюдаемый ответ источника."
+                  }
+                },
+                {
+                  "word": "Of",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:447",
+                    "quote": "writeScript(t, e.bin, \"agentctl\", c.script)",
+                    "value": "c.script",
+                    "text": "Причина ответа проверяется для каждого поведения источника."
+                  }
+                },
+                {
+                  "word": "Silence",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/harnesses_test.go:447",
+                    "quote": "writeScript(t, e.bin, \"agentctl\", c.script)",
+                    "value": "c.script",
+                    "text": "Ошибки чтения должны иметь причину в ответе маршрута."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Harnesses",
+            "target": "filepath.Join(dir, scriptBody(name))",
+            "value": "[]byte(\"#!/bin/sh\\n\"+body+\"\\n\")",
+            "write_at": "tools/dashboard/server_test.go:96",
+            "file": {
+              "role": "destination",
+              "path": "filepath.Join(dir, scriptBody(name))"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/harnesses_test.go:447",
+                "declaration": "tools/dashboard/server_test.go:94",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "dir",
+                    "argument": "e.bin"
+                  },
+                  {
+                    "parameter": "name",
+                    "argument": "\"agentctl\""
+                  },
+                  {
+                    "parameter": "body",
+                    "argument": "c.script"
+                  }
+                ]
+              }
+            ]
+          }
         }
       ]
     },
@@ -5500,7 +5618,10 @@
         {
           "path": "tools/dashboard/harnesses_test.go",
           "objects": [
-            "tools/dashboard/harnesses_test.go:173"
+            "tools/dashboard/harnesses_test.go:166",
+            "tools/dashboard/harnesses_test.go:106",
+            "tools/dashboard/harnesses_test.go:429",
+            "tools/dashboard/harnesses_test.go:449"
           ]
         },
         {
@@ -5607,12 +5728,37 @@
           ]
         },
         {
-          "object": "tools/dashboard/harnesses_test.go:173",
-          "symbol": "overlapHarnessRequests",
-          "location": "tools/dashboard/harnesses_test.go:173",
+          "object": "tools/dashboard/harnesses_test.go:106",
+          "symbol": "TestHarnessesFromAgentctl",
+          "location": "tools/dashboard/harnesses_test.go:106",
+          "comment_fragments": [
+            "Ручка отдаёт включённые подписки с их клиентами и признаком «по умолчанию»: из этого и собран выбор в кнопке запуска.",
+            "Невключённый харнес в список не идёт: devkit не раскладывает ему правила, хуки и скиллы, и поднимать на нём работу нечестно."
+          ]
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:166",
+          "symbol": "overlapHarnessReads",
+          "location": "tools/dashboard/harnesses_test.go:166",
           "comment_fragments": [
             "Первый процесс ждёт отмашки, пока второй запрос входит в проверку кеша.",
             "Срок ограничивает ожидание отметок стенда."
+          ]
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:429",
+          "symbol": "TestHarnessesNoteInsteadOfSilence",
+          "location": "tools/dashboard/harnesses_test.go:429",
+          "comment_fragments": [
+            "Отсутствие agentctl и его отказ это причина словами, а не пустой список молча: без причины экран показывал бы кнопку без выбора и не говорил, почему."
+          ]
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:449",
+          "symbol": "TestHarnessesNoteInsteadOfSilence",
+          "location": "tools/dashboard/harnesses_test.go:449",
+          "comment_fragments": [
+            "PATH стенда впереди системного, но живой agentctl лежит в нём же: имя бинаря подменяется, чтобы не найти ни фикстуры, ни машинного."
           ]
         },
         {
@@ -5651,7 +5797,10 @@
         "tools/dashboard/harnesses.go:210",
         "tools/dashboard/harnesses.go:349",
         "tools/dashboard/harnesses.go:358",
-        "tools/dashboard/harnesses_test.go:173"
+        "tools/dashboard/harnesses_test.go:166",
+        "tools/dashboard/harnesses_test.go:106",
+        "tools/dashboard/harnesses_test.go:429",
+        "tools/dashboard/harnesses_test.go:449"
       ],
       "evidence": [
         {
@@ -6083,14 +6232,14 @@
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/harnesses_test.go:218",
+                "location": "tools/dashboard/harnesses_test.go:211",
                 "quote": "Первый процесс ждёт отмашки, пока второй запрос входит в проверку кеша.",
                 "text": "Отметка нужна, чтобы второй запрос дошёл до проверки кеша до освобождения первого. Срок ограничивает ожидание отметки.",
                 "value": "release(t, finish)",
                 "verdict": "checked"
               },
               {
-                "location": "tools/dashboard/harnesses_test.go:212",
+                "location": "tools/dashboard/harnesses_test.go:205",
                 "quote": "Срок ограничивает ожидание отметок стенда.",
                 "text": "Отметка нужна, чтобы второй запрос дошёл до проверки кеша до освобождения первого. Срок ограничивает ожидание отметки.",
                 "value": "time.After(5 * time.Second)",
@@ -6099,15 +6248,94 @@
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/harnesses_test.go:211",
+                "location": "tools/dashboard/harnesses_test.go:204",
                 "text": "Отметка нужна, чтобы второй запрос дошёл до проверки кеша до освобождения первого. Срок ограничивает ожидание отметки."
               }
             ]
           },
-          "location": "tools/dashboard/harnesses_test.go:211",
-          "object": "tools/dashboard/harnesses_test.go:173",
+          "location": "tools/dashboard/harnesses_test.go:204",
+          "object": "tools/dashboard/harnesses_test.go:166",
           "observation": "Отметка нужна, чтобы второй запрос дошёл до проверки кеша до освобождения первого. Срок ограничивает ожидание отметки.",
           "result": "checked"
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:106",
+          "location": "tools/dashboard/harnesses_test.go:117",
+          "comment_quote": "Ручка отдаёт включённые подписки с их клиентами и признаком «по умолчанию»: из этого и собран выбор в кнопке запуска. Невключённый харнес в список не идёт: devkit не раскладывает ему правила, хуки и скиллы, и поднимать на нём работу нечестно.",
+          "observation": "Список запуска требует включённую подписку с клиентом. Отключённый профиль хранится отдельно для отбора квоты.",
+          "result": "checked",
+          "facts": {
+            "purpose": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:117",
+                "text": "Список запуска требует включённую подписку с клиентом. Отключённый профиль хранится отдельно для отбора квоты."
+              }
+            ],
+            "claim": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:117",
+                "quote": "Ручка отдаёт включённые подписки с их клиентами и признаком «по умолчанию»: из этого и собран выбор в кнопке запуска.",
+                "text": "Ответ проверяется по имени, признаку по умолчанию и клиенту.",
+                "value": "v.Harnesses[0].Default",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/harnesses_test.go:129",
+                "quote": "Невключённый харнес в список не идёт: devkit не раскладывает ему правила, хуки и скиллы, и поднимать на нём работу нечестно.",
+                "text": "Отключённая подписка остаётся в списке квоты, а список запуска содержит две включённые подписки.",
+                "value": "Enabled: false",
+                "verdict": "checked"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:429",
+          "location": "tools/dashboard/harnesses_test.go:461",
+          "comment_quote": "Отсутствие agentctl и его отказ это причина словами, а не пустой список молча: без причины экран показывал бы кнопку без выбора и не говорил, почему.",
+          "observation": "Причина в ответе различает пустой успешный список и сбой получения данных.",
+          "result": "checked",
+          "facts": {
+            "purpose": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:461",
+                "text": "Причина в ответе различает пустой успешный список и сбой получения данных."
+              }
+            ],
+            "claim": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:461",
+                "quote": "Отсутствие agentctl и его отказ это причина словами, а не пустой список молча: без причины экран показывал бы кнопку без выбора и не говорил, почему.",
+                "text": "Для отсутствующей команды, ошибки, неверного JSON и успешного пустого списка проверяется соответствующий текст.",
+                "value": "strings.Contains(v.Note, c.want)",
+                "verdict": "checked"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/harnesses_test.go:449",
+          "location": "tools/dashboard/harnesses_test.go:451",
+          "comment_quote": "PATH стенда впереди системного, но живой agentctl лежит в нём же: имя бинаря подменяется, чтобы не найти ни фикстуры, ни машинного.",
+          "observation": "Отдельное имя команды защищает случай отсутствия утилиты от находки установленного agentctl через PATH.",
+          "result": "checked",
+          "facts": {
+            "purpose": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:451",
+                "text": "Отдельное имя команды защищает случай отсутствия утилиты от находки установленного agentctl через PATH."
+              }
+            ],
+            "claim": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:451",
+                "quote": "PATH стенда впереди системного, но живой agentctl лежит в нём же: имя бинаря подменяется, чтобы не найти ни фикстуры, ни машинного.",
+                "text": "При пустой фикстуре тест задаёт имя, которого нет в каталоге стенда и обычном PATH.",
+                "value": "agentctlBin = \"agentctl-которого-нет\"",
+                "verdict": "checked"
+              }
+            ]
+          }
         }
       ]
     },
@@ -6363,9 +6591,9 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:222",
+          "location": "tools/dashboard/harnesses_test.go:215",
           "object": "TEST-001, текущая реализация 1",
-          "observation": "В той же правке HTTP-тест проверяет общее успешное чтение, второй тест проверяет exit 1 и срок.",
+          "observation": "Компонентные тесты проверяют успешное общее чтение, exit 1 и срок. Отдельные запросы к /api/harnesses проверяют HTTP-проекции и форму отказа.",
           "result": "checked"
         },
         {
@@ -6397,7 +6625,7 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:222",
+          "location": "tools/dashboard/harnesses_test.go:215",
           "object": "TEST-002, текущая реализация 1",
           "observation": "На be3af78b9 проверки общего чтения и отказа прошли дважды с -race. regcheck с теми же тестами красный на 73536012e, зелёный на вершине.",
           "result": "checked"
@@ -6449,13 +6677,13 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:274",
+          "location": "tools/dashboard/harnesses_test.go:267",
           "object": "TEST-003, текущая реализация 1",
-          "observation": "Тест раньше ожидал повтор разрешения конфликта. Новый тест считает запуски, сверяет оба HTTP-ответа и следующий промах кеша.",
+          "observation": "Тест раньше ожидал повтор разрешения конфликта. Новый тест считает запуски, сверяет оба результата чтения и следующий промах кеша.",
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:324",
+          "location": "tools/dashboard/harnesses_test.go:317",
           "object": "TEST-003, текущая реализация 2",
           "observation": "Случай отказа третьего процесса исключён единственным вызовом. Вместо него тест проверяет одинаковый исход двух потребителей и успешный следующий вызов.",
           "result": "checked"
@@ -6492,7 +6720,7 @@
           "facts": {
             "dependency": [
               {
-                "location": "tools/dashboard/harnesses_test.go:128",
+                "location": "tools/dashboard/harnesses_test.go:136",
                 "text": "Внешний процесс фиктивного agentctl, сети нет.",
                 "verdict": "component"
               }
@@ -6505,7 +6733,7 @@
             ],
             "test": [
               {
-                "location": "tools/dashboard/harnesses_test.go:128",
+                "location": "tools/dashboard/harnesses_test.go:136",
                 "text": "TestReadHarnessQuotaProfiles"
               }
             ],
@@ -6516,7 +6744,7 @@
               }
             ]
           },
-          "location": "tools/dashboard/harnesses_test.go:128",
+          "location": "tools/dashboard/harnesses_test.go:136",
           "object": "чтение CLI",
           "observation": "Внешний процесс фиктивного agentctl, сети нет.",
           "result": "checked"
@@ -6591,64 +6819,64 @@
           "facts": {
             "dependency": [
               {
-                "location": "tools/dashboard/harnesses_test.go:253",
+                "location": "tools/dashboard/harnesses_test.go:246",
                 "text": "Фиктивный исполняемый файл и HTTP Recorder."
               }
             ],
             "integration_selection": [
               {
-                "location": "tools/dashboard/harnesses_test.go:222",
+                "location": "tools/dashboard/harnesses_test.go:215",
                 "text": "go test -run ^TestHarnessesShareRead$"
               }
             ],
             "test": [
               {
-                "location": "tools/dashboard/harnesses_test.go:222",
+                "location": "tools/dashboard/harnesses_test.go:215",
                 "text": "TestHarnessesShareRead"
               }
             ],
             "unit_selection": [
               {
-                "location": "tools/dashboard/harnesses_test.go:222",
+                "location": "tools/dashboard/harnesses_test.go:215",
                 "text": "Общий пакетный go test смешанный. Изолированный выбор через -run."
               }
             ]
           },
-          "location": "tools/dashboard/harnesses_test.go:222",
+          "location": "tools/dashboard/harnesses_test.go:215",
           "object": "TestHarnessesShareRead",
-          "observation": "Интеграция HTTP-хендлера с фиктивным agentctl без открытия порта.",
+          "observation": "Компонентная проверка общего чтения с фиктивным подпроцессом agentctl.",
           "result": "checked"
         },
         {
           "facts": {
             "dependency": [
               {
-                "location": "tools/dashboard/harnesses_test.go:320",
+                "location": "tools/dashboard/harnesses_test.go:313",
                 "text": "Фиктивный исполняемый файл и HTTP Recorder."
               }
             ],
             "integration_selection": [
               {
-                "location": "tools/dashboard/harnesses_test.go:302",
+                "location": "tools/dashboard/harnesses_test.go:295",
                 "text": "go test -run ^TestHarnessesShareReadFailure$"
               }
             ],
             "test": [
               {
-                "location": "tools/dashboard/harnesses_test.go:302",
+                "location": "tools/dashboard/harnesses_test.go:295",
                 "text": "TestHarnessesShareReadFailure"
               }
             ],
             "unit_selection": [
               {
-                "location": "tools/dashboard/harnesses_test.go:302",
+                "location": "tools/dashboard/harnesses_test.go:295",
                 "text": "Общий пакетный go test смешанный. Изолированный выбор через -run."
               }
             ]
           },
-          "location": "tools/dashboard/harnesses_test.go:302",
+          "location": "tools/dashboard/harnesses_test.go:295",
           "object": "TestHarnessesShareReadFailure",
-          "observation": "Интеграция HTTP-хендлера с фиктивным agentctl без открытия порта.",
+          "observation": "Компонентная проверка общего чтения с фиктивным подпроцессом agentctl.",
           "result": "checked"
         }
       ],
@@ -6677,25 +6905,25 @@
           "facts": {
             "assertion": [
               {
-                "location": "tools/dashboard/harnesses_test.go:141",
+                "location": "tools/dashboard/harnesses_test.go:149",
                 "quote": "if !slices.Equal(view.QuotaProfiles, want) {",
                 "text": "if !slices.Equal(view.QuotaProfiles, want) {"
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/harnesses_test.go:141",
+                "location": "tools/dashboard/harnesses_test.go:149",
                 "text": "Проекция после запуска фиктивного CLI."
               }
             ],
             "failure_case": [
               {
-                "location": "tools/dashboard/harnesses_test.go:141",
+                "location": "tools/dashboard/harnesses_test.go:149",
                 "text": "Отбор по Bin скроет no-client."
               }
             ]
           },
-          "location": "tools/dashboard/harnesses_test.go:128",
+          "location": "tools/dashboard/harnesses_test.go:136",
           "object": "состояние Go",
           "observation": "Тест наблюдает требуемое свойство на границе состояние Go.",
           "result": "checked"
@@ -6705,15 +6933,15 @@
           "facts": {
             "first": [
               {
-                "location": "tools/dashboard/harnesses_test.go:141",
+                "location": "tools/dashboard/harnesses_test.go:149",
                 "quote": "if !slices.Equal(view.QuotaProfiles, want) {",
-                "related": "tools/dashboard/harnesses_test.go:128",
+                "related": "tools/dashboard/harnesses_test.go:136",
                 "text": "Полный состав проекции."
               }
             ],
             "first_level": [
               {
-                "location": "tools/dashboard/harnesses_test.go:131",
+                "location": "tools/dashboard/harnesses_test.go:139",
                 "text": "Фиктивный CLI, реальный разбор и проекция Go.",
                 "value": "component"
               }
@@ -6727,7 +6955,7 @@
             ]
           },
           "kind": "single",
-          "location": "tools/dashboard/harnesses_test.go:128",
+          "location": "tools/dashboard/harnesses_test.go:136",
           "object": "состояние Go",
           "observation": "Отдельная гарантия: активный профиль без клиента и выключенный профиль сохранены в новой серверной проекции.",
           "result": "checked"
@@ -6961,25 +7189,25 @@
           "facts": {
             "assertion": [
               {
-                "location": "tools/dashboard/harnesses_test.go:278",
+                "location": "tools/dashboard/harnesses_test.go:271",
                 "quote": "if got, err := os.ReadFile(calls); err != nil || string(got) != \"вызов\\n\" {",
                 "text": "Утверждение теста."
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/harnesses_test.go:278",
-                "text": "Граница HTTP Recorder, отметка процесса либо назначение runAssign."
+                "location": "tools/dashboard/harnesses_test.go:271",
+                "text": "Тест наблюдает чтение общей раскладки, отметку подпроцесса или назначение runAssign."
               }
             ],
             "failure_case": [
               {
-                "location": "tools/dashboard/harnesses_test.go:278",
+                "location": "tools/dashboard/harnesses_test.go:271",
                 "text": "Два процесса оставят две отметки."
               }
             ]
           },
-          "location": "tools/dashboard/harnesses_test.go:278",
+          "location": "tools/dashboard/harnesses_test.go:271",
           "object": "единственный вызов",
           "observation": "Два процесса оставят две отметки.",
           "result": "checked"
@@ -6989,16 +7217,16 @@
           "facts": {
             "first": [
               {
-                "location": "tools/dashboard/harnesses_test.go:278",
+                "location": "tools/dashboard/harnesses_test.go:271",
                 "quote": "if got, err := os.ReadFile(calls); err != nil || string(got) != \"вызов\\n\" {",
-                "related": "tools/dashboard/harnesses_test.go:222",
+                "related": "tools/dashboard/harnesses_test.go:215",
                 "text": "Утверждение результата."
               }
             ],
             "first_level": [
               {
-                "location": "tools/dashboard/harnesses_test.go:222",
-                "text": "Хендлер и фиктивный подпроцесс без сети.",
+                "location": "tools/dashboard/harnesses_test.go:215",
+                "text": "Серверное чтение и фиктивный подпроцесс.",
                 "value": "component"
               }
             ],
@@ -7011,7 +7239,7 @@
             ]
           },
           "kind": "single",
-          "location": "tools/dashboard/harnesses_test.go:278",
+          "location": "tools/dashboard/harnesses_test.go:271",
           "object": "единственный вызов",
           "observation": "Тесты DOM и Chromium минуют сервер и его кеш. Здесь проверяется серверная гарантия.",
           "result": "checked"
@@ -7021,25 +7249,25 @@
           "facts": {
             "assertion": [
               {
-                "location": "tools/dashboard/harnesses_test.go:295",
+                "location": "tools/dashboard/harnesses_test.go:288",
                 "quote": "if harness == nil || harness.Name != \"paused\" || why != \"\" {",
                 "text": "Утверждение теста."
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/harnesses_test.go:295",
-                "text": "Граница HTTP Recorder, отметка процесса либо назначение runAssign."
+                "location": "tools/dashboard/harnesses_test.go:288",
+                "text": "Тест наблюдает чтение общей раскладки, отметку подпроцесса или назначение runAssign."
               }
             ],
             "failure_case": [
               {
-                "location": "tools/dashboard/harnesses_test.go:295",
+                "location": "tools/dashboard/harnesses_test.go:288",
                 "text": "Если в кеше осталась выключенная раскладка после TTL, ручное назначение её отвергнет."
               }
             ]
           },
-          "location": "tools/dashboard/harnesses_test.go:295",
+          "location": "tools/dashboard/harnesses_test.go:288",
           "object": "ручной запуск после включения",
           "observation": "Если в кеше осталась выключенная раскладка после TTL, ручное назначение её отвергнет.",
           "result": "checked"
@@ -7049,16 +7277,16 @@
           "facts": {
             "first": [
               {
-                "location": "tools/dashboard/harnesses_test.go:295",
+                "location": "tools/dashboard/harnesses_test.go:288",
                 "quote": "if harness == nil || harness.Name != \"paused\" || why != \"\" {",
-                "related": "tools/dashboard/harnesses_test.go:222",
+                "related": "tools/dashboard/harnesses_test.go:215",
                 "text": "Утверждение результата."
               }
             ],
             "first_level": [
               {
-                "location": "tools/dashboard/harnesses_test.go:222",
-                "text": "Хендлер и фиктивный подпроцесс без сети.",
+                "location": "tools/dashboard/harnesses_test.go:215",
+                "text": "Серверное чтение и фиктивный подпроцесс.",
                 "value": "component"
               }
             ],
@@ -7071,7 +7299,7 @@
             ]
           },
           "kind": "single",
-          "location": "tools/dashboard/harnesses_test.go:295",
+          "location": "tools/dashboard/harnesses_test.go:288",
           "object": "ручной запуск после включения",
           "observation": "Тесты DOM и Chromium минуют сервер и его кеш. Здесь проверяется серверная гарантия.",
           "result": "checked"
@@ -7081,27 +7309,27 @@
           "facts": {
             "assertion": [
               {
-                "location": "tools/dashboard/harnesses_test.go:332",
-                "quote": "if responses[0].Body.String() != responses[1].Body.String() {",
+                "location": "tools/dashboard/harnesses_test.go:324",
+                "quote": "if !reflect.DeepEqual(views[0], views[1]) {",
                 "text": "Утверждение теста."
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/harnesses_test.go:332",
-                "text": "Граница HTTP Recorder, отметка процесса либо назначение runAssign."
+                "location": "tools/dashboard/harnesses_test.go:324",
+                "text": "Тест наблюдает чтение общей раскладки, отметку подпроцесса или назначение runAssign."
               }
             ],
             "failure_case": [
               {
-                "location": "tools/dashboard/harnesses_test.go:332",
-                "text": "Если соседний запрос получил другой ответ, тела разойдутся."
+                "location": "tools/dashboard/harnesses_test.go:324",
+                "text": "Если соседний запрос получил другой ответ, структуры разойдутся."
               }
             ]
           },
-          "location": "tools/dashboard/harnesses_test.go:332",
+          "location": "tools/dashboard/harnesses_test.go:324",
           "object": "общий отказ",
-          "observation": "Если соседний запрос получил другой ответ, тела разойдутся.",
+          "observation": "Если соседний запрос получил другой ответ, структуры разойдутся.",
           "result": "checked"
         },
         {
@@ -7109,16 +7337,16 @@
           "facts": {
             "first": [
               {
-                "location": "tools/dashboard/harnesses_test.go:332",
-                "quote": "if responses[0].Body.String() != responses[1].Body.String() {",
-                "related": "tools/dashboard/harnesses_test.go:302",
+                "location": "tools/dashboard/harnesses_test.go:324",
+                "quote": "if !reflect.DeepEqual(views[0], views[1]) {",
+                "related": "tools/dashboard/harnesses_test.go:295",
                 "text": "Утверждение результата."
               }
             ],
             "first_level": [
               {
-                "location": "tools/dashboard/harnesses_test.go:302",
-                "text": "Хендлер и фиктивный подпроцесс без сети.",
+                "location": "tools/dashboard/harnesses_test.go:295",
+                "text": "Серверное чтение и фиктивный подпроцесс.",
                 "value": "component"
               }
             ],
@@ -7131,7 +7359,7 @@
             ]
           },
           "kind": "single",
-          "location": "tools/dashboard/harnesses_test.go:332",
+          "location": "tools/dashboard/harnesses_test.go:324",
           "object": "общий отказ",
           "observation": "Тесты DOM и Chromium минуют сервер и его кеш. Здесь проверяется серверная гарантия.",
           "result": "checked"
@@ -7141,25 +7369,25 @@
           "facts": {
             "assertion": [
               {
-                "location": "tools/dashboard/harnesses_test.go:336",
+                "location": "tools/dashboard/harnesses_test.go:328",
                 "quote": "if len(view.Harnesses) != 2 || len(view.QuotaProfiles) != 2 || view.Note != \"\" {",
                 "text": "Утверждение теста."
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/harnesses_test.go:336",
-                "text": "Граница HTTP Recorder, отметка процесса либо назначение runAssign."
+                "location": "tools/dashboard/harnesses_test.go:328",
+                "text": "Тест наблюдает чтение общей раскладки, отметку подпроцесса или назначение runAssign."
               }
             ],
             "failure_case": [
               {
-                "location": "tools/dashboard/harnesses_test.go:336",
+                "location": "tools/dashboard/harnesses_test.go:328",
                 "text": "Повторная выдача закешированного отказа не содержит восстановленную раскладку."
               }
             ]
           },
-          "location": "tools/dashboard/harnesses_test.go:336",
+          "location": "tools/dashboard/harnesses_test.go:328",
           "object": "чтение после отказа",
           "observation": "Повторная выдача закешированного отказа не содержит восстановленную раскладку.",
           "result": "checked"
@@ -7169,16 +7397,16 @@
           "facts": {
             "first": [
               {
-                "location": "tools/dashboard/harnesses_test.go:336",
+                "location": "tools/dashboard/harnesses_test.go:328",
                 "quote": "if len(view.Harnesses) != 2 || len(view.QuotaProfiles) != 2 || view.Note != \"\" {",
-                "related": "tools/dashboard/harnesses_test.go:302",
+                "related": "tools/dashboard/harnesses_test.go:295",
                 "text": "Утверждение результата."
               }
             ],
             "first_level": [
               {
-                "location": "tools/dashboard/harnesses_test.go:302",
-                "text": "Хендлер и фиктивный подпроцесс без сети.",
+                "location": "tools/dashboard/harnesses_test.go:295",
+                "text": "Серверное чтение и фиктивный подпроцесс.",
                 "value": "component"
               }
             ],
@@ -7191,7 +7419,7 @@
             ]
           },
           "kind": "single",
-          "location": "tools/dashboard/harnesses_test.go:336",
+          "location": "tools/dashboard/harnesses_test.go:328",
           "object": "чтение после отказа",
           "observation": "Тесты DOM и Chromium минуют сервер и его кеш. Здесь проверяется серверная гарантия.",
           "result": "checked"
@@ -7359,6 +7587,126 @@
               }
             ]
           }
+        },
+        {
+          "check": "strength",
+          "object": "HTTP-проекция профилей",
+          "location": "tools/dashboard/harnesses_test.go:131",
+          "observation": "Если из HTTP-ответа удалить quota_profiles, клиент не получает проверяемые три профиля.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:131",
+                "text": "Утверждение о декодированном HTTP-ответе.",
+                "quote": "if !slices.Equal(v.QuotaProfiles, wantProfiles) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:94",
+                "text": "Авторизованный GET и фактический JSON /api/harnesses после чтения фиктивного CLI."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:131",
+                "text": "Если из HTTP-ответа удалить quota_profiles, клиент не получает проверяемые три профиля."
+              }
+            ]
+          }
+        },
+        {
+          "check": "overlap",
+          "object": "HTTP-проекция профилей",
+          "location": "tools/dashboard/harnesses_test.go:131",
+          "kind": "single",
+          "observation": "Этот тест проверяет HTTP-контракт на реальном маршруте. Компонентный тест оставляет транспорт за своей границей.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:131",
+                "text": "Утверждение результата реального HTTP-запроса.",
+                "quote": "if !slices.Equal(v.QuotaProfiles, wantProfiles) {",
+                "related": "tools/dashboard/harnesses_test.go:110"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:110",
+                "text": "Авторизованный GET и фактический JSON /api/harnesses после чтения фиктивного CLI.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:136",
+                "text": "Компонентная проверка непосредственно читает серверную раскладку без HTTP.",
+                "value": "component"
+              }
+            ]
+          }
+        },
+        {
+          "check": "strength",
+          "object": "форма HTTP-отказа",
+          "location": "tools/dashboard/harnesses_test.go:455",
+          "observation": "Null вместо пустого массива запуска нарушит контракт. Случаи отказа также различают недоступную квотную проекцию и успешно прочитанный пустой список.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:455",
+                "text": "Утверждение о декодированном HTTP-ответе.",
+                "quote": "if v.Harnesses == nil || len(v.Harnesses) != 0 {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:94",
+                "text": "Авторизованный GET с тремя отказами источника и успешной пустой раскладкой."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:455",
+                "text": "Null вместо пустого массива запуска нарушит контракт. Случаи отказа также различают недоступную квотную проекцию и успешно прочитанный пустой список."
+              }
+            ]
+          }
+        },
+        {
+          "check": "overlap",
+          "object": "форма HTTP-отказа",
+          "location": "tools/dashboard/harnesses_test.go:455",
+          "kind": "single",
+          "observation": "Этот тест проверяет HTTP-контракт на реальном маршруте. Компонентный тест оставляет транспорт за своей границей.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:455",
+                "text": "Утверждение результата реального HTTP-запроса.",
+                "quote": "if v.Harnesses == nil || len(v.Harnesses) != 0 {",
+                "related": "tools/dashboard/harnesses_test.go:431"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:431",
+                "text": "Авторизованный GET с тремя отказами источника и успешной пустой раскладкой.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/harnesses_test.go:295",
+                "text": "Компонентная проверка непосредственно читает серверную раскладку без HTTP.",
+                "value": "component"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -7371,7 +7719,9 @@
         "общий отказ",
         "чтение после отказа",
         "Прямой вход на форму при задержанном списке",
-        "Профили раньше ответа снимков"
+        "Профили раньше ответа снимков",
+        "HTTP-проекция профилей",
+        "форма HTTP-отказа"
       ]
     },
     {
@@ -7431,7 +7781,7 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:278",
+          "location": "tools/dashboard/harnesses_test.go:271",
           "object": "TEST-006, текущая реализация 1",
           "observation": "Поштучный запуск процессов даёт вторую отметку вызова и ломает проверку. На be3af78b9 проверки общего чтения и отказа прошли дважды с -race. regcheck с теми же тестами красный на 73536012e, зелёный на вершине.",
           "result": "checked"
@@ -7477,13 +7827,13 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:148",
+          "location": "tools/dashboard/harnesses_test.go:156",
           "object": "смена срока кеша",
           "observation": "Тест сдвигает clock на harnessTTL сразу и проверяет границу < без ожидания реального времени.",
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:199",
+          "location": "tools/dashboard/harnesses_test.go:192",
           "object": "TEST-007, текущая реализация 1",
           "observation": "Начало и освобождение синхронизируются отметками. Сроки ожидания отмечают отказ стенда. Изменение TTL задаётся подставными часами.",
           "result": "checked"
@@ -7527,13 +7877,13 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:129",
+          "location": "tools/dashboard/harnesses_test.go:137",
           "object": "фиктивный CLI",
           "observation": "Синтетика в t.TempDir, а PATH восстанавливается.",
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:233",
+          "location": "tools/dashboard/harnesses_test.go:226",
           "object": "TEST-009, текущая реализация 1",
           "observation": "Сценарий помещает исполняемый файл и конфиг в t.TempDir. Реальные настройки не читаются.",
           "result": "checked"
@@ -7952,7 +8302,7 @@
       "reason": "Go-тесты в harnesses_test.go и quota_test.go рядом с доменами.",
       "evidence": [
         {
-          "location": "tools/dashboard/harnesses_test.go:128",
+          "location": "tools/dashboard/harnesses_test.go:136",
           "object": "Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,",
           "observation": "Go-тесты в harnesses_test.go и quota_test.go рядом с доменами.",
           "result": "checked"
@@ -7968,7 +8318,7 @@
       "reason": "Синтетическая команда устанавливается в t.TempDir.",
       "evidence": [
         {
-          "location": "tools/dashboard/harnesses_test.go:129",
+          "location": "tools/dashboard/harnesses_test.go:137",
           "object": "Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,",
           "observation": "Синтетическая команда устанавливается в t.TempDir.",
           "result": "checked"
@@ -7990,7 +8340,7 @@
           "result": "checked"
         },
         {
-          "location": "tools/dashboard/harnesses_test.go:222",
+          "location": "tools/dashboard/harnesses_test.go:215",
           "object": "block-f4f0c16e8ec594dc, текущая реализация 1",
           "observation": "На be3af78b9 проверки общего чтения и отказа прошли дважды с -race. regcheck с теми же тестами красный на 73536012e, зелёный на вершине.",
           "result": "checked"
@@ -8088,5 +8438,39 @@
         }
       ]
     }
-  ]
+  ],
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "58d345c7bb5963507781803cf68e9e9e675763ff8f7af841a247cfcb709c7650"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "task_hash": "eb61c7f7579abba0e6637f6f43b4892d7b1ac5ac1e794afa11474f3644856be3",
+  "version": 1
 }

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/draftproposal"
 )
 
 // Межпроектный обзор главной (DK-1465). Стенд держит два проекта с разными
@@ -276,5 +278,30 @@ func TestOverviewServesCache(t *testing.T) {
 			t.Fatal("фоновый пересбор обзора не дошёл до новой записи накопителя")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestOverviewDraftsExcludesHistoryBeforeLimit(t *testing.T) {
+	e, c := ovEnv(t, ovBoardOther)
+	for i := 0; i < 5; i++ {
+		ovWriteDraft(t, e.proj, fmt.Sprintf("XR-%03d", i+1), "активная запись", ovDate.Add(-time.Duration(i+1)*time.Hour))
+	}
+	ovWriteDraft(t, e.proj, "XR-099", "разобранная запись", ovDate)
+	if err := draftproposal.SavePrepared(e.proj, "XR-099", draftproposal.State{Version: 1, State: "history"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(e.proj, "docs/tasks/drafts/XR-099.md")); err != nil {
+		t.Fatal(err)
+	}
+	if ids := ovIDs(getOverview(t, e, c).Drafts); ids != "XR-001,XR-002,XR-003,XR-004,XR-005" {
+		t.Fatalf("активные записи обзора: %s", ids)
+	}
+	data, err := os.ReadFile(filepath.Join(e.proj, "docs/tasks/drafts/XR-099.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := draftproposal.Load(e.proj, "XR-099", data)
+	if err != nil || state.State != "history" {
+		t.Fatalf("история: %+v %v", state, err)
 	}
 }

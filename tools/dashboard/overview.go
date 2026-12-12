@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/dronrider/devkit/internal/draftproposal"
 )
 
 // Межпроектный обзор главной (DK-1465). Прежде главная была списком проектов
@@ -184,8 +186,7 @@ func (s *server) overviewGoals(p Project, sects []boardSect, prefix string, rows
 }
 
 // overviewDrafts читает записи накопителя каталогом, а не подпроцессом
-// taskctl: накопитель это просто файлы, истина о числе записей у каталога та
-// же, а прогул по каталогу дешевле похода в утилиту на каждый заход главной.
+// taskctl: состояние разбора читается тем же загрузчиком, что и накопитель.
 // Порядок по времени файла: «новое без разбора» спрашивает, что записалось
 // последним, а не что стоит первым по ID.
 func overviewDrafts(name, projectPath string, limit int) []overviewDraft {
@@ -204,6 +205,14 @@ func overviewDrafts(name, projectPath string, limit int) []overviewDraft {
 			continue
 		}
 		id := strings.TrimSuffix(e.Name(), ".md")
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		state, err := draftproposal.Load(projectPath, id, data)
+		if err != nil || state.State == "history" {
+			continue
+		}
 		item := overviewDraft{Project: name, ID: id}
 		if title, ok := draftTitleOf(projectPath, id); ok {
 			item.Title = title

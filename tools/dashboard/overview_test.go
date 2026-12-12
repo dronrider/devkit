@@ -324,3 +324,16 @@ func TestOverviewReportsBrokenDraftState(t *testing.T) {
 		t.Errorf("вклад доски при ошибке черновика потерян: %s", ids)
 	}
 }
+
+func TestOverviewDraftSelectionUnit(t *testing.T) {
+	project := t.TempDir()
+	ovWriteDraft(t, project, "XR-001", "активная", ovDate.Add(-time.Hour))
+	ovWriteDraft(t, project, "XR-002", "история", ovDate)
+	if err := draftproposal.SavePrepared(project, "XR-002", draftproposal.State{Version: 1, State: "history"}); err != nil {
+		t.Fatal(err)
+	}
+	drafts, errs := overviewDrafts("demo", project, 1)
+	if len(errs) != 0 || len(drafts) != 1 || drafts[0].ID != "XR-001" {
+		t.Fatalf("отбор: %+v, ошибки: %v", drafts, errs)
+	}
+}

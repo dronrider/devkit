@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -123,6 +123,14 @@ func TestHarnessesFromAgentctl(t *testing.T) {
 	if v.Note != "" {
 		t.Errorf("при живом списке приписка лишняя: %s", v.Note)
 	}
+	wantProfiles := []quotaProfile{
+		{Name: "перваяtest", Enabled: true},
+		{Name: "втораяtest", Enabled: true},
+		{Name: "третьяtest", Enabled: false},
+	}
+	if !slices.Equal(v.QuotaProfiles, wantProfiles) {
+		t.Errorf("профили квоты в ответе /api/harnesses: %+v, жду %+v", v.QuotaProfiles, wantProfiles)
+	}
 }
 
 func TestReadHarnessQuotaProfiles(t *testing.T) {
@@ -155,24 +163,9 @@ func TestReadHarnessQuotaProfiles(t *testing.T) {
 	}
 }
 
-func recordHarnesses(s *server) *httptest.ResponseRecorder {
-	w := httptest.NewRecorder()
-	s.handleHarnesses(w, httptest.NewRequest("GET", "/api/harnesses", nil))
-	return w
-}
-
-func decodeHarnesses(t *testing.T, w *httptest.ResponseRecorder) HarnessView {
-	t.Helper()
-	var v HarnessView
-	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil || w.Code != http.StatusOK {
-		t.Fatalf("ответ /api/harnesses: %d %s (%v)", w.Code, w.Body, err)
-	}
-	return v
-}
-
 // Первый процесс ждёт отмашки, пока второй запрос входит в проверку кеша.
 // Срок ограничивает ожидание отметок стенда.
-func overlapHarnessRequests(t *testing.T, s *server, started, finish string, beforeRelease func()) [2]*httptest.ResponseRecorder {
+func overlapHarnessReads(t *testing.T, s *server, started, finish string, beforeRelease func()) [2]HarnessView {
 	t.Helper()
 	now := s.now
 	var watching atomic.Bool
@@ -183,11 +176,11 @@ func overlapHarnessRequests(t *testing.T, s *server, started, finish string, bef
 		}
 		return now()
 	}
-	startRequest := func() <-chan *httptest.ResponseRecorder {
-		result := make(chan *httptest.ResponseRecorder, 1)
+	startRead := func() <-chan HarnessView {
+		result := make(chan HarnessView, 1)
 		go func() {
 			defer close(result)
-			result <- recordHarnesses(s)
+			result <- s.harnesses()
 		}()
 		t.Cleanup(func() {
 			release(t, finish)
@@ -196,7 +189,7 @@ func overlapHarnessRequests(t *testing.T, s *server, started, finish string, bef
 		})
 		return result
 	}
-	first := startRequest()
+	first := startRead()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		if _, err := os.Stat(started); err == nil {
 			break
@@ -206,7 +199,7 @@ func overlapHarnessRequests(t *testing.T, s *server, started, finish string, bef
 		}
 	}
 	watching.Store(true)
-	second := startRequest()
+	second := startRead()
 	select {
 	case <-arrived:
 	case <-time.After(5 * time.Second):
@@ -216,7 +209,7 @@ func overlapHarnessRequests(t *testing.T, s *server, started, finish string, bef
 		beforeRelease()
 	}
 	release(t, finish)
-	return [2]*httptest.ResponseRecorder{<-first, <-second}
+	return [2]HarnessView{<-first, <-second}
 }
 
 func TestHarnessesShareRead(t *testing.T) {
@@ -271,18 +264,18 @@ fi`, calls, slow, calls, read))
 					t.Errorf("ручной выбор при enabled=%t: %+v", enabled, v.Harnesses)
 				}
 			}
-			responses := overlapHarnessRequests(t, s, calls, finish, func() { writeLayout(false) })
-			for _, response := range responses {
-				check(decodeHarnesses(t, response), !tc.beforeRead)
+			views := overlapHarnessReads(t, s, calls, finish, func() { writeLayout(false) })
+			for _, view := range views {
+				check(view, !tc.beforeRead)
 			}
 			if got, err := os.ReadFile(calls); err != nil || string(got) != "вызов\n" {
 				t.Errorf("два запроса должны разделить одно чтение: %q (%v)", got, err)
 			}
 			if tc.otherEnabled {
-				check(decodeHarnesses(t, recordHarnesses(s)), !tc.beforeRead)
+				check(s.harnesses(), !tc.beforeRead)
 			}
 			now = now.Add(harnessTTL)
-			check(decodeHarnesses(t, recordHarnesses(s)), false)
+			check(s.harnesses(), false)
 			harness, _, _, why := s.runAssign(work, "DK-1803", "pro", "paused", false)
 			if harness != nil || !strings.Contains(why, "подписки paused на машине нет") {
 				t.Errorf("отключённая подписка для запуска: %+v, причина %q", harness, why)
@@ -290,7 +283,7 @@ fi`, calls, slow, calls, read))
 
 			writeLayout(true)
 			now = now.Add(harnessTTL)
-			check(decodeHarnesses(t, recordHarnesses(s)), true)
+			check(s.harnesses(), true)
 			harness, _, _, why = s.runAssign(work, "DK-1803", "pro", "paused", false)
 			if harness == nil || harness.Name != "paused" || why != "" {
 				t.Errorf("включённая подписка для запуска: %+v, причина %q", harness, why)
@@ -321,18 +314,17 @@ func TestHarnessesShareReadFailure(t *testing.T) {
 				calls, blockingScript(calls, finish, tc.failure), read))
 
 			s := &server{now: time.Now}
-			responses := overlapHarnessRequests(t, s, calls, finish, nil)
-			for _, response := range responses {
-				view := decodeHarnesses(t, response)
+			views := overlapHarnessReads(t, s, calls, finish, nil)
+			for _, view := range views {
 				if view.QuotaProfiles != nil || view.Harnesses == nil || len(view.Harnesses) != 0 ||
 					!strings.Contains(view.Note, "agentctl harness --json не ответил") {
 					t.Errorf("жду отказ общего чтения: %+v", view)
 				}
 			}
-			if responses[0].Body.String() != responses[1].Body.String() {
-				t.Errorf("запросы получили разные ответы: %s и %s", responses[0].Body, responses[1].Body)
+			if !reflect.DeepEqual(views[0], views[1]) {
+				t.Errorf("запросы получили разные раскладки: %+v и %+v", views[0], views[1])
 			}
-			view := decodeHarnesses(t, recordHarnesses(s))
+			view := s.harnesses()
 			if len(view.Harnesses) != 2 || len(view.QuotaProfiles) != 2 || view.Note != "" {
 				t.Errorf("следующий запрос должен прочитать раскладку: %+v", view)
 			}
@@ -439,13 +431,14 @@ func TestHarnessesExecRotateTokens(t *testing.T) {
 func TestHarnessesNoteInsteadOfSilence(t *testing.T) {
 	cases := []struct {
 		name, script, want string
+		profilesRead       bool
 	}{
-		{"утилиты нет", "", "agentctl не нашёлся"},
-		{"утилита отказала", "echo 'ошибка: слои не прочитаны' >&2\nexit 1", "не ответил"},
-		{"ответ не разобрался", "echo не-json", "не разобрался"},
+		{"утилиты нет", "", "agentctl не нашёлся", false},
+		{"утилита отказала", "echo 'ошибка: слои не прочитаны' >&2\nexit 1", "не ответил", false},
+		{"ответ не разобрался", "echo не-json", "не разобрался", false},
 		{"включённых нет", `cat <<'JSON'
 {"harnesses": [], "note": "включённых харнесов нет"}
-JSON`, "включённых харнесов нет"},
+JSON`, "включённых харнесов нет", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -459,8 +452,11 @@ JSON`, "включённых харнесов нет"},
 				t.Cleanup(func() { agentctlBin = "agentctl" })
 			}
 			v := getHarnesses(t, e, e.loggedClient(t))
-			if len(v.Harnesses) != 0 {
-				t.Fatalf("подписки взялись из ниоткуда: %+v", v.Harnesses)
+			if v.Harnesses == nil || len(v.Harnesses) != 0 {
+				t.Fatalf("список запуска в ответе /api/harnesses: %#v, жду пустой массив", v.Harnesses)
+			}
+			if (v.QuotaProfiles != nil) != c.profilesRead || len(v.QuotaProfiles) != 0 {
+				t.Fatalf("профили квоты в ответе /api/harnesses: %#v, раскладка прочитана: %v", v.QuotaProfiles, c.profilesRead)
 			}
 			if !strings.Contains(v.Note, c.want) {
 				t.Fatalf("причина %q, жду про %q", v.Note, c.want)

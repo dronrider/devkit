@@ -356,8 +356,8 @@ func (s *server) overviewFly(fl *overviewFlight) {
 }
 
 // overview собирает ответ по всем проектам машины. Доски читаются параллельно
-// тем же числом рабочих, что список проектов: каждый проект стоит своего
-// подпроцесса taskctl, и по очереди главная ждала бы их сумму.
+// тем же числом рабочих, что список проектов. При обновлении данных доски
+// вызывается taskctl; параллельный сбор не ждёт все вызовы по очереди.
 func (s *server) overview() overviewView {
 	projects, errs := s.projects()
 	bundles := make([]overviewBundle, len(projects))

@@ -328,6 +328,7 @@ func TestOverviewReportsBrokenDraftState(t *testing.T) {
 func TestOverviewDraftSelectionUnit(t *testing.T) {
 	project := t.TempDir()
 	ovWriteDraft(t, project, "XR-001", "активная", ovDate.Add(-time.Hour))
+	ovWriteDraft(t, project, "XR-003", "другая активная", ovDate.Add(-2*time.Hour))
 	ovWriteDraft(t, project, "XR-002", "история", ovDate)
 	if err := draftproposal.SavePrepared(project, "XR-002", draftproposal.State{Version: 1, State: "history"}); err != nil {
 		t.Fatal(err)

@@ -587,7 +587,7 @@ func cmdAdd(root string, p AddParams) (string, error) {
 			return "", err
 		}
 		p.bodyRead = true
-		if err := validateAddUI(root, p, string(p.bodyData)); err != nil {
+		if err := validateAddUI(root, "", p, string(p.bodyData), false); err != nil {
 			return "", err
 		}
 	}

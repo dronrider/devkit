@@ -155,6 +155,11 @@ func (s *stagingBoard) stageOutcome(sourceID string, h draftmeta.Header, p draft
 		if err != nil {
 			return stagedResult{}, err
 		}
+		if s.uiEnforced {
+			if err = validateTaskUI(result.ID, string(data), false); err != nil {
+				return stagedResult{}, err
+			}
+		}
 		provenance := fmt.Sprintf("\n\n## Происхождение\n\n[Черновик %s](drafts/%s.md), тип %s, источник %s.\n", sourceID, sourceID, h.Type, h.Source)
 		if err = os.WriteFile(path, append([]byte(strings.TrimRight(string(data), "\n")), []byte(provenance)...), 0644); err != nil {
 			return stagedResult{}, err

@@ -11,7 +11,13 @@ import (
 
 func resolvePrepared(root, id string, record []byte, state draftproposal.State) (draftproposal.State, string) {
 	if state.PackRevision != 0 || state.PreparedSource != "" || state.State == "history" {
-		return state, preparedNotReady(record, state)
+		if reason := preparedNotReady(record, state); reason != "" {
+			return state, reason
+		}
+		if err := validatePreparedUI(root, state.Proposals); err != nil {
+			return state, err.Error()
+		}
+		return state, ""
 	}
 	if state.Analysis == "empty" || state.Analysis == "error" {
 		return state, "Разбор не завершён"

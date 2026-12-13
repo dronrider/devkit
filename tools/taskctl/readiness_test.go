@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 
 const fixtureRankReasons = "- Серьёзность 0: работа продолжается.\n- Ценность 1: касается одного сценария.\n- Неопределённость 1: место правки известно.\n- Поправка на баг 0: новая работа.\n- Рычаг 1: убирает повторный разбор.\n"
 const fixtureTaskBody = "\n## Что происходит\n\nТестовый запуск обнаружил пропуск проверки.\n\n## Чего хотим\n\nПроверка выполняется до записи.\n\n## DoD\n\n- Неполная запись отклоняется.\n\n## Ранг\n\n`0+1+1+0+1 = 3`, P3.\n\n" + fixtureRankReasons
+const fixtureNoUI = "\n## Проектирование UI\n\n```json\n{\"version\":1,\"role\":\"none\",\"reason\":\"Меняется журнал\",\"verification\":\"Сравнить журнал\"}\n```\n"
 
 func fixtureAddBody(t *testing.T, root, id string) string {
 	t.Helper()
@@ -171,6 +173,50 @@ func TestAddRequiresUIClassificationUnderPolicy(t *testing.T) {
 	gitOut(t, root, "commit", "-qm", "новая задача")
 	if result := uigate.LoadProject(root).LoadWorkAdmission(root, "XR-008").Result; result.Status != "ready" || result.Code != "no-ui" {
 		t.Fatalf("допуск: %+v", result)
+	}
+}
+
+func TestAddFromDraftRequiresUIClassification(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	enableUITestPolicy(t, root)
+	const id = "XR-008"
+	if _, err := cmdDraft(root, "Проверить журнал", "mid", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	path := draftPath(root, id)
+	source, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source = append(source, fixtureTaskBody...)
+	if err = os.WriteFile(path, source, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p := AddParams{ID: id, Title: "Проверить журнал", Type: "task", Rank: "0+1+1+0+1", Accept: "agent", DeferUIClassification: true}
+	before, err := collectDocs(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdAdd(root, p); err == nil || !strings.Contains(err.Error(), "Проектирование UI") {
+		t.Fatalf("add --id: %v", err)
+	}
+	after, err := collectDocs(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Fatal("отказ изменил доску или черновик")
+	}
+	if err = os.WriteFile(path, append(source, fixtureNoUI...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdAdd(root, p); err != nil {
+		t.Fatal(err)
+	}
+	record, err := uigate.ReadRecord(readTask(t, root, id))
+	if err != nil || record == nil || record.Role != uigate.None || record.Reason != "Меняется журнал" || record.Verification != "Сравнить журнал" {
+		t.Fatalf("классификация после переноса: %+v, %v", record, err)
 	}
 }
 

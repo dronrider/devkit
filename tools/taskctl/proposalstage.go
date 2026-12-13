@@ -10,13 +10,15 @@ import (
 	"sync"
 
 	"github.com/dronrider/devkit/internal/drafttx"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 // stagingBoard is an isolated non-git copy; commands run on the copy before
 // any live image is installed.
 type stagingBoard struct {
-	root   string
-	before map[string]drafttx.Image
+	root       string
+	before     map[string]drafttx.Image
+	uiEnforced bool
 }
 
 var stagingRoots sync.Map
@@ -83,7 +85,7 @@ func newStagingBoard(root string) (*stagingBoard, error) {
 		}
 	}
 	stagingRoots.Store(dir, true)
-	return &stagingBoard{root: dir, before: before}, nil
+	return &stagingBoard{root: dir, before: before, uiEnforced: uigate.LoadProject(root).Enforced}, nil
 }
 func (s *stagingBoard) Close() error {
 	stagingRoots.Delete(s.root)

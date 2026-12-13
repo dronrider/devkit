@@ -66,10 +66,8 @@ func prepareTaskBody(root, id string, p AddParams, rank string) (string, bool, e
 			return "", false, fmt.Errorf("%s: %w (прямое создание: --body-file <путь>)", id, err)
 		}
 	}
-	if !promoted {
-		if err := validateAddUI(root, p, body); err != nil {
-			return "", false, err
-		}
+	if err := validateAddUI(root, id, p, body, promoted); err != nil {
+		return "", false, err
 	}
 	return body, promoted, nil
 }
@@ -88,19 +86,35 @@ func readAddBody(path string) ([]byte, error) {
 	return data, nil
 }
 
-func validateAddUI(root string, p AddParams, body string) error {
-	if isStagingBoard(root) || p.BodyFile == "" || !needsDoD(p.Type, p.Title) || !uigate.LoadProject(root).Enforced {
+func validateAddUI(root, id string, p AddParams, body string, promoted bool) error {
+	if isStagingBoard(root) || (!promoted && p.BodyFile == "") || !needsDoD(p.Type, p.Title) || !uigate.LoadProject(root).Enforced {
 		return nil
 	}
-	record, err := uigate.ReadRecord(body)
-	if err == nil && record == nil && !p.DeferUIClassification {
-		err = fmt.Errorf("раздел отсутствует или пуст")
+	if err := validateTaskUI(id, body, p.DeferUIClassification && !promoted); err != nil {
+		if promoted {
+			return fmt.Errorf("%s: %w; дополните раздел в черновике", id, err)
+		}
+		return fmt.Errorf("%w; дополните --body-file", err)
 	}
-	if err == nil && record != nil {
-		err = record.Classification.Validate()
+	return nil
+}
+
+func validateTaskUI(id, body string, allowMissing bool) error {
+	record, err := uigate.ReadRecord(body)
+	if err == nil {
+		switch {
+		case record == nil:
+			if !allowMissing {
+				err = fmt.Errorf("раздел отсутствует или пуст")
+			}
+		case id != "" && record.Classification.ConsentTask == id:
+			err = fmt.Errorf("ссылка на согласие ведёт на эту же задачу")
+		default:
+			err = record.Classification.Validate()
+		}
 	}
 	if err != nil {
-		return fmt.Errorf("Проектирование UI: %w; дополните --body-file классификацией, для отсутствия UI укажите role: none, reason и verification", err)
+		return fmt.Errorf("Проектирование UI: %w; для задачи без UI укажите role: none, reason и verification", err)
 	}
 	return nil
 }

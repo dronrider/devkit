@@ -15,7 +15,146 @@ import (
 
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/drafttx"
+	"github.com/dronrider/devkit/internal/uigate"
 )
+
+func TestPreparedBundleRequiresUIClassification(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	enableUITestPolicy(t, root)
+	kit, err := filepath.Abs("../../kit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DEVKIT_HOME", filepath.Dir(kit))
+	const id = "XR-008"
+	if _, err = cmdDraft(root, "Проверить сервер и спроектировать меню", "mid", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	parseView := func(raw string) preparedView {
+		t.Helper()
+		var view preparedView
+		if err := json.Unmarshal([]byte(raw), &view); err != nil {
+			t.Fatal(err)
+		}
+		return view
+	}
+	raw, err := cmdDraftPrepared(root, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := parseView(raw)
+	save := func(complete bool, proposals ...draftproposal.Proposal) (string, error) {
+		t.Helper()
+		input, err := json.Marshal(map[string]any{"proposals": proposals, "complete": complete})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cmdDraftPreparedSave(root, id, view.Snapshot, input)
+	}
+	server := draftproposal.Proposal{ID: "server", Revision: 1, Outcome: "add", Title: "Проверить сервер", Text: fixtureTaskBody + fixtureNoUI, BoardType: "task", Rank: "0+1+1+0+1", Size: "M", Accept: "agent"}
+	menu := server
+	menu.ID, menu.Title, menu.Text, menu.BoardType = "menu", "Спроектировать меню", fixtureTaskBody, "LLD"
+	if _, err = save(true, server, menu); err == nil || !strings.Contains(err.Error(), "menu: Проектирование UI") {
+		t.Fatalf("пустая классификация: %v", err)
+	}
+	raw, err = save(false, server, menu)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view = parseView(raw)
+	menuID := view.Assigned[menu.ID]
+	if view.Ready || len(view.State.Proposals) != 2 || view.Assigned[server.ID] != "XR-009" || menuID != "XR-010" {
+		t.Fatalf("промежуточный разбор: %s", raw)
+	}
+	if _, err = save(true); err == nil || !strings.Contains(err.Error(), menuID+": Проектирование UI") {
+		t.Fatalf("пустая классификация в сохранённом разборе: %v", err)
+	}
+	menu.ID, menu.Revision = menuID, 2
+	menu.Text = fixtureTaskBody + "\n## Проектирование UI\n\n```json\n{\"version\":1,\"role\":\"preparation\"}\n```\n"
+	if _, err = save(true, menu); err == nil || !strings.Contains(err.Error(), menuID+": Проектирование UI") {
+		t.Fatalf("ошибочная классификация: %v", err)
+	}
+	menu.Text = fixtureTaskBody + "\n## Проектирование UI\n\n```json\n{\"version\":1,\"role\":\"preparation\",\"reason\":\"Подготовить макет меню\",\"verification\":\"Сверить продукт с прежней редакцией\"}\n```\n"
+	raw, err = save(true, menu)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view = parseView(raw)
+	if !view.Ready {
+		t.Fatalf("завершение разбора: %s", raw)
+	}
+	if _, err = preparedChatQuestion(root, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	request := draftproposal.ConfirmRequest{Snapshots: []draftproposal.Snapshot{{Source: id, Digest: view.Basis, Revision: view.State.PackRevision}}}
+	for _, p := range view.State.Proposals {
+		request.Decisions = append(request.Decisions, draftproposal.Decision{Source: id, Proposal: p.ID, Revision: p.Revision, Action: "accept"})
+	}
+	data, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdDraftPreparedConfirm(root, data, CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range view.State.Proposals {
+		want, err := uigate.ReadRecord(p.Text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := uigate.ReadRecord(readTask(t, root, p.BoardID))
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: классификация после подтверждения: %+v, %v", p.ID, got, err)
+		}
+	}
+}
+
+func TestExistingPreparedBundleRequiresUIClassification(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		t.Run(fmt.Sprintf("legacy=%t", legacy), func(t *testing.T) {
+			root, view, request := bundleFixture(t)
+			if legacy {
+				record, state, err := readPrepared(root, view.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				state.PackRevision, state.PreparedSource = 0, ""
+				if err = draftproposal.SavePrepared(root, view.ID, state); err != nil {
+					t.Fatal(err)
+				}
+				basis, err := preparedBasis(root, record, state)
+				if err != nil {
+					t.Fatal(err)
+				}
+				request.Snapshots[0] = draftproposal.Snapshot{Source: view.ID, Digest: basis}
+			}
+			gitSetup(t, root)
+			enableUITestPolicy(t, root)
+			before, err := collectDocs(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = preparedChatQuestion(root, view.ID, nil); err == nil || !strings.Contains(err.Error(), "Проектирование UI") {
+				t.Fatalf("вопрос по старому разбору: %v", err)
+			}
+			data, err := json.Marshal(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = cmdDraftPreparedConfirm(root, data, CommitOpts{}); err == nil || !strings.Contains(err.Error(), "Проектирование UI") {
+				t.Fatalf("подтверждение старого разбора: %v", err)
+			}
+			after, err := collectDocs(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(before, after) {
+				t.Fatal("отказ изменил доску или разбор")
+			}
+		})
+	}
+}
 
 func bundleFixture(t *testing.T) (string, preparedView, draftproposal.ConfirmRequest) {
 	t.Helper()

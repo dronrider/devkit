@@ -13,6 +13,7 @@ import (
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/trace"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 // Группа draft prepared читает и правит подготовленные задачи записи
@@ -144,6 +145,21 @@ func normalizePreparedBarrier(p draftproposal.Proposal) (draftproposal.Proposal,
 	return p, nil
 }
 
+func validatePreparedUI(root string, proposals []draftproposal.Proposal) error {
+	if !uigate.LoadProject(root).Enforced {
+		return nil
+	}
+	for _, p := range proposals {
+		if p.Status != "" || p.Outcome != "add" {
+			continue
+		}
+		if err := validateTaskUI(p.BoardID, p.Text, false); err != nil {
+			return proposalStageError(p.ID, err)
+		}
+	}
+	return nil
+}
+
 func cmdDraftPreparedSave(root, id, base string, input []byte) (string, error) {
 	l, err := drafttx.Acquire(root)
 	if err != nil {
@@ -230,8 +246,8 @@ func cmdDraftPreparedSave(root, id, base string, input []byte) (string, error) {
 	for i, p := range old.Proposals {
 		index[p.ID] = i
 	}
+	firstNew := len(old.Proposals)
 	seen := map[string]bool{}
-	assigned := map[string]string{}
 	for _, p := range incoming.Proposals {
 		p, err = normalizePreparedBarrier(p)
 		if err != nil {
@@ -266,25 +282,34 @@ func cmdDraftPreparedSave(root, id, base string, input []byte) (string, error) {
 			if p.Revision != 1 {
 				return "", fmt.Errorf("%s: первая редакция должна быть 1", p.ID)
 			}
-			sent := p.ID
 			if p.Outcome != "add" {
 				if p.BoardID != "" || idRe.MatchString(p.ID) {
 					return "", fmt.Errorf("%s: номер доски выдаётся только новой задаче", p.ID)
 				}
-				index[p.ID] = len(old.Proposals)
-				old.Proposals = append(old.Proposals, p)
-				continue
+			} else {
+				p.BoardID = ""
 			}
-			id, err := allocID(root, b, arch, drafts)
-			if err != nil {
-				return "", err
-			}
-			p.ID = id
-			p.BoardID = id
-			assigned[sent] = id
 			index[p.ID] = len(old.Proposals)
 			old.Proposals = append(old.Proposals, p)
 		}
+	}
+	if incoming.Complete {
+		if err := validatePreparedUI(root, old.Proposals); err != nil {
+			return "", err
+		}
+	}
+	assigned := map[string]string{}
+	for i := firstNew; i < len(old.Proposals); i++ {
+		p := &old.Proposals[i]
+		if p.Outcome != "add" {
+			continue
+		}
+		id, err := allocID(root, b, arch, drafts)
+		if err != nil {
+			return "", err
+		}
+		assigned[p.ID] = id
+		p.ID, p.BoardID = id, id
 	}
 	// Унаследованная нерешённая задача без номера получает его этим же
 	// сохранением: номер обязан стоять до применения решения, а не выдаваться

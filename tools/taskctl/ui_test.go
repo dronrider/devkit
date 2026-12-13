@@ -181,6 +181,37 @@ func commitUITestDesign(t *testing.T, root, id string) string {
 	return material
 }
 
+func TestUICheckClassificationLaunch(t *testing.T) {
+	root := armStand(t, 3)
+	enableUITestPolicy(t, root)
+	const id = "XR-004"
+	bin := buildTaskctl(t)
+	run := func(want string, args ...string) {
+		t.Helper()
+		cmd := exec.Command(bin, args...)
+		cmd.Dir = root
+		out, err := cmd.CombinedOutput()
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(string(out), want)) {
+			t.Fatalf("%v: ожидается %q, получено %v\n%s", args, want, err, out)
+		}
+	}
+	run("", "ui", "check", id, "--classify")
+	run("classification-required", "ui", "check", id, "--work")
+	run("classification-required", "move", id, "in-progress", "--dry-run")
+
+	classification := filepath.Join(t.TempDir(), "ui.json")
+	if err := os.WriteFile(classification, []byte(`{"version":1,"role":"none","reason":"Меняется внутренний журнал","verification":"Сравнить строки журнала"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("", "ui", "set", id, "--file", classification)
+	run("", "ui", "check", id, "--work")
+	run("подготовка классификации требуется только", "ui", "check", id, "--classify")
+	run("", "move", id, "in-progress", "--dry-run")
+	if sect := sectOf(t, root, id); sect != SectBacklog {
+		t.Fatalf("после проверок строка в %s", sect)
+	}
+}
+
 func TestUIAdmissionMoveWritesBoardAndProofInOneCommit(t *testing.T) {
 	root := armStand(t, 3)
 	enableUITestPolicy(t, root)

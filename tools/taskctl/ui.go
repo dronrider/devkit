@@ -18,7 +18,7 @@ import (
 	"github.com/dronrider/devkit/internal/uigate"
 )
 
-const uiUsage = "ui set <ID> --file <путь|-> [-m ...] | ui check <ID> [--json | --work]"
+const uiUsage = "ui set <ID> --file <путь|-> [-m ...] | ui check <ID> [--json | --work | --classify]"
 
 func uiBoardRoot(root string) string {
 	if linkedWorktree(root) {
@@ -65,16 +65,21 @@ func runUICommand(gdir string, args []string) (string, int, error) {
 	case "check":
 		jsonOut := fs.Bool("json", false, "машинный вывод JSON")
 		work := fs.Bool("work", false, "проверить допуск к началу или продолжению работы")
+		classify := fs.Bool("classify", false, "проверить, можно ли запустить заказ на первую классификацию")
 		pos := frame.ParseArgs(fs, args[1:])
-		needArgs(pos, 1, 1, "ui check <ID> [--json | --work]")
-		if *work && *jsonOut {
-			return "", 0, fmt.Errorf("--work и --json несовместимы")
+		needArgs(pos, 1, 1, "ui check <ID> [--json | --work | --classify]")
+		if *work && *jsonOut || *classify && (*work || *jsonOut) {
+			return "", 0, fmt.Errorf("выберите только один из --work, --json, --classify")
 		}
 		board := root(*dir)
-		if *work {
+		if *work || *classify {
 			main := uiBoardRoot(board)
 			err := uiReadOutside(board, pos[0], func() error {
-				return taskhead.GuardWorkAt(main, reviewCodeDir(board, *dir), pos[0])
+				code := reviewCodeDir(board, *dir)
+				if *classify {
+					return taskhead.GuardClassificationLaunchAt(main, code, pos[0])
+				}
+				return taskhead.GuardWorkAt(main, code, pos[0])
 			})
 			return "", 0, err
 		}

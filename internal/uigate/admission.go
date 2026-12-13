@@ -20,6 +20,8 @@ type Admission struct {
 	Result   Result
 	Proof    *AdmissionProof
 
+	missingUISection bool
+
 	record          *Record
 	legacySubjectID string
 	confirm         func() error
@@ -36,6 +38,13 @@ type AdmissionProof struct {
 	Snapshot   string           `json:"snapshot,omitempty"`
 	Historical *HistoricalStart `json:"historical,omitempty"`
 	Basis      string           `json:"basis,omitempty"`
+}
+
+// NeedsClassificationForLaunch identifies the single refusal a new work order
+// can resolve by classifying the card before beginning work.
+func (a Admission) NeedsClassificationForLaunch() bool {
+	return a.Enforced && a.Section == "backlog" && a.missingUISection &&
+		a.Result.Code == "classification-required"
 }
 
 func (a Admission) NeedsImplementationReceipt() bool {
@@ -343,6 +352,10 @@ func (p Project) admission(codeRoot, codeRef, id string, locateCode func() (Code
 	}
 	in, material := readInput(read, board, doc, p.root, codeRoot, codeRef, id, false)
 	a.Result = Check(in)
+	if in.Record == nil && in.RecordError == nil {
+		first, last, _, _ := section(doc)
+		a.missingUISection = first == last
+	}
 	a.record, a.codeRoot, a.codeRef = in.Record, codeRoot, codeRef
 	a.confirmCode = material.confirm
 	a.confirm = func() error {

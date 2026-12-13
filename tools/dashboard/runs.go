@@ -584,11 +584,16 @@ func (s *server) startTaskSession(proj *Project, id, sess string, h *Harness, mo
 		return taskhead.Result{}, err
 	}
 	q.AutomaticContinuation = automaticContinuation
+	return s.raiseTaskSession(q, sess)
+}
+
+func (s *server) raiseTaskSession(q taskhead.Request, sess string) (taskhead.Result, error) {
+	id := q.ID
 	res, err := taskhead.Raise(q)
 	if err != nil {
 		return res, err
 	}
-	s.logf("подъём головы %s в %s: ступень %s, %s", id, proj.Name, res.Rung, strings.Join(res.Lines, "; "))
+	s.logf("подъём головы %s в %s: ступень %s, %s", id, q.Project, res.Rung, strings.Join(res.Lines, "; "))
 	switch res.Code {
 	case taskhead.CodeBusy:
 		where := ""
@@ -601,7 +606,7 @@ func (s *server) startTaskSession(proj *Project, id, sess string, h *Harness, mo
 	}
 	// Сторож получает отметку только при создании окна (DK-660).
 	if res.Rung == taskhead.RungWindow {
-		s.chatRaised(sess, "", id, proj.Name)
+		s.chatRaised(sess, "", id, q.Project)
 	}
 	return res, nil
 }
@@ -781,6 +786,7 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 	if !markRunStart(w, runStartBeforeDispatch) || !s.setRecoveryStopped(w, found.Path, id, false) {
 		return
 	}
+	allowUIClassification := body.Intent == "" && row.Sect == "backlog"
 	kind := "task"
 	if isGoalTitle(row.Title) {
 		kind = "goal"
@@ -879,7 +885,7 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 		if !markRunStart(w, runStartDispatching) {
 			return
 		}
-		s.startAppTask(w, found, id, own, tier, body.Effort, order)
+		s.startAppTask(w, found, id, own, tier, body.Effort, order, allowUIClassification)
 		return
 	}
 	// Лестница носителей цели, как у задачи (DK-1009). Ступень чата поднимает
@@ -1025,8 +1031,13 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 	if !markRunStart(w, runStartDispatching) {
 		return
 	}
-	res, err := s.startTaskSession(found, id, sess, own, model,
-		order, runPrompt("in-progress", id), "работа", false, body.Effort, false)
+	q, err := s.headRequest(found, id, sess, own, model,
+		order, runPrompt("in-progress", id), "работа", false, body.Effort)
+	var res taskhead.Result
+	if err == nil {
+		q.AllowUIClassification = allowUIClassification
+		res, err = s.raiseTaskSession(q, sess)
+	}
 	if err != nil {
 		// Замок держит голова, поднятая мимо кнопки (тик командой `taskctl
 		// run`, человек из терминала). Для экрана это та же живая работа, что

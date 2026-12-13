@@ -7,7 +7,13 @@
 
   task-run.py <ID> [-C <корень проекта>] [--order <заказ первого прохода>]
               [--again <заказ следующих>] [--passes N] [--project <имя>]
-              [--tier <ярус>] [--headless] [--reply-once] [-- <команда клиента без -p>]
+              [--tier <ярус>] [--headless] [--reply-once] [--prepare-ui]
+              [-- <команда клиента без -p>]
+
+Дашборд отмечает флагом --prepare-ui первый заказ для строки Backlog без
+раздела «Проектирование UI». Оболочка ещё раз проверяет право на такой
+заказ, добавляет указание о классификации и проверяет допуск перед всеми
+последующими заказами.
 
 Голов у конвейера две, и выбирает между ними окружение.
 
@@ -727,14 +733,14 @@ def parse_args(argv):
         die(USAGE)
     opts = {"id": head[0], "proj": os.getcwd(), "order": "", "again": "",
             "passes": PASS_LIMIT, "project": "", "client": client, "headless": False,
-            "tier": "", "reply_once": False}
+            "tier": "", "reply_once": False, "prepare_ui": False}
     rest = head[1:]
     keys = {"-C": "proj", "--order": "order", "--again": "again",
             "--project": "project", "--passes": "passes", "--tier": "tier"}
     while rest:
         key = rest[0]
-        if key == "--reply-once":
-            opts["reply_once"] = True
+        if key in ("--reply-once", "--prepare-ui"):
+            opts[key[2:].replace("-", "_")] = True
             rest = rest[1:]
             continue
         if key == "--headless":
@@ -789,6 +795,7 @@ class Pipeline:
         self.proj = opts["proj"]
         self.project = opts["project"]
         self.reply_once = opts.get("reply_once", False)
+        self.prepare_ui = opts.get("prepare_ui", False)
         self.app_task_chat = os.environ.get("DEVKIT_APP_TASK_CHAT", "")
         self.app_task_recover = bool(self.app_task_chat) and os.environ.get("DEVKIT_APP_TASK_RECOVER") == "1"
         self.order = opts["order"]
@@ -1368,6 +1375,7 @@ class Pipeline:
         синхронности отбивал бы ей как раз то, ради чего она заведена (DK-678,
         DK-724)."""
         env = dict(os.environ)
+        env.pop("DEVKIT_APP_TASK_CLASSIFY_UI", None)
         for name in FOREIGN_ENV:
             env.pop(name, None)
         # Замок головы дети узнают по владельцу: делегат agentctl run по этому
@@ -1527,19 +1535,40 @@ class Pipeline:
                                      (binary, p.returncode,
                                       (p.stderr or p.stdout or "материал не проверен").strip()))
 
-    def guard_work(self):
-        if self.duty() or self.reply_once or self.replying():
+    def guard_work(self, classify=False):
+        if not classify and (self.duty() or self.reply_once or self.replying()):
             return
+        mode = "--classify" if classify else "--work"
         try:
-            p = subprocess.run(["taskctl", "ui", "check", self.id, "--work"], cwd=self.proj,
+            p = subprocess.run(["taskctl", "ui", "check", self.id, mode], cwd=self.proj,
                                capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as e:
             self.startup_failure("допуск UI перед запуском не проверен: %s" % e)
         if p.returncode:
             self.startup_failure((p.stderr or p.stdout or "допуск UI не проверен").strip())
 
+    def launch_order(self, order, env, first):
+        classify = first and self.prepare_ui
+        self.guard_work(classify=classify)
+        if not classify:
+            return order
+        if self.app_task_chat:
+            env["DEVKIT_APP_TASK_CLASSIFY_UI"] = "1"
+        return (
+            "Перед выполнением заказа классифицируй задачу %s по правилам «Проектирование UI». "
+            "После taskctl guard прочитай карточку через taskctl show и проверь по постановке, "
+            "меняются ли видимое поведение и его потребители. Прочитай ui.md скилла board-task. "
+            "Запиши обоснованную классификацию через taskctl ui set %s --file <JSON>. "
+            "Для none объясни, что сохраняется и как это проверить. Если нужно решение человека "
+            "или согласованный материал, пройди штатное согласование. До действующего допуска "
+            "ограничься постановкой и материалами согласования: не бери строку в работу, "
+            "не открывай и не меняй исходники и не выдавай заказ на реализацию. "
+            "Вызови taskctl ui check %s --work. Только когда проверка пройдёт, продолжай "
+            "исходный заказ в этом же заходе и начинай работу обычным порядком.\n\n%s"
+            % (self.id, self.id, self.id, order)
+        )
+
     def launch_client(self, cmd, env):
-        self.guard_work()
         if not self.handoff_pass:
             return subprocess.Popen(cmd, cwd=self.proj, env=env)
         owner = os.getpid()
@@ -1560,14 +1589,14 @@ class Pipeline:
         self.handoff_pass = False
         return process
 
-    def raise_head(self, order):
+    def raise_head(self, order, first=False):
         """Подъём живой головы в своей же панели. Клиент забирает терминал
         окна и рисует в нём свой TUI, оболочка остаётся его родителем и дальше
         только смотрит за отметками. Заказ едет первым аргументом. Интерактивный
         клиент берёт его как первый вопрос и остаётся стоять."""
         self.guard_material()
         env = self.head_env()
-        cmd = self.head_cmd(order)
+        cmd = self.head_cmd(self.launch_order(order, env, first))
         # Память реестра набирается до подъёма. Прошлый запуск конвейера
         # поднимал окно под тем же именем task-<ID>, и его запись оболочка
         # приняла бы за свою.
@@ -2317,7 +2346,7 @@ class Pipeline:
         """Конвейер одной живой сессией: первый заказ аргументом, следующие
         клавиатурой окна, конец прохода отметкой хука."""
         sect = self.preflight()
-        self.raise_head(self.initial_order())
+        self.raise_head(self.initial_order(), first=True)
         self.sid = self.wait_session()
         if not self.sid:
             self.check_started()
@@ -2579,7 +2608,7 @@ class Pipeline:
             self.beat()
             time.sleep(step or 0.2)
 
-    def run_pass(self, order):
+    def run_pass(self, order, first=False):
         """Один подъём головы. Вывод клиента идёт в панель как есть, не через
         оболочку: панель сессии читают глазами, и прятать ход работы в буфер
         оболочки значило бы гасить экран на всё время прохода.
@@ -2597,11 +2626,12 @@ class Pipeline:
             self.sid = self.client_session
             _, self.turns_seen = self.fresh(self.log_path(TURNS_ENV, TURNS_LOG), {}, self.own_mark)
         self.guard_material()
-        cmd = self.head_cmd(order, live=False)
+        env = self.head_env(live=False)
+        cmd = self.head_cmd(self.launch_order(order, env, first), live=False)
         self.say("проход поднят: %s" % " ".join(shlex.quote(c) for c in cmd[:-1]))
         started = time.time()
         try:
-            p = self.launch_client(cmd, self.head_env(live=False))
+            p = self.launch_client(cmd, env)
         except OSError as e:
             self.broken("клиент не поднялся (%s): %s" % (e, " ".join(self.client)))
         while True:
@@ -2703,7 +2733,7 @@ class Pipeline:
         idle, holds, n = 0, 0, 1
         while True:
             sect = self.preflight(first=n == 1)
-            code, spent = self.run_pass(self.initial_order() if n == 1 else self.again)
+            code, spent = self.run_pass(self.initial_order() if n == 1 else self.again, first=n == 1)
             told = self.show()
             after = self.status(told) or sect
             # Строка о выходе головы пишется всегда, а не только на аварии: до
@@ -2775,7 +2805,10 @@ def app_turn_client(argv):
         with socket.socket(socket.AF_UNIX) as sock:
             sock.connect(argv[0])
             stream = sock.makefile("rw", encoding="utf-8")
-            stream.write(json.dumps({"token": argv[1], "order": argv[3]}) + "\n")
+            request = {"token": argv[1], "order": argv[3]}
+            if os.environ.get("DEVKIT_APP_TASK_CLASSIFY_UI") == "1":
+                request["classify_ui"] = True
+            stream.write(json.dumps(request) + "\n")
             stream.flush()
             answer = json.loads(stream.readline())
     except (OSError, ValueError) as error:

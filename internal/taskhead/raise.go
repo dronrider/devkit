@@ -143,6 +143,10 @@ type Request struct {
 	// AutomaticContinuation distinguishes an automatic wake from a manual
 	// launch using the same task order.
 	AutomaticContinuation bool
+	// AllowUIClassification lets a fresh dashboard request deliver an order
+	// requiring first classification of a Backlog card.
+	AllowUIClassification bool
+	prepareUI             bool
 }
 
 type AppServerCarrier struct {
@@ -363,7 +367,7 @@ func Raise(q Request) (Result, error) {
 	}
 	if tmux == "" {
 		res.say("tmux не нашёлся в PATH: живого и нового окна не будет, лестница начинается с headless")
-	} else if q.Handoff == "" && q.replyLive(tmux, &res) {
+	} else if q.Handoff == "" && !q.prepareUI && q.replyLive(tmux, &res) {
 		res.Code, res.Rung = CodeRaised, RungLive
 		if q.RecoveryAttempt != "" {
 			res.Code = CodeBusy
@@ -574,6 +578,9 @@ func (q Request) runnerArgs(runner string, headless bool) []string {
 	}
 	if q.Again != "" {
 		args = append(args, "--again", q.Again)
+	}
+	if q.prepareUI {
+		args = append(args, "--prepare-ui")
 	}
 	if q.AppServer != nil && q.AppServer.ReplyOnce {
 		args = append(args, "--reply-once")

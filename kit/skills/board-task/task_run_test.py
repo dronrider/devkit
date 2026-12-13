@@ -3394,12 +3394,47 @@ class TestStartupRecovery(unittest.TestCase):
                         unittest.mock.patch.object(task_run.subprocess, "Popen") as launch:
                     with self.assertRaises(SystemExit):
                         if entry == "launch":
-                            self.pipe.launch_client(["client"], {})
+                            self.pipe.raise_head("next")
                         else:
                             self.pipe.send_order("Продолжай выполнение DK-1")
                 launch.assert_not_called()
                 self.assertEqual(run.call_count, 1)
                 self.assertEqual(run.call_args.args[0], ["taskctl", "ui", "check", "DK-1", "--work"])
+
+    def test_first_classification_delivers_full_order_then_checks_strictly(self):
+        self.pipe.guard_material = unittest.mock.Mock()
+        self.pipe.prepare_ui = True
+        self.pipe.app_task_chat = SID
+        refused = subprocess.CompletedProcess([], 1, "", "classification-required")
+        passed = subprocess.CompletedProcess([], 0, "", "")
+        with unittest.mock.patch.object(task_run.subprocess, "run",
+                                        side_effect=[passed, refused]) as run, \
+                unittest.mock.patch.object(task_run.subprocess, "Popen") as launch:
+            self.pipe.raise_head("Выполни DK-1", first=True)
+            cmd, = launch.call_args.args
+            order = cmd[-1]
+            self.assertTrue(order.startswith("Перед выполнением заказа классифицируй задачу DK-1"))
+            self.assertIn("taskctl ui set DK-1", order)
+            self.assertIn("taskctl ui check DK-1 --work", order)
+            self.assertTrue(order.endswith("Выполни DK-1"))
+            self.assertEqual(launch.call_args.kwargs["env"]["DEVKIT_APP_TASK_CLASSIFY_UI"], "1")
+            with self.assertRaises(SystemExit):
+                self.pipe.send_order("Продолжай выполнение DK-1")
+            launch.assert_called_once()
+        self.assertEqual([call.args[0][-1] for call in run.call_args_list],
+                         ["--classify", "--work"])
+
+    def test_classification_mode_cannot_launch_for_other_refusal(self):
+        self.pipe.guard_material = unittest.mock.Mock()
+        self.pipe.prepare_ui = True
+        refused = subprocess.CompletedProcess([], 1, "", "design-required")
+        with unittest.mock.patch.object(task_run.subprocess, "run", return_value=refused), \
+                unittest.mock.patch.object(task_run.subprocess, "Popen") as launch:
+            with self.assertRaises(SystemExit):
+                self.pipe.run_pass("Выполни DK-1", first=True)
+        launch.assert_not_called()
+        with open(self.pipe.startup_log(), encoding="utf-8") as f:
+            self.assertIn("design-required", f.read())
 
     def test_dead_initial_client_keeps_terminal_output(self):
         self.pipe.preflight = lambda: "in-progress"

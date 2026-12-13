@@ -287,6 +287,8 @@ type appTask struct {
 	replyOnce  bool
 	replyClaim string
 	firstClaim string
+
+	allowUIClassification bool
 }
 
 func (s *server) appTaskClose(a *appTask) {
@@ -367,14 +369,15 @@ func (s *server) appTaskServe(a *appTask, p *Project) {
 
 func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) {
 	var req struct {
-		Token string `json:"token"`
-		Order string `json:"order"`
+		Token      string `json:"token"`
+		Order      string `json:"order"`
+		ClassifyUI bool   `json:"classify_ui"`
 	}
 	conn.SetReadDeadline(time.Now().Add(appCallCap))
 	if err = json.NewDecoder(io.LimitReader(conn, 1024*1024)).Decode(&req); err != nil {
 		return err
 	}
-	if req.Token != a.token || req.Order == "" {
+	if req.Token != a.token || req.Order == "" || req.ClassifyUI && !a.allowUIClassification {
 		return errors.New("неверный заказ носителя app-server")
 	}
 	conn.SetReadDeadline(time.Time{})
@@ -437,9 +440,18 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 		}
 	}
 
-	order, queued, err := s.appTaskNextOrder(a, p, c, req.Order)
-	if err != nil {
-		return err
+	order := req.Order
+	var queued appTaskMessage
+	if req.ClassifyUI {
+		// The first classification order must reach the client intact.
+		if err := taskhead.GuardClassificationLaunchAt(p.Path, p.Path, a.task); err != nil {
+			return err
+		}
+	} else {
+		order, queued, err = s.appTaskNextOrder(a, p, c, req.Order)
+		if err != nil {
+			return err
+		}
 	}
 	// The client may have been waiting in thread/read while the task changed.
 	if recovering {
@@ -537,10 +549,10 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	return nil
 }
 
-func (s *server) startAppTask(w http.ResponseWriter, p *Project, id string, h *Harness, tier, effort, order string) {
+func (s *server) startAppTask(w http.ResponseWriter, p *Project, id string, h *Harness, tier, effort, order string, allowUIClassification bool) {
 	sid := "as" + msgID()
 	st := chatStore{Task: id, Project: p.Name, Model: h.tierModel(tier), Harness: h.Name, Protocol: h.Protocol, TaskRun: true, CxEffort: effort, Born: s.now().Unix()}
-	s.raiseAppTask(w, p, sid, st, h, tier, order, appTaskStartOptions{}, appTaskMessage{})
+	s.raiseAppTask(w, p, sid, st, h, tier, order, appTaskStartOptions{allowUIClassification: allowUIClassification}, appTaskMessage{})
 }
 
 type appTaskStartOptions struct {
@@ -548,6 +560,8 @@ type appTaskStartOptions struct {
 	recover   bool
 	handoff   string
 	retryRun  string
+
+	allowUIClassification bool
 }
 
 func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st chatStore, h *Harness, tier, order string, options appTaskStartOptions, message appTaskMessage) error {
@@ -610,8 +624,9 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		os.RemoveAll(dir)
 		return fail(err)
 	}
-	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim}
+	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIClassification: options.allowUIClassification}
 	q.ContinueStopped, q.ExpectedRun = replyOnce, st.TaskRunID
+	q.AllowUIClassification = options.allowUIClassification
 	q.AppServer = &taskhead.AppServerCarrier{ReplyOnce: replyOnce, Chat: sid, Recover: recover, Command: []string{"python3", taskRunPath(s.cfg.Roots), "--app-turn-client", socket, a.token}}
 	if recover {
 		q.AppServer.BeforeStart = func() error { return s.appTaskRecoveryGuard(p, sid, st) }

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1810",
   "base_sha": "a7ac14775934635173296d3a335e461ac8d2d316",
-  "head_sha": "00556cbef33c9cb538c47711a471aa640dc9bc38",
-  "code_hash": "a471a65b1d25caab491b4379036192735847026499bf0df1291b846813995b47",
+  "head_sha": "76af1cb7ea1b6c8a9afcfa8214d9d32a4429b2a1",
+  "code_hash": "39bf7e78956233f20415110ec74bca863497fc52e20989537786598e349f8279",
   "task_hash": "504f6b6325b61bd81e511e58bae47cda494475c36c07f413926a45d341bd23ac",
   "sources": [
     {
@@ -52,7 +52,8 @@
       "tools/taskctl/ui.go:274 и tools/shipctl/worktree.go:446,514: рубежи реализации не принимают флаг первого заказа. Ограничение на чтение кода до допуска входит в правила и текст первого заказа.",
       "tools/dashboard/apptask_ui_artifact_test.go:90,116,126,135 и tools/taskctl/testdata/DK-1810-check.py:56,65,73: временные доски, реальные HTTP и CLI, наблюдение заказа и результата карточки.",
       "tools/taskctl/prepared.go:162,333 и tools/taskctl/ops.go:292,302: до резервирования проверяются все кандидаты пакета и фактический кандидат прямого add.",
-      "internal/taskhead/raise.go:211 и internal/taskhead/uiwork.go:54: решение о режиме вычисляет Raise, чтение допуска возвращает снимок без записи."
+      "internal/taskhead/raise.go:211 и internal/taskhead/uiwork.go:54: решение о режиме вычисляет Raise, чтение допуска возвращает снимок без записи.",
+      "kit/skills/board-task/task_run_test.py:1165: дельта 76af1cb7e меняет только соответствие заглушки сигнатуре raise_head. Действующие ветки первого заказа, повторного допуска и тихого завершения сохраняются."
     ]
   },
   "rules": [
@@ -1146,7 +1147,7 @@
         },
         {
           "path": "kit/skills/board-task/task_run_test.py",
-          "reason": "Новое имя теста называет наблюдаемое свойство. Тест проверяет полное содержание первого заказа и выбор строгого режима на повторе, не вводя публичный объект результата."
+          "reason": "Новое имя теста называет наблюдаемое свойство. Тест проверяет полное содержание первого заказа и выбор строгого режима на повторе, не вводя публичный объект результата. У заглушки raise_head параметр first повторяет имя и умолчание штатной функции, которая вызывается с first=True."
         },
         {
           "path": "tools/dashboard/README.md",
@@ -8980,6 +8981,12 @@
           "object": "TEST-003",
           "location": "tools/dashboard/apptask_ui_artifact_test.go:90",
           "observation": "Проверяются HTTP, реальная оболочка и taskctl, подменный клиент; в taskhead отдельно проверяется выбранная ступень и неизменная доска.",
+          "result": "checked"
+        },
+        {
+          "object": "Прежний сценарий тихого ожидания после ответа",
+          "location": "kit/skills/board-task/task_run_test.py:1165",
+          "observation": "На 76af1cb7e сигнатура заглушки принимает first=True, чтобы прежний тест дошёл до трёх исходных утверждений. Оба теста TestReplyHeadSleepsQuietly и обе проверки первого заказа классификации выполнены одним Python-прогоном. Все четыре зелёные.",
           "result": "checked"
         }
       ]

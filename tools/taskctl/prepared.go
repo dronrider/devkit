@@ -145,10 +145,7 @@ func normalizePreparedBarrier(p draftproposal.Proposal) (draftproposal.Proposal,
 	return p, nil
 }
 
-func validatePreparedUI(root string, proposals []draftproposal.Proposal) error {
-	if !uigate.LoadProject(root).Enforced {
-		return nil
-	}
+func validatePreparedUI(proposals []draftproposal.Proposal) error {
 	for _, p := range proposals {
 		if p.Status != "" || p.Outcome != "add" {
 			continue
@@ -158,6 +155,28 @@ func validatePreparedUI(root string, proposals []draftproposal.Proposal) error {
 		}
 	}
 	return nil
+}
+
+// Предварительный расчёт идёт под тем же общим замком, что и закрепление
+// номеров. Ошибка в последней карточке не должна занять номера предыдущих.
+func validatePreparedUINumbers(root string, b *Board, arch *Archive, drafts []Draft, proposals []draftproposal.Proposal, unnumbered []int) error {
+	if len(unnumbered) == 0 {
+		return validatePreparedUI(proposals)
+	}
+	reserved, err := reservedAll(root)
+	if err != nil {
+		return err
+	}
+	cards := append([]draftproposal.Proposal(nil), proposals...)
+	for _, i := range unnumbered {
+		id, err := nextID(b, arch, drafts, reserved)
+		if err != nil {
+			return err
+		}
+		cards[i].BoardID = id
+		reserved[id] = true
+	}
+	return validatePreparedUI(cards)
 }
 
 func cmdDraftPreparedSave(root, id, base string, input []byte) (string, error) {
@@ -293,39 +312,39 @@ func cmdDraftPreparedSave(root, id, base string, input []byte) (string, error) {
 			old.Proposals = append(old.Proposals, p)
 		}
 	}
-	if incoming.Complete {
-		if err := validatePreparedUI(root, old.Proposals); err != nil {
-			return "", err
-		}
-	}
-	assigned := map[string]string{}
+	var unnumbered []int
 	for i := firstNew; i < len(old.Proposals); i++ {
-		p := &old.Proposals[i]
-		if p.Outcome != "add" {
-			continue
+		if old.Proposals[i].Outcome == "add" {
+			unnumbered = append(unnumbered, i)
 		}
-		id, err := allocID(root, b, arch, drafts)
-		if err != nil {
-			return "", err
-		}
-		assigned[p.ID] = id
-		p.ID, p.BoardID = id, id
 	}
 	// Унаследованная нерешённая задача без номера получает его этим же
 	// сохранением: номер обязан стоять до применения решения, а не выдаваться
 	// подтверждением (DK-1564, решение 6). Решённые задачи не трогаются: их
 	// номер уже принадлежит строке или отказу. Закрепление идёт после проверки
 	// присланных задач: отказ валидации не сжигает номера в общей области.
-	for i := range old.Proposals {
-		p := &old.Proposals[i]
-		if p.BoardID != "" || p.Status != "" || p.Outcome != "add" {
-			continue
+	for i, p := range old.Proposals[:firstNew] {
+		if p.BoardID == "" && p.Status == "" && p.Outcome == "add" {
+			unnumbered = append(unnumbered, i)
 		}
+	}
+	if incoming.Complete && uigate.LoadProject(root).Enforced {
+		if err := validatePreparedUINumbers(root, b, arch, drafts, old.Proposals, unnumbered); err != nil {
+			return "", err
+		}
+	}
+	assigned := map[string]string{}
+	for _, i := range unnumbered {
 		id, err := allocID(root, b, arch, drafts)
 		if err != nil {
 			return "", err
 		}
+		p := &old.Proposals[i]
 		p.BoardID = id
+		if i >= firstNew {
+			assigned[p.ID] = id
+			p.ID = id
+		}
 	}
 	// Ссылка «после» приходит присланным ключом соседней задачи того же
 	// сохранения: выданный номер встаёт и в ссылку, иначе подтверждение не

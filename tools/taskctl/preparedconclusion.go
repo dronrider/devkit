@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/draftproposal"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 func resolvePrepared(root, id string, record []byte, state draftproposal.State) (draftproposal.State, string) {
@@ -14,8 +15,10 @@ func resolvePrepared(root, id string, record []byte, state draftproposal.State) 
 		if reason := preparedNotReady(record, state); reason != "" {
 			return state, reason
 		}
-		if err := validatePreparedUI(root, state.Proposals); err != nil {
-			return state, err.Error()
+		if uigate.LoadProject(root).Enforced {
+			if err := validatePreparedUI(state.Proposals); err != nil {
+				return state, err.Error()
+			}
 		}
 		return state, ""
 	}

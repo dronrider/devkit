@@ -286,6 +286,10 @@ func mergeMainReserved(reserved map[string]bool, main string) error {
 // опоры на lock вызывающего: осечка захвата означает чужой номер, и поиск идёт
 // дальше.
 func allocID(root string, b *Board, a *Archive, drafts []Draft) (string, error) {
+	return allocIDChecked(root, b, a, drafts, nil)
+}
+
+func allocIDChecked(root string, b *Board, a *Archive, drafts []Draft, check func(string) error) (string, error) {
 	reserved, err := reservedAll(root)
 	if err != nil {
 		return "", err
@@ -294,6 +298,11 @@ func allocID(root string, b *Board, a *Archive, drafts []Draft) (string, error) 
 		id, err := nextID(b, a, drafts, reserved)
 		if err != nil {
 			return "", err
+		}
+		if check != nil {
+			if err := check(id); err != nil {
+				return "", err
+			}
 		}
 		switch err := drafttx.ClaimBoardID(root, id); {
 		case err == nil:
@@ -581,18 +590,19 @@ func cmdAdd(root string, p AddParams) (string, error) {
 	}
 	rankLine := fmt.Sprintf("`%d+%d+%d+%d+%d = %d`, %s.", parts[0], parts[1], parts[2], parts[3], parts[4], total, bucket(total))
 	// Проверка до allocID оставляет номер свободным при отказе.
+	var checkID func(string) error
 	if id == "" && p.BodyFile != "" && !isStagingBoard(root) && needsDoD(p.Type, p.Title) {
 		p.bodyData, err = readAddBody(p.BodyFile)
 		if err != nil {
 			return "", err
 		}
 		p.bodyRead = true
-		if err := validateAddUI(root, "", p, string(p.bodyData), false); err != nil {
-			return "", err
+		checkID = func(candidate string) error {
+			return validateAddUI(root, candidate, p, string(p.bodyData), false)
 		}
 	}
 	if id == "" {
-		if id, err = allocID(root, b, arch, drafts); err != nil {
+		if id, err = allocIDChecked(root, b, arch, drafts, checkID); err != nil {
 			return "", err
 		}
 	}

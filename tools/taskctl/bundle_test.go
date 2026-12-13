@@ -58,6 +58,11 @@ func TestPreparedBundleRequiresUIClassification(t *testing.T) {
 	if _, err = save(true, server, menu); err == nil || !strings.Contains(err.Error(), "menu: Проектирование UI") {
 		t.Fatalf("пустая классификация: %v", err)
 	}
+	menu.Text = fixtureTaskBody + fixtureUIConsent("XR-010")
+	if _, err = save(true, server, menu); err == nil || !strings.Contains(err.Error(), "на эту же задачу") {
+		t.Fatalf("самоссылка в классификации второй задачи: %v", err)
+	}
+	menu.Text = fixtureTaskBody
 	raw, err = save(false, server, menu)
 	if err != nil {
 		t.Fatal(err)

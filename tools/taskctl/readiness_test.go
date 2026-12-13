@@ -15,6 +15,11 @@ const fixtureRankReasons = "- Серьёзность 0: работа продо�
 const fixtureTaskBody = "\n## Что происходит\n\nТестовый запуск обнаружил пропуск проверки.\n\n## Чего хотим\n\nПроверка выполняется до записи.\n\n## DoD\n\n- Неполная запись отклоняется.\n\n## Ранг\n\n`0+1+1+0+1 = 3`, P3.\n\n" + fixtureRankReasons
 const fixtureNoUI = "\n## Проектирование UI\n\n```json\n{\"version\":1,\"role\":\"none\",\"reason\":\"Меняется журнал\",\"verification\":\"Сравнить журнал\"}\n```\n"
 
+func fixtureUIConsent(id string) string {
+	const section = "\n## Проектирование UI\n\n```json\n{\"version\":1,\"role\":\"implementation\",\"basis\":\"design\",\"consent_task\":\"TASK\",\"subject\":{\"summary\":\"Меню\",\"scenarios\":{\"s\":\"открытие меню\"},\"elements\":{\"e\":\"пункт меню\"},\"constraints\":{\"c\":\"сохранить остальные пункты\"},\"consumers\":{\"c\":\"пользователь\"},\"changes\":{\"c\":\"добавить пункт\"}}}\n```\n"
+	return strings.Replace(section, "TASK", id, 1)
+}
+
 func fixtureAddBody(t *testing.T, root, id string) string {
 	t.Helper()
 	if id != "" {
@@ -173,6 +178,28 @@ func TestAddRequiresUIClassificationUnderPolicy(t *testing.T) {
 	gitOut(t, root, "commit", "-qm", "новая задача")
 	if result := uigate.LoadProject(root).LoadWorkAdmission(root, "XR-008").Result; result.Status != "ready" || result.Code != "no-ui" {
 		t.Fatalf("допуск: %+v", result)
+	}
+}
+
+func TestAddUIRejectsSelfConsentWithoutClaim(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	enableUITestPolicy(t, root)
+	const id = "XR-008"
+	path := fixtureAddBody(t, root, "")
+	if err := os.WriteFile(path, []byte(fixtureTaskBody+fixtureUIConsent(id)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p := AddParams{Title: "Изменить меню", Type: "task", Rank: "0+1+1+0+1", Accept: "agent", BodyFile: path}
+	if _, err := cmdAdd(root, p); err == nil || !strings.Contains(err.Error(), "на эту же задачу") {
+		t.Fatalf("самоссылка в классификации: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(fixtureTaskBody+fixtureUIConsent("XR-001")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	msg, err := cmdAdd(root, p)
+	if err != nil || !strings.HasPrefix(msg, id+" заведена") {
+		t.Fatalf("исправленная классификация: %s, %v", msg, err)
 	}
 }
 

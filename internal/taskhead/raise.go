@@ -208,6 +208,7 @@ func Raise(q Request) (Result, error) {
 	if err != nil {
 		return res, err
 	}
+	q.prepareUI = q.AllowUIClassification && admission != nil && admission.NeedsClassificationForLaunch()
 	if admission != nil {
 		if err := admission.Confirm(); err != nil {
 			return res, err

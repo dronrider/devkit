@@ -99,6 +99,13 @@ func TestRaiseBacklogCardForUIClassification(t *testing.T) {
 	if err := GuardWork(s.root, q.ID); err == nil || !strings.Contains(err.Error(), "classification-required") {
 		t.Fatalf("обычная проверка пропустила работу: %v", err)
 	}
+	admission, err := q.admissionForWork()
+	if err != nil || admission == nil || !admission.NeedsClassificationForLaunch() {
+		t.Fatalf("проверка не вернула основание для подготовки: %+v, %v", admission, err)
+	}
+	if q.prepareUI {
+		t.Fatal("чтение допуска изменило заказ до запуска")
+	}
 	res, err := Raise(q)
 	if err != nil || res.Code != CodeRaised || res.Rung != RungWindow {
 		t.Fatalf("запуск подготовки: %v\n%s", err, s.why(res))

@@ -51,7 +51,7 @@ func workAdmission(root, codeRoot, id string, allowClassification bool) (*uigate
 	return &a, nil
 }
 
-func (q *Request) admissionForWork() (*uigate.Admission, error) {
+func (q Request) admissionForWork() (*uigate.Admission, error) {
 	if strings.HasPrefix(q.Order, "Разбери неизвестный отказ конвейера ") ||
 		strings.HasPrefix(q.Order, ReplyOrderPrefix) ||
 		(q.AppServer != nil && q.AppServer.ReplyOnce) {
@@ -61,7 +61,5 @@ func (q *Request) admissionForWork() (*uigate.Admission, error) {
 	if board == "" {
 		board = q.Root
 	}
-	a, err := workAdmission(board, q.Root, q.ID, q.AllowUIClassification)
-	q.prepareUI = q.AllowUIClassification && a != nil && a.NeedsClassificationForLaunch()
-	return a, err
+	return workAdmission(board, q.Root, q.ID, q.AllowUIClassification)
 }

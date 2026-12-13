@@ -1162,7 +1162,7 @@ class TestReplyHeadSleepsQuietly(unittest.TestCase):
         pipe.show = lambda: "check\n"
         pipe.status = lambda said: "check"
         pipe.waits_user = lambda said, sect: True
-        pipe.raise_head = lambda order: None
+        pipe.raise_head = lambda order, first=False: None
         pipe.wait_session = lambda: "sid"
         pipe.wait_turn = lambda n: "конец"
         pipe.drop_head = lambda: None

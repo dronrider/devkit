@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Согласование макета в чате задачи</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #192534;
+    --muted: #526374;
+    --canvas: #f0f4f8;
+    --surface: #fff;
+    --line: #ccd7e3;
+    --accent: #254eaf;
+    --soft: #edf3ff;
+    --success: #1d6449;
+    --danger: #a02b36;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: var(--canvas);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-size: 15px; line-height: 1.55; }
+  [hidden] { display: none !important; }
+  a { color: var(--accent); text-underline-offset: .2em; }
+  button, input, textarea, select { font: inherit; }
+  button, .button {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    padding: .52rem .8rem; min-height: 44px; border: 1px solid #a8b8cc;
+    border-radius: 8px; color: var(--ink); background: var(--surface);
+    font-weight: 600; text-align: center; text-decoration: none; cursor: pointer;
+  }
+  button:hover, .button:hover { background: var(--soft); }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .primary:hover { background: #1a3d92; }
+  :focus-visible { outline: 3px solid #9a4f0d; outline-offset: 3px; }
+  h1, h2, h3, p { margin: 0; }
+  a, p, h1, h2, h3, summary { overflow-wrap: anywhere; }
+  h1 { line-height: 1.2; font-size: clamp(1.35rem, 2.9vw, 2.15rem); letter-spacing: -.025em; }
+  h2 { font-size: 1.13rem; }
+  h3 { font-size: 1rem; }
+  .top { border-bottom: 1px solid var(--line); background: var(--surface); }
+  .bar, .wrap { max-width: 1096px; margin: auto; padding-inline: 24px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 69px; }
+  .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .brand strong { background: #172a44; color: #fff; padding: 3px 10px; border-radius: 6px; letter-spacing: .015em; }
+  .brand span { color: var(--muted); }
+  .demo { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  select { color: var(--ink); background: var(--canvas); border: 1px solid #a8b8cc; border-radius: 8px; padding: 8px; min-height: 44px; max-width: 100%; }
+  .wrap { padding-block: 28px 42px; }
+  .task-heading { display: flex; gap: 14px; align-items: end; justify-content: space-between; margin-bottom: 20px; }
+  .task-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--muted); margin-bottom: .42rem; }
+  .layout { display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .box { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 13px; }
+  .side { padding: 16px; }
+  .side dt { margin-top: 1rem; color: var(--muted); font-size: .86rem; }
+  .side dd { margin: .15rem 0 0; font-weight: 600; }
+  .status { display: flex; gap: 8px; align-items: start; }
+  .dot { flex: 0 0 8px; height: 8px; border-radius: 50%; background: #2855be; margin-top: .52rem; }
+  .outcome .dot { background: var(--success); }
+  .error .dot { background: var(--danger); }
+  .chat-top { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .chat-top p, .small { color: var(--muted); font-size: .85rem; }
+  .feed { display: grid; gap: 14px; padding: 18px; }
+  .message { min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .avatar { display: grid; place-items: center; min-height: 32px; border-radius: 8px; color: #26456c; background: #e7eef7; font-size: .86rem; font-weight: 700; }
+  .byline { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .note { border-left: 2px solid var(--line); padding: .1rem .6rem; white-space: pre-wrap; }
+  .card { border: 1px solid #9eb4e5; background: #f9fbff; padding: 15px; border-radius: 10px; }
+  .card h3 { font-size: 1.15rem; }
+  .revision { color: #274d97; font-size: .84rem; font-weight: 700; }
+  .desc { margin: .42rem 0 .7rem; }
+  .actions, .review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .review-actions { border-top: 1px solid var(--line); padding-top: .8rem; margin-top: .85rem; }
+  details { margin: .72rem 0 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding-inline: 12px; }
+  summary { padding-block: 10px; cursor: pointer; }
+  details p { margin: 0 0 .55rem; }
+  form { margin-top: .7rem; }
+  label { display: block; font-weight: 600; }
+  textarea { width: 100%; min-height: 90px; margin: .4rem 0; border: 1px solid #899bb0; border-radius: 7px; color: var(--ink); padding: 8px; }
+  .notice { padding: .65rem .85rem; border: 1px solid var(--line); border-radius: 8px; background: #f5f8fd; }
+  .notice .actions { margin-top: .55rem; }
+  .notice-error { border-color: #e1afb5; background: #fff5f6; }
+  .notice-error h3, .field-error { color: var(--danger); }
+  .notice-ok { border-color: #a8c8b9; background: #eef8f3; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .preview { max-width: 660px; margin: auto; padding: clamp(16px, 4vw, 32px); }
+  .preview h1 { margin: 1rem 0 .5rem; }
+  .example { margin-top: 1rem; padding: 16px; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; }
+  .example ul { display: grid; gap: 4px; list-style: none; padding: 0; margin: .5rem 0 0; }
+  .example li { padding: .5rem; border-radius: 5px; }
+  .example .selected { background: #dce8ff; font-weight: 700; }
+  @media (max-width: 690px) {
+    .bar, .wrap { padding-inline: 14px; }
+    .bar, .task-heading { align-items: stretch; flex-direction: column; padding-block: 12px; margin-bottom: 10px; }
+    .demo { justify-content: space-between; flex-wrap: wrap; }
+    .wrap { padding-top: 0; }
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .side, .chat-top, .feed, .card { padding: 11px; }
+    .side dl { margin: 0; }
+    .side dt { margin-top: .25rem; }
+    .message { grid-template-columns: minmax(0, 1fr); }
+    .avatar { display: none; }
+    .review-actions > *, .card > .actions > * { flex: 1 1 100%; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <div class="brand"><strong>devkit</strong><span>Дашборд / Задачи</span></div>
+    <div class="demo">
+      <label for="demo-state">Состояние макета</label>
+      <select id="demo-state">
+        <option value="idle">До запуска</option>
+        <option value="preparing">Подготовка</option>
+        <option value="first">Редакция 1</option>
+        <option value="revising">Замечания отправлены</option>
+        <option value="second" selected>Новая редакция</option>
+        <option value="stale">Устаревшая редакция</option>
+        <option value="approved">Работа продолжена</option>
+        <option value="preview-error">Ошибка просмотра</option>
+        <option value="decision-error">Ошибка отправки замечаний</option>
+        <option value="resume-error">Ошибка продолжения</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<main id="chat" class="wrap">
+  <div class="task-heading">
+    <div>
+      <p class="task-id">DK-1809 / devkit</p>
+      <h1>GPT-6.3 Astra запускается в Persistent из меню глубины</h1>
+    </div>
+    <button id="start" class="primary" type="button" hidden>Выполнить</button>
+  </div>
+  <div class="layout">
+    <aside class="box side" aria-labelledby="progress-title">
+      <h2 id="progress-title">Ход задачи</h2>
+      <dl>
+        <dt>Этап</dt>
+        <dd id="progress" class="status"><span class="dot" aria-hidden="true"></span><span id="stage">Ждём согласия</span></dd>
+      </dl>
+    </aside>
+    <section class="box" aria-labelledby="chat-title">
+      <header class="chat-top">
+        <h2 id="chat-title" tabindex="-1">Чат задачи</h2>
+        <p>DK-1809</p>
+      </header>
+      <div class="feed">
+        <div class="message" id="request">
+          <div class="avatar" aria-hidden="true">В</div>
+          <div>
+            <div class="byline"><strong>Владелец задачи</strong></div>
+            <p>Добавить «&infin; Постоянный» в меню глубины GPT-6.3 Astra.</p>
+          </div>
+        </div>
+        <div class="message" id="agent" hidden>
+          <div class="avatar" aria-hidden="true">А</div>
+          <div>
+            <div class="byline"><strong>Агент</strong><span id="agent-stage" class="small"></span></div>
+            <p id="agent-text"></p>
+          </div>
+        </div>
+        <div class="message" id="feedback" hidden>
+          <div class="avatar" aria-hidden="true">В</div>
+          <div>
+            <div class="byline"><strong>Владелец задачи</strong><span id="feedback-revision" class="small">Замечания к редакции 1</span></div>
+            <p id="sent-notes" class="note"></p>
+          </div>
+        </div>
+        <div class="message" id="review" hidden>
+          <div class="avatar" aria-hidden="true">А</div>
+          <div>
+            <div class="byline"><strong>Агент</strong><span class="small">Макет на согласовании</span></div>
+            <article class="card" aria-labelledby="review-title">
+              <p class="revision" id="revision"></p>
+              <h3 id="review-title" tabindex="-1">Макет меню глубины</h3>
+              <p id="description" class="desc"></p>
+              <div class="actions" id="preview-actions">
+                <a id="view" class="button" href="#preview-v2">Открыть макет</a>
+              </div>
+              <details id="history" hidden>
+                <summary>Предыдущая редакция</summary>
+                <p><a id="previous" href="#preview-v1">Открыть редакцию 1</a> <span class="small">(возвращена на доработку)</span></p>
+              </details>
+              <div class="review-actions" id="review-actions">
+                <button class="primary" id="approve" type="button">Согласовать</button>
+                <button id="request-changes" type="button" aria-expanded="false" aria-controls="notes-form">Отправить на доработку</button>
+              </div>
+              <form id="notes-form" hidden>
+                <label for="notes" id="notes-label">Что изменить</label>
+                <textarea id="notes" required maxlength="4000" aria-describedby="notes-error"></textarea>
+                <p id="notes-error" class="field-error" hidden>Замечания не отправились. Текст сохранён. Повторите отправку.</p>
+                <div class="actions">
+                  <button class="primary" type="submit">Отправить замечания</button>
+                  <button id="cancel-notes" type="button">Отмена</button>
+                </div>
+              </form>
+            </article>
+          </div>
+        </div>
+        <div class="notice" id="notice" hidden>
+          <h3 id="notice-title" tabindex="-1"></h3>
+          <p id="notice-text"></p>
+          <div class="actions"><button id="recover" type="button" hidden></button></div>
+        </div>
+        <p id="announcement" class="sr" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<main id="preview" class="wrap" hidden>
+  <section class="box preview" aria-labelledby="preview-title">
+    <a href="#chat">Вернуться в чат DK-1809</a>
+    <h1 id="preview-title" tabindex="-1">Макет меню глубины</h1>
+    <p id="preview-revision" class="revision"></p>
+    <p id="preview-desc" class="desc"></p>
+    <div class="example">
+      <h2>Глубина</h2>
+      <ul aria-label="Пример меню глубины">
+        <li>Низкая</li><li>Средняя</li><li>Высокая</li>
+        <li class="selected">&infin; Постоянный <span id="preview-hint" class="small">(для долгих задач)</span></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script>
+  const byId = id => document.getElementById(id);
+  const defaultNote = "Подпишите, для чего нужен постоянный режим.";
+  const revisionCopy = {
+    1: "В меню глубины появился пункт «Постоянный».",
+    2: "Под пунктом «Постоянный» появилась подсказка «Для долгих задач»."
+  };
+  const stages = {
+    idle: "Можно запустить",
+    preparing: "Агент готовит макет",
+    first: "Ждём согласия",
+    revising: "Макет на доработке",
+    second: "Ждём согласия",
+    stale: "Появилась редакция 2",
+    approved: "Реализация началась",
+    "preview-error": "Ждём согласия",
+    "decision-error": "Ждём согласия",
+    "resume-error": "Ожидается запуск реализации"
+  };
+  const notices = {
+    stale: ["Редакция 1 устарела", "Агент уже предъявил редакцию 2. Решение по редакции 1 больше недоступно.", "К редакции 2", "second"],
+    approved: ["Редакция 2 согласована", "Агент автоматически продолжил задачу и приступил к реализации."],
+    "preview-error": ["Редакция 2 не открылась", "Повторите открытие макета. Решение будет доступно после восстановления просмотра.", "Повторить просмотр", "second"],
+    "resume-error": ["Редакция 2 согласована, запуск прервался", "Согласие сохранено. Можно повторить запуск реализации.", "Повторить запуск", "approved"]
+  };
+  let state = "second";
+  let note = defaultNote;
+  let currentRevision = 2;
+  let timer;
+  let returnRevision;
+
+  function openNotes(open, focus = true) {
+    byId("notes-form").hidden = !open;
+    byId("request-changes").setAttribute("aria-expanded", String(open));
+    if (focus && open) byId("notes").focus();
+    if (focus && !open) byId("request-changes").focus();
+  }
+
+  function show(next, moveFocus = false) {
+    clearTimeout(timer);
+    state = next;
+    byId("demo-state").value = state;
+    byId("stage").textContent = stages[state];
+    byId("progress").className = "status" + (state === "approved" ? " outcome" : state.endsWith("-error") ? " error" : "");
+    byId("start").hidden = state !== "idle";
+    byId("agent").hidden = state !== "preparing" && state !== "revising";
+    byId("agent-stage").textContent = "Работа началась";
+    const previousRevision = currentRevision - 1;
+    byId("agent-text").textContent = state === "revising"
+      ? "Готовлю редакцию " + currentRevision + " по замечаниям к редакции " + previousRevision + "."
+      : "Готовлю редакцию 1. Когда макет будет готов, он появится здесь.";
+    byId("feedback").hidden = !["revising", "second", "stale", "approved", "preview-error", "resume-error"].includes(state);
+    byId("feedback-revision").textContent = "Замечания к редакции " + previousRevision;
+    byId("sent-notes").textContent = note;
+    byId("review").hidden = ["idle", "preparing", "revising"].includes(state);
+    const revision = state === "stale" ? previousRevision : currentRevision;
+    byId("revision").textContent = "Редакция " + revision;
+    byId("description").textContent = describe(revision);
+    byId("view").href = "#preview-v" + revision;
+    byId("preview-actions").hidden = state === "preview-error";
+    byId("history").hidden = revision === 1;
+    byId("previous").href = "#preview-v" + (revision - 1);
+    byId("previous").textContent = "Открыть редакцию " + (revision - 1);
+    byId("review-actions").hidden = !["first", "second", "decision-error"].includes(state);
+    byId("notes-label").textContent = "Что изменить в редакции " + revision;
+    byId("notes").value = state === "decision-error" ? note : "";
+    byId("notes-error").hidden = state !== "decision-error";
+    openNotes(state === "decision-error", false);
+
+    const notice = state === "approved"
+      ? ["Редакция " + revision + " согласована", notices.approved[1]]
+      : notices[state];
+    byId("notice").hidden = !notice;
+    if (notice) {
+      const [title, copy, action, nextState] = notice;
+      byId("notice-title").textContent = title;
+      byId("notice-text").textContent = copy;
+      byId("notice").className = "notice" + (state === "approved" ? " notice-ok" : state.endsWith("-error") ? " notice-error" : "");
+      byId("recover").hidden = !action;
+      byId("recover").textContent = action || "";
+      byId("recover").onclick = () => {
+        show(nextState, true);
+        if (state === "second" && next === "preview-error") location.hash = "preview-v2";
+      };
+    }
+    byId("announcement").textContent = stages[state] + (notice ? ". " + notice[0] : "");
+    if (moveFocus) {
+      const target = notice ? "notice-title" : byId("review").hidden ? "chat-title" : "review-title";
+      byId(target).focus();
+    }
+  }
+
+  function describe(revision) {
+    return revisionCopy[revision] || "Меню глубины обновлено по замечаниям.";
+  }
+
+  function showPreview(moveFocus) {
+    const match = /^#preview-v([1-9][0-9]*)$/.exec(location.hash);
+    byId("chat").hidden = Boolean(match);
+    byId("preview").hidden = !match;
+    if (!match) {
+      if (moveFocus) {
+        (returnRevision || byId("chat-title")).focus();
+        returnRevision = null;
+      }
+      return;
+    }
+    const revision = Number(match[1]);
+    byId("preview-revision").textContent = "Редакция " + revision;
+    byId("preview-desc").textContent = describe(revision);
+    byId("preview-hint").hidden = revision === 1;
+    if (moveFocus) byId("preview-title").focus();
+  }
+
+  byId("demo-state").onchange = event => {
+    if (byId("chat").hidden) location.hash = "chat";
+    currentRevision = ["idle", "preparing", "first", "decision-error"].includes(event.target.value) ? 1 : 2;
+    note = defaultNote;
+    show(event.target.value);
+  };
+  byId("start").onclick = () => {
+    currentRevision = 1;
+    show("preparing", true);
+    timer = setTimeout(() => show("first"), 1700);
+  };
+  byId("request-changes").onclick = () => openNotes(byId("notes-form").hidden);
+  byId("cancel-notes").onclick = () => openNotes(false);
+  byId("notes").oninput = () => byId("notes").setCustomValidity("");
+  byId("notes-form").onsubmit = event => {
+    event.preventDefault();
+    const text = byId("notes").value.trim();
+    if (!text) {
+      byId("notes").setCustomValidity("Опишите, что изменить в макете.");
+      byId("notes").reportValidity();
+      return;
+    }
+    note = text;
+    currentRevision += 1;
+    show("revising", true);
+    timer = setTimeout(() => show("second"), 2200);
+  };
+  byId("approve").onclick = () => show("approved", true);
+  byId("view").onclick = () => { returnRevision = byId("view"); };
+  byId("previous").onclick = () => { returnRevision = byId("previous"); };
+  window.addEventListener("hashchange", () => showPreview(true));
+  show(state);
+  showPreview(false);
+</script>
+</body>
+</html>

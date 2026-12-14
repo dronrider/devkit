@@ -33,6 +33,41 @@ func printWith(ch string) string {
 	return "mat1-" + strings.Repeat(ch, 64)
 }
 
+func TestPreparationWaitsForCurrentRevisionOnly(t *testing.T) {
+	classification := testDesign()
+	source := testInput(classification)
+	source.Task = designTask
+	source.Record.Role = Preparation
+	source.Record.Reason = "Подготовить макет"
+	source.Record.Verification = "Проверить макет в браузере"
+	shown, err := PrepareSnapshot(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source.Record.Presented = &shown
+
+	target := testInput(classification)
+	target.Record.ConsentTask = designTask
+	target.Record.Material = nil
+	target.Source = &Prerequisite{Task: source.Task, Record: source.Record, Files: source.Files}
+	if got := pendingPresentation(target); got != shown.ID {
+		t.Fatalf("ожидание снимка без переноса комплекта в реализацию = %q, жду %q", got, shown.ID)
+	}
+	target.Source.Files.Worktree = printWith("b")
+	if got := pendingPresentation(target); got != "" {
+		t.Fatalf("устаревший снимок %q ещё ожидает ответ", got)
+	}
+	target.Source.Files = source.Files
+	answered, err := RecordAnswer(source, shown.ID, Reject, "человек", "message-1", "Нужны изменения", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target.Source.Record = &answered
+	if got := pendingPresentation(target); got != "" {
+		t.Fatalf("отклонённый снимок %q ещё ожидает ответ", got)
+	}
+}
+
 func testInput(c Classification) Input {
 	in := Input{Task: testTask, Record: &Record{Classification: c}}
 	if c.Material != nil {

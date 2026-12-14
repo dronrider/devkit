@@ -153,7 +153,7 @@ const usageText = `taskctl: механика канбан-доски docs/TASKS.
                                               без срока и паркует задачу
                                               причиной «вопрос: ...»
   ui set <ID> --file <путь|->                   записать классификацию UI из JSON
-  ui check <ID> [--json | --work | --classify] показать допуск UI, проверить право работы или запуска классификации
+  ui check <ID> [--json | --work | --classify | --prepare] проверить допуск UI к работе или подготовке
   decide <ID> --ui-present [--json]            сохранить и показать снимок UI
   decide <ID> --ui-answer <снимок> --ui-verdict approve|reject --source <сообщение>
       --by человек "<дословный ответ>"         записать ответ на предъявленный снимок

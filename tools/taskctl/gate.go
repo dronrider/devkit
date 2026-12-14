@@ -190,6 +190,29 @@ func cmdMoveDry(root, id, target string) (string, error) {
 	return moveDry(root, "", id, target)
 }
 
+func startBoardChecks(root string, board *Board, row *Row) error {
+	if err := taskReady(root, row); err != nil {
+		return err
+	}
+	// После Backlog рёбра проверяются на слиянии. Возврат начатой
+	// задачи на доработку остаётся доступен после отката предпосылки.
+	if row.Sect != SectBacklog {
+		return nil
+	}
+	archive, err := LoadArchive(archivePath(root))
+	if err != nil {
+		return err
+	}
+	edges, err := newEdgesChecked(root, board, archive)
+	if err != nil {
+		return err
+	}
+	if held := edges.held(row); len(held) > 0 {
+		return fmt.Errorf("%s ждёт предпосылку: %s; ребро «после» снимает слияние её работы в main либо закрытие, нельзя перевести в in-progress", row.ID, edgeWords(held))
+	}
+	return nil
+}
+
 func moveDry(root, start, id, target string) (string, error) {
 	b, err := LoadBoard(boardPath(root))
 	if err != nil {
@@ -207,8 +230,11 @@ func moveDry(root, start, id, target string) (string, error) {
 		return "", err
 	}
 	if target == SectInProgress {
-		if err := taskReady(root, row); err != nil {
+		if err := startBoardChecks(root, b, row); err != nil {
 			return "", err
+		}
+		if held := taskform.HoldingForks(readTaskDoc(root, id)); len(held) > 0 {
+			return "", fmt.Errorf("%s", taskform.ForkGateNote(id, "старт задачи", held))
 		}
 	}
 	admission, err := moveUIAdmission(root, start, id, target)

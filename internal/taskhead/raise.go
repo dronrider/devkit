@@ -143,10 +143,9 @@ type Request struct {
 	// AutomaticContinuation distinguishes an automatic wake from a manual
 	// launch using the same task order.
 	AutomaticContinuation bool
-	// AllowUIClassification lets a fresh dashboard request deliver an order
-	// requiring first classification of a Backlog card.
-	AllowUIClassification bool
+	AllowUIPreparation    bool
 	prepareUI             bool
+	pendingUI             bool
 }
 
 type AppServerCarrier struct {
@@ -208,7 +207,7 @@ func Raise(q Request) (Result, error) {
 	if err != nil {
 		return res, err
 	}
-	q.prepareUI = q.AllowUIClassification && admission != nil && admission.NeedsClassificationForLaunch()
+	q.prepareUI = q.AllowUIPreparation && admission != nil && !admission.Result.AllowsWork() && admission.Enforced
 	if admission != nil {
 		if err := admission.Confirm(); err != nil {
 			return res, err
@@ -226,6 +225,13 @@ func Raise(q Request) (Result, error) {
 		return res, err
 	}
 	defer state.Close()
+	uiReply := strings.HasPrefix(q.Order, ReplyOrderPrefix) || q.AppServer != nil && q.AppServer.ReplyOnce
+	q.pendingUI = state.State.UIOrder != "" && (uiReply || q.AllowUIPreparation)
+	if state.State.UIOrder != "" && !q.pendingUI && (q.automaticContinuation() || q.AppServer != nil && q.AppServer.Recover) {
+		res.Code, res.Rung = CodeBusy, RungLock
+		res.say("%s: сохранён ручной заказ, ожидается продолжение подготовки UI", q.ID)
+		return res, nil
+	}
 	if q.ExpectedRun != "" && (state.State.Run == nil || state.State.Run.ID != q.ExpectedRun) {
 		return res, fmt.Errorf("исходный запуск продолжения изменился")
 	}
@@ -368,7 +374,7 @@ func Raise(q Request) (Result, error) {
 	}
 	if tmux == "" {
 		res.say("tmux не нашёлся в PATH: живого и нового окна не будет, лестница начинается с headless")
-	} else if q.Handoff == "" && !q.prepareUI && q.replyLive(tmux, &res) {
+	} else if q.Handoff == "" && !q.prepareUI && !q.pendingUI && q.replyLive(tmux, &res) {
 		res.Code, res.Rung = CodeRaised, RungLive
 		if q.RecoveryAttempt != "" {
 			res.Code = CodeBusy
@@ -416,6 +422,14 @@ func Raise(q Request) (Result, error) {
 					run.AppRecoveryAttempts = old.AppRecoveryAttempts
 					run.AppRecoveryTerminal, run.AppRecoveryWhy = true, old.AppRecoveryWhy
 				}
+			}
+			if q.prepareUI && state.State.UIOrder == "" {
+				order := q.Word()
+				if len(order) > 32000 {
+					return res, fmt.Errorf("заказ подготовки UI длиннее 32000 байт")
+				}
+				state.State.UIOrder = order
+				q.pendingUI = true
 			}
 			if err = state.StartRun(run); err != nil {
 				return res, err
@@ -582,6 +596,9 @@ func (q Request) runnerArgs(runner string, headless bool) []string {
 	}
 	if q.prepareUI {
 		args = append(args, "--prepare-ui")
+	}
+	if q.pendingUI {
+		args = append(args, "--pending-ui")
 	}
 	if q.AppServer != nil && q.AppServer.ReplyOnce {
 		args = append(args, "--reply-once")

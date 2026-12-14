@@ -49,7 +49,7 @@ func TestRaiseRefusesWorkBeforeStartingRun(t *testing.T) {
 	put(t, filepath.Join(s.root, "docs", "TASKS.md"), "## In progress\n| DK-1 | Задача | task | P1 | 40 | S | - |\n## Check\n## Blocked\n## Backlog\n", 0o644)
 	q := s.req()
 	q.ContinueStopped = true
-	q.AllowUIClassification = true
+	q.AllowUIPreparation = true
 	_, err := Raise(q)
 	if err == nil || !strings.Contains(err.Error(), "classification-required") {
 		t.Fatalf("Raise = %v, нужен отказ по классификации", err)
@@ -82,14 +82,21 @@ func TestRaiseBacklogCardForUIClassification(t *testing.T) {
 		}
 	}
 	refuse("classification-required")
-	q.AllowUIClassification = true
-	for _, tc := range []struct{ section, code string }{
-		{"## Проектирование UI\n", "classification-required"},
-		{"## Проектирование UI\nтекст вместо JSON\n", "record-unavailable"},
-		{"## Проектирование UI\n```json\n{\"version\":1,\"role\":\"none\"}\n```\n", "classification-required"},
+	q.AllowUIPreparation = true
+	put(t, doc, absent+"\n## Проектирование UI\nтекст вместо JSON\n", 0o644)
+	refuse("record-unavailable")
+	for _, section := range []string{
+		"## Проектирование UI\n",
+		"## Проектирование UI\n```json\n{\"version\":1,\"role\":\"none\"}\n```\n",
+		"## Проектирование UI\n```json\n{\"version\":1,\"role\":\"implementation\",\"basis\":\"design\",\"subject\":{\"summary\":\"Меню\",\"scenarios\":{\"open\":\"Открыть\"},\"elements\":{\"menu\":\"Меню\"},\"constraints\":{\"links\":\"Ссылки\"},\"consumers\":{\"user\":\"Читатель\"},\"changes\":{\"items\":\"Пункты\"}}}\n```\n",
 	} {
-		put(t, doc, absent+"\n"+tc.section, 0o644)
-		refuse(tc.code)
+		put(t, doc, absent+"\n"+section, 0o644)
+		if err := GuardWork(s.root, q.ID); err == nil {
+			t.Fatalf("допуск к работе выдан для %s", section)
+		}
+		if err := GuardPreparationLaunchAt(s.root, s.root, q.ID); err != nil {
+			t.Fatalf("ход подготовки для %s: %v", section, err)
+		}
 	}
 	put(t, doc, absent, 0o644)
 	before, err := os.ReadFile(filepath.Join(s.root, "docs", "TASKS.md"))
@@ -112,6 +119,14 @@ func TestRaiseBacklogCardForUIClassification(t *testing.T) {
 	}
 	if got := s.read("runner.log"); !strings.Contains(got, "--order Выполни DK-1 --prepare-ui") {
 		t.Fatalf("оболочка не получила заказ с подготовкой: %s", got)
+	}
+	state, err := taskstate.Acquire(s.home, s.root, q.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	if got := state.State.UIOrder; got != q.Order {
+		t.Fatalf("сохранённый заказ = %q, ожидалось %q", got, q.Order)
 	}
 	after, err := os.ReadFile(filepath.Join(s.root, "docs", "TASKS.md"))
 	if err != nil || string(after) != string(before) {

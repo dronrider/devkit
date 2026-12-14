@@ -18,7 +18,7 @@ import (
 	"github.com/dronrider/devkit/internal/uigate"
 )
 
-const uiUsage = "ui set <ID> --file <путь|-> [-m ...] | ui check <ID> [--json | --work | --classify]"
+const uiUsage = "ui set <ID> --file <путь|-> [-m ...] | ui check <ID> [--json | --work | --classify | --prepare]"
 
 func uiBoardRoot(root string) string {
 	if linkedWorktree(root) {
@@ -66,18 +66,22 @@ func runUICommand(gdir string, args []string) (string, int, error) {
 		jsonOut := fs.Bool("json", false, "машинный вывод JSON")
 		work := fs.Bool("work", false, "проверить допуск к началу или продолжению работы")
 		classify := fs.Bool("classify", false, "проверить, можно ли запустить заказ на первую классификацию")
+		prepare := fs.Bool("prepare", false, "проверить допуск к отдельному ходу подготовки UI")
 		pos := frame.ParseArgs(fs, args[1:])
-		needArgs(pos, 1, 1, "ui check <ID> [--json | --work | --classify]")
-		if *work && *jsonOut || *classify && (*work || *jsonOut) {
-			return "", 0, fmt.Errorf("выберите только один из --work, --json, --classify")
+		needArgs(pos, 1, 1, "ui check <ID> [--json | --work | --classify | --prepare]")
+		if *work && *jsonOut || *classify && (*work || *jsonOut) || *prepare && (*work || *jsonOut || *classify) {
+			return "", 0, fmt.Errorf("выберите только один из --work, --json, --classify, --prepare")
 		}
 		board := root(*dir)
-		if *work || *classify {
+		if *work || *classify || *prepare {
 			main := uiBoardRoot(board)
 			err := uiReadOutside(board, pos[0], func() error {
 				code := reviewCodeDir(board, *dir)
 				if *classify {
 					return taskhead.GuardClassificationLaunchAt(main, code, pos[0])
+				}
+				if *prepare {
+					return taskhead.GuardPreparationLaunchAt(main, code, pos[0])
 				}
 				return taskhead.GuardWorkAt(main, code, pos[0])
 			})

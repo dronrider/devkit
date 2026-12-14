@@ -12,6 +12,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/taskhead"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 // Запуск и стоп работ: POST /api/projects/{p}/runs и DELETE
@@ -786,7 +787,7 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 	if !markRunStart(w, runStartBeforeDispatch) || !s.setRecoveryStopped(w, found.Path, id, false) {
 		return
 	}
-	allowUIClassification := body.Intent == "" && row.Sect == "backlog"
+	allowUIPreparation := body.Intent == "" && (row.Sect == "backlog" || row.Sect == "in-progress")
 	kind := "task"
 	if isGoalTitle(row.Title) {
 		kind = "goal"
@@ -885,7 +886,7 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 		if !markRunStart(w, runStartDispatching) {
 			return
 		}
-		s.startAppTask(w, found, id, own, tier, body.Effort, order, allowUIClassification)
+		s.startAppTask(w, found, id, own, tier, body.Effort, order, allowUIPreparation)
 		return
 	}
 	// Лестница носителей цели, как у задачи (DK-1009). Ступень чата поднимает
@@ -1035,7 +1036,7 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 		order, runPrompt("in-progress", id), "работа", false, body.Effort)
 	var res taskhead.Result
 	if err == nil {
-		q.AllowUIClassification = allowUIClassification
+		q.AllowUIPreparation = allowUIPreparation
 		res, err = s.raiseTaskSession(q, sess)
 	}
 	if err != nil {
@@ -1043,6 +1044,10 @@ func (s *server) runStart(w http.ResponseWriter, found *Project, body runStartRe
 		// run`, человек из терминала). Для экрана это та же живая работа, что
 		// и tmux-сессия выше, и отказ у неё тот же, 409 теми же словами.
 		var busy *headBusy
+		if uigate.IsWaitingForUI(err) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+			return
+		}
 		if errors.As(err, &busy) {
 			s.logf("запуск %s в %s отклонён: замок головы занят 409", id, found.Name)
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})

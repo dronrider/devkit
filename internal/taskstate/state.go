@@ -40,6 +40,7 @@ type State struct {
 	Stopped bool     `json:"stopped"`
 	Run     *Run     `json:"run,omitempty"`
 	Handoff *Handoff `json:"handoff,omitempty"`
+	UIOrder string   `json:"uiOrder,omitempty"`
 }
 
 type Guard struct {
@@ -166,6 +167,9 @@ func (g *Guard) Save() error {
 	data, err := json.Marshal(g.State)
 	if err != nil {
 		return err
+	}
+	if len(data)+1 > 65536 {
+		return fmt.Errorf("состояние задачи слишком велико")
 	}
 	f, err := os.CreateTemp(filepath.Dir(g.path), ".state-*")
 	if err != nil {

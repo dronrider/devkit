@@ -3401,9 +3401,9 @@ class TestStartupRecovery(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
                 self.assertEqual(run.call_args.args[0], ["taskctl", "ui", "check", "DK-1", "--work"])
 
-    def test_first_classification_delivers_full_order_then_checks_strictly(self):
+    def test_first_classification_delivers_preparation_only(self):
         self.pipe.guard_material = unittest.mock.Mock()
-        self.pipe.prepare_ui = True
+        self.pipe.ui_mode = "prepare"
         self.pipe.app_task_chat = SID
         refused = subprocess.CompletedProcess([], 1, "", "classification-required")
         passed = subprocess.CompletedProcess([], 0, "", "")
@@ -3416,25 +3416,56 @@ class TestStartupRecovery(unittest.TestCase):
             self.assertTrue(order.startswith("Перед выполнением заказа классифицируй задачу DK-1"))
             self.assertIn("taskctl ui set DK-1", order)
             self.assertIn("taskctl ui check DK-1 --work", order)
-            self.assertTrue(order.endswith("Выполни DK-1"))
-            self.assertEqual(launch.call_args.kwargs["env"]["DEVKIT_APP_TASK_CLASSIFY_UI"], "1")
+            self.assertNotIn("Выполни DK-1", order)
+            self.assertEqual(launch.call_args.kwargs["env"]["DEVKIT_APP_TASK_UI_MODE"], "prepare")
             with self.assertRaises(SystemExit):
                 self.pipe.send_order("Продолжай выполнение DK-1")
             launch.assert_called_once()
         self.assertEqual([call.args[0][-1] for call in run.call_args_list],
-                         ["--classify", "--work"])
+                         ["--prepare", "--work"])
 
-    def test_classification_mode_cannot_launch_for_other_refusal(self):
+    def test_preparation_does_not_launch_while_current_snapshot_is_waiting(self):
         self.pipe.guard_material = unittest.mock.Mock()
-        self.pipe.prepare_ui = True
-        refused = subprocess.CompletedProcess([], 1, "", "design-required")
+        self.pipe.ui_mode = "prepare"
+        refused = subprocess.CompletedProcess([], 1, "", "DK-1 (not-ready, ui-waiting)")
         with unittest.mock.patch.object(task_run.subprocess, "run", return_value=refused), \
                 unittest.mock.patch.object(task_run.subprocess, "Popen") as launch:
             with self.assertRaises(SystemExit):
                 self.pipe.run_pass("Выполни DK-1", first=True)
         launch.assert_not_called()
         with open(self.pipe.startup_log(), encoding="utf-8") as f:
-            self.assertIn("design-required", f.read())
+            self.assertIn("ui-waiting", f.read())
+
+    def test_saved_order_waits_for_all_gates_and_starts_as_separate_turn(self):
+        store = task_run.recovery_state()
+        home = self.tmp.name
+        original = "Выполни DK-1\n\nРеплика человека:\nИсходная формулировка"
+        with store.locked(home, home, "DK-1", create=True) as state:
+            state["uiOrder"] = original
+            store.save(home, home, "DK-1", state)
+        self.pipe.pending_ui = True
+        self.pipe.reply_once = True
+        self.pipe.order = "Поздняя реплика"
+        self.pipe.app_task_chat = SID
+        self.pipe.load_ui_order()
+        self.pipe.open_ask = lambda: ""
+        self.assertEqual(self.pipe.ui_mode, "reply")
+        self.assertNotIn(original, self.pipe.launch_order(self.pipe.order, {}))
+        self.pipe.stop = unittest.mock.Mock(side_effect=SystemExit(1))
+        ok = subprocess.CompletedProcess([], 0, "", "")
+        blocked = subprocess.CompletedProcess([], 1, "", "DK-1 держит DK-2")
+        with unittest.mock.patch.object(task_run.subprocess, "run", side_effect=[ok, blocked]):
+            with self.assertRaises(SystemExit):
+                self.pipe.resume_ui("backlog")
+        self.assertIn("DK-2", self.pipe.stop.call_args.args[2])
+        self.assertEqual(store.read(home, home, "DK-1")["uiOrder"], original)
+        with unittest.mock.patch.object(task_run.subprocess, "run", return_value=ok) as run:
+            self.pipe.resume_ui("backlog")
+            env = {}
+            self.assertEqual(self.pipe.launch_order(self.pipe.order, env), original)
+            self.assertEqual(env["DEVKIT_APP_TASK_UI_MODE"], "resume")
+            self.assertEqual(run.call_args_list[1].args[0], [
+                "taskctl", "move", "DK-1", "in-progress", "--dry-run"])
 
     def test_dead_initial_client_keeps_terminal_output(self):
         self.pipe.preflight = lambda: "in-progress"

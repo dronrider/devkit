@@ -144,6 +144,9 @@ func TestMoveBlockedByDep(t *testing.T) {
 	if _, err := cmdDepAdd(root, DepParams{ID: "XR-004", DepID: "XR-001"}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := cmdMoveDry(root, "XR-004", SectInProgress); err == nil || !strings.Contains(err.Error(), "XR-001") {
+		t.Fatalf("незакрытая зависимость пропущена на сухом переводе: %v", err)
+	}
 	_, err := cmdMove(root, "XR-004", SectInProgress, "", CommitOpts{})
 	if err == nil {
 		t.Fatal("move в in-progress с незакрытой зависимостью должен падать")
@@ -154,6 +157,9 @@ func TestMoveBlockedByDep(t *testing.T) {
 
 	if _, err := cmdClose(root, CloseParams{ID: "XR-001", Date: "2026-07-08"}); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := cmdMoveDry(root, "XR-004", SectInProgress); err != nil {
+		t.Fatalf("после закрытия зависимости сухой перевод: %v", err)
 	}
 	if _, err := cmdMove(root, "XR-004", SectInProgress, "", CommitOpts{}); err != nil {
 		t.Fatalf("после закрытия зависимости move должен пройти: %v", err)

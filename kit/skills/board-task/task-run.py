@@ -7,13 +7,12 @@
 
   task-run.py <ID> [-C <корень проекта>] [--order <заказ первого прохода>]
               [--again <заказ следующих>] [--passes N] [--project <имя>]
-              [--tier <ярус>] [--headless] [--reply-once] [--prepare-ui]
+              [--tier <ярус>] [--headless] [--reply-once] [--prepare-ui] [--pending-ui]
               [-- <команда клиента без -p>]
 
-Дашборд отмечает флагом --prepare-ui первый заказ для строки Backlog без
-раздела «Проектирование UI». Оболочка ещё раз проверяет право на такой
-заказ, добавляет указание о классификации и проверяет допуск перед всеми
-последующими заказами.
+Ручной заказ для строки Backlog может начать подготовку UI. Оболочка
+проверяет право на ход подготовки и передаёт сохранённый заказ отдельным
+ходом после проверки допуска и условий старта.
 
 Голов у конвейера две, и выбирает между ними окружение.
 
@@ -733,13 +732,13 @@ def parse_args(argv):
         die(USAGE)
     opts = {"id": head[0], "proj": os.getcwd(), "order": "", "again": "",
             "passes": PASS_LIMIT, "project": "", "client": client, "headless": False,
-            "tier": "", "reply_once": False, "prepare_ui": False}
+            "tier": "", "reply_once": False, "prepare_ui": False, "pending_ui": False}
     rest = head[1:]
     keys = {"-C": "proj", "--order": "order", "--again": "again",
             "--project": "project", "--passes": "passes", "--tier": "tier"}
     while rest:
         key = rest[0]
-        if key in ("--reply-once", "--prepare-ui"):
+        if key in ("--reply-once", "--prepare-ui", "--pending-ui"):
             opts[key[2:].replace("-", "_")] = True
             rest = rest[1:]
             continue
@@ -796,6 +795,9 @@ class Pipeline:
         self.project = opts["project"]
         self.reply_once = opts.get("reply_once", False)
         self.prepare_ui = opts.get("prepare_ui", False)
+        self.pending_ui = opts.get("pending_ui", False)
+        self.ui_order = ""
+        self.ui_mode = ""
         self.app_task_chat = os.environ.get("DEVKIT_APP_TASK_CHAT", "")
         self.app_task_recover = bool(self.app_task_chat) and os.environ.get("DEVKIT_APP_TASK_RECOVER") == "1"
         self.order = opts["order"]
@@ -1375,7 +1377,7 @@ class Pipeline:
         синхронности отбивал бы ей как раз то, ради чего она заведена (DK-678,
         DK-724)."""
         env = dict(os.environ)
-        env.pop("DEVKIT_APP_TASK_CLASSIFY_UI", None)
+        env.pop("DEVKIT_APP_TASK_UI_MODE", None)
         for name in FOREIGN_ENV:
             env.pop(name, None)
         # Замок головы дети узнают по владельцу: делегат agentctl run по этому
@@ -1505,7 +1507,7 @@ class Pipeline:
                                  code if code and code > 0 else 1, pane=True)
 
     def initial_order(self):
-        if self.reply_once or self.app_task_recover:
+        if self.ui_mode or self.reply_once or self.app_task_recover:
             return self.order
         path = self.rotate_tail()
         if os.path.isfile(path):
@@ -1535,38 +1537,148 @@ class Pipeline:
                                      (binary, p.returncode,
                                       (p.stderr or p.stdout or "материал не проверен").strip()))
 
-    def guard_work(self, classify=False):
-        if not classify and (self.duty() or self.reply_once or self.replying()):
-            return
-        mode = "--classify" if classify else "--work"
+    def ui_check(self, mode):
         try:
-            p = subprocess.run(["taskctl", "ui", "check", self.id, mode], cwd=self.proj,
-                               capture_output=True, text=True, timeout=30)
+            return subprocess.run(["taskctl", "ui", "check", self.id, mode], cwd=self.proj,
+                                  capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as e:
             self.startup_failure("допуск UI перед запуском не проверен: %s" % e)
+
+    def guard_work(self, mode="--work", force=False):
+        if not force and (self.duty() or self.reply_once or self.replying()):
+            return
+        p = self.ui_check(mode)
         if p.returncode:
             self.startup_failure((p.stderr or p.stdout or "допуск UI не проверен").strip())
 
-    def launch_order(self, order, env, first):
-        classify = first and self.prepare_ui
-        self.guard_work(classify=classify)
-        if not classify:
-            return order
+    def load_ui_order(self):
+        if not (self.pending_ui or self.prepare_ui):
+            return
+        store = recovery_state()
+        home = os.path.expanduser("~")
+        try:
+            with store.locked(home, self.proj, self.id, create=self.prepare_ui) as state:
+                order = state.get("uiOrder", "")
+                if not state["stopped"] and not order and self.prepare_ui and not self.pending_ui:
+                    self.guard_work("--prepare", force=True)
+                    order = self.order
+                    if len(order.encode()) > 32000:
+                        raise ValueError("заказ подготовки UI длиннее 32000 байт")
+                    state["uiOrder"] = order
+                    store.save(home, self.proj, self.id, state)
+                if state["stopped"] or not isinstance(order, str) or not order:
+                    raise ValueError("сохранённый заказ отсутствует или задача остановлена")
+                self.ui_order = order
+        except (OSError, ValueError, ImportError) as error:
+            self.startup_failure("сохранённый заказ UI недоступен: %s" % error)
+        if self.reply_once or self.replying():
+            self.ui_mode = "reply"
+        elif self.prepare_ui:
+            self.ui_mode = "prepare"
+        else:
+            self.ui_mode = "resume"
+
+    def consume_ui_order(self):
         if self.app_task_chat:
-            env["DEVKIT_APP_TASK_CLASSIFY_UI"] = "1"
-        return (
-            "Перед выполнением заказа классифицируй задачу %s по правилам «Проектирование UI». "
-            "После taskctl guard прочитай карточку через taskctl show и проверь по постановке, "
-            "меняются ли видимое поведение и его потребители. Прочитай ui.md скилла board-task. "
-            "Запиши обоснованную классификацию через taskctl ui set %s --file <JSON>. "
-            "Для none объясни, что сохраняется и как это проверить. Если нужно решение человека "
-            "или согласованный материал, пройди штатное согласование. До действующего допуска "
-            "ограничься постановкой и материалами согласования: не бери строку в работу, "
-            "не открывай и не меняй исходники и не выдавай заказ на реализацию. "
-            "Вызови taskctl ui check %s --work. Только когда проверка пройдёт, продолжай "
-            "исходный заказ в этом же заходе и начинай работу обычным порядком.\n\n%s"
-            % (self.id, self.id, self.id, order)
+            return
+        store = recovery_state()
+        home = os.path.expanduser("~")
+        try:
+            with store.locked(home, self.proj, self.id) as state:
+                if state.get("uiOrder") != self.ui_order:
+                    raise ValueError("сохранённый заказ изменился")
+                del state["uiOrder"]
+                store.save(home, self.proj, self.id, state)
+        except (OSError, ValueError, ImportError) as error:
+            self.startup_failure("передача заказа UI не записалась: %s" % error)
+
+    def resume_ui(self, sect):
+        if sect == PARKED or self.open_ask():
+            self.stop(0, sect, "сохранённый заказ ждёт ответа человека", reason="wait_human")
+        if sect not in ("backlog", "in-progress"):
+            self.stop(1, sect, "сохранённый заказ UI нельзя передать из этой секции")
+        work = self.ui_check("--work")
+        if work.returncode:
+            prepare = self.ui_check("--prepare")
+            waiting = "(not-ready, ui-waiting)" in prepare.stderr
+            failure = prepare.stderr if waiting else work.stderr or work.stdout
+            self.stop(0 if waiting else 1, sect, "заказ сохранён. " + failure.strip(),
+                      reason="wait_human" if waiting else "")
+        try:
+            move = subprocess.run(["taskctl", "move", self.id, "in-progress", "--dry-run"],
+                                  cwd=self.proj, capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            self.stop(1, sect, "заказ сохранён. Условия старта не проверены: %s" % error)
+        if move.returncode:
+            self.stop(1, sect, "заказ сохранён. " + (move.stderr or move.stdout).strip())
+        self.ui_mode = "resume"
+
+    def end_ui_pass(self):
+        if self.reply_once or self.replying():
+            self.reply_once = False
+            self.order = self.ui_order
+            self.again = "Продолжай выполнение " + self.id
+        self.ui_mode = ""
+
+    def launch_order(self, order, env):
+        mode = self.ui_mode
+        if self.app_task_chat and mode:
+            env["DEVKIT_APP_TASK_UI_MODE"] = mode
+        if mode == "resume":
+            self.guard_work(force=True)
+            return self.ui_order
+        if not mode:
+            self.guard_work()
+            return order
+        instructions = (
+            "Это ход подготовки. До допуска работай только с постановкой и материалами согласования. "
+            "Не бери реализацию, не открывай и не меняй исходники, не поручай реализацию другим. "
+            "Прочитай ui.md скилла board-task, раздел «Согласование и старт». "
+            f"Выполни taskctl guard {self.id}, затем taskctl show {self.id}. "
+            "Исходный заказ сохранён. Оставь запуск оболочке, она проверит "
+            f"taskctl ui check {self.id} --work и остальные условия."
         )
+        if mode == "reply":
+            instructions += (
+                " Сверь реплику с последним предъявленным снимком в задаче согласования. "
+                "Запиши через taskctl decide только явное согласие или отказ на актуальную редакцию. "
+                "При замечаниях исправь макет и предъяви новую редакцию. При отказе или устаревании "
+                "не продолжай заказ. После согласия доведи подготовку до приёмки, закрой её "
+                "и перенеси согласованный комплект в реализацию по ui.md."
+            )
+            if not self.app_task_chat:
+                return order + "\n\n" + instructions
+            return instructions + " Реплика человека ниже."
+        self.guard_work("--prepare", force=True)
+        preparation = (
+            f"Перед выполнением заказа классифицируй задачу {self.id} по правилам «Проектирование UI». "
+            + instructions
+            + f" Если классификации нет, установи её через taskctl ui set {self.id} --file <JSON>. "
+            "Для none объясни, что сохраняется и как это проверить. "
+            f"Проверь состояние через taskctl ui check {self.id}. Когда требуется дизайн, продолжи "
+            "связанную подготовку или заведи LLD. Свяжи её с реализацией через taskctl dep add "
+            "и consent_task до предъявления. Подготовь соразмерный макет, проверь доступность "
+            "и предъяви актуальный снимок через taskctl decide <ID подготовки> --ui-present. "
+            "Остановиться раньше можно с указанием конкретного препятствия и недостающего действия. "
+            "Если основание готово, заверши ход подготовки."
+        )
+        first, _, context = self.ui_order.partition("\n\nРеплика человека:\n")
+        default_orders = ("Выполни " + self.id, "Продолжай выполнение " + self.id)
+        for default in default_orders:
+            if first.endswith(default):
+                clips = first.removesuffix(default)
+                break
+        else:
+            clips = ""
+            context = self.ui_order
+        if clips or context:
+            preparation += (
+                "\n\nУточнения и материалы пользователя для макета. "
+                "Исходный заказ сохранён до допуска реализации."
+            )
+            if context:
+                preparation += "\n" + context
+        return clips + preparation
 
     def launch_client(self, cmd, env):
         if not self.handoff_pass:
@@ -1596,7 +1708,7 @@ class Pipeline:
         клиент берёт его как первый вопрос и остаётся стоять."""
         self.guard_material()
         env = self.head_env()
-        cmd = self.head_cmd(self.launch_order(order, env, first))
+        cmd = self.head_cmd(self.launch_order(order, env))
         # Память реестра набирается до подъёма. Прошлый запуск конвейера
         # поднимал окно под тем же именем task-<ID>, и его запись оболочка
         # приняла бы за свою.
@@ -1606,6 +1718,8 @@ class Pipeline:
             self.head = self.launch_client(cmd, env)
         except OSError as e:
             self.startup_failure("клиент не поднялся (%s): %s" % (e, self.client[0]))
+        if self.ui_mode == "resume":
+            self.consume_ui_order()
 
     def wait_session(self):
         """ID сессии живой головы из реестра чатов. Пустая строка значит, что
@@ -1633,7 +1747,7 @@ class Pipeline:
         клиент отправляет первую строку, а остальные разбирает отдельными
         репликами."""
         self.guard_material()
-        self.guard_work()
+        self.guard_work(force=self.ui_mode == "resume")
         body = "\033[200~" + text + "\033[201~" if "\n" in text else text
         target = "=" + self.name + ":"
         try:
@@ -1644,6 +1758,8 @@ class Pipeline:
             time.sleep(SEND_PAUSE)
             p = subprocess.run(["tmux", "send-keys", "-t", target, "Enter"],
                                capture_output=True, text=True)
+            if p.returncode == 0 and self.ui_mode == "resume":
+                self.consume_ui_order()
             return p.returncode == 0
         except OSError:
             return False
@@ -2336,8 +2452,12 @@ class Pipeline:
                     return True
                 self.log("работа кончилась, ход не встал: заказ прохода %d подан "
                          "оболочкой, %s" % (n + 1, self.id), 0)
-                if not self.send_order(self.again):
-                    self.stop(1, self.status(self.show()),
+                after = self.status(self.show())
+                if self.ui_mode in ("prepare", "reply"):
+                    self.resume_ui(after)
+                order = self.ui_order if self.ui_mode == "resume" else self.again
+                if not self.send_order(order):
+                    self.stop(1, after,
                               "заказ прохода %d не дошёл до окна %s после конца "
                               "работы" % (n + 1, self.sess), kind=ORDER_REASON)
                 return True
@@ -2346,6 +2466,8 @@ class Pipeline:
         """Конвейер одной живой сессией: первый заказ аргументом, следующие
         клавиатурой окна, конец прохода отметкой хука."""
         sect = self.preflight()
+        if self.ui_mode == "resume":
+            self.resume_ui(sect)
         self.raise_head(self.initial_order(), first=True)
         self.sid = self.wait_session()
         if not self.sid:
@@ -2370,6 +2492,10 @@ class Pipeline:
                         int(spent)), 0)
             self.say("проход %d кончился (%s) за %d с, задача в %s"
                      % (n, word or "голова вышла", int(spent), after))
+            if self.ui_mode == "resume":
+                self.end_ui_pass()
+            if self.ui_mode and after == DONE:
+                self.stop(1, after, "заказ сохранён, строка закрылась до допуска к работе")
             if after == DONE:
                 self.stop(0, after, "задача закрыта", loud=False)
             # Голова, поднятая репликой, засыпает тем же ожиданием, каким её
@@ -2470,6 +2596,14 @@ class Pipeline:
             if waited == WAIT_TAKEN:
                 sect = after
                 mine = False
+                continue
+            if self.ui_mode in ("prepare", "reply"):
+                if not self.taken():
+                    self.resume_ui(after)
+                    if not self.send_order(self.ui_order):
+                        self.stop(1, after, "сохранённый заказ не дошёл до окна %s" % self.sess,
+                                  kind=ORDER_REASON)
+                sect = after
                 continue
             # Ротация живой головы по порогу контекста (DK-662). Живые
             # субагенты и живая фоновая команда отсечены выше, печатная голова
@@ -2627,13 +2761,15 @@ class Pipeline:
             _, self.turns_seen = self.fresh(self.log_path(TURNS_ENV, TURNS_LOG), {}, self.own_mark)
         self.guard_material()
         env = self.head_env(live=False)
-        cmd = self.head_cmd(self.launch_order(order, env, first), live=False)
+        cmd = self.head_cmd(self.launch_order(order, env), live=False)
         self.say("проход поднят: %s" % " ".join(shlex.quote(c) for c in cmd[:-1]))
         started = time.time()
         try:
             p = self.launch_client(cmd, env)
         except OSError as e:
             self.broken("клиент не поднялся (%s): %s" % (e, " ".join(self.client)))
+        if self.ui_mode == "resume":
+            self.consume_ui_order()
         while True:
             try:
                 p.wait(timeout=min(1, BEAT_STEP) if self.recovery_attempt else BEAT_STEP)
@@ -2709,6 +2845,7 @@ class Pipeline:
 
     def run(self):
         self.refuse_foreign()
+        self.load_ui_order()
         if self.live_ready():
             return self.run_live()
         return self.run_passes()
@@ -2733,6 +2870,8 @@ class Pipeline:
         idle, holds, n = 0, 0, 1
         while True:
             sect = self.preflight(first=n == 1)
+            if self.ui_mode == "resume":
+                self.resume_ui(sect)
             code, spent = self.run_pass(self.initial_order() if n == 1 else self.again, first=n == 1)
             told = self.show()
             after = self.status(told) or sect
@@ -2744,6 +2883,16 @@ class Pipeline:
             self.say("голова вышла кодом %d за %d с, задача в %s" % (code, int(spent), after))
             if self.app_task_chat and code == APP_TASK_BROKEN:
                 self.stop(code, after, "оборвалась связь с рабочим разговором Codex", loud=False)
+            if self.ui_mode in ("prepare", "reply"):
+                if code:
+                    self.stop(code, after, "ход подготовки завершился отказом, заказ сохранён")
+                self.wait_survivors()
+                if after == DONE:
+                    self.stop(1, after, "заказ сохранён, строка закрылась до допуска к работе")
+                self.ui_mode = "resume"
+                continue
+            if self.ui_mode == "resume":
+                self.end_ui_pass()
             if self.reply_once:
                 self.stop(code, after, "ответ на реплику завершён", loud=False)
             if after == DONE:
@@ -2806,8 +2955,8 @@ def app_turn_client(argv):
             sock.connect(argv[0])
             stream = sock.makefile("rw", encoding="utf-8")
             request = {"token": argv[1], "order": argv[3]}
-            if os.environ.get("DEVKIT_APP_TASK_CLASSIFY_UI") == "1":
-                request["classify_ui"] = True
+            if mode := os.environ.get("DEVKIT_APP_TASK_UI_MODE"):
+                request["ui_mode"] = mode
             stream.write(json.dumps(request) + "\n")
             stream.flush()
             answer = json.loads(stream.readline())

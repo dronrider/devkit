@@ -35,15 +35,19 @@ func GuardClassificationLaunchAt(root, codeRoot, id string) error {
 	return fmt.Errorf("%s: подготовка классификации требуется только для задачи из Backlog без раздела «Проектирование UI»", id)
 }
 
-func workAdmission(root, codeRoot, id string, allowClassification bool) (*uigate.Admission, error) {
+func GuardPreparationLaunchAt(root, codeRoot, id string) error {
+	return uigate.LoadProject(root).LoadWorkAdmission(codeRoot, id).RequirePreparation()
+}
+
+func workAdmission(root, codeRoot, id string, allowPreparation bool) (*uigate.Admission, error) {
 	project := uigate.LoadProject(root)
 	a := project.LoadWorkAdmission(codeRoot, id)
 	if a.Section == "check" || a.Missing {
 		// Черновики, подготовленные и архивные записи тоже используют лестницу.
 		return nil, nil
 	}
-	if allowClassification && a.NeedsClassificationForLaunch() {
-		return &a, nil
+	if allowPreparation && a.Section == "backlog" && a.Enforced && a.Result.Status == uigate.NotReady {
+		return &a, a.RequirePreparation()
 	}
 	if err := a.Require(); err != nil {
 		return nil, err
@@ -61,5 +65,5 @@ func (q Request) admissionForWork() (*uigate.Admission, error) {
 	if board == "" {
 		board = q.Root
 	}
-	return workAdmission(board, q.Root, q.ID, q.AllowUIClassification)
+	return workAdmission(board, q.Root, q.ID, q.AllowUIPreparation)
 }

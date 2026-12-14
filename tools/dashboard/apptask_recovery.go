@@ -133,7 +133,7 @@ func (s *server) appTaskNextOrder(a *appTask, p *Project, c *appChat, order stri
 	if entry.ID != "" {
 		return entry.Text, entry, nil
 	}
-	if a.replyOnce {
+	if a.replyOnce && !a.uiResumed {
 		return appTaskRecoveryOrder, entry, nil
 	}
 	return order, entry, nil

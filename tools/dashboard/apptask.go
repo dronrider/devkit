@@ -18,6 +18,7 @@ import (
 	"github.com/dronrider/devkit/internal/mainchat"
 	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/taskstate"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 type appTaskTurn struct {
@@ -285,10 +286,11 @@ type appTask struct {
 	pid        int
 	recover    bool
 	replyOnce  bool
+	uiResumed  bool
 	replyClaim string
 	firstClaim string
 
-	allowUIClassification bool
+	allowUIPreparation bool
 }
 
 func (s *server) appTaskClose(a *appTask) {
@@ -369,15 +371,15 @@ func (s *server) appTaskServe(a *appTask, p *Project) {
 
 func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) {
 	var req struct {
-		Token      string `json:"token"`
-		Order      string `json:"order"`
-		ClassifyUI bool   `json:"classify_ui"`
+		Token  string `json:"token"`
+		Order  string `json:"order"`
+		UIMode string `json:"ui_mode"`
 	}
 	conn.SetReadDeadline(time.Now().Add(appCallCap))
 	if err = json.NewDecoder(io.LimitReader(conn, 1024*1024)).Decode(&req); err != nil {
 		return err
 	}
-	if req.Token != a.token || req.Order == "" || req.ClassifyUI && !a.allowUIClassification {
+	if req.Token != a.token || req.Order == "" {
 		return errors.New("неверный заказ носителя app-server")
 	}
 	conn.SetReadDeadline(time.Time{})
@@ -390,6 +392,28 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	}()
 	if taskhead.Owner(taskhead.LockPath(a.home, a.task)) != a.pid {
 		return errors.New("замок конвейера задачи сменился")
+	}
+	switch req.UIMode {
+	case "":
+	case "prepare":
+		if !a.allowUIPreparation {
+			return errors.New("ход подготовки UI не разрешён для этого запуска")
+		}
+	case "reply":
+		if !a.replyOnce {
+			return errors.New("ход ответа по UI не разрешён для этого запуска")
+		}
+	case "resume":
+		if !a.replyOnce && !a.allowUIPreparation {
+			return errors.New("продолжение заказа UI не разрешено для этого запуска")
+		}
+	default:
+		return errors.New("неизвестный вид хода UI")
+	}
+	if req.UIMode != "" {
+		if err = a.checkUIOrder(req.Order, req.UIMode == "resume", false); err != nil {
+			return err
+		}
 	}
 	a.lifecycle.Lock()
 	select {
@@ -442,15 +466,27 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 
 	order := req.Order
 	var queued appTaskMessage
-	if req.ClassifyUI {
-		// The first classification order must reach the client intact.
-		if err := taskhead.GuardClassificationLaunchAt(p.Path, p.Path, a.task); err != nil {
+	switch req.UIMode {
+	case "prepare":
+		if err := taskhead.GuardPreparationLaunchAt(p.Path, p.Path, a.task); err != nil {
 			return err
 		}
-	} else {
+	case "resume":
+		if err := taskhead.GuardWorkAt(p.Path, p.Path, a.task); err != nil {
+			return err
+		}
+	default:
 		order, queued, err = s.appTaskNextOrder(a, p, c, req.Order)
 		if err != nil {
 			return err
+		}
+		if req.UIMode == "reply" {
+			if queued.ID == "" {
+				return errors.New("в очереди нет реплики о подготовке UI")
+			}
+			var clips wraps
+			text := cutClipWraps(order, &clips)
+			order = order[:len(order)-len(text)] + req.Order + "\n\n" + text
 		}
 	}
 	// The client may have been waiting in thread/read while the task changed.
@@ -512,6 +548,12 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	if turnID == "" {
 		return errors.New("клиент не назвал ID хода конвейера")
 	}
+	if req.UIMode == "resume" {
+		if err = a.checkUIOrder(req.Order, true, true); err != nil {
+			return err
+		}
+		a.uiResumed = true
+	}
 	if queued.ID != "" {
 		if err = s.appTaskQueueFeed(a.sid, queued); err != nil {
 			return err
@@ -549,10 +591,28 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	return nil
 }
 
-func (s *server) startAppTask(w http.ResponseWriter, p *Project, id string, h *Harness, tier, effort, order string, allowUIClassification bool) {
+func (a *appTask) checkUIOrder(order string, compare, consume bool) error {
+	state, err := taskstate.Acquire(a.home, a.root, a.task)
+	if err != nil {
+		return err
+	}
+	defer state.Close()
+	run := state.State.Run
+	if state.State.Stopped || run == nil || run.AppChat != a.sid || run.PID != a.pid ||
+		state.State.UIOrder == "" || compare && state.State.UIOrder != order {
+		return errors.New("сохранённый заказ UI изменился или уже передан")
+	}
+	if consume {
+		state.State.UIOrder = ""
+		return state.Save()
+	}
+	return nil
+}
+
+func (s *server) startAppTask(w http.ResponseWriter, p *Project, id string, h *Harness, tier, effort, order string, allowUIPreparation bool) {
 	sid := "as" + msgID()
 	st := chatStore{Task: id, Project: p.Name, Model: h.tierModel(tier), Harness: h.Name, Protocol: h.Protocol, TaskRun: true, CxEffort: effort, Born: s.now().Unix()}
-	s.raiseAppTask(w, p, sid, st, h, tier, order, appTaskStartOptions{allowUIClassification: allowUIClassification}, appTaskMessage{})
+	s.raiseAppTask(w, p, sid, st, h, tier, order, appTaskStartOptions{allowUIPreparation: allowUIPreparation}, appTaskMessage{})
 }
 
 type appTaskStartOptions struct {
@@ -561,7 +621,7 @@ type appTaskStartOptions struct {
 	handoff   string
 	retryRun  string
 
-	allowUIClassification bool
+	allowUIPreparation bool
 }
 
 func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st chatStore, h *Harness, tier, order string, options appTaskStartOptions, message appTaskMessage) error {
@@ -582,7 +642,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		}
 	}
 	fail := func(err error) error {
-		if !recover && options.handoff == "" {
+		if !recover && options.handoff == "" && !uigate.IsWaitingForUI(err) {
 			if !taskhead.Working(taskhead.LockPath(realHomeFn(), id)) {
 				s.mainChatAssign(id, sid, p.Name, "работа")
 			}
@@ -591,7 +651,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		status := http.StatusBadGateway
 		body := map[string]string{"error": err.Error(), "session": sid}
 		var conflict *appThreadWriterConflict
-		if errors.As(err, &conflict) || errors.Is(err, errAppStarting) {
+		if errors.As(err, &conflict) || errors.Is(err, errAppStarting) || uigate.IsWaitingForUI(err) {
 			status = http.StatusConflict
 			body["refused"] = err.Error()
 		}
@@ -624,9 +684,9 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		os.RemoveAll(dir)
 		return fail(err)
 	}
-	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIClassification: options.allowUIClassification}
+	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIPreparation: options.allowUIPreparation}
 	q.ContinueStopped, q.ExpectedRun = replyOnce, st.TaskRunID
-	q.AllowUIClassification = options.allowUIClassification
+	q.AllowUIPreparation = options.allowUIPreparation
 	q.AppServer = &taskhead.AppServerCarrier{ReplyOnce: replyOnce, Chat: sid, Recover: recover, Command: []string{"python3", taskRunPath(s.cfg.Roots), "--app-turn-client", socket, a.token}}
 	if recover {
 		q.AppServer.BeforeStart = func() error { return s.appTaskRecoveryGuard(p, sid, st) }

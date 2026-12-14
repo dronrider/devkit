@@ -331,6 +331,30 @@ func PrepareSnapshot(in Input) (Snapshot, error) {
 	return makeSnapshot(in.Task, in.Record.Classification, in.Files.Committed), nil
 }
 
+func pendingPresentation(in Input) string {
+	if source := in.Source; source != nil {
+		if source.Closed || source.Err != nil || source.Record == nil || source.Record.Role != Preparation ||
+			source.Record.Subject == nil || in.Record == nil || in.Record.Subject == nil ||
+			!covers(source.Record.Subject, in.Record.Subject) {
+			return ""
+		}
+		in = Input{Task: source.Task, Record: source.Record, Files: source.Files}
+	}
+	if in.Record == nil || in.Record.Presented == nil {
+		return ""
+	}
+	shown, err := PrepareSnapshot(in)
+	if err != nil || !in.Record.Presented.valid(in.Task) || in.Record.Presented.ID != shown.ID {
+		return ""
+	}
+	for _, decision := range in.Record.Decisions {
+		if decision.valid(in.Task) && decision.Snapshot.ID == shown.ID {
+			return ""
+		}
+	}
+	return shown.ID
+}
+
 // RecordAnswer accepts a typed response to the most recently presented
 // snapshot. An identical retry can publish an answer already saved on disk.
 func RecordAnswer(in Input, key, verdict, by, source, answer string, now time.Time) (Record, error) {

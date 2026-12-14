@@ -21,6 +21,7 @@ type Admission struct {
 	Proof    *AdmissionProof
 
 	missingUISection bool
+	waitingUI        string
 
 	record          *Record
 	legacySubjectID string
@@ -45,6 +46,32 @@ type AdmissionProof struct {
 func (a Admission) NeedsClassificationForLaunch() bool {
 	return a.Enforced && a.Section == "backlog" && a.missingUISection &&
 		a.Result.Code == "classification-required"
+}
+
+// RequirePreparation authorizes a material-only pass for a manual Backlog order.
+func (a Admission) RequirePreparation() error {
+	if a.Enforced && a.Section == "backlog" && a.Result.Status == NotReady {
+		switch a.Result.Code {
+		case "classification-required", "subject-incomplete", "minor-incomplete", "waiver-incomplete",
+			"design-required", "consent-required", "consent-rejected", "subject-changed",
+			"material-changed", "prerequisite-open", "prerequisite-scope":
+			if a.waitingUI != "" {
+				a.Result.Snapshot = a.waitingUI
+				return a.Result.outcome(NotReady, "ui-waiting", "ожидается ответ на снимок "+a.waitingUI,
+					"ответьте в чате задачи").Refusal()
+			}
+			return a.Confirm()
+		}
+	}
+	if err := a.Require(); err != nil {
+		return err
+	}
+	return fmt.Errorf("%s: отдельный ход подготовки UI не требуется", a.Result.Task)
+}
+
+func IsWaitingForUI(err error) bool {
+	var refusal RefusalError
+	return errors.As(err, &refusal) && refusal.Result.Code == "ui-waiting"
 }
 
 func (a Admission) NeedsImplementationReceipt() bool {
@@ -163,7 +190,8 @@ type materialSnapshot struct {
 		material Material
 		files    Files
 	}
-	code *gitSnapshot
+	code        *gitSnapshot
+	preparation *materialSnapshot
 }
 
 func (s *materialSnapshot) read(material Material) (Files, error) {
@@ -181,6 +209,11 @@ func (s *materialSnapshot) read(material Material) (Files, error) {
 }
 
 func (s *materialSnapshot) confirm() error {
+	if s.preparation != nil {
+		if err := s.preparation.confirm(); err != nil {
+			return err
+		}
+	}
 	if s.code != nil {
 		return s.code.confirm()
 	}
@@ -197,12 +230,37 @@ func readInput(read readDoc, board, doc, boardRoot, codeRoot, codeRef, id string
 	in.Record, in.RecordError = ReadRecord(doc)
 	m := &materialSnapshot{root: codeRoot}
 	r := in.Record
-	if in.RecordError != nil || r == nil || r.Validate() != nil || r.Material == nil ||
+	if in.RecordError != nil || r == nil || r.Validate() != nil ||
 		(!presenting && r.Role == Preparation) || r.ConsentTask == id {
 		return in, m
 	}
 	if r.ConsentTask != "" {
 		in.Source = readPrerequisite(read, board, r.ConsentTask)
+	}
+	source := in.Source
+	readSource := source != nil && source.Err == nil && source.Record != nil &&
+		source.Record.Validate() == nil && source.Record.Material != nil
+	if readSource && !source.Closed {
+		// The material of an active design task can still be in its own
+		// checkout. Waiting there does not grant admission on this checkout.
+		if location, err := LocateTaskCode(boardRoot, "", source.Task); err == nil {
+			observation := &materialSnapshot{root: location.Root}
+			if location.Ref != "" {
+				if git, err := captureGit(location.Root, location.Ref); err == nil {
+					observation.code = &git
+				} else {
+					observation = nil
+				}
+			}
+			if observation != nil {
+				source.Files, _ = observation.read(*source.Record.Material)
+				m.preparation = observation
+			}
+		}
+		readSource = false
+	}
+	if r.Material == nil && !readSource {
+		return in, m
 	}
 	if codeRoot == "" {
 		codeRoot = boardRoot
@@ -229,10 +287,10 @@ func readInput(read readDoc, board, doc, boardRoot, codeRoot, codeRef, id string
 		}
 		m.code = &g
 	}
-	in.Files, in.MaterialError = m.read(*r.Material)
-	source := in.Source
-	if in.MaterialError == nil && source != nil && source.Err == nil && source.Record != nil &&
-		source.Record.Validate() == nil && source.Record.Material != nil {
+	if r.Material != nil {
+		in.Files, in.MaterialError = m.read(*r.Material)
+	}
+	if readSource && in.MaterialError == nil {
 		source.Files, source.Err = m.read(*source.Record.Material)
 	}
 	return in, m
@@ -352,6 +410,9 @@ func (p Project) admission(codeRoot, codeRef, id string, locateCode func() (Code
 	}
 	in, material := readInput(read, board, doc, p.root, codeRoot, codeRef, id, false)
 	a.Result = Check(in)
+	if a.Section == "backlog" && a.Result.Status == NotReady {
+		a.waitingUI = pendingPresentation(in)
+	}
 	if in.Record == nil && in.RecordError == nil {
 		first, last, _, _ := section(doc)
 		a.missingUISection = first == last

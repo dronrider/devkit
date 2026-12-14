@@ -740,30 +740,12 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 		return "", err
 	}
 	if target == SectInProgress {
-		if err := taskReady(root, row); err != nil {
+		if err := startBoardChecks(root, b, row); err != nil {
 			return "", err
 		}
 	}
 	if row.Sect == target && target != SectInProgress {
 		return "", fmt.Errorf("%s уже в %s", id, target)
-	}
-	// Рёбра предпосылок проверяются при старте из Backlog (решение 2 LLD DK-933).
-	// Ребро начатой строки может вернуться откатом или провалом предпосылки, и
-	// такую строку держат ворота слияния shipctl. Возврат из Check и выход из
-	// Blocked рёбер не проверяют, иначе зависимую, чей код уже в main, не
-	// вернуть на доработку до нового слияния предпосылки.
-	if target == SectInProgress && row.Sect == SectBacklog {
-		arch, err := LoadArchive(archivePath(root))
-		if err != nil {
-			return "", err
-		}
-		ed, err := newEdgesChecked(root, b, arch)
-		if err != nil {
-			return "", err
-		}
-		if held := ed.held(row); len(held) > 0 {
-			return "", fmt.Errorf("%s ждёт предпосылку: %s; ребро «после» снимает слияние её работы в main либо закрытие, нельзя перевести в in-progress", id, edgeWords(held))
-		}
 	}
 	admission, err := moveUIAdmission(root, context.start, id, target)
 	if err != nil {

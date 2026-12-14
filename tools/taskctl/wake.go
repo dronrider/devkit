@@ -269,7 +269,7 @@ func wakeRow(root string, w waiter, o wakeOpts) (string, bool) {
 	if !wakeFrom(w.Class, row.Sect) {
 		return fmt.Sprintf("%s: подъём не нужен, строка в %s", w.ID, row.Sect), true
 	}
-	ro := runOpts{hidden: o.hidden}
+	ro := runOpts{hidden: o.hidden, automatic: true}
 	// У цели своя оболочка, и ожидание она переживает сама: парковку снять
 	// надо, а голову задачи поверх цикла поднимать нельзя.
 	goal := goalRow(row.Title)

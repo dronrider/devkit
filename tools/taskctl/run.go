@@ -20,6 +20,7 @@ import (
 type runOpts struct {
 	harness, model, order, again string
 	hidden                       bool
+	automatic                    bool
 	continueStopped              bool
 	recoveryAttempt, previousRun string
 	diagnosticRun                string
@@ -62,7 +63,9 @@ func runRequest(root, home, id string, o runOpts) (taskhead.Request, error) {
 		Harness: harness, Model: o.model, ContinueStopped: o.continueStopped,
 		RecoveryAttempt: o.recoveryAttempt, PreviousRun: o.previousRun, DiagnosticRun: o.diagnosticRun,
 		Order: order, Again: o.again, Hidden: o.hidden, Wanted: true,
-		Adopt: adopt, Handoff: o.handoff}, nil
+		Adopt: adopt, Handoff: o.handoff, AutomaticContinuation: o.automatic,
+		AllowUIPreparation: !o.hidden && !o.automatic && !o.reply && o.recoveryAttempt == "" && o.diagnosticRun == "" &&
+			o.handoff == "" && order != "продолжай" && !strings.HasPrefix(order, "продолжай "+id+", эту строку ты уже вёл.")}, nil
 }
 
 // runPickWait ограничивает вопрос вердикту: подъём не должен висеть на agentctl.

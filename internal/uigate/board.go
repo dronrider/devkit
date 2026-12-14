@@ -91,8 +91,14 @@ type readDoc func(string) (string, bool, error)
 func readPrerequisite(read readDoc, board, id string) *Prerequisite {
 	p := &Prerequisite{Task: id}
 	row, err := activeRow(board, id)
-	if err != nil || row.cells != nil {
+	if err != nil {
 		p.Err = err
+		return p
+	}
+	if row.cells != nil {
+		if doc, found, err := read(taskPath(id)); err == nil && found {
+			p.Record, _ = ReadRecord(doc)
+		}
 		return p
 	}
 	archive, err := requireDoc(read, archivePath)

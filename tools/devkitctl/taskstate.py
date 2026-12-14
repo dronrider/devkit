@@ -227,11 +227,13 @@ def locked(home, root, task, timeout=30, create=False):
 
 def save(home, root, task, data):
     name = path(home, root, task)
+    raw = json.dumps(data, ensure_ascii=False, allow_nan=False) + "\n"
+    if len(raw.encode("utf-8")) > 65536:
+        raise ValueError("слишком большое состояние задачи")
     fd, tmp = tempfile.mkstemp(prefix=".state-", dir=name.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(data, stream, ensure_ascii=False, allow_nan=False)
-            stream.write("\n")
+            stream.write(raw)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(tmp, name)

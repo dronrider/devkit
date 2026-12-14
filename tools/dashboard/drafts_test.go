@@ -238,6 +238,22 @@ func TestDraftsSortedByPrio(t *testing.T) {
 	}
 }
 
+func TestDraftGroomUIConsent(t *testing.T) {
+	for _, mode := range []string{draftModeGroom, draftModeRun} {
+		order := groomPrompt("XR-005", "", mode)
+		for _, required := range []string{"after", "preparation", "user", "«согласие»", "Согласие на состав задач не заменяет согласия на редакцию макета"} {
+			if !strings.Contains(order, required) {
+				t.Errorf("груминг %s без условия %q в заказе %s", mode, required, order)
+			}
+		}
+		for _, action := range []string{"design-required", "board-task/ui.md", "Предъяви макет и снимок"} {
+			if strings.Contains(order, action) != (mode == draftModeRun) {
+				t.Errorf("действие %q относится только к грумингу с выполнением, получен заказ %s", action, order)
+			}
+		}
+	}
+}
+
 // «Грумить» поднимает сессию разбора живым чатом: tmux-сессия с
 // интерактивным клиентом, заказом теми же словами, какими груминг просят в
 // чате, и парами окружения, которыми поднятая сессия называет себя в реестре.

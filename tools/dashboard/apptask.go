@@ -455,6 +455,9 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 			return errors.New("конвейер задачи остановлен")
 		default:
 		}
+		if a.uiAfterSnapshot != "" && st.Thread != c.thread {
+			return errors.New("исходная нить заказа UI изменилась")
+		}
 		st.Thread = c.thread
 		if err = s.chatStoreUpdate(a.sid, func(current chatStore) chatStore {
 			current.Thread = c.thread
@@ -463,6 +466,9 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 		}); err != nil {
 			return err
 		}
+	}
+	if a.uiAfterSnapshot != "" && st.Thread != c.thread {
+		return errors.New("исходная нить заказа UI изменилась")
 	}
 	recovering := a.recover && req.Order == appTaskRecoveryOrder
 	if recovering {

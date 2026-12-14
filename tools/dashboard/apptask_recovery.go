@@ -272,6 +272,11 @@ func (s *server) appTaskRecover(p *Project, sid string) error {
 		state.Close()
 		return nil
 	}
+	if run.AppChat == sid && run.UIAfter != nil {
+		pending := state.State
+		state.Close()
+		return s.resumeAppUIAfter(p, sid, st, pending)
+	}
 	legacyOwner := run.AppChat == "" && run.ID == st.TaskRunID && run.PID == st.TaskRunPID &&
 		state.State.Root == st.TaskRunRoot && st.TaskRunSession == sid
 	if !legacyOwner && run.AppChat != sid {
@@ -576,23 +581,27 @@ func (s *server) appTaskRecoveryEligible(p *Project, st chatStore) (bool, error)
 	if !ok || row.Sect != "in-progress" || len(row.HeldBy) != 0 {
 		return false, nil
 	}
-	for _, tree := range askTrees(p.Path, st.Task) {
-		data, err := os.ReadFile(chat.AskPath(tree, chat.TaskName(st.Task)))
+	return s.appTaskWaitsClear(p, st.Task)
+}
+
+func (s *server) appTaskWaitsClear(p *Project, task string) (bool, error) {
+	for _, tree := range askTrees(p.Path, task) {
+		data, err := os.ReadFile(chat.AskPath(tree, chat.TaskName(task)))
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return false, fmt.Errorf("не прочитан признак ожидания ответа человека по %s: %w", st.Task, err)
+			return false, fmt.Errorf("не прочитан признак ожидания ответа человека по %s: %w", task, err)
 		}
 		ask, ok := chat.ParseAsk(string(data))
 		if !ok {
-			return false, fmt.Errorf("повреждён признак ожидания ответа человека по %s", st.Task)
+			return false, fmt.Errorf("повреждён признак ожидания ответа человека по %s", task)
 		}
 		if ask.Live(s.now()) {
 			return false, nil
 		}
 	}
-	path := filepath.Join(realHomeFn(), ".devkit", "waits", st.Task+".json")
+	path := filepath.Join(realHomeFn(), ".devkit", "waits", task+".json")
 	if raw, err := os.ReadFile(path); err == nil {
 		var wait struct {
 			Task  string `json:"task"`
@@ -601,7 +610,7 @@ func (s *server) appTaskRecoveryEligible(p *Project, st chatStore) (bool, error)
 		if err := json.Unmarshal(raw, &wait); err != nil {
 			return false, fmt.Errorf("не прочитана отметка ожидания задачи: %w", err)
 		}
-		if wait.Task != st.Task {
+		if wait.Task != task {
 			return false, errors.New("не прочитана отметка ожидания задачи")
 		}
 		until, err := time.ParseInLocation(chat.Stamp, wait.Until, time.Local)

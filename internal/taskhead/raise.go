@@ -233,7 +233,8 @@ func Raise(q Request) (Result, error) {
 		old := state.State.Run
 		if old == nil || old.ID != q.ExpectedRun || old.AppChat != q.AppServer.Chat ||
 			old.UIAfter == nil || old.UIAfter.Snapshot != q.AppServer.UIAfterSnapshot || len(old.UIAfter.Tasks) == 0 ||
-			state.State.UIOrder == "" || state.State.Stopped || uiReply || q.AppServer.Recover || q.AllowUIPreparation {
+			state.State.UIOrder == "" || state.State.Stopped || old.AppRecoveryTerminal || uiReply ||
+			q.AppServer.Recover || q.AllowUIPreparation {
 			return res, fmt.Errorf("ожидание зависимости сохранённого заказа UI изменилось")
 		}
 	}
@@ -440,6 +441,7 @@ func Raise(q Request) (Result, error) {
 				run.AppChat, run.AppRecovery = q.AppServer.Chat, !q.AppServer.ReplyOnce
 				if resumeAfter {
 					run.UIAfter = old.UIAfter
+					run.AppRecoveryAttempts = old.AppRecoveryAttempts + 1
 				}
 				if q.AppServer.Recover {
 					run.AppRecoveryAttempts = old.AppRecoveryAttempts

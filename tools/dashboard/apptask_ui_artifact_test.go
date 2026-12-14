@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,12 +19,24 @@ func TestAppTaskUIClassificationInstalledArtifact(t *testing.T) {
 	if os.Getenv("DEVKIT_TASK_RUN_ARTIFACT") == "" {
 		t.Skip("DEVKIT_TASK_RUN_ARTIFACT не назван")
 	}
+	t.Run("сразу после ответа", func(t *testing.T) { checkAppTaskUIOrder(t, false, false) })
+	t.Run("по тику после закрытия предпосылки", func(t *testing.T) { checkAppTaskUIOrder(t, true, false) })
+	t.Run("после остановки задачи", func(t *testing.T) { checkAppTaskUIOrder(t, true, true) })
+}
+
+func checkAppTaskUIOrder(t *testing.T, late, stopped bool) {
+	t.Helper()
 	taskctl, err := exec.LookPath("taskctl")
 	if err != nil {
 		t.Fatal(err)
 	}
 	e, c, restart := appArtifactRestartable(t, "mute")
 	writeScript(t, e.bin, "taskctl", "exec "+shQuote(taskctl)+` "$@"`)
+	writeScript(t, e.bin, "agentctl", `case "$1" in
+ exec) shift 4; exec "$@" ;;
+ quota) printf '%s' '{"schema":"agentctl/quota","version":1,"harness":"codextest","fresh":true,"complete":true,"available":true}' ;;
+ *) printf '%s' '`+appHarnessJSON+`' ;;
+esac`)
 
 	run := func(input string, args ...string) (string, error) {
 		t.Helper()
@@ -247,24 +260,79 @@ func TestAppTaskUIClassificationInstalledArtifact(t *testing.T) {
 	if out, err := run("", taskctl, "move", "XR-001", "in-progress", "--dry-run"); err == nil || !strings.Contains(out, "XR-004") {
 		t.Fatalf("допуск UI пропустил техническую предпосылку: %v\n%s", err, out)
 	}
-	putDoc(t, e.proj, "fake-app-release", "1")
-	waitTaskStopped(t, e, menu["session"])
 	waitOrder(saved)
 	if log := strings.Join(inputs(), "\n"); strings.Contains(log, "Выполни XR-001") {
 		t.Fatalf("заказ ушёл до закрытия технической предпосылки:\n%s", log)
 	}
 
+	if late {
+		putDoc(t, e.proj, "fake-app-release", "1")
+		waitTaskStopped(t, e, menu["session"])
+		waitOrder(saved)
+		state, err := taskstate.Acquire(e.home, e.proj, "XR-001")
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := state.State.Run
+		state.Close()
+		if run == nil || run.AppChat != menu["session"] || run.UIAfter == nil ||
+			run.UIAfter.Snapshot != snapshot.ID || strings.Join(run.UIAfter.Tasks, ",") != "XR-004" {
+			t.Fatalf("ожидание предпосылки не сохранилось: %+v", run)
+		}
+		restart()
+		c = e.loggedClient(t)
+	}
+
 	must("", taskctl, "close", "XR-004", "-m", "XR-004 проверить данные меню")
 	must("", taskctl, "move", "XR-001", "in-progress", "--dry-run")
-	if err := os.Remove(filepath.Join(e.proj, "fake-app-release")); err != nil {
-		t.Fatal(err)
+	if !late {
+		putDoc(t, e.proj, "fake-app-release", "1")
+		waitTaskStopped(t, e, menu["session"])
+	} else {
+		before := readFile(t, logPath)
+		if stopped {
+			// Закрытие предпосылки не снимает явную остановку задачи.
+			resp := doReq(t, c, http.MethodDelete, path+"/XR-001", "")
+			body(t, resp)
+			state, err := taskstate.Acquire(e.home, e.proj, "XR-001")
+			if err != nil {
+				t.Fatal(err)
+			}
+			halted := state.State.Stopped
+			state.Close()
+			if !halted {
+				t.Fatal("ручная остановка не записалась")
+			}
+			if err := e.s.appTaskRecoveryTick(nil); err != nil {
+				t.Fatal(err)
+			}
+			waitOrder(saved)
+			if after := readFile(t, logPath); before != after {
+				t.Fatalf("тик запустил остановленную задачу:\n%s", after)
+			}
+			return
+		}
+		putDoc(t, e.proj, lldPath, "# Другая редакция меню\n")
+		if err := e.s.appTaskRecoveryTick(nil); err != nil {
+			t.Fatal(err)
+		}
+		waitOrder(saved)
+		if after := readFile(t, logPath); before != after {
+			t.Fatalf("тик запустил задачу с устаревшим снимком:\n%s", after)
+		}
+		git("restore", "--", lldPath)
+		var concurrent sync.WaitGroup
+		for range 2 {
+			concurrent.Go(func() {
+				if err := e.s.appTaskRecoveryTick(nil); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		putDoc(t, e.home, ".devkit/app-task-tick", "закрылась предпосылка меню\n")
+		concurrent.Wait()
+		waitAppUIOrderConsumed(t, e)
 	}
-	code, raw = appTaskSay(t, e, c, menu["session"], "Техническая предпосылка закрыта", "after-menu")
-	if code != http.StatusOK {
-		t.Fatalf("повтор заказа после снятия предпосылки: %d %s", code, raw)
-	}
-	putDoc(t, e.proj, "fake-app-release", "1")
-	waitTaskStopped(t, e, menu["session"])
 	waitOrder("")
 	count := 0
 	for _, input := range inputs() {
@@ -275,5 +343,28 @@ func TestAppTaskUIClassificationInstalledArtifact(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("исходный заказ передан %d раз:\n%q", count, inputs())
 	}
-	t.Log("Проверены LLD в отдельном рабочем дереве, согласие в прежнем чате и однократная передача исходного заказа после закрытия двух предпосылок.")
+	t.Log("Проверены LLD в отдельном рабочем дереве, согласие в прежнем чате и однократная передача исходного заказа без дополнительной реплики.")
+}
+
+func waitAppUIOrderConsumed(t *testing.T, e *testEnv) {
+	t.Helper()
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	limit := time.After(10 * time.Second)
+	for {
+		state, err := taskstate.Acquire(e.home, e.proj, "XR-001")
+		if err != nil {
+			t.Fatal(err)
+		}
+		consumed := state.State.UIOrder == ""
+		state.Close()
+		if consumed {
+			return
+		}
+		select {
+		case <-limit:
+			t.Fatalf("тик не передал сохранённый заказ UI:\n%s", readFile(t, filepath.Join(e.home, "artifact.log")))
+		case <-tick.C:
+		}
+	}
 }

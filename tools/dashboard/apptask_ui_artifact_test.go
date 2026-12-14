@@ -142,8 +142,24 @@ func TestAppTaskUIClassificationInstalledArtifact(t *testing.T) {
 	}
 	waitAppTaskLockGone(t, e)
 	const subject = `{"summary":"Изменить меню","scenarios":{"open":"Пользователь открывает меню"},"elements":{"menu":"Меню"},"constraints":{"links":"Сохранить ссылки"},"consumers":{"user":"Пользователь"},"changes":{"items":"Переставить пункты"}}`
-	const design = `{"version":1,"role":"implementation","basis":"design","subject":` + subject
+	const design = `{"version":1,"role":"implementation","basis":"design","consent_task":"XR-003","subject":` + subject
+	const preparation = `{"version":1,"role":"preparation","reason":"Подготовить макет меню","verification":"Сверить сохранённые ссылки"`
+	const noUI = `{"version":1,"role":"none","reason":"Проверяем данные","verification":"Сверить отчёт"}`
+	const lldPath = "docs/lld/XR-003-menu.md"
+	must("", taskctl, "add", "--title", "Подготовить меню", "--type", "LLD", "--rank", "25+4+2+0+1",
+		"--cost", "S", "--accept", "user", "--barrier", "согласие", "--body-file", "task.md")
+	must(preparation+`}`, taskctl, "ui", "set", "XR-003", "--file", "-")
 	must(design+`}`, taskctl, "ui", "set", "XR-001", "--file", "-")
+	must("", taskctl, "add", "--title", "Проверить данные меню", "--type", "task", "--rank", "25+4+2+0+1",
+		"--cost", "S", "--accept", "agent", "--body-file", "task.md", "--defer-ui-classification")
+	must(noUI, taskctl, "ui", "set", "XR-004", "--file", "-")
+	for _, dep := range []string{"XR-003", "XR-004"} {
+		must("", taskctl, "dep", "add", "XR-001", dep)
+	}
+	const lldCard = "docs/tasks/XR-003.md"
+	putDoc(t, e.proj, lldCard, readFile(t, filepath.Join(e.proj, lldCard))+"\n[Макет меню](../lld/XR-003-menu.md)\n")
+	git("add", "docs")
+	git("commit", "-qm", "Подготовка меню и две предпосылки")
 	appMode(t, e, "wait-before-final")
 	const original = "Порядок пунктов из исходного заказа"
 	rawReq := `{"id":"XR-001","harness":"codextest","tier":"pro","effort":"high","text":"` + original + `"}`
@@ -169,20 +185,28 @@ func TestAppTaskUIClassificationInstalledArtifact(t *testing.T) {
 	if log := strings.Join(inputs(), "\n"); !strings.Contains(log, original) || strings.Contains(log, "Выполни XR-001") {
 		t.Fatalf("ход подготовки должен получить уточнение для макета без заказа реализации:\n%s", log)
 	}
-	if out, err := run("", taskctl, "move", "XR-001", "in-progress", "--dry-run"); err == nil || !strings.Contains(out, "design-required") {
+	if out, err := run("", taskctl, "ui", "check", "XR-001", "--work"); err == nil || !strings.Contains(out, "design-required") {
 		t.Fatalf("реализация до предъявления: %v\n%s", err, out)
 	}
 
-	putDoc(t, e.proj, "docs/lld/menu.md", "# Меню\n")
-	git("add", "docs/lld/menu.md")
-	git("commit", "-qm", "Добавить макет меню")
-	must(design+`,"material":{"commit":"`+git("rev-parse", "HEAD")+
-		`","files":["docs/lld/menu.md"],"elements":{"menu":"docs/lld/menu.md#меню"},"view":"Откройте меню"}}`,
-		taskctl, "ui", "set", "XR-001", "--file", "-")
+	must("", taskctl, "move", "XR-003", "in-progress", "-m", "XR-003 подготовка меню")
+	lldTree := filepath.Join(t.TempDir(), "xr-003")
+	git("worktree", "add", "-qb", "xr-003", lldTree)
+	lldGit := func(args ...string) string {
+		t.Helper()
+		return must("", append([]string{"git", "-C", lldTree}, args...)...)
+	}
+	putDoc(t, lldTree, lldPath, "# Меню\n\n## Нарезка\n\n- XR-001 Переставить пункты меню.\n")
+	lldGit("add", lldPath)
+	lldGit("commit", "-qm", "XR-003 макет меню")
+	material := `,"material":{"commit":"` + lldGit("rev-parse", "HEAD") +
+		`","files":["` + lldPath + `"],"elements":{"menu":"` + lldPath + `#меню"},"view":"Откройте меню"}}`
+	must(preparation+`,"basis":"design","subject":`+subject+material,
+		taskctl, "ui", "set", "XR-003", "--file", "-")
 	var snapshot struct {
 		ID string `json:"snapshot"`
 	}
-	if raw := must("", taskctl, "decide", "XR-001", "--ui-present", "--json"); json.Unmarshal([]byte(raw), &snapshot) != nil || snapshot.ID == "" {
+	if raw := must("", taskctl, "decide", "XR-003", "--ui-present", "--json"); json.Unmarshal([]byte(raw), &snapshot) != nil || snapshot.ID == "" {
 		t.Fatalf("предъявление: %s", raw)
 	}
 	putDoc(t, e.proj, "fake-app-release", "1")
@@ -209,8 +233,36 @@ func TestAppTaskUIClassificationInstalledArtifact(t *testing.T) {
 	if log := strings.Join(inputs(), "\n"); !strings.Contains(log, answer) || !strings.Contains(log, "Сверь реплику с последним предъявленным снимком") || strings.Contains(log, "Выполни XR-001") {
 		t.Fatalf("ход ответа вышел за рамки согласования:\n%s", log)
 	}
-	must("", taskctl, "decide", "XR-001", "--ui-answer", snapshot.ID, "--ui-verdict", "approve",
-		"--source", "approve-menu", "--by", "человек", answer, "-m", "XR-001 согласован макет")
+	must("", taskctl, "decide", "XR-003", "--ui-answer", snapshot.ID, "--ui-verdict", "approve",
+		"--source", "approve-menu", "--by", "человек", answer, "-m", "XR-003 согласован макет")
+	git("merge", "--no-edit", "xr-003")
+	must(design+material, taskctl, "ui", "set", "XR-001", "--file", "-", "-m", "XR-001 связать согласованный макет")
+	if out, err := run("", taskctl, "ui", "check", "XR-001", "--work"); err == nil || !strings.Contains(out, "prerequisite-open") {
+		t.Fatalf("согласие до закрытия LLD дало допуск: %v\n%s", err, out)
+	}
+	must("", taskctl, "move", "XR-003", "check", "-m", "XR-003 предъявить принятую редакцию")
+	must("", taskctl, "debt-done", "XR-003", "пересечений нет", "-m", "XR-003 завершить разбор пересечений")
+	must("", taskctl, "close", "XR-003", "-m", "XR-003 принять подготовку меню")
+	must("", taskctl, "ui", "check", "XR-001", "--work")
+	if out, err := run("", taskctl, "move", "XR-001", "in-progress", "--dry-run"); err == nil || !strings.Contains(out, "XR-004") {
+		t.Fatalf("допуск UI пропустил техническую предпосылку: %v\n%s", err, out)
+	}
+	putDoc(t, e.proj, "fake-app-release", "1")
+	waitTaskStopped(t, e, menu["session"])
+	waitOrder(saved)
+	if log := strings.Join(inputs(), "\n"); strings.Contains(log, "Выполни XR-001") {
+		t.Fatalf("заказ ушёл до закрытия технической предпосылки:\n%s", log)
+	}
+
+	must("", taskctl, "close", "XR-004", "-m", "XR-004 проверить данные меню")
+	must("", taskctl, "move", "XR-001", "in-progress", "--dry-run")
+	if err := os.Remove(filepath.Join(e.proj, "fake-app-release")); err != nil {
+		t.Fatal(err)
+	}
+	code, raw = appTaskSay(t, e, c, menu["session"], "Техническая предпосылка закрыта", "after-menu")
+	if code != http.StatusOK {
+		t.Fatalf("повтор заказа после снятия предпосылки: %d %s", code, raw)
+	}
 	putDoc(t, e.proj, "fake-app-release", "1")
 	waitTaskStopped(t, e, menu["session"])
 	waitOrder("")
@@ -223,5 +275,5 @@ func TestAppTaskUIClassificationInstalledArtifact(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("исходный заказ передан %d раз:\n%q", count, inputs())
 	}
-	t.Log("Проверены ограниченная подготовка, ожидание снимка и один исходный заказ после ответа в прежнем чате.")
+	t.Log("Проверены LLD в отдельном рабочем дереве, согласие в прежнем чате и однократная передача исходного заказа после закрытия двух предпосылок.")
 }

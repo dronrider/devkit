@@ -3524,6 +3524,21 @@ class TestStartupRecovery(unittest.TestCase):
             self.assertEqual(self.pipe.wait_turn(1), "кончен")
             self.assertEqual(self.pipe.ui_turn_confirmed, confirmed)
 
+    def test_saved_order_reserves_before_first_tmux_write(self):
+        self.pipe.ui_mode = "resume"
+        self.pipe.guard_material = unittest.mock.Mock()
+        self.pipe.guard_work = unittest.mock.Mock()
+        events = []
+        self.pipe.local_ui_delivery = events.append
+
+        def tmux(args, **kwargs):
+            events.append(args[-1])
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with unittest.mock.patch.object(task_run.subprocess, "run", side_effect=tmux):
+            self.assertTrue(self.pipe.send_order("Выполни DK-1"))
+        self.assertEqual(events, ["reserve", "Выполни DK-1", "Enter"])
+
     def test_dead_initial_client_keeps_terminal_output(self):
         self.pipe.preflight = lambda: "in-progress"
         self.pipe.raise_head = unittest.mock.Mock()

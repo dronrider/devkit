@@ -1771,18 +1771,23 @@ class Pipeline:
         self.guard_work(force=self.ui_mode == "resume")
         body = "\033[200~" + text + "\033[201~" if "\n" in text else text
         target = "=" + self.name + ":"
+        saved = self.ui_mode == "resume"
+        pasted = False
+        if saved:
+            self.local_ui_delivery("reserve")
         try:
             p = subprocess.run(["tmux", "send-keys", "-t", target, "-l", body],
                                capture_output=True, text=True)
+            pasted = True
             if p.returncode != 0:
                 return False
             time.sleep(SEND_PAUSE)
-            if self.ui_mode == "resume":
-                self.local_ui_delivery("reserve")
             p = subprocess.run(["tmux", "send-keys", "-t", target, "Enter"],
                                capture_output=True, text=True)
             return p.returncode == 0
         except OSError:
+            if saved and not pasted:
+                self.local_ui_delivery("release")
             return False
 
     def record_recovery_progress(self):

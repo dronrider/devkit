@@ -144,16 +144,18 @@ type Request struct {
 	// launch using the same task order.
 	AutomaticContinuation bool
 	AllowUIPreparation    bool
+	RetryUIOrder          bool
 	prepareUI             bool
 	pendingUI             bool
 }
 
 type AppServerCarrier struct {
-	Command     []string
-	ReplyOnce   bool
-	Chat        string
-	Recover     bool
-	BeforeStart func() error
+	Command         []string
+	ReplyOnce       bool
+	Chat            string
+	Recover         bool
+	BeforeStart     func() error
+	UIAfterSnapshot string
 }
 
 // Result это исход лестницы.
@@ -226,7 +228,28 @@ func Raise(q Request) (Result, error) {
 	}
 	defer state.Close()
 	uiReply := strings.HasPrefix(q.Order, ReplyOrderPrefix) || q.AppServer != nil && q.AppServer.ReplyOnce
-	q.pendingUI = state.State.UIOrder != "" && (uiReply || q.AllowUIPreparation)
+	resumeAfter := q.AppServer != nil && q.AppServer.UIAfterSnapshot != ""
+	if resumeAfter {
+		old := state.State.Run
+		if old == nil || old.ID != q.ExpectedRun || old.AppChat != q.AppServer.Chat ||
+			old.UIAfter == nil || old.UIAfter.Snapshot != q.AppServer.UIAfterSnapshot || len(old.UIAfter.Tasks) == 0 ||
+			state.State.UIOrder == "" || state.State.Stopped || uiReply || q.AppServer.Recover || q.AllowUIPreparation {
+			return res, fmt.Errorf("ожидание зависимости сохранённого заказа UI изменилось")
+		}
+	}
+	q.pendingUI = state.State.UIOrder != "" && (uiReply || q.AllowUIPreparation || resumeAfter)
+	delivery := state.State.UIDelivery
+	if q.RetryUIOrder && (!q.pendingUI || delivery == nil || delivery.LocalRun == "" || q.AppServer != nil || uiReply) {
+		return res, fmt.Errorf("нет неопределённой передачи заказа UI в терминале для повтора")
+	}
+	if q.pendingUI && delivery != nil {
+		if delivery.LocalRun != "" && !q.RetryUIOrder {
+			return res, fmt.Errorf("приём заказа UI терминальным клиентом не подтверждён. Сверьте журнал хода и при необходимости запустите taskctl run %s --retry-ui-order", q.ID)
+		}
+		if delivery.Chat != "" && (q.AppServer == nil || q.AppServer.Chat != delivery.Chat) {
+			return res, fmt.Errorf("прежняя передача заказа UI ждёт сверки в рабочем чате %s", delivery.Chat)
+		}
+	}
 	if state.State.UIOrder != "" && !q.pendingUI && (q.automaticContinuation() || q.AppServer != nil && q.AppServer.Recover) {
 		res.Code, res.Rung = CodeBusy, RungLock
 		res.say("%s: сохранён ручной заказ, ожидается продолжение подготовки UI", q.ID)
@@ -415,6 +438,9 @@ func Raise(q Request) (Result, error) {
 			}
 			if q.AppServer != nil {
 				run.AppChat, run.AppRecovery = q.AppServer.Chat, !q.AppServer.ReplyOnce
+				if resumeAfter {
+					run.UIAfter = old.UIAfter
+				}
 				if q.AppServer.Recover {
 					run.AppRecoveryAttempts = old.AppRecoveryAttempts
 				}
@@ -430,6 +456,9 @@ func Raise(q Request) (Result, error) {
 				}
 				state.State.UIOrder = order
 				q.pendingUI = true
+			}
+			if q.RetryUIOrder {
+				state.State.UIDelivery = nil
 			}
 			if err = state.StartRun(run); err != nil {
 				return res, err

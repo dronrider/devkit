@@ -21,6 +21,7 @@ type runOpts struct {
 	harness, model, order, again string
 	hidden                       bool
 	automatic                    bool
+	retryUIOrder                 bool
 	continueStopped              bool
 	recoveryAttempt, previousRun string
 	diagnosticRun                string
@@ -57,13 +58,16 @@ func runRequest(root, home, id string, o runOpts) (taskhead.Request, error) {
 		}
 		order = taskhead.ReplyOrder(id)
 	}
+	if o.retryUIOrder && (o.reply || o.hidden || o.automatic || o.recoveryAttempt != "" || o.diagnosticRun != "" || o.handoff != "") {
+		return taskhead.Request{}, fmt.Errorf("--retry-ui-order требует отдельного ручного запуска")
+	}
 	// Метка явного заказа: команду позвали, и headless-спавн без окна ей
 	// разрешён даже в голом окружении (DK-1562).
 	return taskhead.Request{ID: id, Root: root, Project: filepath.Base(root), Home: home, Devkit: dk,
 		Harness: harness, Model: o.model, ContinueStopped: o.continueStopped,
 		RecoveryAttempt: o.recoveryAttempt, PreviousRun: o.previousRun, DiagnosticRun: o.diagnosticRun,
 		Order: order, Again: o.again, Hidden: o.hidden, Wanted: true,
-		Adopt: adopt, Handoff: o.handoff, AutomaticContinuation: o.automatic,
+		Adopt: adopt, Handoff: o.handoff, AutomaticContinuation: o.automatic, RetryUIOrder: o.retryUIOrder,
 		AllowUIPreparation: !o.hidden && !o.automatic && !o.reply && o.recoveryAttempt == "" && o.diagnosticRun == "" &&
 			o.handoff == "" && order != "продолжай" && !strings.HasPrefix(order, "продолжай "+id+", эту строку ты уже вёл.")}, nil
 }

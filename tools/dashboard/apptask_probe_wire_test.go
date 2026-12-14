@@ -10,6 +10,22 @@ import (
 )
 
 func TestAppTaskReadThreadPreservesDecodeError(t *testing.T) {
+	err := appTaskReadThreadResult(t, `{"thread":{"id":123}}`)
+	var decodeErr *json.UnmarshalTypeError
+	if !errors.As(err, &decodeErr) {
+		t.Fatalf("ожидалась причина декодирования ID нити: %v", err)
+	}
+}
+
+func TestAppTaskReadThreadRejectsMissingItems(t *testing.T) {
+	err := appTaskReadThreadResult(t, `{"thread":{"id":"thread-1","status":{"type":"idle"},"turns":[{"id":"turn-1","status":"completed","itemsView":"full"}]}}`)
+	if err == nil {
+		t.Fatal("история без items разрешила считать сообщение непринятым")
+	}
+}
+
+func appTaskReadThreadResult(t *testing.T, result string) error {
+	t.Helper()
 	client, peer := net.Pipe()
 	defer client.Close()
 	proc := &appServer{in: client, pending: make(map[int64]appRequest), dead: make(chan struct{})}
@@ -25,7 +41,7 @@ func TestAppTaskReadThreadPreservesDecodeError(t *testing.T) {
 			return
 		}
 		peerErr <- json.NewEncoder(peer).Encode(appMsg{
-			ID: &request.ID, Result: json.RawMessage(`{"thread":{"id":123}}`),
+			ID: &request.ID, Result: json.RawMessage(result),
 		})
 	}()
 
@@ -33,10 +49,7 @@ func TestAppTaskReadThreadPreservesDecodeError(t *testing.T) {
 	if err := <-peerErr; err != nil {
 		t.Fatal(err)
 	}
-	var decodeErr *json.UnmarshalTypeError
-	if !errors.As(err, &decodeErr) {
-		t.Fatalf("ожидалась причина декодирования ID нити: %v", err)
-	}
+	return err
 }
 
 func TestAppTaskSilenceProbeWire(t *testing.T) {

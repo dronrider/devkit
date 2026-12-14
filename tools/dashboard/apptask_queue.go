@@ -228,7 +228,7 @@ func appTaskReadThread(c *appChat) (*appTaskThread, error) {
 		if turn.Status == "inProgress" {
 			return nil, errors.New("в исходной нити Codex ещё идёт ход")
 		}
-		if turn.ItemsView != "full" {
+		if turn.ItemsView != "full" || turn.Items == nil {
 			return nil, errors.New("клиент не подтвердил полные записи ходов исходной нити Codex")
 		}
 	}

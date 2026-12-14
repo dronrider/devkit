@@ -3467,6 +3467,63 @@ class TestStartupRecovery(unittest.TestCase):
             self.assertEqual(run.call_args_list[1].args[0], [
                 "taskctl", "move", "DK-1", "in-progress", "--dry-run"])
 
+    def test_saved_order_survives_client_exit_before_confirmation(self):
+        for live in (False, True):
+            with self.subTest(live=live):
+                self.pipe.ui_mode = "resume"
+                self.pipe.ui_order = "Выполни DK-1"
+                self.pipe.preflight = lambda **_: "backlog"
+                self.pipe.resume_ui = unittest.mock.Mock()
+                self.pipe.show = lambda: "DK-1 в backlog"
+                self.pipe.stop = unittest.mock.Mock(side_effect=SystemExit(1))
+                self.pipe.local_ui_delivery = unittest.mock.Mock()
+                if live:
+                    self.pipe.raise_head = unittest.mock.Mock()
+                    self.pipe.wait_session = lambda: SID
+                    self.pipe.wait_turn = lambda _: ""
+                    go = self.pipe.run_live
+                else:
+                    self.pipe.app_task_chat = ""
+                    self.pipe.run_pass = unittest.mock.Mock(return_value=(2, 0))
+                    go = self.pipe.run_passes
+                with self.assertRaises(SystemExit):
+                    go()
+                self.pipe.local_ui_delivery.assert_not_called()
+                self.assertIn("заказ сохранён", self.pipe.stop.call_args.args[2])
+
+    def test_saved_order_local_delivery_persists_until_confirmation(self):
+        store = task_run.recovery_state()
+        home = self.tmp.name
+        self.pipe.pending_ui = True
+        self.pipe.app_task_chat = ""
+        self.pipe.run_id = "runtime-1"
+        with store.locked(home, home, "DK-1", create=True) as state:
+            state["uiOrder"] = "Выполни DK-1"
+            store.save(home, home, "DK-1", state)
+        self.pipe.load_ui_order()
+        self.pipe.local_ui_delivery("reserve")
+        saved = store.read(home, home, "DK-1")
+        self.assertEqual(saved["uiOrder"], "Выполни DK-1")
+        self.assertEqual(saved["uiDelivery"], {"localRun": "runtime-1"})
+        with self.assertRaises(SystemExit):
+            self.pipe.load_ui_order()
+        self.pipe.local_ui_delivery("consume")
+        saved = store.read(home, home, "DK-1")
+        self.assertNotIn("uiOrder", saved)
+        self.assertNotIn("uiDelivery", saved)
+
+    def test_saved_order_requires_its_own_started_turn(self):
+        self.pipe.ui_mode = "resume"
+        self.pipe.ui_order = "Выполни DK-1"
+        self.pipe.notes = lambda: []
+        digest = task_run.hashlib.sha256(self.pipe.ui_order.encode()).hexdigest()
+        for why, confirmed in (("-", False), ("ui-order=" + digest, True)):
+            self.pipe.marks = lambda: [
+                (task_run.TURN_STARTED, why, 0), ("кончен", "-", 1),
+            ]
+            self.assertEqual(self.pipe.wait_turn(1), "кончен")
+            self.assertEqual(self.pipe.ui_turn_confirmed, confirmed)
+
     def test_dead_initial_client_keeps_terminal_output(self):
         self.pipe.preflight = lambda: "in-progress"
         self.pipe.raise_head = unittest.mock.Mock()

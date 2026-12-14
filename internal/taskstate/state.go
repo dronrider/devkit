@@ -17,30 +17,44 @@ import (
 )
 
 type Run struct {
-	Handoff             string `json:"handoff,omitempty"`
-	HandoffPending      bool   `json:"handoffPending,omitempty"`
-	ID                  string `json:"id"`
-	Harness             string `json:"harness"`
-	Model               string `json:"model"`
-	PID                 int    `json:"pid"`
-	Group               int    `json:"group"`
-	Started             string `json:"started"`
-	Attempt             string `json:"attempt,omitempty"`
-	AppChat             string `json:"appChat,omitempty"`
-	AppRecovery         bool   `json:"appRecovery,omitempty"`
-	AppRecoveryAttempts int    `json:"appRecoveryAttempts,omitempty"`
-	AppRecoveryTerminal bool   `json:"appRecoveryTerminal,omitempty"`
-	AppRecoveryWhy      string `json:"appRecoveryWhy,omitempty"`
+	UIAfter             *UIAfterWait `json:"uiAfter,omitempty"`
+	Handoff             string       `json:"handoff,omitempty"`
+	HandoffPending      bool         `json:"handoffPending,omitempty"`
+	ID                  string       `json:"id"`
+	Harness             string       `json:"harness"`
+	Model               string       `json:"model"`
+	PID                 int          `json:"pid"`
+	Group               int          `json:"group"`
+	Started             string       `json:"started"`
+	Attempt             string       `json:"attempt,omitempty"`
+	AppChat             string       `json:"appChat,omitempty"`
+	AppRecovery         bool         `json:"appRecovery,omitempty"`
+	AppRecoveryAttempts int          `json:"appRecoveryAttempts,omitempty"`
+	AppRecoveryTerminal bool         `json:"appRecoveryTerminal,omitempty"`
+	AppRecoveryWhy      string       `json:"appRecoveryWhy,omitempty"`
+}
+
+type UIAfterWait struct {
+	Snapshot string   `json:"snapshot"`
+	Tasks    []string `json:"tasks"`
 }
 
 type State struct {
-	Version int      `json:"version"`
-	Root    string   `json:"root"`
-	Task    string   `json:"task"`
-	Stopped bool     `json:"stopped"`
-	Run     *Run     `json:"run,omitempty"`
-	Handoff *Handoff `json:"handoff,omitempty"`
-	UIOrder string   `json:"uiOrder,omitempty"`
+	Version    int         `json:"version"`
+	Root       string      `json:"root"`
+	Task       string      `json:"task"`
+	Stopped    bool        `json:"stopped"`
+	Run        *Run        `json:"run,omitempty"`
+	Handoff    *Handoff    `json:"handoff,omitempty"`
+	UIOrder    string      `json:"uiOrder,omitempty"`
+	UIDelivery *UIDelivery `json:"uiDelivery,omitempty"`
+}
+
+type UIDelivery struct {
+	Chat     string `json:"chat,omitempty"`
+	Thread   string `json:"thread,omitempty"`
+	Message  string `json:"message,omitempty"`
+	LocalRun string `json:"localRun,omitempty"`
 }
 
 type Guard struct {
@@ -164,11 +178,13 @@ func (g *Guard) Save() error {
 	if g.lock == nil {
 		return fmt.Errorf("замок состояния уже закрыт")
 	}
-	data, err := json.Marshal(g.State)
-	if err != nil {
+	var data bytes.Buffer
+	encoder := json.NewEncoder(&data)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(g.State); err != nil {
 		return err
 	}
-	if len(data)+1 > 65536 {
+	if data.Len() > 65536 {
 		return fmt.Errorf("состояние задачи слишком велико")
 	}
 	f, err := os.CreateTemp(filepath.Dir(g.path), ".state-*")
@@ -177,7 +193,7 @@ func (g *Guard) Save() error {
 	}
 	name := f.Name()
 	defer os.Remove(name)
-	if _, err = f.Write(append(data, '\n')); err != nil {
+	if _, err = f.Write(data.Bytes()); err != nil {
 		f.Close()
 		return err
 	}

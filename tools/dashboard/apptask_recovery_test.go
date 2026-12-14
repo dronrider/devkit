@@ -45,6 +45,93 @@ func TestAppTaskRecoveryPreservesWaitAndQuotaDecodeErrors(t *testing.T) {
 	}
 }
 
+func TestAppTaskSavedUIOrderReconcilesLostStart(t *testing.T) {
+	for _, accepted := range []bool{true, false} {
+		t.Run(map[bool]string{true: "accepted", false: "absent"}[accepted], func(t *testing.T) {
+			mode := "ordinary-crash-before-accept"
+			if accepted {
+				mode = "recover-die"
+			}
+			e, c := appTaskEnv(t, mode)
+			const id = "XR-002"
+			const order = "Выполни XR-002\n\nРеплика человека:\nsaved-ui-order-1811"
+			state, err := taskstate.Acquire(e.home, e.proj, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			state.State.UIOrder = order
+			if err = state.Save(); err != nil {
+				state.Close()
+				t.Fatal(err)
+			}
+			state.Close()
+
+			code, first := appTaskStart(t, e, c)
+			sid := first["session"]
+			if code != http.StatusBadGateway || sid == "" {
+				t.Fatalf("при потере turn/start ожидался видимый отказ: %d %+v", code, first)
+			}
+			waitTaskStopped(t, e, sid)
+			delivery := func() *taskstate.UIDelivery {
+				state, err := taskstate.Acquire(e.home, e.proj, id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer state.Close()
+				if state.State.UIDelivery != nil && state.State.UIOrder != order {
+					t.Fatalf("исходный текст изменился: %+v", state.State)
+				}
+				return state.State.UIDelivery
+			}
+			d := delivery()
+			if d == nil || d.Chat != sid || d.Thread == "" || d.Message == "" {
+				t.Fatalf("нет устойчивого ключа передачи: %+v", d)
+			}
+			st := e.s.chatStoreRead(sid)
+			st.TaskRunID = "предыдущее поколение того же разговора"
+			if err := e.s.chatStoreWrite(sid, st); err != nil {
+				t.Fatal(err)
+			}
+			appMode(t, e, "wait-history-refused")
+			code, _ = appTaskStart(t, e, c)
+			if code != http.StatusBadGateway {
+				t.Fatalf("без сверки нити ожидался отказ: %d", code)
+			}
+			waitTaskStopped(t, e, sid)
+			if got := delivery(); got == nil || *got != *d {
+				t.Fatalf("неоднозначная попытка изменила отметку %+v -> %+v", d, got)
+			}
+
+			appMode(t, e, "task-done")
+			code, resumed := appTaskStart(t, e, c)
+			if code != http.StatusOK || resumed["session"] != sid {
+				t.Fatalf("повтор ушёл из исходного чата: %d %+v", code, resumed)
+			}
+			waitTaskStopped(t, e, sid)
+			if got := delivery(); got != nil {
+				t.Fatalf("подтверждённый заказ остался на диске: %+v", got)
+			}
+			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+			count := 0
+			for _, line := range strings.Split(log, "\n") {
+				if strings.HasPrefix(line, "params ") && strings.Contains(line, "saved-ui-order-1811") {
+					count++
+					if !strings.Contains(line, d.Message) {
+						t.Fatalf("при повторе изменился ID сообщения: %s", line)
+					}
+				}
+			}
+			want := 2
+			if accepted {
+				want = 1
+			}
+			if count != want {
+				t.Fatalf("заказ послан %d раз, ожидалось %d:\n%s", count, want, log)
+			}
+		})
+	}
+}
+
 func TestAppTaskAcceptSayExplainsUnreadableQueue(t *testing.T) {
 	e, _ := appTaskEnv(t, "mute")
 	const sid = "as-thread"

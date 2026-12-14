@@ -66,6 +66,35 @@ func TestRaiseRefusesWorkBeforeStartingRun(t *testing.T) {
 	}
 }
 
+func TestRaiseRequiresExplicitRetryForUncertainTerminalOrder(t *testing.T) {
+	s := uiLaunchStand(t)
+	q := s.req()
+	q.Order, q.AllowUIPreparation = "Выполни DK-1", true
+	put(t, filepath.Join(s.root, "docs", "tasks", q.ID+".md"), "# DK-1: тест\n\n## Проектирование UI\n```json\n{\"version\":1,\"role\":\"none\",\"reason\":\"Журнал\",\"verification\":\"Сравнить строки\"}\n```\n", 0o644)
+	state, err := taskstate.Acquire(s.home, s.root, q.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.State.UIOrder = q.Order
+	state.State.UIDelivery = &taskstate.UIDelivery{LocalRun: "отказавший клиент"}
+	err = state.Save()
+	state.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Raise(q); err == nil || !strings.Contains(err.Error(), "--retry-ui-order") {
+		t.Fatalf("повтор без сверки = %v", err)
+	}
+	q.RetryUIOrder = true
+	res, err := Raise(q)
+	if err != nil || res.Code != CodeRaised {
+		t.Fatalf("ручной повтор после сверки: %v\n%s", err, s.why(res))
+	}
+	if got := s.read("runner.log"); !strings.Contains(got, "--pending-ui") {
+		t.Fatalf("ручной повтор потерял сохранённый заказ: %s", got)
+	}
+}
+
 func TestRaiseBacklogCardForUIClassification(t *testing.T) {
 	s := uiLaunchStand(t)
 	q := s.req()

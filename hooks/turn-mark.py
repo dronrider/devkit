@@ -42,6 +42,7 @@ ID сессии харнес отдаёт этому событию первым
   DEVKIT_RUN_DEPTH=..      сессия подпроцесса делегирования, отметок нет
   DEVKIT_SILENT=1          служебный вызов клиента, отметок нет
 """
+import hashlib
 import os
 import sys
 import time
@@ -74,16 +75,21 @@ def dashless(value):
     return value or "-"
 
 
-def record(sess, now=None):
+def record(sess, now=None, ui_order="", prompt=""):
     """Строка журнала про ход сессии. Пусто значит, что событие не про ход или
     у него нет ID сессии. Отметку без сессии не свести ни с окном, ни с
     реестром чатов."""
     word = WORDS.get(sess.kind)
     if not word or not sess.session or sess.session == "-":
         return ""
+    reason = sess.reason
+    if ui_order and prompt and sess.kind == hookio.PROMPT_SUBMIT:
+        digest = hashlib.sha256(prompt.encode()).hexdigest()
+        if digest == ui_order:
+            reason = "ui-order=" + digest
     stamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now))
     return "%s сессия %s ход %s повод %s дерево %s\n" % (
-        stamp, dashless(sess.session), word, dashless(sess.reason),
+        stamp, dashless(sess.session), word, dashless(reason),
         dashless(hookio.tree_root(sess.cwd) or sess.cwd))
 
 
@@ -102,12 +108,13 @@ def run_hook(protocol, path=None, now=None):
     # Кривой вход кончается кодом 0 и молчанием. Хук стоит в каждой сессии
     # машины, и ронять её ради отметки нельзя.
     try:
-        sess = hookio.session_event(protocol)
+        event = hookio.load()
+        sess = hookio.parse_session(protocol, event)
     except hookio.BadEvent:
         return 0
     if sess is None:
         return 0
-    line = record(sess, now)
+    line = record(sess, now, os.environ.get("DEVKIT_TASK_UI_ORDER_SHA", ""), hookio.text_of(event.get("prompt")))
     if line:
         hookio.append_capped(path or log_path(), line)
     return 0

@@ -4,6 +4,7 @@
 сочинённого JSON, а прогон хука подпроцессом со подсунутым stdin проверяет то
 же, что стоит в settings.json: команда пишет строку и уходит нулём.
 """
+import hashlib
 import importlib
 import json
 import os
@@ -87,6 +88,21 @@ class TestMark(unittest.TestCase):
         code, lines = run(sample("prompt-submit.json"))
         self.assertEqual(code, 0)
         self.assertEqual(fields(lines[0])["ход"], "начат")
+
+    def test_marks_only_the_expected_ui_order(self):
+        event = sample("prompt-submit.json")
+        order = "Выполни DK-1\n\nСохранённый заказ"
+        digest = hashlib.sha256(order.encode()).hexdigest()
+        env = {"DEVKIT_TASK_UI_ORDER_SHA": digest}
+        event["prompt"] = "Реплика человека"
+        code, lines = run(event, env=env)
+        self.assertEqual(code, 0)
+        self.assertEqual(fields(lines[0])["повод"], "-")
+        event["prompt"] = order
+        code, lines = run(event, env=env)
+        self.assertEqual(code, 0)
+        self.assertEqual(fields(lines[0])["повод"], "ui-order=" + digest)
+        self.assertNotIn(order, lines[0])
 
     def test_subagent_stop_is_not_a_turn(self):
         """Конец субагента это не конец хода сессии: за ним смотрит свой

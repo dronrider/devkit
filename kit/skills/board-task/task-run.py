@@ -798,6 +798,7 @@ class Pipeline:
         self.pending_ui = opts.get("pending_ui", False)
         self.ui_order = ""
         self.ui_mode = ""
+        self.ui_turn_confirmed = False
         self.app_task_chat = os.environ.get("DEVKIT_APP_TASK_CHAT", "")
         self.app_task_recover = bool(self.app_task_chat) and os.environ.get("DEVKIT_APP_TASK_RECOVER") == "1"
         self.order = opts["order"]
@@ -1378,6 +1379,9 @@ class Pipeline:
         DK-724)."""
         env = dict(os.environ)
         env.pop("DEVKIT_APP_TASK_UI_MODE", None)
+        env.pop("DEVKIT_TASK_UI_ORDER_SHA", None)
+        if live and self.ui_order:
+            env["DEVKIT_TASK_UI_ORDER_SHA"] = hashlib.sha256(self.ui_order.encode()).hexdigest()
         for name in FOREIGN_ENV:
             env.pop(name, None)
         # Замок головы дети узнают по владельцу: делегат agentctl run по этому
@@ -1568,6 +1572,11 @@ class Pipeline:
                     store.save(home, self.proj, self.id, state)
                 if state["stopped"] or not isinstance(order, str) or not order:
                     raise ValueError("сохранённый заказ отсутствует или задача остановлена")
+                delivery = state.get("uiDelivery") or {}
+                if delivery.get("localRun"):
+                    raise ValueError("приём не подтверждён. Сверьте ход перед taskctl run %s --retry-ui-order" % self.id)
+                if delivery and not self.app_task_chat:
+                    raise ValueError("передача заказа ждёт сверки в исходном разговоре Codex")
                 self.ui_order = order
         except (OSError, ValueError, ImportError) as error:
             self.startup_failure("сохранённый заказ UI недоступен: %s" % error)
@@ -1578,16 +1587,26 @@ class Pipeline:
         else:
             self.ui_mode = "resume"
 
-    def consume_ui_order(self):
+    def local_ui_delivery(self, action):
         if self.app_task_chat:
             return
         store = recovery_state()
         home = os.path.expanduser("~")
+        owner = {"localRun": self.run_id or str(os.getpid())}
         try:
             with store.locked(home, self.proj, self.id) as state:
                 if state.get("uiOrder") != self.ui_order:
                     raise ValueError("сохранённый заказ изменился")
-                del state["uiOrder"]
+                if action == "reserve":
+                    if state.get("uiDelivery") or state["stopped"]:
+                        raise ValueError("предыдущая передача не подтверждена или задача остановлена")
+                    state["uiDelivery"] = owner
+                else:
+                    if state.get("uiDelivery") != owner:
+                        raise ValueError("владелец передачи изменился")
+                    del state["uiDelivery"]
+                    if action == "consume":
+                        del state["uiOrder"]
                 store.save(home, self.proj, self.id, state)
         except (OSError, ValueError, ImportError) as error:
             self.startup_failure("передача заказа UI не записалась: %s" % error)
@@ -1714,12 +1733,14 @@ class Pipeline:
         # приняла бы за свою.
         _, self.sess_seen = self.fresh(SESSIONS_LOG, {}, self.window_line)
         self.say("живая голова поднята: %s" % " ".join(shlex.quote(c) for c in cmd[:-1]))
+        if self.ui_mode == "resume":
+            self.local_ui_delivery("reserve")
         try:
             self.head = self.launch_client(cmd, env)
         except OSError as e:
+            if self.ui_mode == "resume":
+                self.local_ui_delivery("release")
             self.startup_failure("клиент не поднялся (%s): %s" % (e, self.client[0]))
-        if self.ui_mode == "resume":
-            self.consume_ui_order()
 
     def wait_session(self):
         """ID сессии живой головы из реестра чатов. Пустая строка значит, что
@@ -1756,10 +1777,10 @@ class Pipeline:
             if p.returncode != 0:
                 return False
             time.sleep(SEND_PAUSE)
+            if self.ui_mode == "resume":
+                self.local_ui_delivery("reserve")
             p = subprocess.run(["tmux", "send-keys", "-t", target, "Enter"],
                                capture_output=True, text=True)
-            if p.returncode == 0 and self.ui_mode == "resume":
-                self.consume_ui_order()
             return p.returncode == 0
         except OSError:
             return False
@@ -2081,6 +2102,9 @@ class Pipeline:
         (DK-1463, ночь 26.10 легли оба корня)."""
         started, mute, said = time.time(), time.time(), False
         begun, late, due = False, "", {}
+        matched_ui = False
+        self.ui_turn_confirmed = False
+        ui_reason = "ui-order=" + hashlib.sha256(self.ui_order.encode()).hexdigest() if self.ui_mode == "resume" else ""
         standing = False
         while True:
             # Запасной канал читается первым. Конец хода в той же пачке
@@ -2111,6 +2135,7 @@ class Pipeline:
                     # значило бы послать заказ поверх чужого хода.
                     self.pending = got[i + 1:] + self.pending
                     self.said_stuck = {}
+                    self.ui_turn_confirmed = matched_ui
                     return word
                 if word == TURN_STARTED:
                     # Заказ дошёл до сессии, свой или человека. Оболочке тут
@@ -2123,6 +2148,7 @@ class Pipeline:
                     if begun:
                         self.said_stuck = {}
                     begun, said = True, False
+                    matched_ui = why == ui_reason
                     due.pop("startup", None)
                 if word == TURN_WAITS and why in STANDING:
                     self.stuck(n, why, when)
@@ -2131,10 +2157,12 @@ class Pipeline:
                 # Отметка конца хода и выход клиента приходят почти разом, и
                 # порядок их не обещан. Последние строки журнала дочитываются
                 # перед тем, как назвать проход оборванным.
-                for word, _, _ in self.marks():
+                for word, why, _ in self.marks():
                     if word == TURN_STARTED:
                         begun = True
+                        matched_ui = why == ui_reason
                     elif word in TURN_OVER and begun:
+                        self.ui_turn_confirmed = matched_ui
                         return word
                 return ""
             if not begun or late or self.wait_mark(consume=False):
@@ -2493,6 +2521,9 @@ class Pipeline:
             self.say("проход %d кончился (%s) за %d с, задача в %s"
                      % (n, word or "голова вышла", int(spent), after))
             if self.ui_mode == "resume":
+                if word != "кончен" or not self.ui_turn_confirmed:
+                    self.stop(1, after, "допущенный ход завершился без подтверждения, заказ сохранён")
+                self.local_ui_delivery("consume")
                 self.end_ui_pass()
             if self.ui_mode and after == DONE:
                 self.stop(1, after, "заказ сохранён, строка закрылась до допуска к работе")
@@ -2764,12 +2795,14 @@ class Pipeline:
         cmd = self.head_cmd(self.launch_order(order, env), live=False)
         self.say("проход поднят: %s" % " ".join(shlex.quote(c) for c in cmd[:-1]))
         started = time.time()
+        if self.ui_mode == "resume":
+            self.local_ui_delivery("reserve")
         try:
             p = self.launch_client(cmd, env)
         except OSError as e:
+            if self.ui_mode == "resume":
+                self.local_ui_delivery("release")
             self.broken("клиент не поднялся (%s): %s" % (e, " ".join(self.client)))
-        if self.ui_mode == "resume":
-            self.consume_ui_order()
         while True:
             try:
                 p.wait(timeout=min(1, BEAT_STEP) if self.recovery_attempt else BEAT_STEP)
@@ -2892,6 +2925,9 @@ class Pipeline:
                 self.ui_mode = "resume"
                 continue
             if self.ui_mode == "resume":
+                if code:
+                    self.stop(code, after, "допущенный ход завершился отказом, заказ сохранён")
+                self.local_ui_delivery("consume")
                 self.end_ui_pass()
             if self.reply_once:
                 self.stop(code, after, "ответ на реплику завершён", loud=False)

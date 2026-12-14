@@ -291,6 +291,7 @@ type appTask struct {
 	firstClaim string
 
 	allowUIPreparation bool
+	uiAfterSnapshot    string
 }
 
 func (s *server) appTaskClose(a *appTask) {
@@ -404,16 +405,22 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 			return errors.New("ход ответа по UI не разрешён для этого запуска")
 		}
 	case "resume":
-		if !a.replyOnce && !a.allowUIPreparation {
+		if !a.replyOnce && !a.allowUIPreparation && a.uiAfterSnapshot == "" {
 			return errors.New("продолжение заказа UI не разрешено для этого запуска")
 		}
 	default:
 		return errors.New("неизвестный вид хода UI")
 	}
 	if req.UIMode != "" {
-		if err = a.checkUIOrder(req.Order, req.UIMode == "resume", false); err != nil {
+		saved := ""
+		if req.UIMode == "resume" {
+			saved = req.Order
+		}
+		state, err := a.uiOrderState(saved)
+		if err != nil {
 			return err
 		}
+		state.Close()
 	}
 	a.lifecycle.Lock()
 	select {
@@ -466,6 +473,7 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 
 	order := req.Order
 	var queued appTaskMessage
+	var uiMessage string
 	switch req.UIMode {
 	case "prepare":
 		if err := taskhead.GuardPreparationLaunchAt(p.Path, p.Path, a.task); err != nil {
@@ -474,6 +482,28 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	case "resume":
 		if err := taskhead.GuardWorkAt(p.Path, p.Path, a.task); err != nil {
 			return err
+		}
+		message, retry, err := a.reserveUIOrder(order, c.thread)
+		if err != nil {
+			return err
+		}
+		uiMessage = message
+		if retry {
+			history, err := appTaskReadThread(c)
+			if err != nil {
+				return err
+			}
+			if history.accepted(uiMessage) {
+				if err := a.finishUIOrder(order, c.thread, uiMessage); err != nil {
+					return err
+				}
+				s.appSayRecord(a.sid, order)
+				select {
+				case a.ready <- nil:
+				default:
+				}
+				return nil
+			}
 		}
 	default:
 		order, queued, err = s.appTaskNextOrder(a, p, c, req.Order)
@@ -492,6 +522,15 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	// The client may have been waiting in thread/read while the task changed.
 	if recovering {
 		if err := s.appTaskRecoveryGuard(p, a.sid, st); err != nil {
+			return err
+		}
+	}
+	if a.uiAfterSnapshot != "" {
+		if err := s.guardAppUIAfter(p, a.sid, a.task, a.uiAfterSnapshot); err != nil {
+			return err
+		}
+	} else if uiMessage != "" {
+		if err := taskhead.GuardWorkAt(p.Path, p.Path, a.task); err != nil {
 			return err
 		}
 	}
@@ -534,6 +573,8 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 			return err
 		}
 		params["clientUserMessageId"] = queued.ID
+	} else if uiMessage != "" {
+		params["clientUserMessageId"] = uiMessage
 	} else {
 		s.appSayRecord(a.sid, order)
 	}
@@ -548,11 +589,11 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	if turnID == "" {
 		return errors.New("клиент не назвал ID хода конвейера")
 	}
-	if req.UIMode == "resume" {
-		if err = a.checkUIOrder(req.Order, true, true); err != nil {
+	if uiMessage != "" {
+		if err = a.finishUIOrder(order, c.thread, uiMessage); err != nil {
 			return err
 		}
-		a.uiResumed = true
+		s.appSayRecord(a.sid, order)
 	}
 	if queued.ID != "" {
 		if err = s.appTaskQueueFeed(a.sid, queued); err != nil {
@@ -587,32 +628,105 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 			return err
 		}
 	}
+	if req.UIMode == "prepare" || req.UIMode == "reply" {
+		if err := s.markAppUIAfter(p, a); err != nil {
+			s.logf("ожидание зависимости заказа UI %s не записалось: %v", a.task, err)
+		}
+	}
 	s.appTaskRecoveryProgress(a.sid, a.root, a.task, a.pid)
 	return nil
 }
 
-func (a *appTask) checkUIOrder(order string, compare, consume bool) error {
+func (a *appTask) uiOrderState(order string) (*taskstate.Guard, error) {
 	state, err := taskstate.Acquire(a.home, a.root, a.task)
+	if err != nil {
+		return nil, err
+	}
+	run := state.State.Run
+	if state.State.Stopped || run == nil || run.AppChat != a.sid || run.PID != a.pid ||
+		state.State.UIOrder == "" || order != "" && state.State.UIOrder != order {
+		state.Close()
+		return nil, errors.New("сохранённый заказ UI изменился или уже передан")
+	}
+	return state, nil
+}
+
+func (a *appTask) reserveUIOrder(order, thread string) (message string, retry bool, err error) {
+	state, err := a.uiOrderState(order)
+	if err != nil {
+		return "", false, err
+	}
+	defer state.Close()
+	if delivery := state.State.UIDelivery; delivery != nil {
+		if delivery.Chat != a.sid || delivery.Thread != thread || delivery.Message == "" {
+			return "", false, errors.New("заказ UI ждёт сверки в исходной нити Codex")
+		}
+		return delivery.Message, true, nil
+	}
+	message = msgID()
+	state.State.UIDelivery = &taskstate.UIDelivery{Chat: a.sid, Thread: thread, Message: message}
+	return message, false, state.Save()
+}
+
+func (a *appTask) finishUIOrder(order, thread, message string) error {
+	state, err := a.uiOrderState(order)
 	if err != nil {
 		return err
 	}
 	defer state.Close()
-	run := state.State.Run
-	if state.State.Stopped || run == nil || run.AppChat != a.sid || run.PID != a.pid ||
-		state.State.UIOrder == "" || compare && state.State.UIOrder != order {
-		return errors.New("сохранённый заказ UI изменился или уже передан")
+	delivery := state.State.UIDelivery
+	if delivery == nil || delivery.Chat != a.sid || delivery.Thread != thread || delivery.Message != message {
+		return errors.New("отметка передачи заказа UI изменилась")
 	}
-	if consume {
-		state.State.UIOrder = ""
-		return state.Save()
+	state.State.UIOrder, state.State.UIDelivery, state.State.Run.UIAfter = "", nil, nil
+	if err := state.Save(); err != nil {
+		return err
 	}
+	a.uiResumed = true
 	return nil
 }
 
 func (s *server) startAppTask(w http.ResponseWriter, p *Project, id string, h *Harness, tier, effort, order string, allowUIPreparation bool) {
+	options := appTaskStartOptions{allowUIPreparation: allowUIPreparation}
+	if allowUIPreparation {
+		state, err := taskstate.Acquire(realHomeFn(), p.Path, id)
+		if err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+			return
+		}
+		delivery, root, run := state.State.UIDelivery, state.State.Root, state.State.Run
+		state.Close()
+		if delivery != nil {
+			if delivery.LocalRun != "" {
+				writeJSON(w, http.StatusConflict, map[string]string{
+					"error": "приём заказа UI в терминале не подтверждён. Сверьте журнал хода и при необходимости запустите taskctl run " + id + " --retry-ui-order",
+				})
+				return
+			}
+			st := s.chatStoreRead(delivery.Chat)
+			h := s.chatHarnessOf(st.Model, st.Harness)
+			if st.Task != id || st.Project != p.Name || st.TaskRunRoot != root ||
+				st.TaskRunSession != delivery.Chat || st.Thread != delivery.Thread ||
+				run != nil && (run.AppChat != delivery.Chat || run.Harness != st.Harness || run.Model != st.Model) ||
+				h == nil || !h.foreign() || h.Name != st.Harness {
+				writeJSON(w, http.StatusConflict, map[string]string{
+					"error":   "передача заказа UI ждёт сверки в недоступном исходном разговоре Codex",
+					"session": delivery.Chat,
+				})
+				return
+			}
+			if run == nil {
+				st.TaskRunID = ""
+			} else {
+				st.TaskRunID = run.ID
+			}
+			s.raiseAppTask(w, p, delivery.Chat, st, h, tier, order, options, appTaskMessage{})
+			return
+		}
+	}
 	sid := "as" + msgID()
 	st := chatStore{Task: id, Project: p.Name, Model: h.tierModel(tier), Harness: h.Name, Protocol: h.Protocol, TaskRun: true, CxEffort: effort, Born: s.now().Unix()}
-	s.raiseAppTask(w, p, sid, st, h, tier, order, appTaskStartOptions{allowUIPreparation: allowUIPreparation}, appTaskMessage{})
+	s.raiseAppTask(w, p, sid, st, h, tier, order, options, appTaskMessage{})
 }
 
 type appTaskStartOptions struct {
@@ -622,6 +736,7 @@ type appTaskStartOptions struct {
 	retryRun  string
 
 	allowUIPreparation bool
+	uiAfterSnapshot    string
 }
 
 func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st chatStore, h *Harness, tier, order string, options appTaskStartOptions, message appTaskMessage) error {
@@ -642,7 +757,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		}
 	}
 	fail := func(err error) error {
-		if !recover && options.handoff == "" && !uigate.IsWaitingForUI(err) {
+		if !recover && options.handoff == "" && options.uiAfterSnapshot == "" && !uigate.IsWaitingForUI(err) {
 			if !taskhead.Working(taskhead.LockPath(realHomeFn(), id)) {
 				s.mainChatAssign(id, sid, p.Name, "работа")
 			}
@@ -658,7 +773,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		respond(status, body)
 		return err
 	}
-	if !replyOnce && !recover && options.handoff == "" {
+	if !replyOnce && !recover && options.handoff == "" && options.uiAfterSnapshot == "" {
 		if err := s.chatStoreWrite(sid, st); err != nil {
 			return fail(err)
 		}
@@ -684,10 +799,14 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		os.RemoveAll(dir)
 		return fail(err)
 	}
-	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIPreparation: options.allowUIPreparation}
+	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIPreparation: options.allowUIPreparation, uiAfterSnapshot: options.uiAfterSnapshot}
 	q.ContinueStopped, q.ExpectedRun = replyOnce, st.TaskRunID
 	q.AllowUIPreparation = options.allowUIPreparation
 	q.AppServer = &taskhead.AppServerCarrier{ReplyOnce: replyOnce, Chat: sid, Recover: recover, Command: []string{"python3", taskRunPath(s.cfg.Roots), "--app-turn-client", socket, a.token}}
+	if options.uiAfterSnapshot != "" {
+		q.AppServer.UIAfterSnapshot = options.uiAfterSnapshot
+		q.AppServer.BeforeStart = func() error { return s.guardAppUIAfter(p, sid, id, options.uiAfterSnapshot) }
+	}
 	if recover {
 		q.AppServer.BeforeStart = func() error { return s.appTaskRecoveryGuard(p, sid, st) }
 	}
@@ -721,7 +840,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 	}
 	s.appTasks[sid] = a
 	s.appMu.Unlock()
-	if replyOnce || recover {
+	if replyOnce || recover || options.uiAfterSnapshot != "" {
 		if live := s.appLive(sid); live != nil && live.busyNow() {
 			s.appMu.Lock()
 			delete(s.appTasks, sid)
@@ -777,7 +896,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		}
 		return fail(err)
 	}
-	if !recover && options.handoff == "" {
+	if !recover && options.handoff == "" && options.uiAfterSnapshot == "" {
 		s.mainChatAssign(id, sid, p.Name, "работа")
 	}
 	s.appWorkers.Go(func() { s.appTaskServe(a, p) })

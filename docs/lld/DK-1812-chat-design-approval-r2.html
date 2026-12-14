@@ -66,6 +66,7 @@
   .message { min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; align-items: start; }
   .avatar { display: grid; place-items: center; min-height: 32px; border-radius: 8px; color: #26456c; background: #e7eef7; font-size: .86rem; font-weight: 700; }
   .byline { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .feedback { display: grid; gap: 14px; }
   .note { border-left: 2px solid var(--line); padding: .1rem .6rem; white-space: pre-wrap; }
   .card { border: 1px solid #9eb4e5; background: #f9fbff; padding: 15px; border-radius: 10px; }
   .card h3 { font-size: 1.15rem; }
@@ -75,7 +76,10 @@
   .review-actions { border-top: 1px solid var(--line); padding-top: .8rem; margin-top: .85rem; }
   details { margin: .72rem 0 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding-inline: 12px; }
   summary { padding-block: 10px; cursor: pointer; }
-  details p { margin: 0 0 .55rem; }
+  .history-list { margin: 0 0 10px; padding: 0; list-style: none; }
+  .history-list li { padding: 7px 0; }
+  .history-list li + li { border-top: 1px solid var(--line); }
+  .history-list a { display: inline-flex; align-items: center; min-height: 44px; }
   form { margin-top: .7rem; }
   label { display: block; font-weight: 600; }
   textarea { width: 100%; min-height: 90px; margin: .4rem 0; border: 1px solid #899bb0; border-radius: 7px; color: var(--ink); padding: 8px; }
@@ -157,6 +161,16 @@
             <p>Добавить «&infin; Постоянный» в меню глубины GPT-6.3 Astra.</p>
           </div>
         </div>
+        <div class="feedback" id="feedback" hidden></div>
+        <template id="feedback-message">
+          <div class="message">
+            <div class="avatar" aria-hidden="true">В</div>
+            <div>
+              <div class="byline"><strong>Владелец задачи</strong><span class="small"></span></div>
+              <p class="note"></p>
+            </div>
+          </div>
+        </template>
         <div class="message" id="agent" hidden>
           <div class="avatar" aria-hidden="true">А</div>
           <div>
@@ -164,17 +178,10 @@
             <p id="agent-text"></p>
           </div>
         </div>
-        <div class="message" id="feedback" hidden>
-          <div class="avatar" aria-hidden="true">В</div>
-          <div>
-            <div class="byline"><strong>Владелец задачи</strong><span id="feedback-revision" class="small">Замечания к редакции 1</span></div>
-            <p id="sent-notes" class="note"></p>
-          </div>
-        </div>
         <div class="message" id="review" hidden>
           <div class="avatar" aria-hidden="true">А</div>
           <div>
-            <div class="byline"><strong>Агент</strong><span class="small">Макет на согласовании</span></div>
+            <div class="byline"><strong>Агент</strong><span id="review-status" class="small">Макет на согласовании</span></div>
             <article class="card" aria-labelledby="review-title">
               <p class="revision" id="revision"></p>
               <h3 id="review-title" tabindex="-1">Макет меню глубины</h3>
@@ -183,8 +190,8 @@
                 <a id="view" class="button" href="#preview-v2">Открыть макет</a>
               </div>
               <details id="history" hidden>
-                <summary>Предыдущая редакция</summary>
-                <p><a id="previous" href="#preview-v1">Открыть редакцию 1</a> <span class="small">(возвращена на доработку)</span></p>
+                <summary>Предыдущие редакции</summary>
+                <ol id="history-list" class="history-list"></ol>
               </details>
               <div class="review-actions" id="review-actions">
                 <button class="primary" id="approve" type="button">Согласовать</button>
@@ -234,7 +241,9 @@
   const defaultNote = "Подпишите, для чего нужен постоянный режим.";
   const revisionCopy = {
     1: "В меню глубины появился пункт «Постоянный».",
-    2: "Под пунктом «Постоянный» появилась подсказка «Для долгих задач»."
+    2: "Под пунктом «Постоянный» появилась подсказка «Для долгих задач».",
+    3: "Подсказка перенесена на отдельную строку.",
+    4: "Подсказка уточняет, что режим подходит для долгой работы без перерыва."
   };
   const stages = {
     idle: "Можно запустить",
@@ -249,22 +258,51 @@
     "resume-error": "Ожидается запуск реализации"
   };
   const notices = {
-    stale: ["Редакция 1 устарела", "Агент уже предъявил редакцию 2. Решение по редакции 1 больше недоступно.", "К редакции 2", "second"],
-    approved: ["Редакция 2 согласована", "Агент автоматически продолжил задачу и приступил к реализации."],
+    approved: "Агент автоматически продолжил задачу и приступил к реализации.",
     "preview-error": ["Редакция 2 не открылась", "Повторите открытие макета. Решение будет доступно после восстановления просмотра.", "Повторить просмотр", "second"],
     "resume-error": ["Редакция 2 согласована, запуск прервался", "Согласие сохранено. Можно повторить запуск реализации.", "Повторить запуск", "approved"]
   };
   let state = "second";
-  let note = defaultNote;
+  let returned = [{ revision: 1, note: defaultNote }];
   let currentRevision = 2;
   let timer;
-  let returnRevision;
+  let returnLink;
 
   function openNotes(open, focus = true) {
     byId("notes-form").hidden = !open;
     byId("request-changes").setAttribute("aria-expanded", String(open));
     if (focus && open) byId("notes").focus();
     if (focus && !open) byId("request-changes").focus();
+  }
+
+  function renderHistory(revision) {
+    const messages = returned.map(entry => {
+      const message = byId("feedback-message").content.cloneNode(true);
+      message.querySelector(".small").textContent = "Замечания к редакции " + entry.revision;
+      message.querySelector(".note").textContent = entry.note;
+      return message;
+    });
+    byId("feedback").replaceChildren(...messages);
+    byId("feedback").hidden = messages.length === 0;
+
+    const older = returned.filter(entry => entry.revision < revision).map(entry => {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = "#preview-v" + entry.revision;
+      link.textContent = "Открыть редакцию " + entry.revision;
+      link.onclick = rememberView;
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = entry.note;
+      item.append(link, note);
+      return item;
+    });
+    byId("history-list").replaceChildren(...older);
+    byId("history").hidden = older.length === 0;
+  }
+
+  function rememberView(event) {
+    returnLink = event.currentTarget;
   }
 
   function show(next, moveFocus = false) {
@@ -280,27 +318,33 @@
     byId("agent-text").textContent = state === "revising"
       ? "Готовлю редакцию " + currentRevision + " по замечаниям к редакции " + previousRevision + "."
       : "Готовлю редакцию 1. Когда макет будет готов, он появится здесь.";
-    byId("feedback").hidden = !["revising", "second", "stale", "approved", "preview-error", "resume-error"].includes(state);
-    byId("feedback-revision").textContent = "Замечания к редакции " + previousRevision;
-    byId("sent-notes").textContent = note;
     byId("review").hidden = ["idle", "preparing", "revising"].includes(state);
     const revision = state === "stale" ? previousRevision : currentRevision;
+    renderHistory(revision);
     byId("revision").textContent = "Редакция " + revision;
+    byId("review-status").textContent = state === "approved" || state === "resume-error"
+      ? "Макет согласован"
+      : state === "stale" ? "Устаревшая редакция" : "Макет на согласовании";
     byId("description").textContent = describe(revision);
     byId("view").href = "#preview-v" + revision;
     byId("preview-actions").hidden = state === "preview-error";
-    byId("history").hidden = revision === 1;
-    byId("previous").href = "#preview-v" + (revision - 1);
-    byId("previous").textContent = "Открыть редакцию " + (revision - 1);
     byId("review-actions").hidden = !["first", "second", "decision-error"].includes(state);
     byId("notes-label").textContent = "Что изменить в редакции " + revision;
-    byId("notes").value = state === "decision-error" ? note : "";
+    byId("notes").value = state === "decision-error" ? defaultNote : "";
     byId("notes-error").hidden = state !== "decision-error";
     openNotes(state === "decision-error", false);
 
-    const notice = state === "approved"
-      ? ["Редакция " + revision + " согласована", notices.approved[1]]
-      : notices[state];
+    let notice = notices[state];
+    if (state === "approved") {
+      notice = ["Редакция " + revision + " согласована", notices.approved];
+    }
+    if (state === "stale") {
+      notice = [
+        "Редакция " + revision + " устарела",
+        "Агент уже предъявил редакцию " + currentRevision + ". Решение по прежней редакции больше недоступно.",
+        "К редакции " + currentRevision, "second"
+      ];
+    }
     byId("notice").hidden = !notice;
     if (notice) {
       const [title, copy, action, nextState] = notice;
@@ -331,22 +375,26 @@
     byId("preview").hidden = !match;
     if (!match) {
       if (moveFocus) {
-        (returnRevision || byId("chat-title")).focus();
-        returnRevision = null;
+        const target = returnLink?.isConnected ? returnLink : byId("chat-title");
+        target.focus();
+        returnLink = null;
       }
       return;
     }
     const revision = Number(match[1]);
     byId("preview-revision").textContent = "Редакция " + revision;
     byId("preview-desc").textContent = describe(revision);
-    byId("preview-hint").hidden = revision === 1;
+    const hint = byId("preview-hint");
+    hint.hidden = revision === 1;
+    hint.style.display = revision >= 3 ? "block" : "";
+    hint.textContent = revision >= 4 ? "Для долгой работы без перерыва" : "Для долгих задач";
     if (moveFocus) byId("preview-title").focus();
   }
 
   byId("demo-state").onchange = event => {
     if (byId("chat").hidden) location.hash = "chat";
     currentRevision = ["idle", "preparing", "first", "decision-error"].includes(event.target.value) ? 1 : 2;
-    note = defaultNote;
+    returned = currentRevision === 1 ? [] : [{ revision: 1, note: defaultNote }];
     show(event.target.value);
   };
   byId("start").onclick = () => {
@@ -365,14 +413,13 @@
       byId("notes").reportValidity();
       return;
     }
-    note = text;
+    returned.push({ revision: currentRevision, note: text });
     currentRevision += 1;
     show("revising", true);
     timer = setTimeout(() => show("second"), 2200);
   };
   byId("approve").onclick = () => show("approved", true);
-  byId("view").onclick = () => { returnRevision = byId("view"); };
-  byId("previous").onclick = () => { returnRevision = byId("previous"); };
+  byId("view").onclick = rememberView;
   window.addEventListener("hashchange", () => showPreview(true));
   show(state);
   showPreview(false);

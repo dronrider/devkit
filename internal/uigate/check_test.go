@@ -50,11 +50,11 @@ func TestPreparationWaitsForCurrentRevisionOnly(t *testing.T) {
 	target.Record.ConsentTask = designTask
 	target.Record.Material = nil
 	target.Source = &Prerequisite{Task: source.Task, Record: source.Record, Files: source.Files}
-	if got := pendingPresentation(target); got != shown.ID {
+	if got := pendingPresentationID(target); got != shown.ID {
 		t.Fatalf("ожидание снимка без переноса комплекта в реализацию = %q, жду %q", got, shown.ID)
 	}
 	target.Source.Files.Worktree = printWith("b")
-	if got := pendingPresentation(target); got != "" {
+	if got := pendingPresentationID(target); got != "" {
 		t.Fatalf("устаревший снимок %q ещё ожидает ответ", got)
 	}
 	target.Source.Files = source.Files
@@ -63,7 +63,7 @@ func TestPreparationWaitsForCurrentRevisionOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	target.Source.Record = &answered
-	if got := pendingPresentation(target); got != "" {
+	if got := pendingPresentationID(target); got != "" {
 		t.Fatalf("отклонённый снимок %q ещё ожидает ответ", got)
 	}
 }

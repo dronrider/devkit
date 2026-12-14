@@ -411,7 +411,7 @@ func (p Project) admission(codeRoot, codeRef, id string, locateCode func() (Code
 	in, material := readInput(read, board, doc, p.root, codeRoot, codeRef, id, false)
 	a.Result = Check(in)
 	if a.Section == "backlog" && a.Result.Status == NotReady {
-		a.waitingUI = pendingPresentation(in)
+		a.waitingUI = pendingPresentationID(in)
 	}
 	if in.Record == nil && in.RecordError == nil {
 		first, last, _, _ := section(doc)

@@ -8,7 +8,7 @@ import (
 	"github.com/dronrider/devkit/internal/uigate"
 )
 
-func appUIApprovedSnapshot(root, task string) string {
+func appUIApprovedSnapshotID(root, task string) string {
 	admission := uigate.LoadProject(root).LoadWorkAdmission(root, task)
 	switch admission.Result.Code {
 	case "design-approved", "waiver-approved":
@@ -39,7 +39,7 @@ func (s *server) markAppUIAfter(p *Project, a *appTask) error {
 	if row.Sect != "backlog" || len(row.HeldBy) == 0 {
 		return nil
 	}
-	snapshot := appUIApprovedSnapshot(p.Path, a.task)
+	snapshot := appUIApprovedSnapshotID(p.Path, a.task)
 	if snapshot == "" {
 		return nil
 	}
@@ -71,7 +71,7 @@ func (s *server) appUIAfterReady(p *Project, sid, task, snapshot string) (bool, 
 	if (row.Sect != "backlog" && row.Sect != "in-progress") || len(row.HeldBy) != 0 {
 		return false, nil
 	}
-	if snapshot == "" || appUIApprovedSnapshot(p.Path, task) != snapshot {
+	if snapshot == "" || appUIApprovedSnapshotID(p.Path, task) != snapshot {
 		return false, nil
 	}
 	ready, err := s.appTaskWaitsClear(p, task)

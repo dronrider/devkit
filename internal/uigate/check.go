@@ -331,7 +331,7 @@ func PrepareSnapshot(in Input) (Snapshot, error) {
 	return makeSnapshot(in.Task, in.Record.Classification, in.Files.Committed), nil
 }
 
-func pendingPresentation(in Input) string {
+func pendingPresentationID(in Input) string {
 	if source := in.Source; source != nil {
 		if source.Closed || source.Err != nil || source.Record == nil || source.Record.Role != Preparation ||
 			source.Record.Subject == nil || in.Record == nil || in.Record.Subject == nil ||

@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+
 	"github.com/dronrider/devkit/internal/draftideas"
 	"github.com/dronrider/devkit/internal/draftmeta"
 	"github.com/dronrider/devkit/internal/draftproposal"
+	"github.com/dronrider/devkit/internal/uigate"
 )
 
 func preparedMaterialDigest(record []byte) (string, error) {
@@ -61,6 +63,11 @@ func validatePreparedBundle(root, id string, record []byte, state draftproposal.
 	}
 	if len(selected) == 0 {
 		return fmt.Errorf("нет подготовленных результатов для подтверждения")
+	}
+	if uigate.LoadProject(root).Enforced {
+		if err := validatePreparedUI(root, nil, state.Proposals); err != nil {
+			return err
+		}
 	}
 	staged, err := newStagingBoard(root)
 	if err != nil {

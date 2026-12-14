@@ -16,7 +16,7 @@ func resolvePrepared(root, id string, record []byte, state draftproposal.State) 
 			return state, reason
 		}
 		if uigate.LoadProject(root).Enforced {
-			if err := validatePreparedUI(state.Proposals); err != nil {
+			if err := validatePreparedUI(root, nil, state.Proposals); err != nil {
 				return state, err.Error()
 			}
 		}

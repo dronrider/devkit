@@ -145,23 +145,11 @@ func normalizePreparedBarrier(p draftproposal.Proposal) (draftproposal.Proposal,
 	return p, nil
 }
 
-func validatePreparedUI(proposals []draftproposal.Proposal) error {
-	for _, p := range proposals {
-		if p.Status != "" || p.Outcome != "add" {
-			continue
-		}
-		if err := validateTaskUI(p.BoardID, p.Text, false); err != nil {
-			return proposalStageError(p.ID, err)
-		}
-	}
-	return nil
-}
-
 // Предварительный расчёт идёт под тем же общим замком, что и закрепление
 // номеров. Ошибка в последней карточке не должна занять номера предыдущих.
 func validatePreparedUINumbers(root string, b *Board, arch *Archive, drafts []Draft, proposals []draftproposal.Proposal, unnumbered []int) error {
 	if len(unnumbered) == 0 {
-		return validatePreparedUI(proposals)
+		return validatePreparedUI(root, b, proposals)
 	}
 	reserved, err := reservedAll(root)
 	if err != nil {
@@ -176,7 +164,7 @@ func validatePreparedUINumbers(root string, b *Board, arch *Archive, drafts []Dr
 		cards[i].BoardID = id
 		reserved[id] = true
 	}
-	return validatePreparedUI(cards)
+	return validatePreparedUI(root, b, cards)
 }
 
 func cmdDraftPreparedSave(root, id, base string, input []byte) (string, error) {

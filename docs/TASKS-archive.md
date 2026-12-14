@@ -883,3 +883,4 @@ Append-only журнал закрытых задач, растёт свобод�
 | DK-1806 | taskctl add пропускает классификацию UI в новой карточке | bug | P2 | 2026-12-12 | [tasks/archive/2026/DK-1806.md](tasks/archive/2026/DK-1806.md) | 41 (25+6+1+5+2, S+2) | S | agent |
 | DK-1805 | Главная показывает разобранные черновики в «Новое без разбора» | bug | P2 | 2026-12-12 | [tasks/archive/2026/DK-1805.md](tasks/archive/2026/DK-1805.md) | 37 (25+4+1+5+0, S+2) | S | agent |
 | DK-1810 | Задача из черновика без решения по UI не запускается с дашборда | bug | P2 | 2026-12-13 | [tasks/archive/2026/DK-1810.md](tasks/archive/2026/DK-1810.md) | 42 (25+6+2+5+3, M+1) | M | agent |
+| DK-1808 | Проверить запуск Persistent в подписочном app-server | task | P2 | 2026-12-14 | [tasks/archive/2026/DK-1808.md](tasks/archive/2026/DK-1808.md), `a01acbe77`, `0e80bd584` | 34 (25+3+3+0+2, M+1) | M | agent |

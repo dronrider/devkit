@@ -717,12 +717,15 @@ func TestAppTaskQueueUsesReplyEffort(t *testing.T) {
 	if err := e.s.appTaskRecover(p, sid); err != nil {
 		t.Fatal(err)
 	}
+	// Первый запрос попал на границу ходов. Второй не должен обгонять его.
+	appMode(t, e, "steer-idle")
 	for _, tc := range []struct{ id, effort string }{{"one", "low"}, {"two", "high"}} {
 		resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/say",
 			fmt.Sprintf(`{"text":%q,"msg_id":%q,"effort":%q}`, tc.id, tc.id, tc.effort))
 		if raw := body(t, resp); resp.StatusCode != http.StatusAccepted {
 			t.Fatalf("очередь: %d %s", resp.StatusCode, raw)
 		}
+		appMode(t, e, "mute")
 	}
 	live := e.s.appLive(sid)
 	for _, text := range []string{"one", "two"} {
@@ -803,5 +806,49 @@ func TestAppTaskReceiptLookupDoesNotSend(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAppTaskLiveFollowUp(t *testing.T) {
+	for _, mode := range []string{"mute", "steer-observed", "steer-wrong-ack"} {
+		t.Run(mode, func(t *testing.T) {
+			e, c := appTaskEnv(t, "mute")
+			code, got := appTaskStart(t, e, c)
+			if code != http.StatusOK {
+				t.Fatalf("%d %+v", code, got)
+			}
+			sid := got["session"]
+			live := e.s.appLive(sid)
+			live.mu.Lock()
+			turn := live.turn
+			live.mu.Unlock()
+			appMode(t, e, mode)
+			const text = "Уточнение по задаче"
+			for i := 0; i < 2; i++ {
+				code, raw := appTaskSay(t, e, c, sid, text, "live-follow-up")
+				if mode == "steer-wrong-ack" {
+					if code != http.StatusBadGateway || !strings.Contains(raw, `"refused"`) {
+						t.Fatalf("%d %s", code, raw)
+					}
+				} else if code != http.StatusOK {
+					t.Fatalf("%d %s", code, raw)
+				}
+			}
+			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+			if strings.Count(log, "steer ") != 1 || strings.Count(log, "input ") != 1 || e.s.appLive(sid) != live || !live.busyNow() {
+				t.Fatal(log)
+			}
+			_, tail, _ := strings.Cut(log, "steer ")
+			assertAppFollowUp(t, strings.Split(tail, "\n")[0], turn, text)
+			count := 0
+			for _, it := range e.s.appFeedRead(sid) {
+				if it.Role == "user" && it.Text == text {
+					count++
+				}
+			}
+			if mode == "steer-wrong-ack" && count != 0 || mode != "steer-wrong-ack" && count != 1 {
+				t.Fatalf("feed count %d", count)
+			}
+		})
 	}
 }

@@ -282,6 +282,8 @@ type appTask struct {
 	stop       chan struct{}
 	once       sync.Once
 	lifecycle  sync.Mutex
+	turnMu     sync.Mutex
+	changed    chan struct{}
 	pid        int
 	recover    bool
 	replyOnce  bool
@@ -289,6 +291,25 @@ type appTask struct {
 	firstClaim string
 
 	allowUIClassification bool
+}
+
+// Один сигнал будит все реплики, пришедшие на границе проходов.
+func (a *appTask) nextTurn() <-chan struct{} {
+	a.turnMu.Lock()
+	defer a.turnMu.Unlock()
+	if a.changed == nil {
+		a.changed = make(chan struct{})
+	}
+	return a.changed
+}
+
+func (a *appTask) signalTurn() {
+	a.turnMu.Lock()
+	defer a.turnMu.Unlock()
+	if a.changed != nil {
+		close(a.changed)
+		a.changed = nil
+	}
 }
 
 func (s *server) appTaskClose(a *appTask) {
@@ -313,6 +334,7 @@ func (s *server) appTaskClose(a *appTask) {
 			delete(s.appTasks, a.sid)
 		}
 		s.appMu.Unlock()
+		a.signalTurn()
 		os.RemoveAll(a.dir)
 	})
 }
@@ -519,6 +541,7 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	}
 	a.lifecycle.Unlock()
 	locked = false
+	a.signalTurn()
 	ready := func() {
 		if a.replyOnce && a.firstClaim == "" {
 			a.firstClaim = queued.Claim

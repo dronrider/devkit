@@ -900,29 +900,33 @@ func (s *server) appSend(c *appChat, text string) error {
 			return errAppTurnBusy
 		}
 		d := track(turn, nil)
-		_, err = c.proc.callResult("turn/steer", map[string]any{
-			"threadId":            c.thread,
-			"expectedTurnId":      turn,
-			"input":               []map[string]string{{"type": "text", "text": text}},
-			"clientUserMessageId": d.id,
-		}, func(raw json.RawMessage) {
-			var ack struct {
-				TurnID string `json:"turnId"`
-			}
-			if json.Unmarshal(raw, &ack) == nil && ack.TurnID == turn {
-				d.confirm()
-			}
-		})
+		err = c.steer(turn, text, d)
 		if d.confirmed() {
 			return nil
 		}
-		var rejected *appError
-		if errors.As(err, &rejected) && rejected.Code == float64(-32600) && s.appRetryRejectedSteer(c, turn, rejected.Message, deadline.C) {
+		if s.appRetryRejectedSteer(c, turn, err, deadline.C) {
 			followUp = true
 			continue
 		}
 		return d.result(err)
 	}
+}
+
+func (c *appChat) steer(turn, text string, d *appUserDelivery) error {
+	_, err := c.proc.callResult("turn/steer", map[string]any{
+		"threadId":            c.thread,
+		"expectedTurnId":      turn,
+		"input":               []map[string]string{{"type": "text", "text": text}},
+		"clientUserMessageId": d.id,
+	}, func(raw json.RawMessage) {
+		var ack struct {
+			TurnID string `json:"turnId"`
+		}
+		if json.Unmarshal(raw, &ack) == nil && ack.TurnID == turn {
+			d.confirm()
+		}
+	})
+	return err
 }
 
 func (d *appUserDelivery) result(err error) error {
@@ -942,11 +946,19 @@ func (d *appUserDelivery) result(err error) error {
 	return &appSendUnconfirmed{cause: err}
 }
 
-func (s *server) appRetryRejectedSteer(c *appChat, turn, message string, deadline <-chan time.Time) bool {
-	// Codex так же отвечает, когда ход занят операцией без уточнений.
-	const noActiveTurn = "no active turn to steer"
-	mismatch := strings.HasPrefix(message, "expected active turn id `"+turn+"` but found `")
-	if message != noActiveTurn && !mismatch {
+// Только явный отказ позволяет повторить отправку в другом ходе.
+func appSteerRejection(turn string, err error) (ended, mismatch bool) {
+	var rejected *appError
+	if !errors.As(err, &rejected) || rejected.Code != float64(-32600) {
+		return false, false
+	}
+	return rejected.Message == "no active turn to steer",
+		strings.HasPrefix(rejected.Message, "expected active turn id `"+turn+"` but found `")
+}
+
+func (s *server) appRetryRejectedSteer(c *appChat, turn string, cause error, deadline <-chan time.Time) bool {
+	inactive, mismatch := appSteerRejection(turn, cause)
+	if !inactive && !mismatch {
 		return false
 	}
 	c.mu.Lock()
@@ -1253,21 +1265,73 @@ func (s *server) appSayModelError(st chatStore, model string) error {
 	return nil
 }
 
-// appSay передаёт реплику обычному разговору, при необходимости поднимая
-// клиент. У рабочего чата задачи реплика идёт в очередь восстановления
-// или однопроходного продолжения. Занятый исходный конвейер может отказать.
+// В рабочей нити только конвейер начинает ходы. Уточнение адресуем
+// текущему ходу, даже если он закончится до ответа на turn/steer.
+func (s *server) appTaskSteer(c *appChat, turn, text string) error {
+	d := &appUserDelivery{id: msgID(), record: func() { s.appSayRecord(c.sid, text) }}
+	c.trackUserDelivery(d, turn, nil)
+	defer func() {
+		c.mu.Lock()
+		delete(c.deliveries, d.id)
+		c.mu.Unlock()
+	}()
+	return d.result(c.steer(turn, text, d))
+}
+
 func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim, effort string) {
 	st := s.chatStoreRead(sid)
 	if a := s.appTaskFind(sid, "", ""); a != nil {
-		if a.recover {
-			if !s.appTaskSaveEffort(w, sid, effort) {
-				return
-			}
+		if !s.appTaskSaveEffort(w, sid, effort) {
+			return
+		}
+		// Повтор сохранённой реплики уже принадлежит очереди, даже если
+		// за это время начался другой ход.
+		entry, pending, err := s.appTaskQueueState(sid, claim)
+		if err != nil {
+			appTaskQueueError(w, err)
+			return
+		}
+		if entry.ID != "" || a.recover && pending {
 			s.appTaskAcceptSay(w, sid, text, claim, appTaskReplyEffort(effort, st.CxEffort))
 			return
 		}
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "конвейер задачи уже идёт: дождитесь его остановки"})
-		return
+		deadline := time.NewTimer(5 * time.Second)
+		defer deadline.Stop()
+		for {
+			changed := a.nextTurn()
+			if s.appTaskFind(sid, "", "") != a {
+				s.appSay(w, found, sid, text, claim, effort)
+				return
+			}
+			c := s.appLive(sid)
+			var turn string
+			if c != nil {
+				c.mu.Lock()
+				if c.taskTurn != nil && c.busy && !c.retired {
+					turn = c.turn
+				}
+				c.mu.Unlock()
+			}
+			if turn != "" {
+				err := s.appTaskSteer(c, turn, text)
+				if ended, mismatch := appSteerRejection(turn, err); !ended && !mismatch {
+					s.appSendResponse(w, sid, claim, err)
+					return
+				}
+			}
+			if a.recover {
+				s.appTaskAcceptSay(w, sid, text, claim, appTaskReplyEffort(effort, st.CxEffort))
+				return
+			}
+			// Между проходами ждём смены хода. После выхода владельца
+			// заново проверяем право продолжить разговор в исходной нити.
+			select {
+			case <-changed:
+			case <-deadline.C:
+				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "клиент задачи ещё не подтвердил новый ход"})
+				return
+			}
+		}
 	}
 	wasTaskRun := st.TaskRun
 	continuation, err := s.appTaskContinuation(found, sid, &st)
@@ -1424,7 +1488,11 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 			s.logf("настройки разговора %s не записались: %v", sid, err)
 		}
 	}
-	if err := s.appSend(c, text); err != nil {
+	s.appSendResponse(w, sid, claim, s.appSend(c, text))
+}
+
+func (s *server) appSendResponse(w http.ResponseWriter, sid, claim string, err error) {
+	if err != nil {
 		if errors.Is(err, errAppTurnBusy) {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "stuck": "ход чужого протокола идёт, реплика не принята"})
 			return
@@ -1441,7 +1509,7 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 		return
 	}
 	s.chatSayDone(sid, claim, "appserver")
-	s.logf("реплика подана в app-server разговор %s (модель %s)", sid, chatModelName(model, harness))
+	s.logf("реплика подана в app-server разговор %s", sid)
 	writeJSON(w, http.StatusOK, map[string]any{"way": "appserver", "session": sid,
 		"message": "реплика ушла клиенту чужого протокола: ответ придёт в ленту"})
 }

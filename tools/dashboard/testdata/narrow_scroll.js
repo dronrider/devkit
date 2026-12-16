@@ -158,12 +158,10 @@ const ASK = `
     <div class="casks">Где именно MAX ломается под прокси? ${SOLID}</div>
   </div>`;
 
-// Шапка разговора: кольцо с чипом блока слева, меню выбора чатов справа.
-// Нерезаный чип сжимал меню до неработоспособного (замечание 4 приёмки
-// второго круга), и мерять тут надо обе ширины разом.
+// Причина ожидания открывается в списке кольца.
 const CHAT_HEAD = `
   <div class="chead">
-    <div class="rslot"><span class="chip c-block cwhy">блок: ${WHY}</span></div>
+    <div class="rslot"><div class="ringwrap"></div></div>
     <div class="ct">
       <div class="chline">
         <button class="cdpick"><span class="cdtask">DK-1119</span><b>Этап задачи в строке списка</b><span class="cdcar"></span></button>

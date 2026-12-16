@@ -89,7 +89,7 @@ func TestAppTaskContinuationLifecycle(t *testing.T) {
 				t.Fatalf("own delegate refused %v", err)
 			}
 			code, raw = appTaskSay(t, e, c, sid, "parallel", "")
-			if code != http.StatusConflict {
+			if code != http.StatusOK || !strings.Contains(readFile(t, filepath.Join(e.proj, "fake-app-log")), "steer ") {
 				t.Fatalf("parallel %d %s", code, raw)
 			}
 			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
@@ -343,14 +343,32 @@ func TestAppTaskContinuationParallelHandshake(t *testing.T) {
 		}
 	}
 	before := e.s.chatStoreRead(sid)
-	code, raw := appTaskSay(t, e, c, sid, "parallel continuation", "two")
-	if code != http.StatusConflict {
-		t.Fatalf("parallel %d %s", code, raw)
+	parallel := make(chan result, 1)
+	go func() {
+		code, raw := appTaskSay(t, e, c, sid, "parallel continuation", "two")
+		parallel <- result{code, raw}
+	}()
+	a := e.s.appTaskFind(sid, "", "")
+	for {
+		a.turnMu.Lock()
+		waiting := a.changed != nil
+		a.turnMu.Unlock()
+		if waiting {
+			break
+		}
+		select {
+		case r := <-parallel:
+			t.Fatalf("premature response %+v", r)
+		case <-deadline:
+			t.Fatal("parallel message not waiting")
+		case <-tick.C:
+		}
 	}
 	if after := e.s.chatStoreRead(sid); after.TaskRunPID != before.TaskRunPID || after.Thread != before.Thread {
 		t.Fatalf("parallel changed owner %+v %+v", before, after)
 	}
-	code, raw = appTaskSay(t, e, c, sid, "first continuation", "one")
+	code, raw := appTaskSay(t, e, c, sid, "first continuation", "one")
+	appMode(t, e, "mute")
 	if code != http.StatusOK || !strings.Contains(raw, `"way":"dup"`) {
 		t.Fatalf("pending duplicate %d %s", code, raw)
 	}
@@ -365,9 +383,20 @@ func TestAppTaskContinuationParallelHandshake(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("first stuck")
 	}
+	select {
+	case r := <-parallel:
+		if r.code != http.StatusOK {
+			t.Fatalf("parallel %+v", r)
+		}
+	case <-deadline:
+		t.Fatal("parallel message stuck")
+	}
+	if _, err := e.s.appLive(sid).proc.call("test/finish", map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
 	waitTaskStopped(t, e, sid)
 	log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
-	if strings.Count(log, "turn high") != 2 || strings.Count(log, "resume th-1") != 1 {
+	if strings.Count(log, "steer ") != 1 || strings.Count(log, "turn high") != 2 || strings.Count(log, "resume th-1") != 1 {
 		t.Fatalf("duplicate worker %s", log)
 	}
 }

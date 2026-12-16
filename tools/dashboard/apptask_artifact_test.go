@@ -146,6 +146,12 @@ func TestAppTaskInstalledArtifact(t *testing.T) {
 	if code != http.StatusConflict {
 		t.Fatalf("artifact duplicate: %d %+v", code, again)
 	}
+	for _, way := range []string{"appserver", "dup"} {
+		code, raw := appTaskSay(t, e, c, sid, "Уточнение во время работы", "artifact-follow-up")
+		if code != http.StatusOK || !strings.Contains(raw, `"way":"`+way+`"`) {
+			t.Fatalf("artifact follow-up: %d %s", code, raw)
+		}
+	}
 	resp := doReq(t, c, "DELETE", e.srv.URL+"/api/projects/demo/runs/XR-002", "")
 	said := body(t, resp)
 	if resp.StatusCode != http.StatusOK {
@@ -153,6 +159,9 @@ func TestAppTaskInstalledArtifact(t *testing.T) {
 	}
 	waitAppTaskLockGone(t, e)
 	log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+	if strings.Count(log, "steer ") != 1 || strings.Count(log, "input ") != 1 {
+		t.Fatalf("artifact: ожидался один ход и одно уточнение: %s", log)
+	}
 	if !strings.Contains(log, "turn high") || !strings.Contains(log, `"approvalsReviewer": "auto_review"`) {
 		t.Fatalf("artifact не передал выбор/политику: %s", log)
 	}
@@ -162,7 +171,13 @@ func TestAppTaskInstalledArtifact(t *testing.T) {
 	if values := appContextValues(t, e.proj); len(values) != 1 || values[0] != "autonomous = true\n\n## Автономная работа\n\nSynthetic commit instruction." {
 		t.Fatalf("artifact не передал контекст автономной задачи: %q", values)
 	}
-	t.Log("artifact: HTTP start, task binding, model/effort, devkit-autonomous context, duplicate refusal and stop passed")
+	for _, name := range []string{"app.js", "style.css"} {
+		asset := doReq(t, c, "GET", e.srv.URL+"/assets/"+name, "")
+		if raw := body(t, asset); asset.StatusCode != http.StatusOK || raw != readFile(t, filepath.Join("static", name)) {
+			t.Fatalf("установленный dashboard отдаёт другую версию %s (HTTP %d)", name, asset.StatusCode)
+		}
+	}
+	t.Log("Проверены запуск, уточнение в активном ходе, повтор, остановка и версия интерфейса")
 }
 
 func TestAppTaskContextInstalledArtifact(t *testing.T) {

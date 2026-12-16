@@ -1328,6 +1328,7 @@ func TestAppTaskQueuedSaySavesEffort(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := e.s.chatStoreRead(sid)
+	appMode(t, e, "steer-idle")
 	resp := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/chats/"+sid+"/say", `{"text":"новая реплика","msg_id":"effort-test","effort":"low"}`)
 	raw := body(t, resp)
 	if resp.StatusCode != http.StatusAccepted {
@@ -1415,6 +1416,7 @@ func TestAppTaskQueuedSayChecksModelAtDelivery(t *testing.T) {
 	if params.Model != "модель-codex" {
 		t.Fatalf("автоматическое восстановление потеряло исходную модель: %s", before)
 	}
+	appMode(t, e, "steer-idle")
 	const claim, text = "queued-before-catalog-change", "Реплика из очереди"
 	if code, raw := appTaskSay(t, e, c, sid, text, claim); code != http.StatusAccepted {
 		t.Fatalf("реплика до смены каталога: %d %s", code, raw)

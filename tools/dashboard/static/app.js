@@ -14508,10 +14508,11 @@ function makeEcho(project, box, feedBox, addr, resend, once) {
       if (m.state === "held" && m.queue) {
         mark = stateMark("wait", "в очереди");
         why = m.why || "";
+      } else if (confirmation && m.why === ECHO_LOST_WHY && (m.state === "held" || m.state === "bad")) {
+        mark = stateMark("fail", "доставка не подтверждена");
       } else if (m.state === "held") {
-        const confirmationUnknown = confirmation && m.why === ECHO_LOST_WHY;
-        mark = stateMark("fail", m.unknown || confirmationUnknown ? "доставка не подтверждена" : "не доставлено");
-        why = confirmationUnknown ? "" : m.why || "агенту её не отдали";
+        mark = stateMark("fail", m.unknown ? "доставка не подтверждена" : "не доставлено");
+        why = m.why || "агенту её не отдали";
       } else if (m.state === "bad") {
         mark = stateMark("fail", stopped ? "не ушло" : "не ушло, дожимаю");
         why = m.why || "";
@@ -15681,7 +15682,9 @@ function chatPanel(project, st) {
             if (r.status >= 500) echo.bad(m, r.body.error || "реплика не ушла");
             else echo.held(m, r.body.error || "ответ не принят");
             sayResult(r.body.error || "ответ не принят", true);
-          } else if (!(confirmation && r.body.way === "dup" && !r.body.was)) {
+          } else if (confirmation && r.body.way === "dup" && !r.body.was) {
+            echo.bad(m, ECHO_LOST_WHY);
+          } else {
             if (r.body.wire) m.wire = r.body.wire;
             echo.sent(m);
             if (selection) {
@@ -15692,8 +15695,7 @@ function chatPanel(project, st) {
             else if (r.body.message) sayResult(r.body.message, false);
           }
         }).catch((err) => {
-          if (confirmation) echo.held(m, ECHO_LOST_WHY, undefined, true);
-          else echo.bad(m);
+          echo.bad(m, confirmation ? ECHO_LOST_WHY : undefined);
           console.error(err);
         }).finally(readySend);
         return;

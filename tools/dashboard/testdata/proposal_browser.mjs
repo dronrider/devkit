@@ -55,25 +55,52 @@ try {
   view=await (await context.request.get(base+'/__proposal?id=XR-5')).json();
   assert.equal(view.state.proposals[0].status,'accepted'); assert.equal(view.state.state,'history');
   assert.equal((await context.request.get(base+'/__delivery?mode=restore')).status(),200);
+  let accepted;
+  let interrupted=0;
+  await page.route('**/say',async route=>{
+    if(++interrupted===2) {
+      const upstream=await route.fetch();
+      accepted={status:upstream.status(),body:await upstream.json()};
+    }
+    await route.abort('internetdisconnected');
+  },{times:2});
   await page.reload(); await page.locator('textarea.csay').waitFor();
+  for(const reachedServer of [false,true]) {
+    const lost=page.waitForEvent('requestfailed',request=>request.url().endsWith('/say'));
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await lost;
+    await failed.getByText('доставка не подтверждена',{exact:true}).waitFor();
+    assert.equal(Boolean(accepted),reachedServer);
+    assert.equal(sent.at(-1).msg_id,attempt.msg_id);
+    assert.deepEqual(sent.at(-1).proposal,attempt.proposal);
+    assert.equal(await page.getByText('Ответ по разбору доставлен',{exact:true}).count(),0);
+  }
   response=page.waitForResponse(r=>r.url().endsWith('/say') && r.request().method()==='POST' && r.status()===200);
   await page.evaluate(()=>window.dispatchEvent(new Event('online')));
   const applied=await response;
   assert.equal(sent.at(-1).msg_id,attempt.msg_id);
   assert.deepEqual(sent.at(-1).proposal,attempt.proposal);
-  const {wire}=await applied.json();
+  const duplicate=await applied.json();
+  assert.equal(duplicate.way,'dup');
+  assert.equal(duplicate.was,'ask');
+  assert.equal(accepted.status,200);
+  const {wire}=accepted.body;
   const receipt=JSON.parse(wire.slice('Ответ панели обработан taskctl: '.length));
   assert.deepEqual(receipt.proposal.decisions,answer.decisions);
   assert.deepEqual(receipt.proposal.snapshots,answer.snapshots);
   await page.getByText('Ответ по разбору доставлен',{exact:true}).waitFor();
   await failed.waitFor({state:'detached'});
-  const repeat=await context.request.post(base+'/api/projects/demo/chats/'+sid+'/say',{data:attempt});
-  assert.equal(repeat.status(),200);
-  assert.equal((await repeat.json()).was,'ask');
   view=await (await context.request.get(base+'/__proposal')).json();
   assert.ok(view.state.proposals.every(p=>p.status==='accepted'));
   await page.reload();
   await page.locator('.msg.me').getByText('почему такой исход?',{exact:true}).waitFor();
+  const history=await context.request.get(base+'/api/projects/demo/sessions/'+sid);
+  assert.equal(history.status(),200);
+  const confirmation=(await history.json()).items.find(item=>item.wire===wire);
+  assert.ok(confirmation?.key,'в истории нет канонической квитанции');
+  assert.ok(confirmation.proposal);
+  assert.equal(confirmation.text || '','');
+  assert.equal(await page.locator('[data-message-key="'+confirmation.key+'"]').count(),0,'служебная квитанция оставила пустую строку');
   assert.equal(await page.getByText('Решения по разбору',{exact:true}).count(),0);
   assert.equal(await page.locator('.m-local').count(),0);
 
@@ -100,5 +127,5 @@ try {
   assert.equal(sent.length,beforeReload);
   assert.equal(await page.locator('.askresume').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  console.log(JSON.stringify({comment:true,refresh:true,whole:true,retry:true,conclusion:true,cleanDelivery:true,unknown:true,taskLinks:0,mobile:390}));
+  console.log(JSON.stringify({comment:true,refresh:true,whole:true,retry:true,conclusion:true,cleanDelivery:true,networkRetry:true,unknown:true,taskLinks:0,mobile:390}));
 } finally { await context.close(); await browser.close(); }

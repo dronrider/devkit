@@ -320,6 +320,8 @@ func TestReviewResumeFindsUnregisteredReviewAfterDevelopment(t *testing.T) {
 	if _, err := cmdReviewLevel(root, root, id, 2, "проверяем изменение", CommitOpts{}); err != nil {
 		t.Fatal(err)
 	}
+	gitOut(t, root, "add", filepath.Join("docs", "tasks", id+".md"))
+	gitOut(t, root, "commit", "-m", "запись уровня ревью")
 	path := completeReviewAudit(t, root, id)
 	if _, err := reviewaudit.Create(root, path, id, "", true); err != nil {
 		t.Fatal(err)
@@ -364,6 +366,12 @@ func TestReviewResumeFindsUnregisteredReviewAfterDevelopment(t *testing.T) {
 	gitCommitFiles(t, root, "смена кода", map[string]string{"code.txt": "новая реализация\n"})
 	if out, err := reviewResumeForOwner(root, root, id, home, owner); err != nil || out != "{}" {
 		t.Fatalf("устаревший аудит подменил разработку: %s, %v", out, err)
+	}
+	if _, err := reviewaudit.Create(root, path, id, "", true); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := reviewResumeForOwner(root, root, id, home, owner); err != nil || out != "{}" {
+		t.Fatalf("уровень прежнего кода привязан к новому аудиту: %s, %v", out, err)
 	}
 }
 

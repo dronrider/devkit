@@ -699,6 +699,10 @@ func validateRecordedSnapshot(root, path, id string, r, now Report) error {
 	if e := validateSnapshot(root, path, path, r, now, id); e != nil {
 		return e
 	}
+	return validateReviewedWorktree(root, path, now.HeadSHA)
+}
+
+func validateReviewedWorktree(root, path, sha string) error {
 	// A verdict is attached to HEAD, so reviewed working files must have reached it.
 	out, e := gitRaw(root, "diff", "--name-only", "-z", "HEAD")
 	if e != nil {
@@ -717,7 +721,7 @@ func validateRecordedSnapshot(root, path, id string, r, now Report) error {
 	if e != nil {
 		return e
 	}
-	if head != now.HeadSHA {
+	if head != sha {
 		return fmt.Errorf("HEAD изменился при проверке аудита")
 	}
 	return nil

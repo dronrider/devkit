@@ -15,9 +15,8 @@ func ResumeCheck(root, path, id, levelSHA string) (scope string, progress int, d
 		return "", 0, err
 	}
 	if levelSHA != "" {
-		levelHead, err := git(root, "rev-parse", "--verify", levelSHA+"^{commit}")
-		if err != nil || levelHead != report.HeadSHA && levelHead != snapshot.HeadSHA {
-			return "", 0, fmt.Errorf("уровень ревью не привязан к снимку аудита или текущему HEAD")
+		if err := validateLevelCode(root, path, levelSHA, snapshot.HeadSHA); err != nil {
+			return "", 0, err
 		}
 	}
 	canonical, repairs := canonicalTargetInventory(report, snapshot)
@@ -33,6 +32,25 @@ func ResumeCheck(root, path, id, levelSHA string) (scope string, progress int, d
 	}
 	diagnostic = validateRecordedSnapshot(root, path, id, report, snapshot)
 	return scope, resumeProgress(report, diagnostic), diagnostic
+}
+
+func validateLevelCode(root, path, levelSHA, head string) error {
+	levelHead, err := git(root, "rev-parse", "--verify", levelSHA+"^{commit}")
+	if err != nil {
+		return fmt.Errorf("коммит уровня ревью недоступен: %w", err)
+	}
+	if levelHead != head {
+		changed, err := gitRaw(root, "diff", "--name-only", "--no-renames", "-z", levelHead, head, "--")
+		if err != nil {
+			return fmt.Errorf("код на уровне ревью не сверен: %w", err)
+		}
+		for _, name := range strings.Split(changed, "\x00") {
+			if name != "" && !excluded(root, path, name) {
+				return fmt.Errorf("код %s изменился после записи уровня ревью", name)
+			}
+		}
+	}
+	return validateReviewedWorktree(root, path, head)
 }
 
 func resumeScope(snapshot Report) string {

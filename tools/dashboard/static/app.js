@@ -7489,9 +7489,10 @@ async function wireFeed(project, sid, opts) {
     const bottom = atBottom(scroll);
     const rest = scroll.scrollHeight - scroll.scrollTop;
     const top = scroll.scrollTop;
-    const subs = feedSubs(talk);
+    const visible = talk.filter((item) => !proposalConfirmation(item));
+    const subs = feedSubs(visible);
     const thread = feedThread(subs);
-    const marks = feedMarks(talk).map((m, i) => (m + " " + subs[i]).trim());
+    const marks = feedMarks(visible).map((m, i) => (m + " " + subs[i]).trim());
     // Склеенная пара это одна запись с одним кружком: верхний кусок нити ей
     // достаётся от первой записи пары, нижний от второй. Метки нити едут
     // отдельным полем, а не частью подписи записи: подпись сравнивают при
@@ -7503,15 +7504,15 @@ async function wireFeed(project, sid, opts) {
       if (thread[a].includes("ti-deleg")) out.push("ti-deleg");
       return out.join(" ");
     };
-    if (!talk.length) {
+    if (!visible.length) {
       sync(box, empty ? [{ key: "empty", sign: empty, make: () => el("div", "empty", empty) }] : []);
       if (opts.onFeed) opts.onFeed(talk);
       return;
     }
     const items = [];
     let day = "";
-    for (let i = 0; i < talk.length; i++) {
-      const item = talk[i];
+    for (let i = 0; i < visible.length; i++) {
+      const item = visible[i];
       if (opts.days) {
         const key = localDayKey(item.time);
         if (key && key !== day) {
@@ -7540,7 +7541,7 @@ async function wireFeed(project, sid, opts) {
       // заголовком и счётом ходов был нашей выдумкой, а человек просил видеть
       // работу агента так же, как её видно в vscode. Принадлежность помечена
       // скромно: отступ с полосой слева и точка с подсказкой, чей это ход.
-      const next = talk[i + 1];
+      const next = visible[i + 1];
       if (item.role === "tool" && !item.app && next && next.role === "toolout" && opts.pair &&
         item.sub === next.sub) {
         const mark = (marks[i] + " " + marks[i + 1]).trim();
@@ -8657,7 +8658,6 @@ function chatItem(item, project, sid) {
     const wrap = chatBubble(who, selectionWords(item.text, item.selection), bits.join(", "), "", item.quote ? quoteEl(item) : null);
     wrap.dataset.messageKey = item.key || "";
     wrap.dataset.messageTime = item.time || "";
-    if (item.proposal) wrap.append(proposalAttachment(item.proposal));
     if (item.sel) wrap.append(selFold(item.selFile || "постановка", item.sel));
     // Места экрана стоят при пузыре своим свёрнутым блоком: в самой реплике им
     // места нет, а терять описатель незачем, по нему находят место в коде.
@@ -14503,13 +14503,15 @@ function makeEcho(project, box, feedBox, addr, resend, once) {
       // уходит подсказкой подписи: реплика человека остаётся чистым текстом
       // (DK-1328). Реплика в очереди (вход задачи, очередь харнеса или
       // клиента) зовётся очередью, недоставленная называет причину в подсказке.
+      const confirmation = proposalConfirmation(m);
       let mark, why = "";
       if (m.state === "held" && m.queue) {
         mark = stateMark("wait", "в очереди");
         why = m.why || "";
       } else if (m.state === "held") {
-        mark = stateMark("fail", m.unknown ? "доставка не подтверждена" : "не доставлено");
-        why = m.why || "агенту её не отдали";
+        const confirmationUnknown = confirmation && m.why === ECHO_LOST_WHY;
+        mark = stateMark("fail", m.unknown || confirmationUnknown ? "доставка не подтверждена" : "не доставлено");
+        why = confirmationUnknown ? "" : m.why || "агенту её не отдали";
       } else if (m.state === "bad") {
         mark = stateMark("fail", stopped ? "не ушло" : "не ушло, дожимаю");
         why = m.why || "";
@@ -14535,10 +14537,10 @@ function makeEcho(project, box, feedBox, addr, resend, once) {
           drop(m);
         });
       }
-      const wrap = chatBubble("вы", selectionWords(m.text, m.selection), m.sel ? "с выделением" : "", why, null, mark, off);
+      const text = confirmation ? "Подтверждение разбора" : selectionWords(m.text, m.selection);
+      const wrap = chatBubble("вы", text, m.sel ? "с выделением" : "", why, null, mark, off);
       wrap.classList.add("m-local", "m-" + m.state);
       if (((m.state === "held" && !m.queue) || m.state === "bad") && why) wrap.append(el("div", "mwhy", why));
-      if (m.proposal && m.proposal.mode !== "comment") wrap.append(proposalAttachment(m.proposal));
       if (m.sel) wrap.append(selFold(m.sel.file, m.sel.text));
       for (const c of m.clips || []) {
         if (c.kind === "image" && c.path) wrap.append(shotThumb(shotURL(c.path), c.name || "снимок"));
@@ -14644,6 +14646,7 @@ function makeEcho(project, box, feedBox, addr, resend, once) {
       if (!mine.includes(m) || (m.state !== "wait" && m.state !== "sent")) return;
       m.state = "held";
       m.why = chatIsNew(addr) ? CHAT_WAIT_WHY : ECHO_LOST_WHY;
+      if (proposalConfirmation(m)) m.unknown = true;
       save();
       draw();
       if (out.onHeld) out.onHeld();
@@ -14658,11 +14661,16 @@ function makeEcho(project, box, feedBox, addr, resend, once) {
   // раньше реплики и стоят в её проводе: повтор едет тем же проводом, и файлы
   // второй раз не кладутся.
   if (addr) {
-    for (const rec of echoRead(project, addr)) {
+    const restored = echoRead(project, addr);
+    for (const rec of restored) {
+      // До DK-1815 успешное подтверждение ждало скрытого эха. Полный провод
+      // записывался только после ответа ручки и подтверждает доставку.
+      if (proposalConfirmation(rec) && rec.wire.startsWith("Ответ панели обработан taskctl: ")) continue;
       seq += 1;
       sinceOf.set(rec.id, rec.since);
       mine.push({ ...rec, key: "local-" + seq });
     }
+    if (mine.length !== restored.length) save();
     // echoSweep возвращает нераспознанные записи со старого адреса для
     // показа до следующей пересборки. Сверка может снять такую запись
     // раньше по совпадению ID или текста.
@@ -14697,7 +14705,7 @@ function makeEcho(project, box, feedBox, addr, resend, once) {
       // очередь и не отправляет реплику повторно.
       const waiting = mine.filter((m) => {
         const unconfirmed = m.state === "wait" || (m.state === "held" && m.why === ECHO_LOST_WHY);
-        return unconfirmed && m.persistedClaim && m.wireReady && !m.appMessageID && !m.once && !m.launch;
+        return unconfirmed && m.persistedClaim && m.wireReady && !m.appMessageID && !m.once && !m.launch && !proposalConfirmation(m);
       });
       if (!waiting.length) return;
       const historyIDs = new Set();
@@ -14773,6 +14781,7 @@ function makeEcho(project, box, feedBox, addr, resend, once) {
         retry, scenario, proposal, selection, launch, effortSnapshot };
       sinceOf.set(key, m.since);
       mine.push(m);
+      if (proposalConfirmation(m)) ripen(m);
       // Запись сразу: перерисовка панели во время отправки съедала пузырь
       // вместе с текстом, и первая реплика нового чата пропадала с экрана.
       save();
@@ -14794,8 +14803,12 @@ function makeEcho(project, box, feedBox, addr, resend, once) {
     // разговору оставлял ленту без единой реплики до приезда транскрипта.
     sent(m) {
       if (!mine.includes(m)) return;
-      m.state = "sent";
       wait = ECHO_FIRST;
+      if (proposalConfirmation(m)) {
+        drop(m);
+        return;
+      }
+      m.state = "sent";
       save();
       draw();
       ripen(m);
@@ -15660,6 +15673,7 @@ function chatPanel(project, st) {
     const go = (wire) => {
       echo.wire(m, wire);
       if (selection || scenario || proposal) {
+        const confirmation = proposalConfirmation(m);
         api(chatsURL(project) + "/" + encodeURIComponent(st.sid) + "/say", {
           method: "POST", body: { text: selection ? wire : text, msg_id: m.id, ...(selection ? { selection } : scenario ? { scenario } : { proposal }) },
         }).then((r) => {
@@ -15667,16 +15681,21 @@ function chatPanel(project, st) {
             if (r.status >= 500) echo.bad(m, r.body.error || "реплика не ушла");
             else echo.held(m, r.body.error || "ответ не принят");
             sayResult(r.body.error || "ответ не принят", true);
-          } else {
+          } else if (!(confirmation && r.body.way === "dup" && !r.body.was)) {
             if (r.body.wire) m.wire = r.body.wire;
             echo.sent(m);
             if (selection) {
               askPickConfirm(askPick, selection);
               askPickWire(feed, ta, askPick);
             }
-            if (r.body.message) sayResult(r.body.message, false);
+            if (confirmation) sayResult("Ответ по разбору доставлен", false);
+            else if (r.body.message) sayResult(r.body.message, false);
           }
-        }).catch((err) => { echo.bad(m); console.error(err); }).finally(readySend);
+        }).catch((err) => {
+          if (confirmation) echo.held(m, ECHO_LOST_WHY, undefined, true);
+          else echo.bad(m);
+          console.error(err);
+        }).finally(readySend);
         return;
       }
       if (way.kind === "task") {
@@ -22755,14 +22774,6 @@ function sameSelection(a, b) {
   return Boolean(a && b && selectionIdentity(a) === selectionIdentity(b));
 }
 
-function proposalAttachment(proposal) {
-  const card = el("details", "selection-attachment proposal-attachment");
-  card.open = true;
-  card.append(el("summary", "", "Решения по разбору"));
-  const entries = proposal.results || proposal.decisions || [];
-  for (const d of entries) {
-    const action = d.result || (d.action === "accept" ? "подтвердить" : "отклонить");
-    card.append(el("p", "", [d.source, d.proposal, action, d.reason].filter(Boolean).join(": ")));
-  }
-  return card;
+function proposalConfirmation({ proposal, text }) {
+  return Boolean(proposal && proposal.mode !== "comment" && !String(text || "").trim());
 }

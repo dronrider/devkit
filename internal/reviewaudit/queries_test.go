@@ -165,6 +165,28 @@ func entry(a, b string) {
 			}
 		})
 	}
+	t.Run("accepted inputs count while calls are pending", func(t *testing.T) {
+		rule.Applicability, rule.Result = "applicable", "pending"
+		rule.Evidence = valid()
+		rule.Evidence[0].Result, rule.Evidence[2].Result = "pending", "pending"
+		for i := range rule.Evidence {
+			rule.Evidence[i].Location = object
+			rule.Evidence[i].Observation = "Проверен вход адаптера."
+		}
+		report := Report{BaseSHA: base, CodeHash: codeHash, Rules: []Rule{rule}}
+		err := checkQueryEvidence(root, path, "", path, report)
+		if err == nil || !strings.Contains(err.Error(), "для pending заполните facts.question") {
+			t.Fatalf("открытый calls потерян: %v", err)
+		}
+		if got := resumeProgress(report, err); got != 1 {
+			t.Fatalf("принятый inputs должен засчитываться отдельно от calls: %d", got)
+		}
+		rule.Evidence[1].QueryInputs = nil
+		err = checkQueryEvidence(root, path, "", path, report)
+		if got := resumeProgress(report, err); got != 0 {
+			t.Fatalf("отклонённый inputs засчитан: %d, %v", got, err)
+		}
+	})
 }
 
 func TestQueryLimitsCoverEachRelatedEntry(t *testing.T) {

@@ -119,57 +119,60 @@ func checkQueryRule(rule Rule, source *evidenceSource, auditPath, codeHash strin
 	goSource := newQueryGoSource(source)
 	var issues []error
 	for _, object := range rule.Objects {
-		if err := checkQueryObject(object, objects[object], rule.QueryEntries[object], source, goSource, auditPath, codeHash); err != nil {
-			issues = append(issues, newObjectIssue(queryRule, evidenceKey{object: object}, "%w", err))
-		}
+		issues = append(issues, checkQueryObject(object, objects[object], rule.QueryEntries[object], source, goSource, auditPath, codeHash))
 	}
 	return errors.Join(issues...)
 }
 
 func checkQueryObject(object string, entries map[string]Evidence, candidates []QueryEntryTarget, source *evidenceSource, goSource *queryGoSource, auditPath, codeHash string) error {
 	calls, inputs, batch := entries["calls"], entries["inputs"], entries["batch"]
+	var issues []error
+	reject := func(check string, err error) {
+		if err != nil {
+			issues = append(issues, newObjectIssue(queryRule, evidenceKey{object: object, check: check}, "%w", err))
+		}
+	}
 	if calls.Result == "not_applicable" || inputs.Result == "not_applicable" || batch.Result == "not_applicable" {
 		if calls.Result == "not_applicable" && inputs.Result == "not_applicable" && batch.Result == "not_applicable" {
-			var issues []error
 			for _, e := range []Evidence{calls, inputs, batch} {
 				_, err := source.line(e.Location)
-				issues = append(issues, err)
+				reject(e.Check, err)
 			}
-			return errors.Join(issues...)
+		} else {
+			reject("", fmt.Errorf("у операции смешаны применимые и неприменимые подпроверки"))
 		}
-		return fmt.Errorf("у операции смешаны применимые и неприменимые подпроверки")
+		return errors.Join(issues...)
 	}
 	_, locationErr := source.line(object)
-	var issues []error
-	issues = append(issues, locationErr)
+	reject("", locationErr)
 	if inputs.Result == "checked" {
-		issues = append(issues, checkQueryInputs(object, inputs.QueryInputs, source, goSource))
+		reject("inputs", checkQueryInputs(object, inputs.QueryInputs, source, goSource))
 	}
 	if inputs.Result == "pending" || inputs.Result == "checked" {
-		issues = append(issues, checkQueryEntries(inputs, candidates, goSource))
+		reject("inputs", checkQueryEntries(inputs, candidates, goSource))
 	}
 	if inputs.Result == "pending" {
-		issues = append(issues, checkQueryInputGap(inputs, source))
+		reject("inputs", checkQueryInputGap(inputs, source))
 	}
 	if calls.Result == "checked" {
-		issues = append(issues, checkQueryCalls(object, calls.QueryCalls, inputs.QueryInputs, inputs.Result == "checked", source, goSource, auditPath, codeHash))
+		reject("calls", checkQueryCalls(object, calls.QueryCalls, inputs.QueryInputs, inputs.Result == "checked", source, goSource, auditPath, codeHash))
 	}
 	if calls.Result == "pending" {
 		questions := calls.Facts["question"]
 		if len(questions) != 1 {
-			issues = append(issues, fmt.Errorf("calls: для pending заполните facts.question с недостающей проверкой"))
+			reject("calls", fmt.Errorf("calls: для pending заполните facts.question с недостающей проверкой"))
 		} else {
-			issues = append(issues, checkReviewFact("question", questions[0], source))
+			reject("calls", checkReviewFact("question", questions[0], source))
 		}
 	}
 	if batch.Result == "checked" || batch.Result == "violated" {
 		if calls.Result != "checked" || inputs.Result != "checked" {
-			issues = append(issues, fmt.Errorf("batch требует завершённых calls и inputs"))
+			reject("batch", fmt.Errorf("batch требует завершённых calls и inputs"))
 		}
 		if batch.Result == "checked" && calls.QueryCalls != nil &&
 			calls.QueryCalls.One != nil && calls.QueryCalls.Two != nil &&
 			*calls.QueryCalls.Two > *calls.QueryCalls.One && strings.TrimSpace(batch.QueryJustification) == "" {
-			issues = append(issues, fmt.Errorf("batch: укажите обоснование поштучных запросов"))
+			reject("batch", fmt.Errorf("batch: укажите обоснование поштучных запросов"))
 		}
 	}
 	return errors.Join(issues...)

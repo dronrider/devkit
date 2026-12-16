@@ -21,6 +21,9 @@ type appTaskMessage struct {
 	Effort   string `json:"effort,omitempty"`
 	Sent     bool   `json:"sent,omitempty"`
 	Accepted bool   `json:"accepted,omitempty"`
+	// Уточнение уже направлено в активный ход. Повторять его отдельным
+	// ходом после рестарта нельзя, даже если подтверждение не дошло.
+	Steering bool `json:"steering,omitempty"`
 }
 
 func (s *server) appTaskQueue(sid string, change func(*[]appTaskMessage) bool) error {
@@ -83,11 +86,15 @@ func (s *server) appTaskQueueAdd(sid, claim, text string, effort ...string) (app
 	if entry.Claim == "" {
 		entry.Claim = entry.ID
 	}
+	return s.appTaskQueueInsert(sid, entry)
+}
+
+func (s *server) appTaskQueueInsert(sid string, entry appTaskMessage) (appTaskMessage, error) {
 	conflict := false
 	err := s.appTaskQueue(sid, func(entries *[]appTaskMessage) bool {
 		for _, old := range *entries {
 			if old.Claim == entry.Claim {
-				conflict = !old.Accepted && old.Text != text
+				conflict = !old.Accepted && old.Text != entry.Text
 				entry = old
 				return false
 			}
@@ -151,7 +158,7 @@ func (s *server) appTaskQueueNext(sid string) (appTaskMessage, error) {
 	var entry appTaskMessage
 	err := s.appTaskQueue(sid, func(entries *[]appTaskMessage) bool {
 		for _, candidate := range *entries {
-			if !candidate.Accepted {
+			if !candidate.Accepted && !candidate.Steering {
 				entry = candidate
 				break
 			}
@@ -174,7 +181,21 @@ func (s *server) appTaskQueueMark(sid, id string, delivery appTaskDelivery) erro
 				entry.Sent, entry.Accepted = delivery.sent, delivery.accepted
 				if delivery.accepted {
 					entry.Text = ""
+					entry.Steering = false
 				}
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// Снять резерв уточнения можно только по явному отказу клиента.
+func (s *server) appTaskSteerRejected(sid, id string) error {
+	return s.appTaskQueue(sid, func(entries *[]appTaskMessage) bool {
+		for i, e := range *entries {
+			if e.ID == id && e.Steering {
+				*entries = append((*entries)[:i], (*entries)[i+1:]...)
 				return true
 			}
 		}

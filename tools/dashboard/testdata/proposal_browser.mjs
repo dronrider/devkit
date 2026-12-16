@@ -11,8 +11,6 @@ await context.addInitScript(() => {
 
 try {
   assert.equal((await context.request.post(base+'/api/login',{data:{token}})).status(),200);
-  const initial = await (await context.request.get(base+'/__proposal')).json();
-  const [p1] = initial.state.proposals.map(p=>p.id);
   const page=await context.newPage(); const sent=[];
   page.on('request',(r)=>{ if(r.method()==='POST' && r.url().endsWith('/say')) sent.push(r.postDataJSON()); });
   await page.goto(base+'/#demo/chat/'+sid);
@@ -44,7 +42,12 @@ try {
   assert.equal((await context.request.get(base+'/__delivery?mode=break')).status(),200);
   response=page.waitForResponse(r=>r.url().endsWith('/say') && r.request().method()==='POST');
   await page.getByRole('button',{name:'По рекомендации',exact:true}).click(); assert.equal((await response).status(),502);
-  const answer=sent.at(-1).proposal;
+  const failed=page.locator('.m-local').filter({hasText:'Подтверждение разбора'});
+  await failed.getByText(/доставка агенту/).waitFor();
+  assert.equal(await failed.locator('details').count(),0);
+  const attempt=sent.at(-1);
+  assert.equal(attempt.text,'');
+  const answer=attempt.proposal;
   assert.equal(answer.decisions.length,3);
   assert.ok(answer.snapshots.every(s=>s.revision>0));
   view=await (await context.request.get(base+'/__proposal')).json();
@@ -54,11 +57,48 @@ try {
   assert.equal((await context.request.get(base+'/__delivery?mode=restore')).status(),200);
   await page.reload(); await page.locator('textarea.csay').waitFor();
   response=page.waitForResponse(r=>r.url().endsWith('/say') && r.request().method()==='POST' && r.status()===200);
-  await page.evaluate(()=>window.dispatchEvent(new Event('online'))); await response;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const applied=await response;
+  assert.equal(sent.at(-1).msg_id,attempt.msg_id);
+  assert.deepEqual(sent.at(-1).proposal,attempt.proposal);
+  const {wire}=await applied.json();
+  const receipt=JSON.parse(wire.slice('Ответ панели обработан taskctl: '.length));
+  assert.deepEqual(receipt.proposal.decisions,answer.decisions);
+  assert.deepEqual(receipt.proposal.snapshots,answer.snapshots);
+  await page.getByText('Ответ по разбору доставлен',{exact:true}).waitFor();
+  await failed.waitFor({state:'detached'});
+  const repeat=await context.request.post(base+'/api/projects/demo/chats/'+sid+'/say',{data:attempt});
+  assert.equal(repeat.status(),200);
+  assert.equal((await repeat.json()).was,'ask');
   view=await (await context.request.get(base+'/__proposal')).json();
   assert.ok(view.state.proposals.every(p=>p.status==='accepted'));
-  await page.reload(); await page.locator('.msg.me .proposal-attachment').filter({hasText:p1}).first().waitFor();
+  await page.reload();
+  await page.locator('.msg.me').getByText('почему такой исход?',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Решения по разбору',{exact:true}).count(),0);
+  assert.equal(await page.locator('.m-local').count(),0);
+
+  const pendingKey='devkit.chat.pend.demo/'+sid;
+  await page.evaluate(({key,proposal,wire})=>{
+    const born=Date.now()-120000;
+    const common={text:'',proposal,born,since:born,why:'дошло ли, неизвестно'};
+    localStorage.setItem(key,JSON.stringify([
+      {...common,id:'legacy-success',wire,state:'held'},
+      {...common,id:'legacy-unknown',wire:'',state:'held'},
+      {...common,id:'in-flight',wire:'',state:'wait'},
+    ]));
+  },{key:pendingKey,proposal:answer,wire});
+  const beforeReload=sent.length;
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelectorAll('.m-local.m-held').length===2);
+  for(const pending of await page.locator('.m-local').all()) {
+    await pending.getByText('Подтверждение разбора',{exact:true}).waitFor();
+    await pending.getByText('доставка не подтверждена',{exact:true}).waitFor();
+    assert.equal(await pending.getByText('не доставлено',{exact:true}).count(),0);
+    assert.equal(await pending.locator('details').count(),0);
+  }
+  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).some(row=>row.id==='legacy-success'),pendingKey),false);
+  assert.equal(sent.length,beforeReload);
   assert.equal(await page.locator('.askresume').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  console.log(JSON.stringify({comment:true,refresh:true,whole:true,retry:true,conclusion:true,actionsOnly:true,taskLinks:0,mobile:390}));
+  console.log(JSON.stringify({comment:true,refresh:true,whole:true,retry:true,conclusion:true,cleanDelivery:true,unknown:true,taskLinks:0,mobile:390}));
 } finally { await context.close(); await browser.close(); }

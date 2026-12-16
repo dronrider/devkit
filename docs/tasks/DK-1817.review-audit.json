@@ -10,12 +10,13 @@
       "tools/dashboard/appchat.go:1360 - текущий ход, без второго запуска.",
       "tools/dashboard/apptask_queue.go:161 - неподтверждённый steer не попадает в новый заказ.",
       "tools/dashboard/static/app.js:12285 - причина в раскрывающемся списке.",
-      "tools/dashboard/apptask_artifact_test.go:162 - один запуск, повтор и остановка установленного бинаря."
+      "tools/dashboard/apptask_artifact_test.go:162 - один запуск, повтор и остановка установленного бинаря.",
+      "tools/dashboard/testdata/poc_taskpanel.mjs:64 - Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор."
     ]
   },
   "base_sha": "2ddc5893c88c62aca658f0a74a4aa5820f734eb0",
-  "code_hash": "91941245707fed8221f070f5a21358081826c841371b278ca6e120dd9f0959f1",
-  "head_sha": "214d3caa5c91762c7fc10ef8ea55ea775bdb0667",
+  "code_hash": "40b0b87af976ced6190f6172104f1901409fc5bf99169841da486700e37ee0e8",
+  "head_sha": "7973fd24ea8f679f5be125ed708042e154ee7a73",
   "id": "DK-1817",
   "rules": [
     {
@@ -1668,6 +1669,10 @@
         {
           "path": "tools/dashboard/testdata/narrow_scroll.js",
           "reason": "Операций с БД и коллекций запросов нет. Обмен JSONL и файлы."
+        },
+        {
+          "path": "tools/dashboard/testdata/poc_taskpanel.mjs",
+          "reason": "Стенд формирует макет панели в памяти, запросов к БД нет."
         }
       ],
       "id": "common-architecture:ARCH-018",
@@ -1834,7 +1839,7 @@
           },
           "result_evidence": {
             "word": "Send",
-            "returned": "appSend -> return d.result(err). Отправка в обычный app-server возвращает ошибку доставки либо nil. Занятый разговор принимает steer без старта.",
+            "returned": "appSend -\u003e return d.result(err). Отправка в обычный app-server возвращает ошибку доставки либо nil. Занятый разговор принимает steer без старта.",
             "return_at": "tools/dashboard/appchat.go:911",
             "consumer": "s.appSendResponse(w, sid, claim, s.appSend(c, text)) - Отправка в обычный app-server возвращает ошибку доставки либо nil. Занятый разговор принимает steer без старта.",
             "consumer_at": "tools/dashboard/appchat.go:1536"
@@ -1856,7 +1861,7 @@
           },
           "write_evidence": {
             "word": "Send",
-            "target": "appSend -> err = c.steer(turn, text, d)",
+            "target": "appSend -\u003e err = c.steer(turn, text, d)",
             "value": "Отправка в обычный app-server возвращает ошибку доставки либо nil. Занятый разговор принимает steer без старта.",
             "write_at": "tools/dashboard/appchat.go:903"
           }
@@ -1894,7 +1899,7 @@
           },
           "result_evidence": {
             "word": "steer",
-            "returned": "steer -> return err. Уточнение адресовано текущему ходу JSONL через turn/steer. Вызывающий проверяет ошибку RPC и факт подтверждения. Вызов в месте использования: err = c.steer(turn, text, d)",
+            "returned": "steer -\u003e return err. Уточнение адресовано текущему ходу JSONL через turn/steer. Вызывающий проверяет ошибку RPC и факт подтверждения. Вызов в месте использования: err = c.steer(turn, text, d)",
             "return_at": "tools/dashboard/appchat.go:929",
             "consumer": "err = c.steer(turn, text, d) - Уточнение адресовано текущему ходу JSONL через turn/steer. Вызывающий проверяет ошибку RPC и факт подтверждения.",
             "consumer_at": "tools/dashboard/appchat.go:903"
@@ -1915,7 +1920,7 @@
           },
           "write_evidence": {
             "word": "steer",
-            "target": "steer -> _, err := c.proc.callResult(\"turn/steer\", map[string]any{",
+            "target": "steer -\u003e _, err := c.proc.callResult(\"turn/steer\", map[string]any{",
             "value": "Уточнение адресовано текущему ходу JSONL через turn/steer. Вызывающий проверяет ошибку RPC и факт подтверждения.",
             "write_at": "tools/dashboard/appchat.go:916"
           }
@@ -1969,7 +1974,7 @@
           },
           "result_evidence": {
             "word": "Rejection",
-            "returned": "appSteerRejection -> return rejected.Message == \"no active turn to steer\",. Классификатор отказа уточнения возвращает два bool о завершении или несовпадении. Не меняет состояние. Вызов в месте использования: inactive, mismatch := appSteerRejection(turn, cause)",
+            "returned": "appSteerRejection -\u003e return rejected.Message == \"no active turn to steer\",. Классификатор отказа уточнения возвращает два bool о завершении или несовпадении. Не меняет состояние. Вызов в месте использования: inactive, mismatch := appSteerRejection(turn, cause)",
             "return_at": "tools/dashboard/appchat.go:955",
             "consumer": "inactive, mismatch := appSteerRejection(turn, cause) - Классификатор отказа уточнения возвращает два bool о завершении или несовпадении. Не меняет состояние.",
             "consumer_at": "tools/dashboard/appchat.go:960"
@@ -2038,7 +2043,7 @@
           },
           "result_evidence": {
             "word": "Steer",
-            "returned": "appRetryRejectedSteer -> return ended. Разрешение повторной отправки после отказа сверяет локальное завершение и idle нити. Возвращает bool, при idle завершает ход.",
+            "returned": "appRetryRejectedSteer -\u003e return ended. Разрешение повторной отправки после отказа сверяет локальное завершение и idle нити. Возвращает bool, при idle завершает ход.",
             "return_at": "tools/dashboard/appchat.go:968",
             "consumer": "if s.appRetryRejectedSteer(c, turn, err, deadline.C) { - Разрешение повторной отправки после отказа сверяет локальное завершение и idle нити. Возвращает bool, при idle завершает ход.",
             "consumer_at": "tools/dashboard/appchat.go:907"
@@ -2062,7 +2067,7 @@
           },
           "write_evidence": {
             "word": "Steer",
-            "target": "appRetryRejectedSteer -> c.endTurnLocked()",
+            "target": "appRetryRejectedSteer -\u003e c.endTurnLocked()",
             "value": "Разрешение повторной отправки после отказа сверяет локальное завершение и idle нити. Возвращает bool, при idle завершает ход.",
             "write_at": "tools/dashboard/appchat.go:987"
           }
@@ -2115,7 +2120,7 @@
           },
           "result_evidence": {
             "word": "Steer",
-            "returned": "appTaskSteer -> return true. Уточнение в рабочий ход резервирует ключ и пишет HTTP-ответ. true завершает обработку, false даёт ждать следующий ход после явного отказа.",
+            "returned": "appTaskSteer -\u003e return true. Уточнение в рабочий ход резервирует ключ и пишет HTTP-ответ. true завершает обработку, false даёт ждать следующий ход после явного отказа.",
             "return_at": "tools/dashboard/appchat.go:1304",
             "consumer": "if turn != \"\" \u0026\u0026 s.appTaskSteer(w, c, turn, text, claim) { - Уточнение в рабочий ход резервирует ключ и пишет HTTP-ответ. true завершает обработку, false даёт ждать следующий ход после явного отказа.",
             "consumer_at": "tools/dashboard/appchat.go:1360"
@@ -2138,7 +2143,7 @@
           },
           "write_evidence": {
             "word": "Steer",
-            "target": "appTaskSteer -> entry, err := s.appTaskQueueInsert(c.sid, appTaskMessage{ID: id, Claim: key, Text: text, Sent: true, Steering: true})",
+            "target": "appTaskSteer -\u003e entry, err := s.appTaskQueueInsert(c.sid, appTaskMessage{ID: id, Claim: key, Text: text, Sent: true, Steering: true})",
             "value": "Уточнение в рабочий ход резервирует ключ и пишет HTTP-ответ. true завершает обработку, false даёт ждать следующий ход после явного отказа.",
             "write_at": "tools/dashboard/appchat.go:1276"
           }
@@ -2190,7 +2195,7 @@
           },
           "write_evidence": {
             "word": "Say",
-            "target": "appSay -> if turn != \"\" \u0026\u0026 s.appTaskSteer(w, c, turn, text, claim) {",
+            "target": "appSay -\u003e if turn != \"\" \u0026\u0026 s.appTaskSteer(w, c, turn, text, claim) {",
             "value": "Реплика app-server в рабочем чате вызывает обработчик уточнения. Возвращает ответ HTTP через writer.",
             "write_at": "tools/dashboard/appchat.go:1360"
           }
@@ -2250,7 +2255,7 @@
           },
           "write_evidence": {
             "word": "Response",
-            "target": "appSendResponse -> writeJSON(w, http.StatusBadGateway, map[string]string{\"refused\": msg})",
+            "target": "appSendResponse -\u003e writeJSON(w, http.StatusBadGateway, map[string]string{\"refused\": msg})",
             "value": "Ответ на отправку передаёт в HTTP неопределённый статус через refused и фиксирует ключ.",
             "write_at": "tools/dashboard/appchat.go:1550"
           }
@@ -2296,7 +2301,7 @@
           },
           "result_evidence": {
             "word": "Turn",
-            "returned": "nextTurn -> return a.changed. Ожидание следующего хода возвращает общий канал, создавая его по необходимости. Вызов в месте использования: changed := a.nextTurn()",
+            "returned": "nextTurn -\u003e return a.changed. Ожидание следующего хода возвращает общий канал, создавая его по необходимости. Вызов в месте использования: changed := a.nextTurn()",
             "return_at": "tools/dashboard/apptask.go:303",
             "consumer": "changed := a.nextTurn() - Ожидание следующего хода возвращает общий канал, создавая его по необходимости.",
             "consumer_at": "tools/dashboard/appchat.go:1346"
@@ -2318,7 +2323,7 @@
           },
           "write_evidence": {
             "word": "Turn",
-            "target": "nextTurn -> a.changed = make(chan struct{})",
+            "target": "nextTurn -\u003e a.changed = make(chan struct{})",
             "value": "Ожидание следующего хода возвращает общий канал, создавая его по необходимости.",
             "write_at": "tools/dashboard/apptask.go:301"
           }
@@ -2370,7 +2375,7 @@
           },
           "write_evidence": {
             "word": "Turn",
-            "target": "signalTurn -> close(a.changed)",
+            "target": "signalTurn -\u003e close(a.changed)",
             "value": "Сигнал смены хода закрывает канал всех ожидающих и сбрасывает указатель.",
             "write_at": "tools/dashboard/apptask.go:310"
           }
@@ -2430,7 +2435,7 @@
           },
           "write_evidence": {
             "word": "Close",
-            "target": "appTaskClose -> delete(s.appTasks, a.sid)",
+            "target": "appTaskClose -\u003e delete(s.appTasks, a.sid)",
             "value": "Закрытие рабочего конвейера снимает владельца из карты и уведомляет ожидающих.",
             "write_at": "tools/dashboard/apptask.go:334"
           }
@@ -2484,7 +2489,7 @@
           },
           "result_evidence": {
             "word": "Pass",
-            "returned": "appTaskPass -> return nil. Проход задачи запускает один заказ. Отказ или завершение возвращается серверу сокета как error. Вызов в месте использования: err = s.appTaskPass(a, p, conn)",
+            "returned": "appTaskPass -\u003e return nil. Проход задачи запускает один заказ. Отказ или завершение возвращается серверу сокета как error. Вызов в месте использования: err = s.appTaskPass(a, p, conn)",
             "return_at": "tools/dashboard/apptask.go:572",
             "consumer": "err = s.appTaskPass(a, p, conn) - Проход задачи запускает один заказ. Отказ или завершение возвращается серверу сокета как error.",
             "consumer_at": "tools/dashboard/apptask.go:372"
@@ -2507,7 +2512,7 @@
           },
           "write_evidence": {
             "word": "Pass",
-            "target": "appTaskPass -> turnID, err := s.appRequestTurn(c, start, params, nil)",
+            "target": "appTaskPass -\u003e turnID, err := s.appRequestTurn(c, start, params, nil)",
             "value": "Проход задачи запускает один заказ. Отказ или завершение возвращается серверу сокета как error.",
             "write_at": "tools/dashboard/apptask.go:526"
           }
@@ -2568,7 +2573,7 @@
           "object": "tools/dashboard/apptask_artifact_test.go:134#TestAppTaskInstalledArtifact",
           "check": "writes",
           "location": "tools/dashboard/apptask_artifact_test.go:162",
-          "observation": "Проверка установленного бинаря сверяет один запуск и одно уточнение в журнале стенда и побайтовое совпадение ресурсов. Запись фикстуры через appArtifactEnv -> appArtifactRestartable -> копия dashboard.",
+          "observation": "Проверка установленного бинаря сверяет один запуск и одно уточнение в журнале стенда и побайтовое совпадение ресурсов. Запись фикстуры через appArtifactEnv -\u003e appArtifactRestartable -\u003e копия dashboard.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -2583,7 +2588,7 @@
           },
           "write_evidence": {
             "word": "Artifact",
-            "target": "TestAppTaskInstalledArtifact -> appArtifactEnv -> appArtifactRestartable -> копия dashboard",
+            "target": "TestAppTaskInstalledArtifact -\u003e appArtifactEnv -\u003e appArtifactRestartable -\u003e копия dashboard",
             "value": "if err = os.WriteFile(copyPath, raw, 0755); err != nil {",
             "write_at": "tools/dashboard/apptask_artifact_test.go:45"
           }
@@ -2644,7 +2649,7 @@
           "object": "tools/dashboard/apptask_continuation_test.go:32#TestAppTaskContinuationLifecycle",
           "check": "writes",
           "location": "tools/dashboard/apptask_continuation_test.go:92",
-          "observation": "Проверка жизненного цикла продолжения после остановки подтверждает приём параллельного уточнения в той же нити. Запись фикстуры через appTaskEnv -> файл fake-app-mode во временном проекте.",
+          "observation": "Проверка жизненного цикла продолжения после остановки подтверждает приём параллельного уточнения в той же нити. Запись фикстуры через appTaskEnv -\u003e файл fake-app-mode во временном проекте.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -2659,7 +2664,7 @@
           },
           "write_evidence": {
             "word": "Lifecycle",
-            "target": "TestAppTaskContinuationLifecycle -> appTaskEnv -> файл fake-app-mode во временном проекте",
+            "target": "TestAppTaskContinuationLifecycle -\u003e appTaskEnv -\u003e файл fake-app-mode во временном проекте",
             "value": "if err := os.WriteFile(filepath.Join(e.proj, \"fake-app-mode\"), []byte(mode), 0644); err != nil {",
             "write_at": "tools/dashboard/apptask_regression_test.go:46"
           }
@@ -2727,7 +2732,7 @@
           "object": "tools/dashboard/apptask_continuation_test.go:313#TestAppTaskContinuationParallelHandshake",
           "check": "writes",
           "location": "tools/dashboard/apptask_continuation_test.go:399",
-          "observation": "Проверка параллельного запроса в момент установления связи ждёт готовности и считает возобновления и уточнения. Запись фикстуры через appTaskEnv -> файл fake-app-mode во временном проекте.",
+          "observation": "Проверка параллельного запроса в момент установления связи ждёт готовности и считает возобновления и уточнения. Запись фикстуры через appTaskEnv -\u003e файл fake-app-mode во временном проекте.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -2743,7 +2748,7 @@
           },
           "write_evidence": {
             "word": "Handshake",
-            "target": "TestAppTaskContinuationParallelHandshake -> appTaskEnv -> файл fake-app-mode во временном проекте",
+            "target": "TestAppTaskContinuationParallelHandshake -\u003e appTaskEnv -\u003e файл fake-app-mode во временном проекте",
             "value": "if err := os.WriteFile(filepath.Join(e.proj, \"fake-app-mode\"), []byte(mode), 0644); err != nil {",
             "write_at": "tools/dashboard/apptask_regression_test.go:46"
           }
@@ -2805,7 +2810,7 @@
           },
           "result_evidence": {
             "word": "Add",
-            "returned": "appTaskQueueAdd -> return s.appTaskQueueInsert(sid, entry). Добавление реплики с effort в очередь передаёт готовую запись в общую вставку. Возвращает принятую или существующую запись и ошибку. Вызов в месте использования: entry, err := s.appTaskQueueAdd(sid, claim, text, effort)",
+            "returned": "appTaskQueueAdd -\u003e return s.appTaskQueueInsert(sid, entry). Добавление реплики с effort в очередь передаёт готовую запись в общую вставку. Возвращает принятую или существующую запись и ошибку. Вызов в месте использования: entry, err := s.appTaskQueueAdd(sid, claim, text, effort)",
             "return_at": "tools/dashboard/apptask_queue.go:89",
             "consumer": "entry, err := s.appTaskQueueAdd(sid, claim, text, effort) - Добавление реплики с effort в очередь передаёт готовую запись в общую вставку. Возвращает принятую или существующую запись и ошибку.",
             "consumer_at": "tools/dashboard/apptask_recovery.go:41"
@@ -2829,7 +2834,7 @@
           },
           "write_evidence": {
             "word": "Add",
-            "target": "appTaskQueueAdd -> return s.appTaskQueueInsert(sid, entry)",
+            "target": "appTaskQueueAdd -\u003e return s.appTaskQueueInsert(sid, entry)",
             "value": "Добавление реплики с effort в очередь передаёт готовую запись в общую вставку. Возвращает принятую или существующую запись и ошибку.",
             "write_at": "tools/dashboard/apptask_queue.go:89"
           }
@@ -2891,7 +2896,7 @@
           },
           "result_evidence": {
             "word": "Insert",
-            "returned": "appTaskQueueInsert -> return entry, err. Вставка готовой реплики в очередь сравнивает claim под замком и возвращает сохранённое сообщение или конфликт. Вызов в месте использования: entry, err := s.appTaskQueueInsert(c.sid, appTaskMessage{ID: id, Claim: key, Text: text, Sent: true, Steering: true})",
+            "returned": "appTaskQueueInsert -\u003e return entry, err. Вставка готовой реплики в очередь сравнивает claim под замком и возвращает сохранённое сообщение или конфликт. Вызов в месте использования: entry, err := s.appTaskQueueInsert(c.sid, appTaskMessage{ID: id, Claim: key, Text: text, Sent: true, Steering: true})",
             "return_at": "tools/dashboard/apptask_queue.go:108",
             "consumer": "entry, err := s.appTaskQueueInsert(c.sid, appTaskMessage{ID: id, Claim: key, Text: text, Sent: true, Steering: true}) - Вставка готовой реплики в очередь сравнивает claim под замком и возвращает сохранённое сообщение или конфликт.",
             "consumer_at": "tools/dashboard/appchat.go:1276"
@@ -2915,7 +2920,7 @@
           },
           "write_evidence": {
             "word": "Insert",
-            "target": "appTaskQueueInsert -> *entries = append(*entries, entry)",
+            "target": "appTaskQueueInsert -\u003e *entries = append(*entries, entry)",
             "value": "Вставка готовой реплики в очередь сравнивает claim под замком и возвращает сохранённое сообщение или конфликт.",
             "write_at": "tools/dashboard/apptask_queue.go:102"
           }
@@ -2977,7 +2982,7 @@
           },
           "result_evidence": {
             "word": "Next",
-            "returned": "appTaskQueueNext -> return entry, err. Выбор следующего заказа возвращает первую доступную реплику без Steering и Accepted и ошибку чтения. Callback не пишет файл. Вызов в месте использования: entry, err := s.appTaskQueueNext(a.sid)",
+            "returned": "appTaskQueueNext -\u003e return entry, err. Выбор следующего заказа возвращает первую доступную реплику без Steering и Accepted и ошибку чтения. Callback не пишет файл. Вызов в месте использования: entry, err := s.appTaskQueueNext(a.sid)",
             "return_at": "tools/dashboard/apptask_queue.go:168",
             "consumer": "entry, err := s.appTaskQueueNext(a.sid) - Выбор следующего заказа возвращает первую доступную реплику без Steering и Accepted и ошибку чтения. Callback не пишет файл.",
             "consumer_at": "tools/dashboard/apptask_recovery.go:128"
@@ -3047,7 +3052,7 @@
           },
           "result_evidence": {
             "word": "Mark",
-            "returned": "appTaskQueueMark -> return s.appTaskQueue(sid, func(entries *[]appTaskMessage) bool {. Отметка доставки в очереди меняет sent и accepted по ID. После подтверждения очищает текст, возвращает ошибку записи. Вызов в месте использования: if saveErr := s.appTaskQueueMark(c.sid, id, appTaskDelivery{sent: true, accepted: true}); saveErr != nil {",
+            "returned": "appTaskQueueMark -\u003e return s.appTaskQueue(sid, func(entries *[]appTaskMessage) bool {. Отметка доставки в очереди меняет sent и accepted по ID. После подтверждения очищает текст, возвращает ошибку записи. Вызов в месте использования: if saveErr := s.appTaskQueueMark(c.sid, id, appTaskDelivery{sent: true, accepted: true}); saveErr != nil {",
             "return_at": "tools/dashboard/apptask_queue.go:177",
             "consumer": "if saveErr := s.appTaskQueueMark(c.sid, id, appTaskDelivery{sent: true, accepted: true}); saveErr != nil { - Отметка доставки в очереди меняет sent и accepted по ID. После подтверждения очищает текст, возвращает ошибку записи.",
             "consumer_at": "tools/dashboard/appchat.go:1299"
@@ -3071,7 +3076,7 @@
           },
           "write_evidence": {
             "word": "Mark",
-            "target": "appTaskQueueMark -> entry.Sent, entry.Accepted = delivery.sent, delivery.accepted",
+            "target": "appTaskQueueMark -\u003e entry.Sent, entry.Accepted = delivery.sent, delivery.accepted",
             "value": "Отметка доставки в очереди меняет sent и accepted по ID. После подтверждения очищает текст, возвращает ошибку записи.",
             "write_at": "tools/dashboard/apptask_queue.go:181"
           }
@@ -3133,7 +3138,7 @@
           },
           "result_evidence": {
             "word": "Rejected",
-            "returned": "appTaskSteerRejected -> return s.appTaskQueue(sid, func(entries *[]appTaskMessage) bool {. Обработка явного отказа удаляет только резерв отклонённого уточнения. Вызывающий проверяет ошибку записи. Вызов в месте использования: if releaseErr := s.appTaskSteerRejected(c.sid, id); releaseErr != nil {",
+            "returned": "appTaskSteerRejected -\u003e return s.appTaskQueue(sid, func(entries *[]appTaskMessage) bool {. Обработка явного отказа удаляет только резерв отклонённого уточнения. Вызывающий проверяет ошибку записи. Вызов в месте использования: if releaseErr := s.appTaskSteerRejected(c.sid, id); releaseErr != nil {",
             "return_at": "tools/dashboard/apptask_queue.go:195",
             "consumer": "if releaseErr := s.appTaskSteerRejected(c.sid, id); releaseErr != nil { - Обработка явного отказа удаляет только резерв отклонённого уточнения. Вызывающий проверяет ошибку записи.",
             "consumer_at": "tools/dashboard/appchat.go:1307"
@@ -3157,7 +3162,7 @@
           },
           "write_evidence": {
             "word": "Rejected",
-            "target": "appTaskSteerRejected -> *entries = append((*entries)[:i], (*entries)[i+1:]...)",
+            "target": "appTaskSteerRejected -\u003e *entries = append((*entries)[:i], (*entries)[i+1:]...)",
             "value": "Обработка явного отказа удаляет только резерв отклонённого уточнения. Вызывающий проверяет ошибку записи.",
             "write_at": "tools/dashboard/apptask_queue.go:198"
           }
@@ -3225,7 +3230,7 @@
           },
           "write_evidence": {
             "word": "Unknown",
-            "target": "appTaskSteerUnknown -> writeJSON(w, http.StatusBadGateway, map[string]string{\"refused\": \"Codex не подтвердил приём уточнения. Возможно, оно уже доставлено.\"})",
+            "target": "appTaskSteerUnknown -\u003e writeJSON(w, http.StatusBadGateway, map[string]string{\"refused\": \"Codex не подтвердил приём уточнения. Возможно, оно уже доставлено.\"})",
             "value": "Неизвестная судьба уточнения явно возвращается клиенту через HTTP 502 refused.",
             "write_at": "tools/dashboard/apptask_recovery.go:37"
           }
@@ -3293,7 +3298,7 @@
           },
           "write_evidence": {
             "word": "Say",
-            "target": "appTaskAcceptSay -> entry, err := s.appTaskQueueAdd(sid, claim, text, effort)",
+            "target": "appTaskAcceptSay -\u003e entry, err := s.appTaskQueueAdd(sid, claim, text, effort)",
             "value": "Приём реплики задачи сверяет ключ в очереди и выдаёт статус ожидания, повтора или неопределённости.",
             "write_at": "tools/dashboard/apptask_recovery.go:41"
           }
@@ -3355,7 +3360,7 @@
           },
           "result_evidence": {
             "word": "State",
-            "returned": "appTaskQueueState -> return entry, pending, err. Чтение состояния очереди возвращает запись по ключу, признак ожидания и ошибку. Callback неизменно возвращает false. Вызов в месте использования: entry, waiting, err := s.appTaskQueueState(sid, claim)",
+            "returned": "appTaskQueueState -\u003e return entry, pending, err. Чтение состояния очереди возвращает запись по ключу, признак ожидания и ошибку. Callback неизменно возвращает false. Вызов в месте использования: entry, waiting, err := s.appTaskQueueState(sid, claim)",
             "return_at": "tools/dashboard/apptask_recovery.go:72",
             "consumer": "entry, waiting, err := s.appTaskQueueState(sid, claim) - Чтение состояния очереди возвращает запись по ключу, признак ожидания и ошибку. Callback неизменно возвращает false.",
             "consumer_at": "tools/dashboard/appchat.go:1324"
@@ -3423,7 +3428,7 @@
           },
           "write_evidence": {
             "word": "Receipt",
-            "target": "appTaskReceipt -> writeJSON(w, http.StatusOK, map[string]string{\"way\": \"dup\", \"was\": \"appserver\", \"app_message_id\": entry.ID})",
+            "target": "appTaskReceipt -\u003e writeJSON(w, http.StatusOK, map[string]string{\"way\": \"dup\", \"was\": \"appserver\", \"app_message_id\": entry.ID})",
             "value": "Ответ о квитанции возвращает ID через HTTP после проверки проекта и сеанса без подачи в нить.",
             "write_at": "tools/dashboard/apptask_recovery.go:95"
           }
@@ -3498,7 +3503,7 @@
           "object": "tools/dashboard/apptask_recovery_test.go:1311#TestAppTaskQueuedSaySavesEffort",
           "check": "writes",
           "location": "tools/dashboard/apptask_recovery_test.go:1353",
-          "observation": "Проверка сохранения глубины у отложенной реплики сверяет low без смены запуска и нити. Запись фикстуры через appTaskEnv -> файл fake-app-mode во временном проекте.",
+          "observation": "Проверка сохранения глубины у отложенной реплики сверяет low без смены запуска и нити. Запись фикстуры через appTaskEnv -\u003e файл fake-app-mode во временном проекте.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -3515,7 +3520,7 @@
           },
           "write_evidence": {
             "word": "Effort",
-            "target": "TestAppTaskQueuedSaySavesEffort -> appTaskEnv -> файл fake-app-mode во временном проекте",
+            "target": "TestAppTaskQueuedSaySavesEffort -\u003e appTaskEnv -\u003e файл fake-app-mode во временном проекте",
             "value": "if err := os.WriteFile(filepath.Join(e.proj, \"fake-app-mode\"), []byte(mode), 0644); err != nil {",
             "write_at": "tools/dashboard/apptask_regression_test.go:46"
           }
@@ -3604,7 +3609,7 @@
           "object": "tools/dashboard/apptask_recovery_test.go:1386#TestAppTaskQueuedSayChecksModelAtDelivery",
           "check": "writes",
           "location": "tools/dashboard/apptask_recovery_test.go:1437",
-          "observation": "Проверка актуальности модели при доставке ставит устаревшую модель в запись и исключает новый input. Запись фикстуры через appTaskEnv -> файл fake-app-mode во временном проекте.",
+          "observation": "Проверка актуальности модели при доставке ставит устаревшую модель в запись и исключает новый input. Запись фикстуры через appTaskEnv -\u003e файл fake-app-mode во временном проекте.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -3623,7 +3628,7 @@
           },
           "write_evidence": {
             "word": "Delivery",
-            "target": "TestAppTaskQueuedSayChecksModelAtDelivery -> appTaskEnv -> файл fake-app-mode во временном проекте",
+            "target": "TestAppTaskQueuedSayChecksModelAtDelivery -\u003e appTaskEnv -\u003e файл fake-app-mode во временном проекте",
             "value": "if err := os.WriteFile(filepath.Join(e.proj, \"fake-app-mode\"), []byte(mode), 0644); err != nil {",
             "write_at": "tools/dashboard/apptask_regression_test.go:46"
           }
@@ -3698,7 +3703,7 @@
           "object": "tools/dashboard/apptask_test.go:701#TestAppTaskQueueUsesReplyEffort",
           "check": "writes",
           "location": "tools/dashboard/apptask_test.go:753",
-          "observation": "Проверка глубины каждой реплики в очереди сверяет low и high по переданным параметрам заказов. Запись фикстуры через appTaskEnv -> файл fake-app-mode во временном проекте.",
+          "observation": "Проверка глубины каждой реплики в очереди сверяет low и high по переданным параметрам заказов. Запись фикстуры через appTaskEnv -\u003e файл fake-app-mode во временном проекте.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -3715,7 +3720,7 @@
           },
           "write_evidence": {
             "word": "Effort",
-            "target": "TestAppTaskQueueUsesReplyEffort -> appTaskEnv -> файл fake-app-mode во временном проекте",
+            "target": "TestAppTaskQueueUsesReplyEffort -\u003e appTaskEnv -\u003e файл fake-app-mode во временном проекте",
             "value": "if err := os.WriteFile(filepath.Join(e.proj, \"fake-app-mode\"), []byte(mode), 0644); err != nil {",
             "write_at": "tools/dashboard/apptask_regression_test.go:46"
           }
@@ -3783,7 +3788,7 @@
           "object": "tools/dashboard/apptask_test.go:812#TestAppTaskLiveFollowUp",
           "check": "writes",
           "location": "tools/dashboard/apptask_test.go:866",
-          "observation": "Проверка уточнения активной задачи сравнивает журнал клиента, ключ в ленте и ответы после вытеснения ключа. Запись фикстуры через appTaskEnv -> файл fake-app-mode во временном проекте.",
+          "observation": "Проверка уточнения активной задачи сравнивает журнал клиента, ключ в ленте и ответы после вытеснения ключа. Запись фикстуры через appTaskEnv -\u003e файл fake-app-mode во временном проекте.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -3799,7 +3804,7 @@
           },
           "write_evidence": {
             "word": "Up",
-            "target": "TestAppTaskLiveFollowUp -> appTaskEnv -> файл fake-app-mode во временном проекте",
+            "target": "TestAppTaskLiveFollowUp -\u003e appTaskEnv -\u003e файл fake-app-mode во временном проекте",
             "value": "if err := os.WriteFile(filepath.Join(e.proj, \"fake-app-mode\"), []byte(mode), 0644); err != nil {",
             "write_at": "tools/dashboard/apptask_regression_test.go:46"
           }
@@ -3860,7 +3865,7 @@
           "object": "tools/dashboard/board_test.go:1777#TestBoardBlockChipFits",
           "check": "writes",
           "location": "tools/dashboard/board_test.go:1790",
-          "observation": "Проверка ширины чипа на доске исключает его из шапки и измеряет ширину выбора в настоящем Chromium. Запись фикстуры через chromeStand -> временная страница стенда.",
+          "observation": "Проверка ширины чипа на доске исключает его из шапки и измеряет ширину выбора в настоящем Chromium. Запись фикстуры через chromeStand -\u003e временная страница стенда.",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -3875,7 +3880,7 @@
           },
           "write_evidence": {
             "word": "Fits",
-            "target": "TestBoardBlockChipFits -> chromeStand -> временная страница стенда",
+            "target": "TestBoardBlockChipFits -\u003e chromeStand -\u003e временная страница стенда",
             "value": "if err := os.WriteFile(page, []byte(html), 0o644); err != nil {",
             "write_at": "tools/dashboard/tasks_test.go:1898"
           }
@@ -3920,7 +3925,7 @@
           },
           "result_evidence": {
             "word": "Ring",
-            "returned": "pulseRing -> return wrap;",
+            "returned": "pulseRing -\u003e return wrap;",
             "return_at": "tools/dashboard/static/app.js:12147",
             "consumer": "else slot.replaceChildren(pulseRing(project, p));",
             "consumer_at": "tools/dashboard/static/app.js:12346"
@@ -3942,7 +3947,7 @@
           },
           "write_evidence": {
             "word": "Ring",
-            "target": "pulseRing -> wrap.setAttribute(\"aria-label\", tip);",
+            "target": "pulseRing -\u003e wrap.setAttribute(\"aria-label\", tip);",
             "write_at": "tools/dashboard/static/app.js:12144",
             "value": "Возвращает элемент wrap для слота. В aria-label включена причина остановки."
           }
@@ -3994,7 +3999,7 @@
           },
           "write_evidence": {
             "word": "Pop",
-            "target": "fillPop -> if (p \u0026\u0026 p.parked \u0026\u0026 p.block) pop.append(el(\"div\", \"prow pempty pwhy\", p.block));",
+            "target": "fillPop -\u003e if (p \u0026\u0026 p.parked \u0026\u0026 p.block) pop.append(el(\"div\", \"prow pempty pwhy\", p.block));",
             "write_at": "tools/dashboard/static/app.js:12285",
             "value": "Вставляет текст причины в существующий список при parked."
           }
@@ -4046,7 +4051,7 @@
           },
           "write_evidence": {
             "word": "Ring",
-            "target": "wireRing -> else slot.replaceChildren(pulseRing(project, p));",
+            "target": "wireRing -\u003e else slot.replaceChildren(pulseRing(project, p));",
             "write_at": "tools/dashboard/static/app.js:12346",
             "value": "Связывает слот кольца с ответом pulse и периодическим обновлением."
           }
@@ -4098,7 +4103,7 @@
           },
           "write_evidence": {
             "word": "Run",
-            "target": "standRun -> document.title = [",
+            "target": "standRun -\u003e document.title = [",
             "write_at": "tools/dashboard/testdata/chat_head.js:49",
             "value": "Запускает сценарий и записывает размеры в document.title, ошибки передаются обработчику catch."
           }
@@ -4140,6 +4145,37 @@
           "location": "tools/dashboard/testdata/narrow_scroll.js:162",
           "observation": "Константа, без записи. Константа разметки шапки используется как часть вкладки chat без чипа ожидания.",
           "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/testdata/poc_taskpanel.mjs:63#pop",
+          "check": "meaning",
+          "result": "checked",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:63",
+          "observation": "pop обозначает всплывающий список внутри ringwrap, именно там проверяется полная причина блокировки.",
+          "symbol": "pop",
+          "word_checks": [
+            {
+              "word": "pop",
+              "meaning": "Всплывающий список",
+              "fact": "pop обозначает всплывающий список внутри ringwrap, именно там проверяется полная причина блокировки.",
+              "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/testdata/poc_taskpanel.mjs:63#pop",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:63",
+          "observation": "Локальная константа узла, не функция."
+        },
+        {
+          "object": "tools/dashboard/testdata/poc_taskpanel.mjs:63#pop",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:63",
+          "observation": "Чтение существующего DOM в byClass и dump, узел не меняется."
         }
       ],
       "files": [
@@ -4243,6 +4279,12 @@
           "objects": [
             "tools/dashboard/testdata/narrow_scroll.js:162#CHAT_HEAD"
           ]
+        },
+        {
+          "path": "tools/dashboard/testdata/poc_taskpanel.mjs",
+          "objects": [
+            "tools/dashboard/testdata/poc_taskpanel.mjs:63#pop"
+          ]
         }
       ],
       "id": "common-style:STYLE-001",
@@ -4279,7 +4321,8 @@
         "tools/dashboard/static/app.js:12274#fillPop",
         "tools/dashboard/static/app.js:12341#wireRing",
         "tools/dashboard/testdata/chat_head.js:10#standRun",
-        "tools/dashboard/testdata/narrow_scroll.js:162#CHAT_HEAD"
+        "tools/dashboard/testdata/narrow_scroll.js:162#CHAT_HEAD",
+        "tools/dashboard/testdata/poc_taskpanel.mjs:63#pop"
       ],
       "reason": "Имена операций сопоставлены с реализацией, вызывающим местом и эффектом.",
       "result": "checked",
@@ -4578,13 +4621,20 @@
           "location": "tools/dashboard/static/app.js:12285",
           "observation": "Вместо ringBlockSay клиент помещает причину в список кольца. Вызов wireRing оставляет в слоте только pulseRing, кнопки chatHead и чип карточки задачи сохранены.",
           "result": "checked"
+        },
+        {
+          "object": "TestStaticTaskPanelBlocked",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked"
         }
       ],
       "id": "common-style:STYLE-008",
       "objects": [
-        "wireRing"
+        "wireRing",
+        "TestStaticTaskPanelBlocked"
       ],
-      "reason": "Вместо ringBlockSay клиент помещает причину в список кольца. Вызов wireRing оставляет в слоте только pulseRing, кнопки chatHead и чип карточки задачи сохранены.",
+      "reason": "Вместо ringBlockSay клиент помещает причину в список кольца. Вызов wireRing оставляет в слоте только pulseRing, кнопки chatHead и чип карточки задачи сохранены. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение."
@@ -5374,6 +5424,117 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/dashboard/testdata/poc_taskpanel.mjs:1",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked",
+          "comment_quote": "Стенд панели, открытой по заблокированной задаче без разговоров (ветка poc-chat).",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:35",
+                "text": "Ответ /chats задаёт пустой список.",
+                "quote": "Стенд панели, открытой по заблокированной задаче без разговоров (ветка poc-chat).",
+                "value": "if (path.includes(\"/chats\")) return { chats: [], models: [] };",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:40",
+                "text": "Вход в панель DK-466 ведёт к проверке кольца, пустого состояния и поля.",
+                "quote": "Разбор снимка пользователя по DK-466, три замечания разом.",
+                "value": "const st = await sandbox.chatState(\"demo\", \"DK-466\", board);",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:56",
+                "text": "Сценарий запрещает число в центре кольца.",
+                "quote": "Первое: в шапке горел красный моргающий кружок с цифрой 1.",
+                "value": "if (allByClass(ring, \"rnum\").length) {",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:31",
+                "text": "Тест подставляет parked без работающих агентов.",
+                "quote": "Это ожидание самой строки, живых сессий за ней нет ни одной, и читалось оно тревогой без объяснения.",
+                "value": "count: 0, working: 0, waiting: 1, parked: true, block: BLOCK };",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:12285",
+                "text": "Состояние parked убирает анимацию ореола, а fillPop выводит полную причину.",
+                "quote": "Блокировка это состояние, а не событие: кольцо больше не моргает, а причину ожидания можно прочитать в списке кольца.",
+                "value": "if (p \u0026\u0026 p.parked \u0026\u0026 p.block) pop.append(el(\"div\", \"prow pempty pwhy\", p.block));",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:77",
+                "text": "Проверка исключает лишнее сообщение заголовка.",
+                "quote": "Второе: панель говорила о пустоте дважды, заголовком «Чатов пока нет» и припиской в ленте «чатов тут пока нет, заведите новый кнопкой +».",
+                "value": "if (said.includes(\"Чатов пока нет\")) {",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:74",
+                "text": "При пустом списке поле чата не повторяет приглашение.",
+                "quote": "Второе сообщение рассчитано на пустой список, а не на открытую панель задачи.",
+                "value": "if (said.includes(\"чатов тут пока нет\")) {",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:90",
+                "text": "Поле агента проверяется на старое обращение.",
+                "quote": "Третье: поле ввода звало «Ответ задаче DK-466...».",
+                "value": "if (hint.includes(\"Ответ задаче\")) {",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:93",
+                "text": "Требуется общий текст приглашения.",
+                "quote": "Плашка казённая, и место ей нейтральное, как в обычном чате.",
+                "value": "if (hint !== \"Написать агенту...\") {",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/pulse_test.go:892",
+                "text": "Go запускает этот же Node-стенд с текущим app.js.",
+                "quote": "Зовётся: node testdata/poc_taskpanel.mjs static/app.js",
+                "value": "out, err := exec.Command(node, filepath.Join(\"testdata\", \"poc_taskpanel.mjs\"),",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+                "text": "Стенд защищает доступ к причине в панели задачи без чатов и не требует выводить её отдельной плашкой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/testdata/poc_taskpanel.mjs:61",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked",
+          "comment_quote": "Причина доступна внутри кольца и не занимает место рядом с названием.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:67",
+                "text": "Условие исключает чип и второе вхождение всей причины.",
+                "quote": "Причина доступна внутри кольца и не занимает место рядом с названием.",
+                "value": "if (byClass(head, \"cwhy\") || dump(head).split(BLOCK).length !== 2) {",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+                "text": "Стенд защищает доступ к причине в панели задачи без чатов и не требует выводить её отдельной плашкой."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -5460,6 +5621,13 @@
           "objects": [
             "tools/dashboard/testdata/narrow_scroll.js:161"
           ]
+        },
+        {
+          "path": "tools/dashboard/testdata/poc_taskpanel.mjs",
+          "objects": [
+            "tools/dashboard/testdata/poc_taskpanel.mjs:1",
+            "tools/dashboard/testdata/poc_taskpanel.mjs:61"
+          ]
         }
       ],
       "id": "common-style:STYLE-015",
@@ -5481,9 +5649,11 @@
         "tools/dashboard/board_test.go:1768",
         "tools/dashboard/board_test.go:1783",
         "tools/dashboard/testdata/narrow_scroll.js:161",
-        "tools/dashboard/static/app.js:12343"
+        "tools/dashboard/static/app.js:12343",
+        "tools/dashboard/testdata/poc_taskpanel.mjs:1",
+        "tools/dashboard/testdata/poc_taskpanel.mjs:61"
       ],
-      "reason": "Повтор допускает только классифицированный отказ -32600. На активной нити ждут события окончания либо тайм-аута. Запуск стартует внутри appTaskPass. Ожидаемый ID фиксируется до ответа клиента. Выход или начало прохода закрывают канал. При исчезновении владельца повторный appSay проверяет continuation. Изменение effort обновляет CxEffort перед сохранением сессии. Закрытие общего канала освобождает все подписки. При ClassifyUI заказ проходит отдельный guard, очередь пропущена. После чтения нити guard повторяет сверку состояния. Стенд очищает реестр перед запросом на продолжение. До обращения к Codex флаг резервирует отправку. После рестарта резерв исключён из кандидатов на новый заказ. Только ветка rejected удаляет резерв. По claim читается запись очереди. Чтение квитанции проходит раньше захвата claim. Стенд сохраняет прежнее обозначение модели перед обработкой. steer-idle имитирует отказ на границе. Восстановление сохраняет порядок при непустой очереди. Chromium измеряет две области. Сверяется отсутствие чипа в шапке и размер выбора. Проверяется нижняя граница зоны нажатия. Одна загрузка с параметром all отдаёт обе группы измерений. Блокированный статус формирует pwhy внутри списка. При следующем опросе имеющийся узел вызывает ringFill без замены контейнера.",
+      "reason": "Повтор допускает только классифицированный отказ -32600. На активной нити ждут события окончания либо тайм-аута. Запуск стартует внутри appTaskPass. Ожидаемый ID фиксируется до ответа клиента. Выход или начало прохода закрывают канал. При исчезновении владельца повторный appSay проверяет continuation. Изменение effort обновляет CxEffort перед сохранением сессии. Закрытие общего канала освобождает все подписки. При ClassifyUI заказ проходит отдельный guard, очередь пропущена. После чтения нити guard повторяет сверку состояния. Стенд очищает реестр перед запросом на продолжение. До обращения к Codex флаг резервирует отправку. После рестарта резерв исключён из кандидатов на новый заказ. Только ветка rejected удаляет резерв. По claim читается запись очереди. Чтение квитанции проходит раньше захвата claim. Стенд сохраняет прежнее обозначение модели перед обработкой. steer-idle имитирует отказ на границе. Восстановление сохраняет порядок при непустой очереди. Chromium измеряет две области. Сверяется отсутствие чипа в шапке и размер выбора. Проверяется нижняя граница зоны нажатия. Одна загрузка с параметром all отдаёт обе группы измерений. Блокированный статус формирует pwhy внутри списка. При следующем опросе имеющийся узел вызывает ringFill без замены контейнера. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "common-style",
       "targets": [
@@ -5733,13 +5903,20 @@
           "location": "tools/dashboard/apptask_test.go:870",
           "observation": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок.",
           "result": "checked"
+        },
+        {
+          "object": "TestStaticTaskPanelBlocked",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-001",
       "objects": [
-        "TestAppTaskLiveFollowUp"
+        "TestAppTaskLiveFollowUp",
+        "TestStaticTaskPanelBlocked"
       ],
-      "reason": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок.",
+      "reason": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`."
@@ -5752,13 +5929,20 @@
           "location": "tools/dashboard/apptask_test.go:870",
           "observation": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок.",
           "result": "checked"
+        },
+        {
+          "object": "TestStaticTaskPanelBlocked",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-002",
       "objects": [
-        "TestAppTaskLiveFollowUp"
+        "TestAppTaskLiveFollowUp",
+        "TestStaticTaskPanelBlocked"
       ],
-      "reason": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок.",
+      "reason": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
@@ -5777,14 +5961,21 @@
           "location": "tools/dashboard/testdata/chat_head.js:30",
           "observation": "Дополнительный Chromium-прогон TestReviewWidth открывал кольцо в окнах 320, 350, 360, 390, 1280. Ширина названия 27, 57, 51, 81, 78 px. Список с причиной влезал во все окна. Подмена данных в live_mock локальная.",
           "result": "checked"
+        },
+        {
+          "object": "TestStaticTaskPanelBlocked",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-003",
       "objects": [
         "TestAppTaskLiveFollowUp",
-        "TestStaticChatShutLook"
+        "TestStaticChatShutLook",
+        "TestStaticTaskPanelBlocked"
       ],
-      "reason": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок. Дополнительный Chromium-прогон TestReviewWidth открывал кольцо в окнах 320, 350, 360, 390, 1280. Ширина названия 27, 57, 51, 81, 78 px. Список с причиной влезал во все окна. Подмена данных в live_mock локальная.",
+      "reason": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок. Дополнительный Chromium-прогон TestReviewWidth открывал кольцо в окнах 320, 350, 360, 390, 1280. Ширина названия 27, 57, 51, 81, 78 px. Список с причиной влезал во все окна. Подмена данных в live_mock локальная. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов."
@@ -6047,6 +6238,38 @@
               }
             ]
           }
+        },
+        {
+          "object": "TestStaticTaskPanelBlocked",
+          "location": "tools/dashboard/pulse_test.go:887",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/pulse_test.go:887",
+                "text": "Стенд заблокированной задачи"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/pulse_test.go:892",
+                "text": "Запускает node и mock DOM без сети."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/pulse_test.go:887",
+                "text": "Отдельного запуска только юнитов у dashboard нет. Go запускает тест со внешним процессом."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/pulse_test.go:892",
+                "text": "devkitctl test tools/dashboard -run ^TestStaticTaskPanelBlocked$ -v"
+              }
+            ]
+          }
         }
       ],
       "id": "common-tests:TEST-004",
@@ -6058,9 +6281,10 @@
         "TestAppTaskQueuedSayChecksModelAtDelivery",
         "TestAppTaskQueueUsesReplyEffort",
         "TestAppTaskLiveFollowUp",
-        "TestBoardBlockChipFits"
+        "TestBoardBlockChipFits",
+        "TestStaticTaskPanelBlocked"
       ],
-      "reason": "Проверка установленного бинаря сверяет один запуск и одно уточнение в журнале стенда и побайтовое совпадение ресурсов. Проверка жизненного цикла продолжения после остановки подтверждает приём параллельного уточнения в той же нити. Проверка параллельного запроса в момент установления связи ждёт готовности и считает возобновления и уточнения. Проверка сохранения глубины у отложенной реплики сверяет low без смены запуска и нити. Проверка актуальности модели при доставке ставит устаревшую модель в запись и исключает новый input. Проверка глубины каждой реплики в очереди сверяет low и high по переданным параметрам заказов. Проверка уточнения активной задачи сравнивает журнал клиента, ключ в ленте и ответы после вытеснения ключа. Проверка ширины чипа на доске исключает его из шапки и измеряет ширину выбора в настоящем Chromium.",
+      "reason": "Проверка установленного бинаря сверяет один запуск и одно уточнение в журнале стенда и побайтовое совпадение ресурсов. Проверка жизненного цикла продолжения после остановки подтверждает приём параллельного уточнения в той же нити. Проверка параллельного запроса в момент установления связи ждёт готовности и считает возобновления и уточнения. Проверка сохранения глубины у отложенной реплики сверяет low без смены запуска и нити. Проверка актуальности модели при доставке ставит устаревшую модель в запись и исключает новый input. Проверка глубины каждой реплики в очереди сверяет low и high по переданным параметрам заказов. Проверка уточнения активной задачи сравнивает журнал клиента, ключ в ленте и ответы после вытеснения ключа. Проверка ширины чипа на доске исключает его из шапки и измеряет ширину выбора в настоящем Chromium. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск."
@@ -6639,6 +6863,126 @@
               }
             ]
           }
+        },
+        {
+          "object": "Полнота причины в списке",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+                "text": "Полнота причины в списке",
+                "quote": "if (!pop || !dump(pop).includes(BLOCK)) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+                "text": "DOM, построенный chatHead после settle()"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+                "text": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Полнота причины в списке",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+                "text": "Полнота причины в списке",
+                "quote": "if (!pop || !dump(pop).includes(BLOCK)) {",
+                "related": "tools/dashboard/testdata/poc_taskpanel.mjs:40"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/pulse_test.go:892",
+                "text": "Node поднимает изолированную панель с синтетическими данными.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/testdata/chat_head.js:31",
+                "text": "В TestStaticChatShutLook есть активная сессия и длинная причина, здесь отдельный случай без сессий.",
+                "value": "integration"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Единственность причины в шапке",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:67",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:67",
+                "text": "Единственность причины в шапке",
+                "quote": "if (byClass(head, \"cwhy\") || dump(head).split(BLOCK).length !== 2) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:67",
+                "text": "DOM, построенный chatHead после settle()"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:67",
+                "text": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Единственность причины в шапке",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:67",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/testdata/poc_taskpanel.mjs:67",
+                "text": "Единственность причины в шапке",
+                "quote": "if (byClass(head, \"cwhy\") || dump(head).split(BLOCK).length !== 2) {",
+                "related": "tools/dashboard/testdata/poc_taskpanel.mjs:40"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/pulse_test.go:892",
+                "text": "Node поднимает изолированную панель с синтетическими данными.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/testdata/chat_head.js:31",
+                "text": "В TestStaticChatShutLook есть активная сессия и длинная причина, здесь отдельный случай без сессий.",
+                "value": "integration"
+              }
+            ]
+          }
         }
       ],
       "id": "common-tests:TEST-005",
@@ -6650,9 +6994,11 @@
         "TestAppTaskQueuedSayChecksModelAtDelivery",
         "TestAppTaskQueueUsesReplyEffort",
         "TestAppTaskLiveFollowUp",
-        "TestBoardBlockChipFits"
+        "TestBoardBlockChipFits",
+        "Полнота причины в списке",
+        "Единственность причины в шапке"
       ],
-      "reason": "Проверка установленного бинаря сверяет один запуск и одно уточнение в журнале стенда и побайтовое совпадение ресурсов. Проверка жизненного цикла продолжения после остановки подтверждает приём параллельного уточнения в той же нити. Проверка параллельного запроса в момент установления связи ждёт готовности и считает возобновления и уточнения. Проверка сохранения глубины у отложенной реплики сверяет low без смены запуска и нити. Проверка актуальности модели при доставке ставит устаревшую модель в запись и исключает новый input. Проверка глубины каждой реплики в очереди сверяет low и high по переданным параметрам заказов. Проверка уточнения активной задачи сравнивает журнал клиента, ключ в ленте и ответы после вытеснения ключа. Проверка ширины чипа на доске исключает его из шапки и измеряет ширину выбора в настоящем Chromium.",
+      "reason": "Проверка установленного бинаря сверяет один запуск и одно уточнение в журнале стенда и побайтовое совпадение ресурсов. Проверка жизненного цикла продолжения после остановки подтверждает приём параллельного уточнения в той же нити. Проверка параллельного запроса в момент установления связи ждёт готовности и считает возобновления и уточнения. Проверка сохранения глубины у отложенной реплики сверяет low без смены запуска и нити. Проверка актуальности модели при доставке ставит устаревшую модель в запись и исключает новый input. Проверка глубины каждой реплики в очереди сверяет low и high по переданным параметрам заказов. Проверка уточнения активной задачи сравнивает журнал клиента, ключ в ленте и ответы после вытеснения ключа. Проверка ширины чипа на доске исключает его из шапки и измеряет ширину выбора в настоящем Chromium. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию."
@@ -6677,15 +7023,22 @@
           "location": "tools/dashboard/apptask_test.go:881",
           "observation": "При удалении записи ленты TestAppTaskLiveFollowUp/mute обнаружил отсутствие пользовательской записи.",
           "result": "checked"
+        },
+        {
+          "object": "TestStaticTaskPanelBlocked",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-006",
       "objects": [
         "TestAppTaskLiveFollowUp",
         "Мутация 844",
-        "Мутация 881"
+        "Мутация 881",
+        "TestStaticTaskPanelBlocked"
       ],
-      "reason": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок. При подмене проверки ack.TurnID на непустую строку TestAppTaskLiveFollowUp/steer-wrong-ack упал с ошибочным HTTP 200 вместо 502. При удалении записи ленты TestAppTaskLiveFollowUp/mute обнаружил отсутствие пользовательской записи.",
+      "reason": "На 470881c0e regcheck --base main дал отказ старой ветки и успех новой для TestAppTaskLiveFollowUp и TestStaticChatShutLook. Подмена исхода на неверный turnId проверяет отсутствие подтверждения. Отдельный прогон с потерей ключей на первом SHA воспроизвёл два steer. Новый тест явно сверяет число отправок. При подмене проверки ack.TurnID на непустую строку TestAppTaskLiveFollowUp/steer-wrong-ack упал с ошибочным HTTP 200 вместо 502. При удалении записи ленты TestAppTaskLiveFollowUp/mute обнаружил отсутствие пользовательской записи. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`."
@@ -6907,13 +7260,20 @@
           "location": "tools/dashboard/static/app.js:12285",
           "observation": "Вместо ringBlockSay клиент помещает причину в список кольца. Вызов wireRing оставляет в слоте только pulseRing, кнопки chatHead и чип карточки задачи сохранены.",
           "result": "checked"
+        },
+        {
+          "object": "TestStaticTaskPanelBlocked",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked"
         }
       ],
       "id": "project-architecture:block-746f66466c253955",
       "objects": [
-        "wireRing"
+        "wireRing",
+        "TestStaticTaskPanelBlocked"
       ],
-      "reason": "Вместо ringBlockSay клиент помещает причину в список кольца. Вызов wireRing оставляет в слоте только pulseRing, кнопки chatHead и чип карточки задачи сохранены.",
+      "reason": "Вместо ringBlockSay клиент помещает причину в список кольца. Вызов wireRing оставляет в слоте только pulseRing, кнопки chatHead и чип карточки задачи сохранены. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "project-architecture",
       "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484)."
@@ -7265,13 +7625,20 @@
           "location": "tools/dashboard/testdata/chat_head.js:30",
           "observation": "Дополнительный Chromium-прогон TestReviewWidth открывал кольцо в окнах 320, 350, 360, 390, 1280. Ширина названия 27, 57, 51, 81, 78 px. Список с причиной влезал во все окна. Подмена данных в live_mock локальная.",
           "result": "checked"
+        },
+        {
+          "object": "TestStaticTaskPanelBlocked",
+          "location": "tools/dashboard/testdata/poc_taskpanel.mjs:64",
+          "observation": "Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
+          "result": "checked"
         }
       ],
       "id": "project-style:block-b03ef741121d44a0",
       "objects": [
-        "TestStaticChatShutLook"
+        "TestStaticChatShutLook",
+        "TestStaticTaskPanelBlocked"
       ],
-      "reason": "Дополнительный Chromium-прогон TestReviewWidth открывал кольцо в окнах 320, 350, 360, 390, 1280. Ширина названия 27, 57, 51, 81, 78 px. Список с причиной влезал во все окна. Подмена данных в live_mock локальная.",
+      "reason": "Дополнительный Chromium-прогон TestReviewWidth открывал кольцо в окнах 320, 350, 360, 390, 1280. Ширина названия 27, 57, 51, 81, 78 px. Список с причиной влезал во все окна. Подмена данных в live_mock локальная. Причина находится в списке кольца ровно один раз. На 7973fd24e node testdata/poc_taskpanel.mjs static/app.js прошёл. С app.js из 2ddc5893c и при удалении pwhy стенд обнаружил отсутствие причины, при удвоении pwhy обнаружил повтор.",
       "result": "checked",
       "source": "project-style",
       "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте."

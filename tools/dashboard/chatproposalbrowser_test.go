@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -191,9 +192,22 @@ func TestProposalBrowserRealProcesses(t *testing.T) {
 	defer px.Close()
 	probe := exec.Command(node, "testdata/proposal_browser.mjs", px.URL, chrome, "test-token", scenarioPanelSID)
 	probe.Env = os.Environ()
-	if out, err := probe.CombinedOutput(); err != nil {
-		t.Fatalf("browser: %v\n%s\nserver: %s", err, out, readFile(t, log.Name()))
-	} else {
-		t.Logf("%s", out)
+	var stderr bytes.Buffer
+	probe.Stderr = &stderr
+	out, err := probe.Output()
+	if err != nil {
+		t.Fatalf("browser: %v\n%s\n%s\nserver: %s", err, out, &stderr, readFile(t, log.Name()))
 	}
+	var result struct {
+		CleanDelivery bool `json:"cleanDelivery"`
+		NetworkRetry  bool `json:"networkRetry"`
+		Unknown       bool `json:"unknown"`
+	}
+	if err := json.Unmarshal(out, &result); err != nil {
+		t.Fatalf("не удалось прочитать итог браузерного сценария: %v\n%s\n%s", err, out, &stderr)
+	}
+	if !result.CleanDelivery || !result.NetworkRetry || !result.Unknown {
+		t.Fatalf("браузерный сценарий не подтвердил доставку, повтор и неизвестный исход: %s\n%s", out, &stderr)
+	}
+	t.Logf("%s", out)
 }

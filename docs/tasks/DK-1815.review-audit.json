@@ -2,9 +2,9 @@
   "version": 1,
   "id": "DK-1815",
   "base_sha": "b6ad9089b38de1019b208494ede761c65950e61d",
-  "head_sha": "f38b3ef317d7f129b81077932ec755f22e7cec33",
-  "code_hash": "cca7e7166686ae95b1321bf1441ae1021a9257b2741c33574b28291442e85b0c",
-  "task_hash": "6c8c95ee54b9579ae71f5d6a2aaae285e3ad9650960a09814e565cb1a82c3afe",
+  "head_sha": "1e503b0f8f25e950a6fa35b57800ef1e07203e48",
+  "code_hash": "b29e9199d1b70ab1a726991dd918d2a94b63a9165805458854a408c030d8eede",
+  "task_hash": "fbf8c8ecb4ba5c48a88febc025f1c0d343b0492ef68b47a10706ed530367d62e",
   "sources": [
     {
       "name": "common-architecture",
@@ -42,16 +42,14 @@
     "decision": "Различать пустое подтверждение в общей клиентской ленте и в локальном ожидании; успешный ответ ручки завершает ожидание.",
     "boundaries": "Taskctl применяет подготовленные решения. /say владеет ключом попытки и подтверждает доставку. Клиент показывает статус и сохраняет исходный запрос в локальном ожидании.",
     "alternative": "Использовать прежнюю отправку и сверку по тому же msg_id, а технические поля снимать только при отрисовке. Для утраченного ответа воспользоваться результатом повтора с тем же ключом.",
-    "justification": "Два источника интерфейсных данных, история и локальная запись, действительно требуют отличить техническую квитанцию от текста пользователя. Транспортное исключение не даёт основания прекращать прежнее восстановление с тем же ключом.",
-    "result": "violated",
-    "reason": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
-    "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции",
+    "justification": "Два источника интерфейсных данных, история и локальная запись, действительно требуют отличить техническую квитанцию от текста пользователя. Транспортное исключение сохраняет прежнее восстановление с тем же ключом. Интерфейс отличает подтверждённый дубль от запроса, который сервер ещё обрабатывает.",
+    "result": "checked",
     "evidence": [
       "tools/dashboard/chatproposal.go:271 Taskctl остаётся владельцем применённых решений; результат с решениями и снимками уходит в носитель через прежний канонический wire. UI формирует только отображение транспортного и локального исхода.",
       "tools/dashboard/static/app.js:7492 Общая лента исключает квитанцию с непустым proposal и пустым текстом до расчёта групп, сохраняя исходный talk для сверки; содержательный комментарий входит в обычную ленту.",
-      "tools/dashboard/static/app.js:15685 Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
-      "tools/dashboard/static/app.js:14668 При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
-      "tools/dashboard/static/app.js:15695 При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине."
+      "tools/dashboard/static/app.js:15688 Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
+      "tools/dashboard/static/app.js:14669 При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
+      "tools/dashboard/static/app.js:15698 При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки."
     ]
   },
   "rules": [
@@ -76,8 +74,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14515",
-          "location": "tools/dashboard/static/app.js:14515",
+          "object": "tools/dashboard/static/app.js:14512",
+          "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
           "result": "checked"
         }
@@ -98,8 +96,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         },
@@ -121,13 +119,13 @@
       "evidence": [
         {
           "object": "proposalConfirmation",
-          "location": "tools/dashboard/static/app.js:22777",
+          "location": "tools/dashboard/static/app.js:22779",
           "observation": "Предикат связан с форматом квитанций разбора, вызывается лентой и локальным ожиданием в том же модуле.",
           "result": "checked",
           "facts": {
             "implementation": [
               {
-                "location": "tools/dashboard/static/app.js:22777",
+                "location": "tools/dashboard/static/app.js:22779",
                 "text": "Проверяет пустое нетекстовое подтверждение.",
                 "quote": "function proposalConfirmation({ proposal, text }) {"
               }
@@ -144,20 +142,20 @@
             ],
             "dependency": [
               {
-                "location": "tools/dashboard/static/app.js:22777",
+                "location": "tools/dashboard/static/app.js:22779",
                 "text": "Использует proposal.mode и text.",
                 "verdict": "domain"
               }
             ],
             "change": [
               {
-                "location": "tools/dashboard/static/app.js:22778",
+                "location": "tools/dashboard/static/app.js:22780",
                 "text": "Условие применяется одинаково к хранимой и локальной записи."
               }
             ],
             "placement": [
               {
-                "location": "tools/dashboard/static/app.js:22777",
+                "location": "tools/dashboard/static/app.js:22779",
                 "text": "Предикат находится рядом с функциями представления выбора.",
                 "value": "tools/dashboard/static/app.js"
               }
@@ -185,8 +183,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14668",
-          "location": "tools/dashboard/static/app.js:14668",
+          "object": "tools/dashboard/static/app.js:14669",
+          "location": "tools/dashboard/static/app.js:14669",
           "observation": "При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
           "result": "checked"
         }
@@ -197,7 +195,7 @@
       "source": "common-architecture",
       "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
       "applicability": "applicable",
-      "result": "violated",
+      "result": "checked",
       "reason": "Запрос несёт исходный ключ и структурированный proposal; на успех приходит квитанция.",
       "checks": [
         "schema",
@@ -207,15 +205,14 @@
       "evidence": [
         {
           "object": "Подтверждение после обрыва или потери ответа",
-          "location": "tools/dashboard/static/app.js:15678",
+          "location": "tools/dashboard/static/app.js:15679",
           "observation": "Запрос несёт исходный ключ и структурированный proposal; на успех приходит квитанция.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции",
+          "result": "checked",
           "check": "schema",
           "facts": {
             "schema": [
               {
-                "location": "tools/dashboard/static/app.js:15678",
+                "location": "tools/dashboard/static/app.js:15679",
                 "text": "Тело запроса /say.",
                 "quote": "method: \"POST\", body: { text: selection ? wire : text, msg_id: m.id, ...(selection ? { selection } : scenario ? { scenario } : { proposal }) },",
                 "case": "Браузер потерял транспорт и затем восстановил соединение",
@@ -228,26 +225,25 @@
         },
         {
           "object": "Подтверждение после обрыва или потери ответа",
-          "location": "tools/dashboard/static/app.js:15695",
-          "observation": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции",
+          "location": "tools/dashboard/static/app.js:15698",
+          "observation": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
+          "result": "checked",
           "check": "output",
           "facts": {
             "input": [
               {
-                "location": "tools/dashboard/static/app.js:15678",
+                "location": "tools/dashboard/static/app.js:15679",
                 "text": "Запрос подтверждения с msg_id.",
                 "case": "Браузер потерял транспорт и затем восстановил соединение"
               }
             ],
             "output": [
               {
-                "location": "tools/dashboard/static/app.js:15695",
-                "text": "Ожидание остаётся в held после online.",
+                "location": "tools/dashboard/static/app.js:15698",
+                "text": "Запись bad повторяется исходным ключом по online.",
                 "case": "Браузер потерял транспорт и затем восстановил соединение",
                 "forms": [
-                  "повтора нет"
+                  "повтор с тем же ключом"
                 ]
               }
             ]
@@ -256,9 +252,8 @@
         {
           "object": "Подтверждение после обрыва или потери ответа",
           "location": "tools/dashboard/README.md:70",
-          "observation": "Клиентский повтор потерян для класса временных отказов.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции",
+          "observation": "Временные отказы возвращают сообщение в очередь повторов под исходным ключом; успех показывает уведомление.",
+          "result": "checked",
           "check": "consumer",
           "facts": {
             "contract": [
@@ -291,8 +286,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -307,14 +302,14 @@
       "reason": "При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:14668",
-          "location": "tools/dashboard/static/app.js:14668",
+          "object": "tools/dashboard/static/app.js:14669",
+          "location": "tools/dashboard/static/app.js:14669",
           "observation": "При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:76",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:76",
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:96",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:96",
           "observation": "Обычный комментарий «почему такой исход?» остаётся пользовательской репликой после перезагрузки.",
           "result": "checked"
         }
@@ -335,14 +330,14 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14668",
-          "location": "tools/dashboard/static/app.js:14668",
+          "object": "tools/dashboard/static/app.js:14669",
+          "location": "tools/dashboard/static/app.js:14669",
           "observation": "При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14515",
-          "location": "tools/dashboard/static/app.js:14515",
+          "object": "tools/dashboard/static/app.js:14512",
+          "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
           "result": "checked"
         }
@@ -357,14 +352,14 @@
       "reason": "При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:14668",
-          "location": "tools/dashboard/static/app.js:14668",
+          "object": "tools/dashboard/static/app.js:14669",
+          "location": "tools/dashboard/static/app.js:14669",
           "observation": "При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -379,8 +374,8 @@
       "reason": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         },
@@ -413,19 +408,18 @@
       "source": "common-architecture",
       "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
+      "result": "checked",
+      "reason": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:15695",
-          "location": "tools/dashboard/static/app.js:15695",
-          "observation": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции"
+          "object": "tools/dashboard/static/app.js:15698",
+          "location": "tools/dashboard/static/app.js:15698",
+          "observation": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -436,19 +430,18 @@
       "source": "common-architecture",
       "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
+      "result": "checked",
+      "reason": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:15695",
-          "location": "tools/dashboard/static/app.js:15695",
-          "observation": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции"
+          "object": "tools/dashboard/static/app.js:15698",
+          "location": "tools/dashboard/static/app.js:15698",
+          "observation": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -459,57 +452,56 @@
       "source": "common-architecture",
       "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
+      "result": "checked",
+      "reason": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:15677",
-          "location": "tools/dashboard/static/app.js:15677",
-          "observation": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции",
+          "object": "tools/dashboard/static/app.js:15678",
+          "location": "tools/dashboard/static/app.js:15678",
+          "observation": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
+          "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "tools/dashboard/static/app.js:15677",
+                "location": "tools/dashboard/static/app.js:15678",
                 "text": "fetch может быть прерван до или после сервера.",
                 "quote": "api(chatsURL(project) + \"/\" + encodeURIComponent(st.sid) + \"/say\", {"
               }
             ],
             "classification": [
               {
-                "location": "tools/dashboard/static/app.js:15695",
-                "text": "Оба входа удерживаются без повтора.",
-                "quote": "if (confirmation) echo.held(m, ECHO_LOST_WHY, undefined, true);",
-                "value": "held",
-                "verdict": "mismatch"
+                "location": "tools/dashboard/static/app.js:15698",
+                "text": "Исключение ставит состояние bad с причиной неопределённости.",
+                "quote": "echo.bad(m, confirmation ? ECHO_LOST_WHY : undefined);",
+                "value": "bad",
+                "verdict": "match"
               }
             ],
             "classification_definition": [
               {
-                "location": "tools/dashboard/static/app.js:14830",
-                "text": "held хранит неопределённость и не планирует повтор.",
-                "quote": "m.state = \"held\";",
-                "value": "held"
+                "location": "tools/dashboard/static/app.js:14819",
+                "text": "bad сохраняет запись для повтора.",
+                "quote": "m.state = \"bad\";",
+                "value": "bad"
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/static/app.js:14514",
+                "location": "tools/dashboard/static/app.js:14512",
                 "text": "Человек видит состояние неопределённой доставки.",
                 "value": "доставка не подтверждена"
               }
             ],
             "cause": [
               {
-                "location": "tools/dashboard/static/app.js:15698",
-                "text": "Исключение уходит в консоль, а UI показывает неопределённый транспортный итог.",
-                "verdict": "lost"
+                "location": "tools/dashboard/static/app.js:15699",
+                "text": "Исходное исключение сохранено в консоли, интерфейс сообщает о неопределённости доставки.",
+                "verdict": "preserved"
               }
             ],
             "message": [
               {
-                "location": "tools/dashboard/static/app.js:14514",
+                "location": "tools/dashboard/static/app.js:14512",
                 "text": "Рисуется одна отметка.",
                 "verdict": "once"
               }
@@ -518,7 +510,7 @@
         }
       ],
       "objects": [
-        "tools/dashboard/static/app.js:15677"
+        "tools/dashboard/static/app.js:15678"
       ]
     },
     {
@@ -715,7 +707,7 @@
       "evidence": [
         {
           "object": "proposalConfirmation",
-          "location": "tools/dashboard/static/app.js:22777",
+          "location": "tools/dashboard/static/app.js:22779",
           "observation": "proposalConfirmation читает признаки подтверждения, возвращает Boolean и не меняет вход; имя обозначает классификацию.",
           "result": "checked",
           "check": "meaning",
@@ -725,21 +717,21 @@
               "word": "proposal",
               "meaning": "результат разбора с предложениями",
               "fact": "Входное поле proposal требуется для положительного ответа.",
-              "location": "tools/dashboard/static/app.js:22778",
+              "location": "tools/dashboard/static/app.js:22780",
               "result": "checked"
             },
             {
               "word": "Confirmation",
               "meaning": "признак технического подтверждения",
               "fact": "Boolean истинен при пустом пользовательском тексте и отсутствии режима comment.",
-              "location": "tools/dashboard/static/app.js:22778",
+              "location": "tools/dashboard/static/app.js:22780",
               "result": "checked"
             }
           ]
         },
         {
           "object": "proposalConfirmation",
-          "location": "tools/dashboard/static/app.js:22778",
+          "location": "tools/dashboard/static/app.js:22780",
           "observation": "Значение proposalConfirmation имеет тип Boolean и сообщает, является ли запись техническим подтверждением разбора; фильтр истории использует возвращённый признак.",
           "result": "checked",
           "check": "result",
@@ -747,7 +739,7 @@
           "result_evidence": {
             "word": "Confirmation",
             "returned": "proposalConfirmation возвращает Boolean",
-            "return_at": "tools/dashboard/static/app.js:22778",
+            "return_at": "tools/dashboard/static/app.js:22780",
             "consumer": "фильтр истории по признаку подтверждения",
             "consumer_at": "tools/dashboard/static/app.js:7492"
           },
@@ -762,7 +754,7 @@
         },
         {
           "object": "proposalConfirmation",
-          "location": "tools/dashboard/static/app.js:22778",
+          "location": "tools/dashboard/static/app.js:22780",
           "observation": "Функция только читает proposal и text, без записи.",
           "result": "not_applicable",
           "check": "writes",
@@ -798,14 +790,14 @@
       "reason": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14515",
-          "location": "tools/dashboard/static/app.js:14515",
+          "object": "tools/dashboard/static/app.js:14512",
+          "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
           "result": "checked"
         }
@@ -835,8 +827,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14515",
-          "location": "tools/dashboard/static/app.js:14515",
+          "object": "tools/dashboard/static/app.js:14512",
+          "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
           "result": "checked"
         }
@@ -866,8 +858,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -910,8 +902,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -926,14 +918,14 @@
       "reason": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:14515",
-          "location": "tools/dashboard/static/app.js:14515",
+          "object": "tools/dashboard/static/app.js:14512",
+          "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -944,15 +936,14 @@
       "source": "common-style",
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
+      "result": "checked",
+      "reason": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
       "evidence": [
         {
           "object": "Отправка подтверждения из chatPanel",
           "location": "tools/dashboard/static/app.js:15674",
-          "observation": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции",
+          "observation": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
+          "result": "checked",
           "facts": {
             "entry": [
               {
@@ -962,50 +953,50 @@
             ],
             "condition": [
               {
-                "location": "tools/dashboard/static/app.js:15675",
+                "location": "tools/dashboard/static/app.js:15676",
                 "text": "Типизированный ответ разбора."
               }
             ],
             "step": [
               {
-                "location": "tools/dashboard/static/app.js:15677",
+                "location": "tools/dashboard/static/app.js:15678",
                 "text": "Отправка запроса /say.",
                 "failure": true
               }
             ],
             "use": [
               {
-                "location": "tools/dashboard/static/app.js:15685",
+                "location": "tools/dashboard/static/app.js:15688",
                 "text": "Ответ определяет судьбу локальной записи.",
-                "related": "tools/dashboard/static/app.js:15677",
+                "related": "tools/dashboard/static/app.js:15678",
                 "value": "r",
                 "verdict": "used"
               }
             ],
             "outcome": [
               {
-                "location": "tools/dashboard/static/app.js:15691",
+                "location": "tools/dashboard/static/app.js:15694",
                 "text": "Достоверный успех приводит к уведомлению."
               }
             ],
             "control": [
               {
-                "location": "tools/dashboard/static/app.js:15695",
-                "text": "Обрыв fetch оставляет held без пути повтора."
+                "location": "tools/dashboard/static/app.js:15698",
+                "text": "Обрыв fetch оставляет bad для повтора с прежним ключом."
               }
             ],
             "return_value": [
               {
-                "location": "tools/dashboard/static/app.js:15702",
+                "location": "tools/dashboard/static/app.js:15701",
                 "text": "Запрос возвращает управление асинхронно.",
                 "value": "undefined"
               }
             ],
             "return_error": [
               {
-                "location": "tools/dashboard/static/app.js:15695",
-                "text": "Причина заменяется неопределённым статусом.",
-                "value": "held"
+                "location": "tools/dashboard/static/app.js:15698",
+                "text": "Обрыв оставляет неопределённый статус и планирует повтор.",
+                "value": "bad"
               }
             ]
           }
@@ -1029,19 +1020,18 @@
       "source": "common-style",
       "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
+      "result": "checked",
+      "reason": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:15695",
-          "location": "tools/dashboard/static/app.js:15695",
-          "observation": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции"
+          "object": "tools/dashboard/static/app.js:15698",
+          "location": "tools/dashboard/static/app.js:15698",
+          "observation": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14515",
-          "location": "tools/dashboard/static/app.js:14515",
+          "object": "tools/dashboard/static/app.js:14512",
+          "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
           "result": "checked"
         }
@@ -1052,19 +1042,18 @@
       "source": "common-style",
       "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
+      "result": "checked",
+      "reason": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:15695",
-          "location": "tools/dashboard/static/app.js:15695",
-          "observation": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции"
+          "object": "tools/dashboard/static/app.js:15698",
+          "location": "tools/dashboard/static/app.js:15698",
+          "observation": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14515",
-          "location": "tools/dashboard/static/app.js:14515",
+          "object": "tools/dashboard/static/app.js:14512",
+          "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
           "result": "checked"
         }
@@ -1085,7 +1074,7 @@
         {
           "path": "tools/dashboard/static/app.js",
           "objects": [
-            "tools/dashboard/static/app.js:14666"
+            "tools/dashboard/static/app.js:14667"
           ]
         },
         {
@@ -1095,8 +1084,8 @@
       ],
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:14666",
-          "location": "tools/dashboard/static/app.js:14668",
+          "object": "tools/dashboard/static/app.js:14667",
+          "location": "tools/dashboard/static/app.js:14669",
           "observation": "Комментарий объясняет, почему историческая локальная запись с полным wire служит доказательством подтверждённой доставки.",
           "result": "checked",
           "facts": {
@@ -1120,7 +1109,7 @@
             ],
             "purpose": [
               {
-                "location": "tools/dashboard/static/app.js:14668",
+                "location": "tools/dashboard/static/app.js:14669",
                 "text": "Отличает ранее доставленные записи от прерванных отправок."
               }
             ]
@@ -1129,7 +1118,7 @@
         }
       ],
       "objects": [
-        "tools/dashboard/static/app.js:14666"
+        "tools/dashboard/static/app.js:14667"
       ]
     },
     {
@@ -1137,15 +1126,14 @@
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
+      "result": "checked",
+      "reason": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
       "evidence": [
         {
           "object": "Обещание повтора при временной ошибке",
           "location": "tools/dashboard/README.md:70",
-          "observation": "При исключении fetch `held` исключает исходную запись из повтора `pump` и из уточнения через restoreReceipts. До отправки это оставляет решения непринятыми, после приёма не даёт панели узнать `dup/ask`. Оба случая воспроизведены в Chrome на базе и вершине.",
-          "result": "violated",
-          "heading": "### После обрыва сети подтверждение остаётся без доставки или квитанции",
+          "observation": "При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
+          "result": "checked",
           "facts": {
             "statement": [
               {
@@ -1156,8 +1144,8 @@
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/static/app.js:15695",
-                "text": "Исключение fetch оставляет сообщение вне очереди повторов."
+                "location": "tools/dashboard/static/app.js:15698",
+                "text": "Исключение fetch возвращает сообщение в очередь повторов под тем же ключом."
               }
             ]
           }
@@ -1176,15 +1164,15 @@
       "reason": "Штатный Playwright-тест с Chrome, локальным HTTP-сервером и taskctl проверяет совпадение запросов, решения и снимки канонической квитанции, уведомление и комментарий.",
       "evidence": [
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:64",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:64",
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:88",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:88",
           "observation": "Штатный Playwright-тест с Chrome, локальным HTTP-сервером и taskctl проверяет совпадение запросов, решения и снимки канонической квитанции, уведомление и комментарий.",
           "result": "checked"
         },
         {
           "object": "tools/dashboard/testdata/proposal_browser.mjs:45",
           "location": "tools/dashboard/testdata/proposal_browser.mjs:45",
-          "observation": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине.",
+          "observation": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине; дополнительных зависимостей тест не требует.",
           "result": "checked"
         }
       ]
@@ -1195,12 +1183,12 @@
       "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине.",
+      "reason": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине; дополнительных зависимостей тест не требует.",
       "evidence": [
         {
           "object": "tools/dashboard/testdata/proposal_browser.mjs:45",
           "location": "tools/dashboard/testdata/proposal_browser.mjs:45",
-          "observation": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине.",
+          "observation": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине; дополнительных зависимостей тест не требует.",
           "result": "checked"
         }
       ]
@@ -1264,8 +1252,8 @@
       "source": "common-tests",
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "Мутация `const visible = talk` проходит TestProposalBrowserRealProcesses: проверяются локальные пузыри, заголовок удалённого списка и наличие комментария.",
+      "result": "checked",
+      "reason": "После перезагрузки браузер читает реальную историю и находит каноническую квитанцию по wire; её ключ отсутствует в DOM, обычный комментарий виден. Мутация `const visible = talk` оставляет пустую строку и краснит тест.",
       "checks": [
         "strength",
         "overlap"
@@ -1273,22 +1261,21 @@
       "evidence": [
         {
           "object": "История подтверждения",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:78",
-          "observation": "Мутация `const visible = talk` проходит TestProposalBrowserRealProcesses: проверяются локальные пузыри, заголовок удалённого списка и наличие комментария.",
-          "result": "violated",
-          "heading": "### Регресс-тест пропускает пустую реплику в истории",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:103",
+          "observation": "После перезагрузки браузер читает реальную историю и находит каноническую квитанцию по wire; её ключ отсутствует в DOM, обычный комментарий виден. Мутация `const visible = talk` оставляет пустую строку и краснит тест.",
+          "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
-                "location": "tools/dashboard/testdata/proposal_browser.mjs:78",
-                "text": "Проверяется только отсутствие локальной записи.",
-                "quote": "assert.equal(await page.locator('.m-local').count(),0);"
+                "location": "tools/dashboard/testdata/proposal_browser.mjs:103",
+                "text": "Проверяется отсутствие строки истории с ключом серверной квитанции.",
+                "quote": "assert.equal(await page.locator('[data-message-key=\"'+confirmation.key+'\"]').count(),0,'служебная квитанция оставила пустую строку');"
               }
             ],
             "boundary": [
               {
-                "location": "tools/dashboard/testdata/proposal_browser.mjs:76",
+                "location": "tools/dashboard/testdata/proposal_browser.mjs:103",
                 "text": "Тест смотрит на историю чата в браузере.",
                 "value": "DOM"
               }
@@ -1296,23 +1283,23 @@
             "failure_case": [
               {
                 "location": "tools/dashboard/static/app.js:7492",
-                "text": "Удаление серверного фильтра остаётся зелёным."
+                "text": "Удаление фильтра возвращает пустую строку квитанции и краснит тест."
               }
             ]
           }
         },
         {
           "object": "История подтверждения",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:78",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:103",
           "observation": "Go-проверка app-feed подтверждает фильтрацию app-server, а отсутствие пустой строки в клиентской ленте tmux имеет другой путь.",
           "result": "checked",
           "check": "overlap",
           "facts": {
             "first": [
               {
-                "location": "tools/dashboard/testdata/proposal_browser.mjs:78",
-                "text": "Проверка локального состояния после перезагрузки.",
-                "quote": "assert.equal(await page.locator('.m-local').count(),0);",
+                "location": "tools/dashboard/testdata/proposal_browser.mjs:103",
+                "text": "Проверка отсутствия квитанции в DOM после перезагрузки.",
+                "quote": "assert.equal(await page.locator('[data-message-key=\"'+confirmation.key+'\"]').count(),0,'служебная квитанция оставила пустую строку');",
                 "related": "tools/dashboard/testdata/proposal_browser.mjs:12"
               }
             ],
@@ -1343,15 +1330,14 @@
       "source": "common-tests",
       "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "Мутация `const visible = talk` проходит TestProposalBrowserRealProcesses: проверяются локальные пузыри, заголовок удалённого списка и наличие комментария.",
+      "result": "checked",
+      "reason": "После перезагрузки браузер читает реальную историю и находит каноническую квитанцию по wire; её ключ отсутствует в DOM, обычный комментарий виден. Мутация `const visible = talk` оставляет пустую строку и краснит тест.",
       "evidence": [
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:75",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:75",
-          "observation": "Мутация `const visible = talk` проходит TestProposalBrowserRealProcesses: проверяются локальные пузыри, заголовок удалённого списка и наличие комментария.",
-          "result": "violated",
-          "heading": "### Регресс-тест пропускает пустую реплику в истории"
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:103",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:103",
+          "observation": "После перезагрузки браузер читает реальную историю и находит каноническую квитанцию по wire; её ключ отсутствует в DOM, обычный комментарий виден. Мутация `const visible = talk` оставляет пустую строку и краснит тест.",
+          "result": "checked"
         }
       ]
     },
@@ -1364,8 +1350,8 @@
       "reason": "Локальный таймер проверяется через born на 120 секунд раньше, синхронизация после HTTP идёт по ожиданиям Playwright, сетевой повтор запускается online.",
       "evidence": [
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:82",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:82",
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:109",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:109",
           "observation": "Локальный таймер проверяется через born на 120 секунд раньше, синхронизация после HTTP идёт по ожиданиям Playwright, сетевой повтор запускается online.",
           "result": "checked"
         }
@@ -1463,8 +1449,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -1485,8 +1471,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -1534,8 +1520,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15685",
-          "location": "tools/dashboard/static/app.js:15685",
+          "object": "tools/dashboard/static/app.js:15688",
+          "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
         }
@@ -1565,8 +1551,8 @@
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:76",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:76",
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:96",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:96",
           "observation": "Обычный комментарий «почему такой исход?» остаётся пользовательской репликой после перезагрузки.",
           "result": "checked"
         }
@@ -1581,8 +1567,8 @@
       "reason": "Показанный PreparedQuestion по-прежнему определяет состав, два источника и три операции проверены через настоящий taskctl.",
       "evidence": [
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:64",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:64",
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:88",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:88",
           "observation": "Штатный Playwright-тест с Chrome, локальным HTTP-сервером и taskctl проверяет совпадение запросов, решения и снимки канонической квитанции, уведомление и комментарий.",
           "result": "checked"
         },
@@ -1817,8 +1803,8 @@
       "reason": "Изменён сценарий рядом со штатным Go-тестом; он использует Chrome, временный проект и отдельный HOME.",
       "evidence": [
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:64",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:64",
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:88",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:88",
           "observation": "Штатный Playwright-тест с Chrome, локальным HTTP-сервером и taskctl проверяет совпадение запросов, решения и снимки канонической квитанции, уведомление и комментарий.",
           "result": "checked"
         }
@@ -1833,8 +1819,8 @@
       "reason": "Изменён сценарий рядом со штатным Go-тестом; он использует Chrome, временный проект и отдельный HOME.",
       "evidence": [
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:64",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:64",
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:88",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:88",
           "observation": "Штатный Playwright-тест с Chrome, локальным HTTP-сервером и taskctl проверяет совпадение запросов, решения и снимки канонической квитанции, уведомление и комментарий.",
           "result": "checked"
         }
@@ -1846,12 +1832,12 @@
       "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине.",
+      "reason": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине; дополнительных зависимостей тест не требует.",
       "evidence": [
         {
           "object": "tools/dashboard/testdata/proposal_browser.mjs:45",
           "location": "tools/dashboard/testdata/proposal_browser.mjs:45",
-          "observation": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине.",
+          "observation": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине; дополнительных зависимостей тест не требует.",
           "result": "checked"
         }
       ]
@@ -1865,8 +1851,8 @@
       "reason": "Изменён сценарий рядом со штатным Go-тестом; он использует Chrome, временный проект и отдельный HOME.",
       "evidence": [
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:64",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:64",
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:88",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:88",
           "observation": "Штатный Playwright-тест с Chrome, локальным HTTP-сервером и taskctl проверяет совпадение запросов, решения и снимки канонической квитанции, уведомление и комментарий.",
           "result": "checked"
         }
@@ -1881,8 +1867,8 @@
       "reason": "Изменён сценарий рядом со штатным Go-тестом; он использует Chrome, временный проект и отдельный HOME.",
       "evidence": [
         {
-          "object": "tools/dashboard/testdata/proposal_browser.mjs:64",
-          "location": "tools/dashboard/testdata/proposal_browser.mjs:64",
+          "object": "tools/dashboard/testdata/proposal_browser.mjs:88",
+          "location": "tools/dashboard/testdata/proposal_browser.mjs:88",
           "observation": "Штатный Playwright-тест с Chrome, локальным HTTP-сервером и taskctl проверяет совпадение запросов, решения и снимки канонической квитанции, уведомление и комментарий.",
           "result": "checked"
         }

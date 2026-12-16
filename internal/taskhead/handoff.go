@@ -103,7 +103,9 @@ func (q Request) guardLostReviewer(rec stage.Record, h *taskstate.Handoff) error
 			continue
 		}
 		peer := known[entry.Session]
-		if peer.Alive() || !entry.Ended() && h.WorkerPID == 0 && peer.PID == 0 {
+		// The stage session can belong to the dispatcher. Its death does not
+		// prove that its reviewer stopped, especially before PID registration.
+		if peer.Alive() || !entry.Ended() && h.WorkerPID == 0 {
 			return fmt.Errorf("конец работы ревьювера %s ещё не подтверждён", h.Work)
 		}
 	}

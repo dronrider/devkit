@@ -800,6 +800,7 @@ class Pipeline:
         self.app_task_recover = bool(self.app_task_chat) and os.environ.get("DEVKIT_APP_TASK_RECOVER") == "1"
         self.order = opts["order"]
         self.again = opts["again"]
+        self.preflight_card = ""
         self.passes = opts["passes"]
         self.client = opts["client"]
         self.client_session = os.environ.get("DEVKIT_TASK_HEAD_SESSION", "")
@@ -2355,9 +2356,13 @@ class Pipeline:
                     self.say("заказ прохода %d не послан: ход уже начат репликой "
                              "человека" % (n + 1))
                     return True
+                shown = self.show()
+                section = self.status(shown)
+                audit_order = self.review_order(shown, section)
+                order = self.again + ("\n\n" + audit_order if audit_order else "")
                 self.log("работа кончилась, ход не встал: заказ прохода %d подан "
                          "оболочкой, %s" % (n + 1, self.id), 0)
-                if not self.send_order(self.again):
+                if not self.send_order(order):
                     self.stop(1, self.status(self.show()),
                               "заказ прохода %d не дошёл до окна %s после конца "
                               "работы" % (n + 1, self.sess), kind=ORDER_REASON)
@@ -2493,7 +2498,6 @@ class Pipeline:
                 sect = after
                 mine = False
                 continue
-            audit_order = "" if waited else self.review_order(told, after)
             # Ротация живой головы по порогу контекста (DK-662). Живые
             # субагенты и живая фоновая команда отсечены выше, печатная голова
             # сюда не доходит: грань прохода принадлежит живой сессии, и только
@@ -2509,7 +2513,13 @@ class Pipeline:
                 sect = after
                 n, idle, mine = n + 1, 0, False
                 continue
-            if waited or audit_order:
+            time.sleep(self.pause())
+            if self.taken():
+                self.say("заказ прохода %d не послан: ход уже начат репликой человека" % (n + 1))
+                sect, mine = after, False
+                continue
+            audit_order = "" if rot else self.review_order(told, after)
+            if waited or audit_order or rot:
                 # Счёт холостых начинается заново: ожидание значит, что работа
                 # шла, а воронка ловит подряд идущие пустые проходы. Без сброса
                 # единица от утреннего прохода доживала до вечера и снимала
@@ -2534,11 +2544,6 @@ class Pipeline:
             if n - holds - rides >= self.passes:
                 self.stop(1, after, "проходы исчерпаны (%d), задача не закрыта" % self.passes,
                           kind=PASSES_REASON)
-            time.sleep(self.pause())
-            if self.taken():
-                self.say("заказ прохода %d не послан: ход уже начат репликой человека" % (n + 1))
-                mine = False
-                continue
             # Заказ хвоста уходит вместо обычного заказа, и воронке этот проход
             # не в счёт: сводка хвоста и есть работа того прохода.
             order, fresh = self.again, True
@@ -2757,9 +2762,11 @@ class Pipeline:
         # Проходы считаются вычетом: ожидание это не проход, и потолок его не
         # съедает. Поэтому череда идёт while, а не for по числу проходов.
         idle, holds, n = 0, 0, 1
+        next_audit_order = None
         while True:
             sect = self.preflight(first=n == 1)
-            audit_order = self.review_order(self.preflight_card, sect)
+            audit_order = (self.review_order(self.preflight_card, sect)
+                           if next_audit_order is None else next_audit_order)
             order = self.initial_order() if n == 1 else self.again
             if audit_order:
                 order += "\n\n" + audit_order
@@ -2799,24 +2806,29 @@ class Pipeline:
             # (DK-966).
             if self.held(n, after):
                 holds, idle = holds + 1, 0
-            # Проход, оставивший живой переживающий шаг, не холостой: шаг
-            # переживает голову, оболочка ждёт его конца до следующего прохода,
-            # и итог следующий проход читает из файла вывода (DK-722).
-            elif self.wait_survivors() or audit_order:
-                idle = 0
-                holds += bool(audit_order)
-            # Воронка: голова выходит быстро и строку не двигает. Обычно это
-            # сломанное окружение (нет логина, кончилась квота, чужой флаг), и
-            # шесть попыток тут ничем не лучше трёх.
-            elif after == sect and spent < IDLE_SECONDS:
-                idle += 1
-                self.say("проход %d прошёл вхолостую (%d с, строка на месте), подряд таких %d из %d"
-                         % (n, int(spent), idle, IDLE_LIMIT))
-                if idle >= IDLE_LIMIT:
-                    self.stop(1, after, "%d прохода подряд вхолостую, конвейер жжёт бюджет" % idle,
-                              kind=IDLE_REASON)
+                next_audit_order = None
             else:
-                idle = 0
+                # Переживающий шаг может дописать аудит уже после выхода головы.
+                survived = self.wait_survivors()
+                if survived:
+                    told = self.show()
+                    after = self.status(told) or after
+                    if after == DONE:
+                        self.stop(0, after, "задача закрыта", loud=False)
+                # Сверяем результат перед воронкой и потолком. Следующий проход
+                # получает рассчитанный заказ, чтобы списать попытку один раз.
+                next_audit_order = self.review_order(told, after)
+                if audit_order or next_audit_order:
+                    holds, idle = holds + 1, 0
+                elif not survived and after == sect and spent < IDLE_SECONDS:
+                    idle += 1
+                    self.say("проход %d прошёл вхолостую (%d с, строка на месте), подряд таких %d из %d"
+                             % (n, int(spent), idle, IDLE_LIMIT))
+                    if idle >= IDLE_LIMIT:
+                        self.stop(1, after, "%d прохода подряд вхолостую, конвейер жжёт бюджет" % idle,
+                                  kind=IDLE_REASON)
+                else:
+                    idle = 0
             if n - holds >= self.passes:
                 break
             n += 1

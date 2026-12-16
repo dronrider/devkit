@@ -689,31 +689,38 @@ func validatedSnapshot(root, path, id, request string) (string, Report, Report, 
 	if e != nil {
 		return "", Report{}, Report{}, e
 	}
-	if e = validateSnapshot(root, path, path, r, now, id); e != nil {
+	if e := validateRecordedSnapshot(root, path, id, r, now); e != nil {
 		return "", Report{}, Report{}, e
+	}
+	return root, r, now, nil
+}
+
+func validateRecordedSnapshot(root, path, id string, r, now Report) error {
+	if e := validateSnapshot(root, path, path, r, now, id); e != nil {
+		return e
 	}
 	// A verdict is attached to HEAD, so reviewed working files must have reached it.
 	out, e := gitRaw(root, "diff", "--name-only", "-z", "HEAD")
 	if e != nil {
-		return "", Report{}, Report{}, e
+		return e
 	}
 	untracked, e := gitRaw(root, "ls-files", "--others", "--exclude-standard", "-z")
 	if e != nil {
-		return "", Report{}, Report{}, e
+		return e
 	}
 	for _, name := range strings.Split(out+untracked, "\x00") {
 		if name != "" && !excluded(root, path, name) {
-			return "", Report{}, Report{}, fmt.Errorf("код %s ещё не закоммичен; закоммитьте проверенный код перед clean", name)
+			return fmt.Errorf("код %s ещё не закоммичен; закоммитьте проверенный код перед clean", name)
 		}
 	}
 	head, e := git(root, "rev-parse", "HEAD")
 	if e != nil {
-		return "", Report{}, Report{}, e
+		return e
 	}
 	if head != now.HeadSHA {
-		return "", Report{}, Report{}, fmt.Errorf("HEAD изменился при проверке аудита")
+		return fmt.Errorf("HEAD изменился при проверке аудита")
 	}
-	return root, r, now, nil
+	return nil
 }
 
 func currentSnapshot(root, path, id, request string) (string, Report, Report, error) {

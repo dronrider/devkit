@@ -99,7 +99,7 @@ func checkReviewFacts(root, reportPath, output, auditPath string, report Report,
 				failures[entry.Object] = true
 			}
 			if err := checkReviewEntry(rule.ID, entry, source); err != nil {
-				issues = append(issues, fmt.Errorf("%s / %s: %w", rule.ID, evidenceKey{entry.Object, entry.Check}, err))
+				issues = append(issues, newObjectIssue(rule.ID, evidenceKey{entry.Object, entry.Check}, "%w", err))
 				continue
 			}
 			if rule.ID == flowRule && entry.Result != "not_applicable" {

@@ -158,8 +158,8 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 	if err != nil {
 		return reviewResume{}, err
 	}
-	current, progress, auditErr := reviewaudit.ResumeCheck(code, path, id, levelSHA)
-	if levelSHA != "" && (!current || auditErr == nil) {
+	scope, progress, auditErr := reviewaudit.ResumeCheck(code, path, id, levelSHA)
+	if levelSHA != "" && scope == "" {
 		return reviewResume{}, nil
 	}
 	if auditErr == nil && len(findings) == 0 {
@@ -167,15 +167,22 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 		return reviewResume{}, nil
 	}
 
-	if attempts.Attempts == 0 || progress > attempts.Best {
-		attempts.Best, attempts.Stalled = progress, 0
-	} else {
+	newScope := scope != "" && scope != attempts.Scope
+	if attempts.Attempts == 0 || (scope != "" && !newScope && progress > attempts.Best) || len(findings) < attempts.OpenFindings {
+		attempts.Stalled = 0
+	} else if !newScope {
 		attempts.Stalled = min(attempts.Stalled+1, 3)
+	}
+	if newScope {
+		attempts.Scope, attempts.Best = scope, progress
+	} else if scope != "" {
+		attempts.Best = max(attempts.Best, progress)
 	}
 	stop := attempts.Stalled >= 3 || attempts.Attempts >= 12
 	if !stop {
 		attempts.Attempts++
 	}
+	attempts.OpenFindings = len(findings)
 	var order strings.Builder
 	fmt.Fprintf(&order, "Продолжение ревью %s в дереве %s.", id, tree)
 	switch {
@@ -183,7 +190,7 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 		fmt.Fprintf(&order, " Бюджет продолжения аудита исчерпан (попыток %d, без продвижения %d).", attempts.Attempts, attempts.Stalled)
 	case attempts.Stalled > 0:
 		fmt.Fprint(&order, " Аудит не продвинулся. Передай восстановление другому ревьюверу с этой диагностикой.")
-	case current && len(findings) > 0:
+	case scope != "" && len(findings) > 0:
 		fmt.Fprint(&order, " Сначала передай автору подтверждённые дефекты в текущем коде. После исправления ревьювер сверяет замечания с кодом и продолжает аудит.")
 	default:
 		fmt.Fprint(&order, " Передай продолжение ревьюверу.")

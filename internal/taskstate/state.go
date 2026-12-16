@@ -45,9 +45,11 @@ type State struct {
 
 // ReviewRecovery keeps the retry budget across review workers and restarts.
 type ReviewRecovery struct {
-	Attempts int `json:"attempts"`
-	Stalled  int `json:"stalled"`
-	Best     int `json:"best"`
+	Attempts     int    `json:"attempts"`
+	Stalled      int    `json:"stalled"`
+	Best         int    `json:"best"`
+	OpenFindings int    `json:"openFindings"`
+	Scope        string `json:"scope,omitempty"`
 }
 
 type Guard struct {

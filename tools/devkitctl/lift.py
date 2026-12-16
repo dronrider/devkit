@@ -812,9 +812,11 @@ def lift_root(root, call=None, taskctl=None, agentctl=None, act=True, home=None,
     for row in other_rows:
         tid = row.get("id") or ""
         h = handoffs.get(tid)
+        worker = h.get("workerPid", 0) if h else 0
         lost_review = (row.get("stage") == "ревью" and
                        (row.get("stage_head") == "головы нет" or
-                        (row.get("stage_session") or "").startswith(GONE)))
+                        (type(worker) is int and worker > 0 and dead_pid(worker) and
+                         (row.get("stage_session") or "").startswith(GONE))))
         if (not h or h["stopped"] or h.get("cancelled") or (h.get("run") and not h["pending_pass"])
                 or (not isinstance(h.get("returned"), dict) and not lost_review)
                 or (row.get("title") or "").startswith(GOAL_TITLE)

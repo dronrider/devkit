@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/drafttx"
+	"github.com/dronrider/devkit/internal/peers"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskstate"
 )
@@ -1302,6 +1303,32 @@ func TestReviewHandoffWithoutReturnKeepsLivingDelegateStageOpen(t *testing.T) {
 	}
 	if stage, active := rec.Live(); !active || stage.Work != h.Work || s.read("runner.log") != "" {
 		t.Fatalf("этап ревью закрыт или запущена вторая голова: %+v", rec)
+	}
+}
+
+func TestReviewHandoffDoesNotInferWorkerDeathFromDeadDispatcher(t *testing.T) {
+	s := newStand(t, false, true)
+	q := s.req()
+	q.Wanted, q.Handoff = true, "review-not-tracked-yet"
+	const sid = "dead-dispatcher"
+	put(t, filepath.Join(peers.Dir(s.home), "900001.json"), `{"sessionId":"dead-dispatcher","pid":900001}`, 0600)
+	if err := stage.Put(s.home, q.Root, q.ID, stage.Stage{Kind: stage.Review, Work: q.Handoff, Session: sid, Start: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	h := taskstate.Handoff{Work: q.Handoff, Kind: stage.Review, Round: 1, Tree: q.Root, Harness: q.Harness}
+	if err := taskstate.RegisterHandoff(s.home, q.Root, q.ID, h); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Raise(q)
+	if err != nil || res.Code != CodeBusy || !strings.Contains(strings.Join(res.Lines, " "), "ещё не подтверждён") {
+		t.Fatalf("смерть диспетчера закрыла этап за ревьювера: %+v, %v", res, err)
+	}
+	rec, err := stage.Load(stage.Path(s.home, q.Root, q.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if live, ok := rec.Live(); !ok || live.Work != h.Work || s.read("runner.log") != "" {
+		t.Fatalf("этап был закрыт либо запущен второй исполнитель: %+v", rec)
 	}
 }
 

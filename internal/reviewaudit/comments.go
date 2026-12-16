@@ -257,7 +257,7 @@ func checkComments(root, reportPath, output string, report Report) error {
 		var issues []error
 		for _, e := range rule.Evidence {
 			if err := checkCommentEvidence(e, source, goFiles); err != nil {
-				issues = append(issues, fmt.Errorf("%s / %s: %w", commentRule, e.Object, err))
+				issues = append(issues, newObjectIssue(commentRule, evidenceKey{e.Object, e.Check}, "%w", err))
 			}
 		}
 		return errors.Join(issues...)

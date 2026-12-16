@@ -284,8 +284,8 @@ func TestReviewResumeUsesCurrentAuditAndStopsAtBudget(t *testing.T) {
 	if err := os.WriteFile(path, body, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := runCLI(t, "-C", root, "review", "audit-check", id); err == nil || !strings.Contains(out, "архитектурная оценка не завершена") {
-		t.Fatalf("фикстура пропуска: %v, %s", err, out)
+	if err := checkReviewAudit(root, root, id); err == nil || !strings.Contains(err.Error(), "архитектурная оценка не завершена") {
+		t.Fatalf("фикстура пропуска: %v", err)
 	}
 	var attempts taskstate.ReviewRecovery
 	first, err := resumeAudit(root, root, id, "", &attempts)
@@ -339,6 +339,28 @@ func TestReviewResumeFindsUnregisteredReviewAfterDevelopment(t *testing.T) {
 	if out, err := reviewResumeForOwner(root, root, id, home, owner); err != nil || !strings.Contains(out, "архитектурная оценка не завершена") {
 		t.Fatalf("текущий аудит без этапа ревью потерян: %s, %v", out, err)
 	}
+	fillReviewAudit(t, path)
+	if _, err := cmdReviewAdd(root, id, "блокирует: операция вернула неверный итог", "реализация", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := reviewResumeForOwner(root, root, id, home, owner); err != nil || !strings.Contains(out, "Сверь каждое замечание") {
+		t.Fatalf("открытое замечание при полном аудите потеряно: %s, %v", out, err)
+	}
+	if _, err := cmdReviewResolve(root, id, 1, "rejected", "в текущей реализации итог верен", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := reviewResumeForOwner(root, root, id, home, owner); err != nil || out != "{}" {
+		t.Fatalf("полное ревью не продолжило задачу: %s, %v", out, err)
+	}
+	state, err := taskstate.Acquire(home, stage.MainRoot(root), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempts := state.State.Review
+	state.Close()
+	if attempts != nil {
+		t.Fatalf("после полного ревью остался счётчик прежних попыток: %+v", attempts)
+	}
 	gitCommitFiles(t, root, "смена кода", map[string]string{"code.txt": "новая реализация\n"})
 	if out, err := reviewResumeForOwner(root, root, id, home, owner); err != nil || out != "{}" {
 		t.Fatalf("устаревший аудит подменил разработку: %s, %v", out, err)
@@ -367,6 +389,68 @@ func TestReviewResumeRoutesFindingsBeforeIncompleteAudit(t *testing.T) {
 	if err != nil || strings.Contains(stale.Order, "Сначала передай автору") ||
 		!strings.Contains(stale.Order, "Сверь каждое замечание с текущим кодом") || !strings.Contains(stale.Order, "код или постановка изменились") {
 		t.Fatalf("устаревшие выводы не переданы на сверку: %+v, %v", stale, err)
+	}
+}
+
+func TestReviewResumeCountsNewProgressAfterChangedSnapshot(t *testing.T) {
+	root := setup(t)
+	const id = "XR-005"
+	gitSetup(t, root)
+	path := completeReviewAudit(t, root, id)
+	read := func() reviewaudit.Report {
+		t.Helper()
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var report reviewaudit.Report
+		if err := json.Unmarshal(body, &report); err != nil {
+			t.Fatal(err)
+		}
+		return report
+	}
+	write := func(report reviewaudit.Report) {
+		t.Helper()
+		body, err := json.Marshal(report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, body, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var attempts taskstate.ReviewRecovery
+	resume := func() {
+		t.Helper()
+		out, err := resumeAudit(root, root, id, "", &attempts)
+		if err != nil || out.Stop || out.Order == "" {
+			t.Fatalf("неполное ревью преждевременно остановилось: %+v, %v", out, err)
+		}
+	}
+	old := read()
+	architecture := old.Architecture
+	old.Architecture.Result = "pending"
+	write(old)
+	resume()
+	oldScope, oldBest := attempts.Scope, attempts.Best
+	gitCommitFiles(t, root, "изменились исходники", map[string]string{"code.txt": "новый код\n"})
+	resume()
+	if attempts.Scope != oldScope || attempts.Best != oldBest || attempts.Stalled != 1 {
+		t.Fatalf("устаревший аудит изменил счёт результатов: %+v", attempts)
+	}
+	if _, err := reviewaudit.Create(root, path, id, "", true); err != nil {
+		t.Fatal(err)
+	}
+	resume()
+	if attempts.Scope == oldScope || attempts.Stalled != 1 || attempts.Attempts != 3 {
+		t.Fatalf("новый снимок списал прежние попытки или зачёл смену кода: %+v", attempts)
+	}
+	newReport := read()
+	newReport.Architecture = architecture
+	write(newReport)
+	resume()
+	if attempts.Stalled != 0 || attempts.Attempts != 4 || attempts.Best >= oldBest {
+		t.Fatalf("принятая проверка нового снимка не засчитана: %+v", attempts)
 	}
 }
 func TestReviewAuditCLIWorkflow(t *testing.T) {

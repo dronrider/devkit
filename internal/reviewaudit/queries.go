@@ -120,7 +120,7 @@ func checkQueryRule(rule Rule, source *evidenceSource, auditPath, codeHash strin
 	var issues []error
 	for _, object := range rule.Objects {
 		if err := checkQueryObject(object, objects[object], rule.QueryEntries[object], source, goSource, auditPath, codeHash); err != nil {
-			issues = append(issues, fmt.Errorf("%s / %s: %w", queryRule, object, err))
+			issues = append(issues, newObjectIssue(queryRule, evidenceKey{object: object}, "%w", err))
 		}
 	}
 	return errors.Join(issues...)

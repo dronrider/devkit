@@ -51,6 +51,8 @@ state = os.environ["DEVKIT_TEST_STATE"]
 with open(state, encoding="utf-8") as f:
     sect = f.read().strip()
 if sys.argv[1:3] == ["review", "resume"]:
+    with open(os.environ["DEVKIT_TEST_CALLS"] + ".review", "a", encoding="utf-8") as f:
+        f.write("resume\n")
     print(os.environ.get("DEVKIT_TEST_REVIEW_ORDER", "{}"))
     sys.exit(0)
 if sys.argv[1:2] != ["show"]:
@@ -860,13 +862,14 @@ class TestPasses(unittest.TestCase):
     def test_zero_exit_with_missing_review_stage_gets_audit_diagnostics(self):
         s = self.stand(plan="работа|закрой")
         diagnosis = "Продолжение ревью: STYLE-001 не завершено"
-        result = s.run(extra={"DEVKIT_TEST_REVIEW_STAGE": "разработка",
-                              "DEVKIT_TEST_REVIEW_ORDER": json.dumps({"order": diagnosis})})
+        result = s.run("--passes", "1", extra={"DEVKIT_TEST_REVIEW_STAGE": "разработка",
+                                              "DEVKIT_TEST_REVIEW_ORDER": json.dumps({"order": diagnosis})})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         passes = [json.loads(line) for line in s.lines("calls.orders")]
         self.assertEqual(len(passes), 2)
         self.assertNotIn(diagnosis, passes[0])
         self.assertIn(diagnosis, passes[1])
+        self.assertEqual(s.lines("calls.review"), ["resume"])
 
     def test_first_order_and_next_order_differ(self):
         s = self.stand(plan="работа|закрой")
@@ -1639,6 +1642,16 @@ class TestLiveHead(unittest.TestCase):
         self.assertTrue(ends, s.journal())
         self.assertIn("проход 2 из", ends[-1], s.journal())
         self.assertEqual(len([l for l in ends if "проход 1 из" in l]), 1, s.journal())
+
+    def test_review_work_end_sends_audit_diagnosis_once(self):
+        s = self.stand(plan="фоновая команда|закрой")
+        diagnosis = "Продолжение ревью: STYLE-001 не завершено"
+        got = s.run(extra={"DEVKIT_TASK_WAKE_GRACE": "0", "DEVKIT_TEST_WORK_WAKE": "0",
+                           "DEVKIT_TEST_REVIEW_STAGE": "ревью",
+                           "DEVKIT_TEST_REVIEW_ORDER": json.dumps({"order": diagnosis})})
+        self.assertEqual(got.returncode, 0, s.why(got))
+        self.assertIn(diagnosis, "\n".join(s.orders()))
+        self.assertEqual(s.lines("calls.review"), ["resume"])
 
     def test_work_end_stray_reply_still_gets_one_order(self):
         # Тот же конец команды, но голова ответила уведомлению репликой без

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1815",
   "base_sha": "b6ad9089b38de1019b208494ede761c65950e61d",
-  "head_sha": "1e503b0f8f25e950a6fa35b57800ef1e07203e48",
-  "code_hash": "b29e9199d1b70ab1a726991dd918d2a94b63a9165805458854a408c030d8eede",
+  "head_sha": "2a0c617e6bc630ac50ac5a49257879340872333d",
+  "code_hash": "fe93dfedd3e718f56f24d2dcfaa09427f765b6b361de8e9ae9d240a655b535c0",
   "task_hash": "fbf8c8ecb4ba5c48a88febc025f1c0d343b0492ef68b47a10706ed530367d62e",
   "sources": [
     {
@@ -49,7 +49,8 @@
       "tools/dashboard/static/app.js:7492 Общая лента исключает квитанцию с непустым proposal и пустым текстом до расчёта групп, сохраняя исходный talk для сверки; содержательный комментарий входит в обычную ленту.",
       "tools/dashboard/static/app.js:15688 Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
       "tools/dashboard/static/app.js:14669 При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
-      "tools/dashboard/static/app.js:15698 При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки."
+      "tools/dashboard/static/app.js:15698 При исключении fetch запись остаётся в очереди `bad` с исходным msg_id. online запускает pump для того же состава. Если сервер ещё обрабатывает исходный ключ, `dup` без was снова планирует повтор; `dup/ask` завершает ожидание. Браузерный тест перехватывает запрос до сервера и после обработки.",
+      "tools/dashboard/chatproposalbrowser_test.go:209 Go проверяет итог Chrome на границе процесса. После нулевого кода процесса обязательны корректный JSON и три истинных булевых признака. Стандартная диагностика дочернего процесса сохраняется отдельно в stderr."
     ]
   },
   "rules": [
@@ -77,6 +78,12 @@
           "object": "tools/dashboard/static/app.js:14512",
           "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "observation": "Go проверяет итог Chrome на границе процесса. После нулевого кода процесса обязательны корректный JSON и три истинных булевых признака. Стандартная диагностика дочернего процесса сохраняется отдельно в stderr.",
           "result": "checked"
         }
       ]
@@ -186,6 +193,12 @@
           "object": "tools/dashboard/static/app.js:14669",
           "location": "tools/dashboard/static/app.js:14669",
           "observation": "При загрузке локальной записи полный канонический wire снимает ранее доставленное подтверждение. Пустой wire остаётся до получения исхода, идентификатор и proposal сохраняются.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "observation": "Go проверяет итог Chrome на границе процесса. После нулевого кода процесса обязательны корректный JSON и три истинных булевых признака. Стандартная диагностика дочернего процесса сохраняется отдельно в stderr.",
           "result": "checked"
         }
       ]
@@ -566,6 +579,10 @@
           "reason": "Фильтр обрабатывает уже полученный массив локально, драйвер хранилища внутри цикла не вызывается."
         },
         {
+          "path": "tools/dashboard/chatproposalbrowser_test.go",
+          "reason": "Go-тест читает отчёт процесса Node и не обращается к драйверу БД."
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "reason": "Фильтр обрабатывает уже полученный массив локально, драйвер хранилища внутри цикла не вызывается."
         },
@@ -694,6 +711,12 @@
           "reason": "Изменён тестовый сценарий или документация; новых публичных и доменных операций нет."
         },
         {
+          "path": "tools/dashboard/chatproposalbrowser_test.go",
+          "objects": [
+            "tools/dashboard/chatproposalbrowser_test.go:22#TestProposalBrowserRealProcesses"
+          ]
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "objects": [
             "proposalConfirmation"
@@ -703,6 +726,17 @@
           "path": "tools/dashboard/testdata/proposal_browser.mjs",
           "reason": "Изменён тестовый сценарий или документация; новых публичных и доменных операций нет."
         }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:22#TestProposalBrowserRealProcesses",
+          "symbol": "TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:22"
+        }
+      ],
+      "objects": [
+        "proposalConfirmation",
+        "tools/dashboard/chatproposalbrowser_test.go:22#TestProposalBrowserRealProcesses"
       ],
       "evidence": [
         {
@@ -759,10 +793,144 @@
           "result": "not_applicable",
           "check": "writes",
           "symbol": "proposalConfirmation"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:22#TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:22",
+          "observation": "TestProposalBrowserRealProcesses запускает настоящий дашборд и браузер с временной доской подготовленных предложений.",
+          "result": "checked",
+          "symbol": "TestProposalBrowserRealProcesses",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Системная проверка из Go testing.",
+              "fact": "Условие выражено через t *testing.T на этой строке или на вызываемом ею пути.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:22",
+              "result": "checked"
+            },
+            {
+              "word": "Proposal",
+              "meaning": "Временная доска содержит предложения двух исходников.",
+              "fact": "Условие выражено через proposals на этой строке или на вызываемом ею пути.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:64",
+              "result": "checked"
+            },
+            {
+              "word": "Browser",
+              "meaning": "Проверку интерфейса запускает сценарий Playwright.",
+              "fact": "Условие выражено через proposal_browser.mjs на этой строке или на вызываемом ею пути.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:193",
+              "result": "checked"
+            },
+            {
+              "word": "Real",
+              "meaning": "В браузере поднимаются реальные HTTP-сервер и CLI на синтетических данных.",
+              "fact": "Условие выражено через exec.Command на этой строке или на вызываемом ею пути.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:112",
+              "result": "checked"
+            },
+            {
+              "word": "Processes",
+              "meaning": "Итог поступает через вывод отдельного процесса Node, сервер запущен отдельным процессом.",
+              "fact": "Условие выражено через probe.Output на этой строке или на вызываемом ею пути.",
+              "location": "tools/dashboard/chatproposalbrowser_test.go:197",
+              "result": "checked"
+            }
+          ],
+          "check": "meaning"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:22#TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:22",
+          "observation": "Go-тест без возвращаемого значения. Браузерный JSON читается для внутренних проверок, исход теста сообщает testing.T.",
+          "result": "not_applicable",
+          "symbol": "TestProposalBrowserRealProcesses",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:22#TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:103",
+          "observation": "Фикстурный конфиг нужен реальному серверу, его путь находится во временном HOME; имя теста обозначает сценарий, а не файл.",
+          "result": "checked",
+          "symbol": "TestProposalBrowserRealProcesses",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Proposal",
+              "Browser",
+              "Real",
+              "Processes"
+            ],
+            "actual": "filepath.Join(st.e.home, \".devkit/dashboard.local\")",
+            "actual_at": "tools/dashboard/chatproposalbrowser_test.go:103",
+            "proof": {
+              "expression": "os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(cfg), 0600)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatproposalbrowser_test.go:103",
+                    "text": "Конфигурация подготавливает среду системного теста и пишется только во временный дом.",
+                    "quote": "if err = os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(cfg), 0600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                },
+                {
+                  "word": "Proposal",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatproposalbrowser_test.go:103",
+                    "text": "Конфигурация направляет дашборд к фикстурной доске с предложениями.",
+                    "quote": "if err = os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(cfg), 0600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                },
+                {
+                  "word": "Browser",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatproposalbrowser_test.go:103",
+                    "text": "Адрес HTTP из конфигурации используется браузерным сценарием.",
+                    "quote": "if err = os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(cfg), 0600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                },
+                {
+                  "word": "Real",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatproposalbrowser_test.go:103",
+                    "text": "Этот файл читает собранный dashboard, а не имитация сервера.",
+                    "quote": "if err = os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(cfg), 0600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                },
+                {
+                  "word": "Processes",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/chatproposalbrowser_test.go:103",
+                    "text": "Для отдельного процесса dashboard конфигурация указывает корень и порт.",
+                    "quote": "if err = os.WriteFile(filepath.Join(st.e.home, \".devkit/dashboard.local\"), []byte(cfg), 0600); err != nil {",
+                    "value": "filepath.Join(st.e.home, \".devkit/dashboard.local\")"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Processes",
+            "target": "filepath.Join(st.e.home, \".devkit/dashboard.local\")",
+            "value": "[]byte(cfg)",
+            "write_at": "tools/dashboard/chatproposalbrowser_test.go:103",
+            "file": {
+              "path": "filepath.Join(st.e.home, \".devkit/dashboard.local\")",
+              "role": "destination"
+            }
+          },
+          "check": "writes"
         }
-      ],
-      "objects": [
-        "proposalConfirmation"
       ]
     },
     {
@@ -906,6 +1074,12 @@
           "location": "tools/dashboard/static/app.js:15688",
           "observation": "Ручка /say возвращает 200 с `way=ask` и каноническим wire после доставки. Повтор принятой записи возвращает `way=dup, was=ask`; UI снимает запись и уведомляет. Незанятый исход `dup` без was не выдаётся за доставку.",
           "result": "checked"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "observation": "Go проверяет итог Chrome на границе процесса. После нулевого кода процесса обязательны корректный JSON и три истинных булевых признака. Стандартная диагностика дочернего процесса сохраняется отдельно в stderr.",
+          "result": "checked"
         }
       ]
     },
@@ -1034,6 +1208,12 @@
           "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
           "result": "checked"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "observation": "Go проверяет итог Chrome на границе процесса. После нулевого кода процесса обязательны корректный JSON и три истинных булевых признака. Стандартная диагностика дочернего процесса сохраняется отдельно в stderr.",
+          "result": "checked"
         }
       ]
     },
@@ -1056,6 +1236,12 @@
           "location": "tools/dashboard/static/app.js:14512",
           "observation": "Истёкшее ожидание помечается «доставка не подтверждена» и не повторяет текст причины; при 502 локальная строка показывает фактическую причину и сохраняет прежний ключ для повтора.",
           "result": "checked"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "observation": "Go проверяет итог Chrome на границе процесса. После нулевого кода процесса обязательны корректный JSON и три истинных булевых признака. Стандартная диагностика дочернего процесса сохраняется отдельно в stderr.",
+          "result": "checked"
         }
       ]
     },
@@ -1072,6 +1258,12 @@
           "reason": "Новых комментариев об изменённой реализации в этом файле нет."
         },
         {
+          "path": "tools/dashboard/chatproposalbrowser_test.go",
+          "objects": [
+            "tools/dashboard/chatproposalbrowser_test.go:151"
+          ]
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "objects": [
             "tools/dashboard/static/app.js:14667"
@@ -1081,6 +1273,20 @@
           "path": "tools/dashboard/testdata/proposal_browser.mjs",
           "reason": "Новых комментариев об изменённой реализации в этом файле нет."
         }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:151",
+          "symbol": "TestProposalBrowserRealProcesses",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:151",
+          "comment_fragments": [
+            "Применённый ответ снимает признак сам, к повтору сценария файла уже может не быть."
+          ]
+        }
+      ],
+      "objects": [
+        "tools/dashboard/static/app.js:14667",
+        "tools/dashboard/chatproposalbrowser_test.go:151"
       ],
       "evidence": [
         {
@@ -1115,10 +1321,32 @@
             ]
           },
           "comment_quote": "До DK-1815 успешное подтверждение ждало скрытого эха. Полный провод записывался только после ответа ручки и подтверждает доставку."
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:151",
+          "location": "tools/dashboard/chatproposal.go:305",
+          "observation": "Комментарий объясняет допустимое отсутствие файла после попытки применения. Обработчик ответа удаляет признак после доставки. Стенд принимает os.IsNotExist при восстановлении пути.",
+          "result": "checked",
+          "comment_quote": "Применённый ответ снимает признак сам, к повтору сценария файла уже может не быть.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/chatproposal.go:305",
+                "text": "Успешная доставка при найденном Ask вызывает chat.DropAskIf. При восстановлении стенд может увидеть, что файл уже удалён.",
+                "quote": "Применённый ответ снимает признак сам, к повтору сценария файла уже может не быть.",
+                "value": "chat.DropAskIf",
+                "verdict": "checked",
+                "case": "Ранее принятая отправка с Ask"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/chatproposalbrowser_test.go:153",
+                "text": "Объясняет, почему отсутствие файла Ask не является сбоем восстановления стенда."
+              }
+            ]
+          }
         }
-      ],
-      "objects": [
-        "tools/dashboard/static/app.js:14667"
       ]
     },
     {
@@ -1173,6 +1401,12 @@
           "object": "tools/dashboard/testdata/proposal_browser.mjs:45",
           "location": "tools/dashboard/testdata/proposal_browser.mjs:45",
           "observation": "Проверка `regcheck -C tools/dashboard --base b6ad9089b --tests tools/dashboard/testdata/proposal_browser.mjs -- go test -count=1 -run ^TestProposalBrowserRealProcesses$ -v` с GOWORK=off и сборкой из снимка красная на базе и зелёная на вершине; дополнительных зависимостей тест не требует.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "observation": "Go проверяет итог Chrome на границе процесса. После нулевого кода процесса обязательны корректный JSON и три истинных булевых признака. Стандартная диагностика дочернего процесса сохраняется отдельно в stderr.",
           "result": "checked"
         }
       ]
@@ -1319,10 +1553,72 @@
             ]
           },
           "kind": "single"
+        },
+        {
+          "object": "JSON-отчёт браузера в Go",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "observation": "Проверка JSON отвергает отрицательный результат браузера независимо от его кода завершения. При networkRetry=false Go-тест падает на новом условии.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+                "text": "Требуются три истинных флага.",
+                "quote": "if !result.CleanDelivery || !result.NetworkRetry || !result.Unknown {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/chatproposalbrowser_test.go:197",
+                "text": "Штатный stdout от дочернего Node-процесса.",
+                "value": "JSON"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/testdata/proposal_browser.mjs:130",
+                "text": "Замена networkRetry:true на false оставляет код завершения Node равным нулю, но роняет тест Go."
+              }
+            ]
+          }
+        },
+        {
+          "object": "JSON-отчёт браузера в Go",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "observation": "Соседняя Go-проверка TestAppFeedProjectsPreparedReceipt исследует пользовательскую историю на уровне проекции. JSON-отчёт проверяет сквозной результат другого теста.",
+          "result": "checked",
+          "kind": "single",
+          "check": "overlap",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+                "text": "Обязательные поля отчёта.",
+                "quote": "if !result.CleanDelivery || !result.NetworkRetry || !result.Unknown {",
+                "related": "tools/dashboard/chatproposalbrowser_test.go:22"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/chatproposalbrowser_test.go:193",
+                "text": "Запущенные процессы dashboard и Chrome.",
+                "value": "system"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/appchat_test.go:2055",
+                "text": "Тест проекции использует Go-структуры и не читает отчёт браузера.",
+                "value": "component"
+              }
+            ]
+          }
         }
       ],
       "objects": [
-        "История подтверждения"
+        "История подтверждения",
+        "JSON-отчёт браузера в Go"
       ]
     },
     {
@@ -1337,6 +1633,12 @@
           "object": "tools/dashboard/testdata/proposal_browser.mjs:103",
           "location": "tools/dashboard/testdata/proposal_browser.mjs:103",
           "observation": "После перезагрузки браузер читает реальную историю и находит каноническую квитанцию по wire; её ключ отсутствует в DOM, обычный комментарий виден. Мутация `const visible = talk` оставляет пустую строку и краснит тест.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "location": "tools/dashboard/chatproposalbrowser_test.go:209",
+          "observation": "Go проверяет итог Chrome на границе процесса. После нулевого кода процесса обязательны корректный JSON и три истинных булевых признака. Стандартная диагностика дочернего процесса сохраняется отдельно в stderr.",
           "result": "checked"
         }
       ]

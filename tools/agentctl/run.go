@@ -267,8 +267,14 @@ func harnessEnviron(base []string, pairs []envPair, harness string) []string {
 // runChild гоняет собранную команду и разворачивает её исход в код выхода.
 // Код подпроцесса проезжает наружу как есть; чем объявлена команда, говорит
 // хвост what, он идёт в отказ «не поднялся».
-func runChild(cmd *exec.Cmd, errw io.Writer, what string) (int, error) {
-	err := cmd.Run()
+func runChild(cmd *exec.Cmd, errw io.Writer, what string, started func(int)) (int, error) {
+	err := cmd.Start()
+	if err == nil {
+		if started != nil {
+			started(cmd.Process.Pid)
+		}
+		err = cmd.Wait()
+	}
 	var ee *exec.ExitError
 	switch {
 	case err == nil:
@@ -516,7 +522,15 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 			side.finish(timeNow())
 		}()
 	}
-	code, err := runChild(cmd, errw, "команду объявляет [delegate] command профиля "+prof.Path)
+	var started func(int)
+	if work != "" && kind == stage.Review {
+		started = func(pid int) {
+			if err := taskstate.RecordHandoffWorker(home, main, id, work, pid); err != nil {
+				fmt.Fprintf(errw, "процесс ревью %s не записан: %v\n", work, err)
+			}
+		}
+	}
+	code, err := runChild(cmd, errw, "команду объявляет [delegate] command профиля "+prof.Path, started)
 	if work != "" {
 		resultCode := code
 		if err != nil {

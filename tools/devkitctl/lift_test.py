@@ -384,6 +384,36 @@ class LiftRowsCase(unittest.TestCase):
 
 
 class HandoffCase(unittest.TestCase):
+    def test_closed_review_without_return_is_recovered_once(self):
+        with tempfile.TemporaryDirectory() as base:
+            home = Path(base) / "home"
+            root = Path(base) / "proj"
+            root.mkdir()
+            name = taskstate.path(home, root, "DK-7")
+            name.parent.mkdir(parents=True)
+            handoff = {"work": "review-lost", "kind": "ревью", "round": 2, "harness": "stub"}
+            state = {"version": 1, "root": str(root.resolve()), "task": "DK-7",
+                     "stopped": False, "handoff": handoff}
+            name.write_text(json.dumps(state), encoding="utf-8")
+            closed = dict(row("DK-7", "ревью", ""), stage_state="закрыт",
+                          stage_round=2, stage_head="головы нет", stage_work="review-lost")
+            launches = []
+
+            def call(argv, **kwargs):
+                if argv[3:5] == ["run", "DK-7"]:
+                    launches.append(argv)
+                    handoff.update(returned={}, run="recovered")
+                    name.write_text(json.dumps(state), encoding="utf-8")
+                return subprocess.CompletedProcess(argv, 0, board([closed]), "")
+
+            for expected in (1, 0):
+                _, raised = lift.lift_root(str(root), call=call, taskctl="taskctl",
+                                           agentctl="agentctl", home=str(home / ".devkit"))
+                self.assertEqual(raised, expected)
+            self.assertEqual(len(launches), 1)
+            self.assertIn("--handoff", launches[0])
+            self.assertIn("review-lost", launches[0])
+
     def test_reopens_acknowledged_handoff_when_first_pass_has_not_started(self):
         with tempfile.TemporaryDirectory() as base:
             home = Path(base) / "home"

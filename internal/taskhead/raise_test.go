@@ -1277,3 +1277,57 @@ func TestHandoffRestartsAfterDeathBeforeFirstPass(t *testing.T) {
 		t.Fatalf("ожидался новый запуск под тем же ID работы: %+v, вызовы %q", state.State.Run, s.lines("runner.log"))
 	}
 }
+
+func TestReviewHandoffWithoutReturnKeepsLivingDelegateStageOpen(t *testing.T) {
+	s := newStand(t, false, true)
+	q := s.req()
+	q.Wanted, q.Handoff = true, "review-alive"
+	if err := stage.OpenWork(s.home, q.Root, q.ID, stage.Review, "", q.Handoff, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	h := taskstate.Handoff{Work: q.Handoff, Kind: stage.Review, Round: 1, Tree: q.Root, Harness: q.Harness}
+	if err := taskstate.RegisterHandoff(s.home, q.Root, q.ID, h); err != nil {
+		t.Fatal(err)
+	}
+	if err := taskstate.RecordHandoffWorker(s.home, q.Root, q.ID, h.Work, os.Getpid()); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Raise(q)
+	if err != nil || res.Code != CodeBusy || !strings.Contains(strings.Join(res.Lines, " "), "ещё работает") {
+		t.Fatalf("живой ревьювер был перебит: %+v, %v", res, err)
+	}
+	rec, err := stage.Load(stage.Path(s.home, q.Root, q.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stage, active := rec.Live(); !active || stage.Work != h.Work || s.read("runner.log") != "" {
+		t.Fatalf("этап ревью закрыт или запущена вторая голова: %+v", rec)
+	}
+}
+
+func TestReviewHandoffRestartsAfterLostReturnFromClosedStage(t *testing.T) {
+	s := newStand(t, false, true)
+	q := s.req()
+	q.Wanted, q.Handoff = true, "review-lost"
+	when := time.Now()
+	if err := stage.Put(s.home, q.Root, q.ID, stage.Stage{Kind: stage.Review, Work: q.Handoff, Start: when, End: when}); err != nil {
+		t.Fatal(err)
+	}
+	h := taskstate.Handoff{Work: q.Handoff, Kind: stage.Review, Round: 1, Tree: q.Root, Harness: q.Harness}
+	if err := taskstate.RegisterHandoff(s.home, q.Root, q.ID, h); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Raise(q)
+	if err != nil || res.Code != CodeRaised {
+		t.Fatalf("закрытый этап потерян без квитанции: %+v, %v", res, err)
+	}
+	state, err := taskstate.Acquire(s.home, q.Root, q.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	receipt := state.State.Handoff.Returned
+	if receipt == nil || receipt.Code != nil || state.State.Run.Handoff != h.Work {
+		t.Fatalf("запуск не сохранил передачу с неизвестным исходом: %+v", state.State)
+	}
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/dronrider/devkit/internal/draftmeta"
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/sessions"
+	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskstate"
 )
 
@@ -254,7 +255,8 @@ func Raise(q Request) (Result, error) {
 		retryBeforePass = acknowledged && q.AppServer == nil && old != nil &&
 			old.AppChat == "" && old.Harness == h.Harness &&
 			old.ID == h.Run && old.Handoff == h.Work && old.HandoffPending
-		if h == nil || h.Work != q.Handoff || acknowledged && !q.HandoffRetry && !retryBeforePass || h.Returned == nil || h.Cancelled ||
+		if h == nil || h.Work != q.Handoff || acknowledged && !q.HandoffRetry && !retryBeforePass ||
+			h.Returned == nil && h.Kind != stage.Review || h.Cancelled ||
 			h.Harness != q.Harness || h.App != (q.AppServer != nil) {
 			res.Code, res.Rung = CodeBusy, RungLock
 			res.say("%s: передача %s уже принята либо сменилась", q.ID, q.Handoff)
@@ -348,6 +350,13 @@ func Raise(q Request) (Result, error) {
 			res.Code, res.Rung = CodeBusy, RungLock
 			res.say("%s: %v", q.ID, err)
 			return res, nil
+		}
+		if h.Returned == nil {
+			// A lost reviewer has no exit code. Keep the existing handoff identity.
+			h.Returned = &taskstate.HandoffReturn{}
+			if err := state.Save(); err != nil {
+				return res, err
+			}
 		}
 	}
 

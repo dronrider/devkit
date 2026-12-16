@@ -50,6 +50,9 @@ if sys.argv[1:3] == ["file", "tail"] and os.environ.get("DEVKIT_TEST_REAL_TASKCT
 state = os.environ["DEVKIT_TEST_STATE"]
 with open(state, encoding="utf-8") as f:
     sect = f.read().strip()
+if sys.argv[1:3] == ["review", "resume"]:
+    print(os.environ.get("DEVKIT_TEST_REVIEW_ORDER", "{}"))
+    sys.exit(0)
 if sys.argv[1:2] != ["show"]:
     sys.exit(0)
 tail = ""
@@ -65,6 +68,9 @@ sys.stdout.write("%s в %s\n" % (sys.argv[2], sect))
 sys.stdout.write("| %s | строка | task | P2 | 10 | S | file |\n" % sys.argv[2])
 if tail:
     sys.stdout.write(tail + "\n")
+stage = os.environ.get("DEVKIT_TEST_REVIEW_STAGE", "")
+if stage and os.path.getsize(os.environ["DEVKIT_TEST_CALLS"]):
+    print("  этап: %s, закрыт 1 минуту назад, головы нет" % stage)
 '''
 
 # Стаб головы: играет очередную строку сценария и записывает заказ, с которым
@@ -113,6 +119,8 @@ with open(os.path.join(os.environ["HOME"], "окружение"), "w", encoding=
     f.write("\n".join("%s=%s" % (k, os.environ.get(k, "")) for k in WATCHED) + "\n")
 with open(calls, "a", encoding="utf-8") as f:
     f.write(order + "\n")
+with open(calls + ".orders", "a", encoding="utf-8") as f:
+    f.write(json.dumps(order) + "\n")
 # Полная команда подъёма: по ней тест видит флаги клиента, модель яруса
 # например, а не один заказ прохода.
 with open(calls + ".argv", "a", encoding="utf-8") as f:
@@ -848,6 +856,17 @@ class TestPasses(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(len(s.orders()), 2)
         self.assertIn("задача закрыта", r.stdout)
+
+    def test_zero_exit_with_missing_review_stage_gets_audit_diagnostics(self):
+        s = self.stand(plan="работа|закрой")
+        diagnosis = "Продолжение ревью: STYLE-001 не завершено"
+        result = s.run(extra={"DEVKIT_TEST_REVIEW_STAGE": "разработка",
+                              "DEVKIT_TEST_REVIEW_ORDER": json.dumps({"order": diagnosis})})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        passes = [json.loads(line) for line in s.lines("calls.orders")]
+        self.assertEqual(len(passes), 2)
+        self.assertNotIn(diagnosis, passes[0])
+        self.assertIn(diagnosis, passes[1])
 
     def test_first_order_and_next_order_differ(self):
         s = self.stand(plan="работа|закрой")

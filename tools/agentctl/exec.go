@@ -132,7 +132,7 @@ func cmdExec(start, name string, argv []string, out, errw io.Writer) (int, error
 	}
 	cmd.Stdin = os.Stdin
 	cmd.Stdout, cmd.Stderr = out, errw
-	return runChild(cmd, errw, "команду выбирает тот, кто зовёт exec")
+	return runChild(cmd, errw, "команду выбирает тот, кто зовёт exec", nil)
 }
 
 // execRunDir выбирает рабочий каталог поднимаемой команды: текущий каталог

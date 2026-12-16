@@ -6,9 +6,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dronrider/devkit/internal/reviewaudit"
+	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskhead"
+	"github.com/dronrider/devkit/internal/taskstate"
 )
 
 func TestReviewAuditTemplateShowsTypedEvidence(t *testing.T) {
@@ -257,6 +260,113 @@ func TestReviewAuditRequiredForClean(t *testing.T) {
 				t.Fatalf("complete report rejected: %v", e)
 			}
 		})
+	}
+}
+
+func TestReviewResumeUsesCurrentAuditAndStopsAtBudget(t *testing.T) {
+	root := setup(t)
+	const id = "XR-005"
+	gitSetup(t, root)
+	path := completeReviewAudit(t, root, id)
+	full, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report reviewaudit.Report
+	if err := json.Unmarshal(full, &report); err != nil {
+		t.Fatal(err)
+	}
+	report.Architecture.Result = "pending"
+	body, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, "-C", root, "review", "audit-check", id); err == nil || !strings.Contains(out, "архитектурная оценка не завершена") {
+		t.Fatalf("фикстура пропуска: %v, %s", err, out)
+	}
+	var attempts taskstate.ReviewRecovery
+	first, err := resumeAudit(root, root, id, "", &attempts)
+	if err != nil || first.Stop || !strings.Contains(first.Order, "архитектурная оценка не завершена") {
+		t.Fatalf("пропуск не передан ревьюверу: %+v, %v", first, err)
+	}
+	gitOut(t, root, "commit", "--allow-empty", "-m", "новый HEAD без изменения кода")
+	for range 2 {
+		next, err := resumeAudit(root, root, id, "", &attempts)
+		if err != nil || next.Stop || !strings.Contains(next.Order, "другому ревьюверу") {
+			t.Fatalf("неподвижный аудит не передан с диагностикой: %+v, %v", next, err)
+		}
+	}
+	last, err := resumeAudit(root, root, id, "", &attempts)
+	if err != nil || !last.Stop || !strings.Contains(last.Order, "архитектурная оценка не завершена") {
+		t.Fatalf("исчерпание попыток: %+v, %v", last, err)
+	}
+	if err := os.WriteFile(path, full, 0600); err != nil {
+		t.Fatal(err)
+	}
+	finished, err := resumeAudit(root, root, id, "", &attempts)
+	if err != nil || finished.Stop || finished.Order != "" {
+		t.Fatalf("полный аудит не продолжил задачу: %+v, %v", finished, err)
+	}
+}
+
+func TestReviewResumeFindsUnregisteredReviewAfterDevelopment(t *testing.T) {
+	root := setup(t)
+	home := os.Getenv("HOME")
+	const id = "XR-005"
+	gitSetup(t, root)
+	if _, err := cmdReviewLevel(root, root, id, 2, "проверяем изменение", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	path := completeReviewAudit(t, root, id)
+	if _, err := reviewaudit.Create(root, path, id, "", true); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now()
+	if err := stage.Put(home, stage.MainRoot(root), id, stage.Stage{Kind: stage.Dev, Start: at.Add(-time.Minute), End: at}); err != nil {
+		t.Fatal(err)
+	}
+	lock, owner := taskhead.LockPath(home, id), os.Getpid()
+	if err := taskhead.Take(lock, owner); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { taskhead.Release(lock, owner) })
+	if _, err := reviewResumeForOwner(root, root, id, home, os.Getppid()); err == nil {
+		t.Fatal("посторонний вызов прошёл под чужим замком")
+	}
+	if out, err := reviewResumeForOwner(root, root, id, home, owner); err != nil || !strings.Contains(out, "архитектурная оценка не завершена") {
+		t.Fatalf("текущий аудит без этапа ревью потерян: %s, %v", out, err)
+	}
+	gitCommitFiles(t, root, "смена кода", map[string]string{"code.txt": "новая реализация\n"})
+	if out, err := reviewResumeForOwner(root, root, id, home, owner); err != nil || out != "{}" {
+		t.Fatalf("устаревший аудит подменил разработку: %s, %v", out, err)
+	}
+}
+
+func TestReviewResumeRoutesFindingsBeforeIncompleteAudit(t *testing.T) {
+	root := setup(t)
+	const id = "XR-005"
+	gitSetup(t, root)
+	path := completeReviewAudit(t, root, id)
+	if _, err := reviewaudit.Create(root, path, id, "", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdReviewAdd(root, id, "блокирует: операция возвращает неверное состояние", "реализация", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	var attempts taskstate.ReviewRecovery
+	first, err := resumeAudit(root, root, id, "", &attempts)
+	if err != nil || !strings.Contains(first.Order, "Сначала передай автору") ||
+		!strings.Contains(first.Order, "неверное состояние") || !strings.Contains(first.Order, "архитектурная оценка не завершена") {
+		t.Fatalf("замечание или пропуск потерялись: %+v, %v", first, err)
+	}
+	gitCommitFiles(t, root, "изменение операции", map[string]string{"code.txt": "исправленная операция\n"})
+	stale, err := resumeAudit(root, root, id, "", &attempts)
+	if err != nil || strings.Contains(stale.Order, "Сначала передай автору") ||
+		!strings.Contains(stale.Order, "Сверь каждое замечание с текущим кодом") || !strings.Contains(stale.Order, "код или постановка изменились") {
+		t.Fatalf("устаревшие выводы не переданы на сверку: %+v, %v", stale, err)
 	}
 }
 func TestReviewAuditCLIWorkflow(t *testing.T) {

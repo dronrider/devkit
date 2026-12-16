@@ -34,12 +34,20 @@ type Run struct {
 }
 
 type State struct {
-	Version int      `json:"version"`
-	Root    string   `json:"root"`
-	Task    string   `json:"task"`
-	Stopped bool     `json:"stopped"`
-	Run     *Run     `json:"run,omitempty"`
-	Handoff *Handoff `json:"handoff,omitempty"`
+	Version int             `json:"version"`
+	Root    string          `json:"root"`
+	Task    string          `json:"task"`
+	Stopped bool            `json:"stopped"`
+	Run     *Run            `json:"run,omitempty"`
+	Handoff *Handoff        `json:"handoff,omitempty"`
+	Review  *ReviewRecovery `json:"reviewRecovery,omitempty"`
+}
+
+// ReviewRecovery keeps the retry budget across review workers and restarts.
+type ReviewRecovery struct {
+	Attempts int `json:"attempts"`
+	Stalled  int `json:"stalled"`
+	Best     int `json:"best"`
 }
 
 type Guard struct {

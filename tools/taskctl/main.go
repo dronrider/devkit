@@ -307,6 +307,7 @@ const usageText = `taskctl: механика канбан-доски docs/TASKS.
   review verdict <ID> --checks FILE (--model MODEL --effort LEVEL | --packet) [--since REV] [--request FILE]  подготовить пакет и получить вердикт Codex
   review audit-progress <ID> [--request FILE] [--summary FILE] [--json]  показать ход STYLE-001
   review audit-repair <ID> --targets [--request FILE] [--summary FILE]  восстановить targets без сброса доказательств
+  review resume <ID>                          сверить следующую работу ревью под замком конвейера
   review level <ID> <0-3> "причина"           записать уровень тщательности
                                               ревью первой строкой раздела:
                                               «Уровень 2 до a1b2c3d: причина»,
@@ -1163,6 +1164,9 @@ func main() {
 			fail(fmt.Errorf("жду: review audit|audit-check|audit-progress|audit-record|audit-repair|audit-template|verdict|level|add|clean|resolve|show|stats|draft|approve|drop|publish|poll|approve-mr ..."))
 		}
 		switch args[1] {
+		case "resume":
+			needArgs(args[2:], 1, 1, "review resume <ID>")
+			msg, err = cmdReviewResume(root(gdir), gdir, args[2])
 		case "audit-template":
 			fs := flag.NewFlagSet("review audit-template", flag.ExitOnError)
 			check := fs.String("check", "", "одна подпроверка")

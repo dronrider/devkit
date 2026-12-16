@@ -40,7 +40,8 @@ func (s *server) appTaskHandoffTick(stop <-chan struct{}) error {
 			default:
 			}
 			if state.Root != root || taskhead.Working(taskhead.LockPath(home, state.Task)) ||
-				s.appTaskFind("", p.Path, state.Task) != nil {
+				s.appTaskFind("", p.Path, state.Task) != nil ||
+				state.Handoff.Returned == nil && taskhead.Alive(state.Handoff.WorkerPID) {
 				continue
 			}
 			if run := state.Run; run != nil && (run.AppRecoveryTerminal ||

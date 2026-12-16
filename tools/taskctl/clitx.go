@@ -165,7 +165,7 @@ func cliNeedsDraftLock(args []string) bool {
 	case "team":
 		return len(args) > 1 && args[1] == "show"
 	case "review":
-		return len(args) > 1 && args[1] != "publish" && args[1] != "poll" && args[1] != "approve-mr"
+		return len(args) > 1 && args[1] != "publish" && args[1] != "poll" && args[1] != "approve-mr" && args[1] != "resume"
 	case "draft":
 		// Группа prepared берёт замок конвейера сама: обёртка уже держала бы
 		// его, а второй flock того же файла из одного процесса висит намертво.

@@ -3,6 +3,8 @@ package taskstate
 import (
 	"fmt"
 	"path/filepath"
+
+	"github.com/dronrider/devkit/internal/stage"
 )
 
 type Handoff struct {
@@ -11,10 +13,25 @@ type Handoff struct {
 	Round     int            `json:"round"`
 	Tree      string         `json:"tree,omitempty"`
 	Harness   string         `json:"harness"`
+	WorkerPID int            `json:"workerPid,omitempty"`
 	App       bool           `json:"app,omitempty"`
 	Returned  *HandoffReturn `json:"returned,omitempty"`
 	Run       string         `json:"run,omitempty"`
 	Cancelled bool           `json:"cancelled,omitempty"`
+}
+
+func RecordHandoffWorker(home, root, task, work string, pid int) error {
+	g, err := Acquire(home, root, task)
+	if err != nil {
+		return err
+	}
+	defer g.Close()
+	h := g.State.Handoff
+	if h == nil || h.Work != work || h.Returned != nil || pid <= 0 {
+		return fmt.Errorf("исполнитель передачи %s не подтверждён", work)
+	}
+	h.WorkerPID = pid
+	return g.Save()
 }
 
 type HandoffReturn struct {
@@ -68,7 +85,7 @@ func PendingAppHandoffs(home string) ([]State, error) {
 			continue
 		}
 		h := state.Handoff
-		if state.Stopped || h == nil || !h.App || h.Returned == nil || h.Cancelled {
+		if state.Stopped || h == nil || !h.App || h.Returned == nil && h.Kind != stage.Review || h.Cancelled {
 			continue
 		}
 		if h.Run != "" && (state.Run == nil || state.Run.ID != h.Run || !state.Run.AppRecovery ||

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/taskhead"
 )
@@ -161,7 +162,17 @@ func cmdRun(root, id string, o runOpts) (string, int, error) {
 	// Подбор модели нужен только при запуске нового клиента.
 	id, harness := q.ID, q.Harness
 	if q.Handoff != "" {
-		q.HandoffGuard = func() error { return guardHandoff(root, id) }
+		q.HandoffGuard = func() error {
+			main := stage.MainRoot(root)
+			if err := guardHandoff(main, id); err != nil {
+				return err
+			}
+			tree, err := reviewTaskTree(main, root, id)
+			if err != nil {
+				return err
+			}
+			return guardReviewQuestion(id, main, tree)
+		}
 	}
 	q.Pick = func() (string, error) { return runPick(root, id, harness) }
 	res, err := taskhead.Raise(q)

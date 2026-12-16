@@ -812,8 +812,12 @@ def lift_root(root, call=None, taskctl=None, agentctl=None, act=True, home=None,
     for row in other_rows:
         tid = row.get("id") or ""
         h = handoffs.get(tid)
+        lost_review = (row.get("stage") == "ревью" and
+                       (row.get("stage_head") == "головы нет" or
+                        (row.get("stage_session") or "").startswith(GONE)))
         if (not h or h["stopped"] or h.get("cancelled") or (h.get("run") and not h["pending_pass"])
-                or not isinstance(h.get("returned"), dict) or (row.get("title") or "").startswith(GOAL_TITLE)
+                or (not isinstance(h.get("returned"), dict) and not lost_review)
+                or (row.get("title") or "").startswith(GOAL_TITLE)
                 or row.get("stage_state") not in ("открыт", "закрыт")
                 or tid in said or tid in halted or row.get("held_by") or head_up(tid, home)
                 or (row.get("_section") == "check" and (row.get("accept") or "agent") != "agent")):

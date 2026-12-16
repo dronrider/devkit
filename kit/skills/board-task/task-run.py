@@ -1568,6 +1568,27 @@ class Pipeline:
             % (self.id, self.id, self.id, order)
         )
 
+    def review_order(self, shown, section):
+        if (section != "in-progress" or self.reply_once or self.replying() or self.duty()
+                or not re.search(r"(?m)^\s*этап: (?:ревью|доработка|разработка)(?:,|$)", shown or "")):
+            return ""
+        try:
+            proc = subprocess.run(["taskctl", "review", "resume", self.id], cwd=self.proj,
+                                  capture_output=True, text=True, timeout=45)
+            if proc.returncode:
+                raise ValueError((proc.stderr or proc.stdout).strip())
+            result = json.loads(proc.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            self.stop(1, section, "состояние ревью не проверено: %s" % error, kind=BROKEN_REASON)
+        order = result.get("order", "")
+        if result.get("wait"):
+            self.stop(0, section, order, loud=False)
+        if result.get("stop"):
+            self.stop(1, section, order, kind=PASSES_REASON)
+        if order:
+            self.say(order)
+        return order
+
     def launch_client(self, cmd, env):
         if not self.handoff_pass:
             return subprocess.Popen(cmd, cwd=self.proj, env=env)
@@ -2346,7 +2367,8 @@ class Pipeline:
         """Конвейер одной живой сессией: первый заказ аргументом, следующие
         клавиатурой окна, конец прохода отметкой хука."""
         sect = self.preflight()
-        self.raise_head(self.initial_order(), first=True)
+        order = self.review_order(self.preflight_card, sect)
+        self.raise_head(self.initial_order() + ("\n\n" + order if order else ""), first=True)
         self.sid = self.wait_session()
         if not self.sid:
             self.check_started()
@@ -2471,6 +2493,7 @@ class Pipeline:
                 sect = after
                 mine = False
                 continue
+            audit_order = "" if waited else self.review_order(told, after)
             # Ротация живой головы по порогу контекста (DK-662). Живые
             # субагенты и живая фоновая команда отсечены выше, печатная голова
             # сюда не доходит: грань прохода принадлежит живой сессии, и только
@@ -2486,7 +2509,7 @@ class Pipeline:
                 sect = after
                 n, idle, mine = n + 1, 0, False
                 continue
-            if waited:
+            if waited or audit_order:
                 # Счёт холостых начинается заново: ожидание значит, что работа
                 # шла, а воронка ловит подряд идущие пустые проходы. Без сброса
                 # единица от утреннего прохода доживала до вечера и снимала
@@ -2521,6 +2544,8 @@ class Pipeline:
             order, fresh = self.again, True
             if rot:
                 order, fresh = self.rotate_order_text(), False
+            elif audit_order:
+                order += "\n\n" + audit_order
             if not self.send_order(order):
                 self.stop(1, after, "заказ прохода %d не дошёл до окна %s" % (n + 1, self.sess),
                           kind=ORDER_REASON)
@@ -2674,6 +2699,7 @@ class Pipeline:
         if self.tier and not self.model:
             self.model = self.tier_model()
         said = self.show()
+        self.preflight_card = said
         if not said:
             self.broken("taskctl не сказал про %s ничего: доски тут нет либо строка "
                         "пропала, поднимать голову вслепую нельзя" % self.id)
@@ -2733,7 +2759,11 @@ class Pipeline:
         idle, holds, n = 0, 0, 1
         while True:
             sect = self.preflight(first=n == 1)
-            code, spent = self.run_pass(self.initial_order() if n == 1 else self.again, first=n == 1)
+            audit_order = self.review_order(self.preflight_card, sect)
+            order = self.initial_order() if n == 1 else self.again
+            if audit_order:
+                order += "\n\n" + audit_order
+            code, spent = self.run_pass(order, first=n == 1)
             told = self.show()
             after = self.status(told) or sect
             # Строка о выходе головы пишется всегда, а не только на аварии: до
@@ -2772,8 +2802,9 @@ class Pipeline:
             # Проход, оставивший живой переживающий шаг, не холостой: шаг
             # переживает голову, оболочка ждёт его конца до следующего прохода,
             # и итог следующий проход читает из файла вывода (DK-722).
-            elif self.wait_survivors():
+            elif self.wait_survivors() or audit_order:
                 idle = 0
+                holds += bool(audit_order)
             # Воронка: голова выходит быстро и строку не двигает. Обычно это
             # сломанное окружение (нет логина, кончилась квота, чужой флаг), и
             # шесть попыток тут ничем не лучше трёх.

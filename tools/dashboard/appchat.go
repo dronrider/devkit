@@ -1267,31 +1267,76 @@ func (s *server) appSayModelError(st chatStore, model string) error {
 
 // В рабочей нити только конвейер начинает ходы. Уточнение адресуем
 // текущему ходу, даже если он закончится до ответа на turn/steer.
-func (s *server) appTaskSteer(c *appChat, turn, text string) error {
-	d := &appUserDelivery{id: msgID(), record: func() { s.appSayRecord(c.sid, text) }}
+func (s *server) appTaskSteer(w http.ResponseWriter, c *appChat, turn, text, claim string) bool {
+	id := msgID()
+	key := claim
+	if key == "" {
+		key = id
+	}
+	entry, err := s.appTaskQueueInsert(c.sid, appTaskMessage{ID: id, Claim: key, Text: text, Sent: true, Steering: true})
+	if err != nil {
+		appTaskQueueError(w, err)
+		return true
+	}
+	if entry.ID != id {
+		s.appTaskAcceptSay(w, c.sid, text, key, "")
+		return true
+	}
+	d := &appUserDelivery{id: id, record: func() {
+		if feedErr := s.appTaskQueueFeed(c.sid, entry); feedErr != nil {
+			s.logf("уточнение %s не записалось в ленту: %v", id, feedErr)
+		}
+	}}
 	c.trackUserDelivery(d, turn, nil)
 	defer func() {
 		c.mu.Lock()
 		delete(c.deliveries, d.id)
 		c.mu.Unlock()
 	}()
-	return d.result(c.steer(turn, text, d))
+	err = d.result(c.steer(turn, text, d))
+	var rejected *appError
+	if err == nil {
+		if saveErr := s.appTaskQueueMark(c.sid, id, appTaskDelivery{sent: true, accepted: true}); saveErr != nil {
+			s.logf("квитанция уточнения %s не записалась: %v", id, saveErr)
+		}
+		s.chatSayReceipt(c.sid, claim, "appserver", id)
+		writeJSON(w, http.StatusOK, map[string]string{"way": "appserver", "session": c.sid, "app_message_id": id})
+		return true
+	}
+	if errors.As(err, &rejected) {
+		if releaseErr := s.appTaskSteerRejected(c.sid, id); releaseErr != nil {
+			appTaskQueueError(w, releaseErr)
+			return true
+		}
+		if ended, mismatch := appSteerRejection(turn, err); ended || mismatch {
+			return false
+		}
+	}
+	s.appSendResponse(w, c.sid, claim, err)
+	return true
 }
 
 func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim, effort string) {
 	st := s.chatStoreRead(sid)
-	if a := s.appTaskFind(sid, "", ""); a != nil {
-		if !s.appTaskSaveEffort(w, sid, effort) {
-			return
-		}
-		// Повтор сохранённой реплики уже принадлежит очереди, даже если
-		// за это время начался другой ход.
-		entry, pending, err := s.appTaskQueueState(sid, claim)
+	a := s.appTaskFind(sid, "", "")
+	var pending bool
+	if a != nil || st.appTaskRecorded() && claim != "" {
+		entry, waiting, err := s.appTaskQueueState(sid, claim)
 		if err != nil {
 			appTaskQueueError(w, err)
 			return
 		}
-		if entry.ID != "" || a.recover && pending {
+		if entry.ID != "" && (a != nil || entry.Steering || entry.Accepted) {
+			s.appTaskAcceptSay(w, sid, text, claim, effort)
+			return
+		}
+		pending = waiting
+	}
+	if a != nil {
+		if !s.appTaskSaveEffort(w, sid, effort) {
+			return
+		}
+		if a.recover && pending {
 			s.appTaskAcceptSay(w, sid, text, claim, appTaskReplyEffort(effort, st.CxEffort))
 			return
 		}
@@ -1312,12 +1357,8 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 				}
 				c.mu.Unlock()
 			}
-			if turn != "" {
-				err := s.appTaskSteer(c, turn, text)
-				if ended, mismatch := appSteerRejection(turn, err); !ended && !mismatch {
-					s.appSendResponse(w, sid, claim, err)
-					return
-				}
+			if turn != "" && s.appTaskSteer(w, c, turn, text, claim) {
+				return
 			}
 			if a.recover {
 				s.appTaskAcceptSay(w, sid, text, claim, appTaskReplyEffort(effort, st.CxEffort))
@@ -1358,6 +1399,10 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 		entry, err = s.appTaskQueueAdd(sid, claim, text, appTaskReplyEffort(effort, st.CxEffort))
 		if err != nil {
 			appTaskQueueError(w, err)
+			return
+		}
+		if entry.Steering {
+			appTaskSteerUnknown(w)
 			return
 		}
 		if entry.Accepted {

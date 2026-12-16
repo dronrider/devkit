@@ -824,18 +824,46 @@ func TestAppTaskLiveFollowUp(t *testing.T) {
 			live.mu.Unlock()
 			appMode(t, e, mode)
 			const text = "Уточнение по задаче"
-			for i := 0; i < 2; i++ {
+			var receipt string
+			for i := 0; i < 3; i++ {
+				if i > 0 {
+					for n := 0; n < sayKeepMax; n++ {
+						e.s.chatSayStart("other", strconv.Itoa(n))
+					}
+				}
+				if i == 2 {
+					if _, err := live.proc.call("test/finish", map[string]any{}); err != nil {
+						t.Fatal(err)
+					}
+					waitTaskStopped(t, e, sid)
+					appTaskBoard(t, e, "check")
+				}
 				code, raw := appTaskSay(t, e, c, sid, text, "live-follow-up")
 				if mode == "steer-wrong-ack" {
 					if code != http.StatusBadGateway || !strings.Contains(raw, `"refused"`) {
 						t.Fatalf("%d %s", code, raw)
 					}
-				} else if code != http.StatusOK {
+				} else if code != http.StatusOK || i > 0 && !strings.Contains(raw, `"way":"dup"`) {
 					t.Fatalf("%d %s", code, raw)
+				}
+				if mode != "steer-wrong-ack" {
+					var result map[string]string
+					if err := json.Unmarshal([]byte(raw), &result); err != nil {
+						t.Fatal(err)
+					}
+					if i == 0 {
+						receipt = result["app_message_id"]
+					}
+					if receipt == "" || result["app_message_id"] != receipt {
+						t.Fatalf("квитанция %q, ответ %s", receipt, raw)
+					}
+				}
+				if i < 2 && (e.s.appLive(sid) != live || !live.busyNow()) {
+					t.Fatal("ход сменился")
 				}
 			}
 			log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
-			if strings.Count(log, "steer ") != 1 || strings.Count(log, "input ") != 1 || e.s.appLive(sid) != live || !live.busyNow() {
+			if strings.Count(log, "steer ") != 1 || strings.Count(log, "input ") != 1 {
 				t.Fatal(log)
 			}
 			_, tail, _ := strings.Cut(log, "steer ")
@@ -843,6 +871,9 @@ func TestAppTaskLiveFollowUp(t *testing.T) {
 			count := 0
 			for _, it := range e.s.appFeedRead(sid) {
 				if it.Role == "user" && it.Text == text {
+					if it.App == nil || it.App.Item["id"] != receipt {
+						t.Fatalf("нет квитанции %q в ленте: %+v", receipt, it.App)
+					}
 					count++
 				}
 			}

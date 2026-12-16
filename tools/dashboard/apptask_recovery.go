@@ -33,10 +33,18 @@ func (s *server) appTaskLaunchLock(sid string) (*os.File, error) {
 	return chat.Lock(filepath.Join(chatStoreDir(s.cfg.Home), "app-task-queue", sid+".launch"))
 }
 
+func appTaskSteerUnknown(w http.ResponseWriter) {
+	writeJSON(w, http.StatusBadGateway, map[string]string{"refused": "Codex не подтвердил приём уточнения. Возможно, оно уже доставлено."})
+}
+
 func (s *server) appTaskAcceptSay(w http.ResponseWriter, sid, text, claim, effort string) {
 	entry, err := s.appTaskQueueAdd(sid, claim, text, effort)
 	if err != nil {
 		appTaskQueueError(w, err)
+		return
+	}
+	if entry.Steering {
+		appTaskSteerUnknown(w)
 		return
 	}
 	if entry.Accepted {
@@ -79,6 +87,10 @@ func (s *server) appTaskReceipt(w http.ResponseWriter, project, sid, claim strin
 			return
 		}
 		if entry.ID != "" {
+			if entry.Steering {
+				appTaskSteerUnknown(w)
+				return
+			}
 			if entry.Accepted {
 				writeJSON(w, http.StatusOK, map[string]string{"way": "dup", "was": "appserver", "app_message_id": entry.ID})
 			} else {

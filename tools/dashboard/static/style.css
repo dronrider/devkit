@@ -1746,6 +1746,14 @@ button.chip{border:none;font:500 var(--chipfs) var(--sans)}
 .cdpick b{flex:1;min-width:0;font:600 12.5px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cdcar{flex:none;color:var(--tx3);display:flex;align-items:center}
 .cdcar svg{width:12px;height:12px;display:block}
+@media(max-width:420px){
+  .chline{gap:4px}
+  .cdpick{gap:4px;padding:0 5px}
+  .cdpick .cdtask{padding-inline:3px}
+}
+@media(max-width:350px){
+  .cdpick:has(.cdtask) .cdcar{display:none}
+}
 .cdbtn svg{width:14px;height:14px;display:block}
 .cdbtn{flex:none;width:32px;height:32px;border:1px solid var(--line2);border-radius:9px;background:var(--bg1);color:var(--tx2);cursor:pointer;font:600 15px var(--sans);display:flex;align-items:center;justify-content:center;padding:0}
 .cdbtn:hover{border-color:var(--acc);color:var(--tx)}
@@ -1824,9 +1832,6 @@ button.chip{border:none;font:500 var(--chipfs) var(--sans)}
    под названием бывает в две строки, и центрированное кольцо уезжало бы от
    заголовка вниз. */
 .cpanel .chead{align-items:flex-start}
-/* Кольцо с чипом блока рядом: чип режется своей кромкой (--cwhymax), и место
-   меню выбора чатов слот у шапки не отнимает. Нерезаный чип с фразой человека
-   сжимал меню до неработоспособного (замечание 4 приёмки второго круга). */
 .rslot{flex:none;min-width:0;max-width:100%;display:flex;align-items:center}
 .ringwrap{position:relative;flex:none;width:36px;height:36px;cursor:pointer}
 .ring{display:block;width:36px;height:36px;overflow:visible}
@@ -1933,6 +1938,8 @@ button.chip{border:none;font:500 var(--chipfs) var(--sans)}
 .pdot.p-working{background:var(--run)}
 .pdot.p-waiting{background:var(--block)}
 .pdot.p-idle,.pdot.p-silent{background:var(--tx3)}
+.ringwrap .pempty{overflow-wrap:anywhere}
+.ringwrap .pop:has(.pwhy){max-height:70dvh;overflow-y:auto}
 .prow.pempty{color:var(--tx3);cursor:default}
 .prow.pempty:hover{background:none}
 .pfoot{margin-top:4px;padding:6px 8px 2px;border-top:1px solid var(--line);font:400 10.5px var(--mono);color:var(--tx3)}

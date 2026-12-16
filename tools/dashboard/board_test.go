@@ -1784,26 +1784,14 @@ func TestBoardBlockChipFits(t *testing.T) {
 	// узкой доски: префикс поля называет раздел.
 	for _, win := range []string{"1280,900", "390,844"} {
 		got := chromeMeasure(t, chrome, dir, page, win, "all")
-		for _, tab := range []struct{ key, word string }{
-			{"tasks", "строка списка"}, {"chat", "шапка разговора"},
-		} {
-			if got[tab.key+".chip"] <= 0 {
-				t.Fatalf("замер чипа причины в разделе «%s» на %s не собрался: %v",
-					tab.word, win, got)
-			}
-			if got[tab.key+".chip"] > chipWhyMax {
-				t.Errorf("на экране %s чип причины в разделе «%s» шириной %d точек при кромке %d: "+
-					"фразой человека он ломает место, в котором стоит",
-					win, tab.word, got[tab.key+".chip"], chipWhyMax)
-			}
-			if tab.key == "chat" && got["chat.pick"] < chatPickMin {
-				t.Errorf("на экране %s чип причины сжал меню выбора чатов до %d точек "+
-					"(меньше %d): работать с ним нечем", win, got["chat.pick"], chatPickMin)
-			}
-			if tab.key == "tasks" && got["tasks.tap"] < 24 {
-				t.Errorf("на экране %s цель касания пометки ожидания %d точек: "+
-					"пальцем в неё не попасть", win, got["tasks.tap"])
-			}
+		if got["tasks.chip"] <= 0 || got["tasks.chip"] > chipWhyMax {
+			t.Errorf("окно %s: ширина причины в строке задачи %d", win, got["tasks.chip"])
+		}
+		if got["chat.chip"] > 0 || got["chat.pick"] < chatPickMin {
+			t.Errorf("окно %s: причина заняла место заголовка: %v", win, got)
+		}
+		if got["tasks.tap"] < 24 {
+			t.Errorf("окно %s: цель касания пометки ожидания %d точек", win, got["tasks.tap"])
 		}
 	}
 }

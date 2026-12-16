@@ -12139,7 +12139,7 @@ function pulseRing(project, p) {
     wrap.replaceChildren(box, pop);
     // Подсказка у кольца одна, всплывающим списком: браузерная подсказка поверх
     // него говорила то же самое вторым разом и перекрывала сам список.
-    const tip = [ringStages(plan, shown), ringTally(next), pulseWords(next, Date.now())]
+    const tip = [ringStages(plan, shown), ringTally(next), pulseWords(next, Date.now()), next && next.parked && next.block]
       .filter(Boolean).join(". ");
     wrap.setAttribute("aria-label", tip);
   };
@@ -12282,6 +12282,7 @@ function fillPop(pop, project, p) {
   } else {
     pop.append(el("div", "prow pempty", "Плана пока нет"));
   }
+  if (p && p.parked && p.block) pop.append(el("div", "prow pempty pwhy", p.block));
   const list = (p && p.agents) || [];
   const now = Date.now();
   if (!list.length) {
@@ -12337,28 +12338,12 @@ function pulseURL(project, st) {
   return "/api/projects/" + encodeURIComponent(project) + "/pulse?" + q.join("&");
 }
 
-// Блокировка строки словами рядом с кольцом. Прежде о ней сообщал один красный
-// ореол с цифрой в середине: он моргал, как тревога, и не говорил ни чем задача
-// заблокирована, ни что это вообще блокировка (замечание пользователя по
-// снимку DK-466). Блокировка это состояние, а не событие, и место ей в словах.
-function ringBlockSay(slot, p) {
-  if (slot.blockChip) {
-    slot.blockChip.remove();
-    slot.blockChip = null;
-  }
-  if (!p || !p.parked || !p.block) return;
-  const chip = withFull(el("span", "chip c-block cwhy", "блок: " + p.block), p.block);
-  slot.append(chip);
-  slot.blockChip = chip;
-}
-
 function wireRing(project, st, slot) {
   const put = (p) => {
     // Узел кольца переживает тик: пересборка снимала бы открытый список.
     const has = slot.children && slot.children[0];
     if (has && has.ringFill) has.ringFill(p);
     else slot.replaceChildren(pulseRing(project, p));
-    ringBlockSay(slot, p);
   };
   const load = async () => {
     const r = await api(pulseURL(project, st));

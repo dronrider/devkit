@@ -47,6 +47,23 @@ func (s *server) appTaskAcceptSay(w http.ResponseWriter, sid, text, claim, effor
 	s.appTaskQueued(w, sid, entry.ID)
 }
 
+func (s *server) appTaskQueueState(sid, claim string) (appTaskMessage, bool, error) {
+	var pending bool
+	var entry appTaskMessage
+	err := s.appTaskQueue(sid, func(entries *[]appTaskMessage) bool {
+		for _, candidate := range *entries {
+			if !candidate.Sent && !candidate.Accepted {
+				pending = true
+			}
+			if candidate.Claim == claim {
+				entry = candidate
+			}
+		}
+		return false
+	})
+	return entry, pending, err
+}
+
 // appTaskReceipt читает квитанцию очереди по прежнему msg_id. Запрос
 // восстановленной вкладки не занимает ключ отправки и не заводит ход.
 func (s *server) appTaskReceipt(w http.ResponseWriter, project, sid, claim string) {
@@ -56,16 +73,7 @@ func (s *server) appTaskReceipt(w http.ResponseWriter, project, sid, claim strin
 	}
 	st := s.chatStoreRead(sid)
 	if st.Protocol != "" && st.Project == project && st.appTaskRecorded() {
-		var entry appTaskMessage
-		err := s.appTaskQueue(sid, func(entries *[]appTaskMessage) bool {
-			for _, candidate := range *entries {
-				if candidate.Claim == claim {
-					entry = candidate
-					break
-				}
-			}
-			return false
-		})
+		entry, _, err := s.appTaskQueueState(sid, claim)
 		if err != nil {
 			appTaskQueueError(w, err)
 			return

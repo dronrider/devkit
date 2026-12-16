@@ -17,9 +17,24 @@ async function standRun() {
   const panel = document.getElementById("cpanel");
   panel.hidden = false;
   const pin = document.getElementById("cpin");
+  const reason = "вопрос: согласование " + "длинный текст ".repeat(20);
+  const originalBody = standBody;
+  standBody = (path) => path.includes("/pulse?") ? { parked: true, block: reason } : originalBody(path);
+  st.task = "IRC-1234";
+  st.sid = "as-test";
+  st.entry = { id: st.sid, title: "Согласование макета задачи" };
   pin.replaceChildren(chatHead("demo", st));
   await new Promise((done) => { setTimeout(done, 60); });
 
+  const slot = pin.querySelector(".rslot");
+  if (slot.children.length !== 1 || slot.querySelector(".cwhy") ||
+      !slot.querySelector(".pop")?.textContent.includes(reason)) {
+    throw new Error("Причина ожидания должна быть в списке кольца");
+  }
+  const label = pin.querySelector(".cdtask").getBoundingClientRect();
+  if (label.right > pin.querySelector(".cdpick").getBoundingClientRect().right) {
+    throw new Error("Номер задачи перекрывает кнопки");
+  }
   const shut = pin.querySelector(".nx");
   const kin = pin.querySelector(".cdbtn");
   if (!shut) throw new Error("в шапке разговора нет кнопки закрытия");

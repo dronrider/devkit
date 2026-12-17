@@ -328,7 +328,7 @@ func confirmFirstDeployState(root, main, id, published, expected string) error {
 
 func compareFirstDeployRecord(id, actual, expected string) error {
 	if actual != expected {
-		return fmt.Errorf("%s: запись первого выката в origin не совпадает: ожидалось %q, найдено %q", id, expected, actual)
+		return fmt.Errorf("%s: запись первого выката в origin не совпадает", id)
 	}
 	return nil
 }

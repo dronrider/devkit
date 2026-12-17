@@ -1460,3 +1460,26 @@ func TestFirstDeploymentRejectsUnrecognizedDecisionJournal(t *testing.T) {
 		t.Fatalf("неизвестный журнал должен сохраниться: %s, %v", data, err)
 	}
 }
+
+func TestConfirmFirstDeployStateOmitsUnexpectedRecord(t *testing.T) {
+	const id = "XR-001"
+	const unexpectedNote = "synthetic unrelated card text"
+	root, _ := setup(t, rowInProg, "")
+	origin := addRemote(t, root)
+	published := gitT(t, origin, "rev-parse", "main")
+	peer := firstDeployPeer(t, origin)
+	expected := installedFirstNote + published
+	path := "docs/tasks/XR-001.md"
+	write(t, peer, path, "# XR-001\n\n## Выкат\n\n"+expected+" "+unexpectedNote+"\n")
+	gitT(t, peer, "add", path)
+	gitT(t, peer, "commit", "-m", "unexpected first deployment record")
+	gitT(t, peer, "push", "origin", "main")
+
+	err := confirmFirstDeployState(root, "main", id, published, expected)
+	if err == nil || !strings.Contains(err.Error(), id+": запись первого выката в origin не совпадает") {
+		t.Fatalf("ожидался отказ с ID и причиной: %v", err)
+	}
+	if strings.Contains(err.Error(), unexpectedNote) {
+		t.Fatal("диагностика повторила посторонний текст карточки из origin")
+	}
+}

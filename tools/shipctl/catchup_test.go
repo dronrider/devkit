@@ -667,3 +667,33 @@ func recordedLine(t *testing.T, doc string) string {
 	t.Fatalf("в файле задачи нет записи слияния:\n%s", doc)
 	return ""
 }
+
+func TestMergePreservesSilentPushFailure(t *testing.T) {
+	const id = "XR-001"
+	const branch = "xr-001-fix"
+	root, _ := setup(t, rowInProg, "")
+	origin := addRemote(t, root)
+	base := gitT(t, origin, "rev-parse", "main")
+	queueBranch(t, root, id, branch, "feature.txt")
+	head := gitT(t, root, "rev-parse", branch)
+
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	shim := fmt.Sprintf("#!/bin/sh\nif [ \"$3\" = push ]; then exit 73; fi\nexec %q \"$@\"\n", realGit)
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	_, err = cmdMerge(root, MergeParams{ID: id, Push: true, Test: "true", Deploy: "true"})
+	if err == nil || !strings.Contains(err.Error(), "пуш XR-001 не прошёл") ||
+		!strings.Contains(err.Error(), "exit status 73") {
+		t.Fatalf("отказ должен сохранить операцию, ID задачи и причину Git: %v", err)
+	}
+	if gitT(t, origin, "rev-parse", "main") != base || gitT(t, root, "rev-parse", branch) != head {
+		t.Fatal("отказ должен оставить origin/main и вершину проверенной ветки на месте")
+	}
+}

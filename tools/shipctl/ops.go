@@ -2502,6 +2502,9 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		if errors.Is(behind, errMainBehindOrigin) {
 			return "", behind
 		}
+		if out == "" {
+			return "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена: %w", id, err)
+		}
 		return "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена:\n%s", id, cmdoutFrame(root, "git-push", out))
 	}
 	if train && firstBase != "" {

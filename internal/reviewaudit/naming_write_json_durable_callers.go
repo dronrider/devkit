@@ -3,7 +3,9 @@ package reviewaudit
 import (
 	"fmt"
 	"go/ast"
+	"go/types"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -25,6 +27,39 @@ func (g *queryGoSource) checkNameDurableCallers(e Evidence, writer queryFunc) er
 		}
 		names = pathSet(out)
 	}
+	current, err := g.parseFile(writer.file, writer.base)
+	if err != nil {
+		return err
+	}
+	addedTests := false
+	for file := range names {
+		if path.Dir(file) != path.Dir(writer.file) || !strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		tree, err := g.parseFile(file, writer.base)
+		if err != nil {
+			return err
+		}
+		if tree.Name.Name == current.Name.Name && scope.files[queryFunc{file: file, base: writer.base}] == nil {
+			scope.files[queryFunc{file: file, base: writer.base}] = tree
+			addedTests = true
+		}
+	}
+	if addedTests {
+		scope.Info = types.Info{Defs: make(map[*ast.Ident]types.Object), Uses: make(map[*ast.Ident]types.Object),
+			Types: make(map[ast.Expr]types.TypeAndValue), Selections: make(map[*ast.SelectorExpr]*types.Selection)}
+		var trees []*ast.File
+		for _, tree := range scope.files {
+			trees = append(trees, tree)
+		}
+		slices.SortFunc(trees, func(a, b *ast.File) int { return int(a.Pos() - b.Pos()) })
+		config := types.Config{Importer: nameStateImports{}, Error: func(error) {}}
+		_, _ = config.Check(path.Dir(writer.file), g.fset, trees, &scope.Info)
+	}
+	writerObject := scope.Defs[writer.node.Name]
+	if writerObject == nil {
+		return fmt.Errorf("durable JSON: не удалось определить объект помощника")
+	}
 	seen := make(map[string]bool)
 	var issue error
 	for file := range names {
@@ -32,10 +67,6 @@ func (g *queryGoSource) checkNameDurableCallers(e Evidence, writer queryFunc) er
 			continue
 		}
 		tree, err := g.parseFile(file, writer.base)
-		if err != nil {
-			return err
-		}
-		current, err := g.parseFile(writer.file, writer.base)
 		if err != nil {
 			return err
 		}
@@ -50,8 +81,12 @@ func (g *queryGoSource) checkNameDurableCallers(e Evidence, writer queryFunc) er
 			if issue != nil || len(parents) == 0 {
 				return false
 			}
+			object := scope.object(id)
+			if object != nil && object != writerObject {
+				return true
+			}
 			call, ok := parents[len(parents)-1].(*ast.CallExpr)
-			if !ok || call.Fun != id || scope.object(id) == nil || scope.object(id) != scope.Defs[writer.node.Name] {
+			if !ok || call.Fun != id || object != writerObject {
 				issue = fmt.Errorf("durable JSON: непроверенный вызов или использование помощника как значения в %s", file)
 				return false
 			}

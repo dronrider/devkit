@@ -114,7 +114,7 @@ func (c *uiMergeCandidate) confirm(base, sha string) error {
 	return confirmUIAdmissions(c.root, current, candidate)
 }
 
-func (c *uiMergeCandidate) merge(base, sha string, fromPrimary bool) (preSha, mergedSHA string, catchUps int, err error) {
+func (c *uiMergeCandidate) merge(base, sha string, fromPrimary bool, land func(base, tested string) error) (preSha, mergedSHA string, catchUps int, err error) {
 	for {
 		preSha, err = git(c.root, "rev-parse", c.main)
 		if err != nil {
@@ -158,8 +158,8 @@ func (c *uiMergeCandidate) merge(base, sha string, fromPrimary bool) (preSha, me
 			return "", "", catchUps, err
 		}
 	}
-	if out, err := git(c.root, "merge", "--ff-only", sha); err != nil {
-		return "", "", catchUps, fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(c.root, "git-merge", out))
+	if err := land(preSha, sha); err != nil {
+		return "", "", catchUps, err
 	}
 	return preSha, sha, catchUps, nil
 }

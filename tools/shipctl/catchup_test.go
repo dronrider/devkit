@@ -107,7 +107,7 @@ func TestMergeCatchUpCodeRefused(t *testing.T) {
 // и прогоняет тесты. Помощь человека в синхронизации и ревью не нужна.
 func TestMergeRetryJoinsTrainAfterMainAdvances(t *testing.T) {
 	t.Parallel()
-	for _, where := range []string{"origin", "main"} {
+	for _, where := range []string{"origin", "main", "pre-push", "denied"} {
 		t.Run(where, func(t *testing.T) { mergeRetryAfterMainAdvances(t, where) })
 	}
 }
@@ -145,7 +145,32 @@ func mergeRetryAfterMainAdvances(t *testing.T, where string) {
 		publish += fmt.Sprintf(" && git -C %q pull --ff-only", root)
 		firstMain = other
 	}
+	if where == "pre-push" || where == "denied" {
+		hooks := t.TempDir()
+		gitT(t, root, "config", "core.hooksPath", hooks)
+		hook := filepath.Join(hooks, "pre-push")
+		body := fmt.Sprintf("#!/bin/sh\nset -e\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\nif test ! -f %q; then\n  touch %q\n  %s\nfi\n", hook+".ran", hook+".ran", publish)
+		if where == "denied" {
+			body = "#!/bin/sh\nexit 1\n"
+		}
+		if err := os.WriteFile(hook, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		publish = "test -f other.txt && grep -qx new feature.txt"
+	}
 	first := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: publish})
+	if where == "denied" {
+		if len(first) != 1 || !first[0].Failed || first[0].Waiting || first[0].Merged || first[0].Held {
+			t.Fatalf("запрет публикации должен остаться отказом: %+v", first)
+		}
+		if gitT(t, root, "rev-parse", "main") != base || gitT(t, origin, "rev-parse", "main") != base {
+			t.Fatal("запрет публикации должен сохранить обе вершины")
+		}
+		if _, err := os.Stat(taskTree(root, "XR-001")); err != nil {
+			t.Fatalf("дерево задачи должно пережить запрет публикации: %v", err)
+		}
+		return
+	}
 	if len(first) != 1 || first[0].ID != "XR-001" || !first[0].Waiting || first[0].Failed || first[0].Held {
 		t.Fatalf("изменение main ожидает следующего захода очереди: %+v", first)
 	}

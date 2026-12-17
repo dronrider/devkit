@@ -1401,24 +1401,44 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err := freshMain(root, main); err != nil {
 		return "", err
 	}
+	doPush := p.Push || deploy.autonomous
+	var recordHash string
+	land := func(base, tested string) error {
+		target := tested
+		if doPush {
+			var err error
+			target, recordHash, err = publishMergeCandidate(root, main, p.ID, base, tested)
+			if err != nil {
+				return err
+			}
+		}
+		if out, err := git(root, "merge", "--ff-only", "--no-autostash", target); err != nil {
+			if doPush {
+				return fmt.Errorf("%s опубликована, локальный fast-forward не прошёл, выкат ждёт синхронизации:\n%s", p.ID, cmdoutFrame(root, "git-merge", out))
+			}
+			return fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(root, "git-merge", out))
+		}
+		if head, err := git(root, "rev-parse", "refs/heads/"+main); err != nil || head != target {
+			return fmt.Errorf("%s изменился во время локального слияния %s, выкат остановлен", main, p.ID)
+		}
+		return nil
+	}
 	var preSha, mergedSHA string
 	var catchUps int
 	if admission.Enforced {
-		preSha, mergedSHA, catchUps, err = candidate.merge(baseSHA, sha, wt == "")
+		preSha, mergedSHA, catchUps, err = candidate.merge(baseSHA, sha, wt == "", land)
 	} else {
 		if wt == "" {
 			if _, err := git(root, "checkout", main); err != nil {
 				return "", err
 			}
 		}
-		preSha, catchUps, err = ffCatchUp(root, workDir, wt, main, branch, baseSHA)
+		preSha, catchUps, err = ffCatchUp(root, workDir, wt, main, branch, baseSHA, sha, land)
 	}
 	if err != nil {
 		return "", err
 	}
-	// Слитый диапазон известен ровно здесь, до записи в файл задачи: её коммит
-	// лежит под docs/ и признак не смазывает, но считать признак по чистому
-	// диапазону ветки честнее.
+	// Коммит записи слияния под docs/ не меняет признак груза поезда.
 	docsRange := false
 	if p.Train {
 		if docsRange, err = rangeDocsOnly(root, preSha, "HEAD"); err != nil {
@@ -1444,18 +1464,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	} else {
 		git(root, "branch", "-d", branch)
 	}
-	// Слитый диапазон известен ровно здесь и ровно этой задаче: дальше он
-	// смешается с чужими коммитами, а связь по ID в subject держится на
-	// договорённости и рвётся молча. Запись идёт до пуша, чтобы уехать вместе
-	// с кодом, и своим коммитом: сам он под docs/, поэтому ни в поезд, ни в
-	// откат не попадает.
-	var recNote string
-	if shas, err := git(root, "log", preSha+"..HEAD", "--format=%h"); err == nil && shas != "" {
-		hash, err := recordMerge(root, p.ID, strings.Split(shas, "\n"))
+	if !doPush {
+		recordHash, err = recordMergeRange(root, p.ID, preSha, "HEAD")
 		if err != nil {
 			return "", fmt.Errorf("%s слита в %s, но коммиты не записаны в файл задачи: %v", p.ID, main, err)
 		}
-		recNote = fmt.Sprintf("коммиты задачи записаны в docs/tasks/%s.md, коммит %s", p.ID, hash)
 	}
 	// Первое поездное слияние заводит тег на main до себя: что было на main к
 	// этому моменту, считается выкаченным, и окно поезда начинается с этой ветки.
@@ -1481,16 +1494,18 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	} else {
 		msg[0] += ", ветка " + branch + " удалена"
 	}
-	if recNote != "" {
-		msg = append(msg, recNote)
+	if recordHash != "" {
+		msg = append(msg, fmt.Sprintf("коммиты задачи записаны в docs/tasks/%s.md, коммит %s", p.ID, recordHash))
 	}
-	// При autonomous=true пуш это часть автономного конвейера, иначе origin
-	// отстал бы от задеплоенного прода, а revert по ID не нашёл бы коммитов.
-	// Код пушится до выката: pull-выкат тянет код с origin, и без свежего
-	// пуша туда уехала бы прошлая версия. Ошибка пуша называет, что уже
-	// сделано: слияние к этому моменту необратимо.
+	if doPush {
+		if err := pushTag(root); err != nil {
+			return "", err
+		}
+		msg = append(msg, "код запушен")
+	}
+	// Перевод доски публикуется после выката.
 	push := func(note, failed string) error {
-		if !p.Push && !deploy.autonomous {
+		if !doPush {
 			return nil
 		}
 		if _, err := git(root, "push"); err != nil {
@@ -1501,10 +1516,6 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		}
 		msg = append(msg, note)
 		return nil
-	}
-	if err := push("код запушен",
-		fmt.Sprintf("%s слита в %s. Пуш не прошёл, выкат ждёт публикации", p.ID, main)); err != nil {
-		return "", err
 	}
 	// Поездная задача с кодом остаётся в In progress до cmdShip.
 	// Для изменений одной документации merge сам переводит строку в Check.
@@ -2154,6 +2165,44 @@ func prepareMergeMain(root, main string, fromQueue bool) error {
 	return nil
 }
 
+// Публикуем проверенный кандидат с записью слияния до изменения локального
+// main. При отказе удалённого fast-forward ветка задачи остаётся в очереди.
+func publishMergeCandidate(root, main, id, base, sha string) (target, recordHash string, err error) {
+	if _, err := git(root, "merge-base", "--is-ancestor", base, sha); err != nil {
+		return "", "", errMergeMainChanged
+	}
+	tree, _, cleanup, err := freshtree.Make(root, sha, freshtree.MergePrefix)
+	if err != nil {
+		return "", "", err
+	}
+	defer cleanup()
+	recordHash, err = recordMergeRange(tree, id, base, sha)
+	if err != nil {
+		return "", "", fmt.Errorf("не записаны коммиты слияния %s: %w", id, err)
+	}
+	target, err = git(tree, "rev-parse", "HEAD")
+	if err != nil {
+		return "", "", err
+	}
+	paths, err := mergeRangePaths(root, base, target)
+	if err != nil {
+		return "", "", err
+	}
+	if err := requireCleanScoped(root, paths); err != nil {
+		return "", "", err
+	}
+	if current, err := git(root, "rev-parse", "HEAD"); err != nil || current != base {
+		return "", "", errMergeMainChanged
+	}
+	if out, err := git(root, "push", "origin", target+":refs/heads/"+main); err != nil {
+		if behind := freshMain(root, main); errors.Is(behind, errMainBehindOrigin) {
+			return "", "", behind
+		}
+		return "", "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена:\n%s", id, cmdoutFrame(root, "git-push", out))
+	}
+	return target, recordHash, nil
+}
+
 type RevertParams struct {
 	ID   string
 	Test string // команда тестов после отката, пустая пропускает прогон
@@ -2241,7 +2290,7 @@ const catchUpLimit = 3
 // это только доска, ff добирается повторным ребейзом без повторного прогона:
 // тесты такой дельты не касаются. Возвращает preSha того захода, на котором ff
 // прошёл, и число доборов.
-func ffCatchUp(root, workDir, wt, main, branch, base string) (string, int, error) {
+func ffCatchUp(root, workDir, wt, main, branch, base, tested string, land func(base, tested string) error) (string, int, error) {
 	for catchUps := 0; ; catchUps++ {
 		// preSha переснимается на каждом заходе: со старым recordMerge записал бы
 		// в файл задачи чужие коммиты доски, а тег поезда втащил бы их в окно
@@ -2251,11 +2300,10 @@ func ffCatchUp(root, workDir, wt, main, branch, base string) (string, int, error
 			return "", catchUps, err
 		}
 		if preSha == base {
-			out, err := git(root, "merge", "--ff-only", branch)
-			if err != nil {
-				return "", catchUps, fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(root, "git-merge", out))
+			if head, err := git(root, "rev-parse", "refs/heads/"+branch); err != nil || head != tested {
+				return "", catchUps, fmt.Errorf("ветка %s изменилась после проверки, повторить слияние", branch)
 			}
-			return preSha, catchUps, nil
+			return preSha, catchUps, land(preSha, tested)
 		}
 		if catchUps == catchUpLimit {
 			return "", catchUps, fmt.Errorf("%w; доборов ребейза сделано %d", errMergeMainChanged, catchUps)
@@ -2289,6 +2337,10 @@ func ffCatchUp(root, workDir, wt, main, branch, base string) (string, int, error
 		}
 		if rebaseErr != nil {
 			return "", catchUps, fmt.Errorf("после повторного ребейза на %s: %w\n%s", main, rebaseErr, cmdoutFrame(workDir, "git-rebase", rebaseOut))
+		}
+		tested, err = git(root, "rev-parse", "refs/heads/"+branch)
+		if err != nil {
+			return "", catchUps, err
 		}
 		base = preSha
 	}

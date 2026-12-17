@@ -141,6 +141,14 @@ func recordMerge(root, id string, shas []string) (string, error) {
 	return git(root, "rev-parse", "--short", "HEAD")
 }
 
+func recordMergeRange(root, id, base, head string) (string, error) {
+	shas, err := git(root, "log", base+".."+head, "--format=%h")
+	if err != nil || shas == "" {
+		return "", err
+	}
+	return recordMerge(root, id, strings.Split(shas, "\n"))
+}
+
 // Пометки о переводе в Check после выката. Строка «выкачено» без перевода это
 // код на проде без Check, и след этого состояния живёт в файле задачи: по нему
 // следующий ship узнаёт хвост прошлого выката и доводит перевод (DK-781).

@@ -14,6 +14,7 @@ import (
 	"github.com/dronrider/devkit/internal/boardpush"
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/freshtree"
+	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/merged"
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/stage"
@@ -412,31 +413,10 @@ func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) 
 	case "unknown":
 		resultNote = failedFirstDeployOutcome(result)
 	}
-	if result.Decision && local != resultNote {
-		_, actual, err := remoteFirstDeploy(root, main, result.Task, result.SHA)
-		if err != nil {
-			return "", err
-		}
-		if actual != claim && actual != previous && actual != resultNote {
-			return "", compareFirstDeployRecord(result.Task, actual, resultNote)
-		}
-		if result.Commit == nil {
-			prepared, err := prepareFirstDeployDecision(root, main, result, previous, resultNote)
-			if err != nil {
-				return "", err
-			}
-			result.Commit = prepared
-			if err := saveFirstDeployResult(root, result); err != nil {
-				return "", fmt.Errorf("подготовленные правки сверки не сохранены: %w", err)
-			}
-		}
-		if err := commitFirstDeployDecision(root, main, result); err != nil {
-			return "", err
-		}
-		local = resultNote
-	}
-	// Replay a locally committed decision together with any board move.
-	if result.Outcome != "unknown" && local == resultNote {
+	if result.Decision {
+		err = publishFirstDeployDecision(root, main, &result, claim, previous, resultNote)
+	} else if result.Outcome != "unknown" && local == resultNote {
+		// Replay a locally committed result together with its Check move.
 		tip, actual, readErr := remoteFirstDeploy(root, main, result.Task, result.SHA)
 		if readErr != nil {
 			return "", readErr
@@ -485,6 +465,11 @@ func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) 
 	}
 	if err := confirmFirstDeployState(root, main, result.Task, result.SHA, resultNote); err != nil {
 		return "", err
+	}
+	if result.Decision && result.Outcome == "installed" && result.Commit != nil {
+		if err := acknowledgeFirstDeployStages(root, main, result); err != nil {
+			return "", err
+		}
 	}
 	if err := clearFirstDeployResult(root); err != nil {
 		return "", fmt.Errorf("результат %s опубликован, журнал первого выката не снят: %w", result.Task, err)
@@ -639,22 +624,75 @@ func firstDeployDecisionPaths(result firstDeployResult) []string {
 	return paths
 }
 
-// Prepare the same taskctl move in an independent checkout. The live board and
-// index receive nothing until both file images have been saved in the journal.
-func prepareFirstDeployDecision(root, main string, result firstDeployResult, previous, receipt string) (*firstDeployCommit, error) {
-	paths := firstDeployDecisionPaths(result)
-	if err := requireCleanScoped(root, paths); err != nil {
-		return nil, err
-	}
-	if result.Outcome == "installed" {
-		if err := taskMoveGate(root, result.Task); err != nil {
-			return nil, err
-		}
-	}
-	parent, err := git(root, "rev-parse", main)
+// A resolution is committed and pushed from an isolated Git index. A board
+// move in the live checkout cannot become part of this commit during a hook
+// or while Git is reading the staged tree.
+func publishFirstDeployDecision(root, main string, result *firstDeployResult, claim, previous, receipt string) error {
+	limit, err := gitrun.Timeout()
 	if err != nil {
-		return nil, err
+		return err
 	}
+	branch := "refs/heads/" + main
+	var denied error
+	for i := 0; i < 3; i++ {
+		tip, actual, err := remoteFirstDeploy(root, main, result.Task, result.SHA)
+		if err != nil {
+			return err
+		}
+		if actual == receipt {
+			if result.Outcome != "installed" {
+				return nil
+			}
+			b, err := loadBoardRef(root, tip)
+			if err != nil {
+				return err
+			}
+			if b.sectOf(result.Task) == "check" {
+				return nil
+			}
+		} else if actual != claim && actual != previous {
+			return compareFirstDeployRecord(result.Task, actual, receipt)
+		}
+		paths := firstDeployDecisionPaths(*result)
+		if err := requireCleanScoped(root, paths); err != nil {
+			return err
+		}
+		if result.Commit == nil || result.Commit.Parent != tip {
+			pending, err := prepareFirstDeployDecision(root, tip, *result, actual, receipt)
+			if err != nil {
+				return err
+			}
+			result.Commit = pending
+			if err := saveFirstDeployResult(root, *result); err != nil {
+				return fmt.Errorf("подготовленные правки сверки не сохранены: %w", err)
+			}
+		}
+
+		tree, _, cleanup, err := freshtree.Make(root, tip, freshtree.MergePrefix)
+		if err != nil {
+			return err
+		}
+		if err := commitFirstDeployDecision(tree, *result, paths); err != nil {
+			cleanup()
+			return err
+		}
+		out, err := gitrun.RunRawEnv(tree, []string{"push", "--porcelain", "origin", "HEAD:" + branch}, []string{"LC_ALL=C"}, limit)
+		cleanup()
+		if err == nil {
+			return nil
+		}
+		if !boardpush.RemoteAdvanced(out, branch, err) {
+			return err
+		}
+		denied = err
+	}
+	return fmt.Errorf("origin/%s продолжает меняться: %w", main, denied)
+}
+
+// Run the regular taskctl gates in an independent checkout and retain the
+// resulting file images before applying them to the candidate Git index.
+func prepareFirstDeployDecision(root, parent string, result firstDeployResult, previous, receipt string) (*firstDeployCommit, error) {
+	paths := firstDeployDecisionPaths(result)
 	dir, err := os.MkdirTemp("", "shipctl-first-decision-")
 	if err != nil {
 		return nil, err
@@ -673,28 +711,11 @@ func prepareFirstDeployDecision(root, main string, result firstDeployResult, pre
 		if err != nil {
 			return nil, err
 		}
-		live, err := drafttx.Read(filepath.Join(root, path))
-		if err != nil {
-			return nil, err
-		}
-		if !before.Exists || !live.Exists || !bytes.Equal(live.Data, before.Data) {
-			return nil, fmt.Errorf("%s: %s изменился до подготовки сверки", result.Task, path)
-		}
-		pending.Changes = append(pending.Changes, drafttx.Change{Path: path, Before: live})
+		pending.Changes = append(pending.Changes, drafttx.Change{Path: path, Before: before})
 	}
 	if result.Outcome == "installed" {
-		home, err := os.UserHomeDir()
-		if err != nil {
+		if err := prepareFirstDeployCheck(root, tree, filepath.Join(dir, "home"), result.Task, pending); err != nil {
 			return nil, err
-		}
-		stagingHome := filepath.Join(dir, "home")
-		if err := os.Mkdir(stagingHome, 0700); err != nil {
-			return nil, err
-		}
-		cmd := exec.Command("taskctl", "-C", tree, "move", result.Task, "check")
-		cmd.Env = append(freshtree.Env(home, stagingHome, ""), "DEVKIT_NOTIFY_OFF=1")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return nil, fmt.Errorf("%s: подготовка Check остановилась: %w (%s)", result.Task, err, strings.TrimSpace(string(out)))
 		}
 	}
 	changed, err := editFirstDeploy(tree, result.Task, previous, receipt+"\n")
@@ -709,76 +730,102 @@ func prepareFirstDeployDecision(root, main string, result firstDeployResult, pre
 		if err != nil {
 			return nil, err
 		}
-		blob, err := git(tree, "hash-object", "--", path)
-		if err != nil {
-			return nil, err
-		}
-		after.Mode = pending.Changes[i].Before.Mode
 		pending.Changes[i].After = after
-		pending.Blobs = append(pending.Blobs, blob)
 	}
 	return pending, nil
 }
 
-func applyFirstDeployDecision(root, main string, result firstDeployResult, paths []string) error {
-	pending := result.Commit
-	if len(pending.Changes) != len(paths) || len(pending.Blobs) != len(paths) {
-		return fmt.Errorf("%s: неполная запись подготовленной сверки", result.Task)
+func prepareFirstDeployCheck(root, tree, stagingHome, id string, pending *firstDeployCommit) error {
+	if err := taskMoveGate(root, id); err != nil {
+		return err
 	}
-	lock, err := drafttx.Acquire(root)
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
-	defer lock.Close()
-	if err := checkFirstDeploySHA(root, main, result.Task, pending.Parent); err != nil {
+	if err := os.Mkdir(stagingHome, 0700); err != nil {
 		return err
 	}
-	var changes []drafttx.Change
+	cmd := exec.Command("taskctl", "-C", tree, "move", id, "check")
+	cmd.Env = append(freshtree.Env(home, stagingHome, ""), "DEVKIT_NOTIFY_OFF=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%s: подготовка Check остановилась: %w (%s)", id, err, strings.TrimSpace(string(out)))
+	}
+
+	stages, err := stage.Snapshot(home, stage.MainRoot(root), id)
+	if err != nil {
+		return err
+	}
+	if len(stages) == 0 {
+		return nil
+	}
+	pending.Stages = stages
+	pending.StageLines = stage.Lines(stages, time.Now())
+	path := taskFilePath(tree, id)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	doc := stage.InsertIntoSection(string(data), taskform.Stages, pending.StageLines...)
+	return os.WriteFile(path, []byte(doc), 0644)
+}
+
+func acknowledgeFirstDeployStages(root, main string, result firstDeployResult) error {
+	if len(result.Commit.Stages) == 0 {
+		return nil
+	}
+	doc, err := readTaskDocAt(root, "refs/remotes/origin/"+main, result.Task)
+	if err != nil {
+		return err
+	}
+	lines := taskform.SectionLines(doc, taskform.Stages)
+	for _, line := range result.Commit.StageLines {
+		if !slices.Contains(lines, line) {
+			return nil // A different clone published its own decision and history.
+		}
+	}
+	return stage.Acknowledge(stage.Home(), stage.MainRoot(root), result.Task, result.Commit.Stages)
+}
+
+func commitFirstDeployDecision(tree string, result firstDeployResult, paths []string) error {
+	pending := result.Commit
+	if len(pending.Changes) != len(paths) {
+		return fmt.Errorf("%s: неполная запись подготовленной сверки", result.Task)
+	}
 	for i, path := range paths {
 		change := pending.Changes[i]
 		if change.Path != path || !change.Before.Exists || !change.After.Exists {
 			return fmt.Errorf("%s: в журнале неверный путь сверки %s", result.Task, path)
 		}
-		base, err := git(root, "rev-parse", "--verify", pending.Parent+":"+path)
+		file := filepath.Join(tree, path)
+		before, err := drafttx.Read(file)
 		if err != nil {
 			return err
 		}
-		head, err := git(root, "rev-parse", "--verify", main+":"+path)
-		if err != nil {
+		if !before.Exists || before.Mode != change.Before.Mode || !bytes.Equal(before.Data, change.Before.Data) {
+			return fmt.Errorf("%s: подготовленная база %s изменилась", result.Task, path)
+		}
+		if err := os.WriteFile(file, change.After.Data, os.FileMode(change.After.Mode)); err != nil {
 			return err
-		}
-		index, err := git(root, "rev-parse", "--verify", ":"+path)
-		if err != nil {
-			return err
-		}
-		work, err := drafttx.Read(filepath.Join(root, path))
-		if err != nil {
-			return err
-		}
-		before := work.Exists && work.Mode == change.Before.Mode && bytes.Equal(work.Data, change.Before.Data)
-		after := work.Exists && work.Mode == change.After.Mode && bytes.Equal(work.Data, change.After.Data)
-		if head != base || (!before && !after) || (index != base && index != pending.Blobs[i]) {
-			return fmt.Errorf("%s: в %s есть правки поверх подготовленной сверки, журнал сохранён", result.Task, path)
-		}
-		if before && !after {
-			changes = append(changes, change)
 		}
 	}
-	if len(changes) == 0 {
-		return nil
-	}
-	return lock.Apply(root, changes)
-}
-
-func commitFirstDeployDecision(root, main string, result firstDeployResult) error {
-	paths := firstDeployDecisionPaths(result)
-	if err := applyFirstDeployDecision(root, main, result, paths); err != nil {
+	if _, err := git(tree, append([]string{"add", "--"}, paths...)...); err != nil {
 		return err
 	}
-	// The draft transaction has released its lock. Git hooks can call taskctl.
+	expected, err := git(tree, "write-tree")
+	if err != nil {
+		return err
+	}
 	message := fmt.Sprintf("docs(tasks): %s исход первого выката подтверждён", result.Task)
-	if _, err := git(root, append([]string{"commit", "-m", message, "--only", "--"}, paths...)...); err != nil {
+	if _, err := git(tree, "commit", "-m", message); err != nil {
 		return fmt.Errorf("%s: подготовленная сверка сохранена, коммит остановился: %w", result.Task, err)
+	}
+	actual, err := git(tree, "rev-parse", "HEAD^{tree}")
+	if err != nil {
+		return err
+	}
+	if actual != expected {
+		return fmt.Errorf("%s: коммит изменил подготовленный снимок, публикация остановилась", result.Task)
 	}
 	return nil
 }

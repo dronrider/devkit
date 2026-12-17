@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/drafttx"
+	"github.com/dronrider/devkit/internal/stage"
 )
 
 type deployAttempt struct {
@@ -110,9 +111,10 @@ type firstDeployResult struct {
 }
 
 type firstDeployCommit struct {
-	Parent  string
-	Blobs   []string
-	Changes []drafttx.Change
+	Parent     string
+	Changes    []drafttx.Change
+	Stages     []stage.Stage
+	StageLines []string
 }
 
 func saveFirstDeployResult(root string, result firstDeployResult) error {
@@ -146,6 +148,9 @@ func readFirstDeployResult(root string) (firstDeployResult, error) {
 	}
 	if !touchIDRe.MatchString(result.Task) {
 		return result, fmt.Errorf("некорректный результат первого выката")
+	}
+	if result.Commit != nil && (!result.Decision || len(result.Commit.Changes) == 0) {
+		return result, fmt.Errorf("неподдерживаемый снимок решения первого выката, журнал сохранён")
 	}
 	return result, nil
 }

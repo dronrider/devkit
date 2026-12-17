@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/dronrider/devkit/internal/stage"
 )
 
 func TestOrdinaryFirstDeploymentResumesPublication(t *testing.T) {
@@ -873,7 +876,7 @@ func verifyPeerRetriesRejectedDecisionCommit(t *testing.T, outcome string) {
 			t.Fatal(err)
 		}
 		mixedIndex := gitT(t, peer, "diff", "--cached", "--binary")
-		if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "есть правки поверх подготовленной сверки") {
+		if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "незакоммиченное по файлам задачи") {
 			t.Fatalf("изменение того же файла в индексе должно остановить публикацию: %v", err)
 		}
 		if gitT(t, peer, "diff", "--cached", "--binary") != mixedIndex ||
@@ -911,7 +914,7 @@ func TestFirstDeploymentPeerResumesInterruptedDecisionPreparation(t *testing.T) 
 	if os.Geteuid() == 0 {
 		t.Skip("chmod не запрещает запись суперпользователю")
 	}
-	for _, fault := range []string{"partial", "journal", "apply"} {
+	for _, fault := range []string{"partial", "journal"} {
 		t.Run(fault, func(t *testing.T) {
 			verifyPeerResumesInterruptedDecisionPreparation(t, fault)
 		})
@@ -947,11 +950,7 @@ func verifyPeerResumesInterruptedDecisionPreparation(t *testing.T, fault string)
 	evidence := filepath.Join(dir, "target")
 	journalDir := filepath.Join(peer, ".git/devkit")
 	journal := filepath.Join(journalDir, "first-deploy-result.json")
-	liveDocs := filepath.Join(peer, "docs")
-	t.Cleanup(func() {
-		_ = os.Chmod(journalDir, 0700)
-		_ = os.Chmod(liveDocs, 0755)
-	})
+	t.Cleanup(func() { _ = os.Chmod(journalDir, 0700) })
 	bin := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))[0]
 	taskctl := filepath.Join(bin, "taskctl")
 	original := filepath.Join(bin, "taskctl-original")
@@ -967,11 +966,6 @@ exit 1`
 chmod 500 %q
 exit $?`, original, journalDir)
 		expected = "подготовленные правки сверки не сохранены"
-	} else if fault == "apply" {
-		action = fmt.Sprintf(`%q "$@" || exit $?
-chmod 500 %q
-exit $?`, original, liveDocs)
-		expected = "permission denied"
 	}
 	stub := fmt.Sprintf(`#!/bin/sh
 if [ -f %q ] && [ "$3" = move ] && [ "$5" = check ] && [ "$6" != --dry-run ]; then
@@ -991,16 +985,11 @@ exec %q "$@"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gitT(t, peer, "diff", "--cached", "--binary") != index ||
-		gitT(t, origin, "rev-parse", "main") != mainBefore || samePath(strings.TrimSpace(string(target)), peer) {
-		t.Fatal("при прерывании индекс и origin должны сохраниться, подготовка должна быть изолирована")
+	if gitT(t, peer, "diff", "--cached", "--binary") != index || samePath(strings.TrimSpace(string(target)), peer) {
+		t.Fatal("подготовка должна быть изолирована и сохранять чужой индекс")
 	}
-	if fault != "apply" && gitT(t, peer, "diff", "--binary") != work {
-		t.Fatal("частичная подготовка не должна менять живое дерево")
-	}
-	if fault == "apply" && (gitT(t, peer, "diff", "--", "docs/TASKS.md") != "" ||
-		gitT(t, peer, "diff", "--", "docs/tasks/XR-001.md") == "") {
-		t.Fatal("отказ применения должен оставить записанной только карточку")
+	if gitT(t, peer, "diff", "--binary") != work || gitT(t, origin, "rev-parse", "main") != mainBefore {
+		t.Fatal("частичная подготовка не должна оставлять правки в живом дереве или в origin")
 	}
 	data, err := os.ReadFile(journal)
 	if err != nil {
@@ -1012,16 +1001,13 @@ exec %q "$@"
 		Commit        *json.RawMessage
 	}
 	if err := json.Unmarshal(data, &saved); err != nil || saved.Task != id || saved.Outcome != "installed" ||
-		!saved.Decision || (saved.Commit != nil) != (fault == "apply") {
+		!saved.Decision || saved.Commit != nil {
 		t.Fatalf("в журнале должно быть намерение и полный план только перед применением: %s, %v", data, err)
 	}
 	if err := os.Remove(armed); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(journalDir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(liveDocs, 0755); err != nil {
 		t.Fatal(err)
 	}
 	retry := ShipParams{Push: true}
@@ -1049,14 +1035,21 @@ exec %q "$@"
 		t.Fatalf("опубликованный переход в Check отсутствует: %s", board)
 	}
 }
-func TestFirstDeploymentDecisionPreparesWithRealTaskctl(t *testing.T) {
+func buildFirstDeploymentTaskctl(t *testing.T) string {
+	t.Helper()
 	binDir := t.TempDir()
-	build := exec.Command("go", "build", "-o", filepath.Join(binDir, "taskctl"), ".")
+	bin := filepath.Join(binDir, "taskctl")
+	build := exec.Command("go", "build", "-o", bin, ".")
 	build.Dir = "../taskctl"
 	build.Env = append(os.Environ(), "GOWORK=off")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("сборка taskctl: %v\n%s", err, out)
 	}
+	return bin
+}
+
+func TestFirstDeploymentDecisionPreparesWithRealTaskctl(t *testing.T) {
+	bin := buildFirstDeploymentTaskctl(t)
 	root, _ := setup(t, rowInProg, "")
 	taskWithScenario(t, root, "XR-001")
 	origin := addRemote(t, root)
@@ -1066,8 +1059,30 @@ func TestFirstDeploymentDecisionPreparesWithRealTaskctl(t *testing.T) {
 		t.Fatalf("подготовка неизвестного исхода: %v", err)
 	}
 	peer := firstDeployPeer(t, origin)
-	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if msg, err := cmdShip(peer, ShipParams{ResolveFirst: "XR-001", Outcome: "installed", Push: true}); err != nil {
+	t.Setenv("PATH", filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	home, project := stage.Home(), stage.MainRoot(peer)
+	started := time.Date(2026, 12, 17, 10, 0, 0, 0, time.Local)
+	note := "накопленный результат ревью перед сверкой"
+	review := stage.Stage{Kind: stage.Review, Start: started, End: started.Add(time.Minute), Note: note}
+	if err := stage.Put(home, project, "XR-001", review); err != nil {
+		t.Fatal(err)
+	}
+	hook := filepath.Join(peer, ".git/hooks/pre-push")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'пуш Check временно отклонён' >&2\nexit 1\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	params := ShipParams{ResolveFirst: "XR-001", Outcome: "installed", Push: true}
+	if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "пуш Check временно отклонён") {
+		t.Fatalf("сверка должна остановиться на временном запрете пуша: %v", err)
+	}
+	later := stage.Stage{Kind: stage.Proof, Start: started.Add(2 * time.Minute), Note: "поздняя правка этапов"}
+	if err := stage.Put(home, project, "XR-001", later); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := cmdShip(peer, params); err != nil {
 		t.Fatalf("сверка через настоящий taskctl: %q, %v", msg, err)
 	}
 	doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md")
@@ -1076,5 +1091,89 @@ func TestFirstDeploymentDecisionPreparesWithRealTaskctl(t *testing.T) {
 	check, _, _ = strings.Cut(check, "## Backlog")
 	if !found || !strings.Contains(check, "| XR-001 |") || !strings.Contains(doc, "- подтверждён первый выкат ") {
 		t.Fatalf("настоящий переход в Check не опубликован: %s\n%s", board, doc)
+	}
+	if strings.Count(doc, note) != 1 {
+		t.Fatalf("накопленный этап должен попасть в опубликованную карточку один раз: %s", doc)
+	}
+	record, err := stage.Load(stage.Path(home, project, "XR-001"))
+	if err != nil || len(record.Stages) != 2 ||
+		record.Stages[0].Note != later.Note || record.Stages[1].Kind != stage.WaitHuman {
+		t.Fatalf("поздний этап должен остаться перед ожиданием: %+v, %v", record, err)
+	}
+}
+
+func TestFirstDeploymentDecisionDoesNotPublishConcurrentBoardWrite(t *testing.T) {
+	bin := buildFirstDeploymentTaskctl(t)
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	taskWithScenario(t, root, "XR-001")
+	taskWithScenario(t, root, "XR-003")
+	write(t, root, "colleague.txt", "исходная версия\n")
+	gitT(t, root, "add", "--", "colleague.txt")
+	gitT(t, root, "commit", "-m", "fixture: файл коллеги")
+	origin := addRemote(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: "exit 27"}); err == nil ||
+		!strings.Contains(err.Error(), "выкат упал") {
+		t.Fatalf("подготовка неизвестного исхода: %v", err)
+	}
+	peer := firstDeployPeer(t, origin)
+	write(t, peer, "colleague.txt", "правка коллеги в индексе\n")
+	gitT(t, peer, "add", "--", "colleague.txt")
+	index := gitT(t, peer, "diff", "--cached", "--binary")
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(t.TempDir(), "concurrent-board-write")
+	wrapper := fmt.Sprintf(`#!/bin/sh
+case " $* " in
+  *' исход первого выката подтверждён '*)
+    if [ ! -f %[1]q ]; then
+      %[2]q -C %[3]q move XR-003 blocked --reason colleague-change > %[1]q 2>&1 || exit 98
+    fi
+    ;;
+esac
+exec %[4]q "$@"
+`, marker, bin, peer, realGit)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(bin), "git"), []byte(wrapper), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if msg, err := cmdShip(peer, ShipParams{ResolveFirst: "XR-001", Outcome: "installed", Push: true}); err != nil &&
+		!strings.Contains(err.Error(), "локальный main ждёт синхронизации") {
+		t.Fatalf("сверка должна опубликовать только подготовленный снимок: %s, %v", msg, err)
+	}
+	if got, err := os.ReadFile(marker); err != nil || !strings.Contains(string(got), "blocked") {
+		t.Fatalf("параллельный перевод через настоящий taskctl должен сработать: %s, %v", got, err)
+	}
+	board := gitT(t, origin, "show", "main:docs/TASKS.md")
+	_, check, found := strings.Cut(board, "## Check\n")
+	check, _, _ = strings.Cut(check, "## Backlog")
+	if !found || !strings.Contains(check, "| XR-001 |") || strings.Contains(board, "colleague-change") {
+		t.Fatalf("в origin должен быть только подготовленный переход XR-001: %s", board)
+	}
+	liveBoard, err := os.ReadFile(filepath.Join(peer, "docs/TASKS.md"))
+	if err != nil || !strings.Contains(string(liveBoard), "colleague-change") ||
+		gitT(t, peer, "diff", "--cached", "--binary") != index {
+		t.Fatalf("перевод и индекс коллеги должны остаться в рабочем клоне: %v", err)
+	}
+}
+
+func TestFirstDeploymentRejectsUnrecognizedDecisionJournal(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	journalDir := filepath.Join(root, ".git/devkit")
+	if err := os.MkdirAll(journalDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	journal := filepath.Join(journalDir, "first-deploy-result.json")
+	preRelease := `{"Task":"XR-001","Outcome":"installed","Commit":{"Parent":"prior","Blobs":["prior"]}}`
+	if err := os.WriteFile(journal, []byte(preRelease), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdShip(root, ShipParams{Push: true}); err == nil || !strings.Contains(err.Error(), "неподдерживаемый снимок") {
+		t.Fatalf("неизвестный снимок должен оставить журнал для проверки: %v", err)
+	}
+	if data, err := os.ReadFile(journal); err != nil || string(data) != preRelease {
+		t.Fatalf("неизвестный журнал должен сохраниться: %s, %v", data, err)
 	}
 }

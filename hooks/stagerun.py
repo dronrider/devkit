@@ -14,6 +14,8 @@
 Поля этапа: вид, начало, текст записи, разговор, конец, номер работы. Конец
 пуст у живого этапа, номер работы пуст у этапов без субагента.
 """
+from contextlib import contextmanager
+import fcntl
 import os
 import re
 import subprocess
@@ -84,6 +86,17 @@ def path(home, root, task):
     return os.path.join(runs_dir(home), "%s-%s.run" % (task, slug(root)))
 
 
+@contextmanager
+def locked_run(home, root, task):
+    """The per-task lock shared with internal/stage."""
+    locks = os.path.join(home, ".devkit", "run-locks")
+    os.makedirs(locks, mode=0o700, exist_ok=True)
+    lock_path = os.path.join(locks, os.path.basename(path(home, root, task)))
+    with open(lock_path, "a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def clean(text):
     """Разделитель полей и перевод строки из текста уходят, как у clean на go."""
     return (text or "").replace("|", "/").replace("\n", " ").strip()
@@ -143,11 +156,12 @@ def put(home, root, task, kind, note, session, start, end=None, work=""):
     по его концу) кладётся сразу с концом. Возвращает путь записи."""
     if kind not in KINDS:
         raise ValueError("неизвестный вид деятельности %r" % kind)
-    rec = load(path(home, root, task))
-    rec["stages"].append({"kind": kind, "start": stamp(start), "note": note,
-                          "session": session, "end": stamp(end) if end else "",
-                          "work": work})
-    save(home, root, task, rec)
+    with locked_run(home, root, task):
+        rec = load(path(home, root, task))
+        rec["stages"].append({"kind": kind, "start": stamp(start), "note": note,
+                              "session": session, "end": stamp(end) if end else "",
+                              "work": work})
+        save(home, root, task, rec)
     return path(home, root, task)
 
 
@@ -194,22 +208,23 @@ def close(home, root, task, kind, end, extra="", work="", model=""):
     названа, вписывается в текст записи без исполнителя: спавн без параметра
     model её не знал, а транскрипт субагента по его концу знает. Возвращает
     True, когда этап закрыт."""
-    rec = load(path(home, root, task))
-    own = None
-    for s in reversed(rec["stages"]):
-        if not s["end"] and s["kind"] == kind:
-            own = s
-            break
-    if own is None:
-        return False
-    if work and own["work"] and own["work"] != work:
-        return False
-    own["end"] = stamp(end)
-    own["note"] = name_executor(own["note"], model)
-    if extra:
-        own["note"] = (own["note"] + ", " + extra) if own["note"] else extra
-    save(home, root, task, rec)
-    return True
+    with locked_run(home, root, task):
+        rec = load(path(home, root, task))
+        own = None
+        for s in reversed(rec["stages"]):
+            if not s["end"] and s["kind"] == kind:
+                own = s
+                break
+        if own is None:
+            return False
+        if work and own["work"] and own["work"] != work:
+            return False
+        own["end"] = stamp(end)
+        own["note"] = name_executor(own["note"], model)
+        if extra:
+            own["note"] = (own["note"] + ", " + extra) if own["note"] else extra
+        save(home, root, task, rec)
+        return True
 
 
 TURNS_RE = re.compile(r"ходов (\d+)")

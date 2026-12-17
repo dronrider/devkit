@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/dronrider/devkit/internal/sessions"
@@ -620,6 +621,24 @@ func Path(home, root, id string) string {
 	return filepath.Join(Dir(home), id+"-"+Slug(root)+".run")
 }
 
+// lockRecord uses the same per-task lock as hooks/stagerun.py. Keep locks
+// outside runs so readers and the test guard only find actual stage records.
+func lockRecord(home, root, id string) (func(), error) {
+	dir := filepath.Join(home, ".devkit", "run-locks")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(filepath.Join(dir, filepath.Base(Path(home, root, id))), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+		file.Close()
+		return nil, err
+	}
+	return func() { file.Close() }, nil
+}
+
 // MainRoot приводит корень к основному чекауту. Этап разработки открывают из
 // дерева задачи (pick зовут с -C <worktree>), а закрывает его смена статуса из
 // основного чекаута, и без приведения это были бы две разные записи: имя файла
@@ -665,6 +684,11 @@ func closeLiveWait(home, root, id string, now time.Time) {
 	if home == "" {
 		return
 	}
+	unlock, err := lockRecord(home, root, id)
+	if err != nil {
+		return
+	}
+	defer unlock()
 	path := Path(home, root, id)
 	rec, err := Load(path)
 	if err != nil {
@@ -696,6 +720,11 @@ func Put(home, root, id string, s Stage) error {
 	if err := os.MkdirAll(Dir(home), 0o755); err != nil {
 		return err
 	}
+	unlock, err := lockRecord(home, root, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	path := Path(home, root, id)
 	rec, err := Load(path)
 	if err != nil {
@@ -725,6 +754,11 @@ func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (
 	if home == "" {
 		return false, nil
 	}
+	unlock, err := lockRecord(home, root, id)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
 	path := Path(home, root, id)
 	rec, err := Load(path)
 	if err != nil {
@@ -858,6 +892,11 @@ func Flush(home, root, id string) ([]Stage, error) {
 	if home == "" {
 		return nil, nil
 	}
+	unlock, err := lockRecord(home, root, id)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	path := Path(home, root, id)
 	rec, err := Load(path)
 	if err != nil {
@@ -871,6 +910,64 @@ func Flush(home, root, id string) ([]Stage, error) {
 		return nil, err
 	}
 	return rec.Stages, nil
+}
+
+// Snapshot copies the stages without consuming them. A publisher can carry
+// the snapshot in its journal until the corresponding card reaches origin.
+func Snapshot(home, root, id string) ([]Stage, error) {
+	if home == "" {
+		return nil, nil
+	}
+	unlock, err := lockRecord(home, root, id)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	rec, err := Load(Path(home, root, id))
+	return rec.Stages, err
+}
+
+// Acknowledge drops an exact published prefix and keeps later stages. If a
+// writer changed any member of the prefix, keep the whole record.
+func Acknowledge(home, root, id string, published []Stage) error {
+	if home == "" || len(published) == 0 {
+		return nil
+	}
+	unlock, err := lockRecord(home, root, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	path := Path(home, root, id)
+	rec, err := Load(path)
+	if err != nil || len(rec.Stages) < len(published) {
+		return err
+	}
+	for i, expected := range published {
+		s := rec.Stages[i]
+		if s.Kind != expected.Kind || !s.Start.Equal(expected.Start) || !s.End.Equal(expected.End) ||
+			s.Note != expected.Note || s.Session != expected.Session || s.Work != expected.Work {
+			return nil
+		}
+	}
+	rec.Stages = rec.Stages[len(published):]
+	if len(rec.Stages) == 0 {
+		return os.Remove(path)
+	}
+	file, err := os.CreateTemp(Dir(home), ".run-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	_, writeErr := file.WriteString(body(rec))
+	closeErr := file.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(file.Name(), path)
 }
 
 // List собирает записи всех задач проекта: дашборду нужна карта «задача ->

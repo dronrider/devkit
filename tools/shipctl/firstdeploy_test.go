@@ -30,9 +30,16 @@ func firstDeploymentResumesPublication(t *testing.T, outcome, permission string)
 	dir := t.TempDir()
 	armed := filepath.Join(dir, "deny-push")
 	evidence := filepath.Join(dir, "outcome-before-push")
+	rejected := filepath.Join(dir, "rejected-main-sha")
 	journal := filepath.Join(root, ".git/devkit/first-deploy-result.json")
-	hook := fmt.Sprintf("#!/bin/sh\n[ -f %q ] || exit 0\ncp %q %q\necho 'результат временно запрещён сервером' >&2\nexit 1\n",
-		armed, journal, evidence)
+	hook := fmt.Sprintf(`#!/bin/sh
+[ -f %q ] || exit 0
+read -r ref sha target old && [ "$target" = refs/heads/main ] || exit 0
+cp %q %q
+printf '%%s\n' "$sha" > %q
+echo 'результат временно запрещён сервером' >&2
+exit 1
+`, armed, journal, evidence, rejected)
 	if err := os.WriteFile(filepath.Join(root, ".git/hooks/pre-push"), []byte(hook), 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -67,9 +74,29 @@ func firstDeploymentResumesPublication(t *testing.T, outcome, permission string)
 	}
 	mainBefore := gitT(t, origin, "rev-parse", "main")
 	tagBefore := gitT(t, origin, "rev-parse", "deployed")
+	if outcome == "installed" {
+		want := "- подтверждён первый выкат " + receipt.SHA
+		local := gitT(t, root, "show", "HEAD:docs/tasks/XR-001.md")
+		remote := gitT(t, origin, "show", "main:docs/tasks/XR-001.md")
+		if !strings.Contains(local, want) || strings.Contains(remote, want) {
+			t.Fatalf("повтор должен начаться с локального подтверждения и активной записи в origin: %s", remote)
+		}
+	}
+	if err := os.Remove(rejected); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := cmdShip(root, ShipParams{Drain: true, Push: true, Deploy: retry}); err == nil ||
 		!strings.Contains(err.Error(), "результат временно запрещён сервером") {
 		t.Fatalf("повтор при действующем запрете должен вернуть исходный отказ: %v", err)
+	}
+	if outcome == "installed" {
+		sha, err := os.ReadFile(rejected)
+		if err != nil {
+			t.Fatalf("хук должен увидеть повторную публикацию Check: %v", err)
+		}
+		if subject := gitT(t, root, "show", "-s", "--format=%s", strings.TrimSpace(string(sha))); subject != "docs(tasks): XR-001 в Check" {
+			t.Fatalf("отклонённый коммит должен быть повтором Check через boardpush: %s", subject)
+		}
 	}
 	if gitT(t, origin, "rev-parse", "main") != mainBefore || gitT(t, origin, "rev-parse", "deployed") != tagBefore {
 		t.Fatal("при запрете запись результата и граница выката остаются в origin")

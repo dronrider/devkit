@@ -408,7 +408,8 @@ func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) 
 	}
 	// A locally committed Check move can be replayed with the board change.
 	if result.Outcome == "installed" && local == resultNote {
-		_, actual, err := remoteFirstDeploy(root, main, result.Task, result.SHA)
+		var actual string
+		_, actual, err = remoteFirstDeploy(root, main, result.Task, result.SHA)
 		if err != nil {
 			return "", err
 		}

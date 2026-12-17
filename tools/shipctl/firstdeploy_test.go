@@ -65,11 +65,18 @@ func firstDeploymentResumesPublication(t *testing.T, outcome, permission string)
 		!strings.Contains(msg, "занят одиночный выкат XR-001") {
 		t.Fatalf("соседний клон должен дождаться результата: %s, %v", msg, err)
 	}
+	mainBefore := gitT(t, origin, "rev-parse", "main")
+	tagBefore := gitT(t, origin, "rev-parse", "deployed")
+	if _, err := cmdShip(root, ShipParams{Drain: true, Push: true, Deploy: retry}); err == nil ||
+		!strings.Contains(err.Error(), "результат временно запрещён сервером") {
+		t.Fatalf("повтор при действующем запрете должен вернуть исходный отказ: %v", err)
+	}
+	if gitT(t, origin, "rev-parse", "main") != mainBefore || gitT(t, origin, "rev-parse", "deployed") != tagBefore {
+		t.Fatal("при запрете запись результата и граница выката остаются в origin")
+	}
 	if err := os.Remove(armed); err != nil {
 		t.Fatal(err)
 	}
-	mainBefore := gitT(t, origin, "rev-parse", "main")
-	tagBefore := gitT(t, origin, "rev-parse", "deployed")
 	if _, err := cmdShip(root, ShipParams{ResolveFirst: "XR-003", Outcome: "not-installed", Push: true}); err == nil ||
 		!strings.Contains(err.Error(), "сверенный исход XR-001") {
 		t.Fatalf("явная сверка другой задачи должна быть отклонена: %v", err)

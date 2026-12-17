@@ -845,10 +845,14 @@ func codeCommits(root string, lines []string, id string, rec []string) (bool, er
 // main после точки последнего выката. Вторым списком приходят осиротевшие
 // задачи, их вызывающие не везут на прод молча, а поднимают как ошибку.
 func trainTasks(root, main string, b *board) (train []string, strays []stray, err error) {
-	if !hasTag(root) {
-		return nil, nil, nil
+	if hasTag(root) {
+		return trainTasksFrom(root, deployTag, main, b)
 	}
-	return trainTasksFrom(root, deployTag, main, b)
+	base, err := pendingFirstDeploy(root, main, b)
+	if err != nil {
+		return nil, nil, err
+	}
+	return trainTasksFrom(root, base, main, b)
 }
 
 func trainTasksFrom(root, base, main string, b *board) (train []string, strays []stray, err error) {
@@ -1480,7 +1484,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		}
 	}
 	if !doPush {
-		recordHash, err = recordMergeRange(root, p.ID, preSha, "HEAD")
+		recordHash, err = recordMergeRange(root, p.ID, preSha, "HEAD", "")
 		if err != nil {
 			return "", fmt.Errorf("%s слита в %s, но коммиты не записаны в файл задачи: %v", p.ID, main, err)
 		}
@@ -1489,7 +1493,14 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// При публикации тега начальную границу уже сохранил push.
 	if p.Train && !docsRange {
 		if _, err := git(root, "rev-parse", "--verify", deployTag); err != nil {
-			if _, err := git(root, "tag", "--no-sign", deployTag, preSha); err != nil {
+			base, err := pendingFirstDeploy(root, preSha, b)
+			if err != nil {
+				return "", err
+			}
+			if base == "" {
+				base = preSha
+			}
+			if _, err := git(root, "tag", "--no-sign", deployTag, base); err != nil {
 				return "", err
 			}
 		}
@@ -1630,6 +1641,9 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	}
 	if _, err := taskMove(root, p.ID, "check"); err != nil {
 		return "", fmt.Errorf("слито, но доска не переведена: %v", err)
+	}
+	if err := clearFirstDeploy(root, p.ID); err != nil {
+		return "", fmt.Errorf("доска переведена, запись начала первого выката не снята: %w", err)
 	}
 	hash, err := commitBoard(root, fmt.Sprintf("docs(tasks): %s в Check", p.ID), p.ID)
 	if err != nil {
@@ -1814,12 +1828,15 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		return "", err
 	}
 	baseSHA, baseErr := git(root, "rev-parse", "--verify", deployTag+"^{commit}")
-	if baseErr != nil {
-		baseSHA = ""
-	}
 	b, err = loadBoardRef(root, shipSHA)
 	if err != nil {
 		return "", err
+	}
+	if baseErr != nil {
+		baseSHA, err = pendingFirstDeploy(root, shipSHA, b)
+		if err != nil {
+			return withTail("", err)
+		}
 	}
 	busy, err := checkQueue(root, shipSHA, b)
 	if err != nil {
@@ -1933,6 +1950,11 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		msg = append(msg, fmt.Sprintf("предупреждение: в поезде %d задач(и), больше 3-5 не копят, регресс без сценария ищется перебором состава", len(train)))
 	}
 	doPush := p.Push || deploy.autonomous
+	if baseErr != nil {
+		if _, err := git(root, "tag", "--no-sign", deployTag, baseSHA); err != nil {
+			return withTail("", err)
+		}
+	}
 	push := func(note, failed string) error {
 		if !doPush {
 			return nil
@@ -2201,12 +2223,36 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 	if _, err := git(root, "merge-base", "--is-ancestor", base, sha); err != nil {
 		return "", errMergeMainChanged
 	}
+	firstBase := ""
+	if base != sha && !hasTag(root) {
+		documentation, err := rangeDocsOnly(root, base, sha)
+		if err != nil {
+			return "", err
+		}
+		if !documentation {
+			b, err := loadBoardRef(root, base)
+			if err != nil {
+				return "", err
+			}
+			firstBase, err = pendingFirstDeploy(root, base, b)
+			if err != nil {
+				return "", err
+			}
+			if firstBase == "" {
+				firstBase = base
+			}
+		}
+	}
 	tree, _, cleanup, err := freshtree.Make(root, sha, freshtree.MergePrefix)
 	if err != nil {
 		return "", err
 	}
 	defer cleanup()
-	recordHash, err := recordMergeRange(tree, id, base, sha)
+	boundary := firstBase
+	if train {
+		boundary = ""
+	}
+	recordHash, err := recordMergeRange(tree, id, base, sha, boundary)
 	if err != nil {
 		return "", fmt.Errorf("не записаны коммиты слияния %s: %w", id, err)
 	}
@@ -2233,18 +2279,10 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		return "", errMergeMainChanged
 	}
 	args := []string{"push", "origin", target + ":refs/heads/" + main}
-	firstDeploy := false
-	if base != sha && !hasTag(root) {
-		documentation, err := rangeDocsOnly(root, base, sha)
-		if err != nil {
-			return "", err
-		}
-		firstDeploy = !documentation
-	}
-	if train && firstDeploy {
+	if train && firstBase != "" {
 		// Иначе origin после успешного пуша и отказа локального ff
 		// получит код без начала окна поезда.
-		args = []string{"push", "--atomic", "origin", target + ":refs/heads/" + main, base + ":refs/tags/" + deployTag}
+		args = []string{"push", "--atomic", "origin", target + ":refs/heads/" + main, firstBase + ":refs/tags/" + deployTag}
 	}
 	if out, err := git(root, args...); err != nil {
 		if behind := freshMain(root, main); errors.Is(behind, errMainBehindOrigin) {
@@ -2252,16 +2290,16 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		}
 		return "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена:\n%s", id, cmdoutFrame(root, "git-push", out))
 	}
-	if train && firstDeploy {
-		if _, err := git(root, "tag", "--no-sign", deployTag, base); err != nil {
+	if train && firstBase != "" {
+		if _, err := git(root, "tag", "--no-sign", deployTag, firstBase); err != nil {
 			return "", fmt.Errorf("%s опубликована, локальная точка выката не записана: %w", id, err)
 		}
 	}
 	if err := mergeLocalCandidate(root, main, target); err != nil {
 		// The queue can take over an ordinary merge once its code is in
 		// origin. Its first deployment still starts before that code.
-		if !train && firstDeploy {
-			if _, tagErr := git(root, "tag", "--no-sign", deployTag, base); tagErr != nil {
+		if !train && firstBase != "" {
+			if _, tagErr := git(root, "tag", "--no-sign", deployTag, firstBase); tagErr != nil {
 				return "", fmt.Errorf("%s опубликована, локальный fast-forward не прошёл и граница выката не записана: %v; %w", id, tagErr, err)
 			}
 		}

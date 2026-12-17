@@ -109,11 +109,17 @@ func inRecord(rec []string, sha string) bool {
 	return false
 }
 
+const firstDeployNote = "- начало первого выката "
+
 // recordMerge дописывает в файл задачи коммиты слитого диапазона и коммитит
 // правку. Файла может не быть (однострочная задача из бэклога), тогда его
 // заводит taskctl вместе со ссылкой в строке; отказ taskctl не роняет
 // слияние, файл тогда пишется голым заголовком.
 func recordMerge(root, id string, shas []string) (string, error) {
+	return recordMergeWithBoundary(root, id, shas, "")
+}
+
+func recordMergeWithBoundary(root, id string, shas []string, boundary string) (string, error) {
 	if len(shas) == 0 {
 		return "", nil
 	}
@@ -129,6 +135,9 @@ func recordMerge(root, id string, shas []string) (string, error) {
 		data = []byte("# " + id + "\n")
 	}
 	line := "- " + time.Now().Format("2006-01-02") + " слито: " + strings.Join(shas, ", ")
+	if boundary != "" {
+		line += "\n" + firstDeployNote + boundary
+	}
 	if err := os.WriteFile(path, []byte(appendToSection(string(data), line)), 0o644); err != nil {
 		return "", err
 	}
@@ -142,12 +151,62 @@ func recordMerge(root, id string, shas []string) (string, error) {
 	return git(root, "rev-parse", "--short", "HEAD")
 }
 
-func recordMergeRange(root, id, base, head string) (string, error) {
+func recordMergeRange(root, id, base, head, boundary string) (string, error) {
 	shas, err := git(root, "log", base+".."+head, "--format=%h")
 	if err != nil || shas == "" {
 		return "", err
 	}
-	return recordMerge(root, id, strings.Split(shas, "\n"))
+	if boundary == "" {
+		return recordMerge(root, id, strings.Split(shas, "\n"))
+	}
+	return recordMergeWithBoundary(root, id, strings.Split(shas, "\n"), boundary)
+}
+
+func pendingFirstDeploy(root, main string, b *board) (string, error) {
+	var base string
+	for _, section := range []string{"in-progress", "blocked"} {
+		for _, row := range b.sects[section] {
+			doc, err := readTaskDocAt(root, main, row.ID)
+			if err != nil {
+				return "", err
+			}
+			for _, line := range taskform.SectionLines(doc, taskform.Merged) {
+				sha, ok := strings.CutPrefix(strings.TrimSpace(line), firstDeployNote)
+				if !ok {
+					continue
+				}
+				if (len(sha) != 40 && len(sha) != 64) || !isSha(sha) {
+					return "", fmt.Errorf("%s: некорректная граница первого выката", row.ID)
+				}
+				if _, err := git(root, "merge-base", "--is-ancestor", sha, main); err != nil {
+					return "", fmt.Errorf("%s: граница первого выката вне истории main: %w", row.ID, err)
+				}
+				if base == "" {
+					base = sha
+				} else if base, err = git(root, "merge-base", base, sha); err != nil {
+					return "", err
+				}
+			}
+		}
+	}
+	return base, nil
+}
+
+func clearFirstDeploy(root, id string) error {
+	path := taskFilePath(root, id)
+	doc, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, line := range taskform.SectionLines(string(doc), taskform.Merged) {
+		if strings.HasPrefix(strings.TrimSpace(line), firstDeployNote) {
+			return os.WriteFile(path, []byte(strings.Replace(string(doc), line+"\n", "", 1)), 0644)
+		}
+	}
+	return nil
 }
 
 // Пометки о переводе в Check после выката. Строка «выкачено» без перевода это

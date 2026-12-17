@@ -382,6 +382,9 @@ func TestOrdinaryMergePublishesMainWithoutAtomicTagPush(t *testing.T) {
 			if tag := gitT(t, origin, "tag", "--list", "deployed"); tag != "" {
 				t.Fatalf("обычное первое слияние создало тег: %s", tag)
 			}
+			if doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md"); strings.Contains(doc, "- начало первого выката ") {
+				t.Fatalf("после обычного выката сохранилась запись открытой границы: %s", doc)
+			}
 		})
 	}
 }
@@ -433,6 +436,63 @@ func TestMergePublicationKeepsFirstTrainOnLocalRefusal(t *testing.T) {
 func TestOrdinaryMergeKeepsBoundaryOnLocalRefusal(t *testing.T) {
 	t.Parallel()
 	mergePublicationKeepsBoundaryOnLocalRefusal(t, true)
+}
+
+func TestOrdinaryMergeKeepsBoundaryAcrossClones(t *testing.T) {
+	t.Parallel()
+	mergeBoundaryAcrossClones(t, true)
+}
+
+func TestOrdinaryMergeCanShipFromSecondClone(t *testing.T) {
+	t.Parallel()
+	mergeBoundaryAcrossClones(t, false)
+}
+
+func mergeBoundaryAcrossClones(t *testing.T, join bool) {
+	t.Helper()
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	taskWithScenario(t, root, "XR-003")
+	origin := addRemote(t, root)
+	base := gitT(t, root, "rev-parse", "main")
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	hooks := t.TempDir()
+	gitT(t, root, "config", "core.hooksPath", hooks)
+	localEdit := filepath.Join(root, "feature.txt")
+	hook := "#!/bin/sh\nprintf 'local-edit\\n' > " + fmt.Sprintf("%q", localEdit) + "\n"
+	if err := os.WriteFile(filepath.Join(hooks, "pre-push"), []byte(hook), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: "true"}); err == nil ||
+		!strings.Contains(err.Error(), "опубликована") {
+		t.Fatalf("удалённое слияние должно пройти до локального отказа: %v", err)
+	}
+	if tag := gitT(t, origin, "tag", "--list", "deployed"); tag != "" {
+		t.Fatalf("обычное слияние опубликовало тег: %s", tag)
+	}
+	peer := t.TempDir()
+	gitT(t, peer, "clone", origin, ".")
+	gitT(t, peer, "config", "user.name", "peer")
+	gitT(t, peer, "config", "user.email", "peer@test")
+	gitT(t, peer, "cat-file", "-e", "main:feature.txt")
+	want := "XR-001"
+	if join {
+		queueBranch(t, peer, "XR-003", "xr-003-fix", "other.txt")
+		next := queueJSONItems(t, peer, QueueParams{Drain: true, Push: true, Test: "true"})
+		if len(next) != 1 || !next[0].Merged {
+			t.Fatalf("второй клон должен слить другую задачу: %+v", next)
+		}
+		if got := gitT(t, origin, "rev-parse", "refs/tags/deployed"); got != base {
+			t.Fatalf("первый поезд потерял исходную границу: %s, ожидалось %s", got, base)
+		}
+		want += ", XR-003"
+	}
+	msg, err := cmdShip(peer, ShipParams{Drain: true, Deploy: "true"})
+	if err != nil || !strings.Contains(msg, "поезд выкачен ("+want+")") {
+		t.Fatalf("второй клон должен выкатить и перевести %s: %s, %v", want, msg, err)
+	}
+	if data, err := os.ReadFile(localEdit); err != nil || string(data) != "local-edit\n" {
+		t.Fatalf("локальная правка первого клона потеряна: %q, %v", data, err)
+	}
 }
 
 func mergePublicationKeepsBoundaryOnLocalRefusal(t *testing.T, ordinary bool) {

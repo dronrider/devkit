@@ -6622,6 +6622,7 @@ function whenTip(mark, now) {
 // Ссылка на файл репозитория («[tasks/DK-397.md](../tasks/DK-397.md)») в чужую
 // вкладку не ведёт вовсе: такой путь открывается экраном дашборда, и разбирает
 // его тот же mentionAddr, что и голое упоминание в тексте.
+// Для пути материала mdLink создаёт элемент a, задаёт ему href, target и rel и возвращает его в mdInline.
 function mdLink(text, href, where) {
   const materialPrefix = "/api/projects/" + encodeURIComponent(where) + "/sessions/";
   const material = where && href.startsWith(materialPrefix) &&

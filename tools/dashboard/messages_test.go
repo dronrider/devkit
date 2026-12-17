@@ -1086,6 +1086,9 @@ func TestMarkdownLinksSafe(t *testing.T) {
 	}
 }
 
+// Удаление распознавания материала, проверок проекта и частей маршрута,
+// разрешение хвоста, запроса или отрицательного индекса, удаление target или
+// rel, отказ от ссылок на документы или https ломают этот тест.
 func TestMarkdownMaterialLinks(t *testing.T) {
 	path := "/api/projects/it-road-course/sessions/as112233aa-e542-4b53-9223-18cf47975637/material/29/0"
 	got := mdHTMLAt(t, []string{

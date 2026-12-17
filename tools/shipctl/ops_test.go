@@ -1083,6 +1083,20 @@ func TestMergeWithTrainStillRefusesConflict(t *testing.T) {
 	}
 }
 
+func TestOrdinaryMergeJoinsExistingTrainForLargeTask(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, "")
+	setBoard7(t, root)
+	taskWithScenario(t, root, "XR-003")
+	gitT(t, root, "tag", "deployed", "main")
+	codeCommit(t, root, "XR-003", "other.txt")
+	branchWithFix(t, root)
+	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Deploy: "false"})
+	if err != nil || !strings.Contains(msg, "в поезде: XR-001, XR-003") {
+		t.Fatalf("готовая задача L должна пополнить поезд, выкат должен ждать: %q, %v", msg, err)
+	}
+}
+
 // TestMergeTrainQueueBusy: занятая очередь запирает прод, а не main. Поездное
 // слияние на прод ничего не везёт и проходит; выкат и одиночный merge на той
 // же доске отбиваются как раньше.

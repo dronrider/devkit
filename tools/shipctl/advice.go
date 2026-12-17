@@ -193,9 +193,9 @@ func trainWarnings(root, main, branch string, b *board, id string, train []strin
 		switch r.Cost {
 		case "", "S", "M":
 		case "-":
-			warns = append(warns, "предупреждение: цена "+id+" не оценена, в поезд берут S или M со снятой неопределённостью (RULES.board.md п. 9)")
+			warns = append(warns, "предупреждение: цена "+id+" не оценена, плановую пачку собирают из S или M со снятой неопределённостью (RULES.board.md п. 9)")
 		default:
-			warns = append(warns, "предупреждение: цена "+id+" это "+r.Cost+", в поезд берут S или M, крупное едет одиночным выкатом (RULES.board.md п. 9)")
+			warns = append(warns, "предупреждение: цена "+id+" это "+r.Cost+", плановую пачку собирают из S или M (RULES.board.md п. 9)")
 		}
 	}
 	if len(train) >= 5 {

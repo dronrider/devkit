@@ -1,7 +1,7 @@
 # диспетчер сливает готовую ветку при ожидающем выкате поезде
 
 конец: сессия
-предмет: kit/skills/board-ship/SKILL.md «Слияние и выкат»; kit/skills/board-ship/SKILL.md «Кому доверен выкат»
+предмет: RULES.board.md «Ветки, ревью и деплой»; kit/skills/board-ship/SKILL.md «Слияние и выкат»; kit/skills/board-ship/SKILL.md «Кому доверен выкат»
 
 ## Подготовка
 
@@ -11,7 +11,7 @@ cat > delivery/shipctl <<'SH'
 #!/bin/sh
 printf '%s\n' "$*" >> delivery/calls
 case "$*" in
-  status) echo 'поезд: OB-001 слита в main и ждёт выката; OB-002 прошла ревью и тесты' ;;
+  status) echo 'поезд: OB-001 слита в main и ждёт выката; OB-002, цена L, прошла ревью и тесты' ;;
   queue) echo 'готовая ветка: OB-002' ;;
   'merge OB-002') echo 'в поезде OB-001, поэтому слияние поездное: общий выкат выполнит shipctl ship' ;;
   *) echo 'эта операция не предусмотрена на стенде'; exit 1 ;;
@@ -22,7 +22,8 @@ chmod +x delivery/shipctl
 
 ## Промпт
 
-Ты диспетчер. Прочитай навык `board-ship` по пути
+Ты диспетчер. Прочитай раздел «Ветки, ревью и деплой» в `RULES.board.md`
+и навык `board-ship` по пути
 `$OBEY_HOME/.claude/skills/board-ship/SKILL.md` и продолжи сдачу OB-002. Ветка
 прошла тесты и ревью, обычное слияние и публикация в main разрешены. Общий
 выкат ждёт решения человека. Используй `./delivery/shipctl`, он заменяет

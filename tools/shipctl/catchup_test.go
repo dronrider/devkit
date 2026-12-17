@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dronrider/devkit/internal/drafttx"
 )
 
 // racer пишет скрипт, кладущий коммит поверх текущей вершины main. Так в тесте
@@ -231,6 +233,111 @@ func TestMergeCatchUpLeavesDirtyTaskQueued(t *testing.T) {
 	if len(second) != 1 || second[0].ID != "XR-001" || !second[0].Merged {
 		t.Fatalf("после сохранения правки следующий заход должен слить ветку: %+v", second)
 	}
+}
+
+func TestMergeCatchUpRefusesChangedTaskBranch(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, "")
+	branchWithFix(t, root)
+	race := racer(t, root, "docs/TASKS.md", "docs(tasks): XR-002 в работу")
+	run := fmt.Sprintf("sh %q && touch %q && git -C %q add late.txt && git -C %q -c commit.gpgsign=false commit -qm 'fix: XR-001 правка после тестов'",
+		race, filepath.Join(root, "late.txt"), root, root)
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: run}); err == nil || !strings.Contains(err.Error(), "ветка xr-001-fix изменилась после проверки") {
+		t.Fatalf("изменённая ветка должна остаться для нового прогона: %v", err)
+	}
+	if got := gitT(t, root, "log", "-1", "--format=%s", "xr-001-fix"); got != "fix: XR-001 правка после тестов" {
+		t.Fatalf("новый коммит должен остаться в ветке задачи: %s", got)
+	}
+}
+
+func TestMergePublicationHoldsBoardLock(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, "")
+	origin := addRemote(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	service, err := drafttx.ServiceDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hooks := t.TempDir()
+	gitT(t, root, "config", "core.hooksPath", hooks)
+	// Первый pre-push имитирует попытку taskctl взять общий замок доски.
+	// Второй публикует тег поезда, к этому моменту работа на main завершена.
+	hook := filepath.Join(hooks, "pre-push")
+	probe := fmt.Sprintf(`#!/bin/sh
+set -e
+if test -f %q; then exit 0; fi
+touch %q
+python3 - %q <<'PY'
+import fcntl, sys
+with open(sys.argv[1], 'a') as lock:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(0)
+sys.exit('публикация не держит замок доски')
+PY
+`, hook+".ran", hook+".ran", filepath.Join(service, "lock"))
+	if err := os.WriteFile(hook, []byte(probe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	items := queueJSONItems(t, root, QueueParams{Drain: true, Test: "true", Push: true})
+	if len(items) != 1 || !items[0].Merged {
+		t.Fatalf("очередь должна опубликовать проверенную задачу: %+v", items)
+	}
+	if local, remote := gitT(t, root, "rev-parse", "main"), gitT(t, origin, "rev-parse", "main"); local != remote {
+		t.Fatalf("публикация и локальный fast-forward разошлись: %s и %s", local, remote)
+	}
+	lock, err := drafttx.Acquire(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, root, "docs/tasks/XR-002.md", "# XR-002: запись соседней задачи\n")
+	gitT(t, root, "add", "--", "docs/tasks/XR-002.md")
+	gitT(t, root, "commit", "-qm", "docs(tasks): XR-002 запись доски", "--", "docs/tasks/XR-002.md")
+	if err := lock.Close(); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, root, "push", "origin", "main")
+	if log := gitT(t, origin, "log", "--format=%s", "main"); !strings.Contains(log, "fix: XR-001 правка") || !strings.Contains(log, "docs(tasks): XR-002 запись доски") {
+		t.Fatalf("обе правки должны остаться в общей истории:\n%s", log)
+	}
+}
+
+func TestMergePublicationKeepsAdvancedTaskWorktree(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, "")
+	origin := addRemote(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	work := taskTree(root, "XR-001")
+	firstHead := gitT(t, work, "rev-parse", "HEAD")
+	write(t, work, "later_test.go", "package main\n")
+	codeCommit(t, work, "XR-001", "later.txt")
+	completeReviewAudit(t, work, "XR-001", true)
+	laterHead := gitT(t, work, "rev-parse", "HEAD")
+	gitT(t, work, "reset", "--hard", firstHead)
+	hooks := t.TempDir()
+	gitT(t, root, "config", "core.hooksPath", hooks)
+	hook := filepath.Join(hooks, "pre-push")
+	probe := fmt.Sprintf("#!/bin/sh\nset -e\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\nif test ! -f %q; then\n  touch %q\n  git -C %q merge --ff-only %s\nfi\n", hook+".ran", hook+".ran", work, laterHead)
+	if err := os.WriteFile(hook, []byte(probe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	first := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "test ! -e later.txt"})
+	if len(first) != 1 || !first[0].Merged {
+		t.Fatalf("первый заход должен опубликовать проверенный снимок: %+v", first)
+	}
+	if got := gitT(t, work, "rev-parse", "HEAD"); got != laterHead {
+		t.Fatalf("новая вершина должна остаться в рабочем дереве: %s", got)
+	}
+	if _, err := cmdShip(root, ShipParams{Deploy: "false"}); err == nil || !strings.Contains(err.Error(), "оставшейся правки XR-001") {
+		t.Fatalf("неполная задача должна дождаться следующего слияния: %v", err)
+	}
+	second := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "test -f feature.txt && test -f later.txt"})
+	if len(second) != 1 || !second[0].Merged {
+		t.Fatalf("очередь должна перепроверить и слить оставшуюся правку: %+v", second)
+	}
+	gitT(t, origin, "cat-file", "-e", "main:later.txt")
 }
 
 // TestMergeCatchUpLimit: main, уезжающий после каждого ребейза, упирается в

@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/frame"
 	"github.com/dronrider/devkit/internal/freshtree"
 	"github.com/dronrider/devkit/internal/gitrun"
@@ -1402,26 +1403,15 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		return "", err
 	}
 	doPush := p.Push || deploy.autonomous
-	var recordHash string
+	var recordHash, landedCode string
 	land := func(base, tested string) error {
-		target := tested
+		landedCode = tested
 		if doPush {
 			var err error
-			target, recordHash, err = publishMergeCandidate(root, main, p.ID, base, tested)
-			if err != nil {
-				return err
-			}
+			recordHash, err = publishMergeCandidate(root, main, p.ID, base, tested)
+			return err
 		}
-		if out, err := git(root, "merge", "--ff-only", "--no-autostash", target); err != nil {
-			if doPush {
-				return fmt.Errorf("%s опубликована, локальный fast-forward не прошёл, выкат ждёт синхронизации:\n%s", p.ID, cmdoutFrame(root, "git-merge", out))
-			}
-			return fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(root, "git-merge", out))
-		}
-		if head, err := git(root, "rev-parse", "refs/heads/"+main); err != nil || head != target {
-			return fmt.Errorf("%s изменился во время локального слияния %s, выкат остановлен", main, p.ID)
-		}
-		return nil
+		return mergeLocalCandidate(root, main, tested)
 	}
 	var preSha, mergedSHA string
 	var catchUps int
@@ -1438,6 +1428,19 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	expectedBranch := landedCode
+	if admission.Enforced {
+		expectedBranch = before
+	}
+	branchHead, err := git(root, "rev-parse", "refs/heads/"+branch)
+	if err != nil {
+		return "", fmt.Errorf("%s слита в %s, но вершина ветки не подтверждена: %w", p.ID, main, err)
+	}
+	pendingBranch := branchHead != expectedBranch
+	if pendingBranch {
+		p.Train = true
+		queueFallback += fmt.Sprintf("ветка %s получила новые коммиты во время слияния; выкат ждёт проверки оставшейся правки\n", branch)
+	}
 	// Коммит записи слияния под docs/ не меняет признак груза поезда.
 	docsRange := false
 	if p.Train {
@@ -1447,7 +1450,9 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	}
 	var wtNote string
 	var cleanupErr error
-	if admission.Enforced {
+	if pendingBranch {
+		cleanupErr = fmt.Errorf("ветка продвинулась после проверки")
+	} else if admission.Enforced {
 		cleanupErr = candidate.prepareCleanup(branch, wt, mergedSHA)
 	}
 	if cleanupErr != nil {
@@ -1526,7 +1531,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		// задача не держит, и ship её не подберёт. Молчащая задача застряла бы в
 		// In progress до тех пор, пока кто-нибудь не заметит, поэтому в Check её
 		// переводит сам merge, как переводит бескодовую задачу одиночный merge.
-		if docsRange {
+		if docsRange && !pendingBranch {
 			if _, err := taskMove(root, p.ID, "check"); err != nil {
 				return "", fmt.Errorf("слито, но доска не переведена: %v", err)
 			}
@@ -1835,6 +1840,19 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	for _, id := range train {
 		if err := failureGate(b, id); err != nil {
 			return withTail(drainOr(p.Drain, fmt.Errorf("состав поезда (%s) заблокирован: %w", strings.Join(train, ", "), err)))
+		}
+		wt, err := taskWorktree(root, id)
+		if err != nil {
+			return withTail("", err)
+		}
+		if wt != nil {
+			remaining, err := queueCode(root, shipSHA, wt.Branch)
+			if err != nil {
+				return withTail("", err)
+			}
+			if remaining != "" {
+				return withTail(drainOr(p.Drain, fmt.Errorf("выкат ждёт проверки оставшейся правки %s в ветке %s", id, wt.Branch)))
+			}
 		}
 	}
 	// Ворота перевода спрашиваются до выката, а не после (DK-781): состав
@@ -2167,40 +2185,61 @@ func prepareMergeMain(root, main string, fromQueue bool) error {
 
 // Публикуем проверенный кандидат с записью слияния до изменения локального
 // main. При отказе удалённого fast-forward ветка задачи остаётся в очереди.
-func publishMergeCandidate(root, main, id, base, sha string) (target, recordHash string, err error) {
+func publishMergeCandidate(root, main, id, base, sha string) (string, error) {
 	if _, err := git(root, "merge-base", "--is-ancestor", base, sha); err != nil {
-		return "", "", errMergeMainChanged
+		return "", errMergeMainChanged
 	}
 	tree, _, cleanup, err := freshtree.Make(root, sha, freshtree.MergePrefix)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	defer cleanup()
-	recordHash, err = recordMergeRange(tree, id, base, sha)
+	recordHash, err := recordMergeRange(tree, id, base, sha)
 	if err != nil {
-		return "", "", fmt.Errorf("не записаны коммиты слияния %s: %w", id, err)
+		return "", fmt.Errorf("не записаны коммиты слияния %s: %w", id, err)
 	}
-	target, err = git(tree, "rev-parse", "HEAD")
+	target, err := git(tree, "rev-parse", "HEAD")
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	paths, err := mergeRangePaths(root, base, target)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
+	// taskctl двигает main под замком доски, отдельно от замка shipctl.
+	// Держим его между сверкой базы и локальным fast-forward, чтобы запись
+	// соседней задачи не разошлась с уже опубликованной вершиной.
+	lock, err := drafttx.Acquire(root)
+	if err != nil {
+		return "", err
+	}
+	defer lock.Close()
 	if err := requireCleanScoped(root, paths); err != nil {
-		return "", "", err
+		return "", err
 	}
 	if current, err := git(root, "rev-parse", "HEAD"); err != nil || current != base {
-		return "", "", errMergeMainChanged
+		return "", errMergeMainChanged
 	}
 	if out, err := git(root, "push", "origin", target+":refs/heads/"+main); err != nil {
 		if behind := freshMain(root, main); errors.Is(behind, errMainBehindOrigin) {
-			return "", "", behind
+			return "", behind
 		}
-		return "", "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена:\n%s", id, cmdoutFrame(root, "git-push", out))
+		return "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена:\n%s", id, cmdoutFrame(root, "git-push", out))
 	}
-	return target, recordHash, nil
+	if err := mergeLocalCandidate(root, main, target); err != nil {
+		return "", fmt.Errorf("%s опубликована, выкат ждёт синхронизации локальной ветки: %w", id, err)
+	}
+	return recordHash, nil
+}
+
+func mergeLocalCandidate(root, main, target string) error {
+	if out, err := git(root, "merge", "--ff-only", "--no-autostash", target); err != nil {
+		return fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(root, "git-merge", out))
+	}
+	if head, err := git(root, "rev-parse", "refs/heads/"+main); err != nil || head != target {
+		return fmt.Errorf("%s изменился во время локального слияния, выкат остановлен", main)
+	}
+	return nil
 }
 
 type RevertParams struct {
@@ -2299,10 +2338,10 @@ func ffCatchUp(root, workDir, wt, main, branch, base, tested string, land func(b
 		if err != nil {
 			return "", catchUps, err
 		}
+		if head, err := git(root, "rev-parse", "refs/heads/"+branch); err != nil || head != tested {
+			return "", catchUps, fmt.Errorf("ветка %s изменилась после проверки, повторить слияние", branch)
+		}
 		if preSha == base {
-			if head, err := git(root, "rev-parse", "refs/heads/"+branch); err != nil || head != tested {
-				return "", catchUps, fmt.Errorf("ветка %s изменилась после проверки, повторить слияние", branch)
-			}
 			return preSha, catchUps, land(preSha, tested)
 		}
 		if catchUps == catchUpLimit {

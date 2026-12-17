@@ -255,6 +255,56 @@ func editFirstDeploy(root, id, prefix, replacement string) (bool, error) {
 	return false, nil
 }
 
+// resumeFirstDeployment publishes evidence that the first deploy command
+// returned. No installation command is run while this result is pending.
+func resumeFirstDeployment(root string, result firstDeployResult) (string, error) {
+	main, err := preflightMain(root)
+	if err != nil {
+		return "", err
+	}
+	current, err := git(root, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil || current != "refs/heads/"+main {
+		return "", fmt.Errorf("результат первого выката нужно опубликовать из ветки %s", main)
+	}
+	for _, sha := range []string{result.Base, result.SHA} {
+		if err := checkFirstDeploySHA(root, main, result.Task, sha); err != nil {
+			return "", err
+		}
+	}
+	doc, err := readTaskDocAt(root, main, result.Task)
+	if err != nil {
+		return "", err
+	}
+	resultNote := failedFirstDeployNote + result.Base + " " + result.SHA
+	if result.Outcome == "installed" {
+		resultNote = installedFirstNote + result.SHA
+	}
+	lines := taskform.SectionLines(doc, taskform.Merged)
+	if slices.Contains(lines, resultNote) {
+		_, err = boardpush.Push(root)
+	} else {
+		if result.Outcome == "installed" {
+			resultNote += "\n- " + movePendingNote + "первый выкат завершён, публикация прервалась"
+		}
+		err = publishFirstDeployState(root, main, result.Task, result.SHA, resultNote)
+	}
+	if err != nil {
+		return "", fmt.Errorf("результат первого выката %s сохранён, публикация остановилась: %w", result.Task, err)
+	}
+	if result.Outcome == "installed" {
+		if err := finishSingleDeploy(root, result.SHA, true); err != nil {
+			return "", fmt.Errorf("установка %s подтверждена, точка выката не опубликована: %w", result.Task, err)
+		}
+	}
+	if err := prepareMergeMain(root, main, true); err != nil {
+		return "", fmt.Errorf("результат %s опубликован, локальный main ждёт синхронизации: %w", result.Task, err)
+	}
+	if err := clearFirstDeployResult(root); err != nil {
+		return "", fmt.Errorf("результат %s опубликован, журнал первого выката не снят: %w", result.Task, err)
+	}
+	return fmt.Sprintf("%s: результат первого выката опубликован", result.Task), nil
+}
+
 // resolveFirstDeployment records an observed result without running a deploy.
 // cmdShip holds the regular conveyor lock while the result is committed.
 func resolveFirstDeployment(root string, p ShipParams) (string, error) {

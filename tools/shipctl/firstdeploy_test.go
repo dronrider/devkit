@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -8,6 +9,79 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestOrdinaryFirstDeploymentResumesPublication(t *testing.T) {
+	for _, outcome := range []string{"installed", "unknown"} {
+		t.Run(outcome, func(t *testing.T) {
+			root, _ := setup(t, rowInProg+rowInProg3, "")
+			firstDeployMoveFixture(t)
+			taskWithScenario(t, root, "XR-003")
+			origin := addRemote(t, root)
+			queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+			dir := t.TempDir()
+			armed := filepath.Join(dir, "deny-push")
+			evidence := filepath.Join(dir, "outcome-before-push")
+			journal := filepath.Join(root, ".git/devkit/first-deploy-result.json")
+			hook := fmt.Sprintf("#!/bin/sh\n[ -f %q ] || exit 0\ncp %q %q\necho 'результат временно запрещён сервером' >&2\nexit 1\n",
+				armed, journal, evidence)
+			if err := os.WriteFile(filepath.Join(root, ".git/hooks/pre-push"), []byte(hook), 0755); err != nil {
+				t.Fatal(err)
+			}
+			deploy := fmt.Sprintf("touch %q", armed)
+			if outcome == "unknown" {
+				deploy += "; exit 27"
+			}
+			_, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: deploy})
+			if err == nil || !strings.Contains(err.Error(), "результат временно запрещён сервером") {
+				t.Fatalf("ожидался исходный отказ публикации: %v", err)
+			}
+			data, err := os.ReadFile(evidence)
+			if err != nil {
+				t.Fatalf("до первого сетевого обращения итог должен быть сохранён на диске: %v", err)
+			}
+			var receipt struct{ Task, SHA, Outcome string }
+			if err := json.Unmarshal(data, &receipt); err != nil || receipt.Task != "XR-001" || receipt.Outcome != outcome ||
+				receipt.SHA != gitT(t, origin, "rev-parse", "main") {
+				t.Fatalf("запись, прочитанная хуком до отказа: %s, %v", data, err)
+			}
+			peer := firstDeployPeer(t, origin)
+			queueBranch(t, peer, "XR-003", "xr-003-fix", "other.txt")
+			next := queueJSONItems(t, peer, QueueParams{Drain: true, Push: true, Test: "true"})
+			if len(next) != 1 || !next[0].Merged {
+				t.Fatalf("соседний клон должен слить независимую задачу: %+v", next)
+			}
+			duplicate := filepath.Join(dir, "second-deploy")
+			retry := fmt.Sprintf("touch %q", duplicate)
+			if msg, err := cmdShip(peer, ShipParams{Drain: true, Deploy: retry}); err != nil ||
+				!strings.Contains(msg, "занят одиночный выкат XR-001") {
+				t.Fatalf("соседний клон должен дождаться результата: %s, %v", msg, err)
+			}
+			if err := os.Remove(armed); err != nil {
+				t.Fatal(err)
+			}
+			if msg, err := cmdShip(root, ShipParams{Drain: true, Deploy: retry}); err != nil ||
+				!strings.Contains(msg, "результат первого выката опубликован") {
+				t.Fatalf("штатный повтор в исходном клоне: %s, %v", msg, err)
+			}
+			if _, err := os.Stat(duplicate); !os.IsNotExist(err) {
+				t.Fatalf("восстановление запустило установку: %v", err)
+			}
+			if _, err := os.Stat(journal); !os.IsNotExist(err) {
+				t.Fatalf("завершённая запись журнала не снята: %v", err)
+			}
+			card := gitT(t, origin, "show", "main:docs/tasks/XR-001.md")
+			if outcome == "installed" {
+				if !strings.Contains(card, "- подтверждён первый выкат "+receipt.SHA) ||
+					gitT(t, origin, "rev-parse", "deployed") != receipt.SHA {
+					t.Fatalf("подтверждённая установка потеряна: %s", card)
+				}
+			} else if !strings.Contains(card, "- требуется сверка первого выката ") {
+				t.Fatalf("неизвестный исход должен ждать сверки: %s", card)
+			}
+			gitT(t, origin, "cat-file", "-e", "main:other.txt")
+		})
+	}
+}
 
 func TestOrdinaryFailedFirstDeploymentNeedsConfirmation(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "shipctl")

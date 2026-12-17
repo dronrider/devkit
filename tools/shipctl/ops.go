@@ -1317,6 +1317,13 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err := guardAttempt(root); err != nil {
 			return "", err
 		}
+		result, err := readFirstDeployResult(root)
+		if err != nil {
+			return "", fmt.Errorf("журнал первого выката не прочитан: %w", err)
+		}
+		if result.Task != "" {
+			return "", fmt.Errorf("первый выкат %s ждёт публикации результата через shipctl ship", result.Task)
+		}
 	}
 	// Ворота готовности проверяются до изменения ветки, в обоих режимах
 	// слияния. Отдельные проверки допускают исключение из файла задачи.
@@ -1667,11 +1674,28 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	for _, line := range taskform.SectionLines(firstDoc, taskform.Merged) {
 		wasFirst = wasFirst || strings.HasPrefix(strings.TrimSpace(line), singleDeployNote)
 	}
+	machineFirst := wasFirst && (len(comps) > 0 || deploy.run != "")
+	rememberFirstOutcome := func(outcome string) error {
+		if !machineFirst {
+			return nil
+		}
+		return saveFirstDeployResult(root, firstDeployResult{Task: p.ID, Base: preSha, SHA: installedSHA, Outcome: outcome})
+	}
 	deployFailed := func(cause error) error {
-		if wasFirst {
-			if err := publishFirstDeployState(root, main, p.ID, installedSHA, failedFirstDeployNote+preSha+" "+installedSHA); err != nil {
-				return fmt.Errorf("%w; запись исхода первого выката не опубликована: %v", cause, err)
-			}
+		if !machineFirst {
+			return cause
+		}
+		if err := rememberFirstOutcome("unknown"); err != nil {
+			return fmt.Errorf("%w; завершение команды не сохранено: %v", cause, err)
+		}
+		if err := publishFirstDeployState(root, main, p.ID, installedSHA, failedFirstDeployNote+preSha+" "+installedSHA); err != nil {
+			return fmt.Errorf("%w; запись исхода первого выката не опубликована: %v", cause, err)
+		}
+		if err := prepareMergeMain(root, main, true); err != nil {
+			return fmt.Errorf("%w; исход опубликован, локальный main ждёт синхронизации: %v", cause, err)
+		}
+		if err := clearFirstDeployResult(root); err != nil {
+			return fmt.Errorf("%w; журнал первого выката не снят: %v", cause, err)
 		}
 		return cause
 	}
@@ -1687,16 +1711,18 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			if len(done) > 0 {
 				doneNote = "; уже выкачены: " + strings.Join(done, ", ")
 			}
+			result := deployFailed(fmt.Errorf("слито, но компонент %s выкатом %s, задача остаётся в In progress%s:\n%s", failedComp.Name, full, doneNote, outSummary))
 			note := notify(root, p.ID, fmt.Sprintf("%s: выкат %s, компонент %s %s", filepath.Base(root), p.ID, failedComp.Name, short), full+"\n"+outSummary)
-			return "", deployFailed(fmt.Errorf("слито, но компонент %s выкатом %s, задача остаётся в In progress%s:\n%s%s", failedComp.Name, full, doneNote, outSummary, note))
+			return "", fmt.Errorf("%w%s", result, note)
 		}
 		msg = append(msg, "выкат компонентов прошёл: "+strings.Join(done, ", "))
 	case deploy.run != "":
 		if out, timedOut, err := runShellLimit(root, deploy.run, deploy.timeout, nil); err != nil {
 			short, full := deployProblem(deploy.run, timedOut, deploy.timeout)
 			outSummary := cmdoutFrame(root, "deploy", out)
+			result := deployFailed(fmt.Errorf("слито, но выкат %s, задача остаётся в In progress:\n%s", full, outSummary))
 			note := notify(root, p.ID, fmt.Sprintf("%s: выкат %s %s", filepath.Base(root), p.ID, short), full+"\n"+outSummary)
-			return "", deployFailed(fmt.Errorf("слито, но выкат %s, задача остаётся в In progress:\n%s%s", full, outSummary, note))
+			return "", fmt.Errorf("%w%s", result, note)
 		}
 		msg = append(msg, "выкат прошёл")
 	case deploy.manual != "":
@@ -1704,15 +1730,21 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	default:
 		msg = append(msg, "выкат за пользователем, по плейбуку проекта")
 	}
+	if err := rememberFirstOutcome("installed"); err != nil {
+		return "", fmt.Errorf("установка прошла, результат первого выката не сохранён: %w", err)
+	}
 	// Одиночный выкат это тоже точка последнего выката: если проект уже живёт
 	// с поездами (тег есть), тег двигается и здесь, иначе окно поезда тащило
 	// бы за собой давно выкаченные и закрытые задачи.
 	if _, err := taskMove(root, p.ID, "check"); err != nil {
-		if wasFirst && (len(comps) > 0 || deploy.run != "") {
+		if machineFirst {
 			reason, _, _ := strings.Cut(err.Error(), "\n")
 			receipt := installedFirstNote + installedSHA + "\n- " + movePendingNote + reason
 			if publishErr := publishFirstDeployState(root, main, p.ID, installedSHA, receipt); publishErr != nil {
 				return "", fmt.Errorf("установка прошла, перевод в Check отбит: %v; итог установки не опубликован: %w", err, publishErr)
+			}
+			if tagErr := finishSingleDeploy(root, installedSHA, doPush); tagErr != nil {
+				return "", fmt.Errorf("установку записали, точка выката не опубликована: %w", tagErr)
 			}
 			return "", fmt.Errorf("установка подтверждена, перевод в Check ждёт доведения: %w", err)
 		}
@@ -1720,7 +1752,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	}
 	if wasFirst {
 		receipt := ""
-		if len(comps) > 0 || deploy.run != "" {
+		if machineFirst {
 			receipt = installedFirstNote + installedSHA + "\n"
 		}
 		if _, err := editFirstDeploy(root, p.ID, singleDeployNote, receipt); err != nil {
@@ -1741,6 +1773,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	}
 	if err := finishSingleDeploy(root, installedSHA, doPush); err != nil {
 		return "", fmt.Errorf("выкат и перевод в Check завершены, точка выката не опубликована: %w", err)
+	}
+	if machineFirst {
+		if err := clearFirstDeployResult(root); err != nil {
+			return "", fmt.Errorf("выкат опубликован, журнал первого выката не снят: %w", err)
+		}
 	}
 	// Прогон сценария поднимается тут же: человека в окне у автономного выката
 	// нет, и без подъёма строка стояла бы в Check до следующей живой сессии,
@@ -1812,6 +1849,13 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	defer unlock()
 	if err := guardAttempt(root); err != nil {
 		return "", err
+	}
+	firstResult, err := readFirstDeployResult(root)
+	if err != nil {
+		return "", fmt.Errorf("журнал первого выката не прочитан: %w", err)
+	}
+	if firstResult.Task != "" {
+		return resumeFirstDeployment(root, firstResult)
 	}
 	if p.ResolveFirst != "" || p.Outcome != "" {
 		return resolveFirstDeployment(root, p)

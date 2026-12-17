@@ -451,8 +451,8 @@ func TestOrdinaryFirstDeploymentExcludesPeer(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Первый выкат вызовет ship из второго клона, пока его команда ещё работает.
-	deploy := fmt.Sprintf("DEVKIT_TEST_DEPLOY_ORIGIN=%q DEVKIT_TEST_DEPLOY_DIR=%q %q -test.run '^TestOrdinaryFirstDeploymentPeer$' > %q 2>&1",
-		origin, dir, bin, filepath.Join(dir, "helper.log"))
+	deploy := fmt.Sprintf("test ! -e .git/devkit/first-deploy-result.json && DEVKIT_TEST_DEPLOY_OWNER=%q DEVKIT_TEST_DEPLOY_ORIGIN=%q DEVKIT_TEST_DEPLOY_DIR=%q %q -test.run '^TestOrdinaryFirstDeploymentPeer$' > %q 2>&1",
+		root, origin, dir, bin, filepath.Join(dir, "helper.log"))
 	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: deploy})
 	helper, _ := os.ReadFile(filepath.Join(dir, "helper.log"))
 	result, _ := os.ReadFile(filepath.Join(dir, "result"))
@@ -478,6 +478,13 @@ func TestOrdinaryFirstDeploymentPeer(t *testing.T) {
 		return
 	}
 	setup(t, "", "")
+	if owner := os.Getenv("DEVKIT_TEST_DEPLOY_OWNER"); owner != "" {
+		deploy := fmt.Sprintf("printf duplicate > %q", filepath.Join(dir, "second-deploy"))
+		out, err := cmdShip(owner, ShipParams{Drain: true, Deploy: deploy})
+		if err != nil || !strings.Contains(out, "конвейер занят") {
+			t.Fatalf("повтор в исходном клоне не должен обойти живой замок: %s, %v", out, err)
+		}
+	}
 	peer := t.TempDir()
 	gitT(t, peer, "clone", os.Getenv("DEVKIT_TEST_DEPLOY_ORIGIN"), ".")
 	devkitDir(t, peer)

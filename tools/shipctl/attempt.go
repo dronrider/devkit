@@ -19,7 +19,11 @@ type deployAttempt struct {
 }
 
 func attemptPath(root string) (string, error) {
-	p, err := git(root, "rev-parse", "--git-path", "devkit/ship-attempt.json")
+	return deployJournalPath(root, "ship-attempt.json")
+}
+
+func deployJournalPath(root, name string) (string, error) {
+	p, err := git(root, "rev-parse", "--git-path", "devkit/"+name)
 	if err != nil {
 		return "", err
 	}
@@ -56,7 +60,11 @@ func saveAttempt(root string, a deployAttempt) error {
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(a)
+	return writeDeployJournal(p, a)
+}
+
+func writeDeployJournal(p string, value any) error {
+	data, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
@@ -89,6 +97,50 @@ func saveAttempt(root string, a deployAttempt) error {
 	}
 	defer d.Close()
 	return d.Sync()
+}
+
+const firstDeployJournal = "first-deploy-result.json"
+
+type firstDeployResult struct {
+	Task, Base, SHA, Outcome string
+}
+
+func saveFirstDeployResult(root string, result firstDeployResult) error {
+	path, err := deployJournalPath(root, firstDeployJournal)
+	if err != nil {
+		return err
+	}
+	return writeDeployJournal(path, result)
+}
+
+func readFirstDeployResult(root string) (firstDeployResult, error) {
+	var result firstDeployResult
+	path, err := deployJournalPath(root, firstDeployJournal)
+	if err != nil {
+		return result, err
+	}
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return result, nil
+	}
+	if err != nil {
+		return result, err
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return result, err
+	}
+	if !touchIDRe.MatchString(result.Task) || (result.Outcome != "installed" && result.Outcome != "unknown") {
+		return result, fmt.Errorf("некорректный результат первого выката")
+	}
+	return result, nil
+}
+
+func clearFirstDeployResult(root string) error {
+	path, err := deployJournalPath(root, firstDeployJournal)
+	if err != nil {
+		return err
+	}
+	return os.Remove(path)
 }
 
 func newAttempt(base, sha string, tasks []string) (deployAttempt, error) {

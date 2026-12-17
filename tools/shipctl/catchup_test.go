@@ -382,7 +382,8 @@ func TestOrdinaryMergePublishesMainWithoutAtomicTagPush(t *testing.T) {
 			if tag := gitT(t, origin, "tag", "--list", "deployed"); tag != "" {
 				t.Fatalf("обычное первое слияние создало тег: %s", tag)
 			}
-			if doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md"); strings.Contains(doc, "- начало первого выката ") {
+			if doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md"); strings.Contains(doc, "- начало первого выката ") ||
+				strings.Contains(doc, "- одиночный выкат от ") {
 				t.Fatalf("после обычного выката сохранилась запись открытой границы: %s", doc)
 			}
 		})
@@ -436,6 +437,66 @@ func TestMergePublicationKeepsFirstTrainOnLocalRefusal(t *testing.T) {
 func TestOrdinaryMergeKeepsBoundaryOnLocalRefusal(t *testing.T) {
 	t.Parallel()
 	mergePublicationKeepsBoundaryOnLocalRefusal(t, true)
+}
+
+func TestOrdinaryFirstDeploymentExcludesPeer(t *testing.T) {
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	taskWithScenario(t, root, "XR-003")
+	devkitDir(t, root)
+	origin := addRemote(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	dir := t.TempDir()
+	bin, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Первый выкат вызовет ship из второго клона, пока его команда ещё работает.
+	deploy := fmt.Sprintf("DEVKIT_TEST_DEPLOY_ORIGIN=%q DEVKIT_TEST_DEPLOY_DIR=%q %q -test.run '^TestOrdinaryFirstDeploymentPeer$' > %q 2>&1",
+		origin, dir, bin, filepath.Join(dir, "helper.log"))
+	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: deploy})
+	helper, _ := os.ReadFile(filepath.Join(dir, "helper.log"))
+	result, _ := os.ReadFile(filepath.Join(dir, "result"))
+	if err != nil || !strings.Contains(msg, "выкат прошёл") || !strings.Contains(string(result), "занят одиночный выкат XR-001") {
+		t.Fatalf("первый merge: %s, %v; второй ship: %s; журнал: %s", msg, err, result, helper)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "second-deploy")); !os.IsNotExist(err) {
+		t.Fatalf("второй клон запустил повторный выкат: %v", err)
+	}
+	gitT(t, origin, "cat-file", "-e", "main:other.txt")
+	gitT(t, origin, "cat-file", "-e", "deployed:feature.txt")
+	if _, err := git(origin, "cat-file", "-e", "deployed:other.txt"); err == nil {
+		t.Fatal("одиночный выкат захватил код соседней задачи")
+	}
+	if doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md"); strings.Contains(doc, "- одиночный выкат от ") {
+		t.Fatalf("после выката остался признак активного одиночного выката: %s", doc)
+	}
+}
+
+func TestOrdinaryFirstDeploymentPeer(t *testing.T) {
+	dir := os.Getenv("DEVKIT_TEST_DEPLOY_DIR")
+	if dir == "" {
+		return
+	}
+	setup(t, "", "")
+	peer := t.TempDir()
+	gitT(t, peer, "clone", os.Getenv("DEVKIT_TEST_DEPLOY_ORIGIN"), ".")
+	devkitDir(t, peer)
+	gitT(t, peer, "config", "user.name", "peer")
+	gitT(t, peer, "config", "user.email", "peer@test")
+	gitT(t, peer, "cat-file", "-e", "main:feature.txt")
+	queueBranch(t, peer, "XR-003", "xr-003-fix", "other.txt")
+	next := queueJSONItems(t, peer, QueueParams{Drain: true, Push: true, Test: "true"})
+	if len(next) != 1 || !next[0].Merged {
+		t.Fatalf("второй клон должен слить задачу во время одиночного выката: %+v", next)
+	}
+	deploy := fmt.Sprintf("printf duplicate > %q", filepath.Join(dir, "second-deploy"))
+	msg, err := cmdShip(peer, ShipParams{Drain: true, Deploy: deploy})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "result"), []byte(msg), 0644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestOrdinaryMergeKeepsBoundaryAcrossClones(t *testing.T) {

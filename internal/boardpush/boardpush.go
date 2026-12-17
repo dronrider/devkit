@@ -36,7 +36,7 @@ func Push(root string) (string, error) {
 	name := strings.TrimPrefix(branch, "refs/heads/")
 	remoteRef := "refs/remotes/origin/" + name
 	upstream, err := git("rev-parse", "--symbolic-full-name", "@{upstream}")
-	if err != nil || upstream != remoteRef || !branchMoved(out, branch, pushErr) {
+	if err != nil || upstream != remoteRef || !RemoteAdvanced(out, branch, pushErr) {
 		return "", pushErr
 	}
 	destination, err := git("rev-parse", "--symbolic-full-name", "@{push}")
@@ -103,7 +103,7 @@ func Push(root string) (string, error) {
 		if pushErr == nil {
 			return ", запушено после обновления " + name, nil
 		}
-		if !branchMoved(out, branch, pushErr) {
+		if !RemoteAdvanced(out, branch, pushErr) {
 			return "", pushErr
 		}
 		lastErr = pushErr
@@ -113,7 +113,8 @@ func Push(root string) (string, error) {
 
 var changedExpectedRef = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64}) but expected ([0-9a-f]{40}|[0-9a-f]{64})\b`)
 
-func branchMoved(output, branch string, pushErr error) bool {
+// RemoteAdvanced identifies a push rejection caused by an updated branch.
+func RemoteAdvanced(output, branch string, pushErr error) bool {
 	rejected := false
 	for _, line := range strings.Split(output, "\n") {
 		fields := strings.Split(line, "\t")

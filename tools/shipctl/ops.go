@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dronrider/devkit/internal/boardpush"
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/frame"
 	"github.com/dronrider/devkit/internal/freshtree"
@@ -848,7 +849,7 @@ func trainTasks(root, main string, b *board) (train []string, strays []stray, er
 	if hasTag(root) {
 		return trainTasksFrom(root, deployTag, main, b)
 	}
-	base, err := pendingFirstDeploy(root, main, b)
+	base, _, err := pendingFirstDeploy(root, main, b)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1473,6 +1474,21 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		}
 	}
 	if pendingBranch {
+		if doPush && !p.Train {
+			tip, err := git(root, "rev-parse", "HEAD")
+			if err != nil {
+				return "", err
+			}
+			base, active, err := pendingFirstDeploy(root, tip, b)
+			if err != nil {
+				return "", err
+			}
+			if slices.Contains(active, p.ID) {
+				if err := releaseFirstDeploy(root, main, p.ID, tip, base); err != nil {
+					return "", fmt.Errorf("%s слита, передача первого выката в поезд не опубликована: %w", p.ID, err)
+				}
+			}
+		}
 		p.Train = true
 		queueFallback += fmt.Sprintf("ветка %s сохранена; выкат ждёт проверки оставшейся правки\n", branch)
 	}
@@ -1493,7 +1509,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// При публикации тега начальную границу уже сохранил push.
 	if p.Train && !docsRange {
 		if _, err := git(root, "rev-parse", "--verify", deployTag); err != nil {
-			base, err := pendingFirstDeploy(root, preSha, b)
+			base, _, err := pendingFirstDeploy(root, preSha, b)
 			if err != nil {
 				return "", err
 			}
@@ -1532,7 +1548,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if !doPush {
 			return nil
 		}
-		if _, err := git(root, "push"); err != nil {
+		if _, err := boardpush.Push(root); err != nil {
 			return fmt.Errorf("%s: %v", failed, err)
 		}
 		if err := pushTag(root); err != nil {
@@ -1634,6 +1650,12 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// Одиночный выкат это тоже точка последнего выката: если проект уже живёт
 	// с поездами (тег есть), тег двигается и здесь, иначе окно поезда тащило
 	// бы за собой давно выкаченные и закрытые задачи.
+	if doPush && !hasTag(root) {
+		// Другой клон мог открыть первый поезд, пока шёл одиночный выкат.
+		if err := syncDeployTag(root); err != nil {
+			return "", fmt.Errorf("выкат прошёл, точка выката не сверена: %w", err)
+		}
+	}
 	if hasTag(root) {
 		if _, err := git(root, "tag", "--no-sign", "-f", deployTag, main); err != nil {
 			return "", err
@@ -1832,11 +1854,15 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	pendingBase, active, err := pendingFirstDeploy(root, shipSHA, b)
+	if err != nil {
+		return withTail("", err)
+	}
+	if len(active) > 0 {
+		return withTail(drainOr(p.Drain, fmt.Errorf("занят одиночный выкат %s", strings.Join(active, ", "))))
+	}
 	if baseErr != nil {
-		baseSHA, err = pendingFirstDeploy(root, shipSHA, b)
-		if err != nil {
-			return withTail("", err)
-		}
+		baseSHA = pendingBase
 	}
 	busy, err := checkQueue(root, shipSHA, b)
 	if err != nil {
@@ -2234,7 +2260,7 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 			if err != nil {
 				return "", err
 			}
-			firstBase, err = pendingFirstDeploy(root, base, b)
+			firstBase, _, err = pendingFirstDeploy(root, base, b)
 			if err != nil {
 				return "", err
 			}
@@ -2299,6 +2325,9 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		// The queue can take over an ordinary merge once its code is in
 		// origin. Its first deployment still starts before that code.
 		if !train && firstBase != "" {
+			if publishErr := releaseFirstDeploy(root, main, id, target, firstBase); publishErr != nil {
+				return "", fmt.Errorf("%s опубликована, локальный fast-forward не прошёл: %v; передача первого выката: %w", id, err, publishErr)
+			}
 			if _, tagErr := git(root, "tag", "--no-sign", deployTag, firstBase); tagErr != nil {
 				return "", fmt.Errorf("%s опубликована, локальный fast-forward не прошёл и граница выката не записана: %v; %w", id, tagErr, err)
 			}
@@ -2306,6 +2335,48 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		return "", fmt.Errorf("%s опубликована, выкат ждёт синхронизации локальной ветки: %w", id, err)
 	}
 	return recordHash, nil
+}
+
+// Передача в поезд публикуется, когда одиночный выкат остановился до команды
+// установки. Остальные клоны видят решение в истории main.
+func releaseFirstDeploy(root, main, id, published, base string) error {
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return err
+	}
+	branch := "refs/heads/" + main
+	var pushErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if _, err := git(root, "fetch", "origin", main); err != nil {
+			return err
+		}
+		tip, err := git(root, "rev-parse", "refs/remotes/origin/"+main)
+		if err != nil {
+			return err
+		}
+		if _, err := git(root, "merge-base", "--is-ancestor", published, tip); err != nil {
+			return fmt.Errorf("origin/%s сменил историю первого слияния: %w", main, err)
+		}
+		tree, _, cleanup, err := freshtree.Make(root, tip, freshtree.MergePrefix)
+		if err != nil {
+			return err
+		}
+		changed, err := editFirstDeploy(tree, id, firstDeployNote+base+"\n")
+		if err == nil && changed {
+			_, err = commitPaths(tree, fmt.Sprintf("docs(tasks): %s передана в первый поезд", id), []string{"docs/tasks/" + id + ".md"})
+		}
+		if err != nil || !changed {
+			cleanup()
+			return err
+		}
+		out, err := gitrun.RunRawEnv(tree, []string{"push", "--porcelain", "origin", "HEAD:" + branch}, []string{"LC_ALL=C"}, limit)
+		cleanup()
+		if err == nil || !boardpush.RemoteAdvanced(out, branch, err) {
+			return err
+		}
+		pushErr = err
+	}
+	return fmt.Errorf("origin/%s продолжает меняться: %w", main, pushErr)
 }
 
 func mergeLocalCandidate(root, main, target string) error {

@@ -40,12 +40,12 @@ func TestAppendArchivePreservesExistingRows(t *testing.T) {
 func TestBranchMovedPreservesPublicationRefusals(t *testing.T) {
 	const main = "refs/heads/main"
 	const result = "!\trefs/heads/main:" + main + "\t"
-	if !branchMoved(result+"[rejected] (fetch first)\n", main, nil) ||
-		!branchMoved(result+"[rejected] (non-fast-forward)\n", main, nil) {
+	if !RemoteAdvanced(result+"[rejected] (fetch first)\n", main, nil) ||
+		!RemoteAdvanced(result+"[rejected] (non-fast-forward)\n", main, nil) {
 		t.Fatal("отказ из-за продвижения main должен допускать повтор")
 	}
 	race := errors.New("cannot lock ref '" + main + "': is at " + strings.Repeat("a", 40) + " but expected " + strings.Repeat("b", 40))
-	if !branchMoved(result+"[remote rejected] (failed to update ref)\n", main, race) {
+	if !RemoteAdvanced(result+"[remote rejected] (failed to update ref)\n", main, race) {
 		t.Fatal("продвижение main между объявлением refs и приёмом пуша должно допускать повтор")
 	}
 	for _, output := range []string{
@@ -54,7 +54,7 @@ func TestBranchMovedPreservesPublicationRefusals(t *testing.T) {
 		result + "[rejected] (fetch first)\n!\trefs/tags/deployed:refs/tags/deployed\t[remote rejected] (hook declined)\n",
 		"",
 	} {
-		if branchMoved(output, main, errors.New("permission denied")) {
+		if RemoteAdvanced(output, main, errors.New("permission denied")) {
 			t.Fatalf("публикация должна остановиться: %s", output)
 		}
 	}

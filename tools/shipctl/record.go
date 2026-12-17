@@ -254,11 +254,13 @@ func checkFirstDeploySHA(root, main, id, sha string) error {
 }
 
 func firstDeployHandoff(base, published string) string {
-	return firstDeployNote + base + " " + published
+	handoff := firstDeployNote + base + " " + published
+	return handoff
 }
 
 func failedFirstDeployOutcome(result firstDeployResult) string {
-	return failedFirstDeployNote + result.Base + " " + result.SHA
+	outcome := failedFirstDeployNote + result.Base + " " + result.SHA
+	return outcome
 }
 
 // Use the latest record because a task card can span several deployments.
@@ -720,7 +722,8 @@ func firstDeployStagesCurrent(root string, result firstDeployResult) (bool, erro
 	if err != nil {
 		return false, err
 	}
-	return stage.HasPrefix(current, result.Commit.Stages), nil
+	prefix := stage.HasPrefix(current, result.Commit.Stages)
+	return prefix, nil
 }
 
 // Run the regular taskctl gates in an independent checkout and retain the
@@ -808,7 +811,8 @@ func prepareFirstDeployCheck(root, tree, stagingHome, id string, pending *firstD
 const firstDeployStagesMarker = " [Devkit-First-Deploy-Stages="
 
 func firstDeployStageMarker(digest string) string {
-	return firstDeployStagesMarker + digest + "]"
+	marker := firstDeployStagesMarker + digest + "]"
+	return marker
 }
 
 func firstDeployStageDigest(stages []stage.Stage) (string, error) {
@@ -824,7 +828,8 @@ func checkFirstDeployStageMarker(root, sha, digest string) error {
 	if err != nil {
 		return err
 	}
-	if strings.Contains(message, "\n") || !strings.HasSuffix(message, firstDeployStageMarker(digest)) {
+	marker := firstDeployStageMarker(digest)
+	if strings.Contains(message, "\n") || !strings.HasSuffix(message, marker) {
 		return fmt.Errorf("%s: отпечаток этапов в коммите сверки не совпадает с журналом", sha)
 	}
 	return nil

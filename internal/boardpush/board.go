@@ -138,7 +138,8 @@ func closeRows(base, upstream, local string) (string, error) {
 }
 
 func appendArchive(base, upstream, local string) (string, error) {
-	added, ok := strings.CutPrefix(local, archiveEnd(base))
+	baseArchive := archiveEnd(base)
+	added, ok := strings.CutPrefix(local, baseArchive)
 	if !ok {
 		return "", fmt.Errorf("локальный коммит меняет существующий архив")
 	}
@@ -154,12 +155,15 @@ func appendArchive(base, upstream, local string) (string, error) {
 		}
 		ids[id[1]] = true
 	}
-	return archiveEnd(upstream) + added, nil
+	upstreamArchive := archiveEnd(upstream)
+	archive := upstreamArchive + added
+	return archive, nil
 }
 
 func archiveEnd(body string) string {
-	if !strings.HasSuffix(body, "\n") {
-		return body + "\n"
+	archive := body
+	if !strings.HasSuffix(archive, "\n") {
+		archive += "\n"
 	}
-	return body
+	return archive
 }

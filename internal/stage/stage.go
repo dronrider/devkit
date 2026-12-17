@@ -939,7 +939,8 @@ func sameStage(a, b Stage) bool {
 // HasPrefix reports whether the captured stages still match, ignoring stages
 // appended after the snapshot.
 func HasPrefix(current, captured []Stage) bool {
-	return len(current) >= len(captured) && slices.EqualFunc(current[:len(captured)], captured, sameStage)
+	prefix := len(current) >= len(captured) && slices.EqualFunc(current[:len(captured)], captured, sameStage)
+	return prefix
 }
 
 // Acknowledge removes the exact published stages from the captured positions.

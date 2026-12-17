@@ -806,7 +806,8 @@ func queueTry(root string, item queueItem, p QueueParams) (merged bool, note str
 			Resume: "живая доработка уходит в ветку, замечания закрываются исходом, regcheck прогоняется; готовность вернётся следующим обходом",
 		})
 		report.Block, report.Changed = &block, changed
-		return false, "", false, "ждёт готовности: " + item.Wait
+		skip = "ждёт готовности: " + item.Wait
+		return false, "", false, skip
 	}
 	if item.Confirm {
 		// Зелёный regcheck новее кода: подтверждённый отпечаток диффа
@@ -832,7 +833,8 @@ func queueTry(root string, item queueItem, p QueueParams) (merged bool, note str
 		},
 	})
 	if mergeErr == nil {
-		return true, id + " слита очередью: " + firstLine(out), false, ""
+		note = id + " слита очередью: " + firstLine(out)
+		return true, note, false, ""
 	}
 	var red *redError
 	var waiting *dependencyWait
@@ -876,17 +878,21 @@ func queueTry(root string, item queueItem, p QueueParams) (merged bool, note str
 		note, _ = queueRetry(root, id, red.Why, before, code)
 		stageQueue(root, []string{id}, "очередь слияний: "+note)
 		if red.Load {
-			return false, note + "; разлив остановлен: машина занята, следующую ветку возьмёт следующий заход", true, ""
+			note += "; разлив остановлен: машина занята, следующую ветку возьмёт следующий заход"
+			return false, note, true, ""
 		}
-		return false, note + "; разлив остановлен: краснота вне диффа задачи это красный main, и гнать через него остальные ветки незачем", true, ""
+		note += "; разлив остановлен: краснота вне диффа задачи это красный main, и гнать через него остальные ветки незачем"
+		return false, note, true, ""
 	case errors.Is(mergeErr, errRebaseConflict):
 		return false, queueOutOfLine(root, id, "конфликт ребейза, разводить руками"), true, ""
 	case errors.Is(mergeErr, errMergeMainChanged), errors.Is(mergeErr, errMainBehindOrigin):
 		report.Failed, report.Waiting = false, true
-		return false, id + ": " + firstLine(mergeErr.Error()) + "; следующий заход очереди", true, ""
+		note = id + ": " + firstLine(mergeErr.Error()) + "; следующий заход очереди"
+		return false, note, true, ""
 	case errors.Is(mergeErr, errLockBusy):
 		report.Failed, report.Waiting = false, true
-		return false, noQueue + ": " + mergeErr.Error(), true, ""
+		note = noQueue + ": " + mergeErr.Error()
+		return false, note, true, ""
 	}
 	reason := firstLine(mergeErr.Error())
 	if !started {

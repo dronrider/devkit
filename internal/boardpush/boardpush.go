@@ -101,7 +101,8 @@ func Push(root string) (string, error) {
 			return "", err
 		}
 		if pushErr == nil {
-			return ", запушено после обновления " + name, nil
+			message := ", запушено после обновления " + name
+			return message, nil
 		}
 		if !RemoteAdvanced(out, branch, pushErr) {
 			return "", pushErr

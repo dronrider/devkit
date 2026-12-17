@@ -29,7 +29,9 @@ func TestAppendArchivePreservesExistingRows(t *testing.T) {
 	const base = "# Архив\n\n| IRC-144 | Старая |\n"
 	const peer = "| IRC-150 | Соседняя |\n"
 	const local = "| IRC-146 | Проверена |\n"
-	if got, err := appendArchive(base, base+peer, base+local); err != nil || got != base+peer+local {
+	got, err := appendArchive(base, base+peer, base+local)
+	want := base + peer + local
+	if err != nil || got != want {
 		t.Fatalf("архив: %q, %v", got, err)
 	}
 	if _, err := appendArchive(base, base+local, base+local); err == nil {

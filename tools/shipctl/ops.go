@@ -1535,7 +1535,8 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 				if err != nil || claim.Task != p.ID || claim.Outcome != "prepared" {
 					return "", fmt.Errorf("%s слита, подготовленная запись первого выката недоступна: %v", p.ID, err)
 				}
-				if err := publishFirstDeployState(root, main, p.ID, claim.SHA, firstDeployHandoff(claim.Base, claim.SHA), ""); err != nil {
+				handoff := firstDeployHandoff(claim.Base, claim.SHA)
+				if err := publishFirstDeployState(root, main, p.ID, claim.SHA, handoff, ""); err != nil {
 					return "", fmt.Errorf("%s слита, передача первого выката в поезд не опубликована: %w", p.ID, err)
 				}
 				if err := clearPreparedFirstDeploy(root, p.ID, claim.SHA); err != nil {
@@ -1715,7 +1716,8 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err := rememberFirstOutcome("unknown"); err != nil {
 			return fmt.Errorf("%w; завершение команды не сохранено: %v", cause, err)
 		}
-		if err := publishFirstDeployState(root, main, p.ID, installedSHA, failedFirstDeployOutcome(prepared), ""); err != nil {
+		outcome := failedFirstDeployOutcome(prepared)
+		if err := publishFirstDeployState(root, main, p.ID, installedSHA, outcome, ""); err != nil {
 			return fmt.Errorf("%w; запись исхода первого выката не опубликована: %v", cause, err)
 		}
 		if err := prepareMergeMain(root, main, true); err != nil {

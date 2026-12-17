@@ -418,7 +418,8 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 	if err != nil {
 		return "", err
 	}
-	return ", коммит " + hash + tail, nil
+	message := ", коммит " + hash + tail
+	return message, nil
 }
 
 // pushCommit пушит коммит доски и возвращает хвост сообщения. Ветка задачи

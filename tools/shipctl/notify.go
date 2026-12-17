@@ -42,13 +42,15 @@ func notifyScript(root string) (string, error) {
 // полю, а не по разбору заголовка (DK-323). У поезда задач несколько, и полем
 // идёт головная: ведёт лента в одно место, а весь состав назван в тексте.
 func notify(root, id, title, body string) string {
-	return notifyWithReason(root, id, "", title, body)
+	message := notifyWithReason(root, id, "", title, body)
+	return message
 }
 
 func notifyWithReason(root, id, reason, title, body string) string {
 	script, err := notifyScript(root)
 	if err != nil {
-		return "\nуведомление не отправлено: " + err.Error()
+		message := "\nуведомление не отправлено: " + err.Error()
+		return message
 	}
 	args := []string{script}
 	if reason != "" {
@@ -63,7 +65,8 @@ func notifyWithReason(root, id, reason, title, body string) string {
 	// Уведомитель отрабатывает и без баннера (корень в песочнице): причину
 	// пропуска он печатает сам, приписка доносит её до вывода команды.
 	if note := strings.TrimSpace(string(out)); note != "" {
-		return "\n" + note
+		message := "\n" + note
+		return message
 	}
 	return ""
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dronrider/devkit/internal/boardpush"
 	"github.com/dronrider/devkit/internal/control"
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/drafttx"
@@ -319,9 +320,10 @@ func allocIDChecked(root string, b *Board, a *Archive, drafts []Draft, check fun
 // CommitOpts это флаги -m/--push изменяющих команд: закоммитить (и запушить)
 // ровно те файлы, которые тронула операция, не задевая чужой индекс.
 type CommitOpts struct {
-	Msg       string
-	Push      bool
-	uiCapture *uiCaptureCommit
+	Msg        string
+	Push       bool
+	retryClose bool
+	uiCapture  *uiCaptureCommit
 }
 
 // validate зовётся до первой записи на диск, чтобы кривая пара флагов не
@@ -404,19 +406,19 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 			return "", err
 		}
 	}
+	var tail string
+	if c.Push {
+		var err error
+		tail, err = pushCommit(root, c.retryClose, git)
+		if err != nil {
+			return "", err
+		}
+	}
 	hash, err := git("rev-parse", "--short", "HEAD")
 	if err != nil {
 		return "", err
 	}
-	suffix := ", коммит " + hash
-	if c.Push {
-		tail, err := pushCommit(git)
-		if err != nil {
-			return "", err
-		}
-		suffix += tail
-	}
-	return suffix, nil
+	return ", коммит " + hash + tail, nil
 }
 
 // pushCommit пушит коммит доски и возвращает хвост сообщения. Ветка задачи
@@ -425,7 +427,7 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 // вылезали конфликтом ребейза (DK-597). Установка upstream это правка
 // конфигурации ветки, поэтому команда о ней говорит, а не молчит. На
 // отделённой голове ставить нечего, там остаётся прежний пуш со своим отказом.
-func pushCommit(git func(args ...string) (string, error)) (string, error) {
+func pushCommit(root string, retryClose bool, git func(args ...string) (string, error)) (string, error) {
 	if _, err := git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"); err != nil {
 		if head, herr := git("rev-parse", "--abbrev-ref", "HEAD"); herr == nil && head != "HEAD" {
 			if _, err := git("push", "-u", "origin", "HEAD"); err != nil {
@@ -433,6 +435,13 @@ func pushCommit(git func(args ...string) (string, error)) (string, error) {
 			}
 			return ", запушено, upstream ветки поставлен", nil
 		}
+	}
+	if retryClose {
+		tail, err := boardpush.Push(root)
+		if tail != "" || err != nil {
+			return tail, err
+		}
+		return ", запушено", nil
 	}
 	if _, err := git("push"); err != nil {
 		return "", err
@@ -1407,6 +1416,7 @@ func cmdClose(root string, p CloseParams) (string, error) {
 	}
 	paths = append(paths, satellitePaths...)
 	paths = append(paths, changedFiles...)
+	p.Commit.retryClose = true
 	tail, err := p.Commit.apply(root, paths)
 	if err != nil {
 		return "", err

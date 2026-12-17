@@ -108,6 +108,120 @@ func TestCLICloseDrainAllowsNestedTaskctl(t *testing.T) {
 	}
 }
 
+func TestCLIClosePublishesIndependentAdjacentRows(t *testing.T) {
+	root := setup(t)
+	const board = "docs/TASKS.md"
+	const table = "| ID | Задача | Тип | P | R | Цена | Ссылка |\n|---|---|---|---|---|---|---|\n"
+	const row145 = "| IRC-145 | Первая | task | P2 | 30 (25+2+1+0+2) | - | [tasks/IRC-145.md](tasks/IRC-145.md) |\n"
+	const row146 = "| IRC-146 | Вторая | task | P2 | 30 (25+2+1+0+2) | - | [tasks/IRC-146.md](tasks/IRC-146.md) |\n"
+	const row150 = "| IRC-150 | Соседняя | task | P2 | 30 (25+2+1+0+2) | - | [tasks/IRC-150.md](tasks/IRC-150.md) |\n"
+	write := func(dir, path, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(root, board, "# Доска (префикс IRC)\n\n## In progress\n\n"+table+row150+
+		"\n## Check\n\n"+table+row145+row146+"\n## Backlog\n\nНет.\n\n## Blocked\n\nНет.\n")
+	for _, id := range []string{"IRC-145", "IRC-146", "IRC-150"} {
+		write(root, "docs/tasks/"+id+".md", "# "+id+"\n"+fixtureTaskBody+fixtureScenario+fixtureVerification)
+	}
+	write(root, "local.txt", "base\n")
+	gitSetup(t, root)
+	bare, peer := t.TempDir(), t.TempDir()
+	gitOut(t, bare, "init", "--bare", "-b", "main")
+	gitOut(t, root, "remote", "add", "origin", bare)
+	gitOut(t, root, "push", "-u", "origin", "main")
+	gitOut(t, peer, "clone", bare, ".")
+	gitOut(t, peer, "config", "user.email", "peer@test")
+	gitOut(t, peer, "config", "user.name", "peer")
+	for n := 1; n <= 7; n++ {
+		write(peer, "remote.txt", strconv.Itoa(n)+"\n")
+		gitOut(t, peer, "add", "remote.txt")
+		gitOut(t, peer, "commit", "-m", fmt.Sprintf("IRC-150 шаг %d", n))
+	}
+	write(peer, board, "# Доска (префикс IRC)\n\n## In progress\n\nНет.\n\n## Check\n\n"+
+		table+row145+row146+row150+"\n## Backlog\n\nНет.\n\n## Blocked\n\nНет.\n")
+	gitOut(t, peer, "commit", "-am", "IRC-150 в Check")
+	gitOut(t, peer, "push")
+	remoteHead := gitOut(t, peer, "rev-parse", "HEAD")
+
+	bin := filepath.Join(t.TempDir(), "taskctl")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v %s", err, out)
+	}
+	closeTask := func(id string, args ...string) string {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, bin, append([]string{"-C", root, "close", id, "--date", "2026-12-17", "-m", "docs(tasks): " + id + " закрыта"}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if ctx.Err() != nil || err != nil {
+			t.Fatalf("close %s: %v (%v)\n%s", id, err, ctx.Err(), out)
+		}
+		return string(out)
+	}
+	writeShipStub(t, "exit 0\n")
+	closeTask("IRC-145")
+	first := gitOut(t, root, "rev-parse", "HEAD")
+	write(root, "local.txt", "staged\n")
+	gitOut(t, root, "add", "local.txt")
+	write(root, "local.txt", "unstaged\n")
+	write(root, "untracked.txt", "untracked\n")
+	marker := filepath.Join(t.TempDir(), "pushed")
+	writeHook(t, root, "pre-push", "#!/bin/sh\n"+shQuote(bin)+" -C "+shQuote(root)+" show IRC-150 >/dev/null || exit 2\n"+
+		"git rev-parse HEAD >> "+shQuote(marker)+"\n")
+	if out := closeTask("IRC-146", "--push"); !strings.Contains(out, "запушено после обновления main") {
+		t.Fatalf("отчёт о повторе: %s", out)
+	}
+	heads, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pushHeads := strings.Fields(string(heads))
+	if len(pushHeads) != 2 || pushHeads[0] != pushHeads[1] {
+		t.Fatalf("ожидались первоначальный пуш и повтор без удержания drafttx: %s", heads)
+	}
+	original := pushHeads[0]
+	if got := gitOut(t, root, "rev-parse", "refs/devkit/board-before-publish/"+original, original+"^"); got != original+"\n"+first {
+		t.Fatalf("исходные локальные коммиты: %s", got)
+	}
+	gitOut(t, root, "merge-base", "--is-ancestor", remoteHead, "main")
+	if gitOut(t, root, "rev-parse", "main") != gitOut(t, bare, "rev-parse", "main") {
+		t.Fatal("main и origin/main разошлись")
+	}
+	result := gitOut(t, root, "show", "main:"+board)
+	if !strings.Contains(result, "## Check\n\n"+table+row150) || strings.Contains(result, "IRC-145") || strings.Contains(result, "IRC-146") {
+		t.Fatalf("доска после публикации:\n%s", result)
+	}
+	archive := gitOut(t, root, "show", "main:docs/TASKS-archive.md")
+	for _, id := range []string{"IRC-145", "IRC-146"} {
+		if strings.Count(archive, "| "+id+" |") != 1 {
+			t.Fatalf("архив после закрытия %s:\n%s", id, archive)
+		}
+	}
+	if got := gitOut(t, root, "status", "--porcelain", "--", "local.txt", "untracked.txt"); got != "MM local.txt\n?? untracked.txt" {
+		t.Fatalf("локальные правки: %s", got)
+	}
+	if got := gitOut(t, root, "show", ":local.txt"); got != "staged" {
+		t.Fatalf("содержимое индекса: %s", got)
+	}
+	for path, want := range map[string]string{"local.txt": "unstaged\n", "untracked.txt": "untracked\n"} {
+		if data, err := os.ReadFile(filepath.Join(root, path)); err != nil || string(data) != want {
+			t.Fatalf("%s: %q, %v", path, data, err)
+		}
+	}
+	// The actual local close history conflicts with Git's text merge.
+	gitOut(t, peer, "fetch", root, original)
+	cmd := exec.Command("git", "-C", peer, "cherry-pick", first, original)
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "CONFLICT") {
+		t.Fatalf("стенд должен воспроизводить текстовый конфликт: %v\n%s", err, out)
+	}
+	if paths := gitOut(t, peer, "diff", "--name-only", "--diff-filter=U"); paths != board {
+		t.Fatalf("ожидался конфликт соседних строк доски: %s", paths)
+	}
+}
+
 func TestCLIDraftDropStagesAfterUnlock(t *testing.T) {
 	root := setup(t)
 	gitSetup(t, root)

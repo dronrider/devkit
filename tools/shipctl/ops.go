@@ -1408,7 +1408,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		landedCode = tested
 		if doPush {
 			var err error
-			recordHash, err = publishMergeCandidate(root, main, p.ID, base, tested)
+			recordHash, err = publishMergeCandidate(root, main, p.ID, base, tested, p.Train)
 			return err
 		}
 		return mergeLocalCandidate(root, main, tested)
@@ -1845,7 +1845,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err != nil {
 		return withTail("", err)
 	}
-	branches, err := git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/")
+	branches, err := git(root, "for-each-ref", "--format=%(refname)", "refs/heads/")
 	if err != nil {
 		return withTail("", err)
 	}
@@ -1853,11 +1853,12 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		if err := failureGate(b, id); err != nil {
 			return withTail(drainOr(p.Drain, fmt.Errorf("состав поезда (%s) заблокирован: %w", strings.Join(train, ", "), err)))
 		}
-		for _, branch := range strings.Fields(branches) {
+		for _, ref := range strings.Fields(branches) {
+			branch := strings.TrimPrefix(ref, "refs/heads/")
 			if !branchOfTask(branch, id) {
 				continue
 			}
-			remaining, err := queueCode(root, shipSHA, branch)
+			remaining, err := queueCode(root, shipSHA, ref)
 			if err != nil {
 				return withTail("", err)
 			}
@@ -2196,7 +2197,7 @@ func prepareMergeMain(root, main string, fromQueue bool) error {
 
 // Публикуем проверенный кандидат с записью слияния до изменения локального
 // main. При отказе удалённого fast-forward ветка задачи остаётся в очереди.
-func publishMergeCandidate(root, main, id, base, sha string) (string, error) {
+func publishMergeCandidate(root, main, id, base, sha string, train bool) (string, error) {
 	if _, err := git(root, "merge-base", "--is-ancestor", base, sha); err != nil {
 		return "", errMergeMainChanged
 	}
@@ -2233,7 +2234,7 @@ func publishMergeCandidate(root, main, id, base, sha string) (string, error) {
 	}
 	args := []string{"push", "origin", target + ":refs/heads/" + main}
 	createDeployTag := false
-	if base != sha && !hasTag(root) {
+	if train && base != sha && !hasTag(root) {
 		documentation, err := rangeDocsOnly(root, base, sha)
 		if err != nil {
 			return "", err

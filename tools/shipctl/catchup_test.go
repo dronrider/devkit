@@ -343,11 +343,13 @@ func mergePublicationKeepsAdvancedTaskWorktree(t *testing.T, phase string) {
 	}
 	if phase == "cleanup" {
 		gitT(t, root, "worktree", "remove", work)
+		gitT(t, root, "tag", "xr-001-fix", "main")
 	}
 	if _, err := cmdShip(root, ShipParams{Deploy: "false"}); err == nil || !strings.Contains(err.Error(), "оставшейся правки XR-001") {
 		t.Fatalf("неполная задача должна дождаться следующего слияния: %v", err)
 	}
 	if phase == "cleanup" {
+		gitT(t, root, "tag", "-d", "xr-001-fix")
 		gitT(t, root, "worktree", "add", work, "xr-001-fix")
 	}
 	second := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "test -f feature.txt && test -f later.txt"})
@@ -355,6 +357,33 @@ func mergePublicationKeepsAdvancedTaskWorktree(t *testing.T, phase string) {
 		t.Fatalf("очередь должна перепроверить и слить оставшуюся правку: %+v", second)
 	}
 	gitT(t, origin, "cat-file", "-e", "main:later.txt")
+}
+
+func TestOrdinaryMergePublishesMainWithoutAtomicTagPush(t *testing.T) {
+	for _, mode := range []string{"no-atomic", "protected-tag"} {
+		t.Run(mode, func(t *testing.T) {
+			root, _ := setup(t, rowInProg, "")
+			origin := addRemote(t, root)
+			if mode == "no-atomic" {
+				gitT(t, origin, "config", "receive.advertiseAtomic", "false")
+			} else {
+				hook := filepath.Join(origin, "hooks", "update")
+				script := "#!/bin/sh\ncase \"$1\" in refs/tags/deployed) echo 'deployed is protected' >&2; exit 1;; esac\n"
+				if err := os.WriteFile(hook, []byte(script), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+			msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: "true"})
+			gitT(t, origin, "cat-file", "-e", "main:feature.txt")
+			if err != nil {
+				t.Fatalf("обычное слияние: %s, %v", msg, err)
+			}
+			if tag := gitT(t, origin, "tag", "--list", "deployed"); tag != "" {
+				t.Fatalf("обычное первое слияние создало тег: %s", tag)
+			}
+		})
+	}
 }
 
 func TestMergeCatchUpRefusesUntestedRebaseResult(t *testing.T) {

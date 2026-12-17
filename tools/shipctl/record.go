@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dronrider/devkit/internal/boardpush"
 	"github.com/dronrider/devkit/internal/merged"
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/taskform"
@@ -312,20 +313,30 @@ func cmdSmoke(root string, p SmokeParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	msg := fmt.Sprintf("smoke за %s отмечен в разделе «Выкат», очередь выката задача больше не держит; приёмка глазами остаётся в Check, коммит %s", p.ID, hash)
-	if archived {
-		msg = fmt.Sprintf("smoke за %s отмечен в архиве, коммит %s; теперь задачу можно вернуть через taskctl reopen", p.ID, hash)
-	}
 	plan, err := resolveDeploy(root, "")
 	if err != nil {
 		return "", err
 	}
+	var tail string
 	if p.Push || plan.autonomous {
-		if _, err := git(root, "push"); err != nil {
-			return "", fmt.Errorf("отметка поставлена (коммит %s), но пуш доски не прошёл, повторить git push руками: %v", hash, err)
+		tail, err = boardpush.Push(root)
+		if err != nil {
+			return "", fmt.Errorf("отметка поставлена (коммит %s), публикация доски остановилась: %w", hash, err)
 		}
-		msg += ", доска запушена"
+		if tail != "" {
+			hash, err = git(root, "rev-parse", "--short", "HEAD")
+			if err != nil {
+				return "", err
+			}
+		} else {
+			tail = ", доска запушена"
+		}
 	}
+	msg := fmt.Sprintf("smoke за %s отмечен в разделе «Выкат», очередь выката задача больше не держит; приёмка глазами остаётся в Check, коммит %s", p.ID, hash)
+	if archived {
+		msg = fmt.Sprintf("smoke за %s отмечен в архиве, коммит %s; теперь задачу можно вернуть через taskctl reopen", p.ID, hash)
+	}
+	msg += tail
 	if syncNote != "" {
 		msg += "\n" + syncNote
 	}

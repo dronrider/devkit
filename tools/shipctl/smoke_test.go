@@ -177,6 +177,56 @@ func TestSmokeCommand(t *testing.T) {
 	}
 }
 
+func TestSmokePublishesAfterOriginAdvances(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, rowCheck+strings.ReplaceAll(rowCheck, "XR-009", "XR-010"))
+	deployedCheckTask(t, root, "XR-009", "")
+	deployedCheckTask(t, root, "XR-010", "")
+	bare := addRemote(t, root)
+	peer := t.TempDir()
+	gitT(t, peer, "clone", bare, ".")
+	gitT(t, peer, "config", "user.name", "peer")
+	gitT(t, peer, "config", "user.email", "peer@test")
+	for n := 0; n < 8; n++ {
+		gitT(t, peer, "commit", "--allow-empty", "-qm", "XR-150 шаг независимой задачи")
+	}
+	gitT(t, peer, "push")
+	remote := gitT(t, peer, "rev-parse", "HEAD")
+
+	write(t, root, "staged.txt", "staged\n")
+	gitT(t, root, "add", "staged.txt")
+	write(t, root, "untracked.txt", "untracked\n")
+	if _, err := cmdSmoke(root, SmokeParams{ID: "XR-009"}); err != nil {
+		t.Fatal(err)
+	}
+	first := gitT(t, root, "rev-parse", "HEAD")
+	msg, err := cmdSmoke(root, SmokeParams{ID: "XR-010", Push: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := gitT(t, root, "rev-parse", "--short", "HEAD")
+	if !strings.Contains(msg, "коммит "+head+", запушено после обновления main") {
+		t.Fatalf("отчёт о повторе: %s", msg)
+	}
+	if gitT(t, root, "rev-parse", "HEAD~2") != remote ||
+		gitT(t, root, "rev-parse", "HEAD") != gitT(t, bare, "rev-parse", "main") {
+		t.Fatal("обе отметки должны быть опубликованы поверх актуального origin/main")
+	}
+	backup := gitT(t, root, "for-each-ref", "--format=%(objectname)", "refs/devkit/board-before-publish/")
+	if backup == "" || gitT(t, root, "rev-parse", backup+"^") != first {
+		t.Fatalf("потеряна исходная локальная история: %s", backup)
+	}
+	for _, id := range []string{"XR-009", "XR-010"} {
+		doc := gitT(t, bare, "show", "main:docs/tasks/"+id+".md")
+		if !strings.Contains(doc, smokeNote) {
+			t.Fatalf("отметка %s не опубликована: %s", id, doc)
+		}
+	}
+	if status := gitT(t, root, "status", "--porcelain", "--", "staged.txt", "untracked.txt"); status != "A  staged.txt\n?? untracked.txt" {
+		t.Fatalf("локальные файлы: %s", status)
+	}
+}
+
 // TestSmokeIgnoresForeignDirty: чужое незакоммиченное мимо файлов задачи не
 // должно отбивать smoke, той же сужением предусловия, что у merge (DK-720).
 func TestSmokeIgnoresForeignDirty(t *testing.T) {

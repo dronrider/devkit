@@ -803,9 +803,13 @@ func prepareFirstDeployCheck(root, tree, stagingHome, id string, pending *firstD
 	return os.WriteFile(path, []byte(doc), 0644)
 }
 
-// The card renders times and notes for people. The trailer identifies the full
-// package, including fields such as Work that the rendered lines omit.
-const firstDeployStagesTrailer = "Devkit-First-Deploy-Stages"
+// The card renders times and notes for people. The commit marker identifies
+// the full package, including Work, which the rendered lines omit.
+const firstDeployStagesMarker = " [Devkit-First-Deploy-Stages="
+
+func firstDeployStageMarker(digest string) string {
+	return firstDeployStagesMarker + digest + "]"
+}
 
 func firstDeployStageDigest(stages []stage.Stage) (string, error) {
 	data, err := json.Marshal(stages)
@@ -815,12 +819,12 @@ func firstDeployStageDigest(stages []stage.Stage) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(data)), nil
 }
 
-func checkFirstDeployStageTrailer(root, sha, digest string) error {
-	value, err := git(root, "show", "-s", "--format=%(trailers:key="+firstDeployStagesTrailer+",valueonly)", sha)
+func checkFirstDeployStageMarker(root, sha, digest string) error {
+	message, err := git(root, "show", "-s", "--format=%B", sha)
 	if err != nil {
 		return err
 	}
-	if value != digest {
+	if strings.Contains(message, "\n") || !strings.HasSuffix(message, firstDeployStageMarker(digest)) {
 		return fmt.Errorf("%s: отпечаток этапов в коммите сверки не совпадает с журналом", sha)
 	}
 	return nil
@@ -831,18 +835,22 @@ func acknowledgeFirstDeployStages(root, main string, result firstDeployResult) e
 	if len(commit.Stages) == 0 || commit.SHA == "" {
 		return nil
 	}
-	base, err := git(root, "merge-base", commit.SHA, "refs/remotes/origin/"+main)
-	if err != nil {
-		return err
-	}
-	if base != commit.SHA {
-		return nil // A different clone published its own decision.
-	}
 	digest, err := firstDeployStageDigest(commit.Stages)
 	if err != nil {
 		return err
 	}
-	if err := checkFirstDeployStageTrailer(root, commit.SHA, digest); err != nil {
+	// Start with the fetched history. A rejected candidate may have been
+	// collected locally, while a published candidate is reachable here.
+	history := result.SHA + "..refs/remotes/origin/" + main
+	published, err := git(root, "log", "--format=%H", "--fixed-strings",
+		"--grep="+firstDeployStageMarker(digest), history, "--")
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(strings.Fields(published), commit.SHA) {
+		return nil // A different clone published its own decision.
+	}
+	if err := checkFirstDeployStageMarker(root, commit.SHA, digest); err != nil {
 		return err
 	}
 	return stage.Acknowledge(stage.Home(), stage.MainRoot(root), result.Task, commit.Stages)
@@ -878,16 +886,15 @@ func commitFirstDeployDecision(tree string, result firstDeployResult, paths []st
 		return "", err
 	}
 	message := fmt.Sprintf("docs(tasks): %s исход первого выката подтверждён", result.Task)
-	args := []string{"commit", "-m", message}
 	var digest string
 	if len(pending.Stages) != 0 {
 		digest, err = firstDeployStageDigest(pending.Stages)
 		if err != nil {
 			return "", err
 		}
-		args = append(args, "-m", firstDeployStagesTrailer+": "+digest)
+		message += firstDeployStageMarker(digest)
 	}
-	if _, err := git(tree, args...); err != nil {
+	if _, err := git(tree, "commit", "-m", message); err != nil {
 		return "", fmt.Errorf("%s: подготовленная сверка сохранена, коммит остановился: %w", result.Task, err)
 	}
 	sha, err := git(tree, "rev-parse", "HEAD")
@@ -902,7 +909,7 @@ func commitFirstDeployDecision(tree string, result firstDeployResult, paths []st
 		return "", fmt.Errorf("%s: коммит изменил подготовленный снимок, публикация остановилась", result.Task)
 	}
 	if digest != "" {
-		if err := checkFirstDeployStageTrailer(tree, sha, digest); err != nil {
+		if err := checkFirstDeployStageMarker(tree, sha, digest); err != nil {
 			return "", err
 		}
 	}

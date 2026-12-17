@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/dronrider/devkit/internal/stage"
 )
 
 // branchNoID заводит ветку задачи, в коммитах которой ID не упомянут: ровно
@@ -281,5 +284,24 @@ func TestAppendToSectionGoesByForm(t *testing.T) {
 	want := "# XR-001: задача\n\n## Сценарий проверки\n\n1. шаг\n\n## Выкат\n\n- 2026-08-02 слито: 2222222\n\n## Проверка\n\nвывод прогона\n"
 	if got != want {
 		t.Fatalf("«Выкат» не по форме:\n%s", got)
+	}
+}
+
+func TestFirstDeployStageDigestIncludesWork(t *testing.T) {
+	entry := stage.Stage{
+		Kind: stage.Review, Start: time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC),
+		Note: "результат ревью", Work: "первая-работа",
+	}
+	first, err := firstDeployStageDigest([]stage.Stage{entry})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry.Work = "вторая-работа"
+	second, err := firstDeployStageDigest([]stage.Stage{entry})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second {
+		t.Fatal("пакеты с разными номерами работы получили одинаковый отпечаток")
 	}
 }

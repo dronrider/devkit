@@ -1250,6 +1250,16 @@ done
 }
 
 func TestFirstDeploymentDecisionKeepsLocalStagesAfterPeerPublication(t *testing.T) {
+	t.Run("candidate-present", func(t *testing.T) {
+		firstDeploymentDecisionKeepsLocalStagesAfterPeerPublication(t, false)
+	})
+	t.Run("candidate-collected", func(t *testing.T) {
+		firstDeploymentDecisionKeepsLocalStagesAfterPeerPublication(t, true)
+	})
+}
+
+func firstDeploymentDecisionKeepsLocalStagesAfterPeerPublication(t *testing.T, collect bool) {
+	t.Helper()
 	peer, origin, stages := firstDeploymentWithLiveStages(t)
 	home, project := stage.Home(), stage.MainRoot(peer)
 	stages[1].End = stages[1].Start.Add(30 * time.Second)
@@ -1263,6 +1273,22 @@ func TestFirstDeploymentDecisionKeepsLocalStagesAfterPeerPublication(t *testing.
 	params := ShipParams{ResolveFirst: "XR-001", Outcome: "installed", Push: true}
 	if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "пуш первого клона отклонён") {
 		t.Fatalf("первая копия должна сохранить кандидат после отказа: %v", err)
+	}
+	if collect {
+		data, err := os.ReadFile(filepath.Join(peer, ".git/devkit/first-deploy-result.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var journal struct{ Commit struct{ SHA string } }
+		if err := json.Unmarshal(data, &journal); err != nil || journal.Commit.SHA == "" {
+			t.Fatalf("журнал должен ссылаться на отвергнутый коммит: %v", err)
+		}
+		gitT(t, peer, "cat-file", "-e", journal.Commit.SHA+"^{commit}")
+		gitT(t, peer, "reflog", "expire", "--expire=now", "--all")
+		gitT(t, peer, "gc", "--prune=now")
+		if _, err := git(peer, "cat-file", "-e", journal.Commit.SHA+"^{commit}"); err == nil {
+			t.Fatalf("git gc должен удалить неопубликованный коммит %s", journal.Commit.SHA)
+		}
 	}
 	if err := os.Remove(hook); err != nil {
 		t.Fatal(err)
@@ -1328,6 +1354,10 @@ exec %[2]q "$@"
 		t.Fatalf("сверка должна сохранить журнал при потере ответа: %v", err)
 	}
 	published := gitT(t, origin, "rev-parse", "main")
+	message := gitT(t, origin, "show", "-s", "--format=%B", published)
+	if strings.Contains(message, "\n") || !strings.Contains(message, " [Devkit-First-Deploy-Stages=") {
+		t.Fatalf("опубликованный отпечаток должен остаться в однострочном сообщении: %q", message)
+	}
 	rel := "docs/tasks/XR-001.md"
 	doc := gitT(t, origin, "show", "main:"+rel)
 	if published == before || !strings.Contains(doc, stages[0].Note) {

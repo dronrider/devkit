@@ -1166,7 +1166,7 @@ var mdCallKeywords = map[string]bool{
 // собирает и не обязана: они есть и в браузере, и под node.
 var mdCallBuiltins = map[string]bool{
 	"String": true, "Number": true, "Boolean": true, "RegExp": true,
-	"Array": true, "Object": true, "setTimeout": true,
+	"Array": true, "Object": true, "setTimeout": true, "encodeURIComponent": true,
 }
 
 // stripEventHandlerBodies вырезает тело обработчика из

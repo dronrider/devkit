@@ -657,7 +657,11 @@ func publishFirstDeployDecision(root, main string, result *firstDeployResult, cl
 		if err := requireCleanScoped(root, paths); err != nil {
 			return err
 		}
-		if result.Commit == nil || result.Commit.Parent != tip {
+		current, err := firstDeployStagesCurrent(root, *result)
+		if err != nil {
+			return err
+		}
+		if result.Commit == nil || result.Commit.Parent != tip || !current {
 			pending, err := prepareFirstDeployDecision(root, tip, *result, actual, receipt)
 			if err != nil {
 				return err
@@ -676,6 +680,15 @@ func publishFirstDeployDecision(root, main string, result *firstDeployResult, cl
 			cleanup()
 			return err
 		}
+		current, err = firstDeployStagesCurrent(root, *result)
+		if err != nil || !current {
+			cleanup()
+			if err != nil {
+				return err
+			}
+			denied = fmt.Errorf("этапы %s изменились до публикации", result.Task)
+			continue
+		}
 		out, err := gitrun.RunRawEnv(tree, []string{"push", "--porcelain", "origin", "HEAD:" + branch}, []string{"LC_ALL=C"}, limit)
 		cleanup()
 		if err == nil {
@@ -686,7 +699,18 @@ func publishFirstDeployDecision(root, main string, result *firstDeployResult, cl
 		}
 		denied = err
 	}
-	return fmt.Errorf("origin/%s продолжает меняться: %w", main, denied)
+	return fmt.Errorf("повторы публикации сверки %s исчерпаны: %w", result.Task, denied)
+}
+
+func firstDeployStagesCurrent(root string, result firstDeployResult) (bool, error) {
+	if result.Commit == nil || len(result.Commit.Stages) == 0 {
+		return true, nil
+	}
+	current, err := stage.Snapshot(stage.Home(), stage.MainRoot(root), result.Task)
+	if err != nil {
+		return false, err
+	}
+	return stage.HasPrefix(current, result.Commit.Stages), nil
 }
 
 // Run the regular taskctl gates in an independent checkout and retain the

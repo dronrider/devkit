@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -927,8 +928,23 @@ func Snapshot(home, root, id string) ([]Stage, error) {
 	return rec.Stages, err
 }
 
-// Acknowledge drops an exact published prefix and keeps later stages. If a
-// writer changed any member of the prefix, keep the whole record.
+func sameStageOrigin(a, b Stage) bool {
+	return a.Kind == b.Kind && a.Start.Equal(b.Start) && a.Session == b.Session && a.Work == b.Work
+}
+
+func sameStage(a, b Stage) bool {
+	return sameStageOrigin(a, b) && a.End.Equal(b.End) && a.Note == b.Note
+}
+
+// HasPrefix reports whether the captured stages still match, ignoring stages
+// appended after the snapshot.
+func HasPrefix(current, captured []Stage) bool {
+	return len(current) >= len(captured) && slices.EqualFunc(current[:len(captured)], captured, sameStage)
+}
+
+// Acknowledge removes the exact published stages from the captured positions.
+// A stage updated during publication and stages appended later remain live.
+// An already consumed or replaced prefix is left alone.
 func Acknowledge(home, root, id string, published []Stage) error {
 	if home == "" || len(published) == 0 {
 		return nil
@@ -943,14 +959,20 @@ func Acknowledge(home, root, id string, published []Stage) error {
 	if err != nil || len(rec.Stages) < len(published) {
 		return err
 	}
-	for i, expected := range published {
-		s := rec.Stages[i]
-		if s.Kind != expected.Kind || !s.Start.Equal(expected.Start) || !s.End.Equal(expected.End) ||
-			s.Note != expected.Note || s.Session != expected.Session || s.Work != expected.Work {
-			return nil
+	current := rec.Stages[:len(published)]
+	if !slices.EqualFunc(current, published, sameStageOrigin) {
+		return nil
+	}
+	var remaining []Stage
+	for i, saved := range published {
+		if !sameStage(current[i], saved) {
+			remaining = append(remaining, current[i])
 		}
 	}
-	rec.Stages = rec.Stages[len(published):]
+	if len(remaining) == len(published) {
+		return nil
+	}
+	rec.Stages = append(remaining, rec.Stages[len(published):]...)
 	if len(rec.Stages) == 0 {
 		return os.Remove(path)
 	}

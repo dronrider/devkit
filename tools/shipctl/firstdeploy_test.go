@@ -1102,6 +1102,153 @@ func TestFirstDeploymentDecisionPreparesWithRealTaskctl(t *testing.T) {
 	}
 }
 
+func firstDeploymentWithLiveStages(t *testing.T) (string, string, []stage.Stage) {
+	t.Helper()
+	bin := buildFirstDeploymentTaskctl(t)
+	root, _ := setup(t, rowInProg, "")
+	taskWithScenario(t, root, "XR-001")
+	origin := addRemote(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: "exit 27"}); err == nil ||
+		!strings.Contains(err.Error(), "выкат упал") {
+		t.Fatalf("подготовка неизвестного исхода: %v", err)
+	}
+	peer := firstDeployPeer(t, origin)
+	t.Setenv("PATH", filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	start := time.Date(2026, 12, 17, 10, 0, 0, 0, time.Local)
+	stages := []stage.Stage{
+		{Kind: stage.Review, Start: start, End: start.Add(time.Minute), Note: "готовый результат ревью"},
+		{Kind: stage.Dev, Start: start.Add(2 * time.Minute), Note: "открытый этап разработки"},
+		{Kind: stage.Proof, Start: start.Add(3 * time.Minute), End: start.Add(4 * time.Minute), Note: "готовый результат проверки"},
+	}
+	for _, entry := range stages {
+		if err := stage.Put(stage.Home(), stage.MainRoot(peer), "XR-001", entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return peer, origin, stages
+}
+
+func TestFirstDeploymentDecisionRefreshesClosedStage(t *testing.T) {
+	peer, origin, stages := firstDeploymentWithLiveStages(t)
+	remoteBefore := gitT(t, origin, "rev-parse", "main")
+	hook := filepath.Join(peer, ".git/hooks/pre-push")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'пуш сверки отклонён' >&2\nexit 1\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	params := ShipParams{ResolveFirst: "XR-001", Outcome: "installed", Push: true}
+	if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "пуш сверки отклонён") {
+		t.Fatalf("первая попытка должна остановиться на запрете пуша: %v", err)
+	}
+	if head := gitT(t, origin, "rev-parse", "main"); head != remoteBefore {
+		t.Fatalf("origin изменился после отказа пуша: %s вместо %s", head, remoteBefore)
+	}
+	home, project := stage.Home(), stage.MainRoot(peer)
+	closedNote := "разработка закрылась до повторного пуша"
+	end := stages[2].End.Add(time.Minute)
+	if closed, err := stage.Close(home, project, "XR-001", stage.Dev, end, closedNote); err != nil || !closed {
+		t.Fatalf("закрытие исходного этапа: %v, %v", closed, err)
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := cmdShip(peer, params); err != nil {
+		t.Fatalf("повторная сверка: %s, %v", msg, err)
+	}
+	doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md")
+	for _, note := range []string{stages[0].Note, closedNote, stages[2].Note} {
+		if strings.Count(doc, note) != 1 {
+			t.Fatalf("в карточке нужен ровно один этап %q: %s", note, doc)
+		}
+	}
+	record, err := stage.Load(stage.Path(home, project, "XR-001"))
+	if err != nil || len(record.Stages) != 1 || record.Stages[0].Kind != stage.WaitHuman {
+		t.Fatalf("после подтверждения опубликованные этапы сняты: %+v, %v", record, err)
+	}
+}
+
+func TestFirstDeploymentDecisionPreservesStageChangesAfterPush(t *testing.T) {
+	peer, origin, stages := firstDeploymentWithLiveStages(t)
+	gate := t.TempDir()
+	received := filepath.Join(gate, "received")
+	release := filepath.Join(gate, "release")
+	hook := fmt.Sprintf(`#!/bin/sh
+while read -r old new ref; do
+    if [ "$ref" = refs/heads/main ]; then
+        : > %[1]q
+        for i in $(seq 1 400); do
+            [ ! -f %[2]q ] || exit 0
+            sleep 0.05
+        done
+        exit 1
+    fi
+done
+`, received, release)
+	if err := os.WriteFile(filepath.Join(origin, "hooks/post-receive"), []byte(hook), 0755); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := cmdShip(peer, ShipParams{ResolveFirst: "XR-001", Outcome: "installed", Push: true})
+		done <- err
+	}()
+	finished := false
+	t.Cleanup(func() {
+		_ = os.WriteFile(release, nil, 0600)
+		if !finished {
+			<-done
+		}
+	})
+	deadline := time.After(40 * time.Second)
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		if _, err := os.Stat(received); err == nil {
+			break
+		}
+		select {
+		case err := <-done:
+			finished = true
+			t.Fatalf("сверка завершилась до post-receive: %v", err)
+		case <-deadline:
+			t.Fatal("origin не принял пуш")
+		case <-tick.C:
+		}
+	}
+	sent := gitT(t, origin, "show", "main:docs/tasks/XR-001.md")
+	if !strings.Contains(sent, "подтверждён первый выкат") || !strings.Contains(sent, stages[1].Note) {
+		t.Fatalf("origin ещё не принял отправленный снимок: %s", sent)
+	}
+	home, project := stage.Home(), stage.MainRoot(peer)
+	closedNote := "разработка закрылась после приёма пуша"
+	end := stages[2].End.Add(time.Minute)
+	if closed, err := stage.Close(home, project, "XR-001", stage.Dev, end, closedNote); err != nil || !closed {
+		t.Fatalf("позднее закрытие исходного этапа: %v, %v", closed, err)
+	}
+	later := stage.Stage{Kind: stage.Proof, Start: end.Add(time.Minute), Note: "новый этап после приёма пуша"}
+	if err := stage.Put(home, project, "XR-001", later); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(release, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	err := <-done
+	finished = true
+	if err != nil {
+		t.Fatalf("подтверждение пуша: %v", err)
+	}
+	if doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md"); doc != sent {
+		t.Fatalf("подтверждение не должно переписывать карточку: %s", doc)
+	}
+	record, err := stage.Load(stage.Path(home, project, "XR-001"))
+	if err != nil || len(record.Stages) != 3 ||
+		record.Stages[0].Kind != stage.Dev || !record.Stages[0].End.Equal(end) ||
+		!strings.Contains(record.Stages[0].Note, closedNote) ||
+		record.Stages[1].Note != later.Note || record.Stages[2].Kind != stage.WaitHuman {
+		t.Fatalf("в реестре остаются только изменённый и новый этапы перед ожиданием: %+v, %v", record, err)
+	}
+}
+
 func TestFirstDeploymentDecisionDoesNotPublishConcurrentBoardWrite(t *testing.T) {
 	bin := buildFirstDeploymentTaskctl(t)
 	root, _ := setup(t, rowInProg+rowInProg3, "")

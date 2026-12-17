@@ -194,16 +194,18 @@ func samePath(a, b string) bool {
 // живёт дольше задачи: в ней открыто окно редактора, и снос директории из-под
 // живого окна убивает окно вместе с сессией (DK-192). Отцепить ветку всё равно
 // надо, иначе она занята деревом и git branch -d её не отдаёт.
-func detachWorktree(root, wt, branch string) string {
+func detachWorktree(root, wt, branch, expected string) (string, bool) {
 	if out, err := git(wt, "checkout", "--detach"); err != nil {
 		return fmt.Sprintf("копия окна %s не переведена на слитый коммит (%s): ветка %s осталась занятой, довести руками: git -C %s checkout --detach && git branch -d %s",
-			wt, cmdoutFrame(wt, "git-checkout", out), branch, wt, branch)
+			wt, cmdoutFrame(wt, "git-checkout", out), branch, wt, branch), false
 	}
-	if out, err := git(root, "branch", "-d", branch); err != nil {
-		return fmt.Sprintf("копия окна %s стоит на слитом коммите, а ветка %s не удалилась (%s), убрать руками: git branch -d %s",
-			wt, branch, cmdoutFrame(root, "git-branch", out), branch)
+	if _, err := git(root, "update-ref", "-d", "refs/heads/"+branch, expected); err != nil {
+		if out, err := git(wt, "checkout", branch); err != nil {
+			return fmt.Sprintf("ветка %s сохранена, копию %s не удалось вернуть на неё:\n%s", branch, wt, cmdoutFrame(wt, "git-checkout", out)), true
+		}
+		return fmt.Sprintf("ветка %s сохранена в копии окна %s для следующего слияния", branch, wt), true
 	}
-	return fmt.Sprintf("копия окна %s переведена на слитый коммит, ветка %s удалена: окно в копии живо", wt, branch)
+	return fmt.Sprintf("копия окна %s переведена на слитый коммит, ветка %s удалена: окно в копии живо", wt, branch), false
 }
 
 // syncWindowTree подтягивает копию окна второй подписки на свежий main.
@@ -249,12 +251,17 @@ func syncWindowTree(root, main string) string {
 // removeWorktree прибирает дерево слитой задачи и удаляет ветку. Провал не
 // ошибка: слияние к этому моменту прошло, а неубранное дерево (например, с
 // untracked-черновиками) прибирается руками, подсказка уходит в отчёт.
-func removeWorktree(root, wt, branch string) string {
+func removeWorktree(root, wt, branch, expected string) (string, bool) {
 	if _, err := git(root, "worktree", "remove", wt); err != nil {
-		return fmt.Sprintf("worktree %s не убрался (лежат untracked-файлы), прибрать руками: разобрать, что там осталось, затем git worktree remove --force %s && git branch -d %s", wt, wt, branch)
+		return fmt.Sprintf("worktree %s не убрался (лежат untracked-файлы), прибрать руками: разобрать, что там осталось, затем git worktree remove --force %s && git branch -d %s", wt, wt, branch), false
 	}
-	git(root, "branch", "-d", branch)
-	return fmt.Sprintf("worktree %s убран, ветка %s удалена", wt, branch)
+	if _, err := git(root, "update-ref", "-d", "refs/heads/"+branch, expected); err != nil {
+		if out, err := git(root, "worktree", "add", wt, branch); err != nil {
+			return fmt.Sprintf("ветка %s сохранена, worktree %s не восстановился:\n%s", branch, wt, cmdoutFrame(root, "git-worktree-add", out)), true
+		}
+		return fmt.Sprintf("ветка %s сохранилась в worktree %s для следующего слияния", branch, wt), true
+	}
+	return fmt.Sprintf("worktree %s убран, ветка %s удалена", wt, branch), false
 }
 
 type StartParams struct {

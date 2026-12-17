@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -305,7 +306,13 @@ PY
 }
 
 func TestMergePublicationKeepsAdvancedTaskWorktree(t *testing.T) {
-	t.Parallel()
+	for _, phase := range []string{"push", "cleanup"} {
+		t.Run(phase, func(t *testing.T) { mergePublicationKeepsAdvancedTaskWorktree(t, phase) })
+	}
+}
+
+func mergePublicationKeepsAdvancedTaskWorktree(t *testing.T, phase string) {
+	t.Helper()
 	root, _ := setup(t, rowInProg, "")
 	origin := addRemote(t, root)
 	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
@@ -316,12 +323,16 @@ func TestMergePublicationKeepsAdvancedTaskWorktree(t *testing.T) {
 	completeReviewAudit(t, work, "XR-001", true)
 	laterHead := gitT(t, work, "rev-parse", "HEAD")
 	gitT(t, work, "reset", "--hard", firstHead)
-	hooks := t.TempDir()
-	gitT(t, root, "config", "core.hooksPath", hooks)
-	hook := filepath.Join(hooks, "pre-push")
-	probe := fmt.Sprintf("#!/bin/sh\nset -e\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\nif test ! -f %q; then\n  touch %q\n  git -C %q merge --ff-only %s\nfi\n", hook+".ran", hook+".ran", work, laterHead)
-	if err := os.WriteFile(hook, []byte(probe), 0o755); err != nil {
-		t.Fatal(err)
+	if phase == "push" {
+		hooks := t.TempDir()
+		gitT(t, root, "config", "core.hooksPath", hooks)
+		hook := filepath.Join(hooks, "pre-push")
+		probe := fmt.Sprintf("#!/bin/sh\nset -e\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\nif test ! -f %q; then\n  touch %q\n  git -C %q merge --ff-only %s\nfi\n", hook+".ran", hook+".ran", work, laterHead)
+		if err := os.WriteFile(hook, []byte(probe), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		advanceBeforeGitCommand(t, work, laterHead, "test \"$3\" = worktree && test \"$4\" = remove && test \"$5\" -ef ")
 	}
 	first := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "test ! -e later.txt"})
 	if len(first) != 1 || !first[0].Merged {
@@ -330,14 +341,105 @@ func TestMergePublicationKeepsAdvancedTaskWorktree(t *testing.T) {
 	if got := gitT(t, work, "rev-parse", "HEAD"); got != laterHead {
 		t.Fatalf("новая вершина должна остаться в рабочем дереве: %s", got)
 	}
+	if phase == "cleanup" {
+		gitT(t, root, "worktree", "remove", work)
+	}
 	if _, err := cmdShip(root, ShipParams{Deploy: "false"}); err == nil || !strings.Contains(err.Error(), "оставшейся правки XR-001") {
 		t.Fatalf("неполная задача должна дождаться следующего слияния: %v", err)
+	}
+	if phase == "cleanup" {
+		gitT(t, root, "worktree", "add", work, "xr-001-fix")
 	}
 	second := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "test -f feature.txt && test -f later.txt"})
 	if len(second) != 1 || !second[0].Merged {
 		t.Fatalf("очередь должна перепроверить и слить оставшуюся правку: %+v", second)
 	}
 	gitT(t, origin, "cat-file", "-e", "main:later.txt")
+}
+
+func TestMergeCatchUpRefusesUntestedRebaseResult(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	origin := addRemote(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	work := taskTree(root, "XR-001")
+	firstHead := gitT(t, work, "rev-parse", "HEAD")
+	write(t, work, "later_test.go", "package main\n")
+	codeCommit(t, work, "XR-001", "later.txt")
+	completeReviewAudit(t, work, "XR-001", true)
+	laterHead := gitT(t, work, "rev-parse", "HEAD")
+	gitT(t, work, "reset", "--hard", firstHead)
+	board := filepath.Join(root, "docs/tasks/XR-002.md")
+	test := fmt.Sprintf("test ! -e later.txt && echo запись >> %q && git -C %q add -- %q && git -C %q -c commit.gpgsign=false commit -qm 'docs(tasks): XR-002 запись'",
+		board, root, board, root)
+	advanceBeforeGitCommand(t, work, laterHead, "test \"$3\" = rebase && test \"$4\" = --no-autostash && test \"$2\" -ef ")
+	first := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: test})
+	if len(first) != 1 || first[0].Merged || !strings.Contains(first[0].Line, "код кандидата изменился") {
+		t.Fatalf("добор не должен опубликовать непроверенный код: %+v", first)
+	}
+	if _, err := git(origin, "cat-file", "-e", "main:later.txt"); err == nil {
+		t.Fatal("непроверенный код найден в origin")
+	}
+}
+
+func advanceBeforeGitCommand(t *testing.T, work, head, match string) {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "ran")
+	shim := fmt.Sprintf("#!/bin/sh\nset -e\nif %s%q && test ! -f %q; then\n  touch %q\n  %q -C %q merge --ff-only %s\nfi\nexec %q \"$@\"\n", match, work, marker, marker, realGit, work, head, realGit)
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(shim), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestMergePublicationKeepsFirstTrainOnLocalRefusal(t *testing.T) {
+	t.Parallel()
+	root, calls := setup(t, rowInProg, "")
+	origin := addRemote(t, root)
+	base := gitT(t, root, "rev-parse", "main")
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	hooks := t.TempDir()
+	gitT(t, root, "config", "core.hooksPath", hooks)
+	hook := filepath.Join(hooks, "pre-push")
+	localEdit := filepath.Join(root, "feature.txt")
+	probe := fmt.Sprintf("#!/bin/sh\nset -e\nif test ! -f %q; then\n  touch %q\n  echo local-edit > %q\nfi\n", hook+".ran", hook+".ran", localEdit)
+	if err := os.WriteFile(hook, []byte(probe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	first := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "true"})
+	if len(first) != 1 || !first[0].Failed || !strings.Contains(first[0].Line, "опубликована") {
+		t.Fatalf("публикация должна пройти, локальное слияние должно остановиться: %+v", first)
+	}
+	if got := gitT(t, root, "rev-parse", "main"); got != base {
+		t.Fatalf("локальная правка должна остановить fast-forward на %s, получен %s", base, got)
+	}
+	gitT(t, origin, "cat-file", "-e", "main:feature.txt")
+	if data, err := os.ReadFile(localEdit); err != nil || string(data) != "local-edit\n" {
+		t.Fatalf("локальная правка потеряна: %q, %v", data, err)
+	}
+	if err := os.Rename(localEdit, filepath.Join(t.TempDir(), "saved-feature.txt")); err != nil {
+		t.Fatal(err)
+	}
+	second := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "true"})
+	if len(second) != 1 || !second[0].Merged {
+		t.Fatalf("очередь должна подтянуть опубликованный снимок: %+v", second)
+	}
+	for _, repo := range []string{root, origin} {
+		if got := gitT(t, repo, "rev-parse", "deployed"); got != base {
+			t.Fatalf("граница первого поезда должна остаться на %s, получен %s", base, got)
+		}
+	}
+	msg, err := cmdShip(root, ShipParams{Drain: true, Deploy: "true"})
+	if err != nil || !strings.Contains(msg, "поезд выкачен (XR-001)") {
+		t.Fatalf("поезд должен сохранить опубликованную задачу: %q, %v", msg, err)
+	}
+	if data, err := os.ReadFile(calls); err != nil || !strings.Contains(string(data), "move XR-001 check") {
+		t.Fatalf("после выката ожидается перевод в Check: %q, %v", data, err)
+	}
 }
 
 // TestMergeCatchUpLimit: main, уезжающий после каждого ребейза, упирается в

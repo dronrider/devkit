@@ -1437,23 +1437,14 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		return "", fmt.Errorf("%s слита в %s, но вершина ветки не подтверждена: %w", p.ID, main, err)
 	}
 	pendingBranch := branchHead != expectedBranch
-	if pendingBranch {
-		p.Train = true
-		queueFallback += fmt.Sprintf("ветка %s получила новые коммиты во время слияния; выкат ждёт проверки оставшейся правки\n", branch)
-	}
-	// Коммит записи слияния под docs/ не меняет признак груза поезда.
-	docsRange := false
-	if p.Train {
-		if docsRange, err = rangeDocsOnly(root, preSha, "HEAD"); err != nil {
-			return "", err
-		}
-	}
 	var wtNote string
 	var cleanupErr error
 	if pendingBranch {
 		cleanupErr = fmt.Errorf("ветка продвинулась после проверки")
 	} else if admission.Enforced {
 		cleanupErr = candidate.prepareCleanup(branch, wt, mergedSHA)
+		expectedBranch = mergedSHA
+		pendingBranch = cleanupErr != nil
 	}
 	if cleanupErr != nil {
 		wtNote = fmt.Sprintf("ветка %s осталась после слияния: %v", branch, cleanupErr)
@@ -1462,12 +1453,31 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		// директория убивает окно вместе с сессией (DK-192). Дерево на задачу
 		// одноразовое, у него хозяин субагент, и уборка там нужное свойство.
 		if samePath(wt, windowTree(root)) {
-			wtNote = detachWorktree(root, wt, branch)
+			wtNote, pendingBranch = detachWorktree(root, wt, branch, expectedBranch)
 		} else {
-			wtNote = removeWorktree(root, wt, branch)
+			wtNote, pendingBranch = removeWorktree(root, wt, branch, expectedBranch)
 		}
 	} else {
-		git(root, "branch", "-d", branch)
+		if _, err := git(root, "update-ref", "-d", "refs/heads/"+branch, expectedBranch); err != nil {
+			pendingBranch = true
+			wtNote = fmt.Sprintf("ветка %s сохранена для следующего слияния", branch)
+		}
+	}
+	if !pendingBranch {
+		if tip, err := git(root, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
+			pendingBranch = tip != expectedBranch
+		}
+	}
+	if pendingBranch {
+		p.Train = true
+		queueFallback += fmt.Sprintf("ветка %s сохранена; выкат ждёт проверки оставшейся правки\n", branch)
+	}
+	// Коммит записи слияния под docs/ не меняет признак груза поезда.
+	docsRange := false
+	if p.Train {
+		if docsRange, err = rangeDocsOnly(root, preSha, "HEAD"); err != nil {
+			return "", err
+		}
 	}
 	if !doPush {
 		recordHash, err = recordMergeRange(root, p.ID, preSha, "HEAD")
@@ -1475,10 +1485,8 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			return "", fmt.Errorf("%s слита в %s, но коммиты не записаны в файл задачи: %v", p.ID, main, err)
 		}
 	}
-	// Первое поездное слияние заводит тег на main до себя: что было на main к
-	// этому моменту, считается выкаченным, и окно поезда начинается с этой ветки.
-	// Бескодовая ветка точкой выката не становится: везти на прод ей нечего, и
-	// окно поезда она бы открыла на пустом месте.
+	// У локального поездного слияния начало окна хранится в локальном теге.
+	// При публикации тега начальную границу уже сохранил push.
 	if p.Train && !docsRange {
 		if _, err := git(root, "rev-parse", "--verify", deployTag); err != nil {
 			if _, err := git(root, "tag", "--no-sign", deployTag, preSha); err != nil {
@@ -1837,21 +1845,24 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err != nil {
 		return withTail("", err)
 	}
+	branches, err := git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/")
+	if err != nil {
+		return withTail("", err)
+	}
 	for _, id := range train {
 		if err := failureGate(b, id); err != nil {
 			return withTail(drainOr(p.Drain, fmt.Errorf("состав поезда (%s) заблокирован: %w", strings.Join(train, ", "), err)))
 		}
-		wt, err := taskWorktree(root, id)
-		if err != nil {
-			return withTail("", err)
-		}
-		if wt != nil {
-			remaining, err := queueCode(root, shipSHA, wt.Branch)
+		for _, branch := range strings.Fields(branches) {
+			if !branchOfTask(branch, id) {
+				continue
+			}
+			remaining, err := queueCode(root, shipSHA, branch)
 			if err != nil {
 				return withTail("", err)
 			}
 			if remaining != "" {
-				return withTail(drainOr(p.Drain, fmt.Errorf("выкат ждёт проверки оставшейся правки %s в ветке %s", id, wt.Branch)))
+				return withTail(drainOr(p.Drain, fmt.Errorf("выкат ждёт проверки оставшейся правки %s в ветке %s", id, branch)))
 			}
 		}
 	}
@@ -2220,11 +2231,30 @@ func publishMergeCandidate(root, main, id, base, sha string) (string, error) {
 	if current, err := git(root, "rev-parse", "HEAD"); err != nil || current != base {
 		return "", errMergeMainChanged
 	}
-	if out, err := git(root, "push", "origin", target+":refs/heads/"+main); err != nil {
+	args := []string{"push", "origin", target + ":refs/heads/" + main}
+	createDeployTag := false
+	if base != sha && !hasTag(root) {
+		documentation, err := rangeDocsOnly(root, base, sha)
+		if err != nil {
+			return "", err
+		}
+		createDeployTag = !documentation
+	}
+	if createDeployTag {
+		// Иначе origin после успешного пуша и отказа локального ff
+		// получит код без начала окна поезда.
+		args = []string{"push", "--atomic", "origin", target + ":refs/heads/" + main, base + ":refs/tags/" + deployTag}
+	}
+	if out, err := git(root, args...); err != nil {
 		if behind := freshMain(root, main); errors.Is(behind, errMainBehindOrigin) {
 			return "", behind
 		}
 		return "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена:\n%s", id, cmdoutFrame(root, "git-push", out))
+	}
+	if createDeployTag {
+		if _, err := git(root, "tag", "--no-sign", deployTag, base); err != nil {
+			return "", fmt.Errorf("%s опубликована, локальная точка выката не записана: %w", id, err)
+		}
 	}
 	if err := mergeLocalCandidate(root, main, target); err != nil {
 		return "", fmt.Errorf("%s опубликована, выкат ждёт синхронизации локальной ветки: %w", id, err)
@@ -2377,10 +2407,18 @@ func ffCatchUp(root, workDir, wt, main, branch, base, tested string, land func(b
 		if rebaseErr != nil {
 			return "", catchUps, fmt.Errorf("после повторного ребейза на %s: %w\n%s", main, rebaseErr, cmdoutFrame(workDir, "git-rebase", rebaseOut))
 		}
-		tested, err = git(root, "rev-parse", "refs/heads/"+branch)
+		rebased, err := git(root, "rev-parse", "refs/heads/"+branch)
 		if err != nil {
 			return "", catchUps, err
 		}
+		files, err := git(root, "diff", "--name-only", "--no-renames", tested, rebased)
+		if err != nil {
+			return "", catchUps, err
+		}
+		if files != "" && !boardOnly(root, files) {
+			return "", catchUps, fmt.Errorf("код кандидата изменился при доборе, повторить слияние с тестами")
+		}
+		tested = rebased
 		base = preSha
 	}
 }

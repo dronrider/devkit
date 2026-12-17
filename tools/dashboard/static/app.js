@@ -6623,7 +6623,10 @@ function whenTip(mark, now) {
 // вкладку не ведёт вовсе: такой путь открывается экраном дашборда, и разбирает
 // его тот же mentionAddr, что и голое упоминание в тексте.
 function mdLink(text, href, where) {
-  if (/^https?:\/\//i.test(href)) {
+  const materialPrefix = "/api/projects/" + encodeURIComponent(where) + "/sessions/";
+  const material = where && href.startsWith(materialPrefix) &&
+    /^[A-Za-z0-9-]{1,80}\/material\/\d+\/\d+$/.test(href.slice(materialPrefix.length));
+  if (/^https?:\/\//i.test(href) || material) {
     const a = el("a", "", text);
     a.href = href;
     a.target = "_blank";

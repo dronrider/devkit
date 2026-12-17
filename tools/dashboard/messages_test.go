@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -938,6 +939,10 @@ func mdSource(t *testing.T, text string) string {
 // сериализуются с экранированием, поэтому в ответе видно ровно то, что
 // увидел бы браузер.
 func mdHTML(t *testing.T, inputs []string) []string {
+	return mdHTMLAt(t, inputs, "")
+}
+
+func mdHTMLAt(t *testing.T, inputs []string, where string) []string {
 	t.Helper()
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -999,7 +1004,7 @@ function html(n) {
 }
 `
 	src := dom + "\n" + mdSource(t, readFile(t, filepath.Join("static", "app.js"))) + "\n" +
-		"console.log(JSON.stringify(" + string(cases) + ".map((s) => html(mdRender(s)))));\n"
+		"console.log(JSON.stringify(" + string(cases) + ".map((s) => html(mdRender(s, " + strconv.Quote(where) + ")))));\n"
 	path := filepath.Join(t.TempDir(), "md.mjs")
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
@@ -1078,6 +1083,36 @@ func TestMarkdownLinksSafe(t *testing.T) {
 	}
 	if !strings.Contains(got[2], "клик") {
 		t.Errorf("текст отвергнутой ссылки пропал: %s", got[2])
+	}
+}
+
+func TestMarkdownMaterialLinks(t *testing.T) {
+	path := "/api/projects/it-road-course/sessions/as112233aa-e542-4b53-9223-18cf47975637/material/29/0"
+	got := mdHTMLAt(t, []string{
+		"[макет](" + path + ")",
+		"[чужой](/api/projects/other/sessions/abc/material/29/0)",
+		"[api](/api/projects/it-road-course/sessions/abc/messages/29/0)",
+		"[хост](//example.com/api/projects/it-road-course/sessions/abc/material/29/0)",
+		"[хвост](" + path + "/extra)",
+		"[запрос](" + path + "?x=1)",
+		"[индекс](/api/projects/it-road-course/sessions/abc/material/-1/0)",
+		"[док](docs/lld/01.md)",
+		"[сайт](https://example.com)",
+	}, "it-road-course")
+	want := `<a href="` + path + `" target="_blank" rel="noopener noreferrer">макет</a>`
+	if !strings.Contains(got[0], want) {
+		t.Errorf("материал не стал ссылкой: %s", got[0])
+	}
+	for i := 1; i <= 6; i++ {
+		if strings.Contains(got[i], "<a ") {
+			t.Errorf("случай %d стал ссылкой: %s", i, got[i])
+		}
+	}
+	if !strings.Contains(got[7], `href="#it-road-course/doc/lld/01.md"`) {
+		t.Errorf("ссылка на документ пропала: %s", got[7])
+	}
+	if !strings.Contains(got[8], `href="https://example.com"`) {
+		t.Errorf("ссылка на сайт пропала: %s", got[8])
 	}
 }
 

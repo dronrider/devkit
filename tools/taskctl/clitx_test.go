@@ -169,7 +169,12 @@ func TestCLIClosePublishesIndependentAdjacentRows(t *testing.T) {
 	write(root, "local.txt", "unstaged\n")
 	write(root, "untracked.txt", "untracked\n")
 	marker := filepath.Join(t.TempDir(), "pushed")
-	writeHook(t, root, "pre-push", "#!/bin/sh\n"+shQuote(bin)+" -C "+shQuote(root)+" show IRC-150 >/dev/null || exit 2\n"+
+	retryPush := marker + ".retry"
+	writeHook(t, root, "pre-push", "#!/bin/sh\nset -e\n"+shQuote(bin)+" -C "+shQuote(root)+" show IRC-150 >/dev/null\n"+
+		"if [ -f "+shQuote(marker)+" ] && [ ! -f "+shQuote(retryPush)+" ]; then\n"+
+		"  touch "+shQuote(retryPush)+"\n"+
+		"  git -C "+shQuote(peer)+" commit --allow-empty -qm 'IRC-150 следующий шаг'\n"+
+		"  git -C "+shQuote(peer)+" push\nfi\n"+
 		"git rev-parse HEAD >> "+shQuote(marker)+"\n")
 	if out := closeTask("IRC-146", "--push"); !strings.Contains(out, "запушено после обновления main") {
 		t.Fatalf("отчёт о повторе: %s", out)
@@ -179,14 +184,15 @@ func TestCLIClosePublishesIndependentAdjacentRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	pushHeads := strings.Fields(string(heads))
-	if len(pushHeads) != 2 || pushHeads[0] != pushHeads[1] {
-		t.Fatalf("ожидались первоначальный пуш и повтор без удержания drafttx: %s", heads)
+	if len(pushHeads) != 3 || pushHeads[0] != pushHeads[1] || pushHeads[0] != pushHeads[2] {
+		t.Fatalf("ожидались три попытки пуша без удержания drafttx: %s", heads)
 	}
 	original := pushHeads[0]
 	if got := gitOut(t, root, "rev-parse", "refs/devkit/board-before-publish/"+original, original+"^"); got != original+"\n"+first {
 		t.Fatalf("исходные локальные коммиты: %s", got)
 	}
 	gitOut(t, root, "merge-base", "--is-ancestor", remoteHead, "main")
+	gitOut(t, root, "merge-base", "--is-ancestor", gitOut(t, peer, "rev-parse", "HEAD"), "main")
 	if gitOut(t, root, "rev-parse", "main") != gitOut(t, bare, "rev-parse", "main") {
 		t.Fatal("main и origin/main разошлись")
 	}

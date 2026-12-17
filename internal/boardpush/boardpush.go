@@ -2,7 +2,9 @@
 package boardpush
 
 import (
+	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -20,7 +22,7 @@ func Push(root string) (string, error) {
 	}
 	git := func(args ...string) (string, error) { return gitrun.Run(root, args, limit) }
 	push := func(args ...string) (string, error) {
-		return gitrun.RunRaw(root, append([]string{"push", "--porcelain"}, args...), limit)
+		return gitrun.RunRawEnv(root, append([]string{"push", "--porcelain"}, args...), []string{"LC_ALL=C"}, limit)
 	}
 	out, pushErr := push()
 	if pushErr == nil {
@@ -34,7 +36,7 @@ func Push(root string) (string, error) {
 	name := strings.TrimPrefix(branch, "refs/heads/")
 	remoteRef := "refs/remotes/origin/" + name
 	upstream, err := git("rev-parse", "--symbolic-full-name", "@{upstream}")
-	if err != nil || upstream != remoteRef || !branchMoved(out, branch) {
+	if err != nil || upstream != remoteRef || !branchMoved(out, branch, pushErr) {
 		return "", pushErr
 	}
 	destination, err := git("rev-parse", "--symbolic-full-name", "@{push}")
@@ -49,11 +51,13 @@ func Push(root string) (string, error) {
 	if err != nil || pushURL != fetchURL {
 		return "", pushErr
 	}
-	local, err := git("rev-parse", branch)
-	if err != nil {
-		return "", err
-	}
+	var published struct{ local, remote string }
+	lastErr := pushErr
 	for attempt := 0; attempt < 3; attempt++ {
+		local, err := git("rev-parse", branch)
+		if err != nil {
+			return "", err
+		}
 		if _, err := git("fetch", "origin", name); err != nil {
 			return "", err
 		}
@@ -62,8 +66,21 @@ func Push(root string) (string, error) {
 			return "", err
 		}
 		fork, err := git("merge-base", local, remote)
-		if err != nil || fork == remote {
-			return "", pushErr
+		if err != nil {
+			return "", err
+		}
+		if published.local != "" {
+			if _, err := git("merge-base", "--is-ancestor", published.remote, remote); err != nil {
+				return "", fmt.Errorf("origin/%s сменил опубликованную историю доски: %w", name, err)
+			}
+			if _, err := git("merge-base", "--is-ancestor", published.local, local); err != nil {
+				return "", fmt.Errorf("локальная ветка %s сменила исходную историю доски: %w", name, err)
+			}
+			// The published range already represents this local prefix.
+			// Replay only the commits added while its push was in flight.
+			if _, err := git("merge-base", "--is-ancestor", published.local, fork); err != nil {
+				fork = published.local
+			}
 		}
 		candidate := remote
 		if fork != local {
@@ -72,29 +89,54 @@ func Push(root string) (string, error) {
 				return "", err
 			}
 		}
-		out, pushErr, err = publish(root, git, push, branch, local, remote, candidate)
+		sent, out, pushErr, err := publish(root, git, push, branch, local, remote, candidate)
+		if sent {
+			published.local, published.remote = local, candidate
+		}
+		if errors.Is(err, errLocalAdvanced) {
+			lastErr = err
+			continue
+		}
 		if err != nil {
 			return "", err
 		}
 		if pushErr == nil {
 			return ", запушено после обновления " + name, nil
 		}
-		if !branchMoved(out, branch) {
+		if !branchMoved(out, branch, pushErr) {
 			return "", pushErr
 		}
+		lastErr = pushErr
 	}
-	return "", fmt.Errorf("origin/%s продолжает меняться: %w", name, pushErr)
+	return "", fmt.Errorf("публикация доски: %s продолжает меняться: %w", name, lastErr)
 }
 
-func branchMoved(output, branch string) bool {
+var changedExpectedRef = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64}) but expected ([0-9a-f]{40}|[0-9a-f]{64})\b`)
+
+func branchMoved(output, branch string, pushErr error) bool {
 	rejected := false
 	for _, line := range strings.Split(output, "\n") {
 		fields := strings.Split(line, "\t")
 		if len(fields) != 3 {
 			continue
 		}
-		if rejected || fields[0] != "!" || !strings.HasSuffix(fields[1], ":"+branch) ||
-			(fields[2] != "[rejected] (fetch first)" && fields[2] != "[rejected] (non-fast-forward)") {
+		if rejected || fields[0] != "!" || !strings.HasSuffix(fields[1], ":"+branch) {
+			return false
+		}
+		switch fields[2] {
+		case "[rejected] (fetch first)", "[rejected] (non-fast-forward)":
+		case "[remote rejected] (failed to update ref)":
+			// receive-pack can advertise the old SHA and discover the
+			// concurrent update only when it tries to lock the branch.
+			if pushErr == nil {
+				return false
+			}
+			_, detail, found := strings.Cut(pushErr.Error(), "cannot lock ref '"+branch+"': is at ")
+			match := changedExpectedRef.FindStringSubmatch(detail)
+			if !found || match == nil || match[1] == match[2] {
+				return false
+			}
+		default:
 			return false
 		}
 		rejected = true
@@ -144,55 +186,60 @@ func replay(root string, git func(...string) (string, error), fork, local, remot
 	return stagedGit("rev-parse", "HEAD")
 }
 
-func publish(root string, git, push func(...string) (string, error), branch, local, remote, candidate string) (pushOutput string, pushErr, err error) {
+var errLocalAdvanced = errors.New("локальный HEAD изменился во время публикации доски")
+
+func publish(root string, git, push func(...string) (string, error), branch, local, remote, candidate string) (sent bool, pushOutput string, pushErr, err error) {
 	lock, err := drafttx.Acquire(root)
 	if err != nil {
-		return "", nil, err
+		return false, "", nil, err
 	}
 	prepared := prepareLocal(git, branch, local, candidate)
 	closeErr := lock.Close()
 	if prepared != nil {
-		return "", nil, prepared
+		return false, "", nil, prepared
 	}
 	if closeErr != nil {
-		return "", nil, closeErr
+		return false, "", nil, closeErr
 	}
 	// Git hooks may call taskctl. Neither the initial push nor a retry runs
 	// while the common board lock is held.
 	if candidate != remote {
 		if out, err := push("origin", candidate+":"+branch); err != nil {
-			return out, err, nil
+			return false, out, err, nil
 		}
 	}
 	lock, err = drafttx.Acquire(root)
 	if err != nil {
-		return "", nil, fmt.Errorf("доска опубликована, локальный замок недоступен: %w", err)
+		return true, "", nil, fmt.Errorf("доска опубликована, локальный замок недоступен: %w", err)
 	}
 	defer lock.Close()
 	if err := prepareLocal(git, branch, local, candidate); err != nil {
-		return "", nil, fmt.Errorf("доска опубликована, локальное дерево не обновлено: %w", err)
+		return true, "", nil, fmt.Errorf("доска опубликована, локальное дерево не обновлено: %w", err)
 	}
 	if _, err := git("read-tree", "-m", "-u", local, candidate); err != nil {
-		return "", nil, fmt.Errorf("доска опубликована, локальное дерево не обновлено: %w", err)
+		return true, "", nil, fmt.Errorf("доска опубликована, локальное дерево не обновлено: %w", err)
 	}
 	if _, err := git("update-ref", branch, candidate, local); err != nil {
 		_, rollbackErr := git("read-tree", "-m", "-u", candidate, local)
 		if rollbackErr != nil {
-			return "", nil, fmt.Errorf("локальная ветка изменилась, рабочее дерево требует сверки: %v; %w", err, rollbackErr)
+			return true, "", nil, fmt.Errorf("локальная ветка изменилась, рабочее дерево требует сверки: %v; %w", err, rollbackErr)
 		}
-		return "", nil, fmt.Errorf("доска опубликована, локальная ветка изменилась: %w", err)
+		return true, "", nil, fmt.Errorf("доска опубликована, локальная ветка изменилась: %w", err)
 	}
-	return "", nil, nil
+	return true, "", nil, nil
 }
 
 func prepareLocal(git func(...string) (string, error), branch, local, candidate string) error {
-	head, err := git("rev-parse", "HEAD")
-	if err != nil || head != local {
-		return fmt.Errorf("локальный HEAD изменился во время подготовки публикации доски")
-	}
 	current, err := git("symbolic-ref", "--quiet", "HEAD")
 	if err != nil || current != branch {
 		return fmt.Errorf("рабочая ветка изменилась во время подготовки публикации доски")
+	}
+	head, err := git("rev-parse", "HEAD")
+	if err != nil {
+		return err
+	}
+	if head != local {
+		return errLocalAdvanced
 	}
 	if _, err := git("read-tree", "--dry-run", "-m", "-u", local, candidate); err != nil {
 		return fmt.Errorf("локальные правки мешают обновлению доски: %w", err)

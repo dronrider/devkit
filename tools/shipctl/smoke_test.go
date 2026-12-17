@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -191,7 +192,27 @@ func TestSmokePublishesAfterOriginAdvances(t *testing.T) {
 		gitT(t, peer, "commit", "--allow-empty", "-qm", "XR-150 шаг независимой задачи")
 	}
 	gitT(t, peer, "push")
-	remote := gitT(t, peer, "rev-parse", "HEAD")
+	beforeRetry := gitT(t, peer, "rev-parse", "HEAD")
+	hooks := t.TempDir()
+	gitT(t, root, "config", "core.hooksPath", hooks)
+	firstPush, retryPush, localEdit := filepath.Join(hooks, "first"), filepath.Join(hooks, "retry"), filepath.Join(hooks, "local-edit")
+	script := fmt.Sprintf(`#!/bin/sh
+set -e
+if [ -f %q ] && [ ! -f %q ]; then
+  touch %q
+  git -C %q commit --allow-empty -qm 'XR-150 продвинул main во время повтора'
+  git -C %q push
+elif [ -f %q ] && [ ! -f %q ]; then
+  touch %q
+  echo "соседняя правка" > docs/tasks/local.md
+  git add docs/tasks/local.md
+  git commit -qm 'docs(tasks): независимая запись' -- docs/tasks/local.md
+fi
+touch %q
+`, firstPush, retryPush, retryPush, peer, peer, retryPush, localEdit, localEdit, firstPush)
+	if err := os.WriteFile(filepath.Join(hooks, "pre-push"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
 
 	write(t, root, "staged.txt", "staged\n")
 	gitT(t, root, "add", "staged.txt")
@@ -204,17 +225,28 @@ func TestSmokePublishesAfterOriginAdvances(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	head := gitT(t, root, "rev-parse", "--short", "HEAD")
-	if !strings.Contains(msg, "коммит "+head+", запушено после обновления main") {
+	smoke := gitT(t, root, "rev-parse", "--short", "HEAD^")
+	if !strings.Contains(msg, "коммит "+smoke+", запушено после обновления main") {
 		t.Fatalf("отчёт о повторе: %s", msg)
 	}
-	if gitT(t, root, "rev-parse", "HEAD~2") != remote ||
+	remote := gitT(t, peer, "rev-parse", "HEAD")
+	if remote == beforeRetry || gitT(t, root, "rev-parse", "HEAD~3") != remote ||
 		gitT(t, root, "rev-parse", "HEAD") != gitT(t, bare, "rev-parse", "main") {
 		t.Fatal("обе отметки должны быть опубликованы поверх актуального origin/main")
 	}
-	backup := gitT(t, root, "for-each-ref", "--format=%(objectname)", "refs/devkit/board-before-publish/")
-	if backup == "" || gitT(t, root, "rev-parse", backup+"^") != first {
-		t.Fatalf("потеряна исходная локальная история: %s", backup)
+	backups := strings.Fields(gitT(t, root, "for-each-ref", "--format=%(objectname)", "refs/devkit/board-before-publish/"))
+	if len(backups) != 2 {
+		t.Fatalf("ожидались две локальные вершины: %v", backups)
+	}
+	original := backups[0]
+	if gitT(t, root, "show", "--format=%s", "--no-patch", original) != "docs(tasks): независимая запись" {
+		original = backups[1]
+	}
+	if got := gitT(t, root, "rev-parse", original+"^^"); got != first {
+		t.Fatalf("потеряна исходная локальная история: %s", got)
+	}
+	if got := gitT(t, bare, "show", "main:docs/tasks/local.md"); got != "соседняя правка" {
+		t.Fatalf("независимая локальная запись: %s", got)
 	}
 	for _, id := range []string{"XR-009", "XR-010"} {
 		doc := gitT(t, bare, "show", "main:docs/tasks/"+id+".md")
@@ -224,6 +256,32 @@ func TestSmokePublishesAfterOriginAdvances(t *testing.T) {
 	}
 	if status := gitT(t, root, "status", "--porcelain", "--", "staged.txt", "untracked.txt"); status != "A  staged.txt\n?? untracked.txt" {
 		t.Fatalf("локальные файлы: %s", status)
+	}
+}
+
+func TestSmokePreservesServerRefusal(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, rowCheck)
+	deployedCheckTask(t, root, "XR-009", "")
+	bare := addRemote(t, root)
+	remote := gitT(t, bare, "rev-parse", "main")
+	attempts := filepath.Join(t.TempDir(), "push-attempts")
+	hook := fmt.Sprintf("#!/bin/sh\necho push >> %q\necho 'board publication denied' >&2\nexit 1\n", attempts)
+	if err := os.WriteFile(filepath.Join(bare, "hooks", "pre-receive"), []byte(hook), 0755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := cmdSmoke(root, SmokeParams{ID: "XR-009", Push: true})
+	if err == nil || !strings.Contains(err.Error(), "board publication denied") {
+		t.Fatalf("отказ сервера должен быть виден: %v", err)
+	}
+	if data, err := os.ReadFile(attempts); err != nil || string(data) != "push\n" {
+		t.Fatalf("сервер должен получить один пуш: %q, %v", data, err)
+	}
+	if gitT(t, bare, "rev-parse", "main") != remote || gitT(t, root, "rev-parse", "HEAD^") != remote {
+		t.Fatal("серверный отказ должен сохранить отметку только локально")
+	}
+	if doc := gitT(t, root, "show", "HEAD:docs/tasks/XR-009.md"); !strings.Contains(doc, smokeNote) {
+		t.Fatalf("отметка потеряна: %s", doc)
 	}
 }
 

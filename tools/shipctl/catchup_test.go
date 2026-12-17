@@ -427,6 +427,16 @@ func advanceBeforeGitCommand(t *testing.T, work, head, match string) {
 
 func TestMergePublicationKeepsFirstTrainOnLocalRefusal(t *testing.T) {
 	t.Parallel()
+	mergePublicationKeepsBoundaryOnLocalRefusal(t, false)
+}
+
+func TestOrdinaryMergeKeepsBoundaryOnLocalRefusal(t *testing.T) {
+	t.Parallel()
+	mergePublicationKeepsBoundaryOnLocalRefusal(t, true)
+}
+
+func mergePublicationKeepsBoundaryOnLocalRefusal(t *testing.T, ordinary bool) {
+	t.Helper()
 	root, calls := setup(t, rowInProg, "")
 	origin := addRemote(t, root)
 	base := gitT(t, root, "rev-parse", "main")
@@ -439,9 +449,19 @@ func TestMergePublicationKeepsFirstTrainOnLocalRefusal(t *testing.T) {
 	if err := os.WriteFile(hook, []byte(probe), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	first := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "true"})
-	if len(first) != 1 || !first[0].Failed || !strings.Contains(first[0].Line, "опубликована") {
-		t.Fatalf("публикация должна пройти, локальное слияние должно остановиться: %+v", first)
+	if ordinary {
+		_, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: "true"})
+		if err == nil || !strings.Contains(err.Error(), "опубликована") {
+			t.Fatalf("обычная публикация должна пройти, локальное слияние должно остановиться: %v", err)
+		}
+		if tag := gitT(t, origin, "tag", "--list", "deployed"); tag != "" {
+			t.Fatalf("обычная публикация запушила тег: %s", tag)
+		}
+	} else {
+		first := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "true"})
+		if len(first) != 1 || !first[0].Failed || !strings.Contains(first[0].Line, "опубликована") {
+			t.Fatalf("публикация должна пройти, локальное слияние должно остановиться: %+v", first)
+		}
 	}
 	if got := gitT(t, root, "rev-parse", "main"); got != base {
 		t.Fatalf("локальная правка должна остановить fast-forward на %s, получен %s", base, got)

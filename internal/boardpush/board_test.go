@@ -1,6 +1,10 @@
 package boardpush
 
-import "testing"
+import (
+	"errors"
+	"strings"
+	"testing"
+)
 
 func TestCloseRowsPreservesUnrelatedMove(t *testing.T) {
 	const table = "| ID | Задача |\n|---|---|\n"
@@ -36,9 +40,13 @@ func TestAppendArchivePreservesExistingRows(t *testing.T) {
 func TestBranchMovedPreservesPublicationRefusals(t *testing.T) {
 	const main = "refs/heads/main"
 	const result = "!\trefs/heads/main:" + main + "\t"
-	if !branchMoved(result+"[rejected] (fetch first)\n", main) ||
-		!branchMoved(result+"[rejected] (non-fast-forward)\n", main) {
+	if !branchMoved(result+"[rejected] (fetch first)\n", main, nil) ||
+		!branchMoved(result+"[rejected] (non-fast-forward)\n", main, nil) {
 		t.Fatal("отказ из-за продвижения main должен допускать повтор")
+	}
+	race := errors.New("cannot lock ref '" + main + "': is at " + strings.Repeat("a", 40) + " but expected " + strings.Repeat("b", 40))
+	if !branchMoved(result+"[remote rejected] (failed to update ref)\n", main, race) {
+		t.Fatal("продвижение main между объявлением refs и приёмом пуша должно допускать повтор")
 	}
 	for _, output := range []string{
 		result + "[remote rejected] (pre-receive hook declined)\n",
@@ -46,7 +54,7 @@ func TestBranchMovedPreservesPublicationRefusals(t *testing.T) {
 		result + "[rejected] (fetch first)\n!\trefs/tags/deployed:refs/tags/deployed\t[remote rejected] (hook declined)\n",
 		"",
 	} {
-		if branchMoved(output, main) {
+		if branchMoved(output, main, errors.New("permission denied")) {
 			t.Fatalf("публикация должна остановиться: %s", output)
 		}
 	}

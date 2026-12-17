@@ -324,7 +324,7 @@ func cmdSmoke(root string, p SmokeParams) (string, error) {
 			return "", fmt.Errorf("отметка поставлена (коммит %s), публикация доски остановилась: %w", hash, err)
 		}
 		if tail != "" {
-			hash, err = git(root, "rev-parse", "--short", "HEAD")
+			hash, err = git(root, "log", "-1", "--format=%h", "--fixed-strings", "--grep="+subject)
 			if err != nil {
 				return "", err
 			}

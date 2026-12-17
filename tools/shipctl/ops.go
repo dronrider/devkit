@@ -2233,15 +2233,15 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		return "", errMergeMainChanged
 	}
 	args := []string{"push", "origin", target + ":refs/heads/" + main}
-	createDeployTag := false
-	if train && base != sha && !hasTag(root) {
+	firstDeploy := false
+	if base != sha && !hasTag(root) {
 		documentation, err := rangeDocsOnly(root, base, sha)
 		if err != nil {
 			return "", err
 		}
-		createDeployTag = !documentation
+		firstDeploy = !documentation
 	}
-	if createDeployTag {
+	if train && firstDeploy {
 		// Иначе origin после успешного пуша и отказа локального ff
 		// получит код без начала окна поезда.
 		args = []string{"push", "--atomic", "origin", target + ":refs/heads/" + main, base + ":refs/tags/" + deployTag}
@@ -2252,12 +2252,19 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		}
 		return "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена:\n%s", id, cmdoutFrame(root, "git-push", out))
 	}
-	if createDeployTag {
+	if train && firstDeploy {
 		if _, err := git(root, "tag", "--no-sign", deployTag, base); err != nil {
 			return "", fmt.Errorf("%s опубликована, локальная точка выката не записана: %w", id, err)
 		}
 	}
 	if err := mergeLocalCandidate(root, main, target); err != nil {
+		// The queue can take over an ordinary merge once its code is in
+		// origin. Its first deployment still starts before that code.
+		if !train && firstDeploy {
+			if _, tagErr := git(root, "tag", "--no-sign", deployTag, base); tagErr != nil {
+				return "", fmt.Errorf("%s опубликована, локальный fast-forward не прошёл и граница выката не записана: %v; %w", id, tagErr, err)
+			}
+		}
 		return "", fmt.Errorf("%s опубликована, выкат ждёт синхронизации локальной ветки: %w", id, err)
 	}
 	return recordHash, nil

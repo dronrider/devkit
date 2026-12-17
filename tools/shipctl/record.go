@@ -110,8 +110,10 @@ func inRecord(rec []string, sha string) bool {
 }
 
 const (
-	firstDeployNote  = "- начало первого выката "
-	singleDeployNote = "- одиночный выкат от "
+	firstDeployNote       = "- начало первого выката "
+	singleDeployNote      = "- одиночный выкат от "
+	failedFirstDeployNote = "- требуется сверка первого выката "
+	installedFirstNote    = "- подтверждён первый выкат "
 )
 
 // recordMerge дописывает в файл задачи коммиты слитого диапазона и коммитит
@@ -165,48 +167,77 @@ func recordMergeRange(root, id, base, head, boundary string) (string, error) {
 	return recordMergeWithBoundary(root, id, strings.Split(shas, "\n"), boundary)
 }
 
-func pendingFirstDeploy(root, main string, b *board) (string, []string, error) {
-	var base string
-	var active []string
-	for _, section := range []string{"in-progress", "blocked"} {
+type firstDeployState struct {
+	base, installed string
+	active, failed  []string
+}
+
+func firstDeployOnBoard(root, main string, b *board) (state firstDeployState, err error) {
+	for _, section := range []string{"in-progress", "blocked", "check"} {
 		for _, row := range b.sects[section] {
 			doc, err := readTaskDocAt(root, main, row.ID)
 			if err != nil {
-				return "", nil, err
+				return state, err
 			}
 			for _, line := range taskform.SectionLines(doc, taskform.Merged) {
-				sha, ok := strings.CutPrefix(strings.TrimSpace(line), singleDeployNote)
-				if ok {
-					active = append(active, row.ID)
-				} else {
-					sha, ok = strings.CutPrefix(strings.TrimSpace(line), firstDeployNote)
-				}
-				if !ok {
+				line = strings.TrimSpace(line)
+				if sha, ok := strings.CutPrefix(line, installedFirstNote); ok {
+					if err := checkFirstDeploySHA(root, main, row.ID, sha); err != nil {
+						return state, err
+					}
+					if state.installed == "" {
+						state.installed = sha
+					} else if _, err := git(root, "merge-base", "--is-ancestor", state.installed, sha); err == nil {
+						state.installed = sha
+					} else if _, err := git(root, "merge-base", "--is-ancestor", sha, state.installed); err != nil {
+						return state, fmt.Errorf("подтверждённые первые выкаты разошлись: %w", err)
+					}
 					continue
 				}
-				if (len(sha) != 40 && len(sha) != 64) || !isSha(sha) {
-					return "", nil, fmt.Errorf("%s: некорректная граница первого выката", row.ID)
+				if section == "check" {
+					continue
 				}
-				if _, err := git(root, "merge-base", "--is-ancestor", sha, main); err != nil {
-					return "", nil, fmt.Errorf("%s: граница первого выката вне истории main: %w", row.ID, err)
+				sha, ok := strings.CutPrefix(line, firstDeployNote)
+				if !ok {
+					if start, found := strings.CutPrefix(line, singleDeployNote); found {
+						sha = start
+						state.active = append(state.active, row.ID)
+					} else if failed, found := strings.CutPrefix(line, failedFirstDeployNote); found {
+						base, installed, _ := strings.Cut(failed, " ")
+						if err := checkFirstDeploySHA(root, main, row.ID, installed); err != nil {
+							return state, err
+						}
+						sha = base
+						state.failed = append(state.failed, row.ID)
+					} else {
+						continue
+					}
 				}
-				if base == "" {
-					base = sha
-				} else if base, err = git(root, "merge-base", base, sha); err != nil {
-					return "", nil, err
+				if err := checkFirstDeploySHA(root, main, row.ID, sha); err != nil {
+					return state, err
+				}
+				if state.base == "" {
+					state.base = sha
+				} else if state.base, err = git(root, "merge-base", state.base, sha); err != nil {
+					return state, err
 				}
 			}
 		}
 	}
-	return base, active, nil
+	return state, nil
 }
 
-func clearFirstDeploy(root, id string) error {
-	_, err := editFirstDeploy(root, id, "")
-	return err
+func checkFirstDeploySHA(root, main, id, sha string) error {
+	if (len(sha) != 40 && len(sha) != 64) || !isSha(sha) {
+		return fmt.Errorf("%s: некорректная граница первого выката", id)
+	}
+	if _, err := git(root, "merge-base", "--is-ancestor", sha, main); err != nil {
+		return fmt.Errorf("%s: граница первого выката вне истории main: %w", id, err)
+	}
+	return nil
 }
 
-func editFirstDeploy(root, id, release string) (bool, error) {
+func editFirstDeploy(root, id, prefix, replacement string) (bool, error) {
 	path := taskFilePath(root, id)
 	doc, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -216,12 +247,94 @@ func editFirstDeploy(root, id, release string) (bool, error) {
 		return false, err
 	}
 	for _, line := range taskform.SectionLines(string(doc), taskform.Merged) {
-		if strings.HasPrefix(strings.TrimSpace(line), singleDeployNote) {
-			body := strings.Replace(string(doc), line+"\n", release, 1)
+		if strings.HasPrefix(strings.TrimSpace(line), prefix) {
+			body := strings.Replace(string(doc), line+"\n", replacement, 1)
 			return true, os.WriteFile(path, []byte(body), 0644)
 		}
 	}
 	return false, nil
+}
+
+// resolveFirstDeployment records an observed result without running a deploy.
+// cmdShip holds the regular conveyor lock while the result is committed.
+func resolveFirstDeployment(root string, p ShipParams) (string, error) {
+	if !touchIDRe.MatchString(p.ResolveFirst) || (p.Outcome != "installed" && p.Outcome != "not-installed") ||
+		p.Deploy != "" || p.Drain {
+		return "", fmt.Errorf("нужны --resolve-first ID и --outcome installed или not-installed, без --deploy и --drain")
+	}
+	main, err := preflightMain(root)
+	if err != nil {
+		return "", err
+	}
+	branch, err := git(root, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil || branch != "refs/heads/"+main {
+		return "", fmt.Errorf("сверку первого выката нужно записать из ветки %s", main)
+	}
+	if err := prepareMergeMain(root, main, true); err != nil {
+		return "", err
+	}
+	id := p.ResolveFirst
+	doc, err := readTaskDocAt(root, main, id)
+	if err != nil {
+		return "", err
+	}
+	var base, installed string
+	for _, line := range taskform.SectionLines(doc, taskform.Merged) {
+		if result, ok := strings.CutPrefix(strings.TrimSpace(line), failedFirstDeployNote); ok {
+			base, installed, _ = strings.Cut(result, " ")
+		}
+	}
+	if base == "" {
+		return "", fmt.Errorf("%s не ждёт сверки исхода первого выката", id)
+	}
+	for _, sha := range []string{base, installed} {
+		if err := checkFirstDeploySHA(root, main, id, sha); err != nil {
+			return "", err
+		}
+	}
+	plan, err := resolveDeploy(root, "")
+	if err != nil {
+		return "", err
+	}
+	doPush := p.Push || plan.autonomous
+	path := "docs/tasks/" + id + ".md"
+	paths := []string{path}
+	if p.Outcome == "installed" {
+		paths = append(paths, "docs/TASKS.md")
+	}
+	if err := requireCleanScoped(root, paths); err != nil {
+		return "", err
+	}
+	result := firstDeployNote + base
+	if p.Outcome == "installed" {
+		if _, err := taskMove(root, id, "check"); err != nil {
+			return "", err
+		}
+		result = installedFirstNote + installed
+	}
+	changed, err := editFirstDeploy(root, id, failedFirstDeployNote, result+"\n")
+	if err != nil {
+		return "", err
+	}
+	if !changed {
+		return "", fmt.Errorf("%s: запись о сверке первого выката изменилась", id)
+	}
+	hash, err := commitPaths(root, fmt.Sprintf("docs(tasks): %s исход первого выката подтверждён", id), paths)
+	if err != nil {
+		return "", err
+	}
+	if doPush {
+		if _, err := boardpush.Push(root); err != nil {
+			return "", fmt.Errorf("исход записан в коммите %s, публикация остановилась: %w", hash, err)
+		}
+	}
+	if p.Outcome == "installed" {
+		if err := finishSingleDeploy(root, installed, doPush); err != nil {
+			return "", fmt.Errorf("установка подтверждена, точка выката не опубликована: %w", err)
+		}
+		return fmt.Sprintf("%s: установка %s подтверждена, строка в Check, коммит %s", id, installed, hash), nil
+	}
+	return fmt.Sprintf("%s: отсутствие установки подтверждено, задача доступна в поезде, коммит %s", id, hash), nil
 }
 
 // Пометки о переводе в Check после выката. Строка «выкачено» без перевода это

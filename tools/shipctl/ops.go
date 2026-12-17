@@ -19,6 +19,7 @@ import (
 	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/merged"
 	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/trace"
 )
 
@@ -802,6 +803,45 @@ func syncDeployTag(root string) error {
 	return err
 }
 
+func finishSingleDeploy(root, installed string, push bool) error {
+	if push {
+		if err := syncDeployTag(root); err != nil {
+			return err
+		}
+	}
+	if !hasTag(root) {
+		return nil
+	}
+	current, err := git(root, "rev-parse", "--verify", deployTag+"^{commit}")
+	if err != nil {
+		return err
+	}
+	if _, err := git(root, "merge-base", "--is-ancestor", installed, current); err == nil && current != installed {
+		return nil
+	}
+	if _, err := git(root, "merge-base", "--is-ancestor", current, installed); err != nil {
+		return fmt.Errorf("точка выката и установленный снимок разошлись: %w", err)
+	}
+	if push {
+		ref := "refs/tags/" + deployTag
+		out, err := git(root, "ls-remote", "--refs", "origin", ref)
+		if err != nil {
+			return err
+		}
+		expected, _, _ := strings.Cut(out, "\t")
+		if expected != "" && expected != current && expected != installed {
+			if _, err := git(root, "merge-base", "--is-ancestor", expected, installed); err != nil {
+				return fmt.Errorf("тег %s изменился после сверки установленного снимка: %w", deployTag, err)
+			}
+		}
+		if _, err := git(root, "push", "--force-with-lease="+ref+":"+expected, "origin", installed+":"+ref); err != nil {
+			return err
+		}
+	}
+	_, err = git(root, "tag", "--no-sign", "-f", deployTag, installed)
+	return err
+}
+
 // stray это осиротевшая задача: код в окне выката есть, а строка ушла из
 // In progress (руками в Blocked, обратно в Backlog, в Check мимо ship).
 type stray struct{ ID, Sect string }
@@ -849,11 +889,11 @@ func trainTasks(root, main string, b *board) (train []string, strays []stray, er
 	if hasTag(root) {
 		return trainTasksFrom(root, deployTag, main, b)
 	}
-	base, _, err := pendingFirstDeploy(root, main, b)
+	state, err := firstDeployOnBoard(root, main, b)
 	if err != nil {
 		return nil, nil, err
 	}
-	return trainTasksFrom(root, base, main, b)
+	return trainTasksFrom(root, state.base, main, b)
 }
 
 func trainTasksFrom(root, base, main string, b *board) (train []string, strays []stray, err error) {
@@ -1479,12 +1519,12 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			base, active, err := pendingFirstDeploy(root, tip, b)
+			state, err := firstDeployOnBoard(root, tip, b)
 			if err != nil {
 				return "", err
 			}
-			if slices.Contains(active, p.ID) {
-				if err := releaseFirstDeploy(root, main, p.ID, tip, base); err != nil {
+			if slices.Contains(state.active, p.ID) {
+				if err := publishFirstDeployState(root, main, p.ID, tip, firstDeployNote+state.base); err != nil {
 					return "", fmt.Errorf("%s слита, передача первого выката в поезд не опубликована: %w", p.ID, err)
 				}
 			}
@@ -1509,14 +1549,14 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// При публикации тега начальную границу уже сохранил push.
 	if p.Train && !docsRange {
 		if _, err := git(root, "rev-parse", "--verify", deployTag); err != nil {
-			base, _, err := pendingFirstDeploy(root, preSha, b)
+			state, err := firstDeployOnBoard(root, preSha, b)
 			if err != nil {
 				return "", err
 			}
-			if base == "" {
-				base = preSha
+			if state.base == "" {
+				state.base = preSha
 			}
-			if _, err := git(root, "tag", "--no-sign", deployTag, base); err != nil {
+			if _, err := git(root, "tag", "--no-sign", deployTag, state.base); err != nil {
 				return "", err
 			}
 		}
@@ -1550,9 +1590,6 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		}
 		if _, err := boardpush.Push(root); err != nil {
 			return fmt.Errorf("%s: %v", failed, err)
-		}
-		if err := pushTag(root); err != nil {
-			return err
 		}
 		msg = append(msg, note)
 		return nil
@@ -1618,6 +1655,26 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if deploy.warn != "" && !p.Train {
 		msg = append(msg, "предупреждение: "+deploy.warn)
 	}
+	installedSHA, err := git(root, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	firstDoc, err := readTaskDocAt(root, installedSHA, p.ID)
+	if err != nil {
+		return "", err
+	}
+	wasFirst := false
+	for _, line := range taskform.SectionLines(firstDoc, taskform.Merged) {
+		wasFirst = wasFirst || strings.HasPrefix(strings.TrimSpace(line), singleDeployNote)
+	}
+	deployFailed := func(cause error) error {
+		if wasFirst {
+			if err := publishFirstDeployState(root, main, p.ID, installedSHA, failedFirstDeployNote+preSha+" "+installedSHA); err != nil {
+				return fmt.Errorf("%w; запись исхода первого выката не опубликована: %v", cause, err)
+			}
+		}
+		return cause
+	}
 	switch {
 	case len(comps) > 0:
 		// При частичном выкате отчёт сохраняет имена компонентов,
@@ -1631,7 +1688,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 				doneNote = "; уже выкачены: " + strings.Join(done, ", ")
 			}
 			note := notify(root, p.ID, fmt.Sprintf("%s: выкат %s, компонент %s %s", filepath.Base(root), p.ID, failedComp.Name, short), full+"\n"+outSummary)
-			return "", fmt.Errorf("слито, но компонент %s выкатом %s, задача остаётся в In progress%s:\n%s%s", failedComp.Name, full, doneNote, outSummary, note)
+			return "", deployFailed(fmt.Errorf("слито, но компонент %s выкатом %s, задача остаётся в In progress%s:\n%s%s", failedComp.Name, full, doneNote, outSummary, note))
 		}
 		msg = append(msg, "выкат компонентов прошёл: "+strings.Join(done, ", "))
 	case deploy.run != "":
@@ -1639,7 +1696,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			short, full := deployProblem(deploy.run, timedOut, deploy.timeout)
 			outSummary := cmdoutFrame(root, "deploy", out)
 			note := notify(root, p.ID, fmt.Sprintf("%s: выкат %s %s", filepath.Base(root), p.ID, short), full+"\n"+outSummary)
-			return "", fmt.Errorf("слито, но выкат %s, задача остаётся в In progress:\n%s%s", full, outSummary, note)
+			return "", deployFailed(fmt.Errorf("слито, но выкат %s, задача остаётся в In progress:\n%s%s", full, outSummary, note))
 		}
 		msg = append(msg, "выкат прошёл")
 	case deploy.manual != "":
@@ -1650,22 +1707,25 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// Одиночный выкат это тоже точка последнего выката: если проект уже живёт
 	// с поездами (тег есть), тег двигается и здесь, иначе окно поезда тащило
 	// бы за собой давно выкаченные и закрытые задачи.
-	if doPush && !hasTag(root) {
-		// Другой клон мог открыть первый поезд, пока шёл одиночный выкат.
-		if err := syncDeployTag(root); err != nil {
-			return "", fmt.Errorf("выкат прошёл, точка выката не сверена: %w", err)
-		}
-	}
-	if hasTag(root) {
-		if _, err := git(root, "tag", "--no-sign", "-f", deployTag, main); err != nil {
-			return "", err
-		}
-	}
 	if _, err := taskMove(root, p.ID, "check"); err != nil {
+		if wasFirst && (len(comps) > 0 || deploy.run != "") {
+			reason, _, _ := strings.Cut(err.Error(), "\n")
+			receipt := installedFirstNote + installedSHA + "\n- " + movePendingNote + reason
+			if publishErr := publishFirstDeployState(root, main, p.ID, installedSHA, receipt); publishErr != nil {
+				return "", fmt.Errorf("установка прошла, перевод в Check отбит: %v; итог установки не опубликован: %w", err, publishErr)
+			}
+			return "", fmt.Errorf("установка подтверждена, перевод в Check ждёт доведения: %w", err)
+		}
 		return "", fmt.Errorf("слито, но доска не переведена: %v", err)
 	}
-	if err := clearFirstDeploy(root, p.ID); err != nil {
-		return "", fmt.Errorf("доска переведена, запись начала первого выката не снята: %w", err)
+	if wasFirst {
+		receipt := ""
+		if len(comps) > 0 || deploy.run != "" {
+			receipt = installedFirstNote + installedSHA + "\n"
+		}
+		if _, err := editFirstDeploy(root, p.ID, singleDeployNote, receipt); err != nil {
+			return "", fmt.Errorf("доска переведена, результат первого выката не записан: %w", err)
+		}
 	}
 	hash, err := commitBoard(root, fmt.Sprintf("docs(tasks): %s в Check", p.ID), p.ID)
 	if err != nil {
@@ -1676,8 +1736,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		msg = append(msg, fmt.Sprintf("признак провала (%s) снят переводом в Check, очередь выката свободна", failReason))
 	}
 	if err := push("доска запушена",
-		"выкат и перевод в Check прошли, но пуш доски не прошёл, повторить git push руками"); err != nil {
+		"выкат и перевод в Check прошли, публикация доски остановилась"); err != nil {
 		return "", err
+	}
+	if err := finishSingleDeploy(root, installedSHA, doPush); err != nil {
+		return "", fmt.Errorf("выкат и перевод в Check завершены, точка выката не опубликована: %w", err)
 	}
 	// Прогон сценария поднимается тут же: человека в окне у автономного выката
 	// нет, и без подъёма строка стояла бы в Check до следующей живой сессии,
@@ -1700,9 +1763,10 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 }
 
 type ShipParams struct {
-	Deploy string // явная команда выката; пустую подхватывает .devkit/deploy.local
-	Push   bool
-	Drain  bool // разлив: чистые отказы молчат нулём вместо ошибки (LLD DK-306)
+	Deploy                string // явная команда выката; пустую подхватывает .devkit/deploy.local
+	Push                  bool
+	Drain                 bool // разлив: чистые отказы молчат нулём вместо ошибки (LLD DK-306)
+	ResolveFirst, Outcome string
 }
 
 // cmdShip выкатывает задачи, слитые после предыдущего deployed, либо
@@ -1729,7 +1793,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if corpActive(root) {
 		return "", corpRefused("ship")
 	}
-	if p.Deploy != "" {
+	if p.Deploy != "" || p.ResolveFirst != "" || p.Outcome != "" {
 		if err := os.MkdirAll(filepath.Join(root, ".devkit"), 0755); err != nil {
 			return "", fmt.Errorf("каталог замка выката не создан: %w", err)
 		}
@@ -1748,6 +1812,9 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	defer unlock()
 	if err := guardAttempt(root); err != nil {
 		return "", err
+	}
+	if p.ResolveFirst != "" || p.Outcome != "" {
+		return resolveFirstDeployment(root, p)
 	}
 	main, err := preflightMain(root)
 	if err != nil {
@@ -1854,15 +1921,28 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	pendingBase, active, err := pendingFirstDeploy(root, shipSHA, b)
+	first, err := firstDeployOnBoard(root, shipSHA, b)
 	if err != nil {
 		return withTail("", err)
 	}
-	if len(active) > 0 {
-		return withTail(drainOr(p.Drain, fmt.Errorf("занят одиночный выкат %s", strings.Join(active, ", "))))
+	if len(first.active) > 0 {
+		return withTail(drainOr(p.Drain, fmt.Errorf("занят одиночный выкат %s", strings.Join(first.active, ", "))))
+	}
+	if len(first.failed) > 0 {
+		return withTail(drainOr(p.Drain, fmt.Errorf("исход первого выката %s неизвестен; подтвердить через shipctl ship --resolve-first %s --outcome installed или not-installed", strings.Join(first.failed, ", "), first.failed[0])))
 	}
 	if baseErr != nil {
-		baseSHA = pendingBase
+		baseSHA = first.base
+	}
+	if first.installed != "" && (baseSHA == "" || baseSHA != first.installed) {
+		if _, err := git(root, "merge-base", "--is-ancestor", baseSHA, first.installed); err == nil || baseSHA == "" {
+			if baseErr == nil {
+				if err := finishSingleDeploy(root, first.installed, false); err != nil {
+					return withTail("", err)
+				}
+			}
+			baseSHA = first.installed
+		}
 	}
 	busy, err := checkQueue(root, shipSHA, b)
 	if err != nil {
@@ -1924,11 +2004,8 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Раскладка компонентов считает дифф от тега deployed до main (решение
-	// «безветки», DK-894): то же окно, каким trainTasks уже собрал состав
-	// выше, поэтому тег точно есть. Путь мимо раскладки это тот же отказ, что
-	// у merge, но под --drain он не громче обычного предусловия: код ещё не
-	// запушен и не выкачен, чинить конфиг можно тем же тиком следующего захода.
+	// Компоненты считаются по тому же baseSHA..shipSHA, что и состав
+	// поезда. Первый выкат может взять базу из записи задачи (DK-1822).
 	var comps []deployComponent
 	if p.Deploy == "" && deploy.autonomous {
 		paths, perr := mergeRangePaths(root, baseSHA, shipSHA)
@@ -2260,12 +2337,18 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 			if err != nil {
 				return "", err
 			}
-			firstBase, _, err = pendingFirstDeploy(root, base, b)
+			state, err := firstDeployOnBoard(root, base, b)
 			if err != nil {
 				return "", err
 			}
+			firstBase = state.base
 			if firstBase == "" {
 				firstBase = base
+			}
+			if state.installed != "" {
+				if _, err := git(root, "merge-base", "--is-ancestor", firstBase, state.installed); err == nil {
+					firstBase = state.installed
+				}
 			}
 		}
 	}
@@ -2325,7 +2408,7 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		// The queue can take over an ordinary merge once its code is in
 		// origin. Its first deployment still starts before that code.
 		if !train && firstBase != "" {
-			if publishErr := releaseFirstDeploy(root, main, id, target, firstBase); publishErr != nil {
+			if publishErr := publishFirstDeployState(root, main, id, target, firstDeployNote+firstBase); publishErr != nil {
 				return "", fmt.Errorf("%s опубликована, локальный fast-forward не прошёл: %v; передача первого выката: %w", id, err, publishErr)
 			}
 			if _, tagErr := git(root, "tag", "--no-sign", deployTag, firstBase); tagErr != nil {
@@ -2337,9 +2420,9 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 	return recordHash, nil
 }
 
-// Передача в поезд публикуется, когда одиночный выкат остановился до команды
-// установки. Остальные клоны видят решение в истории main.
-func releaseFirstDeploy(root, main, id, published, base string) error {
+// Исход первого одиночного выката публикуется в записи задачи поверх
+// актуального main. Другие клоны читают её до запуска установки.
+func publishFirstDeployState(root, main, id, published, state string) error {
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return err
@@ -2361,9 +2444,9 @@ func releaseFirstDeploy(root, main, id, published, base string) error {
 		if err != nil {
 			return err
 		}
-		changed, err := editFirstDeploy(tree, id, firstDeployNote+base+"\n")
+		changed, err := editFirstDeploy(tree, id, singleDeployNote, state+"\n")
 		if err == nil && changed {
-			_, err = commitPaths(tree, fmt.Sprintf("docs(tasks): %s передана в первый поезд", id), []string{"docs/tasks/" + id + ".md"})
+			_, err = commitPaths(tree, fmt.Sprintf("docs(tasks): %s состояние первого выката", id), []string{"docs/tasks/" + id + ".md"})
 		}
 		if err != nil || !changed {
 			cleanup()

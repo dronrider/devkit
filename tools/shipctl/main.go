@@ -64,6 +64,8 @@ const usageText = `shipctl: слияние и откат задач по пра�
                                   деплоя вдобавок ставит признак провала на
                                   первую задачу состава; тот же артефакт
                                   автоматически не выкатывается повторно
+  ship --resolve-first ID --outcome installed|not-installed [--push]
+                                  записать сверенный исход первого одиночного выката
   check-run [ID...] [--json]      поднять проверяющего по строкам Check без
                                   отметки smoke (все, когда ID не названы):
                                   отбор общий с выкатом, модель ярусом ревью,
@@ -295,6 +297,8 @@ func main() {
 		p := ShipParams{}
 		fs.StringVar(&p.Deploy, "deploy", "", "команда выката, без неё берётся из .devkit/deploy.local")
 		fs.BoolVar(&p.Push, "push", false, "запушить main, тег и доску после выката")
+		fs.StringVar(&p.ResolveFirst, "resolve-first", "", "ID задачи с неизвестным исходом первого одиночного выката")
+		fs.StringVar(&p.Outcome, "outcome", "", "проверенный исход первого выката: installed или not-installed")
 		fs.BoolVar(&p.Drain, "drain", false, "разлив: пустой поезд, занятая очередь, занятый конвейер, зависимость от провала и повтор неудачного выката молчат нулём; провал деплоя ставит признак провала")
 		needArgs(frame.ParseArgs(fs, args[1:]), 0, 0, "ship [--deploy \"cmd\"] [--push] [--drain]")
 		msg, err = cmdShip(root(*dir), p)

@@ -1,0 +1,153 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestOrdinaryFailedFirstDeploymentNeedsConfirmation(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "shipctl")
+	cmd := exec.Command("go", "build", "-o", bin, ".")
+	cmd.Env = append(os.Environ(), "GOWORK=off")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("сборка shipctl: %v\n%s", err, out)
+	}
+	for _, outcome := range []string{"installed", "not-installed"} {
+		t.Run(outcome, func(t *testing.T) {
+			root, _ := setup(t, rowInProg+rowInProg3, "")
+			firstDeployMoveFixture(t)
+			taskWithScenario(t, root, "XR-003")
+			origin := addRemote(t, root)
+			base := gitT(t, origin, "rev-parse", "main")
+			queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+			if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: "exit 27"}); err == nil ||
+				!strings.Contains(err.Error(), "выкат упал") {
+				t.Fatalf("первый выкат должен вернуть ошибку: %v", err)
+			}
+			peer := firstDeployPeer(t, origin)
+			queueBranch(t, peer, "XR-003", "xr-003-fix", "other.txt")
+			next := queueJSONItems(t, peer, QueueParams{Drain: true, Push: true, Test: "true"})
+			if len(next) != 1 || !next[0].Merged || gitT(t, origin, "rev-parse", "deployed") != base {
+				t.Fatalf("второй клон должен слить независимую задачу и сохранить границу: %+v", next)
+			}
+			marker := filepath.Join(t.TempDir(), "deployed")
+			deploy := fmt.Sprintf("touch %q", marker)
+			before, err := cmdShip(peer, ShipParams{Drain: true, Deploy: deploy})
+			if err != nil || !strings.Contains(before, "исход первого выката XR-001 неизвестен") {
+				t.Fatalf("разлив до сверки: %s, %v", before, err)
+			}
+			if _, err := cmdShip(peer, ShipParams{Deploy: deploy}); err == nil || !strings.Contains(err.Error(), "исход первого выката XR-001 неизвестен") {
+				t.Fatalf("ручной выкат до сверки: %v", err)
+			}
+			write(t, peer, ".devkit/deploy.local", "deploy = "+deploy+"\n")
+			confirm := exec.Command(bin, "-C", peer, "ship", "--resolve-first", "XR-001", "--outcome", outcome, "--push")
+			if out, err := confirm.CombinedOutput(); err != nil {
+				t.Fatalf("подтверждение %s: %v\n%s", outcome, err, out)
+			}
+			if _, err := os.Stat(marker); !os.IsNotExist(err) {
+				t.Fatalf("подтверждение запускало выкат: %v", err)
+			}
+			if outcome == "installed" {
+				gitT(t, origin, "cat-file", "-e", "deployed:feature.txt")
+				if _, err := git(origin, "cat-file", "-e", "deployed:other.txt"); err == nil {
+					t.Fatal("подтверждение одного выката захватило вторую задачу")
+				}
+				if _, err := cmdSmoke(peer, SmokeParams{ID: "XR-001", Push: true}); err != nil {
+					t.Fatalf("smoke подтверждённой задачи: %v", err)
+				}
+			}
+			want := "XR-001, XR-003"
+			if outcome == "installed" {
+				want = "XR-003"
+			}
+			msg, err := cmdShip(peer, ShipParams{Drain: true, Deploy: deploy})
+			if err != nil || !strings.Contains(msg, "поезд выкачен ("+want+")") {
+				t.Fatalf("выкат после сверки: %s, %v", msg, err)
+			}
+		})
+	}
+}
+
+func TestOrdinaryFirstDeploymentCompletesAfterCheckPushRace(t *testing.T) {
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	firstDeployMoveFixture(t)
+	taskWithScenario(t, root, "XR-003")
+	origin := addRemote(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	dir := t.TempDir()
+	bin, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	arm, started := filepath.Join(dir, "arm"), filepath.Join(dir, "started")
+	hook := fmt.Sprintf("#!/bin/sh\n[ -f %[1]q ] || exit 0\nmv %[1]q %[2]q\nDEVKIT_TEST_DEPLOY_ORIGIN=%[3]q DEVKIT_TEST_DEPLOY_DIR=%[4]q %[5]q -test.run '^TestOrdinaryFirstDeploymentPeer$' > %[4]q/helper.log 2>&1\n", arm, started, origin, dir, bin)
+	if err := os.WriteFile(filepath.Join(root, ".git", "hooks", "pre-push"), []byte(hook), 0755); err != nil {
+		t.Fatal(err)
+	}
+	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: fmt.Sprintf("touch %q", arm)})
+	helper, _ := os.ReadFile(filepath.Join(dir, "helper.log"))
+	if err != nil {
+		t.Fatalf("публикация Check после выката: %s, %v; второй клон: %s", msg, err, helper)
+	}
+	if _, err := os.Stat(started); err != nil {
+		t.Fatalf("хук публикации Check не запустил второй клон: %v", err)
+	}
+	gitT(t, origin, "cat-file", "-e", "main:other.txt")
+	gitT(t, origin, "cat-file", "-e", "deployed:feature.txt")
+	if _, err := git(origin, "cat-file", "-e", "deployed:other.txt"); err == nil {
+		t.Fatal("точка выката захватила независимую задачу")
+	}
+	peer := firstDeployPeer(t, origin)
+	if _, err := cmdSmoke(peer, SmokeParams{ID: "XR-001", Push: true}); err != nil {
+		t.Fatalf("первая задача должна ждать smoke в Check: %v", err)
+	}
+	if result, err := cmdShip(peer, ShipParams{Deploy: "true"}); err != nil || !strings.Contains(result, "поезд выкачен (XR-003)") {
+		t.Fatalf("следующий выкат должен взять только XR-003: %s, %v", result, err)
+	}
+}
+
+func firstDeployPeer(t *testing.T, origin string) string {
+	t.Helper()
+	peer := t.TempDir()
+	gitT(t, peer, "clone", origin, ".")
+	devkitDir(t, peer)
+	gitT(t, peer, "config", "user.name", "peer")
+	gitT(t, peer, "config", "user.email", "peer@test")
+	return peer
+}
+
+func firstDeployMoveFixture(t *testing.T) {
+	t.Helper()
+	bin := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))[0]
+	path := filepath.Join(bin, "taskctl")
+	stub, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `#!/bin/sh
+if [ "$3" = move ] && [ "$5" = check ] && [ "$6" != --dry-run ]; then
+  python3 - "$2/docs/TASKS.md" "$4" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+board = path.read_text()
+row = next(line for line in board.splitlines(keepends=True) if line.startswith("| " + sys.argv[2] + " |"))
+board = board.replace(row, "", 1)
+if "## Check\n\nНет.\n" in board:
+    table = "| ID | Задача | Тип | P | R | Ссылка |\n|--------|--------|-----|---|---|--------|\n"
+    board = board.replace("## Check\n\nНет.\n", "## Check\n\n" + table + row, 1)
+else:
+    board = board.replace("\n## Backlog", row + "\n## Backlog", 1)
+path.write_text(board)
+PY
+  exit $?
+fi
+`
+	if err := os.WriteFile(path, append([]byte(script), stub...), 0755); err != nil {
+		t.Fatal(err)
+	}
+}

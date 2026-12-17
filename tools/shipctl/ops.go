@@ -983,6 +983,8 @@ var errRebaseConflict = errors.New("конфликт ребейза")
 
 var errMergeMainChanged = errors.New("fast-forward не прошёл: main изменился, повторить слияние с проверками на новой базе")
 
+var errMainBehindOrigin = errors.New("локальная ветка отстала от origin")
+
 // redError это красный прогон вместе с разбором, чья краснота отбила
 // слияние. Разбор считается один раз, в момент записи журнала, и очередь
 // читает его отсюда, а не по тексту отказа.
@@ -1051,10 +1053,6 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	baseSHA, err := git(root, "rev-parse", "refs/heads/"+main)
-	if err != nil {
-		return "", err
-	}
 	// Тег точки выката подтягивается до расчёта очереди и состава поезда:
 	// чужой выкат на другой машине уже в origin, а по отставшему тегу его код
 	// попадает в окно deployed..main и роняет слияние воротами strays (DK-1251).
@@ -1064,6 +1062,13 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err := syncDeployTag(root); err != nil {
 			return "", err
 		}
+		if err := prepareMergeMain(root, main, p.queueStart != nil); err != nil {
+			return "", err
+		}
+	}
+	baseSHA, err := git(root, "rev-parse", "refs/heads/"+main)
+	if err != nil {
+		return "", err
 	}
 	branch, err := git(root, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
@@ -1191,6 +1196,14 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err := syncDeployTag(root); err != nil {
 			return "", err
 		}
+		if err := prepareMergeMain(root, main, p.queueStart != nil); err != nil {
+			return "", err
+		}
+		if current, err := git(root, "rev-parse", "refs/heads/"+main); err != nil {
+			return "", err
+		} else if current != baseSHA {
+			return "", errMergeMainChanged
+		}
 	}
 	// Занятая очередь держит выкат, а не main: инвариант «непроверенный выкат
 	// один» сказан про прод. Слияние на прод ничего не везёт, оно
@@ -1237,7 +1250,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		return "", fmt.Errorf("в ревью %s замечания без исхода, сначала закрыть их в docs/tasks/%s.md:\n%s",
 			p.ID, p.ID, strings.Join(open, "\n"))
 	}
-	// Конфиг выката и свежесть main проверяются до ребейза: ошибка после
+	// Конфиг выката проверяется до ребейза: ошибка после
 	// прогона тестов и слияния стоила бы куда дороже, чем сейчас.
 	deploy, err := resolveDeploy(root, p.Deploy)
 	if err != nil {
@@ -1258,9 +1271,6 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err := guardAttempt(root); err != nil {
 			return "", err
 		}
-	}
-	if err := freshMain(root, main); err != nil {
-		return "", err
 	}
 	// Ворота готовности проверяются до изменения ветки, в обоих режимах
 	// слияния. Отдельные проверки допускают исключение из файла задачи.
@@ -1385,6 +1395,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		full := fmt.Errorf("тесты после ребейза красные в свежем дереве (чистый чекаут %s, без следов работы в worktree), ветка остаётся несшитой, %s:%s\n%s",
 			sha[:min(len(sha), 12)], verdict, why, cmdoutFrame(workDir, "test", out))
 		return "", &redError{Own: own, Load: load, Why: verdict, base: main, before: before, tested: sha, err: full}
+	}
+	// Пока шли тесты, другая копия могла опубликовать новый main. Проверяем
+	// origin до локального fast-forward, записи слияния и уборки ветки.
+	if err := freshMain(root, main); err != nil {
+		return "", err
 	}
 	var preSha, mergedSHA string
 	var catchUps int
@@ -2113,8 +2128,28 @@ func freshMain(root, main string) error {
 	if out, err := git(root, "fetch", "origin", main); err != nil {
 		return fmt.Errorf("git fetch origin не прошёл, состояние origin неизвестно:\n%s", cmdoutFrame(root, "git-fetch", out))
 	}
-	if _, err := git(root, "merge-base", "--is-ancestor", "origin/"+main, main); err != nil {
-		return fmt.Errorf("локальный %s отстал от origin/%s, сначала подтянуть его (git pull --rebase)", main, main)
+	remote := "refs/remotes/origin/" + main
+	if _, err := git(root, "merge-base", "--is-ancestor", remote, main); err == nil {
+		return nil
+	}
+	if _, err := git(root, "merge-base", "--is-ancestor", main, remote); err == nil {
+		return fmt.Errorf("%w: %s нужно подтянуть командой git pull --ff-only", errMainBehindOrigin, main)
+	}
+	return fmt.Errorf("локальный %s разошёлся с origin/%s, нужно сверить историю до слияния", main, main)
+}
+
+// Очередь может подтянуть отставший main до выбора состава. Обычный Git
+// fast-forward бережёт локальные изменения и отказывает при расхождении.
+func prepareMergeMain(root, main string, fromQueue bool) error {
+	err := freshMain(root, main)
+	if !fromQueue || !errors.Is(err, errMainBehindOrigin) {
+		return err
+	}
+	if current, headErr := git(root, "rev-parse", "--abbrev-ref", "HEAD"); headErr != nil || current != main {
+		return err
+	}
+	if out, err := git(root, "merge", "--ff-only", "--no-autostash", "refs/remotes/origin/"+main); err != nil {
+		return fmt.Errorf("не удалось подтянуть %s для очереди: %w\n%s", main, err, cmdoutFrame(root, "git-merge", out))
 	}
 	return nil
 }
@@ -2236,10 +2271,13 @@ func ffCatchUp(root, workDir, wt, main, branch, base string) (string, int, error
 				return "", catchUps, err
 			}
 		}
-		rebaseOut, rebaseErr := git(workDir, "rebase", preSha)
+		rebaseOut, rebaseErr := git(workDir, "rebase", "--no-autostash", preSha)
 		if rebaseErr != nil {
+			unmerged, _ := git(workDir, "diff", "--name-only", "--diff-filter=U")
 			git(workDir, "rebase", "--abort")
-			rebaseErr = fmt.Errorf("%w: %v", errRebaseConflict, rebaseErr)
+			if unmerged != "" {
+				rebaseErr = fmt.Errorf("%w: %v", errRebaseConflict, rebaseErr)
+			}
 		}
 		if rebaseErr == nil {
 			rebaseErr = reviewAuditGate(workDir, branchTaskID(workDir), true, "")

@@ -102,11 +102,18 @@ func TestMergeCatchUpCodeRefused(t *testing.T) {
 	}
 }
 
-// Ветка задачи уже проверена на коммите коллеги, а местный main получает
-// этот коммит во время прогона. В этом случае Git допускает fast-forward,
-// но состав поезда был рассчитан на прежнем main.
+// Ветка задачи уже проверена на коммите коллеги, а main получает этот
+// коммит во время прогона. Следующий заход повторно выбирает состав поезда
+// и прогоняет тесты. Помощь человека в синхронизации и ревью не нужна.
 func TestMergeRetryJoinsTrainAfterMainAdvances(t *testing.T) {
 	t.Parallel()
+	for _, where := range []string{"origin", "main"} {
+		t.Run(where, func(t *testing.T) { mergeRetryAfterMainAdvances(t, where) })
+	}
+}
+
+func mergeRetryAfterMainAdvances(t *testing.T, where string) {
+	t.Helper()
 	root, _ := setup(t, rowInProg+rowInProg3, "")
 	write(t, root, "local.txt", "исходное\n")
 	gitT(t, root, "add", "local.txt")
@@ -132,13 +139,21 @@ func TestMergeRetryJoinsTrainAfterMainAdvances(t *testing.T) {
 	devkitDir(t, root)
 	marker := filepath.Join(t.TempDir(), "single-deploy")
 	write(t, root, ".devkit/deploy.local", "deploy = touch "+marker+"\n")
-	publish := fmt.Sprintf("git -C %q push origin main && git -C %q pull --ff-only", colleague, root)
-	first := queueJSONItems(t, root, QueueParams{Drain: true, Test: publish})
+	publish := fmt.Sprintf("git -C %q push origin main", colleague)
+	firstMain := base
+	if where == "main" {
+		publish += fmt.Sprintf(" && git -C %q pull --ff-only", root)
+		firstMain = other
+	}
+	first := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: publish})
 	if len(first) != 1 || first[0].ID != "XR-001" || !first[0].Waiting || first[0].Failed || first[0].Held {
 		t.Fatalf("изменение main ожидает следующего захода очереди: %+v", first)
 	}
-	if got := gitT(t, root, "rev-parse", "main"); got != other {
-		t.Fatalf("в main должен быть только коммит коллеги: %s", got)
+	if got := gitT(t, root, "rev-parse", "main"); got != firstMain {
+		t.Fatalf("первый заход не должен слить задачу: main %s, ожидалось %s", got, firstMain)
+	}
+	if _, err := os.Stat(taskTree(root, "XR-001")); err != nil {
+		t.Fatalf("дерево задачи должно сохраниться для повтора: %v", err)
 	}
 	second := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "test -f other.txt && grep -qx new feature.txt"})
 	if len(second) != 1 || second[0].ID != "XR-001" || !second[0].Merged {
@@ -160,6 +175,36 @@ func TestMergeRetryJoinsTrainAfterMainAdvances(t *testing.T) {
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("одиночный выкат должен быть отложен: %v", err)
+	}
+}
+
+func TestMergeCatchUpLeavesDirtyTaskQueued(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, "")
+	devkitDir(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	work := taskTree(root, "XR-001")
+	boardEdit := filepath.Join(root, "docs/tasks/XR-002.md")
+	feature := filepath.Join(work, "feature.txt")
+	run := fmt.Sprintf("echo запись >> %q && git -C %q add -- %q && git -C %q commit -qm 'docs(tasks): XR-002 запись' && echo правка >> %q",
+		boardEdit, root, boardEdit, root, feature)
+	first := queueJSONItems(t, root, QueueParams{Drain: true, Test: run})
+	if len(first) != 1 || first[0].Merged || first[0].Held {
+		t.Fatalf("грязное дерево должно остановить заход и сохранить ветку в очереди: %+v", first)
+	}
+	if mark := loadQueue(root).Tasks["XR-001"]; mark != nil && mark.Held {
+		t.Fatalf("незакоммиченная правка ошибочно принята за конфликт: %+v", mark)
+	}
+	if data, err := os.ReadFile(feature); err != nil || string(data) != "new\nправка\n" {
+		t.Fatalf("локальная правка потеряна: %q, %v", data, err)
+	}
+	gitT(t, work, "stash", "push", "--", "feature.txt")
+	if got := gitT(t, root, "show", "stash:feature.txt"); got != "new\nправка" {
+		t.Fatalf("стенд должен сохранить правку перед повтором: %q", got)
+	}
+	second := queueJSONItems(t, root, QueueParams{Drain: true, Test: "grep -qx new feature.txt"})
+	if len(second) != 1 || second[0].ID != "XR-001" || !second[0].Merged {
+		t.Fatalf("после сохранения правки следующий заход должен слить ветку: %+v", second)
 	}
 }
 

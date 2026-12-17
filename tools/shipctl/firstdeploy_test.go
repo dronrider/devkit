@@ -795,3 +795,114 @@ func verifyPeerRetriesDecisionPublication(t *testing.T, outcome string, peerAlre
 		t.Fatalf("решение должно сохранить точную границу выката %s и запись %q: %s", tag, want, card())
 	}
 }
+
+func TestFirstDeploymentPeerRetriesRejectedDecisionCommit(t *testing.T) {
+	for _, outcome := range []string{"installed", "not-installed"} {
+		t.Run(outcome, func(t *testing.T) {
+			verifyPeerRetriesRejectedDecisionCommit(t, outcome)
+		})
+	}
+}
+
+func verifyPeerRetriesRejectedDecisionCommit(t *testing.T, outcome string) {
+	t.Helper()
+	const foreign = "colleague.txt"
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	firstDeployMoveFixture(t)
+	taskWithScenario(t, root, "XR-003")
+	write(t, root, foreign, "исходный текст\n")
+	gitT(t, root, "add", "--", foreign)
+	gitT(t, root, "commit", "-m", "fixture: файл коллеги")
+	origin := addRemote(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: "exit 27"}); err == nil ||
+		!strings.Contains(err.Error(), "выкат упал") {
+		t.Fatalf("первый клон должен опубликовать неизвестный исход: %v", err)
+	}
+	peer := firstDeployPeer(t, origin)
+	write(t, peer, foreign, "текст коллеги в индексе\n")
+	gitT(t, peer, "add", "--", foreign)
+	write(t, peer, foreign, "текст коллеги в рабочем дереве\n")
+	staged := gitT(t, peer, "diff", "--cached", "--binary", "--", foreign)
+	unstaged := gitT(t, peer, "diff", "--binary", "--", foreign)
+	indexBefore := gitT(t, peer, "diff", "--cached", "--binary")
+	dir := t.TempDir()
+	duplicate := filepath.Join(dir, "duplicate")
+	write(t, peer, ".devkit/deploy.local", fmt.Sprintf("deploy = touch %q\n", duplicate))
+	hook := filepath.Join(peer, ".git/hooks/pre-commit")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'коммит сверки временно запрещён' >&2\nexit 1\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	params := ShipParams{ResolveFirst: "XR-001", Outcome: outcome, Push: true}
+	mainBefore := gitT(t, origin, "rev-parse", "main")
+	localBefore := gitT(t, peer, "rev-parse", "HEAD")
+	if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "коммит сверки временно запрещён") {
+		t.Fatalf("pre-commit должен отклонить решение: %v", err)
+	}
+	indexAfterRefusal := gitT(t, peer, "diff", "--cached", "--binary")
+	if gitT(t, peer, "rev-parse", "HEAD") != localBefore || gitT(t, origin, "rev-parse", "main") != mainBefore {
+		t.Fatal("отказ коммита не должен менять ссылки")
+	}
+	if gitT(t, peer, "diff", "--cached", "--binary", "--", foreign) != staged ||
+		gitT(t, peer, "diff", "--binary", "--", foreign) != unstaged {
+		t.Fatal("отказ коммита изменил правки коллеги")
+	}
+	journal := filepath.Join(peer, ".git/devkit/first-deploy-result.json")
+	if _, err := os.Stat(journal); err != nil {
+		t.Fatalf("решение должно оставаться в журнале: %v", err)
+	}
+	queueBranch(t, root, "XR-003", "xr-003-fix", "other.txt")
+	if next := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "true"}); len(next) != 1 || !next[0].Merged {
+		t.Fatalf("независимое слияние должно пройти при отказе сверки: %+v", next)
+	}
+	colleague := gitT(t, origin, "rev-parse", "main")
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	if outcome == "installed" {
+		const boardPath = "docs/TASKS.md"
+		preparedBoard, err := os.ReadFile(filepath.Join(peer, boardPath))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(peer, boardPath), []byte(string(preparedBoard)+"\n<!-- правка коллеги -->\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		gitT(t, peer, "add", "--", boardPath)
+		if err := os.WriteFile(filepath.Join(peer, boardPath), preparedBoard, 0644); err != nil {
+			t.Fatal(err)
+		}
+		mixedIndex := gitT(t, peer, "diff", "--cached", "--binary")
+		if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "есть правки поверх подготовленной сверки") {
+			t.Fatalf("изменение того же файла в индексе должно остановить публикацию: %v", err)
+		}
+		if gitT(t, peer, "diff", "--cached", "--binary") != mixedIndex ||
+			gitT(t, origin, "rev-parse", "main") != colleague {
+			t.Fatal("сверка не должна менять конфликтующий индекс и опубликованный main")
+		}
+		gitT(t, peer, "restore", "--staged", "--", boardPath)
+	}
+	msg, err := cmdShip(peer, params)
+	if err != nil || !strings.Contains(msg, "результат первого выката опубликован") {
+		t.Fatalf("повтор после отказа коммита должен опубликовать сверку: %s, %v", msg, err)
+	}
+	if indexAfterRefusal != indexBefore || gitT(t, peer, "diff", "--cached", "--binary") != indexBefore ||
+		gitT(t, peer, "diff", "--binary", "--", foreign) != unstaged {
+		t.Fatal("индекс и незастейдженные правки коллеги должны остаться без изменений")
+	}
+	if got := gitT(t, origin, "show", "main:"+foreign); got != "исходный текст" {
+		t.Fatalf("правки коллеги не входят в публикацию решения: %q", got)
+	}
+	gitT(t, origin, "merge-base", "--is-ancestor", colleague, "main")
+	if _, err := os.Stat(journal); !os.IsNotExist(err) {
+		t.Fatalf("после публикации журнал должен быть снят: %v", err)
+	}
+	if _, err := os.Stat(duplicate); !os.IsNotExist(err) {
+		t.Fatalf("сверка не запускает повторную установку: %v", err)
+	}
+	if outcome == "installed" {
+		if _, err := cmdSmoke(peer, SmokeParams{ID: "XR-001", Push: true}); err != nil {
+			t.Fatalf("установленная задача должна быть в Check: %v", err)
+		}
+	}
+}

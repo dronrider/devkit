@@ -103,6 +103,12 @@ const firstDeployJournal = "first-deploy-result.json"
 
 type firstDeployResult struct {
 	Task, Base, SHA, Outcome string
+	Commit                   *firstDeployCommit `json:",omitempty"`
+}
+
+type firstDeployCommit struct {
+	Parent string
+	Blobs  []string
 }
 
 func saveFirstDeployResult(root string, result firstDeployResult) error {

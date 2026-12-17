@@ -408,6 +408,19 @@ func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) 
 	case "unknown":
 		resultNote = failedFirstDeployOutcome(result)
 	}
+	if result.Commit != nil && local != resultNote {
+		_, actual, err := remoteFirstDeploy(root, main, result.Task, result.SHA)
+		if err != nil {
+			return "", err
+		}
+		if actual != claim && actual != previous && actual != resultNote {
+			return "", compareFirstDeployRecord(result.Task, actual, resultNote)
+		}
+		if err := commitFirstDeployDecision(root, main, result); err != nil {
+			return "", err
+		}
+		local = resultNote
+	}
 	// Replay a locally committed decision together with any board move.
 	if result.Outcome != "unknown" && local == resultNote {
 		tip, actual, readErr := remoteFirstDeploy(root, main, result.Task, result.SHA)
@@ -577,11 +590,8 @@ func resolveFirstDeployment(root string, p ShipParams) (string, error) {
 	if !doPush {
 		return "", fmt.Errorf("публикация сверенного исхода %s ждёт --push или autonomous=true", id)
 	}
-	path := "docs/tasks/" + id + ".md"
-	paths := []string{path}
-	if p.Outcome == "installed" {
-		paths = append(paths, "docs/TASKS.md")
-	}
+	decision := firstDeployResult{Task: id, Base: base, SHA: installed, Outcome: p.Outcome}
+	paths := firstDeployDecisionPaths(decision)
 	if err := requireCleanScoped(root, paths); err != nil {
 		return "", err
 	}
@@ -595,7 +605,6 @@ func resolveFirstDeployment(root string, p ShipParams) (string, error) {
 	if err := confirmFirstDeployState(root, main, id, installed, record); err != nil {
 		return "", err
 	}
-	decision := firstDeployResult{Task: id, Base: base, SHA: installed, Outcome: p.Outcome}
 	if err := saveFirstDeployResult(root, decision); err != nil {
 		return "", fmt.Errorf("сверенный исход первого выката не сохранён: %w", err)
 	}
@@ -613,17 +622,69 @@ func resolveFirstDeployment(root string, p ShipParams) (string, error) {
 	if !changed {
 		return "", fmt.Errorf("%s: запись о сверке первого выката изменилась", id)
 	}
-	hash, err := commitPaths(root, fmt.Sprintf("docs(tasks): %s исход первого выката подтверждён", id), paths)
+	parent, err := git(root, "rev-parse", main)
 	if err != nil {
 		return "", err
 	}
-	if _, err := resumeFirstDeployment(root, p, decision); err != nil {
-		return "", fmt.Errorf("исход записан в коммите %s: %w", hash, err)
+	decision.Commit = &firstDeployCommit{Parent: parent}
+	for _, path := range paths {
+		blob, err := git(root, "hash-object", "--", path)
+		if err != nil {
+			return "", err
+		}
+		decision.Commit.Blobs = append(decision.Commit.Blobs, blob)
 	}
-	if p.Outcome == "installed" {
-		return fmt.Sprintf("%s: установка %s подтверждена, строка в Check, коммит %s", id, installed, hash), nil
+	if err := saveFirstDeployResult(root, decision); err != nil {
+		return "", fmt.Errorf("подготовленные правки сверки не сохранены: %w", err)
 	}
-	return fmt.Sprintf("%s: отсутствие установки подтверждено, задача доступна в поезде, коммит %s", id, hash), nil
+	return resumeFirstDeployment(root, p, decision)
+}
+
+func firstDeployDecisionPaths(result firstDeployResult) []string {
+	paths := []string{"docs/tasks/" + result.Task + ".md"}
+	if result.Outcome == "installed" {
+		paths = append(paths, "docs/TASKS.md")
+	}
+	return paths
+}
+
+func commitFirstDeployDecision(root, main string, result firstDeployResult) error {
+	paths := firstDeployDecisionPaths(result)
+	pending := result.Commit
+	if len(pending.Blobs) != len(paths) {
+		return fmt.Errorf("%s: неполная запись подготовленной сверки", result.Task)
+	}
+	if err := checkFirstDeploySHA(root, main, result.Task, pending.Parent); err != nil {
+		return err
+	}
+	for i, path := range paths {
+		base, err := git(root, "rev-parse", "--verify", pending.Parent+":"+path)
+		if err != nil {
+			return err
+		}
+		head, err := git(root, "rev-parse", "--verify", main+":"+path)
+		if err != nil {
+			return err
+		}
+		index, err := git(root, "rev-parse", "--verify", ":"+path)
+		if err != nil {
+			return err
+		}
+		work, err := git(root, "hash-object", "--", path)
+		if err != nil {
+			return err
+		}
+		if head != base || work != pending.Blobs[i] || (index != base && index != work) {
+			return fmt.Errorf("%s: в %s есть правки поверх подготовленной сверки, журнал сохранён", result.Task, path)
+		}
+	}
+	// Commit only the verified tracked paths. A refusal must leave the
+	// existing index alone, including staged changes outside these paths.
+	message := fmt.Sprintf("docs(tasks): %s исход первого выката подтверждён", result.Task)
+	if _, err := git(root, append([]string{"commit", "-m", message, "--only", "--"}, paths...)...); err != nil {
+		return fmt.Errorf("%s: подготовленная сверка сохранена, коммит остановился: %w", result.Task, err)
+	}
+	return nil
 }
 
 // Пометки о переводе в Check после выката. Строка «выкачено» без перевода это

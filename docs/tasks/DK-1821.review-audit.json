@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1821",
   "base_sha": "e09aeb6648af5e468bf2d22576a89a4b89308620",
-  "head_sha": "bc034219263a55b9fd0efa7adccd08c9ea057b63",
-  "code_hash": "fc56998eb466e75b40da2407a907e4e9061e08854d4ef9dc564eeb49b310f570",
+  "head_sha": "f644007af65fef3ebbc6ceb120f7a275e37c3d27",
+  "code_hash": "a6189d45d581c3d12a59d6e67675cab2aaca8740b50efaf9b090391e8eb99f6f",
   "task_hash": "2e315d2af6a28eb261ee437df9fc3ead5151de3b14ed163b14fcf79126fa59ce",
   "sources": [
     {
@@ -49,7 +49,8 @@
       "tools/dashboard/server.go:400: маршрут с auth",
       "tools/dashboard/chatmaterials.go:273: валидация sessionID и индексов",
       "tools/dashboard/messages_test.go:1092: позитивный и негативные случаи, документы и сайт",
-      "docs/tasks/DK-1821.md: браузерная проверка на ширинах 1280 и 390"
+      "docs/tasks/DK-1821.md: браузерная проверка на ширинах 1280 и 390",
+      "tools/dashboard/messages_test.go:1169: встроенная функция разрешена сторожу вырезки JavaScript"
     ]
   },
   "rules": [
@@ -1214,6 +1215,12 @@
           "location": "tools/dashboard/static/app.js:6626",
           "observation": "mdLink строит узел ссылки или текст; сохранение не выполняется.",
           "result": "checked"
+        },
+        {
+          "object": "mdCallBuiltins",
+          "location": "tools/dashboard/messages_test.go:1169",
+          "result": "checked",
+          "observation": "encodeURIComponent является глобальной функцией JavaScript в браузере и Node; карта содержит только имена встроенных функций, что соответствует её назначению."
         }
       ]
     },
@@ -1673,6 +1680,12 @@
           "location": "tools/dashboard/messages_test.go:1092",
           "observation": "regcheck --base e09aeb664 подтвердил красный прогон на базе и зелёный на d6cb9ec.",
           "result": "checked"
+        },
+        {
+          "object": "TestMdSourceCutsEveryCalledName",
+          "location": "tools/dashboard/messages_test.go:1251",
+          "result": "checked",
+          "observation": "На изолированной копии до исправления тест сообщил недостающее encodeURIComponent; на f644007 проходит."
         }
       ]
     },
@@ -1823,6 +1836,12 @@
           "location": "tools/dashboard/messages_test.go:1092",
           "observation": "В изолированной копии изменения ветки материала, проекта, маршрута, конца пути, target и rel вызвали FAIL именно этого теста.",
           "result": "checked"
+        },
+        {
+          "object": "TestMdSourceCutsEveryCalledName",
+          "location": "tools/dashboard/messages_test.go:1276",
+          "result": "checked",
+          "observation": "Изолированная мутация вставляет вызов отсутствующего absentHelper; сторож по-прежнему падает и называет его."
         }
       ]
     },

@@ -1,0 +1,2304 @@
+{
+  "version": 1,
+  "id": "DK-1821",
+  "base_sha": "e09aeb6648af5e468bf2d22576a89a4b89308620",
+  "head_sha": "bc034219263a55b9fd0efa7adccd08c9ea057b63",
+  "code_hash": "fc56998eb466e75b40da2407a907e4e9061e08854d4ef9dc564eeb49b310f570",
+  "task_hash": "2e315d2af6a28eb261ee437df9fc3ead5151de3b14ed163b14fcf79126fa59ce",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "58d345c7bb5963507781803cf68e9e9e675763ff8f7af841a247cfcb709c7650"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "architecture": {
+    "goal": "Открыть материал из карточки на адресе текущего дашборда в новой вкладке.",
+    "decision": "mdLink распознаёт только путь материала текущего проекта и создаёт обычную ссылку с target и rel.",
+    "boundaries": "Разбор Markdown в app.js; проверка права доступа остаётся в обработчике материала server.go и chatmaterials.go; данные не копируются.",
+    "alternative": "Общий разбор относительных URL был бы проще, но разрешил бы другие маршруты вне постановки.",
+    "justification": "Узкое распознавание нужно, чтобы сохранить отказы для чужого проекта и другого API. На базе ссылки документов и HTTP(S) уже работали и должны сохраниться.",
+    "result": "checked",
+    "evidence": [
+      "tools/dashboard/static/app.js:6626: проверка префикса и sessionID, создание ссылки",
+      "tools/dashboard/server.go:400: маршрут с auth",
+      "tools/dashboard/chatmaterials.go:273: валидация sessionID и индексов",
+      "tools/dashboard/messages_test.go:1092: позитивный и негативные случаи, документы и сайт",
+      "docs/tasks/DK-1821.md: браузерная проверка на ширинах 1280 и 390"
+    ]
+  },
+  "rules": [
+    {
+      "id": "common-architecture:ARCH-001",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdLink",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Распознавание ссылок остаётся в общем рендерере Markdown и относится к его ответственности.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-002",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "material",
+          "location": "tools/dashboard/server.go:400",
+          "observation": "Ссылка использует существующий маршрут, который по-прежнему обёрнут auth.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-003",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdLink",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Рендер зависит от структуры маршрута дашборда и остаётся в существующем владельце Markdown.",
+          "result": "checked",
+          "facts": {
+            "caller": [
+              {
+                "location": "tools/dashboard/static/app.js:6848",
+                "text": "mdInline вызывает mdLink для Markdown-ссылки."
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/static/app.js:6627",
+                "text": "Добавлено распознавание маршрута материала."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/static/app.js:6627",
+                "text": "Маршрут принадлежит домену дашборда.",
+                "verdict": "domain"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/static/app.js:6626",
+                "text": "Операция разбора ссылки.",
+                "quote": "function mdLink(text, href, where) {"
+              }
+            ],
+            "placement": [
+              {
+                "location": "tools/dashboard/static/app.js:6626",
+                "text": "Общий владелец Markdown дашборда.",
+                "value": "tools/dashboard/static/app.js"
+              }
+            ]
+          },
+          "symbol": "mdLink"
+        }
+      ],
+      "objects": [
+        "mdLink"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-004",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые слои, интерфейсы и зависимости не вводятся: app.js:6625 расширяет существующий mdLink.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-005",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": [
+        {
+          "object": "mdLink / свой проект",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Контракт входа.",
+          "result": "checked",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/README.md:4678",
+                "text": "Постановка ограничивает адрес текущим проектом.",
+                "quote": "`[макет](/api/projects/имя-проекта/sessions/идентификатор/material/29/0)`",
+                "case": "свой материал",
+                "forms": [
+                  "a href с target _blank и rel noopener noreferrer"
+                ]
+              }
+            ]
+          },
+          "check": "schema"
+        },
+        {
+          "object": "mdLink / свой проект",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Результат на входе.",
+          "result": "checked",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/messages_test.go:1092",
+                "text": "Путь /api/projects/it-road-course/sessions/abc/material/29/0 при проекте it-road-course",
+                "case": "свой материал"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/messages_test.go:1106",
+                "text": "a href с target _blank и rel noopener noreferrer",
+                "case": "свой материал",
+                "forms": [
+                  "a href с target _blank и rel noopener noreferrer"
+                ]
+              }
+            ]
+          },
+          "check": "output"
+        },
+        {
+          "object": "mdLink / свой проект",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Ожидание пользователя.",
+          "result": "checked",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:9",
+                "text": "Ожидание потребителя карточки.",
+                "quote": "Открывать материал из Markdown карточки в новой вкладке через текущий адрес дашборда. Поддержать только точный путь существующей ручки материала текущего проекта.",
+                "case": "свой материал"
+              }
+            ]
+          },
+          "check": "consumer"
+        },
+        {
+          "object": "mdLink / чужой проект",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Контракт входа.",
+          "result": "checked",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/README.md:4678",
+                "text": "Постановка ограничивает адрес текущим проектом.",
+                "quote": "`[макет](/api/projects/имя-проекта/sessions/идентификатор/material/29/0)`",
+                "case": "чужой проект",
+                "forms": [
+                  "текст без ссылки"
+                ]
+              }
+            ]
+          },
+          "check": "schema"
+        },
+        {
+          "object": "mdLink / чужой проект",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Результат на входе.",
+          "result": "checked",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/messages_test.go:1092",
+                "text": "Путь /api/projects/other/sessions/abc/material/29/0 при проекте it-road-course",
+                "case": "чужой проект"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/messages_test.go:1110",
+                "text": "текст без ссылки",
+                "case": "чужой проект",
+                "forms": [
+                  "текст без ссылки"
+                ]
+              }
+            ]
+          },
+          "check": "output"
+        },
+        {
+          "object": "mdLink / чужой проект",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Ожидание пользователя.",
+          "result": "checked",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:9",
+                "text": "Ожидание потребителя карточки.",
+                "quote": "Открывать материал из Markdown карточки в новой вкладке через текущий адрес дашборда. Поддержать только точный путь существующей ручки материала текущего проекта.",
+                "case": "чужой проект"
+              }
+            ]
+          },
+          "check": "consumer"
+        }
+      ],
+      "objects": [
+        "mdLink / свой проект",
+        "mdLink / чужой проект"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-006",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "material",
+          "location": "tools/dashboard/chatmaterials.go:273",
+          "observation": "Проверка индексов и ID остаётся на серверной границе; клиент не заменяет auth.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-007",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "links",
+          "location": "tools/dashboard/messages_test.go:1114",
+          "observation": "Документы и https проверяются отдельно; старый путь обработки сохранён.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-008",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Копии и кеши данных не создаются: app.js:6625 строит DOM-ссылку из входной строки.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-009",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Ресурсы и фоновая работа не добавлены: app.js:6625 создаёт DOM-узел.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-010",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Конкурентных изменений состояния нет: app.js:6625 создаёт ссылку при рендере.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-011",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "material",
+          "location": "tools/dashboard/server.go:400",
+          "observation": "Маршрут использует auth, а handler проверяет ID и индексы; чужой проект не становится ссылкой.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-012",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Последовательности изменяющих действий нет: app.js:6625 строит ссылку без записи данных.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-013",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Повторы внешних вызовов, очередь и ожидание не добавлены: app.js:6625 строит DOM-узел.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-014",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых ошибок и диагностики нет: неподходящий URL остаётся текстом через mdLink.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-015",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "SQL-выборки в app.js:6625 и messages_test.go:1089 не меняются.",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-016",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Обращений к БД в изменённой операции рендера нет: app.js:6625.",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-017",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Записи и транзакции не добавлены: app.js:6625 строит DOM-ссылку.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-018",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Обращений к БД по коллекции нет: app.js:6625 и messages_test.go:1089.",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/README.md",
+          "reason": "Нет вызовов БД: изменены документация, тест DOM и логика формирования ссылки."
+        },
+        {
+          "path": "tools/dashboard/messages_test.go",
+          "reason": "Нет вызовов БД: изменены документация, тест DOM и логика формирования ссылки."
+        },
+        {
+          "path": "tools/dashboard/static/app.js",
+          "reason": "Нет вызовов БД: изменены документация, тест DOM и логика формирования ссылки."
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-019",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "SQL и границы хранения не меняются: app.js:6625.",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-020",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменён действующий рендер Markdown; признаков deprecated или плана удаления у mdLink нет.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-021",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменён действующий рендер Markdown, не заявленный deprecated.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-022",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Настройки не вводятся и не меняются: app.js:6625 использует имя текущего проекта из входа.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-023",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Опции конфигурации не добавлены: app.js:6625.",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-024",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Источник настроек и их доставка не изменены: app.js:6625.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-025",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых настроек и приоритетов нет: app.js:6625.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-026",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Источники и способы переопределения настройки не добавлены: app.js:6625.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-027",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Настройка не добавлена и не меняется: app.js:6625.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-028",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Настройка не добавлена и не меняется: app.js:6625.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-001",
+      "source": "common-style",
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены имена и передача созданного узла; комментарий связывает результат с именем операции.",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/README.md",
+          "reason": "Документация содержит пример ссылки, объявления имён кода отсутствуют."
+        },
+        {
+          "path": "tools/dashboard/messages_test.go",
+          "objects": [
+            "tools/dashboard/messages_test.go:941#mdHTML",
+            "tools/dashboard/messages_test.go:945#mdHTMLAt",
+            "tools/dashboard/messages_test.go:1092#TestMarkdownMaterialLinks"
+          ]
+        },
+        {
+          "path": "tools/dashboard/static/app.js",
+          "objects": [
+            "tools/dashboard/static/app.js:6626#mdLink",
+            "tools/dashboard/static/app.js:6627#materialPrefix",
+            "tools/dashboard/static/app.js:6628#material"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/messages_test.go:941#mdHTML",
+          "symbol": "mdHTML",
+          "location": "tools/dashboard/messages_test.go:941"
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:945#mdHTMLAt",
+          "symbol": "mdHTMLAt",
+          "location": "tools/dashboard/messages_test.go:945"
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:1092#TestMarkdownMaterialLinks",
+          "symbol": "TestMarkdownMaterialLinks",
+          "location": "tools/dashboard/messages_test.go:1092"
+        }
+      ],
+      "objects": [
+        "tools/dashboard/messages_test.go:941#mdHTML",
+        "tools/dashboard/messages_test.go:945#mdHTMLAt",
+        "tools/dashboard/messages_test.go:1092#TestMarkdownMaterialLinks",
+        "tools/dashboard/static/app.js:6626#mdLink",
+        "tools/dashboard/static/app.js:6627#materialPrefix",
+        "tools/dashboard/static/app.js:6628#material"
+      ],
+      "evidence": [
+        {
+          "object": "tools/dashboard/messages_test.go:941#mdHTML",
+          "check": "meaning",
+          "location": "tools/dashboard/messages_test.go:941",
+          "symbol": "mdHTML",
+          "observation": "mdHTML: Markdown, HTML; имя соответствует назначению по коду.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "md",
+              "meaning": "Markdown",
+              "fact": "inputs передаётся mdHTMLAt",
+              "location": "tools/dashboard/messages_test.go:941",
+              "result": "checked"
+            },
+            {
+              "word": "HTML",
+              "meaning": "HTML",
+              "fact": "mdHTMLAt возвращает сериализованную разметку",
+              "location": "tools/dashboard/messages_test.go:941",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:945#mdHTMLAt",
+          "check": "meaning",
+          "location": "tools/dashboard/messages_test.go:945",
+          "symbol": "mdHTMLAt",
+          "observation": "mdHTMLAt: Markdown, HTML, проект; имя соответствует назначению по коду.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "md",
+              "meaning": "Markdown",
+              "fact": "inputs подаются в mdRender",
+              "location": "tools/dashboard/messages_test.go:945",
+              "result": "checked"
+            },
+            {
+              "word": "HTML",
+              "meaning": "HTML",
+              "fact": "html сериализует узлы и результат читается из JSON",
+              "location": "tools/dashboard/messages_test.go:945",
+              "result": "checked"
+            },
+            {
+              "word": "At",
+              "meaning": "проект",
+              "fact": "where передаётся mdRender",
+              "location": "tools/dashboard/messages_test.go:945",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:1092#TestMarkdownMaterialLinks",
+          "check": "meaning",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "symbol": "TestMarkdownMaterialLinks",
+          "observation": "TestMarkdownMaterialLinks: тест, Markdown, материал, ссылки; имя соответствует назначению по коду.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "fact": "функция вызывается go test",
+              "location": "tools/dashboard/messages_test.go:1092",
+              "result": "checked"
+            },
+            {
+              "word": "Markdown",
+              "meaning": "Markdown",
+              "fact": "входные строки подаются в mdHTMLAt",
+              "location": "tools/dashboard/messages_test.go:1092",
+              "result": "checked"
+            },
+            {
+              "word": "Material",
+              "meaning": "материал",
+              "fact": "положительный путь содержит /material/",
+              "location": "tools/dashboard/messages_test.go:1092",
+              "result": "checked"
+            },
+            {
+              "word": "Links",
+              "meaning": "ссылки",
+              "fact": "проверяется href и отсутствие a",
+              "location": "tools/dashboard/messages_test.go:1092",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:945#mdHTMLAt",
+          "check": "result",
+          "location": "tools/dashboard/messages_test.go:945",
+          "observation": "Результат соответствует имени и проверяется вызывающим тестом.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "md",
+              "HTML",
+              "At"
+            ],
+            "actual": "got",
+            "actual_at": "tools/dashboard/messages_test.go:1020",
+            "proof": {
+              "expression": "got",
+              "type": "[]string",
+              "words": [
+                {
+                  "word": "md",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1007",
+                    "quote": "string(cases)",
+                    "value": "cases",
+                    "text": "Данные Markdown сериализуются и попадают в скрипт рендера"
+                  }
+                },
+                {
+                  "word": "HTML",
+                  "role": "format",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "Скрипт src вызывает html(mdRender(...)), сериализуя HTML"
+                  }
+                },
+                {
+                  "word": "At",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1007",
+                    "quote": "strconv.Quote(where)",
+                    "value": "where",
+                    "text": "Контекст проекта передаётся рендеру"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "HTML",
+            "returned": "got",
+            "return_at": "tools/dashboard/messages_test.go:1020",
+            "consumer": "Результат проверяется тестом",
+            "consumer_at": "tools/dashboard/messages_test.go:1106",
+            "flow": {
+              "caller": "tools/dashboard/messages_test.go:1092",
+              "call_at": "tools/dashboard/messages_test.go:1094",
+              "value": "got",
+              "use_expression": "strings.Contains(got[0], want)"
+            }
+          }
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:1092#TestMarkdownMaterialLinks",
+          "check": "result",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "result": "not_applicable",
+          "observation": "Тест не возвращает прикладного результата: Go функция без возвращаемых значений; ошибки сообщает t.Errorf."
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:945#mdHTMLAt",
+          "check": "writes",
+          "location": "tools/dashboard/messages_test.go:945",
+          "result": "checked",
+          "observation": "Помощник записывает временный JS-стенд для проверки рендера, файл создаётся в t.TempDir.",
+          "object_comparison": {
+            "expected": [
+              "md",
+              "HTML",
+              "At"
+            ],
+            "actual": "path",
+            "actual_at": "tools/dashboard/messages_test.go:1008",
+            "proof": {
+              "expression": "os.WriteFile(path, []byte(src), 0o644)",
+              "words": [
+                {
+                  "word": "md",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "Markdown передаётся рендеру в скрипте"
+                  }
+                },
+                {
+                  "word": "HTML",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "Временный скрипт сериализует результат в HTML"
+                  }
+                },
+                {
+                  "word": "At",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "В скрипт передаётся проект"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "At",
+            "target": "path",
+            "value": "[]byte(src)",
+            "write_at": "tools/dashboard/messages_test.go:1009",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            }
+          }
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:941#mdHTML",
+          "check": "writes",
+          "location": "tools/dashboard/messages_test.go:941",
+          "result": "checked",
+          "observation": "Помощник записывает временный JS-стенд для проверки рендера, файл создаётся в t.TempDir.",
+          "object_comparison": {
+            "expected": [
+              "md",
+              "HTML"
+            ],
+            "actual": "path",
+            "actual_at": "tools/dashboard/messages_test.go:1008",
+            "proof": {
+              "expression": "os.WriteFile(path, []byte(src), 0o644)",
+              "words": [
+                {
+                  "word": "md",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "Markdown передаётся рендеру в скрипте"
+                  }
+                },
+                {
+                  "word": "HTML",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "Временный скрипт сериализует результат в HTML"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "HTML",
+            "target": "path",
+            "value": "[]byte(src)",
+            "write_at": "tools/dashboard/messages_test.go:1009",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/messages_test.go:942",
+                "declaration": "tools/dashboard/messages_test.go:945",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "inputs",
+                    "argument": "inputs"
+                  },
+                  {
+                    "parameter": "where",
+                    "argument": "\"\""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:1092#TestMarkdownMaterialLinks",
+          "check": "writes",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "result": "checked",
+          "observation": "Помощник записывает временный JS-стенд для проверки рендера, файл создаётся в t.TempDir.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Markdown",
+              "Material",
+              "Links"
+            ],
+            "actual": "path",
+            "actual_at": "tools/dashboard/messages_test.go:1008",
+            "proof": {
+              "expression": "os.WriteFile(path, []byte(src), 0o644)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "Стенд проверяет поведение Markdown-ссылок на материал"
+                  }
+                },
+                {
+                  "word": "Markdown",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "Стенд проверяет поведение Markdown-ссылок на материал"
+                  }
+                },
+                {
+                  "word": "Material",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "Стенд проверяет поведение Markdown-ссылок на материал"
+                  }
+                },
+                {
+                  "word": "Links",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:1009",
+                    "quote": "[]byte(src)",
+                    "value": "src",
+                    "text": "Стенд проверяет поведение Markdown-ссылок на материал"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Links",
+            "target": "path",
+            "value": "[]byte(src)",
+            "write_at": "tools/dashboard/messages_test.go:1009",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/dashboard/messages_test.go:1094",
+                "declaration": "tools/dashboard/messages_test.go:945",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "inputs",
+                    "argument": "[]string{\n\t\t\"[макет](\" + path + \")\",\n\t\t\"[чужой](/api/projects/other/sessions/abc/material/29/0)\",\n\t\t\"[api](/api/projects/it-road-course/sessions/abc/messages/29/0)\",\n\t\t\"[хост](//example.com/api/projects/it-road-course/sessions/abc/material/29/0)\",\n\t\t\"[хвост](\" + path + \"/extra)\",\n\t\t\"[запрос](\" + path + \"?x=1)\",\n\t\t\"[индекс](/api/projects/it-road-course/sessions/abc/material/-1/0)\",\n\t\t\"[док](docs/lld/01.md)\",\n\t\t\"[сайт](https://example.com)\",\n\t}"
+                  },
+                  {
+                    "parameter": "where",
+                    "argument": "\"it-road-course\""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:941#mdHTML",
+          "check": "result",
+          "location": "tools/dashboard/messages_test.go:941",
+          "observation": "Возвращает результат mdHTMLAt для Markdown при пустом проекте; тест проверяет HTML-ссылку.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "md",
+              "HTML"
+            ],
+            "actual": "mdHTMLAt",
+            "actual_at": "tools/dashboard/messages_test.go:942",
+            "proof": {
+              "expression": "mdHTMLAt(t, inputs, \"\")",
+              "type": "[]string",
+              "words": [
+                {
+                  "word": "md",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:942",
+                    "quote": "return mdHTMLAt(t, inputs, \"\")",
+                    "value": "inputs",
+                    "text": "Markdown передаётся помощнику"
+                  }
+                },
+                {
+                  "word": "HTML",
+                  "role": "format",
+                  "fact": {
+                    "location": "tools/dashboard/messages_test.go:942",
+                    "quote": "return mdHTMLAt(t, inputs, \"\")",
+                    "value": "mdHTMLAt(t, inputs, \"\")",
+                    "text": "mdHTMLAt сериализует рендер в HTML"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "HTML",
+            "returned": "mdHTMLAt(t, inputs, \"\")",
+            "return_at": "tools/dashboard/messages_test.go:942",
+            "consumer": "Тест проверяет ссылку в HTML",
+            "consumer_at": "tools/dashboard/messages_test.go:1075",
+            "flow": {
+              "caller": "tools/dashboard/messages_test.go:1068",
+              "call_at": "tools/dashboard/messages_test.go:1069",
+              "value": "got",
+              "use_expression": "strings.Contains(got[0], want)"
+            }
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6626#mdLink",
+          "check": "meaning",
+          "location": "tools/dashboard/static/app.js:6626",
+          "symbol": "mdLink",
+          "observation": "mdLink отражает назначение: Markdown, ссылка.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "md",
+              "meaning": "Markdown",
+              "fact": "Проверено по использованию в app.js:6626-6640.",
+              "location": "tools/dashboard/static/app.js:6626",
+              "result": "checked"
+            },
+            {
+              "word": "Link",
+              "meaning": "ссылка",
+              "fact": "Проверено по использованию в app.js:6626-6640.",
+              "location": "tools/dashboard/static/app.js:6626",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6626#mdLink",
+          "check": "result",
+          "location": "tools/dashboard/static/app.js:6626",
+          "result": "checked",
+          "observation": "Созданный узел a принимает href, target и rel и возвращается в mdInline; это подтверждено кодом и описано в комментарии.",
+          "object_comparison": {
+            "expected": [
+              "md",
+              "Link"
+            ],
+            "actual": "a",
+            "actual_at": "tools/dashboard/static/app.js:6631",
+            "equivalent_at": "tools/dashboard/static/app.js:6625"
+          },
+          "result_evidence": {
+            "word": "Link",
+            "returned": "a, mdGo(text, addr) или document.createTextNode(text)",
+            "return_at": "tools/dashboard/static/app.js:6635",
+            "consumer": "mdInline добавляет узел в DOM",
+            "consumer_at": "tools/dashboard/static/app.js:6848"
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6626#mdLink",
+          "check": "writes",
+          "location": "tools/dashboard/static/app.js:6626",
+          "result": "checked",
+          "observation": "Созданный узел a принимает href, target и rel и возвращается в mdInline; это подтверждено кодом и описано в комментарии.",
+          "object_comparison": {
+            "expected": [
+              "md",
+              "Link"
+            ],
+            "actual": "a",
+            "actual_at": "tools/dashboard/static/app.js:6631",
+            "equivalent_at": "tools/dashboard/static/app.js:6625"
+          },
+          "write_evidence": {
+            "word": "Link",
+            "target": "a.href, a.target, a.rel",
+            "value": "href, \"_blank\", \"noopener noreferrer\"",
+            "write_at": "tools/dashboard/static/app.js:6632"
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6627#materialPrefix",
+          "check": "meaning",
+          "location": "tools/dashboard/static/app.js:6627",
+          "symbol": "materialPrefix",
+          "observation": "materialPrefix отражает назначение: материал, префикс.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "material",
+              "meaning": "материал",
+              "fact": "Проверено по использованию в app.js:6626-6640.",
+              "location": "tools/dashboard/static/app.js:6627",
+              "result": "checked"
+            },
+            {
+              "word": "Prefix",
+              "meaning": "префикс",
+              "fact": "Проверено по использованию в app.js:6626-6640.",
+              "location": "tools/dashboard/static/app.js:6627",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6627#materialPrefix",
+          "check": "result",
+          "location": "tools/dashboard/static/app.js:6627",
+          "result": "not_applicable",
+          "observation": "Локальная константа не является операцией, не возвращает результат и не изменяет внешние данные."
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6627#materialPrefix",
+          "check": "writes",
+          "location": "tools/dashboard/static/app.js:6627",
+          "result": "not_applicable",
+          "observation": "Локальная константа не является операцией, не возвращает результат и не изменяет внешние данные."
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6628#material",
+          "check": "meaning",
+          "location": "tools/dashboard/static/app.js:6628",
+          "symbol": "material",
+          "observation": "material отражает назначение: маршрут материала.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "material",
+              "meaning": "маршрут материала",
+              "fact": "Проверено по использованию в app.js:6626-6640.",
+              "location": "tools/dashboard/static/app.js:6628",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6628#material",
+          "check": "result",
+          "location": "tools/dashboard/static/app.js:6628",
+          "result": "not_applicable",
+          "observation": "Локальная константа не является операцией, не возвращает результат и не изменяет внешние данные."
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6628#material",
+          "check": "writes",
+          "location": "tools/dashboard/static/app.js:6628",
+          "result": "not_applicable",
+          "observation": "Локальная константа не является операцией, не возвращает результат и не изменяет внешние данные."
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-002",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdLink",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "mdLink строит узел ссылки или текст; сохранение не выполняется.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-003",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "material",
+          "location": "tools/dashboard/static/app.js:6627",
+          "observation": "material на клиенте обозначает тот же маршрут материала, что server.go:400.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-004",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Единиц измерения и системы отсчёта в новых именах app.js:6626-6628 нет.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-005",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "materialPrefix",
+          "location": "tools/dashboard/static/app.js:6627",
+          "observation": "Локальные имена materialPrefix и material показывают назначение и область ограничена функцией.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-006",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdHTMLAt",
+          "location": "tools/dashboard/messages_test.go:1007",
+          "observation": "where передаётся в mdRender и изменяет распознавание пути проекта.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-007",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdHTMLAt",
+          "location": "tools/dashboard/messages_test.go:1094",
+          "observation": "Результат got проверяется по атрибутам и запретам на строках 1106-1117.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-008",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Параметры и возвращаемые значения не удаляются: messages_test.go:941-945 добавляет обёртку.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-009",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdLink",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Связная операция выбирает безопасный тип ссылки и создаёт узел или текст.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-010",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdLink",
+          "location": "tools/dashboard/static/app.js:6627",
+          "observation": "Префикс и регулярное выражение явно показывают форму маршрута и ограничение идентификатора.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-011",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdLink",
+          "location": "tools/dashboard/static/app.js:6626",
+          "observation": "Ветви материала, документа и отказа прослеживаются по порядку.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/dashboard/static/app.js:6626",
+                "text": "Вход text, href, where."
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/dashboard/static/app.js:6630",
+                "text": "Материал или http(s)."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/dashboard/static/app.js:6627",
+                "text": "Формируется префикс проекта и проверяется остаток пути.",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/static/app.js:6630",
+                "text": "Разрешённый адрес создаёт ссылку.",
+                "failure": false
+              },
+              {
+                "location": "tools/dashboard/static/app.js:6637",
+                "text": "Иначе проверяется ссылка на документ.",
+                "failure": false
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/dashboard/static/app.js:6628",
+                "text": "Префикс используется проверкой.",
+                "related": "tools/dashboard/static/app.js:6627",
+                "value": "materialPrefix",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:6635",
+                "text": "Готовая ссылка возвращается.",
+                "related": "tools/dashboard/static/app.js:6630",
+                "value": "a",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:6640",
+                "text": "Документ открывается внутри дашборда.",
+                "related": "tools/dashboard/static/app.js:6637",
+                "value": "addr",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/dashboard/static/app.js:6635",
+                "text": "Узел ссылки."
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/dashboard/static/app.js:6640",
+                "text": "Иначе документ или текст."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/dashboard/static/app.js:6635",
+                "text": "Обычная ссылка.",
+                "value": "a"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/dashboard/static/app.js:6641",
+                "text": "Неразрешённый адрес остаётся текстом.",
+                "value": "document.createTextNode(text)"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "mdLink"
+      ]
+    },
+    {
+      "id": "common-style:STYLE-012",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdLink",
+          "location": "tools/dashboard/static/app.js:6627",
+          "observation": "Использованы обычные методы строк и регулярное выражение JavaScript.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-013",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Обработка ошибок не изменяется: app.js:6625 строит ссылку или оставляет текст.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-014",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых сообщений об ошибке нет: app.js:6625 и messages_test.go:1089.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-015",
+      "source": "common-style",
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Комментарии проверены относительно кода и мутаций.",
+      "files": [
+        {
+          "path": "tools/dashboard/README.md",
+          "reason": "Документация, не комментарий к коду."
+        },
+        {
+          "path": "tools/dashboard/messages_test.go",
+          "objects": [
+            "tools/dashboard/messages_test.go:938",
+            "tools/dashboard/messages_test.go:1089"
+          ]
+        },
+        {
+          "path": "tools/dashboard/static/app.js",
+          "objects": [
+            "tools/dashboard/static/app.js:6620"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/messages_test.go:938",
+          "symbol": "mdHTML",
+          "location": "tools/dashboard/messages_test.go:938",
+          "comment_fragments": [
+            "mdHTML прогоняет реплики через рендер под node с игрушечным DOM: узлы сериализуются с экранированием, поэтому в ответе видно ровно то, что увидел бы браузер."
+          ]
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:1089",
+          "symbol": "TestMarkdownMaterialLinks",
+          "location": "tools/dashboard/messages_test.go:1089",
+          "comment_fragments": [
+            "Удаление распознавания материала, проверок проекта и частей маршрута, разрешение хвоста, запроса или отрицательного индекса, удаление target или rel, отказ от ссылок на документы или https ломают этот тест."
+          ]
+        }
+      ],
+      "objects": [
+        "tools/dashboard/messages_test.go:938",
+        "tools/dashboard/messages_test.go:1089",
+        "tools/dashboard/static/app.js:6620"
+      ],
+      "evidence": [
+        {
+          "object": "tools/dashboard/messages_test.go:938",
+          "location": "tools/dashboard/messages_test.go:1003",
+          "observation": "Описание помогает понять назначение тестового стенда и проверяемые поломки; сопоставлено с кодом и прогоном.",
+          "result": "checked",
+          "comment_quote": "mdHTML прогоняет реплики через рендер под node с игрушечным DOM: узлы сериализуются с экранированием, поэтому в ответе видно ровно то, что увидел бы браузер.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/messages_test.go:1003",
+                "text": "Реализация сериализует DOM в HTML.",
+                "quote": "mdHTML прогоняет реплики через рендер под node с игрушечным DOM: узлы сериализуются с экранированием, поэтому в ответе видно ровно то, что увидел бы браузер.",
+                "value": "html",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/messages_test.go:938",
+                "text": "Объясняет цель стенда или поломку, которую ловит тест."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/messages_test.go:1089",
+          "location": "tools/dashboard/messages_test.go:1106",
+          "observation": "Описание помогает понять назначение тестового стенда и проверяемые поломки; сопоставлено с кодом и прогоном.",
+          "result": "checked",
+          "comment_quote": "Удаление распознавания материала, проверок проекта и частей маршрута, разрешение хвоста, запроса или отрицательного индекса, удаление target или rel, отказ от ссылок на документы или https ломают этот тест.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/messages_test.go:1106",
+                "text": "Проверка ожидает ссылку; шесть мутаций подтвердили чувствительность теста.",
+                "quote": "Удаление распознавания материала, проверок проекта и частей маршрута, разрешение хвоста, запроса или отрицательного индекса, удаление target или rel, отказ от ссылок на документы или https ломают этот тест.",
+                "value": "strings.Contains(got[0], want)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/messages_test.go:1089",
+                "text": "Объясняет цель стенда или поломку, которую ловит тест."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:6620",
+          "location": "tools/dashboard/static/app.js:6630",
+          "observation": "Сопоставлены ветки http(s), материала, отказа и документа; комментарий исправлен и отражает поведение.",
+          "result": "checked",
+          "comment_quote": "Ссылки http, https и путь материала текущего проекта открываются в новой вкладке без доступа к нашей (noopener). javascript: и data: остаются текстом. Ссылка на файл репозитория («[tasks/DK-397.md](../tasks/DK-397.md)») в чужую вкладку не ведёт вовсе: такой путь открывается экраном дашборда, и разбирает его тот же mentionAddr, что и голое упоминание в тексте. Для пути материала mdLink создаёт элемент a, задаёт ему href, target и rel и возвращает его в mdInline.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/dashboard/static/app.js:6630",
+                "text": "Ссылка создаётся с target _blank и rel noopener noreferrer.",
+                "quote": "Ссылки http, https и путь материала текущего проекта открываются в новой вкладке без доступа к нашей (noopener).",
+                "verdict": "checked",
+                "value": "material"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:6641",
+                "text": "Неразрешённая схема остаётся текстовым узлом.",
+                "quote": "javascript: и data: остаются текстом.",
+                "verdict": "checked",
+                "value": "document.createTextNode(text)"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:6640",
+                "text": "Документы передаются в mdGo через mentionAddr.",
+                "quote": "Ссылка на файл репозитория («[tasks/DK-397.md](../tasks/DK-397.md)») в чужую вкладку не ведёт вовсе: такой путь открывается экраном дашборда, и разбирает его тот же mentionAddr, что и голое упоминание в тексте.",
+                "verdict": "checked",
+                "value": "mdGo(text, addr)"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:6635",
+                "text": "Узел a возвращается после назначения атрибутов; mdInline добавляет его в дерево.",
+                "quote": "Для пути материала mdLink создаёт элемент a, задаёт ему href, target и rel и возвращает его в mdInline.",
+                "value": "a",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/dashboard/static/app.js:6640",
+                "text": "Объясняет ограничения ссылок и отличие маршрутизации документа."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-016",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdLink",
+          "location": "tools/dashboard/README.md:4677",
+          "observation": "README описывает путь материала текущего проекта и новую вкладку; код создаёт такой узел.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/dashboard/README.md:4679",
+                "text": "Описание пользовательского формата.",
+                "quote": "открывает материал текущего проекта в новой вкладке на адресе дашборда."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/static/app.js:6633",
+                "text": "Материал становится ссылкой target _blank.",
+                "quote": "a.target = \"_blank\";"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "mdLink"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-001",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "TestMarkdownMaterialLinks",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "observation": "Новый тест сопровождает изменение app.js и проверяет положительный путь и отказы.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-002",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "TestMarkdownMaterialLinks",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "observation": "regcheck --base e09aeb664 подтвердил красный прогон на базе и зелёный на d6cb9ec.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-003",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новая функциональность вне исправления бага не вводится: docs/tasks/DK-1821.md.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-004",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "TestMarkdownMaterialLinks",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "observation": "Тест компонентный: реальный Node и игрушечный DOM; команда сценария запускает его отдельно, общий CI запускает полный пакет.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/messages_test.go:1092",
+                "text": "Проверяет Markdown-ссылки."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/messages_test.go:1012",
+                "text": "Вызывает внешний node.",
+                "verdict": "integration"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/parallel.py:120",
+                "text": "Отдельной команды только для unit в сценарии нет; заявленная команда запускает данный компонентный тест."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/parallel.py:120",
+                "text": "Отдельный запуск TestMarkdown(MaterialLinks|LinksSafe); CI tools/devkitctl/parallel.py:120 запускает весь пакет."
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "TestMarkdownMaterialLinks"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-005",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": [
+        {
+          "object": "TestMarkdownMaterialLinks",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "observation": "Ручное ожидание атрибутов; удаление ветки материала проверено мутацией.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/messages_test.go:1106",
+                "text": "Проверка ссылки материала.",
+                "related": "tools/dashboard/messages_test.go:1092",
+                "quote": "if !strings.Contains(got[0], want) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/messages_test.go:1105",
+                "text": "Путь текущего проекта.",
+                "value": "material/29/0"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/static/app.js:6630",
+                "text": "Удаление material из разрешающей ветки вызывает падение теста."
+              }
+            ]
+          },
+          "check": "strength"
+        },
+        {
+          "object": "TestMarkdownMaterialLinks",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "observation": "Позитивный путь материала отдельно от существующих тестов внешних адресов; браузерный сценарий проверяет настоящую навигацию.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/messages_test.go:1106",
+                "text": "Проверка ссылки материала.",
+                "related": "tools/dashboard/messages_test.go:1092",
+                "quote": "if !strings.Contains(got[0], want) {"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/messages_test.go:1092",
+                "text": "Node и игрушечный DOM.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/dashboard/chatmaterials_test.go:124",
+                "text": "Серверный тест проверяет выдачу материала по GET и доступ, а не рендер ссылки.",
+                "value": "integration"
+              }
+            ]
+          },
+          "check": "overlap",
+          "kind": "single"
+        }
+      ],
+      "objects": [
+        "TestMarkdownMaterialLinks"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-006",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "TestMarkdownMaterialLinks",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "observation": "В изолированной копии изменения ветки материала, проекта, маршрута, конца пути, target и rel вызвали FAIL именно этого теста.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-007",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Зависимости от времени, гонок и отмены у рендера ссылки нет: app.js:6625.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-008",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Исключение слоёв из тестирования не вводится: messages_test.go:1089 добавляет тест.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-009",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по затронутому сценарию.",
+      "evidence": [
+        {
+          "object": "mdHTMLAt",
+          "location": "tools/dashboard/messages_test.go:1008",
+          "observation": "Временный скрипт создаётся через t.TempDir, тест не пишет в боевой каталог.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-927d754447cbe51a",
+      "source": "project-architecture",
+      "text": "## Границы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых файлов верхнего уровня и языковых границ нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новый домен или пакет не создаётся; меняется общий рендер ссылок.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Маршруты и обработчики не изменены; серверный маршрут остаётся в server.go:400.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3795ec1243732caa",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Записи строк доски и новой БД нет: рендер создаёт DOM-ссылку.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Локальных копий внутренних пакетов не добавлено.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Выбор моделей и каталог моделей не затронуты.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-feefa59680bc01df",
+      "source": "project-architecture",
+      "text": "## Инварианты",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "API-ответы, разбор транскриптов и воронка taskctl не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Разбор вставок вызовов в parseReplies не изменён.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-746f66466c253955",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых элементов взаимодействия в чате не добавлено: меняется Markdown-ссылка.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Состояние подтверждения груминга и PreparedQuestion не изменены.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Форма задачи и prepared-путь не изменены.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Блоки формы черновика и поля мыслей не затронуты.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Серверная память и блокировки не добавляются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Запуск чатов и профиль окружения не изменены.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Протокол app-server и жизненный цикл чатов не изменены.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-cb2e71352723d930",
+      "source": "project-architecture",
+      "text": "- Финальный ответ обычного чата Codex передаёт дашборду текст для ленты\n  и исход хода через `turn/start.outputSchema`. Только подтверждённое\n  ожидание операции сохраняет билет. Ход и поколение билета сверяются\n  с историей исходной нити при восстановлении или повторной доставке.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Схема финального ответа и доставка билета не изменены.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3380b0e14dbf5e5c",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. После 30 минут без\n  событий текущего хода дашборд запрашивает состояние нити через\n  `thread/read`. Если Codex подтвердил завершение этого хода, дашборд\n  снимает занятость и принимает исход из ответа. Носитель включается внутри\n  дашборда для профиля `protocol=codex`; у прочих запусков остаётся `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Запуск задач через app-server и восстановление не изменены.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Сетевые операции push и fetch не изменены; браузер открывает существующую ссылку.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-9c814a6998496b37",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых способов запуска процессов дашбордом нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новый файл, каталог или команда не добавлены.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новый домен дашборда не создаётся.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-414cfee6ece27659",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "taskhead и состояние запуска не затрагиваются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2896dde8774e1968",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Восстановление погибшего процесса не меняется.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-94b25098e47c91a3",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВ сохранённом времени старта `Z` и `+00:00` означают UTC. Оба варианта\nчитаются на системном Python 3.9.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Восстановление журнала и проверка поколения не меняются.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Подтверждение запуска и закрытие инцидента не изменены.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-8bfebc193cc45790",
+      "source": "project-style",
+      "text": "# Стиль devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2f21840e1463a01e",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-9c4dd47968139c01",
+      "source": "project-style",
+      "text": "## Ошибки и отказы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-88e50c4f780c246c",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Проверочная утилита и её коды выхода не добавлены.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2212761035e243fb",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новый hook или отказ hook не добавлен.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-41b95475184c2aef",
+      "source": "project-style",
+      "text": "## Раскладка тестов",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-519646d7d9f951be",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "изменение DK-1821",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "observation": "Тест добавлен в существующий файл tests для рендера сообщений рядом с app.js.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-9573ef33db114342",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "изменение DK-1821",
+          "location": "tools/dashboard/messages_test.go:1008",
+          "observation": "Синтетический скрипт создаётся в t.TempDir.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "изменение DK-1821",
+          "location": "tools/dashboard/messages_test.go:1092",
+          "observation": "regcheck подтвердил падение на базе и успех на d6cb9ec.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "изменение DK-1821",
+          "location": "tools/dashboard/messages_test.go:1008",
+          "observation": "Стенд пишет скрипт в t.TempDir; окружение TestMain оставлено без изменений.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-b03ef741121d44a0",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новый браузерный автоматический тест не добавлен; документирован ручной сценарий.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-a969903cd6ddc137",
+      "source": "project-style",
+      "text": "## Имена",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводное описание источника, отдельного требования к сценарию не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-c785ad31965daade",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новый доменный файл, HTTP-обработчик или шаг обкатки не добавлен.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-b3298c360a523f07",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "изменение DK-1821",
+          "location": "tools/dashboard/static/app.js:6627",
+          "observation": "Имена materialPrefix и material соответствуют используемым в коде понятиям маршрута.",
+          "result": "checked"
+        }
+      ]
+    }
+  ]
+}

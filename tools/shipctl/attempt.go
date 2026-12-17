@@ -111,10 +111,10 @@ type firstDeployResult struct {
 }
 
 type firstDeployCommit struct {
-	Parent     string
-	Changes    []drafttx.Change
-	Stages     []stage.Stage
-	StageLines []string
+	Parent  string
+	SHA     string `json:",omitempty"`
+	Changes []drafttx.Change
+	Stages  []stage.Stage
 }
 
 func saveFirstDeployResult(root string, result firstDeployResult) error {

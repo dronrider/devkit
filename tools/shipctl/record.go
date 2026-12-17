@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -676,7 +678,8 @@ func publishFirstDeployDecision(root, main string, result *firstDeployResult, cl
 		if err != nil {
 			return err
 		}
-		if err := commitFirstDeployDecision(tree, *result, paths); err != nil {
+		candidate, err := commitFirstDeployDecision(tree, *result, paths)
+		if err != nil {
 			cleanup()
 			return err
 		}
@@ -689,7 +692,14 @@ func publishFirstDeployDecision(root, main string, result *firstDeployResult, cl
 			denied = fmt.Errorf("этапы %s изменились до публикации", result.Task)
 			continue
 		}
-		out, err := gitrun.RunRawEnv(tree, []string{"push", "--porcelain", "origin", "HEAD:" + branch}, []string{"LC_ALL=C"}, limit)
+		if len(result.Commit.Stages) != 0 {
+			result.Commit.SHA = candidate
+			if err := saveFirstDeployResult(root, *result); err != nil {
+				cleanup()
+				return fmt.Errorf("коммит этапов сверки не записан до публикации: %w", err)
+			}
+		}
+		out, err := gitrun.RunRawEnv(tree, []string{"push", "--porcelain", "origin", candidate + ":" + branch}, []string{"LC_ALL=C"}, limit)
 		cleanup()
 		if err == nil {
 			return nil
@@ -784,74 +794,119 @@ func prepareFirstDeployCheck(root, tree, stagingHome, id string, pending *firstD
 		return nil
 	}
 	pending.Stages = stages
-	pending.StageLines = stage.Lines(stages, time.Now())
 	path := taskFilePath(tree, id)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	doc := stage.InsertIntoSection(string(data), taskform.Stages, pending.StageLines...)
+	doc := stage.InsertIntoSection(string(data), taskform.Stages, stage.Lines(stages, time.Now())...)
 	return os.WriteFile(path, []byte(doc), 0644)
 }
 
-func acknowledgeFirstDeployStages(root, main string, result firstDeployResult) error {
-	if len(result.Commit.Stages) == 0 {
-		return nil
+// The card renders times and notes for people. The trailer identifies the full
+// package, including fields such as Work that the rendered lines omit.
+const firstDeployStagesTrailer = "Devkit-First-Deploy-Stages"
+
+func firstDeployStageDigest(stages []stage.Stage) (string, error) {
+	data, err := json.Marshal(stages)
+	if err != nil {
+		return "", err
 	}
-	doc, err := readTaskDocAt(root, "refs/remotes/origin/"+main, result.Task)
+	return fmt.Sprintf("%x", sha256.Sum256(data)), nil
+}
+
+func checkFirstDeployStageTrailer(root, sha, digest string) error {
+	value, err := git(root, "show", "-s", "--format=%(trailers:key="+firstDeployStagesTrailer+",valueonly)", sha)
 	if err != nil {
 		return err
 	}
-	lines := taskform.SectionLines(doc, taskform.Stages)
-	for _, line := range result.Commit.StageLines {
-		if !slices.Contains(lines, line) {
-			return nil // A different clone published its own decision and history.
-		}
+	if value != digest {
+		return fmt.Errorf("%s: отпечаток этапов в коммите сверки не совпадает с журналом", sha)
 	}
-	return stage.Acknowledge(stage.Home(), stage.MainRoot(root), result.Task, result.Commit.Stages)
+	return nil
 }
 
-func commitFirstDeployDecision(tree string, result firstDeployResult, paths []string) error {
+func acknowledgeFirstDeployStages(root, main string, result firstDeployResult) error {
+	commit := result.Commit
+	if len(commit.Stages) == 0 || commit.SHA == "" {
+		return nil
+	}
+	base, err := git(root, "merge-base", commit.SHA, "refs/remotes/origin/"+main)
+	if err != nil {
+		return err
+	}
+	if base != commit.SHA {
+		return nil // A different clone published its own decision.
+	}
+	digest, err := firstDeployStageDigest(commit.Stages)
+	if err != nil {
+		return err
+	}
+	if err := checkFirstDeployStageTrailer(root, commit.SHA, digest); err != nil {
+		return err
+	}
+	return stage.Acknowledge(stage.Home(), stage.MainRoot(root), result.Task, commit.Stages)
+}
+
+func commitFirstDeployDecision(tree string, result firstDeployResult, paths []string) (string, error) {
 	pending := result.Commit
 	if len(pending.Changes) != len(paths) {
-		return fmt.Errorf("%s: неполная запись подготовленной сверки", result.Task)
+		return "", fmt.Errorf("%s: неполная запись подготовленной сверки", result.Task)
 	}
 	for i, path := range paths {
 		change := pending.Changes[i]
 		if change.Path != path || !change.Before.Exists || !change.After.Exists {
-			return fmt.Errorf("%s: в журнале неверный путь сверки %s", result.Task, path)
+			return "", fmt.Errorf("%s: в журнале неверный путь сверки %s", result.Task, path)
 		}
 		file := filepath.Join(tree, path)
 		before, err := drafttx.Read(file)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if !before.Exists || before.Mode != change.Before.Mode || !bytes.Equal(before.Data, change.Before.Data) {
-			return fmt.Errorf("%s: подготовленная база %s изменилась", result.Task, path)
+			return "", fmt.Errorf("%s: подготовленная база %s изменилась", result.Task, path)
 		}
 		if err := os.WriteFile(file, change.After.Data, os.FileMode(change.After.Mode)); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if _, err := git(tree, append([]string{"add", "--"}, paths...)...); err != nil {
-		return err
+		return "", err
 	}
 	expected, err := git(tree, "write-tree")
 	if err != nil {
-		return err
+		return "", err
 	}
 	message := fmt.Sprintf("docs(tasks): %s исход первого выката подтверждён", result.Task)
-	if _, err := git(tree, "commit", "-m", message); err != nil {
-		return fmt.Errorf("%s: подготовленная сверка сохранена, коммит остановился: %w", result.Task, err)
+	args := []string{"commit", "-m", message}
+	var digest string
+	if len(pending.Stages) != 0 {
+		digest, err = firstDeployStageDigest(pending.Stages)
+		if err != nil {
+			return "", err
+		}
+		args = append(args, "-m", firstDeployStagesTrailer+": "+digest)
 	}
-	actual, err := git(tree, "rev-parse", "HEAD^{tree}")
+	if _, err := git(tree, args...); err != nil {
+		return "", fmt.Errorf("%s: подготовленная сверка сохранена, коммит остановился: %w", result.Task, err)
+	}
+	sha, err := git(tree, "rev-parse", "HEAD")
 	if err != nil {
-		return err
+		return "", err
+	}
+	actual, err := git(tree, "rev-parse", sha+"^{tree}")
+	if err != nil {
+		return "", err
 	}
 	if actual != expected {
-		return fmt.Errorf("%s: коммит изменил подготовленный снимок, публикация остановилась", result.Task)
+		return "", fmt.Errorf("%s: коммит изменил подготовленный снимок, публикация остановилась", result.Task)
 	}
-	return nil
+	if digest != "" {
+		if err := checkFirstDeployStageTrailer(tree, sha, digest); err != nil {
+			return "", err
+		}
+	}
+	return sha, nil
 }
 
 // Пометки о переводе в Check после выката. Строка «выкачено» без перевода это

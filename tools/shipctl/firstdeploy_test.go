@@ -1249,6 +1249,112 @@ done
 	}
 }
 
+func TestFirstDeploymentDecisionKeepsLocalStagesAfterPeerPublication(t *testing.T) {
+	peer, origin, stages := firstDeploymentWithLiveStages(t)
+	home, project := stage.Home(), stage.MainRoot(peer)
+	stages[1].End = stages[1].Start.Add(30 * time.Second)
+	if closed, err := stage.Close(home, project, "XR-001", stage.Dev, stages[1].End, ""); err != nil || !closed {
+		t.Fatalf("закрытие этапа для одинаковой строки в карточке: %v, %v", closed, err)
+	}
+	hook := filepath.Join(peer, ".git/hooks/pre-push")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'пуш первого клона отклонён' >&2\nexit 1\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	params := ShipParams{ResolveFirst: "XR-001", Outcome: "installed", Push: true}
+	if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "пуш первого клона отклонён") {
+		t.Fatalf("первая копия должна сохранить кандидат после отказа: %v", err)
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	other := firstDeployPeer(t, origin)
+	for _, entry := range stages {
+		entry.Work = "работа-второго-клона"
+		if err := stage.Put(home, stage.MainRoot(other), "XR-001", entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if msg, err := cmdShip(other, params); err != nil {
+		t.Fatalf("вторая копия публикует своё решение: %s, %v", msg, err)
+	}
+	doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md")
+	for _, entry := range stages {
+		if !strings.Contains(doc, entry.Note) {
+			t.Fatalf("в опубликованной карточке нужна одинаковая строка для %q: %s", entry.Note, doc)
+		}
+	}
+	if msg, err := cmdShip(peer, params); err != nil {
+		t.Fatalf("первая копия признаёт уже опубликованный результат: %s, %v", msg, err)
+	}
+	record, err := stage.Snapshot(home, project, "XR-001")
+	if err != nil || len(record) != len(stages)+1 || record[len(stages)].Kind != stage.WaitHuman {
+		t.Fatalf("первая копия сохраняет свой пакет и открывает ожидание: %+v, %v", record, err)
+	}
+	for i, entry := range stages {
+		if record[i].Note != entry.Note || record[i].Work != entry.Work {
+			t.Fatalf("пакет первой копии изменился: %+v", record)
+		}
+	}
+}
+
+func TestFirstDeploymentDecisionAcknowledgesAcceptedPushAfterMainAdvances(t *testing.T) {
+	peer, origin, stages := firstDeploymentWithLiveStages(t)
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	accepted := filepath.Join(bin, "accepted")
+	wrapper := fmt.Sprintf(`#!/bin/sh
+case " $* " in
+  *' push --porcelain origin '*':refs/heads/main '*)
+    if [ ! -f %[1]q ]; then
+      %[2]q "$@" || exit $?
+      : > %[1]q
+      echo 'ответ на принятый пуш потерян' >&2
+      exit 74
+    fi
+    ;;
+esac
+exec %[2]q "$@"
+`, accepted, realGit)
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(wrapper), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	before := gitT(t, origin, "rev-parse", "main")
+	params := ShipParams{ResolveFirst: "XR-001", Outcome: "installed", Push: true}
+	if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "ответ на принятый пуш потерян") {
+		t.Fatalf("сверка должна сохранить журнал при потере ответа: %v", err)
+	}
+	published := gitT(t, origin, "rev-parse", "main")
+	rel := "docs/tasks/XR-001.md"
+	doc := gitT(t, origin, "show", "main:"+rel)
+	if published == before || !strings.Contains(doc, stages[0].Note) {
+		t.Fatalf("origin должен принять исход и пакет до потери ответа: %s\n%s", published, doc)
+	}
+	other := firstDeployPeer(t, origin)
+	corrected := strings.Replace(doc, stages[0].Note, "уточнение ранее опубликованного ревью", 1)
+	write(t, other, rel, corrected+"\n")
+	gitT(t, other, "add", "--", rel)
+	gitT(t, other, "commit", "-m", "docs: уточнить опубликованную запись")
+	gitT(t, other, "push", "origin", "main")
+	advanced := gitT(t, origin, "rev-parse", "main")
+	if advanced == published || gitT(t, origin, "merge-base", "main", published) != published {
+		t.Fatal("origin должен продвинуться поверх принятого коммита")
+	}
+	if msg, err := cmdShip(peer, params); err != nil {
+		t.Fatalf("повтор подтверждает прежний принятый коммит: %s, %v", msg, err)
+	}
+	if got := gitT(t, origin, "rev-parse", "main"); got != advanced {
+		t.Fatalf("повтор перезаписал чужое продвижение: %s вместо %s", got, advanced)
+	}
+	record, err := stage.Snapshot(stage.Home(), stage.MainRoot(peer), "XR-001")
+	if err != nil || len(record) != 1 || record[0].Kind != stage.WaitHuman {
+		t.Fatalf("точный пакет был опубликован и должен быть снят после повтора: %+v, %v", record, err)
+	}
+}
+
 func TestFirstDeploymentDecisionDoesNotPublishConcurrentBoardWrite(t *testing.T) {
 	bin := buildFirstDeploymentTaskctl(t)
 	root, _ := setup(t, rowInProg+rowInProg3, "")

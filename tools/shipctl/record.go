@@ -198,7 +198,15 @@ func firstDeployOnBoard(root, main string, b *board) (state firstDeployState, er
 					continue
 				}
 				sha, ok := strings.CutPrefix(line, firstDeployNote)
-				if !ok {
+				if ok {
+					base, published, exact := strings.Cut(sha, " ")
+					if exact {
+						if err := checkFirstDeploySHA(root, main, row.ID, published); err != nil {
+							return state, err
+						}
+					}
+					sha = base
+				} else {
 					if start, found := strings.CutPrefix(line, singleDeployNote); found {
 						sha = start
 						state.active = append(state.active, row.ID)
@@ -237,7 +245,84 @@ func checkFirstDeploySHA(root, main, id, sha string) error {
 	return nil
 }
 
-func editFirstDeploy(root, id, prefix, replacement string) (bool, error) {
+func firstDeployHandoff(base, published string) string {
+	return firstDeployNote + base + " " + published
+}
+
+func failedFirstDeployOutcome(result firstDeployResult) string {
+	return failedFirstDeployNote + result.Base + " " + result.SHA
+}
+
+// Use the latest record because a task card can span several deployments.
+func firstDeployRecordAt(root, ref, id string) (string, error) {
+	doc, err := readTaskDocAt(root, ref, id)
+	var record string
+	for _, line := range taskform.SectionLines(doc, taskform.Merged) {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, singleDeployNote) || strings.HasPrefix(line, firstDeployNote) ||
+			strings.HasPrefix(line, failedFirstDeployNote) || strings.HasPrefix(line, installedFirstNote) {
+			record = line
+		}
+	}
+	return record, err
+}
+
+func firstDeployClaim(root, published, id string) (string, error) {
+	if err := checkFirstDeploySHA(root, published, id, published); err != nil {
+		return "", err
+	}
+	claim, err := firstDeployRecordAt(root, published, id)
+	if err != nil {
+		return "", err
+	}
+	base, ok := strings.CutPrefix(claim, singleDeployNote)
+	if !ok {
+		return "", fmt.Errorf("%s: в опубликованном снимке нет начала одиночного выката", id)
+	}
+	if err := checkFirstDeploySHA(root, published, id, base); err != nil {
+		return "", err
+	}
+	parentClaim, err := firstDeployRecordAt(root, published+"^", id)
+	if err != nil {
+		return "", err
+	}
+	if parentClaim == claim {
+		return "", fmt.Errorf("%s: подготовленный SHA не записал начало одиночного выката", id)
+	}
+	return claim, nil
+}
+
+func remoteFirstDeploy(root, main, id, published string) (string, string, error) {
+	if _, err := git(root, "fetch", "origin", main); err != nil {
+		return "", "", err
+	}
+	tip, err := git(root, "rev-parse", "refs/remotes/origin/"+main)
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := git(root, "merge-base", "--is-ancestor", published, tip); err != nil {
+		return "", "", fmt.Errorf("origin/%s сменил историю первого слияния: %w", main, err)
+	}
+	record, err := firstDeployRecordAt(root, tip, id)
+	return tip, record, err
+}
+
+func confirmFirstDeployState(root, main, id, published, expected string) error {
+	_, actual, err := remoteFirstDeploy(root, main, id, published)
+	if err != nil {
+		return err
+	}
+	return compareFirstDeployRecord(id, actual, expected)
+}
+
+func compareFirstDeployRecord(id, actual, expected string) error {
+	if actual != expected {
+		return fmt.Errorf("%s: запись первого выката в origin не совпадает: ожидалось %q, найдено %q", id, expected, actual)
+	}
+	return nil
+}
+
+func editFirstDeploy(root, id, expected, replacement string) (bool, error) {
 	path := taskFilePath(root, id)
 	doc, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -247,7 +332,7 @@ func editFirstDeploy(root, id, prefix, replacement string) (bool, error) {
 		return false, err
 	}
 	for _, line := range taskform.SectionLines(string(doc), taskform.Merged) {
-		if strings.HasPrefix(strings.TrimSpace(line), prefix) {
+		if strings.TrimSpace(line) == expected {
 			body := strings.Replace(string(doc), line+"\n", replacement, 1)
 			return true, os.WriteFile(path, []byte(body), 0644)
 		}
@@ -259,6 +344,9 @@ func editFirstDeploy(root, id, prefix, replacement string) (bool, error) {
 // returned. No installation command is run while this result is pending.
 func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) (string, error) {
 	confirming := p.ResolveFirst != "" || p.Outcome != ""
+	if result.Outcome == "prepared" && confirming {
+		return "", fmt.Errorf("первый выкат %s не запускался, продолжите передачу обычным ship", result.Task)
+	}
 	if result.Outcome == "installing" && !confirming {
 		return drainOr(p.Drain, fmt.Errorf("исход первого выката %s не записан; после сверки запустите shipctl ship --resolve-first %s --outcome installed или not-installed", result.Task, result.Task))
 	}
@@ -282,10 +370,20 @@ func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) 
 	if err != nil || current != "refs/heads/"+main {
 		return "", fmt.Errorf("результат первого выката нужно опубликовать из ветки %s", main)
 	}
+	if result.Outcome == "prepared" {
+		return resumePreparedFirstDeployment(root, main, result)
+	}
 	for _, sha := range []string{result.Base, result.SHA} {
 		if err := checkFirstDeploySHA(root, main, result.Task, sha); err != nil {
 			return "", err
 		}
+	}
+	claim, err := firstDeployClaim(root, result.SHA, result.Task)
+	if err != nil {
+		return "", err
+	}
+	if claim != singleDeployNote+result.Base {
+		return "", fmt.Errorf("%s: граница в журнале не соответствует SHA первого выката", result.Task)
 	}
 	if confirming && p.Outcome != result.Outcome {
 		result.Outcome = p.Outcome
@@ -293,27 +391,44 @@ func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) 
 			return "", fmt.Errorf("сверенный исход первого выката не сохранён: %w", err)
 		}
 	}
-	doc, err := readTaskDocAt(root, main, result.Task)
+	local, err := firstDeployRecordAt(root, main, result.Task)
 	if err != nil {
 		return "", err
 	}
-	var resultNote string
+	var resultNote, previous string
 	switch result.Outcome {
 	case "installed":
 		resultNote = installedFirstNote + result.SHA
+		previous = failedFirstDeployOutcome(result)
 	case "not-installed":
-		resultNote = firstDeployNote + result.Base
+		resultNote = firstDeployHandoff(result.Base, result.SHA)
+		previous = failedFirstDeployOutcome(result)
 	case "unknown":
-		resultNote = failedFirstDeployNote + result.Base + " " + result.SHA
+		resultNote = failedFirstDeployOutcome(result)
 	}
-	lines := taskform.SectionLines(doc, taskform.Merged)
-	if slices.Contains(lines, resultNote) {
-		_, err = boardpush.Push(root)
-	} else {
-		if result.Outcome == "installed" {
-			resultNote += "\n- " + movePendingNote + "первый выкат завершён, публикация прервалась"
+	// A locally committed Check move can be replayed with the board change.
+	if result.Outcome == "installed" && local == resultNote {
+		_, actual, err := remoteFirstDeploy(root, main, result.Task, result.SHA)
+		if err != nil {
+			return "", err
 		}
-		err = publishFirstDeployState(root, main, result.Task, result.SHA, resultNote)
+		switch actual {
+		case claim, previous:
+			_, err = boardpush.Push(root)
+			if err == nil {
+				err = confirmFirstDeployState(root, main, result.Task, result.SHA, resultNote)
+			}
+		case resultNote:
+			err = nil
+		default:
+			err = compareFirstDeployRecord(result.Task, actual, resultNote)
+		}
+	} else {
+		replacement := resultNote
+		if result.Outcome == "installed" {
+			replacement += "\n- " + movePendingNote + "первый выкат завершён, публикация прервалась"
+		}
+		err = publishFirstDeployState(root, main, result.Task, result.SHA, replacement, previous)
 	}
 	if err != nil {
 		return "", fmt.Errorf("результат первого выката %s сохранён, публикация остановилась: %w", result.Task, err)
@@ -326,10 +441,58 @@ func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) 
 	if err := prepareMergeMain(root, main, true); err != nil {
 		return "", fmt.Errorf("результат %s опубликован, локальный main ждёт синхронизации: %w", result.Task, err)
 	}
+	if err := confirmFirstDeployState(root, main, result.Task, result.SHA, resultNote); err != nil {
+		return "", err
+	}
 	if err := clearFirstDeployResult(root); err != nil {
 		return "", fmt.Errorf("результат %s опубликован, журнал первого выката не снят: %w", result.Task, err)
 	}
 	return fmt.Sprintf("%s: результат первого выката опубликован", result.Task), nil
+}
+
+// The prepared step precedes the push and the command. Confirm the exact
+// claim before replacing it, even when the owner has yet to fast-forward.
+func resumePreparedFirstDeployment(root, main string, result firstDeployResult) (string, error) {
+	if err := checkFirstDeploySHA(root, result.SHA, result.Task, result.SHA); err != nil {
+		return "", err
+	}
+	if err := checkFirstDeploySHA(root, result.SHA, result.Task, result.Base); err != nil {
+		return "", err
+	}
+	claim, err := firstDeployClaim(root, result.SHA, result.Task)
+	if err != nil {
+		return "", fmt.Errorf("%s: задача и граница в журнале не соответствуют подготовленному SHA: %w", result.Task, err)
+	}
+	if claim != singleDeployNote+result.Base {
+		return "", fmt.Errorf("%s: задача и граница в журнале не соответствуют подготовленному SHA", result.Task)
+	}
+	if _, err := git(root, "fetch", "origin", main); err != nil {
+		return "", err
+	}
+	common, err := git(root, "merge-base", "refs/remotes/origin/"+main, result.SHA)
+	if err != nil {
+		return "", err
+	}
+	if common != result.SHA {
+		if err := clearFirstDeployResult(root); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("%s: подготовленный выкат не публиковался, ветка может ждать слияния", result.Task), nil
+	}
+	handoff := firstDeployHandoff(result.Base, result.SHA)
+	if err := publishFirstDeployState(root, main, result.Task, result.SHA, handoff, ""); err != nil {
+		return "", fmt.Errorf("%s: установка не запускалась, передача в поезд ждёт публикации: %w", result.Task, err)
+	}
+	if err := prepareMergeMain(root, main, true); err != nil {
+		return "", fmt.Errorf("%s передана в поезд, локальный main ждёт синхронизации: %w", result.Task, err)
+	}
+	if err := confirmFirstDeployState(root, main, result.Task, result.SHA, handoff); err != nil {
+		return "", err
+	}
+	if err := clearFirstDeployResult(root); err != nil {
+		return "", fmt.Errorf("%s передана в поезд, журнал первого выката не снят: %w", result.Task, err)
+	}
+	return fmt.Sprintf("%s: установка не запускалась, первый выкат передан в поезд", result.Task), nil
 }
 
 // resolveFirstDeployment records an observed result without running a deploy.
@@ -385,14 +548,14 @@ func resolveFirstDeployment(root string, p ShipParams) (string, error) {
 	if err := requireCleanScoped(root, paths); err != nil {
 		return "", err
 	}
-	result := firstDeployNote + base
+	result := firstDeployHandoff(base, installed)
 	if p.Outcome == "installed" {
 		if _, err := taskMove(root, id, "check"); err != nil {
 			return "", err
 		}
 		result = installedFirstNote + installed
 	}
-	changed, err := editFirstDeploy(root, id, failedFirstDeployNote, result+"\n")
+	changed, err := editFirstDeploy(root, id, failedFirstDeployNote+base+" "+installed, result+"\n")
 	if err != nil {
 		return "", err
 	}
@@ -405,6 +568,9 @@ func resolveFirstDeployment(root string, p ShipParams) (string, error) {
 	}
 	if _, err := boardpush.Push(root); err != nil {
 		return "", fmt.Errorf("исход записан в коммите %s, публикация остановилась: %w", hash, err)
+	}
+	if err := confirmFirstDeployState(root, main, id, installed, result); err != nil {
+		return "", err
 	}
 	if p.Outcome == "installed" {
 		if err := finishSingleDeploy(root, installed, true); err != nil {

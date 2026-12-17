@@ -126,21 +126,126 @@ func TestOrdinaryFirstDeploymentCanConfirmAfterJournalWriteFailure(t *testing.T)
 }
 
 func TestOrdinaryFirstDeploymentHandsOffWhenJournalCannotStart(t *testing.T) {
-	root, _ := setup(t, rowInProg, "")
+	firstDeploymentHandsOff(t, false)
+}
+
+func TestOrdinaryFirstDeploymentResumesRefusedHandoff(t *testing.T) {
+	firstDeploymentHandsOff(t, true)
+}
+
+func firstDeploymentHandsOff(t *testing.T, denyHandoff bool) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("chmod не запрещает запись суперпользователю")
+	}
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	firstDeployMoveFixture(t)
+	taskWithScenario(t, root, "XR-003")
 	origin := addRemote(t, root)
 	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
-	path := filepath.Join(root, ".git/devkit/first-deploy-result.json")
-	hook := fmt.Sprintf("#!/bin/sh\nmkdir -p %q\n", path)
+	dir := t.TempDir()
+	journalDir := filepath.Join(root, ".git/devkit")
+	path := filepath.Join(journalDir, "first-deploy-result.json")
+	t.Cleanup(func() { _ = os.Chmod(journalDir, 0755) })
+	captured, pushed, deny := filepath.Join(dir, "prepared"), filepath.Join(dir, "sha"), filepath.Join(dir, "deny")
+	if denyHandoff {
+		write(t, dir, "deny", "публикация передачи запрещена\n")
+	}
+	hook := fmt.Sprintf(`#!/bin/sh
+set -e
+if [ ! -f %[1]q ]; then
+  read local_ref local_sha target_ref old_sha
+  cp %[2]q %[3]q
+  printf '%%s\n' "$local_sha" > %[1]q
+  chmod 500 %[4]q
+  exit 0
+fi
+if [ -f %[5]q ]; then
+  cat %[5]q >&2
+  exit 1
+fi
+`, pushed, path, captured, journalDir, deny)
 	if err := os.WriteFile(filepath.Join(root, ".git/hooks/pre-push"), []byte(hook), 0755); err != nil {
 		t.Fatal(err)
 	}
-	marker := filepath.Join(t.TempDir(), "installed")
+	marker := filepath.Join(dir, "installed")
 	_, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: fmt.Sprintf("touch %q", marker)})
-	if err == nil || !strings.Contains(err.Error(), "установка не запускалась, задача передана в поезд") {
-		t.Fatalf("без записи начала установка запрещена: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "установка не запускалась") {
+		t.Fatalf("без перехода в installing установка запрещена: %v", err)
+	}
+	if err := os.Chmod(journalDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(captured)
+	if err != nil {
+		t.Fatalf("хук первого пуша должен увидеть подготовку: %v", err)
+	}
+	sha, err := os.ReadFile(pushed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved map[string]string
+	if err := json.Unmarshal(data, &saved); err != nil || saved["Task"] != "XR-001" ||
+		saved["SHA"] != strings.TrimSpace(string(sha)) || saved["Outcome"] != "prepared" {
+		t.Fatalf("первому пушу предшествует журнал для того же ID и SHA: %s, %v", data, err)
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("установка не должна запускаться: %v", err)
+	}
+	if denyHandoff {
+		if err := os.Remove(deny); err != nil {
+			t.Fatal(err)
+		}
+		peer := firstDeployPeer(t, origin)
+		queueBranch(t, peer, "XR-003", "xr-003-fix", "other.txt")
+		if next := queueJSONItems(t, peer, QueueParams{Drain: true, Push: true, Test: "true"}); len(next) != 1 || !next[0].Merged {
+			t.Fatalf("соседний клон должен слить независимую задачу: %+v", next)
+		}
+		deploy := fmt.Sprintf("touch %q", marker)
+		if msg, err := cmdShip(peer, ShipParams{Drain: true, Push: true, Deploy: deploy}); err != nil ||
+			!strings.Contains(msg, "занят одиночный выкат XR-001") {
+			t.Fatalf("чужой клон не может снять признак: %s, %v", msg, err)
+		}
+		tip := gitT(t, origin, "rev-parse", "main")
+		gitT(t, root, "fetch", "origin", "main")
+		for field, invalid := range map[string]string{"Task": "XR-003", "SHA": tip} {
+			bad := make(map[string]string)
+			for k, v := range saved {
+				bad[k] = v
+			}
+			bad[field] = invalid
+			out, err := json.Marshal(bad)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, out, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := cmdShip(root, ShipParams{Drain: true, Push: true, Deploy: deploy}); err == nil ||
+				!strings.Contains(err.Error(), "не соответствуют подготовленному SHA") || gitT(t, origin, "rev-parse", "main") != tip {
+				t.Fatalf("повреждённое поле %s не должно допускать публикацию: %v", field, err)
+			}
+		}
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if msg, err := cmdShip(root, ShipParams{Drain: true, Deploy: deploy}); err != nil ||
+			!strings.Contains(msg, "ждёт --push или autonomous=true") || gitT(t, origin, "rev-parse", "main") != tip {
+			t.Fatalf("передача без разрешения: %s, %v", msg, err)
+		}
+		if msg, err := cmdShip(root, ShipParams{Drain: true, Push: true, Deploy: deploy}); err != nil ||
+			!strings.Contains(msg, "первый выкат передан в поезд") {
+			t.Fatalf("штатный повтор должен передать выкат: %s, %v", msg, err)
+		}
+		if _, err := os.Stat(marker); !os.IsNotExist(err) {
+			t.Fatalf("передача не запускает установку: %v", err)
+		}
+		gitT(t, origin, "cat-file", "-e", "main:other.txt")
+		peer = firstDeployPeer(t, origin)
+		if msg, err := cmdShip(peer, ShipParams{Drain: true, Deploy: deploy}); err != nil ||
+			!strings.Contains(msg, "поезд выкачен (XR-001, XR-003)") {
+			t.Fatalf("после передачи поезд должен содержать обе задачи: %s, %v", msg, err)
+		}
 	}
 	card := gitT(t, origin, "show", "main:docs/tasks/XR-001.md")
 	if !strings.Contains(card, "- начало первого выката ") || strings.Contains(card, "- одиночный выкат от ") {
@@ -365,5 +470,130 @@ fi
 `
 	if err := os.WriteFile(path, append([]byte(script), stub...), 0755); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestOrdinaryFirstDeploymentVerifiesPublishedDecision(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("chmod не запрещает удалять журнал суперпользователю")
+	}
+	for _, outcome := range []string{"installed", "not-installed"} {
+		for _, remote := range []string{"unknown", "same", "different"} {
+			t.Run(outcome+"/"+remote, func(t *testing.T) {
+				verifyPublishedFirstDeployment(t, outcome, remote)
+			})
+		}
+	}
+}
+
+func TestOrdinaryInstalledFirstDeploymentResumesAfterCleanupFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("chmod не запрещает удалять журнал суперпользователю")
+	}
+	verifyPublishedFirstDeployment(t, "installed", "already-installed")
+}
+
+func verifyPublishedFirstDeployment(t *testing.T, outcome, remote string) {
+	t.Helper()
+	const id = "XR-001"
+	root, _ := setup(t, rowInProg, "")
+	firstDeployMoveFixture(t)
+	origin := addRemote(t, root)
+	base := gitT(t, origin, "rev-parse", "main")
+	queueBranch(t, root, id, "xr-001-fix", "feature.txt")
+	dir := t.TempDir()
+	started := filepath.Join(dir, "started")
+	duplicate := filepath.Join(dir, "duplicate")
+	journalDir := filepath.Join(root, ".git/devkit")
+	journal := filepath.Join(journalDir, "first-deploy-result.json")
+	hook := filepath.Join(root, ".git/hooks/pre-push")
+	write(t, root, ".devkit/deploy.local", fmt.Sprintf("deploy = touch %q\nautonomous = true\n", duplicate))
+	t.Cleanup(func() { _ = os.Chmod(journalDir, 0700) })
+	if err := os.WriteFile(hook, []byte(fmt.Sprintf("#!/bin/sh\n[ ! -f %q ] || chmod 500 %q\n", started, journalDir)), 0755); err != nil {
+		t.Fatal(err)
+	}
+	deploy := fmt.Sprintf("touch %q", started)
+	initial := "installed"
+	if remote != "already-installed" {
+		deploy += "; exit 27"
+		initial = "unknown"
+	}
+	if _, err := cmdMerge(root, MergeParams{ID: id, Push: true, Test: "true", Deploy: deploy}); err == nil ||
+		!strings.Contains(err.Error(), "журнал первого выката не снят") {
+		t.Fatalf("исход должен быть опубликован до отказа очистки: %v", err)
+	}
+	var receipt struct{ Task, Base, SHA, Outcome string }
+	data, err := os.ReadFile(journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &receipt); err != nil || receipt.Task != id ||
+		receipt.Base != base || receipt.Outcome != initial {
+		t.Fatalf("после отказа должен сохраниться исходный журнал: %s, %v", data, err)
+	}
+	card := func() string { return gitT(t, origin, "show", "main:docs/tasks/XR-001.md") }
+	initialRecord := "- требуется сверка первого выката " + base + " " + receipt.SHA
+	if initial == "installed" {
+		initialRecord = "- подтверждён первый выкат " + receipt.SHA
+	}
+	if !strings.Contains(card(), initialRecord) {
+		t.Fatalf("в origin должна быть сверка для точного снимка: %s", card())
+	}
+	if err := os.Chmod(journalDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+
+	expected := outcome
+	if remote == "different" {
+		expected = "not-installed"
+		if outcome == "not-installed" {
+			expected = "installed"
+		}
+	}
+	if remote == "same" || remote == "different" {
+		peer := firstDeployPeer(t, origin)
+		if msg, err := cmdShip(peer, ShipParams{ResolveFirst: id, Outcome: expected, Push: true}); err != nil {
+			t.Fatalf("публикация решения коллегой: %s, %v", msg, err)
+		}
+	}
+	before := gitT(t, origin, "rev-parse", "main")
+	params := ShipParams{ResolveFirst: id, Outcome: outcome, Push: true}
+	if initial == "installed" {
+		params = ShipParams{Push: true}
+	}
+	msg, err := cmdShip(root, params)
+	after := gitT(t, origin, "rev-parse", "main")
+	if remote == "different" {
+		if err == nil || msg != "" || !strings.Contains(err.Error(), "запись первого выката в origin не совпадает") {
+			t.Fatalf("несовпадение должно вернуть отказ: %s, %v", msg, err)
+		}
+		if _, err := os.Stat(journal); err != nil || before != after {
+			t.Fatalf("отказ должен сохранить журнал и решение коллеги: %v", err)
+		}
+		if _, err := cmdShip(root, ShipParams{Push: true}); err == nil ||
+			gitT(t, origin, "rev-parse", "main") != before {
+			t.Fatalf("обычный повтор не должен заменить решение коллеги: %v", err)
+		}
+	} else {
+		if err != nil || !strings.Contains(msg, "результат первого выката опубликован") {
+			t.Fatalf("сверка должна подтвердить исход: %s, %v", msg, err)
+		}
+		if _, err := os.Stat(journal); !os.IsNotExist(err) || (before == after) != (remote == "same" || initial == "installed") {
+			t.Fatalf("повтор должен очистить журнал, совпавший итог не коммитится повторно: %v", err)
+		}
+	}
+	want := "- начало первого выката " + base + " " + receipt.SHA
+	if expected == "installed" {
+		want = "- подтверждён первый выкат " + receipt.SHA
+	}
+	doc := card()
+	if !strings.Contains(doc, want) || strings.Contains(doc, "- требуется сверка первого выката ") {
+		t.Fatalf("проверка записи в origin для %s на %s: %s", id, receipt.SHA, doc)
+	}
+	if _, err := os.Stat(duplicate); !os.IsNotExist(err) {
+		t.Fatalf("разрешение исхода запустило повторную установку: %v", err)
 	}
 }

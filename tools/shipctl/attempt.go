@@ -130,7 +130,7 @@ func readFirstDeployResult(root string) (firstDeployResult, error) {
 		return result, err
 	}
 	switch result.Outcome {
-	case "installing", "installed", "not-installed", "unknown":
+	case "prepared", "installing", "installed", "not-installed", "unknown":
 	default:
 		return result, fmt.Errorf("некорректный исход первого выката")
 	}
@@ -146,6 +146,17 @@ func clearFirstDeployResult(root string) error {
 		return err
 	}
 	return os.Remove(path)
+}
+
+func clearPreparedFirstDeploy(root, id, sha string) error {
+	result, err := readFirstDeployResult(root)
+	if err != nil {
+		return err
+	}
+	if result.Task != id || result.SHA != sha || result.Outcome != "prepared" {
+		return fmt.Errorf("%s: подготовленная запись первого выката изменилась", id)
+	}
+	return clearFirstDeployResult(root)
 }
 
 func newAttempt(base, sha string, tasks []string) (deployAttempt, error) {

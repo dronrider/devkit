@@ -1531,8 +1531,15 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 				return "", err
 			}
 			if slices.Contains(state.active, p.ID) {
-				if err := publishFirstDeployState(root, main, p.ID, tip, firstDeployNote+state.base); err != nil {
+				claim, err := readFirstDeployResult(root)
+				if err != nil || claim.Task != p.ID || claim.Outcome != "prepared" {
+					return "", fmt.Errorf("%s слита, подготовленная запись первого выката недоступна: %v", p.ID, err)
+				}
+				if err := publishFirstDeployState(root, main, p.ID, claim.SHA, firstDeployHandoff(claim.Base, claim.SHA), ""); err != nil {
 					return "", fmt.Errorf("%s слита, передача первого выката в поезд не опубликована: %w", p.ID, err)
+				}
+				if err := clearPreparedFirstDeploy(root, p.ID, claim.SHA); err != nil {
+					return "", fmt.Errorf("%s передана в поезд, журнал первого выката не снят: %w", p.ID, err)
 				}
 			}
 		}
@@ -1674,16 +1681,30 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	for _, line := range taskform.SectionLines(firstDoc, taskform.Merged) {
 		wasFirst = wasFirst || strings.HasPrefix(strings.TrimSpace(line), singleDeployNote)
 	}
+	prepared := firstDeployResult{}
+	if wasFirst {
+		prepared, err = readFirstDeployResult(root)
+		if err != nil {
+			return "", fmt.Errorf("запись первого выката недоступна: %w", err)
+		}
+		if prepared.Task != p.ID || prepared.SHA != installedSHA || prepared.Outcome != "prepared" {
+			return "", fmt.Errorf("первый выкат %s остановлен: подготовленный SHA или задача изменились", p.ID)
+		}
+	}
 	machineFirst := wasFirst && (len(comps) > 0 || deploy.run != "")
 	rememberFirstOutcome := func(outcome string) error {
 		if !machineFirst {
 			return nil
 		}
-		return saveFirstDeployResult(root, firstDeployResult{Task: p.ID, Base: preSha, SHA: installedSHA, Outcome: outcome})
+		prepared.Outcome = outcome
+		return saveFirstDeployResult(root, prepared)
 	}
 	if err := rememberFirstOutcome("installing"); err != nil {
-		if publishErr := publishFirstDeployState(root, main, p.ID, installedSHA, firstDeployNote+preSha); publishErr != nil {
+		if publishErr := publishFirstDeployState(root, main, p.ID, installedSHA, firstDeployHandoff(prepared.Base, installedSHA), ""); publishErr != nil {
 			return "", fmt.Errorf("установка не запускалась: журнал недоступен (%v), передача в поезд не опубликована: %w", err, publishErr)
+		}
+		if clearErr := clearPreparedFirstDeploy(root, p.ID, installedSHA); clearErr != nil {
+			return "", fmt.Errorf("установка не запускалась, задача передана в поезд, журнал не снят: %w", clearErr)
 		}
 		return "", fmt.Errorf("установка не запускалась, задача передана в поезд: журнал первого выката недоступен: %w", err)
 	}
@@ -1694,7 +1715,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err := rememberFirstOutcome("unknown"); err != nil {
 			return fmt.Errorf("%w; завершение команды не сохранено: %v", cause, err)
 		}
-		if err := publishFirstDeployState(root, main, p.ID, installedSHA, failedFirstDeployNote+preSha+" "+installedSHA); err != nil {
+		if err := publishFirstDeployState(root, main, p.ID, installedSHA, failedFirstDeployOutcome(prepared), ""); err != nil {
 			return fmt.Errorf("%w; запись исхода первого выката не опубликована: %v", cause, err)
 		}
 		if err := prepareMergeMain(root, main, true); err != nil {
@@ -1746,7 +1767,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if machineFirst {
 			reason, _, _ := strings.Cut(err.Error(), "\n")
 			receipt := installedFirstNote + installedSHA + "\n- " + movePendingNote + reason
-			if publishErr := publishFirstDeployState(root, main, p.ID, installedSHA, receipt); publishErr != nil {
+			if publishErr := publishFirstDeployState(root, main, p.ID, installedSHA, receipt, ""); publishErr != nil {
 				return "", fmt.Errorf("установка прошла, перевод в Check отбит: %v; итог установки не опубликован: %w", err, publishErr)
 			}
 			if tagErr := finishSingleDeploy(root, installedSHA, doPush); tagErr != nil {
@@ -1761,7 +1782,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if machineFirst {
 			receipt = installedFirstNote + installedSHA + "\n"
 		}
-		if _, err := editFirstDeploy(root, p.ID, singleDeployNote, receipt); err != nil {
+		if _, err := editFirstDeploy(root, p.ID, singleDeployNote+prepared.Base, receipt); err != nil {
 			return "", fmt.Errorf("доска переведена, результат первого выката не записан: %w", err)
 		}
 	}
@@ -1781,6 +1802,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		return "", fmt.Errorf("выкат и перевод в Check завершены, точка выката не опубликована: %w", err)
 	}
 	if machineFirst {
+		if err := confirmFirstDeployState(root, main, p.ID, installedSHA, installedFirstNote+installedSHA); err != nil {
+			return "", err
+		}
+	}
+	if wasFirst {
 		if err := clearFirstDeployResult(root); err != nil {
 			return "", fmt.Errorf("выкат опубликован, журнал первого выката не снят: %w", err)
 		}
@@ -2443,8 +2469,32 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		// получит код без начала окна поезда.
 		args = []string{"push", "--atomic", "origin", target + ":refs/heads/" + main, firstBase + ":refs/tags/" + deployTag}
 	}
+	if !train && firstBase != "" {
+		existing, err := readFirstDeployResult(root)
+		if err != nil {
+			return "", fmt.Errorf("журнал первого выката не прочитан: %w", err)
+		}
+		if existing.Task != "" {
+			return "", fmt.Errorf("первый выкат %s ждёт публикации результата через shipctl ship", existing.Task)
+		}
+		prepared := firstDeployResult{Task: id, Base: firstBase, SHA: target, Outcome: "prepared"}
+		if err := saveFirstDeployResult(root, prepared); err != nil {
+			return "", fmt.Errorf("первый выкат не опубликован: начальная запись журнала не сохранена: %w", err)
+		}
+	}
 	if out, err := git(root, args...); err != nil {
-		if behind := freshMain(root, main); errors.Is(behind, errMainBehindOrigin) {
+		behind := freshMain(root, main)
+		if !train && firstBase != "" && (behind == nil || errors.Is(behind, errMainBehindOrigin)) {
+			// A failed transport can still have landed the claim. Keep the
+			// journal unless the freshly fetched main proves otherwise.
+			remote := "refs/remotes/origin/" + main
+			if common, commonErr := git(root, "merge-base", remote, target); commonErr == nil && common != target {
+				if clearErr := clearPreparedFirstDeploy(root, id, target); clearErr != nil {
+					return "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена, журнал не снят: %w", id, clearErr)
+				}
+			}
+		}
+		if errors.Is(behind, errMainBehindOrigin) {
 			return "", behind
 		}
 		return "", fmt.Errorf("пуш %s не прошёл, ветка задачи сохранена:\n%s", id, cmdoutFrame(root, "git-push", out))
@@ -2458,8 +2508,11 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 		// The queue can take over an ordinary merge once its code is in
 		// origin. Its first deployment still starts before that code.
 		if !train && firstBase != "" {
-			if publishErr := publishFirstDeployState(root, main, id, target, firstDeployNote+firstBase); publishErr != nil {
+			if publishErr := publishFirstDeployState(root, main, id, target, firstDeployHandoff(firstBase, target), ""); publishErr != nil {
 				return "", fmt.Errorf("%s опубликована, локальный fast-forward не прошёл: %v; передача первого выката: %w", id, err, publishErr)
+			}
+			if clearErr := clearPreparedFirstDeploy(root, id, target); clearErr != nil {
+				return "", fmt.Errorf("%s передана в поезд, журнал первого выката не снят: %w", id, clearErr)
 			}
 			if _, tagErr := git(root, "tag", "--no-sign", deployTag, firstBase); tagErr != nil {
 				return "", fmt.Errorf("%s опубликована, локальный fast-forward не прошёл и граница выката не записана: %v; %w", id, tagErr, err)
@@ -2472,21 +2525,12 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 
 // Исход первого одиночного выката публикуется в записи задачи поверх
 // актуального main. Другие клоны читают её до запуска установки.
-func publishFirstDeployState(root, main, id, published, state string) error {
-	doc, err := readTaskDocAt(root, published, id)
+func publishFirstDeployState(root, main, id, published, state, previous string) error {
+	claim, err := firstDeployClaim(root, published, id)
 	if err != nil {
 		return err
 	}
-	var expected string
-	for _, line := range taskform.SectionLines(doc, taskform.Merged) {
-		if strings.HasPrefix(line, singleDeployNote) {
-			expected = line
-			break
-		}
-	}
-	if expected == "" {
-		return fmt.Errorf("%s: в опубликованном снимке нет начала одиночного выката", id)
-	}
+	wanted, _, _ := strings.Cut(state, "\n")
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return err
@@ -2494,40 +2538,37 @@ func publishFirstDeployState(root, main, id, published, state string) error {
 	branch := "refs/heads/" + main
 	var pushErr error
 	for attempt := 0; attempt < 3; attempt++ {
-		if _, err := git(root, "fetch", "origin", main); err != nil {
-			return err
-		}
-		tip, err := git(root, "rev-parse", "refs/remotes/origin/"+main)
+		tip, actual, err := remoteFirstDeploy(root, main, id, published)
 		if err != nil {
 			return err
 		}
-		if _, err := git(root, "merge-base", "--is-ancestor", published, tip); err != nil {
-			return fmt.Errorf("origin/%s сменил историю первого слияния: %w", main, err)
+		if actual == wanted {
+			return nil
 		}
-		currentDoc, err := readTaskDocAt(root, tip, id)
-		if err != nil {
-			return err
-		}
-		for _, line := range taskform.SectionLines(currentDoc, taskform.Merged) {
-			if strings.HasPrefix(line, singleDeployNote) && line != expected {
-				return fmt.Errorf("%s: в origin записан другой одиночный выкат", id)
-			}
+		if actual != claim && (previous == "" || actual != previous) {
+			return compareFirstDeployRecord(id, actual, wanted)
 		}
 		tree, _, cleanup, err := freshtree.Make(root, tip, freshtree.MergePrefix)
 		if err != nil {
 			return err
 		}
-		changed, err := editFirstDeploy(tree, id, singleDeployNote, state+"\n")
-		if err == nil && changed {
+		changed, err := editFirstDeploy(tree, id, actual, state+"\n")
+		if err == nil && !changed {
+			err = fmt.Errorf("%s: запись первого выката отсутствует в снимке origin", id)
+		}
+		if err == nil {
 			_, err = commitPaths(tree, fmt.Sprintf("docs(tasks): %s состояние первого выката", id), []string{"docs/tasks/" + id + ".md"})
 		}
-		if err != nil || !changed {
+		if err != nil {
 			cleanup()
 			return err
 		}
 		out, err := gitrun.RunRawEnv(tree, []string{"push", "--porcelain", "origin", "HEAD:" + branch}, []string{"LC_ALL=C"}, limit)
 		cleanup()
-		if err == nil || !boardpush.RemoteAdvanced(out, branch, err) {
+		if err == nil {
+			return confirmFirstDeployState(root, main, id, published, wanted)
+		}
+		if !boardpush.RemoteAdvanced(out, branch, err) {
 			return err
 		}
 		pushErr = err

@@ -29,7 +29,8 @@ type NameStateCall struct {
 type nameStateSource struct {
 	*queryGoSource
 	types.Info
-	files map[queryFunc]*ast.File
+	files       map[queryFunc]*ast.File
+	durableTime types.Type
 }
 
 type nameStateImports struct{}

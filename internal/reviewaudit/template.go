@@ -309,6 +309,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 				if kind == "durable_json" {
 					entry.WriteEvidence.File.PayloadAt = "файл:строка объявления исходного параметра"
 					entry.WriteEvidence.File.EncodeAt = "файл:строка json.Marshal"
+					entry.WriteEvidence.Calls = []NameWriteCall{{At: "файл:строка возвращаемого вызова помощника", Declaration: "файл:строка объявления помощника или его вызывающей функции", Bindings: []NameCallBinding{{Parameter: "параметр пути", Argument: "проверенный путь"}, {Parameter: "параметр записи", Argument: "исходная запись"}}}}
 				}
 			case "joined_removals":
 				entry.WriteEvidence.File = &NameFileWrite{Role: "destination", Removals: []NameFileRemoval{{}, {}}}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,6 +99,67 @@ func TestMergeCatchUpCodeRefused(t *testing.T) {
 	}
 	if strings.Contains(gitT(t, root, "log", "--format=%s", "main"), "fix: XR-001 правка") {
 		t.Fatal("ветка уехала в main мимо отказа")
+	}
+}
+
+// Ветка задачи уже проверена на коммите коллеги, а местный main получает
+// этот коммит во время прогона. В этом случае Git допускает fast-forward,
+// но состав поезда был рассчитан на прежнем main.
+func TestMergeRetryJoinsTrainAfterMainAdvances(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	write(t, root, "local.txt", "исходное\n")
+	gitT(t, root, "add", "local.txt")
+	gitT(t, root, "commit", "-qm", "стенд: общий файл")
+	base := gitT(t, root, "rev-parse", "main")
+	gitT(t, root, "tag", "deployed", base)
+	origin := t.TempDir()
+	gitT(t, origin, "init", "--bare", "--initial-branch=main")
+	gitT(t, root, "remote", "add", "origin", origin)
+	gitT(t, root, "push", "-u", "origin", "main", "deployed")
+	colleague := filepath.Join(t.TempDir(), "colleague")
+	gitT(t, origin, "clone", "-q", origin, colleague)
+	gitT(t, colleague, "config", "user.name", "Коллега")
+	gitT(t, colleague, "config", "user.email", "colleague@example.test")
+	codeCommit(t, colleague, "XR-003", "other.txt")
+	other := gitT(t, colleague, "rev-parse", "main")
+	gitT(t, root, "fetch", colleague, "main")
+	gitT(t, root, "merge", "--ff-only", other)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	// В дереве задачи коллегин коммит уже есть. Местный main ещё отстаёт.
+	gitT(t, root, "reset", "--hard", base)
+	write(t, root, "local.txt", "локальная правка\n")
+	devkitDir(t, root)
+	marker := filepath.Join(t.TempDir(), "single-deploy")
+	write(t, root, ".devkit/deploy.local", "deploy = touch "+marker+"\n")
+	publish := fmt.Sprintf("git -C %q push origin main && git -C %q pull --ff-only", colleague, root)
+	first := queueJSONItems(t, root, QueueParams{Drain: true, Test: publish})
+	if len(first) != 1 || first[0].ID != "XR-001" || !first[0].Waiting || first[0].Failed || first[0].Held {
+		t.Fatalf("изменение main ожидает следующего захода очереди: %+v", first)
+	}
+	if got := gitT(t, root, "rev-parse", "main"); got != other {
+		t.Fatalf("в main должен быть только коммит коллеги: %s", got)
+	}
+	second := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "test -f other.txt && grep -qx new feature.txt"})
+	if len(second) != 1 || second[0].ID != "XR-001" || !second[0].Merged {
+		t.Fatalf("следующий заход должен перепроверить оба изменения и слить ветку: %+v", second)
+	}
+	status, err := cmdStatus(root)
+	if err != nil || !strings.Contains(status, "поезд: XR-001, XR-003") {
+		t.Fatalf("обе задачи ждут общего выката: %q, %v", status, err)
+	}
+	gitT(t, root, "merge-base", "--is-ancestor", other, "main")
+	if got, want := gitT(t, origin, "rev-parse", "main"), gitT(t, root, "rev-parse", "main"); got != want {
+		t.Fatalf("в origin должен быть опубликованный поезд: %s, локальный main %s", got, want)
+	}
+	if mark := loadQueue(root).Tasks["XR-001"]; mark != nil {
+		t.Fatalf("после слияния в очереди осталась отметка: %+v", mark)
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "local.txt")); err != nil || string(data) != "локальная правка\n" {
+		t.Fatalf("локальная правка потеряна: %q, %v", data, err)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("одиночный выкат должен быть отложен: %v", err)
 	}
 }
 

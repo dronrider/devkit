@@ -981,6 +981,8 @@ type MergeParams struct {
 // слияний по этому признаку выводит её из состава, а не повторяет (DK-1218).
 var errRebaseConflict = errors.New("конфликт ребейза")
 
+var errMergeMainChanged = errors.New("fast-forward не прошёл: main изменился, повторить слияние с проверками на новой базе")
+
 // redError это красный прогон вместе с разбором, чья краснота отбила
 // слияние. Разбор считается один раз, в момент записи журнала, и очередь
 // читает его отсюда, а не по тексту отказа.
@@ -1046,6 +1048,10 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		return "", fmt.Errorf("нужен --test с командой тестов проекта либо ключ test в %s: ветка сливается только зелёной", deployConfigPath)
 	}
 	main, err := preflightMain(root)
+	if err != nil {
+		return "", err
+	}
+	baseSHA, err := git(root, "rev-parse", "refs/heads/"+main)
 	if err != nil {
 		return "", err
 	}
@@ -1194,7 +1200,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// очереди вместе с накопленным поездом (DK-306, решение 3), сессии к тому
 	// моменту может уже не быть, и получателя у события освобождения нет.
 	if !p.Train {
-		if busy, err := checkQueue(root, main, b); err != nil {
+		if busy, err := checkQueue(root, baseSHA, b); err != nil {
 			return "", err
 		} else if len(busy) > 0 {
 			p.Train = true
@@ -1203,7 +1209,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	}
 	// Одиночный merge при непустом поезде увёз бы на прод чужие непроверенные
 	// правки, а в Check перевёл только свою задачу: инвариант ломается молча.
-	train, strays, err := trainTasks(root, main, b)
+	train, strays, err := trainTasks(root, baseSHA, b)
 	if err != nil {
 		return "", err
 	}
@@ -1211,7 +1217,8 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		return "", fmt.Errorf("код в окне выката, а задача не в In progress: %s; вернуть задачу в In progress или откатить её коммиты, иначе они уедут на прод без Check", strayList(strays))
 	}
 	if !p.Train && len(train) > 0 {
-		return "", fmt.Errorf("в поезде %s, одиночный выкат смешал бы их со своей задачей: либо merge --train, либо сначала shipctl ship", strings.Join(train, ", "))
+		p.Train = true
+		queueFallback = fmt.Sprintf("в поезде %s, поэтому слияние поездное: общий выкат выполнит shipctl ship\n", strings.Join(train, ", "))
 	}
 	// Файл задачи с замечаниями ревью живёт на фичеветке: при слиянии из
 	// worktree читать его надо там, основной чекаут на main этих правок не видит.
@@ -1242,7 +1249,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// DK-894); без autonomous компонент никто не катит, и путь мимо раскладки
 	// подождёт, пока выкат правда станет автономным.
 	var comps []deployComponent
-	if p.Deploy == "" && deploy.autonomous {
+	if !p.Train && p.Deploy == "" && deploy.autonomous {
 		if comps, err = matchComponents(root, mergePaths); err != nil {
 			return "", err
 		}
@@ -1336,13 +1343,13 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// возвращает разведённые конфликты по одному на коммит. На длинной ветке
 	// это отказ навсегда: развести их заново нечем, и слияние упирается
 	// намертво (DK-637).
-	if _, err := git(workDir, "merge-base", "--is-ancestor", main, "HEAD"); err != nil {
+	if _, err := git(workDir, "merge-base", "--is-ancestor", baseSHA, "HEAD"); err != nil {
 		if admission.Enforced {
-			testDir, err = candidate.rebase(before)
+			testDir, err = candidate.rebase(before, baseSHA)
 			if err != nil {
 				return "", err
 			}
-		} else if out, err := git(workDir, "rebase", main); err != nil {
+		} else if out, err := git(workDir, "rebase", baseSHA); err != nil {
 			git(workDir, "rebase", "--abort")
 			return "", fmt.Errorf("%w: ребейз на %s не прошёл, разбирать руками:\n%s", errRebaseConflict, main, cmdoutFrame(workDir, "git-rebase", out))
 		}
@@ -1382,14 +1389,14 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	var preSha, mergedSHA string
 	var catchUps int
 	if admission.Enforced {
-		preSha, mergedSHA, catchUps, err = candidate.merge(sha, wt == "")
+		preSha, mergedSHA, catchUps, err = candidate.merge(baseSHA, sha, wt == "")
 	} else {
 		if wt == "" {
 			if _, err := git(root, "checkout", main); err != nil {
 				return "", err
 			}
 		}
-		preSha, catchUps, err = ffCatchUp(root, workDir, wt, main, branch)
+		preSha, catchUps, err = ffCatchUp(root, workDir, wt, main, branch, baseSHA)
 	}
 	if err != nil {
 		return "", err
@@ -2199,7 +2206,7 @@ const catchUpLimit = 3
 // это только доска, ff добирается повторным ребейзом без повторного прогона:
 // тесты такой дельты не касаются. Возвращает preSha того захода, на котором ff
 // прошёл, и число доборов.
-func ffCatchUp(root, workDir, wt, main, branch string) (string, int, error) {
+func ffCatchUp(root, workDir, wt, main, branch, base string) (string, int, error) {
 	for catchUps := 0; ; catchUps++ {
 		// preSha переснимается на каждом заходе: со старым recordMerge записал бы
 		// в файл задачи чужие коммиты доски, а тег поезда втащил бы их в окно
@@ -2208,26 +2215,18 @@ func ffCatchUp(root, workDir, wt, main, branch string) (string, int, error) {
 		if err != nil {
 			return "", catchUps, err
 		}
-		out, ffErr := git(root, "merge", "--ff-only", branch)
-		if ffErr == nil {
+		if preSha == base {
+			out, err := git(root, "merge", "--ff-only", branch)
+			if err != nil {
+				return "", catchUps, fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(root, "git-merge", out))
+			}
 			return preSha, catchUps, nil
 		}
-		refused := fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(root, "git-merge", out))
 		if catchUps == catchUpLimit {
-			return "", catchUps, fmt.Errorf("%v\nдоборов ребейза сделано %d, main меняется быстрее, чем идёт слияние: повторить merge", refused, catchUps)
+			return "", catchUps, fmt.Errorf("%w; доборов ребейза сделано %d", errMergeMainChanged, catchUps)
 		}
-		// Дельту уехавшего main наивным preSha..main не увидеть: preSha снят уже
-		// после уезда, и диапазон пуст. Считаем от merge-base ветки и main.
-		base, err := git(root, "merge-base", "HEAD", branch)
-		if err != nil {
-			return "", catchUps, refused
-		}
-		board, err := rangeBoardOnly(root, base, "HEAD")
-		if err != nil {
+		if err := checkMergeCatchUp(root, base, preSha); err != nil {
 			return "", catchUps, err
-		}
-		if !board {
-			return "", catchUps, refused
 		}
 		// Без worktree ветка к этому моменту не в чекауте, там стоит main.
 		// Ребейз чекаутит её сам, а выход отсюда обязан вернуть дерево на main,
@@ -2237,9 +2236,10 @@ func ffCatchUp(root, workDir, wt, main, branch string) (string, int, error) {
 				return "", catchUps, err
 			}
 		}
-		rebaseOut, rebaseErr := git(workDir, "rebase", main)
+		rebaseOut, rebaseErr := git(workDir, "rebase", preSha)
 		if rebaseErr != nil {
 			git(workDir, "rebase", "--abort")
+			rebaseErr = fmt.Errorf("%w: %v", errRebaseConflict, rebaseErr)
 		}
 		if rebaseErr == nil {
 			rebaseErr = reviewAuditGate(workDir, branchTaskID(workDir), true, "")
@@ -2252,7 +2252,24 @@ func ffCatchUp(root, workDir, wt, main, branch string) (string, int, error) {
 		if rebaseErr != nil {
 			return "", catchUps, fmt.Errorf("после повторного ребейза на %s: %w\n%s", main, rebaseErr, cmdoutFrame(workDir, "git-rebase", rebaseOut))
 		}
+		base = preSha
 	}
+}
+
+// Добор допустим только при движении вперёд по коммитам доски от базы,
+// по которой выбирался режим слияния и готовился кандидат.
+func checkMergeCatchUp(root, base, next string) error {
+	if _, err := git(root, "merge-base", "--is-ancestor", base, next); err != nil {
+		return errMergeMainChanged
+	}
+	board, err := rangeBoardOnly(root, base, next)
+	if err != nil {
+		return err
+	}
+	if !board {
+		return errMergeMainChanged
+	}
+	return nil
 }
 
 // rangeBoardOnly отвечает, состоит ли диапазон целиком из коммитов доски.

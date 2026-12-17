@@ -980,7 +980,7 @@ func taskWithScenario(t *testing.T, root, id string) {
 }
 
 // TestTrainMergeAndShip: два поездных слияния копятся без выката и без
-// перевода в Check, одиночный merge на непустом поезде отбивается, ship
+// перевода в Check, обычный merge пополняет непустой поезд, ship
 // катит один деплой, двигает тег и переводит обе задачи в Check разом.
 func TestTrainMergeAndShip(t *testing.T) {
 	t.Parallel()
@@ -1013,18 +1013,25 @@ func TestTrainMergeAndShip(t *testing.T) {
 		t.Fatalf("в поезде должна быть одна XR-001, без XR-003:\n%s", st)
 	}
 
-	// Одиночный merge при непустом поезде смешал бы выкаты.
+	// Непустой поезд переводит обычное слияние на поездной путь.
 	branchFor(t, root, "XR-003", "xr-003-fix", "b.txt")
-	if _, err := cmdMerge(root, MergeParams{ID: "XR-003", Test: "true"}); err == nil ||
-		!strings.Contains(err.Error(), "в поезде XR-001") {
-		t.Fatalf("одиночный merge на поезде должен отбиваться: %v", err)
-	}
-	msg, err = cmdMerge(root, MergeParams{ID: "XR-003", Test: "true", Train: true})
+	deployed := gitT(t, root, "rev-parse", "deployed")
+	marker := filepath.Join(t.TempDir(), "single-deploy")
+	msg, err = cmdMerge(root, MergeParams{ID: "XR-003", Test: "true", Deploy: "touch " + marker})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "в поезде: XR-001, XR-003") {
+	if !strings.Contains(msg, "в поезде XR-001") || !strings.Contains(msg, "в поезде: XR-001, XR-003") {
 		t.Fatalf("состав поезда после второго слияния: %q", msg)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("одиночный выкат должен быть отложен: %v", err)
+	}
+	if gitT(t, root, "rev-parse", "deployed") != deployed {
+		t.Fatal("слияние сдвинуло точку выката")
+	}
+	if calls, _ := os.ReadFile(callLog); strings.Contains(string(calls), "move") {
+		t.Fatalf("автоматический поезд не должен двигать доску: %q", calls)
 	}
 
 	write(t, root, ".devkit/deploy.local", "deploy = touch deployed.marker\nautonomous = false\n")
@@ -1051,6 +1058,28 @@ func TestTrainMergeAndShip(t *testing.T) {
 	if _, err := cmdShip(root, ShipParams{Deploy: "true"}); err == nil ||
 		!strings.Contains(err.Error(), "поезд пуст") {
 		t.Fatalf("повторный ship должен отбиваться: %v", err)
+	}
+}
+
+func TestMergeWithTrainStillRefusesConflict(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	gitT(t, root, "tag", "deployed", "main")
+	branchWithFix(t, root)
+	work := gitT(t, root, "rev-parse", "HEAD")
+	gitT(t, root, "checkout", "main")
+	codeCommit(t, root, "XR-003", "code.txt")
+	main := gitT(t, root, "rev-parse", "main")
+	gitT(t, root, "checkout", "xr-001-fix")
+	marker := filepath.Join(t.TempDir(), "tests-ran")
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "touch " + marker}); err == nil || !strings.Contains(err.Error(), "конфликт ребейза") {
+		t.Fatalf("конфликт должен остановить поездное слияние: %v", err)
+	}
+	if gitT(t, root, "rev-parse", "HEAD") != work || gitT(t, root, "rev-parse", "main") != main {
+		t.Fatal("после конфликта должны сохраниться обе вершины")
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("тесты до разрешения конфликта запускаться не должны: %v", err)
 	}
 }
 

@@ -67,7 +67,7 @@ type uiMergeCandidate struct {
 	cleanup                              func()
 }
 
-func (c *uiMergeCandidate) rebase(sha string) (string, error) {
+func (c *uiMergeCandidate) rebase(sha, base string) (string, error) {
 	if c.tree == "" {
 		tree, _, cleanup, err := freshtree.Make(c.root, sha, freshtree.MergePrefix)
 		if err != nil {
@@ -75,7 +75,7 @@ func (c *uiMergeCandidate) rebase(sha string) (string, error) {
 		}
 		c.tree, c.cleanup = tree, cleanup
 	}
-	if out, err := git(c.tree, "rebase", c.main); err != nil {
+	if out, err := git(c.tree, "rebase", base); err != nil {
 		return "", fmt.Errorf("%w: ребейз на %s не прошёл:\n%s", errRebaseConflict, c.main, cmdoutFrame(c.tree, "git-rebase", out))
 	}
 	return c.tree, nil
@@ -114,33 +114,26 @@ func (c *uiMergeCandidate) confirm(base, sha string) error {
 	return confirmUIAdmissions(c.root, current, candidate)
 }
 
-func (c *uiMergeCandidate) merge(sha string, fromPrimary bool) (preSha, mergedSHA string, catchUps int, err error) {
+func (c *uiMergeCandidate) merge(base, sha string, fromPrimary bool) (preSha, mergedSHA string, catchUps int, err error) {
 	for {
 		preSha, err = git(c.root, "rev-parse", c.main)
 		if err != nil {
 			return "", "", catchUps, err
 		}
-		if _, err = git(c.root, "merge-base", "--is-ancestor", preSha, sha); err == nil {
+		if preSha == base {
 			break
 		}
 		if catchUps == catchUpLimit {
-			return "", "", catchUps, fmt.Errorf("fast-forward не прошёл, доборов ребейза сделано %d: повторить merge", catchUps)
+			return "", "", catchUps, fmt.Errorf("%w; доборов ребейза сделано %d", errMergeMainChanged, catchUps)
 		}
-		base, err := git(c.root, "merge-base", preSha, sha)
+		if err := checkMergeCatchUp(c.root, base, preSha); err != nil {
+			return "", "", catchUps, err
+		}
+		tree, err := c.rebase(sha, preSha)
 		if err != nil {
 			return "", "", catchUps, err
 		}
-		board, err := rangeBoardOnly(c.root, base, preSha)
-		if err != nil {
-			return "", "", catchUps, err
-		}
-		if !board {
-			return "", "", catchUps, fmt.Errorf("fast-forward не прошёл: %s изменился после прогона тестов", c.main)
-		}
-		tree, err := c.rebase(sha)
-		if err != nil {
-			return "", "", catchUps, err
-		}
+		base = preSha
 		if err = reviewAuditGate(tree, c.admission.Result.Task, true, ""); err != nil {
 			return "", "", catchUps, err
 		}

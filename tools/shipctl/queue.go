@@ -881,6 +881,9 @@ func queueTry(root string, item queueItem, p QueueParams) (merged bool, note str
 		return false, note + "; разлив остановлен: краснота вне диффа задачи это красный main, и гнать через него остальные ветки незачем", true, ""
 	case errors.Is(mergeErr, errRebaseConflict):
 		return false, queueOutOfLine(root, id, "конфликт ребейза, разводить руками"), true, ""
+	case errors.Is(mergeErr, errMergeMainChanged):
+		report.Failed, report.Waiting = false, true
+		return false, id + ": " + firstLine(mergeErr.Error()) + "; следующий заход очереди", true, ""
 	case errors.Is(mergeErr, errLockBusy):
 		report.Failed, report.Waiting = false, true
 		return false, noQueue + ": " + mergeErr.Error(), true, ""

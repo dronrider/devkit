@@ -78,7 +78,7 @@ try {
     let blankOrder;
     const oldFetch = window.fetch;
     window.fetch = async (url, opts = {}) => {
-      if (String(url).endsWith("/chats") && !opts.method) {
+      if (String(url).endsWith("/chats?models=1") && !opts.method) {
         return new Response(JSON.stringify({ models, chats: [] }));
       }
       if (String(url).endsWith("/chats/blank")) {

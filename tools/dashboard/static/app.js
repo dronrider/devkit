@@ -9867,11 +9867,11 @@ function chatOnlyMove(rt) {
 // обход (список проектов, подписки, доска, пересборка списка строк) на каждое
 // переключение чата стоил человеку задержки на ровном месте: до правки первый
 // отклик приходил через ответ сети, а не сразу (замер poc_bench_chat).
-function repaintChatOnly() {
-  paintChat(shownProject, route().chat, shownBoard, shownWorks).catch(console.error);
+function repaintChatOnly(created) {
+  paintChat(shownProject, route().chat, shownBoard, shownWorks, created).catch(console.error);
 }
 
-function switchChat(addr) {
+function switchChat(addr, created) {
   const to = "#" + chatBase() + "/chat/" + addr;
   chatLastSet(addr);
   if (location.hash === to) return;
@@ -9879,7 +9879,7 @@ function switchChat(addr) {
   // Замена стоит на той же записи истории: если её толкнула панель, то «назад»
   // с переключённого разговора по-прежнему ведёт на экран под ним.
   if (chatPushed) chatPushed = to.replace(/^#/, "");
-  repaintChatOnly();
+  repaintChatOnly(created);
 }
 
 // Переход по ссылке из разговора. На широком экране панель стоит сбоку, экран
@@ -10566,9 +10566,9 @@ function chatsURL(project) {
 // проектный: диалог ищут по всем проектам разом, и переключение на чужой не
 // требует смены проекта доски. Приезжает он целиком и фильтруется на клиенте:
 // переключатель фильтра тогда работает мгновенно, без похода на сервер.
-async function chatState(project, addr, board, works) {
+async function chatState(project, addr, board, works, created) {
   const st = { addr, sid: "", task: "", chats: [], entry: null, note: "",
-    error: "", models: [], fresh: false, lost: false, project };
+    error: "", models: [], fresh: false, lost: false, project, board };
   if (chatIsNew(addr)) {
     st.fresh = true;
     st.task = chatNewTask(addr);
@@ -10606,7 +10606,8 @@ async function chatState(project, addr, board, works) {
   // только без них дверь открывает виток (DK-1009).
   const goalAddr = Boolean(st.task && !st.sid && !st.fresh && isGoalRow(board, st.task));
   const shell = isGoalRow(board, st.task) && !st.fresh ? goalShell(st.task, works) : null;
-  const r = await api(chatsURL(project) + "?all=1" + chatKeepArg(st, shell));
+  const r = created ? { ok: true, body: created }
+    : await api(chatsURL(project) + "?all=1" + chatKeepArg(st, shell));
   if (!r.ok) {
     st.error = r.body.error || "список чатов не прочитался";
     return st;
@@ -12469,7 +12470,7 @@ function chatHead(project, st) {
     // фильтруется список, и разговору, привязанному чужой доской, она пуста.
     const made = chatMakeTask(st);
     if (!made) {
-      chatBlankMake(project, "").catch(console.error);
+      chatBlankMake(project, "", st).catch(console.error);
       return;
     }
     chatDropShut();
@@ -12479,7 +12480,7 @@ function chatHead(project, st) {
       ["Произвольный чат", ""],
     ]) {
       const opt = el("div", "cdrow", label);
-      opt.addEventListener("click", () => { chatDropShut(); chatBlankMake(project, id).catch(console.error); });
+      opt.addEventListener("click", () => { chatDropShut(); chatBlankMake(project, id, st).catch(console.error); });
       menu.append(opt);
     }
     line.append(menu);
@@ -13364,8 +13365,8 @@ function chatSayFocusFresh(st) {
 // существовало нигде, кроме адреса вкладки («new», один на всю вкладку), и
 // человек не мог ни увидеть его в списке, ни завести рядом второй, ни
 // набрать в них разное (жалоба пользователя).
-async function chatBlankMake(project, task) {
-  const listed = await api(chatsURL(project));
+async function chatBlankMake(project, task, previous) {
+  const listed = await api(chatsURL(project) + "?models=1");
   if (!listed.ok) {
     sayResult(listed.body.error || "список моделей не прочитался", true);
     return "";
@@ -13377,8 +13378,20 @@ async function chatBlankMake(project, task) {
     sayResult(r.body.error || "новый чат не завёлся", true);
     return "";
   }
+  const entry = r.body.entry;
   chatSayWanted = r.body.id;
-  switchChat(r.body.id);
+  if (!entry) {
+    switchChat(r.body.id);
+    return r.body.id;
+  }
+  const sameWindow = previous && previous.days === listed.body.days;
+  // Запись готова к вводу. Список освежит меню при открытии.
+  const created = {
+    ...listed.body, entry, board: previous?.board,
+    chats: [entry, ...(sameWindow ? previous.chats : [])],
+    older: sameWindow && previous.older,
+  };
+  switchChat(entry.id, created);
   return r.body.id;
 }
 
@@ -16930,7 +16943,7 @@ function repaintChat() {
   return refresh();
 }
 
-async function paintChat(project, addr, board, works) {
+async function paintChat(project, addr, board, works, created) {
   // Адрес мог приехать с проектом внутри: так его собирает раздел «Агенты»,
   // у которого своего проекта нет. Доска тогда чужая, и брать её из кэша
   // экрана нельзя.
@@ -17025,8 +17038,8 @@ async function paintChat(project, addr, board, works) {
     // там, где переход шёл тем же ходом (жалоба пользователя).
     panel.classList.add("cload");
   }
-  const rows = board || await chatBoardOf(project);
-  const st = await chatState(project, addr, rows, works);
+  const rows = created ? created.board : board || await chatBoardOf(project);
+  const st = await chatState(created?.entry.project || project, addr, rows, works, created);
   if (gen !== chatGen) return;
   // Ручки разговора живут при его собственном проекте: транскрипт ищется по
   // дереву проекта, и лента чужого разговора, спрошенная у соседней доски,

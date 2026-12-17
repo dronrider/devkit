@@ -548,3 +548,28 @@ exit 0`)
 		t.Fatalf("запись не выросла в сессию, названную после заведения: %+v", row)
 	}
 }
+
+// Меню истории может ждать ответа сколько угодно. Поле ввода появляется
+// по клику без запроса списка и сохраняет введённый текст в созданной записи.
+func TestChatBlankOpensBeforeHistory(t *testing.T) {
+	chrome := findChrome()
+	if chrome == "" {
+		t.Skip("браузер стенда не найден")
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !needPlaywright(t, node) {
+		t.Skip("playwright недоступен")
+	}
+	e, client := chatEnv(t)
+	free := blankMake(t, e, client, `{"model":"sonnet"}`)
+	task := blankMake(t, e, client, `{"model":"sonnet","id":"XR-001"}`)
+	out, err := exec.Command(node, "testdata/chat_blank_latency_browser.mjs",
+		e.srv.URL, chrome, e.cfg.Token, free, task).CombinedOutput()
+	if err != nil {
+		t.Fatalf("новый чат ждёт историю или не сохранил состояние: %v\n%s", err, out)
+	}
+	t.Log(string(out))
+}

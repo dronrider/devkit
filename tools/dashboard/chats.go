@@ -1532,6 +1532,12 @@ func (s *server) handleChatList(w http.ResponseWriter, r *http.Request) {
 	if found == nil {
 		return
 	}
+	if r.URL.Query().Get("models") == "1" {
+		resp := s.chatModelsReply()
+		resp["days"] = chatWindowDays
+		writeJSON(w, http.StatusOK, resp)
+		return
+	}
 	// Общий список машины (?all=1): диалоги всех проектов разом, у каждой
 	// строки назван её проект. Панель выбирает разговор из него, не меняя
 	// проекта доски; проектный список остаётся для точечных вопросов вроде
@@ -1633,19 +1639,11 @@ func (s *server) handleChatList(w http.ResponseWriter, r *http.Request) {
 		list = []chatEntry{}
 	}
 	s.titleFill(list)
-	opts := s.chatModelOpts()
-	resp := map[string]any{"project": found.Name, "chats": list, "models": opts,
-		"days": days, "older": older}
+	resp := s.chatModelsReply()
+	resp["project"], resp["chats"] = found.Name, list
+	resp["days"], resp["older"] = days, older
 	if dead != nil {
 		resp["dead"] = dead
-	}
-	// Пустая лестница это не «моделей нет», а «выбирать нечем»: список моделей
-	// дашборд не сочиняет, он целиком приезжает от agentctl, и без него
-	// выпадающий список схлопывается в одну строку с текущей моделью. Молча это
-	// читается как «модель не поменять» (замечание пользователя), поэтому
-	// причина едет ответом и стоит на самом списке.
-	if len(opts) == 0 {
-		resp["models_note"] = s.chatModelNote()
 	}
 	if len(list) == 0 {
 		if older {
@@ -1656,6 +1654,20 @@ func (s *server) handleChatList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *server) chatModelsReply() map[string]any {
+	opts := s.chatModelOpts()
+	resp := map[string]any{"models": opts}
+	// Пустая лестница это не «моделей нет», а «выбирать нечем»: список моделей
+	// дашборд не сочиняет, он целиком приезжает от agentctl, и без него
+	// выпадающий список схлопывается в одну строку с текущей моделью. Молча это
+	// читается как «модель не поменять» (замечание пользователя), поэтому
+	// причина едет ответом и стоит на самом списке.
+	if len(opts) == 0 {
+		resp["models_note"] = s.chatModelNote()
+	}
+	return resp
 }
 
 // chatKeepSet разбирает ключ keep: ID разговоров через запятую, которые
@@ -1774,29 +1786,33 @@ func (s *server) chatBlankList(proj string) []chatEntry {
 		if proj != "" && st.Project != proj {
 			continue
 		}
-		e := chatEntry{ID: id, Blank: true, State: chatNotStarted, Idle: true,
-			Grown: st.Grown, Draft: st.Draft, Files: st.Files, Tmux: st.Tmux,
-			Model: st.Model, PickHarness: st.Harness, Archived: st.Archived}
-		if proj == "" {
-			e.Project = st.Project
-		}
-		if st.Task != "" {
-			e.Tasks = []string{st.Task}
-		}
-		// Набор черновика двигает строку так же, как реплика двигает разговор:
-		// временем записи становится позднейший из момента заведения и
-		// момента последней буквы, и чат, в который человек сейчас пишет,
-		// не тонет под сегодняшними (DK-1547).
-		fresh := st.Born
-		if st.DraftAt > fresh {
-			fresh = st.DraftAt
-		}
-		if fresh > 0 {
-			e.Mtime = time.Unix(fresh, 0).UTC().Format(time.RFC3339)
-		}
-		out = append(out, e)
+		out = append(out, chatBlankEntry(id, st, proj == ""))
 	}
 	return out
+}
+
+func chatBlankEntry(id string, st chatStore, withProject bool) chatEntry {
+	e := chatEntry{ID: id, Blank: true, State: chatNotStarted, Idle: true,
+		Grown: st.Grown, Draft: st.Draft, Files: st.Files, Tmux: st.Tmux,
+		Model: st.Model, PickHarness: st.Harness, Archived: st.Archived}
+	if withProject {
+		e.Project = st.Project
+	}
+	if st.Task != "" {
+		e.Tasks = []string{st.Task}
+	}
+	// Набор черновика двигает строку так же, как реплика двигает разговор:
+	// временем записи становится позднейший из момента заведения и
+	// момента последней буквы, и чат, в который человек сейчас пишет,
+	// не тонет под сегодняшними (DK-1547).
+	fresh := st.Born
+	if st.DraftAt > fresh {
+		fresh = st.DraftAt
+	}
+	if fresh > 0 {
+		e.Mtime = time.Unix(fresh, 0).UTC().Format(time.RFC3339)
+	}
+	return e
 }
 
 // chatBlankSweep стирает отжившую запись и отвечает, стёрта ли она. Сроков тут
@@ -2001,7 +2017,7 @@ func (s *server) handleChatBlank(w http.ResponseWriter, r *http.Request) {
 	s.logf("заведён чат %s в %s (модель %s, задача %q): сессию поднимет первая реплика",
 		key, found.Name, chatModelName(model, harness), id)
 	writeJSON(w, http.StatusOK, map[string]any{"id": key, "model": model, "harness": harness, "task": id,
-		"message": "чат заведён: сессия поднимется первой репликой"})
+		"entry": chatBlankEntry(key, rec, true), "message": "чат заведён: сессия поднимется первой репликой"})
 }
 
 // handleChatDraft держит набранную, но не отправленную реплику незачатого

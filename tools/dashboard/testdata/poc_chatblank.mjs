@@ -35,7 +35,7 @@ const { sandbox, store, timers, posted } = makeSandbox(app, (path, init) => {
       chats.unshift({ id, project: "demo", blank: true, state: "blank",
         model: (body && body.model) || "opus", mtime: new Date().toISOString(),
         tasks: body && body.id ? [body.id] : [] });
-      return { id, model: (body && body.model) || "opus", task: (body && body.id) || "" };
+      return { id, model: (body && body.model) || "opus", task: (body && body.id) || "", entry: chats[0] };
     }
     if (path.endsWith("/draft")) {
       const id = path.split("/chats/")[1].split("/")[0];

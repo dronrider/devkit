@@ -1777,13 +1777,18 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		}
 		return "", fmt.Errorf("слито, но доска не переведена: %v", err)
 	}
+	var firstReceipt string
 	if wasFirst {
-		receipt := ""
+		firstReceipt = manualFirstNote + installedSHA
 		if machineFirst {
-			receipt = installedFirstNote + installedSHA + "\n"
+			firstReceipt = installedFirstNote + installedSHA
 		}
-		if _, err := editFirstDeploy(root, p.ID, singleDeployNote+prepared.Base, receipt); err != nil {
+		changed, err := editFirstDeploy(root, p.ID, singleDeployNote+prepared.Base, firstReceipt+"\n")
+		if err != nil {
 			return "", fmt.Errorf("доска переведена, результат первого выката не записан: %w", err)
+		}
+		if !changed {
+			return "", fmt.Errorf("%s: запись о начале первого выката изменилась до публикации Check", p.ID)
 		}
 	}
 	hash, err := commitBoard(root, fmt.Sprintf("docs(tasks): %s в Check", p.ID), p.ID)
@@ -1801,12 +1806,10 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err := finishSingleDeploy(root, installedSHA, doPush); err != nil {
 		return "", fmt.Errorf("выкат и перевод в Check завершены, точка выката не опубликована: %w", err)
 	}
-	if machineFirst {
-		if err := confirmFirstDeployState(root, main, p.ID, installedSHA, installedFirstNote+installedSHA); err != nil {
+	if wasFirst {
+		if err := confirmFirstDeployState(root, main, p.ID, installedSHA, firstReceipt); err != nil {
 			return "", err
 		}
-	}
-	if wasFirst {
 		if err := clearFirstDeployResult(root); err != nil {
 			return "", fmt.Errorf("выкат опубликован, журнал первого выката не снят: %w", err)
 		}

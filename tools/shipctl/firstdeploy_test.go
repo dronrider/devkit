@@ -631,3 +631,167 @@ func verifyPublishedFirstDeployment(t *testing.T, outcome, remote string) {
 		t.Fatalf("разрешение исхода запустило повторную установку: %v", err)
 	}
 }
+
+func TestManualFirstMergeResumesCheck(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("chmod не запрещает удалять журнал суперпользователю")
+	}
+	for _, fault := range []string{"push", "cleanup"} {
+		t.Run(fault, func(t *testing.T) {
+			root, _ := setup(t, rowInProg, "")
+			firstDeployMoveFixture(t)
+			origin := addRemote(t, root)
+			queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+			armed := filepath.Join(t.TempDir(), "initial-push")
+			journalDir := filepath.Join(root, ".git/devkit")
+			journal := filepath.Join(journalDir, "first-deploy-result.json")
+			hook := filepath.Join(root, ".git/hooks/pre-push")
+			t.Cleanup(func() { _ = os.Chmod(journalDir, 0700) })
+			refusal := "журнал первого выката не снят"
+			action := fmt.Sprintf("chmod 500 %q", journalDir)
+			if fault == "push" {
+				refusal = "публикация Check запрещена"
+				action = "echo 'публикация Check запрещена' >&2\nexit 1"
+			}
+			script := fmt.Sprintf(`#!/bin/sh
+read -r ref sha target old && [ "$target" = refs/heads/main ] || exit 0
+if [ ! -f %q ]; then
+	touch %q
+	exit 0
+fi
+%s
+`, armed, armed, action)
+			if err := os.WriteFile(hook, []byte(script), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true"}); err == nil ||
+				!strings.Contains(err.Error(), refusal) {
+				t.Fatalf("ручное слияние должно вернуть отказ %q: %v", refusal, err)
+			}
+			data, err := os.ReadFile(journal)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved struct{ Task, SHA, Outcome string }
+			if err := json.Unmarshal(data, &saved); err != nil || saved.Task != "XR-001" || saved.Outcome != "prepared" {
+				t.Fatalf("сохранённая подготовка ручного выката: %s, %v", data, err)
+			}
+			if err := os.Chmod(journalDir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(hook); err != nil {
+				t.Fatal(err)
+			}
+			before := gitT(t, origin, "rev-parse", "main")
+			msg, err := cmdShip(root, ShipParams{Push: true})
+			after := gitT(t, origin, "rev-parse", "main")
+			if err != nil || !strings.Contains(msg, "передача ручного выката в Check подтверждена") || (before == after) != (fault == "cleanup") {
+				t.Fatalf("возобновление ручного перехода в Check: %s, %v", msg, err)
+			}
+			if _, err := os.Stat(journal); !os.IsNotExist(err) {
+				t.Fatalf("после сверки с origin журнал должен быть снят: %v", err)
+			}
+			doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md")
+			if !strings.Contains(doc, "- ручной первый выкат передан в Check "+saved.SHA) ||
+				strings.Contains(doc, "- подтверждён первый выкат ") {
+				t.Fatalf("в origin должен быть переход в Check, установка остаётся за оператором: %s", doc)
+			}
+		})
+	}
+}
+
+func TestFirstDeploymentPeerRetriesDecisionPublication(t *testing.T) {
+	for _, outcome := range []string{"installed", "not-installed"} {
+		for _, peerAlreadyDecided := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/decided=%t", outcome, peerAlreadyDecided), func(t *testing.T) {
+				verifyPeerRetriesDecisionPublication(t, outcome, peerAlreadyDecided)
+			})
+		}
+	}
+}
+
+func verifyPeerRetriesDecisionPublication(t *testing.T, outcome string, peerAlreadyDecided bool) {
+	t.Helper()
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	firstDeployMoveFixture(t)
+	taskWithScenario(t, root, "XR-003")
+	origin := addRemote(t, root)
+	base := gitT(t, origin, "rev-parse", "main")
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: "exit 27"}); err == nil ||
+		!strings.Contains(err.Error(), "выкат упал") {
+		t.Fatalf("первый клон должен опубликовать неизвестный исход: %v", err)
+	}
+	card := func() string { return gitT(t, origin, "show", "main:docs/tasks/XR-001.md") }
+	var claim string
+	for _, line := range strings.Split(card(), "\n") {
+		if sha, ok := strings.CutPrefix(line, "- требуется сверка первого выката "+base+" "); ok {
+			claim = sha
+		}
+	}
+	if claim == "" {
+		t.Fatalf("у неизвестного исхода должна быть исходная граница %s: %s", base, card())
+	}
+	peer := firstDeployPeer(t, origin)
+	dir := t.TempDir()
+	duplicate := filepath.Join(dir, "deployed")
+	write(t, peer, ".devkit/deploy.local", fmt.Sprintf("deploy = touch %q\n", duplicate))
+	journal := filepath.Join(peer, ".git/devkit/first-deploy-result.json")
+	evidence := filepath.Join(dir, "decision-before-push")
+	hook := filepath.Join(peer, ".git/hooks/pre-push")
+	script := fmt.Sprintf("#!/bin/sh\ncp %q %q\necho 'публикация сверки временно запрещена' >&2\nexit 1\n", journal, evidence)
+	if err := os.WriteFile(hook, []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	params := ShipParams{ResolveFirst: "XR-001", Outcome: outcome, Push: true}
+	before := gitT(t, origin, "rev-parse", "main")
+	if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), "публикация сверки временно запрещена") {
+		t.Fatalf("второй клон должен вернуть отказ публикации: %v", err)
+	}
+	var decision struct{ Task, Base, SHA, Outcome string }
+	data, readErr := os.ReadFile(evidence)
+	if gitT(t, origin, "rev-parse", "main") != before || !strings.Contains(card(), "- требуется сверка первого выката "+base+" "+claim) {
+		t.Fatal("при запрете публикации origin должен сохранить неизвестный исход")
+	}
+
+	queueBranch(t, root, "XR-003", "xr-003-fix", "other.txt")
+	if next := queueJSONItems(t, root, QueueParams{Drain: true, Push: true, Test: "true"}); len(next) != 1 || !next[0].Merged {
+		t.Fatalf("третий коммит должен пройти общую очередь: %+v", next)
+	}
+	if peerAlreadyDecided {
+		if msg, err := cmdShip(root, params); err != nil {
+			t.Fatalf("другой клон должен опубликовать то же решение: %s, %v", msg, err)
+		}
+	}
+	colleague := gitT(t, origin, "rev-parse", "main")
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := cmdShip(peer, params); err != nil || !strings.Contains(msg, "результат первого выката опубликован") {
+		t.Fatalf("та же команда должна довести публикацию после снятия запрета: %s, %v", msg, err)
+	}
+	if err := json.Unmarshal(data, &decision); readErr != nil || err != nil || decision.Task != "XR-001" ||
+		decision.Base != base || decision.SHA != claim || decision.Outcome != outcome {
+		t.Fatalf("до пуша сверка должна быть записана для исходного снимка: %s, %v, %v", data, readErr, err)
+	}
+	gitT(t, origin, "merge-base", "--is-ancestor", colleague, "main")
+	if peerAlreadyDecided && gitT(t, origin, "rev-parse", "main^{tree}") != gitT(t, origin, "rev-parse", colleague+"^{tree}") {
+		t.Fatal("при согласовании обеих историй содержимое уже опубликованного решения сохраняется")
+	}
+	if _, err := os.Stat(journal); !os.IsNotExist(err) {
+		t.Fatalf("подтверждённое решение должно снять локальный журнал: %v", err)
+	}
+	if _, err := os.Stat(duplicate); !os.IsNotExist(err) {
+		t.Fatalf("сверка не запускает установку: %v", err)
+	}
+	want, tag := "- начало первого выката "+base+" "+claim, base
+	if outcome == "installed" {
+		want, tag = "- подтверждён первый выкат "+claim, claim
+		if _, err := cmdSmoke(peer, SmokeParams{ID: "XR-001", Push: true}); err != nil {
+			t.Fatalf("подтверждённая задача должна быть в Check: %v", err)
+		}
+	}
+	if !strings.Contains(card(), want) || gitT(t, origin, "rev-parse", "deployed") != tag {
+		t.Fatalf("решение должно сохранить точную границу выката %s и запись %q: %s", tag, want, card())
+	}
+}

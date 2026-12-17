@@ -42,11 +42,19 @@ func notifyScript(root string) (string, error) {
 // полю, а не по разбору заголовка (DK-323). У поезда задач несколько, и полем
 // идёт головная: ведёт лента в одно место, а весь состав назван в тексте.
 func notify(root, id, title, body string) string {
+	return notifyWithReason(root, id, "", title, body)
+}
+
+func notifyWithReason(root, id, reason, title, body string) string {
 	script, err := notifyScript(root)
 	if err != nil {
 		return "\nуведомление не отправлено: " + err.Error()
 	}
-	cmd := exec.Command("python3", script, "--task", id, title, body)
+	args := []string{script}
+	if reason != "" {
+		args = append(args, "--reason", reason)
+	}
+	cmd := exec.Command("python3", append(args, "--task", id, title, body)...)
 	cmd.Dir = root
 	out, err := cmd.CombinedOutput()
 	if err != nil {

@@ -906,3 +906,175 @@ func verifyPeerRetriesRejectedDecisionCommit(t *testing.T, outcome string) {
 		}
 	}
 }
+
+func TestFirstDeploymentPeerResumesInterruptedDecisionPreparation(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("chmod не запрещает запись суперпользователю")
+	}
+	for _, fault := range []string{"partial", "journal", "apply"} {
+		t.Run(fault, func(t *testing.T) {
+			verifyPeerResumesInterruptedDecisionPreparation(t, fault)
+		})
+	}
+}
+
+func verifyPeerResumesInterruptedDecisionPreparation(t *testing.T, fault string) {
+	t.Helper()
+	const id = "XR-001"
+	root, _ := setup(t, rowInProg, "")
+	firstDeployMoveFixture(t)
+	write(t, root, "colleague.txt", "исходная версия\n")
+	gitT(t, root, "add", "--", "colleague.txt")
+	gitT(t, root, "commit", "-m", "fixture: файл коллеги")
+	origin := addRemote(t, root)
+	queueBranch(t, root, id, "xr-001-fix", "feature.txt")
+	if _, err := cmdMerge(root, MergeParams{ID: id, Push: true, Test: "true", Deploy: "exit 27"}); err == nil ||
+		!strings.Contains(err.Error(), "выкат упал") {
+		t.Fatalf("первый клон должен опубликовать неизвестный исход: %v", err)
+	}
+	peer := firstDeployPeer(t, origin)
+	write(t, peer, "colleague.txt", "правка коллеги в индексе\n")
+	gitT(t, peer, "add", "--", "colleague.txt")
+	write(t, peer, "colleague.txt", "правка коллеги в рабочем дереве\n")
+	index := gitT(t, peer, "diff", "--cached", "--binary")
+	work := gitT(t, peer, "diff", "--binary")
+	mainBefore := gitT(t, origin, "rev-parse", "main")
+	dir := t.TempDir()
+	duplicate := filepath.Join(dir, "duplicate")
+	write(t, peer, ".devkit/deploy.local", fmt.Sprintf("deploy = touch %q\n", duplicate))
+	armed := filepath.Join(dir, "interrupt-preparation")
+	write(t, dir, "interrupt-preparation", "armed\n")
+	evidence := filepath.Join(dir, "target")
+	journalDir := filepath.Join(peer, ".git/devkit")
+	journal := filepath.Join(journalDir, "first-deploy-result.json")
+	liveDocs := filepath.Join(peer, "docs")
+	t.Cleanup(func() {
+		_ = os.Chmod(journalDir, 0700)
+		_ = os.Chmod(liveDocs, 0755)
+	})
+	bin := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))[0]
+	taskctl := filepath.Join(bin, "taskctl")
+	original := filepath.Join(bin, "taskctl-original")
+	if err := os.Rename(taskctl, original); err != nil {
+		t.Fatal(err)
+	}
+	action := `printf '\n<!-- частичная подготовка -->\n' >> "$2/docs/TASKS.md"
+echo 'подготовка прервана после первой записи' >&2
+exit 1`
+	expected := "подготовка прервана после первой записи"
+	if fault == "journal" {
+		action = fmt.Sprintf(`%q "$@" || exit $?
+chmod 500 %q
+exit $?`, original, journalDir)
+		expected = "подготовленные правки сверки не сохранены"
+	} else if fault == "apply" {
+		action = fmt.Sprintf(`%q "$@" || exit $?
+chmod 500 %q
+exit $?`, original, liveDocs)
+		expected = "permission denied"
+	}
+	stub := fmt.Sprintf(`#!/bin/sh
+if [ -f %q ] && [ "$3" = move ] && [ "$5" = check ] && [ "$6" != --dry-run ]; then
+	printf '%%s\n' "$2" > %q
+	%s
+fi
+exec %q "$@"
+`, armed, evidence, action, original)
+	if err := os.WriteFile(taskctl, []byte(stub), 0755); err != nil {
+		t.Fatal(err)
+	}
+	params := ShipParams{ResolveFirst: id, Outcome: "installed", Push: true}
+	if _, err := cmdShip(peer, params); err == nil || !strings.Contains(err.Error(), expected) {
+		t.Fatalf("подготовка должна вернуть ожидаемый отказ: %v", err)
+	}
+	target, err := os.ReadFile(evidence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gitT(t, peer, "diff", "--cached", "--binary") != index ||
+		gitT(t, origin, "rev-parse", "main") != mainBefore || samePath(strings.TrimSpace(string(target)), peer) {
+		t.Fatal("при прерывании индекс и origin должны сохраниться, подготовка должна быть изолирована")
+	}
+	if fault != "apply" && gitT(t, peer, "diff", "--binary") != work {
+		t.Fatal("частичная подготовка не должна менять живое дерево")
+	}
+	if fault == "apply" && (gitT(t, peer, "diff", "--", "docs/TASKS.md") != "" ||
+		gitT(t, peer, "diff", "--", "docs/tasks/XR-001.md") == "") {
+		t.Fatal("отказ применения должен оставить записанной только карточку")
+	}
+	data, err := os.ReadFile(journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Task, Outcome string
+		Decision      bool
+		Commit        *json.RawMessage
+	}
+	if err := json.Unmarshal(data, &saved); err != nil || saved.Task != id || saved.Outcome != "installed" ||
+		!saved.Decision || (saved.Commit != nil) != (fault == "apply") {
+		t.Fatalf("в журнале должно быть намерение и полный план только перед применением: %s, %v", data, err)
+	}
+	if err := os.Remove(armed); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(journalDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(liveDocs, 0755); err != nil {
+		t.Fatal(err)
+	}
+	retry := ShipParams{Push: true}
+	if fault == "journal" {
+		retry = params
+	}
+	msg, err := cmdShip(peer, retry)
+	if err != nil || !strings.Contains(msg, "результат первого выката опубликован") {
+		t.Fatalf("повтор восстанавливает подготовку доски и публикует решение: %s, %v", msg, err)
+	}
+	if gitT(t, peer, "diff", "--cached", "--binary") != index || gitT(t, peer, "diff", "--binary") != work ||
+		gitT(t, origin, "show", "main:colleague.txt") != "исходная версия" {
+		t.Fatal("после повтора чужие staged и unstaged изменения остаются в клоне")
+	}
+	if _, err := os.Stat(journal); !os.IsNotExist(err) {
+		t.Fatalf("после опубликованного Check журнал должен быть снят: %v", err)
+	}
+	if _, err := os.Stat(duplicate); !os.IsNotExist(err) {
+		t.Fatalf("восстановление не запускает установку: %v", err)
+	}
+	board := gitT(t, origin, "show", "main:docs/TASKS.md")
+	_, check, found := strings.Cut(board, "## Check\n")
+	check, _, _ = strings.Cut(check, "## Backlog")
+	if !found || !strings.Contains(check, "| XR-001 |") {
+		t.Fatalf("опубликованный переход в Check отсутствует: %s", board)
+	}
+}
+func TestFirstDeploymentDecisionPreparesWithRealTaskctl(t *testing.T) {
+	binDir := t.TempDir()
+	build := exec.Command("go", "build", "-o", filepath.Join(binDir, "taskctl"), ".")
+	build.Dir = "../taskctl"
+	build.Env = append(os.Environ(), "GOWORK=off")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("сборка taskctl: %v\n%s", err, out)
+	}
+	root, _ := setup(t, rowInProg, "")
+	taskWithScenario(t, root, "XR-001")
+	origin := addRemote(t, root)
+	queueBranch(t, root, "XR-001", "xr-001-fix", "feature.txt")
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: "exit 27"}); err == nil ||
+		!strings.Contains(err.Error(), "выкат упал") {
+		t.Fatalf("подготовка неизвестного исхода: %v", err)
+	}
+	peer := firstDeployPeer(t, origin)
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if msg, err := cmdShip(peer, ShipParams{ResolveFirst: "XR-001", Outcome: "installed", Push: true}); err != nil {
+		t.Fatalf("сверка через настоящий taskctl: %q, %v", msg, err)
+	}
+	doc := gitT(t, origin, "show", "main:docs/tasks/XR-001.md")
+	board := gitT(t, origin, "show", "main:docs/TASKS.md")
+	_, check, found := strings.Cut(board, "## Check\n")
+	check, _, _ = strings.Cut(check, "## Backlog")
+	if !found || !strings.Contains(check, "| XR-001 |") || !strings.Contains(doc, "- подтверждён первый выкат ") {
+		t.Fatalf("настоящий переход в Check не опубликован: %s\n%s", board, doc)
+	}
+}

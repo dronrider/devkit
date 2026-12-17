@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/dronrider/devkit/internal/drafttx"
 )
 
 type deployAttempt struct {
@@ -103,12 +105,14 @@ const firstDeployJournal = "first-deploy-result.json"
 
 type firstDeployResult struct {
 	Task, Base, SHA, Outcome string
+	Decision                 bool               `json:",omitempty"`
 	Commit                   *firstDeployCommit `json:",omitempty"`
 }
 
 type firstDeployCommit struct {
-	Parent string
-	Blobs  []string
+	Parent  string
+	Blobs   []string
+	Changes []drafttx.Change
 }
 
 func saveFirstDeployResult(root string, result firstDeployResult) error {

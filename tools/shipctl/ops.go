@@ -1099,6 +1099,10 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	prepareMain := freshMain
+	if p.queueStart != nil {
+		prepareMain = fastForwardMainFromOrigin
+	}
 	// Тег точки выката подтягивается до расчёта очереди и состава поезда:
 	// чужой выкат на другой машине уже в origin, а по отставшему тегу его код
 	// попадает в окно deployed..main и роняет слияние воротами strays (DK-1251).
@@ -1108,7 +1112,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err := syncDeployTag(root); err != nil {
 			return "", err
 		}
-		if err := prepareMergeMain(root, main, p.queueStart != nil); err != nil {
+		if err := prepareMain(root, main); err != nil {
 			return "", err
 		}
 	}
@@ -1242,7 +1246,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err := syncDeployTag(root); err != nil {
 			return "", err
 		}
-		if err := prepareMergeMain(root, main, p.queueStart != nil); err != nil {
+		if err := prepareMain(root, main); err != nil {
 			return "", err
 		}
 		if current, err := git(root, "rev-parse", "refs/heads/"+main); err != nil {
@@ -1720,7 +1724,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err := publishFirstDeployState(root, main, p.ID, installedSHA, outcome, ""); err != nil {
 			return fmt.Errorf("%w; запись исхода первого выката не опубликована: %v", cause, err)
 		}
-		if err := prepareMergeMain(root, main, true); err != nil {
+		if err := fastForwardMainFromOrigin(root, main); err != nil {
 			return fmt.Errorf("%w; исход опубликован, локальный main ждёт синхронизации: %v", cause, err)
 		}
 		if err := clearFirstDeployResult(root); err != nil {
@@ -2385,18 +2389,18 @@ func freshMain(root, main string) error {
 	return fmt.Errorf("локальный %s разошёлся с origin/%s, нужно сверить историю до слияния", main, main)
 }
 
-// Очередь может подтянуть отставший main до выбора состава. Обычный Git
-// fast-forward бережёт локальные изменения и отказывает при расхождении.
-func prepareMergeMain(root, main string, fromQueue bool) error {
+// fastForwardMainFromOrigin подтягивает отставшую ветку в её чекауте.
+// Git сохраняет локальные изменения и отказывает при расхождении.
+func fastForwardMainFromOrigin(root, main string) error {
 	err := freshMain(root, main)
-	if !fromQueue || !errors.Is(err, errMainBehindOrigin) {
+	if !errors.Is(err, errMainBehindOrigin) {
 		return err
 	}
 	if current, headErr := git(root, "rev-parse", "--abbrev-ref", "HEAD"); headErr != nil || current != main {
 		return err
 	}
 	if out, err := git(root, "merge", "--ff-only", "--no-autostash", "refs/remotes/origin/"+main); err != nil {
-		return fmt.Errorf("не удалось подтянуть %s для очереди: %w\n%s", main, err, cmdoutFrame(root, "git-merge", out))
+		return fmt.Errorf("не удалось подтянуть %s из origin: %w\n%s", main, err, cmdoutFrame(root, "git-merge", out))
 	}
 	return nil
 }

@@ -1483,3 +1483,36 @@ func TestConfirmFirstDeployStateOmitsUnexpectedRecord(t *testing.T) {
 		t.Fatal("диагностика повторила посторонний текст карточки из origin")
 	}
 }
+
+func TestFirstDeploymentReconciliationReportsOriginOnFastForwardRefusal(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	origin := addRemote(t, root)
+	peer := firstDeployPeer(t, origin)
+	write(t, peer, "code.txt", "правка в origin\n")
+	gitT(t, peer, "add", "--", "code.txt")
+	gitT(t, peer, "commit", "-m", "fixture: изменение в origin")
+	gitT(t, peer, "push", "origin", "main")
+
+	write(t, root, "code.txt", "локальная правка\n")
+	localBefore := gitT(t, root, "rev-parse", "main")
+	remoteBefore := gitT(t, origin, "rev-parse", "main")
+	workBefore := gitT(t, root, "diff", "--binary")
+	if localBefore == remoteBefore || workBefore == "" {
+		t.Fatal("стенд должен иметь отставший main и локальную правку")
+	}
+
+	_, err := cmdShip(root, ShipParams{ResolveFirst: "XR-001", Outcome: "not-installed", Push: true})
+	if got := gitT(t, root, "rev-parse", "main"); got != localBefore {
+		t.Fatalf("при отказе сдвинулся локальный main: %s -> %s", localBefore, got)
+	}
+	if got := gitT(t, origin, "rev-parse", "main"); got != remoteBefore {
+		t.Fatalf("при отказе изменился origin: %s -> %s", remoteBefore, got)
+	}
+	if got := gitT(t, root, "diff", "--binary"); got != workBefore {
+		t.Fatalf("при отказе изменилась локальная правка:\n%s", got)
+	}
+	if err == nil || !strings.Contains(err.Error(), "не удалось подтянуть main из origin") ||
+		!strings.Contains(err.Error(), "code.txt") {
+		t.Fatalf("ручная сверка должна назвать origin и файл, который мешает синхронизации: %v", err)
+	}
+}

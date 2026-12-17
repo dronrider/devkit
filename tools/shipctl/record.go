@@ -464,7 +464,7 @@ func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) 
 			return "", fmt.Errorf("установка %s подтверждена, точка выката не опубликована: %w", result.Task, err)
 		}
 	}
-	if err := prepareMergeMain(root, main, true); err != nil {
+	if err := fastForwardMainFromOrigin(root, main); err != nil {
 		return "", fmt.Errorf("результат %s опубликован, локальный main ждёт синхронизации: %w", result.Task, err)
 	}
 	if err := confirmFirstDeployState(root, main, result.Task, result.SHA, resultNote); err != nil {
@@ -546,7 +546,7 @@ func resumePreparedFirstDeployment(root, main string, result firstDeployResult) 
 	} else if err := publishFirstDeployState(root, main, result.Task, result.SHA, expected, ""); err != nil {
 		return "", fmt.Errorf("%s: установка не запускалась, передача в поезд ждёт публикации: %w", result.Task, err)
 	}
-	if err := prepareMergeMain(root, main, true); err != nil {
+	if err := fastForwardMainFromOrigin(root, main); err != nil {
 		return "", fmt.Errorf("%s: локальный main после публикации ждёт синхронизации: %w", result.Task, err)
 	}
 	if err := confirmFirstDeployState(root, main, result.Task, result.SHA, expected); err != nil {
@@ -573,7 +573,7 @@ func resolveFirstDeployment(root string, p ShipParams) (string, error) {
 	if err != nil || branch != "refs/heads/"+main {
 		return "", fmt.Errorf("сверку первого выката нужно записать из ветки %s", main)
 	}
-	if err := prepareMergeMain(root, main, true); err != nil {
+	if err := fastForwardMainFromOrigin(root, main); err != nil {
 		return "", err
 	}
 	id := p.ResolveFirst

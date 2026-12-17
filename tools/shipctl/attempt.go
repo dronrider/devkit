@@ -129,7 +129,12 @@ func readFirstDeployResult(root string) (firstDeployResult, error) {
 	if err := json.Unmarshal(data, &result); err != nil {
 		return result, err
 	}
-	if !touchIDRe.MatchString(result.Task) || (result.Outcome != "installed" && result.Outcome != "unknown") {
+	switch result.Outcome {
+	case "installing", "installed", "not-installed", "unknown":
+	default:
+		return result, fmt.Errorf("некорректный исход первого выката")
+	}
+	if !touchIDRe.MatchString(result.Task) {
 		return result, fmt.Errorf("некорректный результат первого выката")
 	}
 	return result, nil

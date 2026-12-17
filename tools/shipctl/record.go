@@ -257,7 +257,23 @@ func editFirstDeploy(root, id, prefix, replacement string) (bool, error) {
 
 // resumeFirstDeployment publishes evidence that the first deploy command
 // returned. No installation command is run while this result is pending.
-func resumeFirstDeployment(root string, result firstDeployResult) (string, error) {
+func resumeFirstDeployment(root string, p ShipParams, result firstDeployResult) (string, error) {
+	confirming := p.ResolveFirst != "" || p.Outcome != ""
+	if result.Outcome == "installing" && !confirming {
+		return drainOr(p.Drain, fmt.Errorf("исход первого выката %s не записан; после сверки запустите shipctl ship --resolve-first %s --outcome installed или not-installed", result.Task, result.Task))
+	}
+	if confirming && (p.ResolveFirst != result.Task || (p.Outcome != "installed" && p.Outcome != "not-installed") ||
+		(p.Outcome != result.Outcome && result.Outcome != "installing" && result.Outcome != "unknown") ||
+		p.Deploy != "" || p.Drain) {
+		return "", fmt.Errorf("подтвердите сверенный исход %s через --resolve-first и --outcome, без --deploy и --drain", result.Task)
+	}
+	plan, err := resolveDeploy(root, p.Deploy)
+	if err != nil {
+		return "", err
+	}
+	if !p.Push && !plan.autonomous {
+		return drainOr(p.Drain, fmt.Errorf("публикация первого выката %s ждёт --push или autonomous=true", result.Task))
+	}
 	main, err := preflightMain(root)
 	if err != nil {
 		return "", err
@@ -271,13 +287,24 @@ func resumeFirstDeployment(root string, result firstDeployResult) (string, error
 			return "", err
 		}
 	}
+	if confirming && p.Outcome != result.Outcome {
+		result.Outcome = p.Outcome
+		if err := saveFirstDeployResult(root, result); err != nil {
+			return "", fmt.Errorf("сверенный исход первого выката не сохранён: %w", err)
+		}
+	}
 	doc, err := readTaskDocAt(root, main, result.Task)
 	if err != nil {
 		return "", err
 	}
-	resultNote := failedFirstDeployNote + result.Base + " " + result.SHA
-	if result.Outcome == "installed" {
+	var resultNote string
+	switch result.Outcome {
+	case "installed":
 		resultNote = installedFirstNote + result.SHA
+	case "not-installed":
+		resultNote = firstDeployNote + result.Base
+	case "unknown":
+		resultNote = failedFirstDeployNote + result.Base + " " + result.SHA
 	}
 	lines := taskform.SectionLines(doc, taskform.Merged)
 	if slices.Contains(lines, resultNote) {
@@ -347,6 +374,9 @@ func resolveFirstDeployment(root string, p ShipParams) (string, error) {
 		return "", err
 	}
 	doPush := p.Push || plan.autonomous
+	if !doPush {
+		return "", fmt.Errorf("публикация сверенного исхода %s ждёт --push или autonomous=true", id)
+	}
 	path := "docs/tasks/" + id + ".md"
 	paths := []string{path}
 	if p.Outcome == "installed" {
@@ -373,13 +403,11 @@ func resolveFirstDeployment(root string, p ShipParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if doPush {
-		if _, err := boardpush.Push(root); err != nil {
-			return "", fmt.Errorf("исход записан в коммите %s, публикация остановилась: %w", hash, err)
-		}
+	if _, err := boardpush.Push(root); err != nil {
+		return "", fmt.Errorf("исход записан в коммите %s, публикация остановилась: %w", hash, err)
 	}
 	if p.Outcome == "installed" {
-		if err := finishSingleDeploy(root, installed, doPush); err != nil {
+		if err := finishSingleDeploy(root, installed, true); err != nil {
 			return "", fmt.Errorf("установка подтверждена, точка выката не опубликована: %w", err)
 		}
 		return fmt.Sprintf("%s: установка %s подтверждена, строка в Check, коммит %s", id, installed, hash), nil

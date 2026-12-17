@@ -1681,6 +1681,12 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		}
 		return saveFirstDeployResult(root, firstDeployResult{Task: p.ID, Base: preSha, SHA: installedSHA, Outcome: outcome})
 	}
+	if err := rememberFirstOutcome("installing"); err != nil {
+		if publishErr := publishFirstDeployState(root, main, p.ID, installedSHA, firstDeployNote+preSha); publishErr != nil {
+			return "", fmt.Errorf("установка не запускалась: журнал недоступен (%v), передача в поезд не опубликована: %w", err, publishErr)
+		}
+		return "", fmt.Errorf("установка не запускалась, задача передана в поезд: журнал первого выката недоступен: %w", err)
+	}
 	deployFailed := func(cause error) error {
 		if !machineFirst {
 			return cause
@@ -1855,7 +1861,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		return "", fmt.Errorf("журнал первого выката не прочитан: %w", err)
 	}
 	if firstResult.Task != "" {
-		return resumeFirstDeployment(root, firstResult)
+		return resumeFirstDeployment(root, p, firstResult)
 	}
 	if p.ResolveFirst != "" || p.Outcome != "" {
 		return resolveFirstDeployment(root, p)
@@ -2467,6 +2473,20 @@ func publishMergeCandidate(root, main, id, base, sha string, train bool) (string
 // Исход первого одиночного выката публикуется в записи задачи поверх
 // актуального main. Другие клоны читают её до запуска установки.
 func publishFirstDeployState(root, main, id, published, state string) error {
+	doc, err := readTaskDocAt(root, published, id)
+	if err != nil {
+		return err
+	}
+	var expected string
+	for _, line := range taskform.SectionLines(doc, taskform.Merged) {
+		if strings.HasPrefix(line, singleDeployNote) {
+			expected = line
+			break
+		}
+	}
+	if expected == "" {
+		return fmt.Errorf("%s: в опубликованном снимке нет начала одиночного выката", id)
+	}
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return err
@@ -2483,6 +2503,15 @@ func publishFirstDeployState(root, main, id, published, state string) error {
 		}
 		if _, err := git(root, "merge-base", "--is-ancestor", published, tip); err != nil {
 			return fmt.Errorf("origin/%s сменил историю первого слияния: %w", main, err)
+		}
+		currentDoc, err := readTaskDocAt(root, tip, id)
+		if err != nil {
+			return err
+		}
+		for _, line := range taskform.SectionLines(currentDoc, taskform.Merged) {
+			if strings.HasPrefix(line, singleDeployNote) && line != expected {
+				return fmt.Errorf("%s: в origin записан другой одиночный выкат", id)
+			}
 		}
 		tree, _, cleanup, err := freshtree.Make(root, tip, freshtree.MergePrefix)
 		if err != nil {

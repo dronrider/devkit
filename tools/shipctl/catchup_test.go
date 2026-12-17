@@ -451,7 +451,7 @@ func TestOrdinaryFirstDeploymentExcludesPeer(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Первый выкат вызовет ship из второго клона, пока его команда ещё работает.
-	deploy := fmt.Sprintf("test ! -e .git/devkit/first-deploy-result.json && DEVKIT_TEST_DEPLOY_OWNER=%q DEVKIT_TEST_DEPLOY_ORIGIN=%q DEVKIT_TEST_DEPLOY_DIR=%q %q -test.run '^TestOrdinaryFirstDeploymentPeer$' > %q 2>&1",
+	deploy := fmt.Sprintf("grep -q '\"Outcome\":\"installing\"' .git/devkit/first-deploy-result.json && DEVKIT_TEST_DEPLOY_OWNER=%q DEVKIT_TEST_DEPLOY_ORIGIN=%q DEVKIT_TEST_DEPLOY_DIR=%q %q -test.run '^TestOrdinaryFirstDeploymentPeer$' > %q 2>&1",
 		root, origin, dir, bin, filepath.Join(dir, "helper.log"))
 	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Push: true, Test: "true", Deploy: deploy})
 	helper, _ := os.ReadFile(filepath.Join(dir, "helper.log"))

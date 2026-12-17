@@ -10821,6 +10821,7 @@ async function chatState(project, addr, board, works, created) {
   // из того проекта, что стоит на доске. Все ручки чата (лента, реплика, стоп,
   // модель, вложение) адресуются его проектом, а не проектом доски.
   st.project = (st.entry && st.entry.project) || project;
+  if (st.project !== project) st.board = null;
   // Адрес, которого нет в списке, это одно из двух: старый разговор глубже
   // видимого верха (транскрипт на диске есть, лента откроется) либо протухшая
   // память (чат снят, сессия умерла или так и не родилась, как у клиента,
@@ -13391,7 +13392,8 @@ async function chatBlankMake(project, task, previous) {
     chats: [entry, ...(sameWindow ? previous.chats : [])],
     older: sameWindow && previous.older,
   };
-  switchChat(entry.id, created);
+  const addr = entry.project === route().proj ? entry.id : entry.project + CHAT_PROJ_SEP + entry.id;
+  switchChat(addr, created);
   return r.body.id;
 }
 

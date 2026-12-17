@@ -564,6 +564,7 @@ func TestChatBlankOpensBeforeHistory(t *testing.T) {
 		t.Skip("playwright недоступен")
 	}
 	e, client := chatEnv(t)
+	mkProject(t, filepath.Join(filepath.Dir(e.proj), "other"))
 	free := blankMake(t, e, client, `{"model":"sonnet"}`)
 	task := blankMake(t, e, client, `{"model":"sonnet","id":"XR-001"}`)
 	out, err := exec.Command(node, "testdata/chat_blank_latency_browser.mjs",
@@ -571,5 +572,5 @@ func TestChatBlankOpensBeforeHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("новый чат ждёт историю или не сохранил состояние: %v\n%s", err, out)
 	}
-	t.Log(string(out))
+	t.Log(strings.TrimSpace(string(out)))
 }

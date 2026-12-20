@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/dronrider/devkit/internal/drafttx"
@@ -90,15 +91,27 @@ func syncBoardBeforePublication(root, branch, originalHead string, lock *drafttx
 	if err != nil {
 		return refuse(fmt.Errorf("не прочитан origin/%s: %w", branch, err))
 	}
-	lag, ancestor := treeLag(root, target)
-	if !ancestor {
-		return refuse(fmt.Errorf("%s нельзя обновить до origin/%s простым fast-forward", branch, branch))
-	}
 	head, err := gitRevParse(root, "HEAD")
 	if err != nil {
 		return refuse(err)
 	}
-	if lag == 0 {
+	raw, err := gitRun(root, "rev-list", "--left-right", "--count", head+"..."+target)
+	if err != nil {
+		return refuse(fmt.Errorf("не удалось сравнить %s с origin/%s: %w", branch, branch, err))
+	}
+	counts := strings.Fields(raw)
+	if len(counts) != 2 {
+		return refuse(fmt.Errorf("Git не вернул счётчики коммитов для %s и origin/%s", branch, branch))
+	}
+	ahead, aheadErr := strconv.Atoi(counts[0])
+	behind, behindErr := strconv.Atoi(counts[1])
+	if aheadErr != nil || behindErr != nil || ahead < 0 || behind < 0 {
+		return refuse(fmt.Errorf("Git вернул неверные счётчики коммитов для %s и origin/%s", branch, branch))
+	}
+	if ahead > 0 && behind > 0 {
+		return refuse(fmt.Errorf("%s нельзя обновить до origin/%s простым fast-forward", branch, branch))
+	}
+	if behind == 0 {
 		if os.Getenv("DEVKIT_BOARD_SYNC") == "1" && head != originalHead {
 			return refuse(fmt.Errorf("доска обновилась, повторите действие по свежей доске"))
 		}

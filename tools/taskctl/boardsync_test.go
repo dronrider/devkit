@@ -18,6 +18,7 @@ func TestBoardPublicationSync(t *testing.T) {
 		want string
 	}{
 		{name: "fast-forward"},
+		{name: "ahead"},
 		{name: "diverged", want: "простым fast-forward"},
 		{name: "dirty", want: "рабочие правки"},
 		{name: "offline", want: "не удалось обновить origin/main"},
@@ -36,12 +37,14 @@ func TestBoardPublicationSync(t *testing.T) {
 			gitOut(t, root, "push", "-qu", "origin", "main")
 			peer := filepath.Join(t.TempDir(), "peer")
 			gitOut(t, root, "clone", "-q", upstream, peer)
-			gitOut(t, peer, "-c", "user.name=Peer", "-c", "user.email=peer@example.test",
-				"commit", "--allow-empty", "-qm", "изменение соседа")
-			gitOut(t, peer, "push", "-q")
-			peerHead := gitOut(t, peer, "rev-parse", "HEAD")
+			if tc.name != "ahead" {
+				gitOut(t, peer, "-c", "user.name=Peer", "-c", "user.email=peer@example.test",
+					"commit", "--allow-empty", "-qm", "изменение соседа")
+				gitOut(t, peer, "push", "-q")
+			}
+			parent := gitOut(t, peer, "rev-parse", "HEAD")
 			switch tc.name {
-			case "diverged", "dashboard-diverged":
+			case "ahead", "diverged", "dashboard-diverged":
 				gitOut(t, root, "commit", "--allow-empty", "-qm", "локальная запись")
 			case "dirty":
 				p := filepath.Join(root, "docs", "TASKS.md")
@@ -53,6 +56,9 @@ func TestBoardPublicationSync(t *testing.T) {
 			}
 			before := string(readSyncBoard(t, root))
 			head := gitOut(t, root, "rev-parse", "HEAD")
+			if tc.name == "ahead" {
+				parent = head
+			}
 			args := []string{"-C", root, "move", "XR-004", "in-progress"}
 			if strings.HasPrefix(tc.name, "dashboard-") {
 				t.Setenv("DEVKIT_BOARD_SYNC", "1")
@@ -79,7 +85,7 @@ func TestBoardPublicationSync(t *testing.T) {
 					t.Fatal("доска изменилась после отказа")
 				}
 				if tc.want == "доска обновилась" {
-					head = peerHead
+					head = parent
 				}
 				if got := gitOut(t, root, "rev-parse", "HEAD"); got != head {
 					t.Fatalf("HEAD изменился после отказа: %s -> %s", head, got)
@@ -89,8 +95,8 @@ func TestBoardPublicationSync(t *testing.T) {
 			if err != nil {
 				t.Fatalf("запись после догона: %v\n%s", err, out)
 			}
-			if parent := gitOut(t, root, "rev-parse", "HEAD^"); parent != peerHead {
-				t.Fatalf("запись не поверх изменения соседа: %s, ждём %s", parent, peerHead)
+			if got := gitOut(t, root, "rev-parse", "HEAD^"); got != parent {
+				t.Fatalf("неверный родитель записи: %s, ждём %s", got, parent)
 			}
 			if published := gitOut(t, upstream, "rev-parse", "main"); published != gitOut(t, root, "rev-parse", "HEAD") {
 				t.Fatalf("origin не принял запись: %s", published)

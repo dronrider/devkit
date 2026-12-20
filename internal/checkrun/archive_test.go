@@ -56,7 +56,6 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 	git("add", ".")
 	git("commit", "-m", "Локальный Check")
 	git("branch", "upstream")
-	git("branch", "--set-upstream-to=upstream", "main")
 
 	rows := map[string]Row{"XR-3": {ID: "XR-3", Sect: "check", Section: "Check"}}
 	run := func(wantRaised bool) Report {
@@ -68,6 +67,13 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 		}
 		return got
 	}
+	run(true)
+	git("config", "branch.main.remote", ".")
+	git("config", "branch.main.merge", "refs/heads/unavailable")
+	if got := run(false); !strings.Contains(got.Line, "вышестоящая ветка не читается") {
+		t.Fatalf("не названа причина пропуска: %+v", got)
+	}
+	git("branch", "--set-upstream-to=upstream", "main")
 	run(true)
 	git("switch", "upstream")
 	git("rm", "docs/TASKS-archive.md")

@@ -1,7 +1,9 @@
 package checkrun
 
 import (
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -15,9 +17,20 @@ const archiveTasks = "docs/tasks/archive"
 // upstreamCheckReason сверяет локальный круг с кругом архивной карточки
 // в известной вышестоящей ветке. Отметку нового круга пишет taskctl reopen.
 func upstreamCheckReason(root, id, doc string) string {
-	upstream, err := archiveGit(root, "rev-parse", "--verify", "@{upstream}^{commit}")
-	if err != nil {
+	if _, err := os.Lstat(filepath.Join(root, ".git")); os.IsNotExist(err) {
 		return ""
+	}
+	const unreadableUpstream = "вышестоящая ветка не читается: обновите локальные данные Git"
+	ref, err := archiveGit(root, "for-each-ref", "--format=%(if:equals=*)%(HEAD)%(then)%(upstream)%(end)", "refs/heads")
+	if err != nil {
+		return unreadableUpstream
+	}
+	if ref == "" {
+		return ""
+	}
+	upstream, err := archiveGit(root, "rev-parse", "--verify", ref+"^{commit}")
+	if err != nil {
+		return unreadableUpstream
 	}
 	archive, err := archiveGit(root, "show", upstream+":"+archivePath)
 	if err != nil {

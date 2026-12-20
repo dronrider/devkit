@@ -401,9 +401,9 @@ RANKING.md), в пять слагаемых не входит; «-» значи�
 директория), ставится и перед командой, и после неё.
 `
 
-// commitFlags вешает на изменяющую команду флаги -m/--push.
 var cliCommitFlags *flag.FlagSet
 
+// commitFlags вешает на изменяющую команду флаги -m/--push.
 func commitFlags(fs *flag.FlagSet, c *CommitOpts) {
 	cliCommitFlags = fs
 	fs.StringVar(&c.Msg, "m", "", "закоммитить тронутые файлы с этим сообщением")

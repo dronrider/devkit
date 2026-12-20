@@ -23,6 +23,7 @@ func TestBoardPublicationSync(t *testing.T) {
 		{name: "offline", want: "не удалось обновить origin/main"},
 		{name: "dashboard-diverged", want: "простым fast-forward"},
 		{name: "dashboard-behind", want: "доска обновилась"},
+		{name: "dashboard-direct", want: "доска обновилась"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := setup(t)
@@ -56,6 +57,9 @@ func TestBoardPublicationSync(t *testing.T) {
 			} else {
 				args = append(args, "-m", "docs(tasks): XR-004 в работу", "--push")
 			}
+			if tc.name == "dashboard-direct" {
+				args = []string{"sync-before-write", "-C", root}
+			}
 			raw, err := exec.Command(bin, args...).CombinedOutput()
 			out := string(raw)
 			if tc.want != "" {
@@ -65,7 +69,7 @@ func TestBoardPublicationSync(t *testing.T) {
 				if after := string(readSyncBoard(t, root)); after != before {
 					t.Fatal("доска изменилась после отказа")
 				}
-				if tc.name == "dashboard-behind" {
+				if tc.name == "dashboard-behind" || tc.name == "dashboard-direct" {
 					head = peerHead
 				}
 				if got := gitOut(t, root, "rev-parse", "HEAD"); got != head {

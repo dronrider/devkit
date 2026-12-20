@@ -1146,11 +1146,13 @@ func main() {
 		logRun(code)
 		os.Exit(code)
 	case "sync-before-write":
-		needArgs(args[1:], 0, 0, "sync-before-write")
-		var dir string
-		dir, err = findRoot(gdir)
+		fs := flag.NewFlagSet("sync-before-write", flag.ExitOnError)
+		dir := fs.String("C", gdir, "стартовая директория")
+		needArgs(frame.ParseArgs(fs, args[1:]), 0, 0, "sync-before-write")
+		var project string
+		project, err = findRoot(*dir)
 		if err == nil {
-			err = syncSharedBoard(dir)
+			err = syncSharedBoard(project)
 		}
 	case "wake":
 		fs := flag.NewFlagSet("wake", flag.ExitOnError)

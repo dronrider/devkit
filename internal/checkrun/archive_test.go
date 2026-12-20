@@ -69,6 +69,13 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 		return got
 	}
 	run(true)
+	git("switch", "upstream")
+	git("rm", "docs/TASKS-archive.md")
+	git("commit", "-m", "Архив отсутствует в известной ветке")
+	git("switch", "main")
+	if got := run(false); !strings.Contains(got.Line, "архив вышестоящей ветки не читается") {
+		t.Fatalf("не названа причина пропуска: %+v", got)
+	}
 
 	recordUpstream := func(branch, row, message string) {
 		t.Helper()
@@ -80,6 +87,7 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 			git("merge", "--no-ff", "--no-commit", branch)
 		}
 		writeArchive(row)
+		git("add", "docs/TASKS-archive.md")
 		if branch == "side-reopen" {
 			if closeInMerge {
 				moveCard(archivedCard, activeCard)

@@ -113,8 +113,8 @@ func nextCheck(root string, row Row) (checkWork, string) {
 	if err != nil {
 		return verifyDeploy, "файла задачи нет: сценарий прогонять не по чему"
 	}
-	if archivedUpstream(root, row.ID, string(doc)) {
-		return verifyDeploy, "задача уже в архиве вышестоящей ветки: обновите локальную доску"
+	if why := upstreamCheckReason(root, row.ID, string(doc)); why != "" {
+		return verifyDeploy, why
 	}
 	if taskform.SmokeCovers(string(doc)) {
 		switch taskform.LastDebtMark(string(doc)) {

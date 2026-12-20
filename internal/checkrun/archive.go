@@ -12,31 +12,41 @@ import (
 const archivePath = "docs/TASKS-archive.md"
 const archiveTasks = "docs/tasks/archive"
 
-// archivedUpstream сверяет локальный круг с кругом архивной карточки в
-// известной вышестоящей ветке. Отметку нового круга пишет taskctl reopen.
-func archivedUpstream(root, id, doc string) bool {
+// upstreamCheckReason сверяет локальный круг с кругом архивной карточки
+// в известной вышестоящей ветке. Отметку нового круга пишет taskctl reopen.
+func upstreamCheckReason(root, id, doc string) string {
 	upstream, err := archiveGit(root, "rev-parse", "--verify", "@{upstream}^{commit}")
 	if err != nil {
-		return false
+		return ""
 	}
 	archive, err := archiveGit(root, "show", upstream+":"+archivePath)
 	if err != nil {
-		return false
+		return "архив вышестоящей ветки не читается: обновите локальные данные Git"
 	}
 	marker := "| " + id + " |"
 	for line := range strings.SplitSeq(archive, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), marker) {
-			localRound := stage.ReopenCount(doc)
-			return localRound == 0 || !reopenedAfterArchive(root, upstream, id, localRound)
+		if !strings.HasPrefix(strings.TrimSpace(line), marker) {
+			continue
 		}
+		localRound := stage.ReopenCount(doc)
+		if localRound > 0 {
+			archivedRound, err := archivedReopenCount(root, upstream, id)
+			if err != nil {
+				return "архивная карточка не читается: обновите локальные данные Git"
+			}
+			if localRound > archivedRound {
+				return ""
+			}
+		}
+		return "задача уже в архиве вышестоящей ветки: обновите локальную доску"
 	}
-	return false
+	return ""
 }
 
-func reopenedAfterArchive(root, upstream, id string, localRound int) bool {
+func archivedReopenCount(root, upstream, id string) (int, error) {
 	files, err := archiveGit(root, "ls-tree", "--full-tree", "-r", "--name-only", upstream, "--", archiveTasks)
 	if err != nil {
-		return false
+		return 0, err
 	}
 	name := id + ".md"
 	cardPath := path.Join("docs/tasks", name) // старый архив оставлял карточку здесь
@@ -47,7 +57,10 @@ func reopenedAfterArchive(root, upstream, id string, localRound int) bool {
 		}
 	}
 	doc, err := archiveGit(root, "show", upstream+":"+cardPath)
-	return err == nil && stage.ReopenCount(doc) < localRound
+	if err != nil {
+		return 0, err
+	}
+	return stage.ReopenCount(doc), nil
 }
 
 func archiveGit(root string, args ...string) (string, error) {

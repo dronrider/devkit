@@ -15,6 +15,13 @@ type uiDelivery struct {
 	files                     []string
 }
 
+type uiDeliveryMode uint8
+
+const (
+	uiDeliveryVerifyOnly uiDeliveryMode = iota
+	uiDeliveryPublishIfMissing
+)
+
 func cmdUIDeliver(root, start, id, remote string) (string, error) {
 	var shown uigate.Snapshot
 	var delivery uiDelivery
@@ -24,7 +31,7 @@ func cmdUIDeliver(root, start, id, remote string) (string, error) {
 		if err != nil {
 			return err
 		}
-		delivery, err = checkUIDelivery(code, remote, shown, true)
+		delivery, err = verifyOrPublishUIDelivery(code, remote, shown, uiDeliveryPublishIfMissing)
 		return err
 	})
 	if err != nil {
@@ -36,7 +43,7 @@ func cmdUIDeliver(root, start, id, remote string) (string, error) {
 		"\n\nПопросите получателя открыть эту редакцию перед предъявлением снимка.", nil
 }
 
-func checkUIDelivery(root, remote string, shown uigate.Snapshot, publish bool) (uiDelivery, error) {
+func verifyOrPublishUIDelivery(root, remote string, shown uigate.Snapshot, mode uiDeliveryMode) (uiDelivery, error) {
 	material := shown.Classification.Material
 	if material == nil {
 		return uiDelivery{}, fmt.Errorf("доставка через Git применяется к снимку с комплектом макетов")
@@ -57,7 +64,7 @@ func checkUIDelivery(root, remote string, shown uigate.Snapshot, publish bool) (
 	if err != nil {
 		return d, err
 	}
-	if actual == "" && publish {
+	if actual == "" && mode == uiDeliveryPublishIfMissing {
 		// A configured push URL can point to a fork or a mirror. Publish only
 		// to the selected repository whose read path was just checked.
 		pushURLs, err := gitrun.RunRaw(root, []string{"remote", "get-url", "--push", "--all", "--", remote}, limit)

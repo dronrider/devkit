@@ -420,7 +420,7 @@ func runUIDecide(root string, p DecideParams) (string, error) {
 		if err != nil || params.Remote == "" {
 			return err
 		}
-		delivery, err = checkUIDelivery(code, params.Remote, shown, false)
+		delivery, err = verifyOrPublishUIDelivery(code, params.Remote, shown, uiDeliveryVerifyOnly)
 		return err
 	})
 	if err != nil {

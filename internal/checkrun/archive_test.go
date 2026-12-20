@@ -20,7 +20,7 @@ func TestRunSkipsUnmergedUpstreamClosure(t *testing.T) {
 	}
 	writeArchive := func(row string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(root, archivePath), []byte("# Архив\n"+row), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(root, "docs", "TASKS-archive.md"), []byte("# Архив\n"+row), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

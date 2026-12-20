@@ -12741,6 +12741,8 @@ async function answerTask(project, id, text) {
 // в сокет, мёртвой резюмом, а при пустом списке чатов подъёмом первой репликой.
 function chatWaitsTask(st) {
   if (st.isGoal || st.fresh || st.blank || !st.task) return false;
+  // Отметка на доске сама по себе не меняет адресата отдельного чата app-server.
+  if (st.sid && st.entry?.protocol && !st.entry.taskRun && st.wait?.source === "parked") return false;
   if (!st.wait || !st.wait.state) return false;
   return !st.entry || st.entry.state !== "live";
 }

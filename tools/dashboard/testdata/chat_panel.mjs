@@ -435,6 +435,36 @@ if (!posted.some((path) => path.includes("/chats/" + mine.id + "/say"))) {
   fail("реплика ушла не ручкой разговора: " + JSON.stringify(posted));
 }
 
+{
+  const sid = "as-dk1760";
+  const parked = {
+    ...st,
+    addr: sid,
+    sid,
+    wait: { state: "припаркована вопросом", source: "parked" },
+    entry: { ...st.entry, id: sid, protocol: "codex", state: "dead" },
+  };
+  posted.length = 0;
+  const codexPanel = sandbox.chatPanel("demo", parked);
+  tag(codexPanel, "TEXTAREA").value = "Почему задача всё ещё в Blocked?";
+  button(codexPanel, "Отправить").handlers.click({ stopPropagation: () => {} });
+  await settle();
+  const expected = "/api/projects/demo/chats/" + sid + "/say";
+  const destinations = posted.filter((path) => path.endsWith("/say") || path.endsWith("/message"));
+  if (destinations.length !== 1 || destinations[0] !== expected) {
+    fail("реплика ушла мимо открытого разговора Codex: " + JSON.stringify(destinations));
+  }
+  const taskRoutes = [
+    { ...parked, entry: { ...parked.entry, protocol: "" } },
+    { ...parked, entry: { ...parked.entry, taskRun: true } },
+    { ...parked, wait: { state: "ждёт ответа", source: "ask" } },
+  ];
+  if (taskRoutes.some((state) => sandbox.chatWay(state).kind !== "task")) {
+    fail("ответ на действующее ожидание потерял маршрут во вход задачи");
+  }
+  sandbox.closeChatLive();
+}
+
 // Шапка панели: название разговора, номер задачи лейблом при нём, состояние
 // подписью и крестик. Заголовок строки доски тут больше не при чём: шапка
 // называет разговор, а не задачу, их у одной задачи бывает несколько.

@@ -14,6 +14,7 @@ import (
 func TestUIConsoleDelivery(t *testing.T) {
 	board := setup(t)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	code, remote, reader := t.TempDir(), t.TempDir(), t.TempDir()
 	write := func(path, content string) {
 		t.Helper()
@@ -40,10 +41,10 @@ func TestUIConsoleDelivery(t *testing.T) {
 		}
 	}
 	const task = "XR-005"
-	const first, second, style = "first.html", "second.html", "style.css"
-	const preview = "<link rel=stylesheet href=style.css><button id=confirm>Подтвердить</button>"
-	const revised = "<link rel=stylesheet href=style.css><button id=confirm>Оплатить</button>"
-	const secondPreview = "<link rel=stylesheet href=style.css><a id=details>Детали заказа</a>"
+	const first, second, style = "design/offer's first.html", "design/second.html", "design/assets/style.css"
+	const preview = "<link rel=stylesheet href=assets/style.css><button id=confirm data-edition=canonical>Подтвердить</button>"
+	const revised = "<link rel=stylesheet href=assets/style.css><button id=confirm>Оплатить</button>"
+	const secondPreview = "<link rel=stylesheet href=assets/style.css><a id=details>Детали заказа</a>"
 	const resource = "button { color: navy; }"
 	run := func(status int, args ...string) string {
 		t.Helper()
@@ -67,7 +68,7 @@ func TestUIConsoleDelivery(t *testing.T) {
 	classify := func(content string) string {
 		t.Helper()
 		write(filepath.Join(code, first), content)
-		gitOut(t, code, "add", first, second, style)
+		gitOut(t, code, "add", "design", ".gitattributes")
 		gitOut(t, code, "commit", "-qm", "Редакция макетов")
 		commit := gitOut(t, code, "rev-parse", "HEAD")
 		config := uigate.Classification{
@@ -83,7 +84,7 @@ func TestUIConsoleDelivery(t *testing.T) {
 			Material: &uigate.Material{
 				Commit: commit, Files: []string{first, second, style},
 				Elements: map[string]string{"confirm": first + "#confirm", "details": second + "#details"},
-				View:     "Откройте first.html и second.html в браузере",
+				View:     "Откройте " + first + " и " + second + " в браузере",
 			},
 		}
 		raw, err := json.Marshal(config)
@@ -118,7 +119,7 @@ func TestUIConsoleDelivery(t *testing.T) {
 		return shown
 	}
 	tag := func(commit string) string { return "refs/tags/devkit-ui/" + task + "/" + commit }
-	view := func(instructions, commit string, success bool) string {
+	view := func(instructions string, success bool) string {
 		t.Helper()
 		_, rest, ok := strings.Cut(instructions, "\n\ngit fetch ")
 		if !ok {
@@ -127,10 +128,18 @@ func TestUIConsoleDelivery(t *testing.T) {
 		script, _, _ := strings.Cut(rest, "\n\n")
 		cmd := exec.Command("sh", "-c", "git fetch "+script)
 		cmd.Dir = reader
-		if out, err := cmd.CombinedOutput(); (err == nil) != success {
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != success {
 			t.Fatalf("команды просмотра дали %v\n%s\n%s", err, script, out)
 		}
-		return filepath.Join(reader, "devkit-ui-"+task+"-"+commit[:12])
+		if !success {
+			return ""
+		}
+		_, dir, found := strings.Cut(strings.TrimSpace(string(out)), "Каталог с макетами ")
+		if !found || !strings.HasPrefix(dir, "devkit-ui-"+task+"-") {
+			t.Fatalf("нет каталога с макетами\n%s", out)
+		}
+		return filepath.Join(reader, dir)
 	}
 	read := func(root, path, want string) {
 		t.Helper()
@@ -140,8 +149,14 @@ func TestUIConsoleDelivery(t *testing.T) {
 		}
 	}
 
+	if err := os.MkdirAll(filepath.Join(code, "design", "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	write(filepath.Join(code, second), secondPreview)
 	write(filepath.Join(code, style), resource)
+	write(filepath.Join(code, "design", "unlisted.txt"), "Файл вне комплекта")
+	write(filepath.Join(code, ".gitattributes"), "*.html filter=uidelivery\n")
+	gitOut(t, reader, "config", "filter.uidelivery.smudge", "sed s/canonical/filtered/g")
 	old := classify(preview)
 	card := readTask(t, board, task)
 	contains(run(1, "ui", "check", task), "consent-required")
@@ -162,14 +177,20 @@ func TestUIConsoleDelivery(t *testing.T) {
 	if readTask(t, board, task) != card || gitOut(t, remote, "rev-parse", "main") != base {
 		t.Fatal("доставка изменила карточку или основную ветку")
 	}
-	oldTree := view(firstDelivery, old, true)
-	read(oldTree, first, preview)
-	read(oldTree, second, secondPreview)
-	read(oldTree, style, resource)
+	oldDir := view(firstDelivery, true)
+	read(oldDir, first, preview)
+	read(oldDir, second, secondPreview)
+	read(oldDir, style, resource)
+	if _, err := os.Stat(filepath.Join(oldDir, "design", "unlisted.txt")); !os.IsNotExist(err) {
+		t.Fatalf("файл вне комплекта попал в каталог выдачи: %v", err)
+	}
+	filteredTree := filepath.Join(reader, "filtered")
+	gitOut(t, reader, "worktree", "add", "--detach", filteredTree, old)
+	read(filteredTree, first, strings.ReplaceAll(preview, "canonical", "filtered"))
 	shown := parse(present(0), old)
 	answer(0, shown.ID)
 	contains(run(0, "ui", "check", task), "design-approved")
-	t.Log("Два макета и общий ресурс открыты из отдельной копии Git до слияния")
+	t.Log("Получены два макета и общий ресурс до слияния. Фильтр Git изменил обычный checkout, байты выдачи совпали с коммитом")
 
 	current := classify(revised)
 	card = readTask(t, board, task)
@@ -198,7 +219,7 @@ func TestUIConsoleDelivery(t *testing.T) {
 	}
 	gitOut(t, remote, "config", "--unset", "receive.hideRefs")
 	newDelivery := deliver(0)
-	read(view(newDelivery, current, true), first, revised)
+	read(view(newDelivery, true), first, revised)
 	updated := parse(present(0), current)
 	if updated.ID == shown.ID {
 		t.Fatal("изменение комплекта не изменило снимок")
@@ -208,8 +229,12 @@ func TestUIConsoleDelivery(t *testing.T) {
 	contains(run(0, "ui", "check", task), "design-approved")
 	t.Log("Потеря доступа сохранила карточку, после восстановления согласована новая редакция")
 
-	gitOut(t, reader, "worktree", "remove", oldTree)
-	read(view(firstDelivery, old, true), first, preview)
+	anotherDir := view(firstDelivery, true)
+	if anotherDir == oldDir {
+		t.Fatal("повторное открытие использовало существующий каталог")
+	}
+	read(oldDir, first, preview)
+	read(anotherDir, first, preview)
 	if got := gitOut(t, remote, "rev-parse", tag(old)); got != old {
 		t.Fatalf("прежний тег изменился: %s", got)
 	}
@@ -221,6 +246,6 @@ func TestUIConsoleDelivery(t *testing.T) {
 	if got := gitOut(t, remote, "rev-parse", tag(current)); got != old || readTask(t, board, task) != card {
 		t.Fatal("при конфликте изменился тег или снимок")
 	}
-	view(newDelivery, current, false)
+	view(newDelivery, false)
 	t.Log("Старая редакция открывается повторно. Подмена тега обнаруживается и у отправителя, и у получателя")
 }

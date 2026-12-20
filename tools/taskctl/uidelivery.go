@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 type uiDelivery struct {
 	task, remote, ref, commit string
+	files                     []string
 }
 
 func cmdUIDeliver(root, start, id, remote string) (string, error) {
@@ -40,7 +42,7 @@ func checkUIDelivery(root, remote string, shown uigate.Snapshot, publish bool) (
 		return uiDelivery{}, fmt.Errorf("доставка через Git применяется к снимку с комплектом макетов")
 	}
 	d := uiDelivery{
-		task: shown.Task, remote: remote, commit: material.Commit,
+		task: shown.Task, remote: remote, commit: material.Commit, files: material.Files,
 		ref: "refs/tags/devkit-ui/" + shown.Task + "/" + material.Commit,
 	}
 	limit, err := gitrun.Timeout()
@@ -101,11 +103,30 @@ func (d uiDelivery) readRef(root string, limit time.Duration) (string, error) {
 }
 
 func (d uiDelivery) instructions() string {
+	steps := []string{
+		"git fetch --no-tags origin " + d.ref,
+		"test \"$(git rev-parse --verify FETCH_HEAD)\" = " + d.commit,
+		fmt.Sprintf("devkit_ui_dir=$(mktemp -d devkit-ui-%s-%s.XXXXXX)", d.task, d.commit[:12]),
+	}
+	// Read the selected blobs directly. Checkout filters and archive
+	// attributes may substitute or omit files from the same commit.
+	dirs := map[string]bool{".": true}
+	for _, file := range d.files {
+		dir := path.Dir(file)
+		if !dirs[dir] {
+			steps = append(steps, "mkdir -p \"$devkit_ui_dir\"/"+quoteUIPath(dir))
+			dirs[dir] = true
+		}
+		steps = append(steps, "git --no-replace-objects cat-file blob "+quoteUIPath(d.commit+":"+file)+
+			" > \"$devkit_ui_dir\"/"+quoteUIPath(file))
+	}
+	steps = append(steps, "printf 'Каталог с макетами %s\\n' \"$devkit_ui_dir\"")
 	return fmt.Sprintf("Редакция макетов %s в удалённом репозитории %q\n"+
 		"В копии репозитория проекта на устройстве получателя выполните команды ниже. "+
-		"Если у копии другое имя удалённого репозитория, подставьте его вместо origin.\n\n"+
-		"git fetch --no-tags origin %s &&\n"+
-		"test \"$(git rev-parse FETCH_HEAD)\" = %s &&\n"+
-		"git --no-replace-objects worktree add --detach devkit-ui-%s-%s %s",
-		d.task, d.remote, d.ref, d.commit, d.task, d.commit[:12], d.commit)
+		"Если у копии другое имя удалённого репозитория, подставьте его вместо origin.\n\n%s",
+		d.task, d.remote, strings.Join(steps, " &&\n"))
+}
+
+func quoteUIPath(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }

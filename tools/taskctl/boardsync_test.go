@@ -24,6 +24,7 @@ func TestBoardPublicationSync(t *testing.T) {
 		{name: "dashboard-diverged", want: "простым fast-forward"},
 		{name: "dashboard-behind", want: "доска обновилась"},
 		{name: "dashboard-direct", want: "доска обновилась"},
+		{name: "invalid-push", want: "--push работает только вместе с -m"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := setup(t)
@@ -60,10 +61,14 @@ func TestBoardPublicationSync(t *testing.T) {
 			if tc.name == "dashboard-direct" {
 				args = []string{"sync-before-write", "-C", root}
 			}
+			if tc.name == "invalid-push" {
+				args = []string{"-C", root, "move", "XR-004", "in-progress", "--push"}
+			}
 			raw, err := exec.Command(bin, args...).CombinedOutput()
 			out := string(raw)
 			if tc.want != "" {
-				if err == nil || !strings.Contains(out, "запись доски отложена") || !strings.Contains(out, tc.want) {
+				deferred := strings.Contains(out, "запись доски отложена")
+				if err == nil || !strings.Contains(out, tc.want) || deferred != (tc.name != "invalid-push") {
 					t.Fatalf("нет отказа с причиной %q: %v\n%s", tc.want, err, out)
 				}
 				if after := string(readSyncBoard(t, root)); after != before {

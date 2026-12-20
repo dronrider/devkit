@@ -13,17 +13,16 @@ import (
 )
 
 func cliPublishesBoard() bool {
-	if os.Getenv("DEVKIT_BOARD_SYNC") == "1" {
-		return true
-	}
+	dashboardWrite := os.Getenv("DEVKIT_BOARD_SYNC") == "1"
 	if cliCommitFlags == nil {
-		return false
+		return dashboardWrite
 	}
 	enabled := func(name string) bool {
 		f := cliCommitFlags.Lookup(name)
 		return f != nil && f.Value.(flag.Getter).Get() == true
 	}
-	return enabled("push") && !enabled("dry-run")
+	c := CommitOpts{Msg: cliCommitFlags.Lookup("m").Value.String(), Push: enabled("push")}
+	return c.validate() == nil && !enabled("dry-run") && (dashboardWrite || c.Push)
 }
 
 func syncSharedBoard(root string) error {

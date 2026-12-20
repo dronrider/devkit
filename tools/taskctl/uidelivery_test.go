@@ -1,0 +1,226 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/dronrider/devkit/internal/uigate"
+)
+
+func TestUIConsoleDelivery(t *testing.T) {
+	board := setup(t)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	code, remote, reader := t.TempDir(), t.TempDir(), t.TempDir()
+	write := func(path, content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(code, "README.md"), "# Тестовый проект\n")
+	gitSetup(t, code)
+	gitOut(t, code, "config", "devkit.local", board)
+	base := gitOut(t, code, "rev-parse", "HEAD")
+	gitOut(t, remote, "init", "--bare", "-q", "-b", "main")
+	gitOut(t, code, "remote", "add", "project", "file://"+remote)
+	gitOut(t, code, "push", "-q", "project", "main")
+	gitOut(t, reader, "clone", "-q", "file://"+remote, ".")
+
+	bin := os.Getenv("DEVKIT_TASKCTL_ARTIFACT")
+	if bin == "" {
+		bin = filepath.Join(t.TempDir(), "taskctl")
+		build := exec.Command("go", "build", "-o", bin, ".")
+		build.Env = append(os.Environ(), "GOWORK=off")
+		if out, err := build.CombinedOutput(); err != nil {
+			t.Fatalf("сборка taskctl: %v\n%s", err, out)
+		}
+	}
+	const task = "XR-005"
+	const first, second, style = "first.html", "second.html", "style.css"
+	const preview = "<link rel=stylesheet href=style.css><button id=confirm>Подтвердить</button>"
+	const revised = "<link rel=stylesheet href=style.css><button id=confirm>Оплатить</button>"
+	const secondPreview = "<link rel=stylesheet href=style.css><a id=details>Детали заказа</a>"
+	const resource = "button { color: navy; }"
+	run := func(status int, args ...string) string {
+		t.Helper()
+		out, err := exec.Command(bin, append([]string{"-C", code}, args...)...).CombinedOutput()
+		if status == 0 && err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		if status != 0 {
+			if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != status {
+				t.Fatalf("%v: ожидался код %d, получено %v\n%s", args, status, err, out)
+			}
+		}
+		return string(out)
+	}
+	contains := func(out, want string) {
+		t.Helper()
+		if !strings.Contains(out, want) {
+			t.Fatalf("ожидалось %q в выводе\n%s", want, out)
+		}
+	}
+	classify := func(content string) string {
+		t.Helper()
+		write(filepath.Join(code, first), content)
+		gitOut(t, code, "add", first, second, style)
+		gitOut(t, code, "commit", "-qm", "Редакция макетов")
+		commit := gitOut(t, code, "rev-parse", "HEAD")
+		config := uigate.Classification{
+			Version: 1, Role: uigate.Implementation, Basis: uigate.Design,
+			Subject: &uigate.Subject{
+				Summary:     "Экран заказа",
+				Scenarios:   map[string]string{"order": "Покупатель открывает заказ"},
+				Elements:    map[string]string{"confirm": "Кнопка", "details": "Ссылка"},
+				Constraints: map[string]string{"contrast": "Сохранить контраст"},
+				Consumers:   map[string]string{"order": "Покупатель"},
+				Changes:     map[string]string{"action": "Добавить действия для заказа"},
+			},
+			Material: &uigate.Material{
+				Commit: commit, Files: []string{first, second, style},
+				Elements: map[string]string{"confirm": first + "#confirm", "details": second + "#details"},
+				View:     "Откройте first.html и second.html в браузере",
+			},
+		}
+		raw, err := json.Marshal(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(board, "classification.json")
+		write(path, string(raw))
+		run(0, "ui", "set", task, "--file", path)
+		return commit
+	}
+	deliver := func(status int) string {
+		t.Helper()
+		return run(status, "ui", "deliver", task, "--remote", "project")
+	}
+	present := func(status int) string {
+		t.Helper()
+		return run(status, "decide", task, "--ui-present", "--ui-remote", "project", "--json")
+	}
+	answer := func(status int, snapshot string) {
+		t.Helper()
+		run(status, "decide", task, "--ui-answer", snapshot, "--ui-verdict", "approve",
+			"--source", "Ответ читателя с другого компьютера", "--by", "человек", "Я открыл оба макета и согласен")
+	}
+	parse := func(out, commit string) uigate.Snapshot {
+		t.Helper()
+		var shown uigate.Snapshot
+		if err := json.Unmarshal([]byte(out), &shown); err != nil || shown.Classification.Material == nil ||
+			shown.ID == "" || shown.Classification.Material.Commit != commit {
+			t.Fatalf("снимок коммита %s: %v\n%s", commit, err, out)
+		}
+		return shown
+	}
+	tag := func(commit string) string { return "refs/tags/devkit-ui/" + task + "/" + commit }
+	view := func(instructions, commit string, success bool) string {
+		t.Helper()
+		_, rest, ok := strings.Cut(instructions, "\n\ngit fetch ")
+		if !ok {
+			t.Fatalf("нет команд просмотра\n%s", instructions)
+		}
+		script, _, _ := strings.Cut(rest, "\n\n")
+		cmd := exec.Command("sh", "-c", "git fetch "+script)
+		cmd.Dir = reader
+		if out, err := cmd.CombinedOutput(); (err == nil) != success {
+			t.Fatalf("команды просмотра дали %v\n%s\n%s", err, script, out)
+		}
+		return filepath.Join(reader, "devkit-ui-"+task+"-"+commit[:12])
+	}
+	read := func(root, path, want string) {
+		t.Helper()
+		out, err := os.ReadFile(filepath.Join(root, path))
+		if err != nil || string(out) != want {
+			t.Fatalf("файл %s: %q, %v", path, out, err)
+		}
+	}
+
+	write(filepath.Join(code, second), secondPreview)
+	write(filepath.Join(code, style), resource)
+	old := classify(preview)
+	card := readTask(t, board, task)
+	contains(run(1, "ui", "check", task), "consent-required")
+	contains(present(1), "taskctl ui deliver")
+	if readTask(t, board, task) != card || gitOut(t, remote, "tag", "--list") != "" {
+		t.Fatal("проверка предъявления до доставки изменила карточку или удалённый репозиторий")
+	}
+	if cmd := exec.Command("git", "-C", reader, "cat-file", "-e", old); cmd.Run() == nil {
+		t.Fatal("макеты попали в копию получателя до доставки")
+	}
+	firstDelivery := deliver(0)
+	away := filepath.Join(t.TempDir(), "нет-репозитория")
+	gitOut(t, code, "remote", "set-url", "--push", "project", "file://"+away)
+	if got := deliver(0); got != firstDelivery {
+		t.Fatalf("повтор доступной доставки изменил вывод\n%s", got)
+	}
+	gitOut(t, code, "remote", "set-url", "--push", "project", "file://"+remote)
+	if readTask(t, board, task) != card || gitOut(t, remote, "rev-parse", "main") != base {
+		t.Fatal("доставка изменила карточку или основную ветку")
+	}
+	oldTree := view(firstDelivery, old, true)
+	read(oldTree, first, preview)
+	read(oldTree, second, secondPreview)
+	read(oldTree, style, resource)
+	shown := parse(present(0), old)
+	answer(0, shown.ID)
+	contains(run(0, "ui", "check", task), "design-approved")
+	t.Log("Два макета и общий ресурс открыты из отдельной копии Git до слияния")
+
+	current := classify(revised)
+	card = readTask(t, board, task)
+	contains(run(1, "ui", "check", task), "material-changed")
+	gitOut(t, code, "remote", "set-url", "project", "file://"+away)
+	contains(deliver(1), "Проверьте доступность удалённого репозитория")
+	contains(present(1), "Проверьте доступность удалённого репозитория")
+	contains(run(1, "ui", "check", task), "material-changed")
+	answer(1, shown.ID)
+	if readTask(t, board, task) != card {
+		t.Fatal("при недоступной доставке изменился снимок или ответ")
+	}
+	gitOut(t, code, "remote", "set-url", "project", "file://"+remote)
+	otherRemote := t.TempDir()
+	gitOut(t, otherRemote, "init", "--bare", "-q")
+	gitOut(t, code, "remote", "set-url", "--push", "project", "file://"+otherRemote)
+	contains(deliver(1), "Выберите другой настроенный удалённый репозиторий проекта")
+	if gitOut(t, otherRemote, "tag", "--list") != "" {
+		t.Fatal("тег отправлен в другой репозиторий")
+	}
+	gitOut(t, code, "remote", "set-url", "--push", "project", "file://"+remote)
+	gitOut(t, remote, "config", "receive.hideRefs", "refs/tags/devkit-ui")
+	contains(deliver(1), "Проверьте право отправки тегов")
+	if readTask(t, board, task) != card {
+		t.Fatal("при отказе публикации изменилась карточка")
+	}
+	gitOut(t, remote, "config", "--unset", "receive.hideRefs")
+	newDelivery := deliver(0)
+	read(view(newDelivery, current, true), first, revised)
+	updated := parse(present(0), current)
+	if updated.ID == shown.ID {
+		t.Fatal("изменение комплекта не изменило снимок")
+	}
+	answer(1, shown.ID)
+	answer(0, updated.ID)
+	contains(run(0, "ui", "check", task), "design-approved")
+	t.Log("Потеря доступа сохранила карточку, после восстановления согласована новая редакция")
+
+	gitOut(t, reader, "worktree", "remove", oldTree)
+	read(view(firstDelivery, old, true), first, preview)
+	if got := gitOut(t, remote, "rev-parse", tag(old)); got != old {
+		t.Fatalf("прежний тег изменился: %s", got)
+	}
+
+	gitOut(t, remote, "update-ref", tag(current), old)
+	card = readTask(t, board, task)
+	contains(deliver(1), "Восстановите исходный тег")
+	contains(present(1), "Восстановите исходный тег")
+	if got := gitOut(t, remote, "rev-parse", tag(current)); got != old || readTask(t, board, task) != card {
+		t.Fatal("при конфликте изменился тег или снимок")
+	}
+	view(newDelivery, current, false)
+	t.Log("Старая редакция открывается повторно. Подмена тега обнаруживается и у отправителя, и у получателя")
+}

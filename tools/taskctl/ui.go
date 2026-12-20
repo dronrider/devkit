@@ -18,7 +18,7 @@ import (
 	"github.com/dronrider/devkit/internal/uigate"
 )
 
-const uiUsage = "ui set <ID> --file <путь|-> [-m ...] | ui check <ID> [--json | --work | --classify]"
+const uiUsage = "ui set <ID> --file <путь|-> [-m ...] | ui check <ID> [--json | --work | --classify] | ui deliver <ID> --remote <имя>"
 
 func uiBoardRoot(root string) string {
 	if linkedWorktree(root) {
@@ -27,8 +27,8 @@ func uiBoardRoot(root string) string {
 	return root
 }
 
-// Lock the canonical board before changing the card that gates future work.
-func uiMutationRoot(start string) string {
+// Lock the canonical board for an operation on the task card.
+func uiLockedBoardRoot(start string) string {
 	board, err := findRoot(start)
 	if err != nil {
 		fail(err)
@@ -60,7 +60,16 @@ func runUICommand(gdir string, args []string) (string, int, error) {
 		if err != nil {
 			return "", 0, err
 		}
-		msg, err := cmdUISet(uiMutationRoot(*dir), pos[0], classification, commit)
+		msg, err := cmdUISet(uiLockedBoardRoot(*dir), pos[0], classification, commit)
+		return msg, 0, err
+	case "deliver":
+		remote := fs.String("remote", "", "имя удалённого репозитория проекта")
+		pos := frame.ParseArgs(fs, args[1:])
+		needArgs(pos, 1, 1, "ui deliver <ID> --remote <имя>")
+		if *remote == "" {
+			return "", 0, fmt.Errorf("укажите имя удалённого репозитория проекта через --remote")
+		}
+		msg, err := cmdUIDeliver(uiLockedBoardRoot(*dir), *dir, pos[0], *remote)
 		return msg, 0, err
 	case "check":
 		jsonOut := fs.Bool("json", false, "машинный вывод JSON")
@@ -103,13 +112,14 @@ type uiDecisionParams struct {
 	Requested bool
 	Present   bool
 	Answer    string
+	Remote    string
 	Verdict   string
 	Source    string
 	JSON      bool
 }
 
 func (p uiDecisionParams) active() bool {
-	return p.Requested || p.Present || p.Answer != "" || p.Verdict != "" || p.Source != "" || p.JSON
+	return p.Requested || p.Present || p.Answer != "" || p.Remote != "" || p.Verdict != "" || p.Source != "" || p.JSON
 }
 
 func uiTaskImage(root, id string) (string, drafttx.Image, error) {
@@ -362,6 +372,27 @@ func saveMoveWithUI(root, id string, board *Board, admission uigate.Admission, c
 	return "", board.Save()
 }
 
+func readUIDecisionInput(root, start, id string, check func(uigate.Input, string) error) (uigate.Input, error) {
+	var in uigate.Input
+	var confirm func() error
+	err := uiReadOutside(root, id, func() error {
+		code := reviewCodeDir(root, start)
+		location, err := uigate.LocateTaskCode(root, code, id)
+		if err != nil {
+			if code != root {
+				return err
+			}
+			location.Root = code
+		}
+		in, confirm = uigate.LoadInputAt(root, location.Root, location.Ref, id)
+		return check(in, location.Root)
+	})
+	if err != nil {
+		return in, err
+	}
+	return in, confirm()
+}
+
 func runUIDecide(root string, p DecideParams) (string, error) {
 	params := p.UI
 	if params.Present {
@@ -369,6 +400,8 @@ func runUIDecide(root string, p DecideParams) (string, error) {
 			(params.JSON && p.Commit.Msg != "") {
 			return "", fmt.Errorf("--ui-present несовместим с ответом. Для JSON предъявите снимок без -m")
 		}
+	} else if params.Remote != "" {
+		return "", fmt.Errorf("--ui-remote применяется только вместе с --ui-present")
 	} else if params.Answer == "" || params.JSON {
 		return "", fmt.Errorf("укажите --ui-present либо --ui-answer со снимком предъявленного предмета")
 	}
@@ -376,29 +409,24 @@ func runUIDecide(root string, p DecideParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var in uigate.Input
-	var confirm func() error
-	if err := uiReadOutside(root, p.ID, func() error {
-		code := reviewCodeDir(root, params.Start)
-		if location, err := uigate.LocateTaskCode(root, code, p.ID); err == nil {
-			in, confirm = uigate.LoadInputAt(root, location.Root, location.Ref, p.ID)
-		} else if code != root {
-			return err
-		} else {
-			in, confirm = uigate.LoadInput(root, code, p.ID)
+	var shown uigate.Snapshot
+	var delivery uiDelivery
+	in, err := readUIDecisionInput(root, params.Start, p.ID, func(in uigate.Input, code string) error {
+		if !params.Present {
+			return nil
 		}
-		return nil
-	}); err != nil {
-		return "", err
-	}
-	if err := confirm(); err != nil {
+		var err error
+		shown, err = uigate.PrepareSnapshot(in)
+		if err != nil || params.Remote == "" {
+			return err
+		}
+		delivery, err = checkUIDelivery(code, params.Remote, shown, false)
+		return err
+	})
+	if err != nil {
 		return "", err
 	}
 	if params.Present {
-		shown, err := uigate.PrepareSnapshot(in)
-		if err != nil {
-			return "", err
-		}
 		record := *in.Record
 		record.Presented = &shown
 		tail, err := saveUIRecord(root, rel, image, record, p.Commit)
@@ -409,7 +437,11 @@ func runUIDecide(root string, p DecideParams) (string, error) {
 			data, err := json.Marshal(shown)
 			return string(data), err
 		}
-		return formatUIPresentation(shown) + tail, nil
+		text := formatUIPresentation(shown)
+		if delivery.ref != "" {
+			text = delivery.instructions() + "\n\n" + text
+		}
+		return text + tail, nil
 	}
 	record, err := uigate.RecordAnswer(in, params.Answer, params.Verdict, p.By, params.Source, p.Text, p.Now)
 	if err != nil {

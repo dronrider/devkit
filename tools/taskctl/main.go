@@ -154,7 +154,9 @@ const usageText = `taskctl: механика канбан-доски docs/TASKS.
                                               причиной «вопрос: ...»
   ui set <ID> --file <путь|->                   записать классификацию UI из JSON
   ui check <ID> [--json | --work | --classify] показать допуск UI, проверить право работы или запуска классификации
-  decide <ID> --ui-present [--json]            сохранить и показать снимок UI
+  ui deliver <ID> --remote <имя>               опубликовать Git-редакцию макетов
+  decide <ID> --ui-present [--ui-remote <имя>] [--json]
+                                              сохранить и показать снимок UI
   decide <ID> --ui-answer <снимок> --ui-verdict approve|reject --source <сообщение>
       --by человек "<дословный ответ>"         записать ответ на предъявленный снимок
   decide <ID> --ask «имя» [--who человек|исполнитель] --hint "..."|--tie "..." [--option "..."] "вопрос"
@@ -543,7 +545,7 @@ func main() {
 		return
 	}
 	cliTxEnabled = cliNeedsDraftLock(args)
-	cliReadOnly = args[0] == "show" || args[0] == "elapsed" || (args[0] == "ui" && len(args) > 1 && args[1] == "check")
+	cliReadOnly = args[0] == "show" || args[0] == "elapsed" || (args[0] == "ui" && len(args) > 1 && (args[1] == "check" || args[1] == "deliver"))
 	cliReviewFiles = args[0] == "review"
 	logStart, logCmd = gdir, args[0]
 	if args[0] == "draft" && len(args) > 1 && draftSubs[args[1]] {
@@ -831,6 +833,7 @@ func main() {
 		dir := fs.String("C", gdir, "стартовая директория")
 		var p DecideParams
 		fs.BoolVar(&p.UI.Present, "ui-present", false, "предъявить снимок проектирования UI")
+		fs.StringVar(&p.UI.Remote, "ui-remote", "", "проверить публикацию выбранного коммита в удалённом репозитории")
 		fs.StringVar(&p.UI.Answer, "ui-answer", "", "идентификатор предъявленного снимка UI")
 		fs.StringVar(&p.UI.Verdict, "ui-verdict", "", "решение человека approve или reject")
 		fs.StringVar(&p.UI.Source, "source", "", "ссылка на сообщение или другой источник ответа человека")
@@ -858,6 +861,11 @@ func main() {
 			switch f.Name {
 			case "answer":
 				p.AnswerSet = true
+			case "ui-remote":
+				if p.UI.Remote == "" {
+					fail(fmt.Errorf("укажите имя удалённого репозитория в --ui-remote"))
+				}
+				p.UI.Requested = true
 			case "ui-present", "ui-answer", "ui-verdict", "source", "json":
 				p.UI.Requested = true
 			}
@@ -868,7 +876,7 @@ func main() {
 			var unrelated string
 			fs.Visit(func(f *flag.Flag) {
 				switch f.Name {
-				case "C", "by", "m", "push", "ui-present", "ui-answer", "ui-verdict", "source", "json":
+				case "C", "by", "m", "push", "ui-present", "ui-remote", "ui-answer", "ui-verdict", "source", "json":
 				default:
 					unrelated = f.Name
 				}
@@ -877,7 +885,7 @@ func main() {
 				fail(fmt.Errorf("параметр --%s неприменим к решению по снимку UI", unrelated))
 			}
 			if p.UI.Present {
-				needArgs(pos, 1, 1, "decide <ID> --ui-present [--json]")
+				needArgs(pos, 1, 1, "decide <ID> --ui-present [--ui-remote <имя>] [--json]")
 			} else {
 				needArgs(pos, 2, 2, "decide <ID> --ui-answer <снимок> --ui-verdict approve|reject --source <сообщение> --by человек «дословный ответ»")
 				p.Text = pos[1]
@@ -918,7 +926,7 @@ func main() {
 			}
 		}
 		if p.UI.active() {
-			msg, err = cmdDecide(uiMutationRoot(*dir), p)
+			msg, err = cmdDecide(uiLockedBoardRoot(*dir), p)
 		} else {
 			msg, err = cmdDecide(root(*dir), p)
 		}

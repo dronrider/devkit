@@ -194,7 +194,11 @@ func cliTakeDraftLock(root string) error {
 	cliWorktreeRoot = root
 	cliIsLinkedWorktree = linkedWorktree(root)
 	cliMainRoot = stage.MainRoot(root)
-	l, err := acquireCLILock(root)
+	acquireLock := acquireCLILock
+	if cliPublishesBoard() {
+		acquireLock = acquireBoardForPublication
+	}
+	l, err := acquireLock(root)
 	if err != nil {
 		return err
 	}

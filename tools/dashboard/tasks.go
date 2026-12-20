@@ -572,15 +572,17 @@ func (s *server) taskctlDoIn(dir, stdin string, args ...string) (string, int, er
 // пока её заметит отпечаток файла, незачем. Сброс идёт и после отказа утилиты:
 // половина команд успевает тронуть доску до того, как ответить ненулевым кодом.
 func (s *server) taskctlWrite(dir string, args ...string) (string, int, error) {
-	out, code, err := s.taskctlDo(dir, args...)
-	s.forgetBoard(dir)
-	return out, code, err
+	return s.taskctlWriteIn(dir, "", args...)
 }
 
 // taskctlWriteIn это taskctlWrite с текстом на входе подпроцесса: так уезжает
 // запись накопителя.
 func (s *server) taskctlWriteIn(dir, stdin string, args ...string) (string, int, error) {
-	out, code, err := s.taskctlDoIn(dir, stdin, args...)
+	env := procHomeEnv(s.cfg.Home)
+	if env == nil {
+		env = os.Environ()
+	}
+	out, code, err := taskctlDoEnv(append(env, "DEVKIT_BOARD_SYNC=1"), stdin, dir, args...)
 	s.forgetBoard(dir)
 	return out, code, err
 }
@@ -1308,7 +1310,7 @@ func (s *server) handleTaskFilePost(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, code, err := s.taskctlDo(found.Path, "file", id)
+	out, code, err := s.taskctlWrite(found.Path, "file", id)
 	if err != nil {
 		s.logf("заведение файла %s в %s не удалось: %v", id, found.Name, err)
 		writeJSON(w, code, map[string]string{"error": err.Error()})

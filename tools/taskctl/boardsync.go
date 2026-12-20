@@ -1,0 +1,136 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"slices"
+	"strings"
+
+	"github.com/dronrider/devkit/internal/drafttx"
+)
+
+func cliPublishesBoard() bool {
+	if os.Getenv("DEVKIT_BOARD_SYNC") == "1" {
+		return true
+	}
+	if cliCommitFlags == nil {
+		return false
+	}
+	enabled := func(name string) bool {
+		f := cliCommitFlags.Lookup(name)
+		return f != nil && f.Value.(flag.Getter).Get() == true
+	}
+	return enabled("push") && !enabled("dry-run")
+}
+
+func syncSharedBoard(root string) error {
+	lock, err := acquireBoardForPublication(root)
+	if err != nil {
+		return err
+	}
+	return lock.Close()
+}
+
+func acquireBoardForPublication(root string) (*drafttx.Lock, error) {
+	branch, err := fetchBoardBranch(root)
+	if err != nil {
+		return nil, err
+	}
+	if branch == "" {
+		return acquireCLILock(root)
+	}
+	if err := recoverCatchup(root); err != nil {
+		return nil, err
+	}
+	lock, err := acquireCLILock(root)
+	if err != nil {
+		return nil, err
+	}
+	return syncBoardBeforePublication(root, branch, lock)
+}
+
+// Fetch before taking the board lock so an unavailable origin cannot stall
+// readers and other commands for the duration of a network timeout.
+func fetchBoardBranch(root string) (string, error) {
+	branch := headBranch(root)
+	if branch != "main" && branch != "master" {
+		return "", nil
+	}
+	remotes, err := gitRun(root, "remote")
+	if err != nil {
+		return "", fmt.Errorf("запись доски отложена: %w", err)
+	}
+	if !slices.Contains(strings.Fields(remotes), "origin") {
+		return "", nil
+	}
+	refspec := "refs/heads/" + branch + ":refs/remotes/origin/" + branch
+	if _, err := gitRun(root, "fetch", "--no-tags", "origin", refspec); err != nil {
+		return "", fmt.Errorf("запись доски отложена: не удалось обновить origin/%s: %w", branch, err)
+	}
+	return branch, nil
+}
+
+// syncBoardBeforePublication takes ownership of lock and returns a lock on
+// success. The external lease protects fast-forward without holding flock
+// across Git hooks.
+func syncBoardBeforePublication(root, branch string, lock *drafttx.Lock) (*drafttx.Lock, error) {
+	refuse := func(err error) (*drafttx.Lock, error) {
+		return nil, errors.Join(fmt.Errorf("запись доски отложена: %w", err), lock.Close())
+	}
+	if headBranch(root) != branch || gitBusy(root) {
+		return refuse(fmt.Errorf("ветка изменилась или в дереве идёт операция Git"))
+	}
+	target, err := gitRevParse(root, "refs/remotes/origin/"+branch)
+	if err != nil {
+		return refuse(fmt.Errorf("не прочитан origin/%s: %w", branch, err))
+	}
+	lag, ancestor := treeLag(root, target)
+	if !ancestor {
+		return refuse(fmt.Errorf("%s нельзя обновить до origin/%s простым fast-forward", branch, branch))
+	}
+	if lag == 0 {
+		return lock, nil
+	}
+	if !treeClean(root) {
+		return refuse(fmt.Errorf("%s отстаёт от origin/%s, в дереве есть рабочие правки", branch, branch))
+	}
+	head, err := gitRevParse(root, "HEAD")
+	if err != nil {
+		return refuse(err)
+	}
+	digest, err := catchupDocsDigest(root)
+	if err != nil {
+		return refuse(err)
+	}
+	_, lease, err := lock.BeginExternal("catchup:" + head + ":" + target + ":" + digest)
+	if err != nil {
+		return refuse(err)
+	}
+	if err := lock.Close(); err != nil {
+		lease.Close()
+		return nil, err
+	}
+	current, err := gitRevParse(root, "HEAD")
+	if err != nil || current != head || headBranch(root) != branch || gitBusy(root) || !treeClean(root) {
+		lease.Close()
+		return nil, errors.Join(fmt.Errorf("запись доски отложена: состояние Git изменилось перед fast-forward"), recoverCatchup(root))
+	}
+	cmd := exec.Command("git", "-C", root, "merge", "--ff-only", target)
+	cmd.ExtraFiles = []*os.File{lease}
+	out, mergeErr := cmd.CombinedOutput()
+	lease.Close()
+	recoverErr := recoverCatchup(root)
+	if mergeErr != nil {
+		return nil, errors.Join(fmt.Errorf("запись доски отложена: не удалось подтянуть origin/%s: %w (%s)", branch, mergeErr, strings.TrimSpace(string(out))), recoverErr)
+	}
+	if recoverErr != nil {
+		return nil, recoverErr
+	}
+	if os.Getenv("DEVKIT_BOARD_SYNC") == "1" {
+		return nil, fmt.Errorf("запись доски отложена: доска обновилась, повторите действие по свежей доске")
+	}
+	return acquireCLILock(root)
+}

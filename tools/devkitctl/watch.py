@@ -803,7 +803,8 @@ def park_stale(root, now, call=None, taskctl=None, hook=LOAD_HOOK, home=None):
         try:
             p = call([bin, "-C", root, "move", tid, "blocked", "--reason", reason,
                       "-m", "docs(tasks): %s припаркована брошенным вопросом" % tid, "--push"],
-                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                     env={**os.environ, "DEVKIT_BOARD_SYNC": "1"})
         except OSError as e:
             lines.append("задача %s в %s: припарковать не вышло, %s" % (tid, root, e))
             continue
@@ -867,7 +868,8 @@ def return_abandoned(root, call=None, taskctl=None):
             r = call([bin, "-C", root, "move", tid, "backlog",
                       "-m", "docs(tasks): %s возвращена тиком, работы за строкой нет" % tid,
                       "--push"],
-                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                     env={**os.environ, "DEVKIT_BOARD_SYNC": "1"})
         except OSError as e:
             lines.append("задача %s в %s: вернуть не вышло, %s" % (tid, root, e))
             continue

@@ -99,10 +99,11 @@ func (s *server) handleChain(w http.ResponseWriter, r *http.Request) {
 	// Предпросмотр доску не трогает, и памяти ответа он не сбрасывает: гоняется
 	// он на каждое движение в диалоге, а лишний сброс стоил бы подпроцесса
 	// taskctl всему экрану.
-	out, code, err := s.taskctlDo(found.Path, args...)
-	if !body.DryRun {
-		s.forgetBoard(found.Path)
+	run := s.taskctlWrite
+	if body.DryRun {
+		run = s.taskctlDo
 	}
+	out, code, err := run(found.Path, args...)
 	if err != nil {
 		s.logf("цепочка в %s не прошла: %v", found.Name, err)
 		writeJSON(w, code, map[string]string{"error": err.Error()})

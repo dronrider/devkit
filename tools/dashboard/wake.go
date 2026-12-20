@@ -151,15 +151,15 @@ func (s *server) unparkAsk(root, id, who string) error {
 	if who == "" {
 		who = askSession(root, id)
 	}
-	for _, tree := range askTrees(root, id) {
-		if err := chat.DropAsk(tree, name); err != nil {
-			s.logf("признак ожидания задачи %s в %s не снялся: %v", id, tree, err)
-		}
-	}
 	out, code, err := s.taskctlWrite(root, "move", id, "in-progress",
 		"-m", fmt.Sprintf("docs(tasks): %s разбуждена ответом", id), "--push")
 	if err != nil {
 		return fmt.Errorf("taskctl move отказал (%d): %v", code, err)
+	}
+	for _, tree := range askTrees(root, id) {
+		if err := chat.DropAsk(tree, name); err != nil {
+			s.logf("признак ожидания задачи %s в %s не снялся: %v", id, tree, err)
+		}
 	}
 	s.logf("задача %s возвращена в In progress ответом человека: %s", id, strings.TrimSpace(out))
 	s.workBack(root, id, who)

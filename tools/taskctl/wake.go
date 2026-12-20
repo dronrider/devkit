@@ -585,6 +585,11 @@ func cmdWake(root string, ids []string, o wakeOpts) (string, bool, error) {
 		return "", false, err
 	}
 	lock = nil
+	if o.push && len(todo) != 0 {
+		if err := syncSharedBoard(root); err != nil {
+			return "", false, err
+		}
+	}
 	failed, raised := false, 0
 	for _, w := range todo {
 		line, ok := wakeRow(root, w, o)

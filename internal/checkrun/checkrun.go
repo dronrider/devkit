@@ -109,12 +109,12 @@ func nextCheck(root string, row Row) (checkWork, string) {
 	if row.Fail != "" {
 		return verifyDeploy, "непогашенный провал проверки: сначала чинится прод"
 	}
-	if archivedUpstream(root, row.ID) {
-		return verifyDeploy, "задача уже в архиве вышестоящей ветки: обновите локальную доску"
-	}
 	doc, err := os.ReadFile(DocPath(root, row.ID))
 	if err != nil {
 		return verifyDeploy, "файла задачи нет: сценарий прогонять не по чему"
+	}
+	if archivedUpstream(root, row.ID, string(doc)) {
+		return verifyDeploy, "задача уже в архиве вышестоящей ветки: обновите локальную доску"
 	}
 	if taskform.SmokeCovers(string(doc)) {
 		switch taskform.LastDebtMark(string(doc)) {

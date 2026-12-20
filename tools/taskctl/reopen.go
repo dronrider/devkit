@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -169,10 +168,8 @@ func cmdReopen(root string, p ReopenParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s возвращена в Backlog, возвратов: %d%s\nдальше: taskctl show %s", p.ID, reopenCount(text), tail, p.ID), nil
+	return fmt.Sprintf("%s возвращена в Backlog, возвратов: %d%s\nдальше: taskctl show %s", p.ID, stage.ReopenCount(text), tail, p.ID), nil
 }
-
-var reopenMarkRe = regexp.MustCompile(`(?m)^- Возврат из архива [0-9]{4}-[0-9]{2}-[0-9]{2}: [^\n]* <!-- taskctl:reopen -->$`)
 
 func reopenCountFile(path string) (int, error) {
 	data, err := os.ReadFile(path)
@@ -182,28 +179,9 @@ func reopenCountFile(path string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return reopenCount(string(data)), nil
+	return stage.ReopenCount(string(data)), nil
 }
 
-func reopenCount(text string) int {
-	lines := strings.Split(text, "\n")
-	mask, _ := stage.FenceMask(lines)
-	count := 0
-	inHistory := false
-	for i, line := range lines {
-		if mask[i] {
-			continue
-		}
-		if strings.HasPrefix(line, "## ") {
-			inHistory = line == stageSection
-			continue
-		}
-		if inHistory && reopenMarkRe.MatchString(line) {
-			count++
-		}
-	}
-	return count
-}
 func cmdReopenStats(root string, jsonOut bool) (string, error) {
 	b, err := LoadBoard(boardPath(root))
 	if err != nil {

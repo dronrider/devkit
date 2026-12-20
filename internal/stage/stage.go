@@ -1018,3 +1018,26 @@ func FenceMask(lines []string) ([]bool, int) { return taskform.FenceMask(lines) 
 func InsertIntoSection(content, heading string, lines ...string) string {
 	return taskform.InsertIntoSection(content, heading, lines...)
 }
+
+var reopenMarkRe = regexp.MustCompile(`(?m)^- Возврат из архива [0-9]{4}-[0-9]{2}-[0-9]{2}: [^\n]* <!-- taskctl:reopen -->$`)
+
+// ReopenCount считает отметки taskctl reopen в разделе «Ход работы».
+func ReopenCount(text string) int {
+	lines := strings.Split(text, "\n")
+	mask, _ := FenceMask(lines)
+	count := 0
+	inHistory := false
+	for i, line := range lines {
+		if mask[i] {
+			continue
+		}
+		if strings.HasPrefix(line, "## ") {
+			inHistory = line == taskform.Stages
+			continue
+		}
+		if inHistory && reopenMarkRe.MatchString(line) {
+			count++
+		}
+	}
+	return count
+}

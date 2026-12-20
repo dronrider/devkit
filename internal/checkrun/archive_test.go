@@ -30,6 +30,14 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 			t.Fatal(err)
 		}
 	}
+	writeReopened := func() {
+		t.Helper()
+		mark := "- Возврат из архива 2026-12-20: ещё один круг (закрыта 2026-12-19). <!-- taskctl:reopen -->"
+		card := filepath.Join(root, "docs", "tasks", "XR-3.md")
+		if err := os.WriteFile(card, []byte(doc+"\n## Ход работы\n\n"+mark+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	git("init", "-b", "main")
 	git("config", "user.name", "Checkrun Test")
 	git("config", "user.email", "checkrun@example.test")
@@ -61,6 +69,9 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 			git("merge", "--no-ff", "--no-commit", branch)
 		}
 		writeArchive(row)
+		if branch == "side-reopen" {
+			writeReopened()
+		}
 		git("commit", "-am", message)
 	}
 	const other = "| XR-30 | Другая задача |\n"
@@ -74,6 +85,7 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 
 	git("merge", "--no-edit", "upstream")
 	writeArchive(other)
+	writeReopened()
 	git("commit", "-am", "Локально переоткрыли XR-3")
 	run(true)
 

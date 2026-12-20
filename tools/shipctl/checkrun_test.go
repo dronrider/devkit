@@ -271,7 +271,15 @@ func TestCheckRunCalledHumanIsFailure(t *testing.T) {
 // Без taskctl поднимать нечем: отказ называет, что делать руками.
 func TestCheckRunWithoutTaskctl(t *testing.T) {
 	root, _ := checkStand(t)
-	t.Setenv("PATH", t.TempDir())
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	if err := os.Symlink(git, filepath.Join(bin, "git")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
 	out, failed, _ := cmdCheckRun(root, nil, false)
 	for _, want := range []string{"taskctl не нашёлся", "shipctl smoke XR-001"} {
 		if !failed || !strings.Contains(out, want) {

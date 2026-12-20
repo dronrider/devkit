@@ -30,11 +30,22 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 			t.Fatal(err)
 		}
 	}
+	activeCard := filepath.Join(root, "docs", "tasks", "XR-3.md")
+	archivedCard := filepath.Join(root, "docs", "tasks", "archive", "2026", "XR-3.md")
+	moveCard := func(from, to string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(from, to); err != nil {
+			t.Fatal(err)
+		}
+		git("add", "-A", "docs/tasks")
+	}
 	writeReopened := func() {
 		t.Helper()
 		mark := "- Возврат из архива 2026-12-20: ещё один круг (закрыта 2026-12-19). <!-- taskctl:reopen -->"
-		card := filepath.Join(root, "docs", "tasks", "XR-3.md")
-		if err := os.WriteFile(card, []byte(doc+"\n## Ход работы\n\n"+mark+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(activeCard, []byte(doc+"\n## Ход работы\n\n"+mark+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -70,7 +81,12 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 		}
 		writeArchive(row)
 		if branch == "side-reopen" {
+			if closeInMerge {
+				moveCard(archivedCard, activeCard)
+			}
 			writeReopened()
+		} else if closeInMerge {
+			moveCard(activeCard, archivedCard)
 		}
 		git("commit", "-am", message)
 	}
@@ -84,6 +100,9 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 	}
 
 	git("merge", "--no-edit", "upstream")
+	if closeInMerge {
+		moveCard(archivedCard, activeCard)
+	}
 	writeArchive(other)
 	writeReopened()
 	git("commit", "-am", "Локально переоткрыли XR-3")

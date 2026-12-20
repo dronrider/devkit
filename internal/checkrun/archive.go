@@ -79,18 +79,21 @@ func archivedReopenCount(root, upstream, id string) (int, error) {
 // archiveReadFailure сообщает тип сбоя, не выводя сырые аргументы и диагностику Git.
 func archiveReadFailure(operation string, err error) string {
 	diagnostics := strings.ToLower(err.Error())
+	var reason string
 	switch {
 	case strings.Contains(diagnostics, "не кончился за") && strings.Contains(diagnostics, "убит вместе с потомками"):
-		return operation + ": истекло время чтения Git"
+		reason = "истекло время чтения Git"
 	case strings.Contains(diagnostics, "permission denied"), strings.Contains(diagnostics, "operation not permitted"):
-		return operation + ": Git получил отказ в доступе к файлам"
+		reason = "Git получил отказ в доступе к файлам"
 	case strings.Contains(diagnostics, "needed a single revision"), strings.Contains(diagnostics, "bad object"),
 		strings.Contains(diagnostics, "invalid object"), strings.Contains(diagnostics, "does not exist"),
 		strings.Contains(diagnostics, "not a valid object"), strings.Contains(diagnostics, "exists on disk, but not in"):
-		return operation + ": локальный объект или ссылка отсутствует"
+		reason = "локальный объект или ссылка отсутствует"
 	default:
-		return operation + ": ошибка локальной команды Git"
+		reason = "ошибка локальной команды Git"
 	}
+	diagnosis := operation + ": " + reason
+	return diagnosis
 }
 
 func archiveGit(root string, args ...string) (string, error) {

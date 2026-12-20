@@ -196,7 +196,7 @@ func cliTakeDraftLock(root string) error {
 	cliMainRoot = stage.MainRoot(root)
 	acquireLock := acquireCLILock
 	if cliPublishesBoard() {
-		acquireLock = acquireBoardForPublication
+		acquireLock = acquirePublicationLock
 	}
 	l, err := acquireLock(root)
 	if err != nil {

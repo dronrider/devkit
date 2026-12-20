@@ -26,14 +26,14 @@ func cliPublishesBoard() bool {
 }
 
 func syncSharedBoard(root string) error {
-	lock, err := acquireBoardForPublication(root)
+	lock, err := acquirePublicationLock(root)
 	if err != nil {
 		return err
 	}
 	return lock.Close()
 }
 
-func acquireBoardForPublication(root string) (*drafttx.Lock, error) {
+func acquirePublicationLock(root string) (*drafttx.Lock, error) {
 	branch, originalHead, err := fetchBoardBranch(root)
 	if err != nil {
 		return nil, err

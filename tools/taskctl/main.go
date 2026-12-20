@@ -507,15 +507,20 @@ func root(dir string) string {
 	if err != nil {
 		fail(err)
 	}
-	if !cliTxEnabled && cliPublishesBoard() {
-		if err := syncSharedBoard(r); err != nil {
-			fail(err)
-		}
-	}
 	if err := cliTakeDraftLock(r); err != nil {
 		fail(err)
 	}
 	return r
+}
+
+func prepareDraftWriteRoot(dir string) string {
+	project := root(dir)
+	if cliPublishesBoard() {
+		if err := syncSharedBoard(project); err != nil {
+			fail(err)
+		}
+	}
+	return project
 }
 
 func main() {
@@ -650,7 +655,7 @@ func main() {
 					if *replay {
 						msg, err = cmdPreparedChatReplay(root(*dir), pos[0], data)
 					} else {
-						msg, err = cmdPreparedChatAnswer(root(*dir), pos[0], data, c)
+						msg, err = cmdPreparedChatAnswer(prepareDraftWriteRoot(*dir), pos[0], data, c)
 					}
 				}
 			} else if len(args) > 2 && args[2] == "confirm" {
@@ -665,7 +670,7 @@ func main() {
 					err = fmt.Errorf("подтверждение слишком велико")
 				}
 				if err == nil {
-					msg, err = cmdDraftPreparedConfirm(root(*dir), data, c)
+					msg, err = cmdDraftPreparedConfirm(prepareDraftWriteRoot(*dir), data, c)
 				}
 			} else if len(args) > 2 && args[2] == "reject" {
 				fs := flag.NewFlagSet("draft prepared reject", flag.ExitOnError)
@@ -674,7 +679,7 @@ func main() {
 				reason := fs.String("reason", "", "причина отказа")
 				pos := frame.ParseArgs(fs, args[3:])
 				needArgs(pos, 2, 2, "draft prepared reject <ID> <задача> --base <снимок> --reason <причина>")
-				msg, err = cmdDraftPreparedReject(root(*dir), pos[0], pos[1], *base, *reason)
+				msg, err = cmdDraftPreparedReject(prepareDraftWriteRoot(*dir), pos[0], pos[1], *base, *reason)
 			} else if len(args) > 2 && args[2] == "save" {
 				fs := flag.NewFlagSet("draft prepared save", flag.ExitOnError)
 				dir := fs.String("C", gdir, "стартовая директория")
@@ -684,18 +689,18 @@ func main() {
 				var data []byte
 				data, err = io.ReadAll(os.Stdin)
 				if err == nil {
-					msg, err = cmdDraftPreparedSave(root(*dir), pos[0], *base, data)
+					msg, err = cmdDraftPreparedSave(prepareDraftWriteRoot(*dir), pos[0], *base, data)
 				}
 			} else if len(args) > 2 && args[2] == "migrate" {
 				fs := flag.NewFlagSet("draft prepared migrate", flag.ExitOnError)
 				dir := fs.String("C", gdir, "стартовая директория")
 				needArgs(frame.ParseArgs(fs, args[3:]), 0, 0, "draft prepared migrate")
-				msg, err = cmdDraftPreparedMigrate(root(*dir))
+				msg, err = cmdDraftPreparedMigrate(prepareDraftWriteRoot(*dir))
 			} else if len(args) > 2 && args[2] == "adopt" {
 				fs := flag.NewFlagSet("draft prepared adopt", flag.ExitOnError)
 				dir := fs.String("C", gdir, "стартовая директория")
 				pos := frame.ParseArgs(fs, args[3:])
-				msg, err = cmdDraftPreparedAdopt(root(*dir), pos)
+				msg, err = cmdDraftPreparedAdopt(prepareDraftWriteRoot(*dir), pos)
 			} else {
 				fs := flag.NewFlagSet("draft prepared", flag.ExitOnError)
 				dir := fs.String("C", gdir, "стартовая директория")

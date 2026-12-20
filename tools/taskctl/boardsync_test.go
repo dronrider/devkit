@@ -24,6 +24,7 @@ func TestBoardPublicationSync(t *testing.T) {
 		{name: "dashboard-diverged", want: "простым fast-forward"},
 		{name: "dashboard-behind", want: "доска обновилась"},
 		{name: "dashboard-direct", want: "доска обновилась"},
+		{name: "dashboard-prepared", want: "доска обновилась"},
 		{name: "invalid-push", want: "--push работает только вместе с -m"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -61,6 +62,9 @@ func TestBoardPublicationSync(t *testing.T) {
 			if tc.name == "dashboard-direct" {
 				args = []string{"sync-before-write", "-C", root}
 			}
+			if tc.name == "dashboard-prepared" {
+				args = []string{"draft", "prepared", "adopt", "XR-004", "-C", root}
+			}
 			if tc.name == "invalid-push" {
 				args = []string{"-C", root, "move", "XR-004", "in-progress", "--push"}
 			}
@@ -74,7 +78,7 @@ func TestBoardPublicationSync(t *testing.T) {
 				if after := string(readSyncBoard(t, root)); after != before {
 					t.Fatal("доска изменилась после отказа")
 				}
-				if tc.name == "dashboard-behind" || tc.name == "dashboard-direct" {
+				if tc.want == "доска обновилась" {
 					head = peerHead
 				}
 				if got := gitOut(t, root, "rev-parse", "HEAD"); got != head {

@@ -110,8 +110,12 @@ func nextCheck(root string, row Row) (checkWork, string) {
 		return verifyDeploy, "непогашенный провал проверки: сначала чинится прод"
 	}
 	doc, err := os.ReadFile(DocPath(root, row.ID))
-	if err != nil {
+	if os.IsNotExist(err) {
 		return verifyDeploy, "файла задачи нет: сценарий прогонять не по чему"
+	}
+	if err != nil {
+		reason := fmt.Sprintf("файл задачи не читается: %v", err)
+		return verifyDeploy, reason
 	}
 	if why := upstreamCheckReason(root, row.ID, string(doc)); why != "" {
 		return verifyDeploy, why

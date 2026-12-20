@@ -211,6 +211,22 @@ func TestNeed(t *testing.T) {
 	}
 }
 
+func TestNeedReportsUnreadableTaskFile(t *testing.T) {
+	const id = "XR-3"
+	root := project(t, autonomous, map[string]string{id: doc})
+	card := DocPath(root, id)
+	if err := os.Remove(card); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(card, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	reason := Need(root, Row{ID: id, Sect: "check", Section: "Check"})
+	if !strings.HasPrefix(reason, "файл задачи не читается:") || !strings.Contains(reason, card) {
+		t.Fatalf("ожидал причину отказа чтения %s, получил %q", card, reason)
+	}
+}
+
 // fake это носитель стенда: помнит, что ему отдали, и отвечает как сказано.
 type fake struct {
 	ready   string

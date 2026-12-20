@@ -9,6 +9,12 @@ import (
 )
 
 func TestRunSkipsUnmergedUpstreamClosure(t *testing.T) {
+	t.Run("отдельный коммит", func(t *testing.T) { testUpstreamClosure(t, false) })
+	t.Run("при слиянии", func(t *testing.T) { testUpstreamClosure(t, true) })
+}
+
+func testUpstreamClosure(t *testing.T, closeInMerge bool) {
+	t.Helper()
 	root := project(t, autonomous, map[string]string{"XR-3": doc})
 	git := func(args ...string) {
 		t.Helper()
@@ -46,6 +52,12 @@ func TestRunSkipsUnmergedUpstreamClosure(t *testing.T) {
 	run(true)
 
 	git("switch", "upstream")
+	if closeInMerge {
+		git("switch", "-c", "side")
+		git("commit", "--allow-empty", "-m", "Изменение в боковой ветке")
+		git("switch", "upstream")
+		git("merge", "--no-ff", "--no-commit", "side")
+	}
 	writeArchive("| XR-30 | Другая задача |\n| XR-3 | Закрытая задача |\n")
 	git("commit", "-am", "Закрыли XR-3")
 	git("switch", "main")

@@ -24,7 +24,14 @@ func archivedUpstream(root, id string) bool {
 	marker := "| " + id + " |"
 	for line := range strings.SplitSeq(archive, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), marker) {
-			change, err := archiveGit(root, "log", "-1", "--format=%H", "--no-ext-diff", "--no-textconv", "-S"+marker, "HEAD.."+upstream, "--", archivePath)
+			// Сравнение с общей базой видит закрытие, записанное при слиянии.
+			change, err := archiveGit(root, "diff", "--name-only", "--no-ext-diff", "--no-textconv", "-S"+marker, "HEAD..."+upstream, "--", archivePath)
+			if err == nil && change != "" {
+				return true
+			}
+			// Если в общей базе строка уже была в архиве, история отличает
+			// новое закрытие после reopen от старой записи с той же датой.
+			change, err = archiveGit(root, "log", "-1", "--format=%H", "--no-ext-diff", "--no-textconv", "-S"+marker, "HEAD.."+upstream, "--", archivePath)
 			return err == nil && change != ""
 		}
 	}

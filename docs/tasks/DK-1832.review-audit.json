@@ -1,9 +1,9 @@
 {
   "version": 1,
   "id": "DK-1832",
-  "base_sha": "19ff4cb44541b28e26f43b667b3e4fe5cdf572fc",
-  "head_sha": "b94b158368f1021509eb21646769c7434e5dd910",
-  "code_hash": "196507841ec99460326f72835dab15bdea3a5cc83e606a8d1be77b36c4609f70",
+  "base_sha": "e8f825b9fb8f430548bea95082654a94bb554af0",
+  "head_sha": "7d947b7ab7a9654b47b8596b36ee00ff5df1bee3",
+  "code_hash": "8166f78e8b525ec893da4fecaa115c4ed19bab58535b39299a03ab8fe1266e77",
   "task_hash": "270f86b6cc4870be5d088aac5a7962858ab875b7c5bca2f8e3cfd31e67962342",
   "sources": [
     {
@@ -39,16 +39,20 @@
   ],
   "architecture": {
     "goal": "Операции записи откладываются до получения свежей общей доски вместо локального коммита на отставшей ветке.",
-    "decision": "Taskctl получает свежую ссылку origin до захвата замка, проверяет ветку и рабочее дерево и обновляет чистый чекаут простым fast-forward. Уже выбранная операция тика или дашборда повторяется после обновления.",
+    "decision": "Taskctl получает свежую ссылку origin до захвата замка, проверяет ветку и рабочее дерево и обновляет чистый чекаут простым fast-forward. Уже выбранная операция тика или дашборда повторяется после обновления. Когда origin уже предок локального HEAD, CLI сохраняет местные коммиты и допускает обычную публикацию. Собственные и входящие коммиты одновременно означают расхождение с отказом.",
     "boundaries": "Taskctl владеет предполётом Git. Дашборд и сторожок передают режим готового запроса. Барьер drafttx защищает обновление локального дерева от управляемых операций.",
     "alternative": "Периодический догон дашбордом не проверяет актуальность в момент записи. Проверка после commit оставляет локальный коммит при отказе push.",
     "justification": "Загрузка до замка оставляет чтение доски доступным при недоступном origin. Барьер внешней операции освобождает flock на время Git-хуков. Сетевой push после предполёта остаётся отдельной операцией.",
     "result": "checked",
     "evidence": [
-      "tools/taskctl/boardsync.go:35-140: получение origin, проверка основного чекаута и защищённый fast-forward.",
+      "tools/taskctl/boardsync.go:36-153: получение origin, проверка основного чекаута и защищённый fast-forward.",
       "tools/taskctl/clitx.go:187-216: захват замка перед изменением через общий предполёт.",
       "tools/dashboard/tasks.go:574-588 и tools/devkitctl/watch.py:803-822: потребители режима откладывают выбранную запись после обновления.",
-      "GOWORK=off go test . -run TestBoardPublicationSync -count=1: на b94b15836 прошли восемь сценариев, включая сохранение HEAD после неправильного флага."
+      "GOWORK=off go test . -run TestBoardPublicationSync -count=1: на b94b15836 прошли восемь сценариев, включая сохранение HEAD после неправильного флага.",
+      "tools/taskctl/boardsync.go:94-119: сравнение двух зафиксированных SHA различает опережение, отставание, совпадение и расхождение. Неверный ответ Git вызывает отказ до записи.",
+      "tools/taskctl/boardsync_test.go:21 и tools/taskctl/boardsync_test.go:98-103: ahead сохраняет локальный коммит как родителя и проверяет принятие записи в bare origin.",
+      "GOWORK=off go test . -run ^TestBoardPublicationSync$/^ahead$ -count=1 -timeout 2m -v: точный новый тест воспроизвёл отказ на bca0f66b4 и прошёл на 7d947b7ab.",
+      "python3 -m unittest -v waitcheck_test.WaitcheckTest.test_three_waits_pass: независимый прогон в локальных копиях прошёл на e8f825b9f и 7d947b7ab. Сохранён путь создания и публикации ветки предпосылки."
     ]
   },
   "rules": [
@@ -62,7 +66,7 @@
       "evidence": [
         {
           "object": "Предпроверка публикации",
-          "location": "tools/taskctl/boardsync.go:35-140",
+          "location": "tools/taskctl/boardsync.go:36-153",
           "observation": "Сверка Git отделена от расчёта статуса строки; потребители выбирают тот же вход taskctl, а охранный журнал принадлежит drafttx.",
           "result": "checked"
         }
@@ -94,40 +98,40 @@
       "evidence": [
         {
           "object": "Актуализация перед записью",
-          "location": "tools/taskctl/boardsync.go:36",
+          "location": "tools/taskctl/boardsync.go:37",
           "observation": "Координирует обычный Git, локальный замок доски и журнал внешней операции.",
           "result": "checked",
           "symbol": "acquirePublicationLock",
           "facts": {
             "implementation": [
               {
-                "location": "tools/taskctl/boardsync.go:36",
+                "location": "tools/taskctl/boardsync.go:37",
                 "text": "Реализация общего входа.",
                 "quote": "func acquirePublicationLock("
               }
             ],
             "caller": [
               {
-                "location": "tools/taskctl/boardsync.go:29",
+                "location": "tools/taskctl/boardsync.go:30",
                 "text": "Прямая предпроверка вызывает ту же операцию и освобождает замок."
               }
             ],
             "dependency": [
               {
-                "location": "tools/taskctl/boardsync.go:114",
+                "location": "tools/taskctl/boardsync.go:127",
                 "text": "Внешняя аренда уже предоставляется drafttx.",
                 "verdict": "shared"
               }
             ],
             "change": [
               {
-                "location": "tools/taskctl/boardsync.go:51",
+                "location": "tools/taskctl/boardsync.go:52",
                 "text": "Координатор передаёт проверке те же исходную ветку и снимок HEAD."
               }
             ],
             "placement": [
               {
-                "location": "tools/taskctl/boardsync.go:36",
+                "location": "tools/taskctl/boardsync.go:37",
                 "text": "Проверка нужна только публикации досок; общие пакеты Git и аренды переиспользуются.",
                 "value": "tools/taskctl"
               }
@@ -149,7 +153,7 @@
       "evidence": [
         {
           "object": "Общий предполёт",
-          "location": "tools/taskctl/boardsync.go:35-52",
+          "location": "tools/taskctl/boardsync.go:36-53",
           "observation": "Отдельная операция нужна тем же писателям CLI, дашборда и сторожка; прямой запрос дашборда делегирует ей проверку.",
           "result": "checked"
         }
@@ -226,41 +230,41 @@
         },
         {
           "object": "Предпроверка taskctl для записи на основной ветке",
-          "location": "tools/taskctl/boardsync.go:82",
-          "observation": "Сверены ветки принятия, отставания, расхождения и сетевого отказа.",
+          "location": "tools/taskctl/boardsync.go:83",
+          "observation": "Сверены ветки принятия, отставания, расхождения и сетевого отказа. Проверено, что локальное опережение не считается расхождением.",
           "result": "checked",
           "check": "output",
           "facts": {
             "input": [
               {
-                "location": "tools/taskctl/boardsync_test.go:55",
+                "location": "tools/taskctl/boardsync_test.go:58",
                 "text": "отставшая чистая CLI",
                 "case": "отставшая чистая CLI"
               },
               {
-                "location": "tools/taskctl/boardsync_test.go:44",
+                "location": "tools/taskctl/boardsync_test.go:47",
                 "text": "расхождение",
                 "case": "расхождение"
               },
               {
-                "location": "tools/taskctl/boardsync_test.go:47",
+                "location": "tools/taskctl/boardsync_test.go:50",
                 "text": "рабочие правки и отставание",
                 "case": "рабочие правки и отставание"
               },
               {
-                "location": "tools/taskctl/boardsync_test.go:51",
+                "location": "tools/taskctl/boardsync_test.go:54",
                 "text": "недоступен origin",
                 "case": "недоступен origin"
               },
               {
-                "location": "tools/taskctl/boardsync_test.go:57",
+                "location": "tools/taskctl/boardsync_test.go:63",
                 "text": "выбранная операция после догона",
                 "case": "выбранная операция после догона"
               }
             ],
             "output": [
               {
-                "location": "tools/taskctl/boardsync.go:141",
+                "location": "tools/taskctl/boardsync.go:154",
                 "text": "допущено после fast-forward",
                 "case": "отставшая чистая CLI",
                 "forms": [
@@ -268,7 +272,7 @@
                 ]
               },
               {
-                "location": "tools/taskctl/boardsync.go:95",
+                "location": "tools/taskctl/boardsync.go:112",
                 "text": "отложено до записи",
                 "case": "расхождение",
                 "forms": [
@@ -276,7 +280,7 @@
                 ]
               },
               {
-                "location": "tools/taskctl/boardsync.go:108",
+                "location": "tools/taskctl/boardsync.go:121",
                 "text": "отложено до записи",
                 "case": "рабочие правки и отставание",
                 "forms": [
@@ -284,7 +288,7 @@
                 ]
               },
               {
-                "location": "tools/taskctl/boardsync.go:74",
+                "location": "tools/taskctl/boardsync.go:75",
                 "text": "отложено до записи",
                 "case": "недоступен origin",
                 "forms": [
@@ -292,7 +296,7 @@
                 ]
               },
               {
-                "location": "tools/taskctl/boardsync.go:139",
+                "location": "tools/taskctl/boardsync.go:152",
                 "text": "отложено после догона",
                 "case": "выбранная операция после догона",
                 "forms": [
@@ -304,7 +308,7 @@
         },
         {
           "object": "Предпроверка taskctl для записи на основной ветке",
-          "location": "tools/taskctl/boardsync.go:139",
+          "location": "tools/taskctl/boardsync.go:152",
           "observation": "Потребитель гарантирует сохранность операции или повтор по обновлённой доске.",
           "result": "checked",
           "check": "consumer",
@@ -374,7 +378,7 @@
       "evidence": [
         {
           "object": "Ветка задачи и локальный Git",
-          "location": "tools/taskctl/boardsync.go:55-70",
+          "location": "tools/taskctl/boardsync.go:56-71",
           "observation": "Пропускаются ветки вне main и master и чекаут без origin. Существующий тест push на ветке по-прежнему относится к прежней дороге.",
           "result": "checked"
         }
@@ -390,7 +394,7 @@
       "evidence": [
         {
           "object": "Источник актуальности",
-          "location": "tools/taskctl/boardsync.go:64-76",
+          "location": "tools/taskctl/boardsync.go:65-77",
           "observation": "Источник общей ветки назван явно как origin; мы обновляем tracking ref до решения об операции и отказываем при недоступности.",
           "result": "checked"
         }
@@ -406,7 +410,7 @@
       "evidence": [
         {
           "object": "Замок и внешняя аренда",
-          "location": "tools/taskctl/boardsync.go:80-140",
+          "location": "tools/taskctl/boardsync.go:81-153",
           "observation": "Функция принимает владение замком. Отказы его закрывают. Аренда передаётся Git и закрывается перед восстановлением маркера. Захват успешной операции возвращается вызывающему.",
           "result": "checked"
         }
@@ -422,7 +426,7 @@
       "evidence": [
         {
           "object": "Конкурентный догон",
-          "location": "tools/taskctl/boardsync.go:97",
+          "location": "tools/taskctl/boardsync.go:94",
           "observation": "Обновление HEAD во время fetch откладывает запрос дашборда. Барьер сохраняется на время внешней операции. Окно между fetch и чужим удалённым push остаётся свойством Git.",
           "result": "checked"
         }
@@ -438,7 +442,7 @@
       "evidence": [
         {
           "object": "Параметры Git",
-          "location": "tools/taskctl/boardsync.go:57",
+          "location": "tools/taskctl/boardsync.go:58",
           "observation": "Ветку берут из текущего репозитория; в refspec допускаются только main и master. HTTP sameOrigin сохраняется.",
           "result": "checked"
         }
@@ -454,7 +458,7 @@
       "evidence": [
         {
           "object": "Отказ до записи",
-          "location": "tools/taskctl/boardsync_test.go:55-100",
+          "location": "tools/taskctl/boardsync_test.go:58-106",
           "observation": "Проверены расхождение, потеря origin, рабочие правки и неправильный флаг. После собственного догона запрос по прежней доске сообщает о необходимости повторить действие.",
           "result": "checked"
         }
@@ -470,7 +474,7 @@
       "evidence": [
         {
           "object": "Ограниченный сетевой вызов",
-          "location": "tools/taskctl/boardsync.go:73",
+          "location": "tools/taskctl/boardsync.go:74",
           "observation": "gitRun использует DEVKIT_GIT_TIMEOUT, при недоступном origin не происходит захвата замка.",
           "result": "checked"
         }
@@ -485,20 +489,20 @@
       "reason": "Отказ от загрузки, применения Git и проверки параметров можно различить по месту и контексту.",
       "evidence": [
         {
-          "object": "tools/taskctl/boardsync.go:73",
-          "location": "tools/taskctl/boardsync.go:73",
+          "object": "tools/taskctl/boardsync.go:74",
+          "location": "tools/taskctl/boardsync.go:74",
           "observation": "Причина возвращается до захвата замка.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "tools/taskctl/boardsync.go:73",
+                "location": "tools/taskctl/boardsync.go:74",
                 "text": "git fetch вернул ошибку"
               }
             ],
             "classification": [
               {
-                "location": "tools/taskctl/boardsync.go:74",
+                "location": "tools/taskctl/boardsync.go:75",
                 "text": "Отказ Git сохраняется в результате команды.",
                 "quote": "не удалось обновить origin",
                 "verdict": "forwarded"
@@ -520,7 +524,7 @@
             ],
             "cause": [
               {
-                "location": "tools/taskctl/boardsync.go:74",
+                "location": "tools/taskctl/boardsync.go:75",
                 "text": "Исходная причинность сохранена через обёртку.",
                 "verdict": "preserved"
               }
@@ -535,20 +539,20 @@
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:129",
-          "location": "tools/taskctl/boardsync.go:129",
+          "object": "tools/taskctl/boardsync.go:142",
+          "location": "tools/taskctl/boardsync.go:142",
           "observation": "Диагностика содержит команду, ветку и результат восстановления.",
           "result": "checked",
           "facts": {
             "origin": [
               {
-                "location": "tools/taskctl/boardsync.go:129",
+                "location": "tools/taskctl/boardsync.go:142",
                 "text": "git merge вернул ошибку"
               }
             ],
             "classification": [
               {
-                "location": "tools/taskctl/boardsync.go:133",
+                "location": "tools/taskctl/boardsync.go:146",
                 "text": "Отказ Git сохраняется в результате команды.",
                 "quote": "не удалось подтянуть origin",
                 "verdict": "forwarded"
@@ -570,7 +574,7 @@
             ],
             "cause": [
               {
-                "location": "tools/taskctl/boardsync.go:133",
+                "location": "tools/taskctl/boardsync.go:146",
                 "text": "Исходная причинность сохранена через обёртку.",
                 "verdict": "preserved"
               }
@@ -586,8 +590,8 @@
         }
       ],
       "objects": [
-        "tools/taskctl/boardsync.go:73",
-        "tools/taskctl/boardsync.go:129"
+        "tools/taskctl/boardsync.go:74",
+        "tools/taskctl/boardsync.go:142"
       ]
     },
     {
@@ -626,7 +630,7 @@
       "evidence": [
         {
           "object": "Барьер внешней операции",
-          "location": "tools/taskctl/boardsync.go:114",
+          "location": "tools/taskctl/boardsync.go:127",
           "observation": "Сохраняются исходный и ожидаемый HEAD с хешем документов; состояние проверяет recoverCatchup.",
           "result": "checked"
         }
@@ -862,18 +866,18 @@
         {
           "path": "tools/taskctl/boardsync.go",
           "objects": [
-            "tools/taskctl/boardsync.go:15#cliPublishesBoard",
-            "tools/taskctl/boardsync.go:28#syncSharedBoard",
-            "tools/taskctl/boardsync.go:36#acquirePublicationLock",
-            "tools/taskctl/boardsync.go:56#fetchBoardBranch",
-            "tools/taskctl/boardsync.go:82#syncBoardBeforePublication"
+            "tools/taskctl/boardsync.go:16#cliPublishesBoard",
+            "tools/taskctl/boardsync.go:29#syncSharedBoard",
+            "tools/taskctl/boardsync.go:37#acquirePublicationLock",
+            "tools/taskctl/boardsync.go:57#fetchBoardBranch",
+            "tools/taskctl/boardsync.go:83#syncBoardBeforePublication"
           ]
         },
         {
           "path": "tools/taskctl/boardsync_test.go",
           "objects": [
             "tools/taskctl/boardsync_test.go:11#TestBoardPublicationSync",
-            "tools/taskctl/boardsync_test.go:109#readSyncBoard"
+            "tools/taskctl/boardsync_test.go:115#readSyncBoard"
           ]
         },
         {
@@ -939,29 +943,29 @@
           "location": "tools/dashboard/wake.go:145"
         },
         {
-          "object": "tools/taskctl/boardsync.go:15#cliPublishesBoard",
+          "object": "tools/taskctl/boardsync.go:16#cliPublishesBoard",
           "symbol": "cliPublishesBoard",
-          "location": "tools/taskctl/boardsync.go:15"
+          "location": "tools/taskctl/boardsync.go:16"
         },
         {
-          "object": "tools/taskctl/boardsync.go:28#syncSharedBoard",
+          "object": "tools/taskctl/boardsync.go:29#syncSharedBoard",
           "symbol": "syncSharedBoard",
-          "location": "tools/taskctl/boardsync.go:28"
+          "location": "tools/taskctl/boardsync.go:29"
         },
         {
-          "object": "tools/taskctl/boardsync.go:36#acquirePublicationLock",
+          "object": "tools/taskctl/boardsync.go:37#acquirePublicationLock",
           "symbol": "acquirePublicationLock",
-          "location": "tools/taskctl/boardsync.go:36"
+          "location": "tools/taskctl/boardsync.go:37"
         },
         {
-          "object": "tools/taskctl/boardsync.go:56#fetchBoardBranch",
+          "object": "tools/taskctl/boardsync.go:57#fetchBoardBranch",
           "symbol": "fetchBoardBranch",
-          "location": "tools/taskctl/boardsync.go:56"
+          "location": "tools/taskctl/boardsync.go:57"
         },
         {
-          "object": "tools/taskctl/boardsync.go:82#syncBoardBeforePublication",
+          "object": "tools/taskctl/boardsync.go:83#syncBoardBeforePublication",
           "symbol": "syncBoardBeforePublication",
-          "location": "tools/taskctl/boardsync.go:82"
+          "location": "tools/taskctl/boardsync.go:83"
         },
         {
           "object": "tools/taskctl/boardsync_test.go:11#TestBoardPublicationSync",
@@ -969,9 +973,9 @@
           "location": "tools/taskctl/boardsync_test.go:11"
         },
         {
-          "object": "tools/taskctl/boardsync_test.go:109#readSyncBoard",
+          "object": "tools/taskctl/boardsync_test.go:115#readSyncBoard",
           "symbol": "readSyncBoard",
-          "location": "tools/taskctl/boardsync_test.go:109"
+          "location": "tools/taskctl/boardsync_test.go:115"
         },
         {
           "object": "tools/taskctl/clitx.go:187#cliTakeDraftLock",
@@ -1008,13 +1012,13 @@
         "tools/dashboard/tasks.go:580#server.taskctlWriteIn",
         "tools/dashboard/tasks.go:1304#server.handleTaskFilePost",
         "tools/dashboard/wake.go:145#server.unparkAsk",
-        "tools/taskctl/boardsync.go:15#cliPublishesBoard",
-        "tools/taskctl/boardsync.go:28#syncSharedBoard",
-        "tools/taskctl/boardsync.go:36#acquirePublicationLock",
-        "tools/taskctl/boardsync.go:56#fetchBoardBranch",
-        "tools/taskctl/boardsync.go:82#syncBoardBeforePublication",
+        "tools/taskctl/boardsync.go:16#cliPublishesBoard",
+        "tools/taskctl/boardsync.go:29#syncSharedBoard",
+        "tools/taskctl/boardsync.go:37#acquirePublicationLock",
+        "tools/taskctl/boardsync.go:57#fetchBoardBranch",
+        "tools/taskctl/boardsync.go:83#syncBoardBeforePublication",
         "tools/taskctl/boardsync_test.go:11#TestBoardPublicationSync",
-        "tools/taskctl/boardsync_test.go:109#readSyncBoard",
+        "tools/taskctl/boardsync_test.go:115#readSyncBoard",
         "tools/taskctl/clitx.go:187#cliTakeDraftLock",
         "tools/taskctl/main.go:407#commitFlags",
         "tools/taskctl/main.go:516#prepareDraftWriteRoot",
@@ -1320,9 +1324,9 @@
           "result": "not_applicable"
         },
         {
-          "object": "tools/taskctl/boardsync.go:15#cliPublishesBoard",
+          "object": "tools/taskctl/boardsync.go:16#cliPublishesBoard",
           "check": "meaning",
-          "location": "tools/taskctl/boardsync.go:15",
+          "location": "tools/taskctl/boardsync.go:16",
           "observation": "Проверка относится к текущему вызову CLI. Предикат выбирает допустимый запрос публикации или внутренний режим готовой записи. Результат управляет предпроверкой общей доски.",
           "result": "checked",
           "symbol": "cliPublishesBoard",
@@ -1331,36 +1335,36 @@
               "word": "cli",
               "meaning": "Проверка относится к текущему вызову CLI.",
               "fact": "Проверка относится к текущему вызову CLI.",
-              "location": "tools/taskctl/boardsync.go:25",
+              "location": "tools/taskctl/boardsync.go:26",
               "result": "checked"
             },
             {
               "word": "Publishes",
               "meaning": "Предикат выбирает допустимый запрос публикации или внутренний режим готовой записи.",
               "fact": "Предикат выбирает допустимый запрос публикации или внутренний режим готовой записи.",
-              "location": "tools/taskctl/boardsync.go:25",
+              "location": "tools/taskctl/boardsync.go:26",
               "result": "checked"
             },
             {
               "word": "Board",
               "meaning": "Результат управляет предпроверкой общей доски.",
               "fact": "Результат управляет предпроверкой общей доски.",
-              "location": "tools/taskctl/boardsync.go:25",
+              "location": "tools/taskctl/boardsync.go:26",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/taskctl/boardsync.go:15#cliPublishesBoard",
+          "object": "tools/taskctl/boardsync.go:16#cliPublishesBoard",
           "check": "writes",
-          "location": "tools/taskctl/boardsync.go:25",
+          "location": "tools/taskctl/boardsync.go:26",
           "observation": "Выполняет разбор и валидацию; изменение Git происходит у потребителя булевского результата.",
           "result": "not_applicable"
         },
         {
-          "object": "tools/taskctl/boardsync.go:28#syncSharedBoard",
+          "object": "tools/taskctl/boardsync.go:29#syncSharedBoard",
           "check": "meaning",
-          "location": "tools/taskctl/boardsync.go:28",
+          "location": "tools/taskctl/boardsync.go:29",
           "observation": "Осуществляется сверка и допустимый догон. Соответствие касается общей ветки origin. Запись относится к чекауту, который хранит Markdown доски.",
           "result": "checked",
           "symbol": "syncSharedBoard",
@@ -1369,36 +1373,36 @@
               "word": "sync",
               "meaning": "Осуществляется сверка и допустимый догон.",
               "fact": "Осуществляется сверка и допустимый догон.",
-              "location": "tools/taskctl/boardsync.go:29",
+              "location": "tools/taskctl/boardsync.go:30",
               "result": "checked"
             },
             {
               "word": "Shared",
               "meaning": "Соответствие касается общей ветки origin.",
               "fact": "Соответствие касается общей ветки origin.",
-              "location": "tools/taskctl/boardsync.go:29",
+              "location": "tools/taskctl/boardsync.go:30",
               "result": "checked"
             },
             {
               "word": "Board",
               "meaning": "Запись относится к чекауту, который хранит Markdown доски.",
               "fact": "Запись относится к чекауту, который хранит Markdown доски.",
-              "location": "tools/taskctl/boardsync.go:29",
+              "location": "tools/taskctl/boardsync.go:30",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/taskctl/boardsync.go:28#syncSharedBoard",
+          "object": "tools/taskctl/boardsync.go:29#syncSharedBoard",
           "check": "result",
-          "location": "tools/taskctl/boardsync.go:28",
+          "location": "tools/taskctl/boardsync.go:29",
           "observation": "Имя сообщает действие. Отдельный предметный объект не возвращается.",
           "result": "not_applicable"
         },
         {
-          "object": "tools/taskctl/boardsync.go:36#acquirePublicationLock",
+          "object": "tools/taskctl/boardsync.go:37#acquirePublicationLock",
           "check": "meaning",
-          "location": "tools/taskctl/boardsync.go:36",
+          "location": "tools/taskctl/boardsync.go:37",
           "observation": "Функция берёт владение. Проверка нужна публикации записи в общую ветку. Возвращаемое значение является замком.",
           "result": "checked",
           "symbol": "acquirePublicationLock",
@@ -1407,29 +1411,29 @@
               "word": "acquire",
               "meaning": "Функция берёт владение.",
               "fact": "Функция берёт владение.",
-              "location": "tools/taskctl/boardsync.go:51",
+              "location": "tools/taskctl/boardsync.go:52",
               "result": "checked"
             },
             {
               "word": "Publication",
               "meaning": "Проверка нужна публикации записи в общую ветку.",
               "fact": "Проверка нужна публикации записи в общую ветку.",
-              "location": "tools/taskctl/boardsync.go:51",
+              "location": "tools/taskctl/boardsync.go:52",
               "result": "checked"
             },
             {
               "word": "Lock",
               "meaning": "Возвращаемое значение является замком.",
               "fact": "Возвращаемое значение является замком.",
-              "location": "tools/taskctl/boardsync.go:51",
+              "location": "tools/taskctl/boardsync.go:52",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/taskctl/boardsync.go:56#fetchBoardBranch",
+          "object": "tools/taskctl/boardsync.go:57#fetchBoardBranch",
           "check": "meaning",
-          "location": "tools/taskctl/boardsync.go:56",
+          "location": "tools/taskctl/boardsync.go:57",
           "observation": "Вызов получает удалённую ссылку через fetch. Ссылка принадлежит хранилищу доски, выбранному root. Получается одноимённая ветка origin.",
           "result": "checked",
           "symbol": "fetchBoardBranch",
@@ -1438,30 +1442,30 @@
               "word": "fetch",
               "meaning": "Вызов получает удалённую ссылку через fetch.",
               "fact": "Вызов получает удалённую ссылку через fetch.",
-              "location": "tools/taskctl/boardsync.go:72",
+              "location": "tools/taskctl/boardsync.go:73",
               "result": "checked"
             },
             {
               "word": "Board",
               "meaning": "Ссылка принадлежит хранилищу доски, выбранному root.",
               "fact": "Ссылка принадлежит хранилищу доски, выбранному root.",
-              "location": "tools/taskctl/boardsync.go:72",
+              "location": "tools/taskctl/boardsync.go:73",
               "result": "checked"
             },
             {
               "word": "Branch",
               "meaning": "Получается одноимённая ветка origin.",
               "fact": "Получается одноимённая ветка origin.",
-              "location": "tools/taskctl/boardsync.go:72",
+              "location": "tools/taskctl/boardsync.go:73",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/taskctl/boardsync.go:82#syncBoardBeforePublication",
+          "object": "tools/taskctl/boardsync.go:83#syncBoardBeforePublication",
           "check": "meaning",
-          "location": "tools/taskctl/boardsync.go:82",
-          "observation": "Git сверяется с origin и допустимо обновляет локальную ветку. Меняется чекаут доски. Без успешной проверки управление до записи не доходит. Вызывающий продолжает публикацию после обновления.",
+          "location": "tools/taskctl/boardsync.go:83",
+          "observation": "Git сверяется с origin и допустимо обновляет локальную ветку. Меняется чекаут доски. Без успешной проверки управление до записи не доходит. Вызывающий продолжает публикацию после обновления. Опосредованная через Git проверка счётчиков пропускает опережение до команды записи, а расхождение останавливает.",
           "result": "checked",
           "symbol": "syncBoardBeforePublication",
           "word_checks": [
@@ -1469,28 +1473,28 @@
               "word": "sync",
               "meaning": "Git сверяется с origin и допустимо обновляет локальную ветку.",
               "fact": "Git сверяется с origin и допустимо обновляет локальную ветку.",
-              "location": "tools/taskctl/boardsync.go:127",
+              "location": "tools/taskctl/boardsync.go:140",
               "result": "checked"
             },
             {
               "word": "Board",
               "meaning": "Меняется чекаут доски.",
               "fact": "Меняется чекаут доски.",
-              "location": "tools/taskctl/boardsync.go:127",
+              "location": "tools/taskctl/boardsync.go:140",
               "result": "checked"
             },
             {
               "word": "Before",
               "meaning": "Без успешной проверки управление до записи не доходит.",
               "fact": "Без успешной проверки управление до записи не доходит.",
-              "location": "tools/taskctl/boardsync.go:127",
+              "location": "tools/taskctl/boardsync.go:140",
               "result": "checked"
             },
             {
               "word": "Publication",
               "meaning": "Вызывающий продолжает публикацию после обновления.",
               "fact": "Вызывающий продолжает публикацию после обновления.",
-              "location": "tools/taskctl/boardsync.go:127",
+              "location": "tools/taskctl/boardsync.go:140",
               "result": "checked"
             }
           ]
@@ -1507,28 +1511,28 @@
               "word": "Test",
               "meaning": "Тест наблюдает сохранность Git HEAD и файлов.",
               "fact": "Тест наблюдает сохранность Git HEAD и файлов.",
-              "location": "tools/taskctl/boardsync_test.go:95",
+              "location": "tools/taskctl/boardsync_test.go:101",
               "result": "checked"
             },
             {
               "word": "Board",
               "meaning": "Изменение производится на Markdown-доске.",
               "fact": "Изменение производится на Markdown-доске.",
-              "location": "tools/taskctl/boardsync_test.go:95",
+              "location": "tools/taskctl/boardsync_test.go:101",
               "result": "checked"
             },
             {
               "word": "Publication",
               "meaning": "Успешный коммит проверяется в bare origin.",
               "fact": "Успешный коммит проверяется в bare origin.",
-              "location": "tools/taskctl/boardsync_test.go:95",
+              "location": "tools/taskctl/boardsync_test.go:101",
               "result": "checked"
             },
             {
               "word": "Sync",
               "meaning": "CLI сначала обновляет ссылку и учитывает состояние локального дерева.",
               "fact": "CLI сначала обновляет ссылку и учитывает состояние локального дерева.",
-              "location": "tools/taskctl/boardsync_test.go:95",
+              "location": "tools/taskctl/boardsync_test.go:101",
               "result": "checked"
             }
           ]
@@ -1541,9 +1545,9 @@
           "result": "not_applicable"
         },
         {
-          "object": "tools/taskctl/boardsync_test.go:109#readSyncBoard",
+          "object": "tools/taskctl/boardsync_test.go:115#readSyncBoard",
           "check": "meaning",
-          "location": "tools/taskctl/boardsync_test.go:109",
+          "location": "tools/taskctl/boardsync_test.go:115",
           "observation": "Читает сохранённые байты. Вспомогательная функция используется стендом проверки синхронизации. Файл выбирается boardPath из корня репозитория.",
           "result": "checked",
           "symbol": "readSyncBoard",
@@ -1552,29 +1556,29 @@
               "word": "read",
               "meaning": "Читает сохранённые байты.",
               "fact": "Читает сохранённые байты.",
-              "location": "tools/taskctl/boardsync_test.go:111",
+              "location": "tools/taskctl/boardsync_test.go:117",
               "result": "checked"
             },
             {
               "word": "Sync",
               "meaning": "Вспомогательная функция используется стендом проверки синхронизации.",
               "fact": "Вспомогательная функция используется стендом проверки синхронизации.",
-              "location": "tools/taskctl/boardsync_test.go:111",
+              "location": "tools/taskctl/boardsync_test.go:117",
               "result": "checked"
             },
             {
               "word": "Board",
               "meaning": "Файл выбирается boardPath из корня репозитория.",
               "fact": "Файл выбирается boardPath из корня репозитория.",
-              "location": "tools/taskctl/boardsync_test.go:111",
+              "location": "tools/taskctl/boardsync_test.go:117",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/taskctl/boardsync_test.go:109#readSyncBoard",
+          "object": "tools/taskctl/boardsync_test.go:115#readSyncBoard",
           "check": "writes",
-          "location": "tools/taskctl/boardsync_test.go:111",
+          "location": "tools/taskctl/boardsync_test.go:117",
           "observation": "Читает файл через os.ReadFile; локальное b не публикуется.",
           "result": "not_applicable"
         },
@@ -1741,16 +1745,16 @@
           ]
         },
         {
-          "object": "tools/taskctl/boardsync.go:15#cliPublishesBoard",
+          "object": "tools/taskctl/boardsync.go:16#cliPublishesBoard",
           "symbol": "cliPublishesBoard",
-          "location": "tools/taskctl/boardsync.go:15",
+          "location": "tools/taskctl/boardsync.go:16",
           "check": "result",
           "result": "checked",
           "observation": "Булев результат непосредственно управляет вызовом предпроверки для записи подготовленного черновика.",
           "result_evidence": {
             "word": "Publishes",
             "returned": "c.validate() == nil && !enabled(\"dry-run\") && (dashboardWrite || c.Push)",
-            "return_at": "tools/taskctl/boardsync.go:25",
+            "return_at": "tools/taskctl/boardsync.go:26",
             "consumer": "prepareDraftWriteRoot",
             "consumer_at": "tools/taskctl/main.go:518",
             "flow": {
@@ -1766,7 +1770,7 @@
               "Board"
             ],
             "actual": "c.validate() == nil && !enabled(\"dry-run\") && (dashboardWrite || c.Push)",
-            "actual_at": "tools/taskctl/boardsync.go:25",
+            "actual_at": "tools/taskctl/boardsync.go:26",
             "proof": {
               "type": "bool",
               "expression": "c.validate() == nil && !enabled(\"dry-run\") && (dashboardWrite || c.Push)",
@@ -1775,7 +1779,7 @@
                   "word": "cli",
                   "role": "source",
                   "fact": {
-                    "location": "tools/taskctl/boardsync.go:24",
+                    "location": "tools/taskctl/boardsync.go:25",
                     "quote": "c := CommitOpts",
                     "value": "c",
                     "text": "Структура опций CLI участвует в проверке."
@@ -1785,7 +1789,7 @@
                   "word": "Publishes",
                   "role": "condition",
                   "fact": {
-                    "location": "tools/taskctl/boardsync.go:25",
+                    "location": "tools/taskctl/boardsync.go:26",
                     "quote": "c.Push",
                     "value": "c.Push",
                     "text": "Флаг публикации разрешает предпроверку."
@@ -1795,7 +1799,7 @@
                   "word": "Board",
                   "role": "condition",
                   "fact": {
-                    "location": "tools/taskctl/boardsync.go:25",
+                    "location": "tools/taskctl/boardsync.go:26",
                     "quote": "dashboardWrite",
                     "value": "dashboardWrite",
                     "text": "Дашборд явно отмечает запрос записи общей доски."
@@ -1806,18 +1810,18 @@
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:36#acquirePublicationLock",
+          "object": "tools/taskctl/boardsync.go:37#acquirePublicationLock",
           "symbol": "acquirePublicationLock",
-          "location": "tools/taskctl/boardsync.go:36",
+          "location": "tools/taskctl/boardsync.go:37",
           "check": "result",
           "result": "checked",
           "observation": "Возвращается lock для записи, а не снимок доски.",
           "result_evidence": {
             "word": "Lock",
             "returned": "lock типа *drafttx.Lock из syncBoardBeforePublication либо acquireCLILock",
-            "return_at": "tools/taskctl/boardsync.go:51",
+            "return_at": "tools/taskctl/boardsync.go:52",
             "consumer": "syncSharedBoard закрывает lock",
-            "consumer_at": "tools/taskctl/boardsync.go:33"
+            "consumer_at": "tools/taskctl/boardsync.go:34"
           },
           "object_comparison": {
             "expected": [
@@ -1826,23 +1830,23 @@
               "Lock"
             ],
             "actual": "lock",
-            "actual_at": "tools/taskctl/boardsync.go:51",
-            "equivalent_at": "tools/taskctl/boardsync.go:29"
+            "actual_at": "tools/taskctl/boardsync.go:52",
+            "equivalent_at": "tools/taskctl/boardsync.go:30"
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:82#syncBoardBeforePublication",
+          "object": "tools/taskctl/boardsync.go:83#syncBoardBeforePublication",
           "symbol": "syncBoardBeforePublication",
-          "location": "tools/taskctl/boardsync.go:82",
+          "location": "tools/taskctl/boardsync.go:83",
           "check": "result",
           "result": "checked",
           "observation": "Вызов синхронизации возвращает владение блокировкой вместе с ошибкой.",
           "result_evidence": {
             "word": "Board",
             "returned": "lock, nil при свежей доске; иначе новый *drafttx.Lock после успешного догона",
-            "return_at": "tools/taskctl/boardsync.go:105",
+            "return_at": "tools/taskctl/boardsync.go:118",
             "consumer": "acquirePublicationLock передаёт результат вызывающему",
-            "consumer_at": "tools/taskctl/boardsync.go:51"
+            "consumer_at": "tools/taskctl/boardsync.go:52"
           },
           "object_comparison": {
             "expected": [
@@ -1852,23 +1856,23 @@
               "Publication"
             ],
             "actual": "lock",
-            "actual_at": "tools/taskctl/boardsync.go:105",
-            "equivalent_at": "tools/taskctl/boardsync.go:51"
+            "actual_at": "tools/taskctl/boardsync.go:118",
+            "equivalent_at": "tools/taskctl/boardsync.go:52"
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:56#fetchBoardBranch",
+          "object": "tools/taskctl/boardsync.go:57#fetchBoardBranch",
           "symbol": "fetchBoardBranch",
-          "location": "tools/taskctl/boardsync.go:56",
+          "location": "tools/taskctl/boardsync.go:57",
           "check": "result",
           "result": "checked",
           "observation": "Производитель возвращает имя проверенной ветки и исходный HEAD.",
           "result_evidence": {
             "word": "Branch",
             "returned": "branch, head, nil; branch имя ветки, head SHA до fetch",
-            "return_at": "tools/taskctl/boardsync.go:76",
+            "return_at": "tools/taskctl/boardsync.go:77",
             "consumer": "Координатор проверяет пустой branch и передаёт его локальной сверке",
-            "consumer_at": "tools/taskctl/boardsync.go:41"
+            "consumer_at": "tools/taskctl/boardsync.go:42"
           },
           "object_comparison": {
             "expected": [
@@ -1876,7 +1880,7 @@
               "Branch"
             ],
             "actual": "branch",
-            "actual_at": "tools/taskctl/boardsync.go:76",
+            "actual_at": "tools/taskctl/boardsync.go:77",
             "proof": {
               "type": "string",
               "expression": "branch",
@@ -1885,7 +1889,7 @@
                   "word": "Board",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/boardsync.go:57",
+                    "location": "tools/taskctl/boardsync.go:58",
                     "quote": "headBranch(root)",
                     "value": "root",
                     "text": "Корень относится к доске вызывающей команды."
@@ -1895,7 +1899,7 @@
                   "word": "Branch",
                   "role": "object",
                   "fact": {
-                    "location": "tools/taskctl/boardsync.go:57",
+                    "location": "tools/taskctl/boardsync.go:58",
                     "quote": "headBranch(root)",
                     "value": "headBranch(root)",
                     "text": "Имя локальной ветки поступает из Git."
@@ -1906,18 +1910,18 @@
           }
         },
         {
-          "object": "tools/taskctl/boardsync_test.go:109#readSyncBoard",
+          "object": "tools/taskctl/boardsync_test.go:115#readSyncBoard",
           "symbol": "readSyncBoard",
-          "location": "tools/taskctl/boardsync_test.go:109",
+          "location": "tools/taskctl/boardsync_test.go:115",
           "check": "result",
           "result": "checked",
           "observation": "Хелпер возвращает байты файла Markdown, а не разбирает структуру.",
           "result_evidence": {
             "word": "Board",
             "returned": "b типа []byte из os.ReadFile(boardPath(root))",
-            "return_at": "tools/taskctl/boardsync_test.go:115",
+            "return_at": "tools/taskctl/boardsync_test.go:121",
             "consumer": "TestBoardPublicationSync сравнивает перед и после отказа",
-            "consumer_at": "tools/taskctl/boardsync_test.go:78"
+            "consumer_at": "tools/taskctl/boardsync_test.go:84"
           },
           "object_comparison": {
             "expected": [
@@ -1925,7 +1929,7 @@
               "Board"
             ],
             "actual": "b",
-            "actual_at": "tools/taskctl/boardsync_test.go:115",
+            "actual_at": "tools/taskctl/boardsync_test.go:121",
             "proof": {
               "type": "[]byte",
               "expression": "b",
@@ -1934,7 +1938,7 @@
                   "word": "Sync",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/boardsync_test.go:111",
+                    "location": "tools/taskctl/boardsync_test.go:117",
                     "quote": "b, err := os.ReadFile",
                     "value": "b",
                     "text": "Снимок возвращается в тест догона для сравнения."
@@ -1944,7 +1948,7 @@
                   "word": "Board",
                   "role": "object",
                   "fact": {
-                    "location": "tools/taskctl/boardsync_test.go:111",
+                    "location": "tools/taskctl/boardsync_test.go:117",
                     "quote": "boardPath(root)",
                     "value": "boardPath(root)",
                     "text": "Файл выбирается путём доски."
@@ -2492,9 +2496,9 @@
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:28#syncSharedBoard",
+          "object": "tools/taskctl/boardsync.go:29#syncSharedBoard",
           "symbol": "syncSharedBoard",
-          "location": "tools/taskctl/boardsync.go:28",
+          "location": "tools/taskctl/boardsync.go:29",
           "check": "writes",
           "result": "checked",
           "observation": "Проект root передаётся в общий допуск, где выполняется fast-forward.",
@@ -2502,7 +2506,7 @@
             "word": "Board",
             "target": "root",
             "value": "по необходимости продвигается ветка рабочей копии root",
-            "write_at": "tools/taskctl/boardsync.go:29"
+            "write_at": "tools/taskctl/boardsync.go:30"
           },
           "object_comparison": {
             "expected": [
@@ -2511,14 +2515,14 @@
               "Board"
             ],
             "actual": "root",
-            "actual_at": "tools/taskctl/boardsync.go:29",
-            "equivalent_at": "tools/taskctl/boardsync.go:28"
+            "actual_at": "tools/taskctl/boardsync.go:30",
+            "equivalent_at": "tools/taskctl/boardsync.go:29"
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:36#acquirePublicationLock",
+          "object": "tools/taskctl/boardsync.go:37#acquirePublicationLock",
           "symbol": "acquirePublicationLock",
-          "location": "tools/taskctl/boardsync.go:36",
+          "location": "tools/taskctl/boardsync.go:37",
           "check": "writes",
           "result": "checked",
           "observation": "Операция передаёт владение общим замком после проверки.",
@@ -2526,7 +2530,7 @@
             "word": "Lock",
             "target": "lock",
             "value": "владение восстанавливаемым замком для публикации",
-            "write_at": "tools/taskctl/boardsync.go:47"
+            "write_at": "tools/taskctl/boardsync.go:48"
           },
           "object_comparison": {
             "expected": [
@@ -2535,14 +2539,14 @@
               "Lock"
             ],
             "actual": "lock",
-            "actual_at": "tools/taskctl/boardsync.go:47",
-            "equivalent_at": "tools/taskctl/boardsync.go:29"
+            "actual_at": "tools/taskctl/boardsync.go:48",
+            "equivalent_at": "tools/taskctl/boardsync.go:30"
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:56#fetchBoardBranch",
+          "object": "tools/taskctl/boardsync.go:57#fetchBoardBranch",
           "symbol": "fetchBoardBranch",
-          "location": "tools/taskctl/boardsync.go:56",
+          "location": "tools/taskctl/boardsync.go:57",
           "check": "writes",
           "result": "checked",
           "observation": "fetch обновляет remote-tracking ветку по именованному refspec.",
@@ -2550,7 +2554,7 @@
             "word": "Branch",
             "target": "refspec",
             "value": "\"refs/heads/\" + branch + \":refs/remotes/origin/\" + branch",
-            "write_at": "tools/taskctl/boardsync.go:72"
+            "write_at": "tools/taskctl/boardsync.go:73"
           },
           "object_comparison": {
             "expected": [
@@ -2558,7 +2562,7 @@
               "Branch"
             ],
             "actual": "refspec",
-            "actual_at": "tools/taskctl/boardsync.go:72",
+            "actual_at": "tools/taskctl/boardsync.go:73",
             "proof": {
               "expression": "refspec",
               "words": [
@@ -2566,7 +2570,7 @@
                   "word": "Board",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/boardsync.go:72",
+                    "location": "tools/taskctl/boardsync.go:73",
                     "quote": "refspec := \"refs/heads/\" + branch + \":refs/remotes/origin/\" + branch",
                     "value": "refspec",
                     "text": "Refspec ограничивает внешний Git вызов одной веткой репозитория доски."
@@ -2576,7 +2580,7 @@
                   "word": "Branch",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/boardsync.go:73",
+                    "location": "tools/taskctl/boardsync.go:74",
                     "quote": "gitRun(root, \"fetch\", \"--no-tags\", \"origin\", refspec)",
                     "value": "refspec",
                     "text": "Аргумент выполняет запись одноимённого remote-tracking ref. Наблюдение подтверждают CLI тесты на временном origin."
@@ -2586,14 +2590,14 @@
               "assignment": {
                 "writes": [
                   {
-                    "at": "tools/taskctl/boardsync.go:72",
+                    "at": "tools/taskctl/boardsync.go:73",
                     "target": "refspec",
                     "value": "\"refs/heads/\" + branch + \":refs/remotes/origin/\" + branch"
                   }
                 ],
                 "use": {
-                  "declaration": "tools/taskctl/boardsync.go:56",
-                  "at": "tools/taskctl/boardsync.go:73",
+                  "declaration": "tools/taskctl/boardsync.go:57",
+                  "at": "tools/taskctl/boardsync.go:74",
                   "expression": "gitRun(root, \"fetch\", \"--no-tags\", \"origin\", refspec)"
                 }
               }
@@ -2601,9 +2605,9 @@
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:82#syncBoardBeforePublication",
+          "object": "tools/taskctl/boardsync.go:83#syncBoardBeforePublication",
           "symbol": "syncBoardBeforePublication",
-          "location": "tools/taskctl/boardsync.go:82",
+          "location": "tools/taskctl/boardsync.go:83",
           "check": "writes",
           "result": "checked",
           "observation": "Догон выполняется в рабочей копии root под арендой внешней операции.",
@@ -2611,7 +2615,7 @@
             "word": "Publication",
             "target": "root",
             "value": "при чистом дереве и допустимом предке Git обновляет ветку и дерево",
-            "write_at": "tools/taskctl/boardsync.go:129"
+            "write_at": "tools/taskctl/boardsync.go:142"
           },
           "object_comparison": {
             "expected": [
@@ -2621,8 +2625,8 @@
               "Publication"
             ],
             "actual": "root",
-            "actual_at": "tools/taskctl/boardsync.go:127",
-            "equivalent_at": "tools/taskctl/boardsync.go:82"
+            "actual_at": "tools/taskctl/boardsync.go:140",
+            "equivalent_at": "tools/taskctl/boardsync.go:83"
           }
         },
         {
@@ -2636,7 +2640,7 @@
             "word": "Sync",
             "target": "p",
             "value": "append(readSyncBoard(t, root), '\\n')",
-            "write_at": "tools/taskctl/boardsync_test.go:48",
+            "write_at": "tools/taskctl/boardsync_test.go:51",
             "file": {
               "path": "p",
               "role": "destination"
@@ -2650,14 +2654,14 @@
               "Sync"
             ],
             "actual": "p",
-            "actual_at": "tools/taskctl/boardsync_test.go:48",
+            "actual_at": "tools/taskctl/boardsync_test.go:51",
             "proof": {
               "words": [
                 {
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/boardsync_test.go:48",
+                    "location": "tools/taskctl/boardsync_test.go:51",
                     "quote": "os.WriteFile(p, append(readSyncBoard(t, root), '\\n'), 0o644)",
                     "value": "os.WriteFile",
                     "text": "Запись изолирована временной тестовой копией."
@@ -2667,7 +2671,7 @@
                   "word": "Board",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/boardsync_test.go:48",
+                    "location": "tools/taskctl/boardsync_test.go:51",
                     "quote": "os.WriteFile(p, append(readSyncBoard(t, root), '\\n'), 0o644)",
                     "value": "readSyncBoard(t, root)",
                     "text": "Дополняется файл Markdown, прочитанный из той же копии."
@@ -2677,7 +2681,7 @@
                   "word": "Publication",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/boardsync_test.go:48",
+                    "location": "tools/taskctl/boardsync_test.go:51",
                     "quote": "os.WriteFile(p, append(readSyncBoard(t, root), '\\n'), 0o644)",
                     "value": "p",
                     "text": "Рабочая правка нужна проверке отказа до публикующей операции."
@@ -2687,7 +2691,7 @@
                   "word": "Sync",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/boardsync_test.go:48",
+                    "location": "tools/taskctl/boardsync_test.go:51",
                     "quote": "os.WriteFile(p, append(readSyncBoard(t, root), '\\n'), 0o644)",
                     "value": "root",
                     "text": "Подготавливается отстающая копия с локальной правкой."
@@ -2833,8 +2837,8 @@
                   }
                 ],
                 "use": {
-                  "declaration": "tools/taskctl/boardsync.go:15",
-                  "at": "tools/taskctl/boardsync.go:17",
+                  "declaration": "tools/taskctl/boardsync.go:16",
+                  "at": "tools/taskctl/boardsync.go:18",
                   "expression": "cliCommitFlags == nil"
                 }
               }
@@ -3009,7 +3013,7 @@
       "evidence": [
         {
           "object": "Предикат CLI",
-          "location": "tools/taskctl/boardsync.go:25",
+          "location": "tools/taskctl/boardsync.go:26",
           "observation": "Ветвление читает параметры и validate, ничего не меняет; команды sync и fetch выполняют соответствующую операцию Git.",
           "result": "checked"
         }
@@ -3050,7 +3054,7 @@
       "evidence": [
         {
           "object": "Имена области функции",
-          "location": "tools/taskctl/boardsync.go:82",
+          "location": "tools/taskctl/boardsync.go:83",
           "observation": "head, originalHead, target, lease и mergeErr различают снимок, ссылку и последствия.",
           "result": "checked"
         }
@@ -3066,7 +3070,7 @@
       "evidence": [
         {
           "object": "Параметры предполёта",
-          "location": "tools/taskctl/boardsync.go:82-139",
+          "location": "tools/taskctl/boardsync.go:83-152",
           "observation": "root определяет репозиторий, branch определяет tracking ref, originalHead обнаруживает обновление, lock защищает подготовку операции.",
           "result": "checked"
         }
@@ -3107,7 +3111,7 @@
       "evidence": [
         {
           "object": "Связанность операций",
-          "location": "tools/taskctl/boardsync.go:35-140",
+          "location": "tools/taskctl/boardsync.go:36-153",
           "observation": "Получение удалённого состояния отделено от захвата и применения; ветка отказа ловит конкретную фазу.",
           "result": "checked"
         }
@@ -3123,7 +3127,7 @@
       "evidence": [
         {
           "object": "Догон без слияния",
-          "location": "tools/taskctl/boardsync.go:127",
+          "location": "tools/taskctl/boardsync.go:140",
           "observation": "--ff-only запрещает merge commit; цель уже прочитана из origin.",
           "result": "checked"
         }
@@ -3139,60 +3143,60 @@
       "evidence": [
         {
           "object": "Последовательность Git-предполёта",
-          "location": "tools/taskctl/boardsync.go:56",
+          "location": "tools/taskctl/boardsync.go:57",
           "observation": "В ветке после выбора origin операции выполняются последовательно.",
           "result": "checked",
           "facts": {
             "entry": [
               {
-                "location": "tools/taskctl/boardsync.go:56",
+                "location": "tools/taskctl/boardsync.go:57",
                 "text": "Функция начинается с проверки ветки."
               }
             ],
             "condition": [
               {
-                "location": "tools/taskctl/boardsync.go:65",
+                "location": "tools/taskctl/boardsync.go:66",
                 "text": "Вход без origin освобождён от сетевой проверки."
               }
             ],
             "step": [
               {
-                "location": "tools/taskctl/boardsync.go:73",
+                "location": "tools/taskctl/boardsync.go:74",
                 "text": "Получить указатель общей ветки.",
                 "failure": true
               }
             ],
             "use": [
               {
-                "location": "tools/taskctl/boardsync.go:89",
+                "location": "tools/taskctl/boardsync.go:90",
                 "text": "Потребитель читает tracking ref под замком.",
-                "related": "tools/taskctl/boardsync.go:73",
+                "related": "tools/taskctl/boardsync.go:74",
                 "value": "refs/remotes/origin",
                 "verdict": "effect"
               }
             ],
             "outcome": [
               {
-                "location": "tools/taskctl/boardsync.go:76",
+                "location": "tools/taskctl/boardsync.go:77",
                 "text": "Пара исходных ветки и HEAD возвращена в координатор."
               }
             ],
             "control": [
               {
-                "location": "tools/taskctl/boardsync.go:74",
+                "location": "tools/taskctl/boardsync.go:75",
                 "text": "Отказ сети немедленно останавливает запись."
               }
             ],
             "return_value": [
               {
-                "location": "tools/taskctl/boardsync.go:76",
+                "location": "tools/taskctl/boardsync.go:77",
                 "text": "Возвращён локальный снимок.",
                 "value": "branch, head"
               }
             ],
             "return_error": [
               {
-                "location": "tools/taskctl/boardsync.go:74",
+                "location": "tools/taskctl/boardsync.go:75",
                 "text": "Возврат исходной ошибки как причины отложенной записи.",
                 "value": "err"
               }
@@ -3214,7 +3218,7 @@
       "evidence": [
         {
           "object": "Формат Go",
-          "location": "tools/taskctl/boardsync.go:1-140",
+          "location": "tools/taskctl/boardsync.go:1-153",
           "observation": "Проверено gofmt; используется обычное владение замком, проверка err и осмысленные локальные переменные.",
           "result": "checked"
         }
@@ -3230,7 +3234,7 @@
       "evidence": [
         {
           "object": "Отказ origin",
-          "location": "tools/taskctl/boardsync.go:74",
+          "location": "tools/taskctl/boardsync.go:75",
           "observation": "Фаза и имя ветки добавляются поверх исходного %w.",
           "result": "checked"
         }
@@ -3246,7 +3250,7 @@
       "evidence": [
         {
           "object": "Сообщение для повторной попытки",
-          "location": "tools/taskctl/boardsync.go:139",
+          "location": "tools/taskctl/boardsync.go:152",
           "observation": "После продвижения запрос получает указание повторить действие по свежей доске.",
           "result": "checked"
         }
@@ -3312,8 +3316,8 @@
         {
           "path": "tools/taskctl/boardsync.go",
           "objects": [
-            "tools/taskctl/boardsync.go:54",
-            "tools/taskctl/boardsync.go:79"
+            "tools/taskctl/boardsync.go:55",
+            "tools/taskctl/boardsync.go:80"
           ]
         },
         {
@@ -3456,17 +3460,17 @@
           ]
         },
         {
-          "object": "tools/taskctl/boardsync.go:54",
+          "object": "tools/taskctl/boardsync.go:55",
           "symbol": "fetchBoardBranch",
-          "location": "tools/taskctl/boardsync.go:54",
+          "location": "tools/taskctl/boardsync.go:55",
           "comment_fragments": [
             "Fetch before taking the board lock so an unavailable origin cannot stall readers and other commands for the duration of a network timeout."
           ]
         },
         {
-          "object": "tools/taskctl/boardsync.go:79",
+          "object": "tools/taskctl/boardsync.go:80",
           "symbol": "syncBoardBeforePublication",
-          "location": "tools/taskctl/boardsync.go:79",
+          "location": "tools/taskctl/boardsync.go:80",
           "comment_fragments": [
             "syncBoardBeforePublication takes ownership of lock and returns a lock on success.",
             "The external lease protects fast-forward without holding flock across Git hooks."
@@ -3570,8 +3574,8 @@
         "tools/dashboard/tasks.go:1300",
         "tools/dashboard/wake.go:140",
         "tools/dashboard/wake.go:147",
-        "tools/taskctl/boardsync.go:54",
-        "tools/taskctl/boardsync.go:79",
+        "tools/taskctl/boardsync.go:55",
+        "tools/taskctl/boardsync.go:80",
         "tools/taskctl/main.go:406",
         "tools/taskctl/main.go:577",
         "tools/taskctl/main.go:782",
@@ -3964,21 +3968,21 @@
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:54",
-          "location": "tools/taskctl/boardsync.go:37",
+          "object": "tools/taskctl/boardsync.go:55",
+          "location": "tools/taskctl/boardsync.go:38",
           "comment_quote": "Fetch before taking the board lock so an unavailable origin cannot stall readers and other commands for the duration of a network timeout.",
           "observation": "Утверждения описывают контракт или причины ветвления; сверены с исполнением.",
           "result": "checked",
           "facts": {
             "purpose": [
               {
-                "location": "tools/taskctl/boardsync.go:37",
+                "location": "tools/taskctl/boardsync.go:38",
                 "text": "Комментарий фиксирует причину или наблюдаемое поведение, которое важно вызывающему коду."
               }
             ],
             "claim": [
               {
-                "location": "tools/taskctl/boardsync.go:37",
+                "location": "tools/taskctl/boardsync.go:38",
                 "text": "В acquirePublicationLock сетевой вызов предшествует acquireCLILock.",
                 "quote": "Fetch before taking the board lock so an unavailable origin cannot stall readers and other commands for the duration of a network timeout.",
                 "value": "fetchBoardBranch",
@@ -3988,28 +3992,28 @@
           }
         },
         {
-          "object": "tools/taskctl/boardsync.go:79",
-          "location": "tools/taskctl/boardsync.go:105",
+          "object": "tools/taskctl/boardsync.go:80",
+          "location": "tools/taskctl/boardsync.go:118",
           "comment_quote": "syncBoardBeforePublication takes ownership of lock and returns a lock on success.",
           "observation": "Утверждения описывают контракт или причины ветвления; сверены с исполнением.",
           "result": "checked",
           "facts": {
             "purpose": [
               {
-                "location": "tools/taskctl/boardsync.go:105",
+                "location": "tools/taskctl/boardsync.go:118",
                 "text": "Комментарий фиксирует причину или наблюдаемое поведение, которое важно вызывающему коду."
               }
             ],
             "claim": [
               {
-                "location": "tools/taskctl/boardsync.go:105",
+                "location": "tools/taskctl/boardsync.go:118",
                 "text": "При свежей ветке исходный замок остаётся у вызывающего; в остальных успешных случаях берётся новый.",
                 "quote": "syncBoardBeforePublication takes ownership of lock and returns a lock on success.",
                 "value": "lock",
                 "verdict": "checked"
               },
               {
-                "location": "tools/taskctl/boardsync.go:128",
+                "location": "tools/taskctl/boardsync.go:141",
                 "text": "Git наследует lease, в то время как исходное flock уже сброшено.",
                 "quote": "The external lease protects fast-forward without holding flock across Git hooks.",
                 "value": "lease",
@@ -4311,7 +4315,7 @@
             ],
             "implementation": [
               {
-                "location": "tools/taskctl/boardsync.go:127",
+                "location": "tools/taskctl/boardsync.go:140",
                 "text": "Git команда не допускает merge commit.",
                 "quote": "--ff-only"
               }
@@ -4333,7 +4337,7 @@
       "evidence": [
         {
           "object": "Регрессии записи и входящих",
-          "location": "tools/taskctl/boardsync_test.go:12-112",
+          "location": "tools/taskctl/boardsync_test.go:12-118",
           "observation": "В ветке есть проверки предполёта и тест дашборда на сохранение входящих при отказе.",
           "result": "checked"
         }
@@ -4365,7 +4369,7 @@
       "evidence": [
         {
           "object": "Граница Git и CLI",
-          "location": "tools/taskctl/boardsync_test.go:12-112",
+          "location": "tools/taskctl/boardsync_test.go:12-118",
           "observation": "CLI собирается и запускается на временных origin, локальной и сторонней копиях; тест видит дерево, HEAD и удалённый результат.",
           "result": "checked"
         }
@@ -4382,7 +4386,7 @@
         {
           "object": "Интеграционная проверка Git",
           "location": "tools/taskctl/boardsync_test.go:11",
-          "observation": "Собранная CLI, две временные копии и bare origin работают вместе.",
+          "observation": "Собранная CLI, две временные копии и bare origin работают вместе. Случай ahead использует локальный коммит и проверяет его сохранение при публикации; отдельно прошёл независимый живой цикл waitcheck.",
           "result": "checked",
           "facts": {
             "test": [
@@ -4393,20 +4397,24 @@
             ],
             "dependency": [
               {
-                "location": "tools/taskctl/boardsync_test.go:40",
+                "location": "tools/taskctl/boardsync_test.go:42",
                 "text": "Git публикует независимое изменение в настоящий временный origin."
               }
             ],
             "unit_selection": [
               {
-                "location": "tools/taskctl/boardsync_test.go:84",
+                "location": "tools/taskctl/boardsync_test.go:90",
                 "text": "Юнит не проверяет сохранение HEAD реальным Git."
               }
             ],
             "integration_selection": [
               {
-                "location": "tools/taskctl/boardsync_test.go:91",
+                "location": "tools/taskctl/boardsync_test.go:97",
                 "text": "В интеграции сравниваются итоговые ссылки оригинала и локального дерева."
+              },
+              {
+                "location": "tools/taskctl/boardsync_test.go:98",
+                "text": "Родитель новой записи должен быть тем же локальным HEAD в сценарии чистого опережения. Следующее утверждение проверяет публикацию в bare origin."
               }
             ]
           }
@@ -4430,27 +4438,27 @@
       "evidence": [
         {
           "object": "Отказ публикации до записи",
-          "location": "tools/taskctl/boardsync_test.go:84",
+          "location": "tools/taskctl/boardsync_test.go:90",
           "observation": "Убирание проверки ancestry или вызова предполёта ломает проверку HEAD и статуса.",
           "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
-                "location": "tools/taskctl/boardsync_test.go:84",
+                "location": "tools/taskctl/boardsync_test.go:90",
                 "text": "При отказе HEAD должен совпасть со снимком.",
                 "quote": "got != head"
               }
             ],
             "boundary": [
               {
-                "location": "tools/taskctl/boardsync_test.go:67",
+                "location": "tools/taskctl/boardsync_test.go:73",
                 "text": "Команда CLI исполняется так же, как внешний потребитель."
               }
             ],
             "failure_case": [
               {
-                "location": "tools/taskctl/boardsync_test.go:44",
+                "location": "tools/taskctl/boardsync_test.go:47",
                 "text": "Локальная копия имеет свой коммит одновременно с коммитом соседа."
               }
             ]
@@ -4458,7 +4466,7 @@
         },
         {
           "object": "Отказ публикации до записи",
-          "location": "tools/taskctl/boardsync_test.go:84",
+          "location": "tools/taskctl/boardsync_test.go:90",
           "observation": "Одинакового утверждения по HEAD временной копии в тестах дашборда нет.",
           "result": "checked",
           "check": "overlap",
@@ -4466,7 +4474,7 @@
           "facts": {
             "first": [
               {
-                "location": "tools/taskctl/boardsync_test.go:84",
+                "location": "tools/taskctl/boardsync_test.go:90",
                 "text": "HEAD проверяется на границе готовой CLI.",
                 "related": "tools/taskctl/boardsync_test.go:11",
                 "quote": "got != head"
@@ -4474,7 +4482,7 @@
             ],
             "first_level": [
               {
-                "location": "tools/taskctl/boardsync_test.go:67",
+                "location": "tools/taskctl/boardsync_test.go:73",
                 "text": "Проверка связывает скомпилированную CLI и Git-копии.",
                 "value": "integration"
               }
@@ -4503,7 +4511,7 @@
       "evidence": [
         {
           "object": "Точечные мутации",
-          "location": "tools/taskctl/boardsync_test.go:71",
+          "location": "tools/taskctl/boardsync_test.go:77",
           "observation": "Мутации ancestry, clean tree и defer-after-fast-forward по одной краснят соответствующие сценарии; вывод /tmp/dk1832-mut.k2HtX9.",
           "result": "checked"
         }
@@ -4519,7 +4527,7 @@
       "evidence": [
         {
           "object": "Воспроизведение рассинхрона",
-          "location": "tools/taskctl/boardsync_test.go:38",
+          "location": "tools/taskctl/boardsync_test.go:39",
           "observation": "Сначала commit/push второй копии, затем запуск CLI первой; тесту не нужен sleep.",
           "result": "checked"
         }
@@ -4544,7 +4552,7 @@
       "evidence": [
         {
           "object": "Изоляция фикстур",
-          "location": "tools/taskctl/boardsync_test.go:12-46",
+          "location": "tools/taskctl/boardsync_test.go:12-49",
           "observation": "Копии, origin, собранный бинарь и входные данные создаются во временных каталогах теста без продукционной доски.",
           "result": "checked"
         }
@@ -4587,7 +4595,7 @@
       "evidence": [
         {
           "object": "Распределение по инструментам",
-          "location": "tools/taskctl/boardsync.go:36",
+          "location": "tools/taskctl/boardsync.go:37",
           "observation": "Go координирует запись доски, Python остаётся планировщиком тиков, HTTP адаптирует запрос к taskctl.",
           "result": "checked"
         }
@@ -4651,7 +4659,7 @@
       "evidence": [
         {
           "object": "Общий каркас",
-          "location": "tools/taskctl/boardsync.go:73",
+          "location": "tools/taskctl/boardsync.go:74",
           "observation": "Проверка сети использует gitRun, который вызывает internal/gitrun. Вызов merge нуждается в ExtraFiles для аренды drafttx.",
           "result": "checked"
         }
@@ -4839,7 +4847,7 @@
       "evidence": [
         {
           "object": "Размещение файлов",
-          "location": "tools/taskctl/boardsync.go:36",
+          "location": "tools/taskctl/boardsync.go:37",
           "observation": "Координация записи находится в tools/taskctl рядом с существующим catchup.",
           "result": "checked"
         }
@@ -4979,7 +4987,7 @@
       "evidence": [
         {
           "object": "Временные фикстуры",
-          "location": "tools/taskctl/boardsync_test.go:30",
+          "location": "tools/taskctl/boardsync_test.go:31",
           "observation": "origin, копия соседа и бинарь создаются в отдельных временных каталогах.",
           "result": "checked"
         }
@@ -5061,7 +5069,7 @@
       "evidence": [
         {
           "object": "Символы и форматирование",
-          "location": "tools/taskctl/boardsync.go:82",
+          "location": "tools/taskctl/boardsync.go:83",
           "observation": "Формат Go проверен gofmt, исходный коммит прошёл проверку репозиторного хука.",
           "result": "checked"
         }

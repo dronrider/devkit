@@ -37,10 +37,11 @@ func cmdUIDeliver(root, start, id, remote string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return delivery.instructions() + "\n\nВыбранные файлы\n- " +
+	recipientInstructions := delivery.instructions() + "\n\nВыбранные файлы\n- " +
 		strings.Join(shown.Classification.Material.Files, "\n- ") +
 		"\n\n" + shown.Classification.Material.View +
-		"\n\nПопросите получателя открыть эту редакцию перед предъявлением снимка.", nil
+		"\n\nПопросите получателя открыть эту редакцию перед предъявлением снимка."
+	return recipientInstructions, nil
 }
 
 func verifyOrPublishUIDelivery(root, remote string, shown uigate.Snapshot, mode uiDeliveryMode) (uiDelivery, error) {
@@ -148,5 +149,6 @@ func (d uiDelivery) instructions() string {
 }
 
 func quoteUIPath(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
+	quotedPath := "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
+	return quotedPath
 }

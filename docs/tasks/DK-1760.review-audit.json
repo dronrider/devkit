@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1760",
   "base_sha": "e6bb7e775d70532cf55da91c5a4fb0eb84896790",
-  "head_sha": "aa3561700366a240df780c930938f3453e1a572f",
-  "code_hash": "27d2d66ba433113c98c202e540d0cd6150503e5bc57171fc198efbdcf0113be4",
+  "head_sha": "1cd2400fb1b058d6af09103dd9e5c86fcc08e166",
+  "code_hash": "37d57317ff95feaacb5b653566c4ac97341c5c1d7e44e51758116457447f25c7",
   "task_hash": "3f5b7af75a9a9aa2dcffa9a80f110a5946b36c3d9de04287fdba78505d889def",
   "sources": [
     {
@@ -51,7 +51,8 @@
       "tools/dashboard/testdata/chat_panel.mjs:457-462: рабочий чат, живой вопрос и tmux сохраняют маршруты.",
       "RULES.board.md:27-32 и kit/skills/board-ship/SKILL.md:152-156: проверенное локальное исправление входит в пересборку при сохранении пользовательского ограничения.",
       "Node проходит на aa3561700, на JS базы краснеет с /tasks/XR-1/message. Три мутации различающих условий падают на соседних маршрутах.",
-      "Генерируемый блок AGENTS побайтно совпадает с RULES.board.core.md, обе контрольные метки совпадают с содержимым. Точная обкатка aa3561700366 зелёная, включая CoreBudgetTest и GeneratorUnitsTest."
+      "Генерируемый блок AGENTS побайтно совпадает с RULES.board.core.md, обе контрольные метки совпадают с содержимым. Точная обкатка aa3561700366 зелёная, включая CoreBudgetTest и GeneratorUnitsTest.",
+      "Go-обёртка TestChatPanelAddressAndWay требует подтверждение исходного адреса именно от Node фикстуры, поэтому пропуск проверки маршрута при успешном exit status больше не останется зелёным."
     ]
   },
   "rules": [
@@ -511,6 +512,10 @@
           "reason": "Markdown не выполняет запросы к БД."
         },
         {
+          "path": "tools/dashboard/sessions_test.go",
+          "reason": "Go-обёртка запускает Node стенд локальным подпроцессом и проверяет его вывод; SQL и драйверов БД нет."
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "reason": "JS читает снимок состояния панели без доступа к БД."
         },
@@ -651,6 +656,12 @@
           "reason": "Текст процедуры и ядра не вводит именованных программных объектов."
         },
         {
+          "path": "tools/dashboard/sessions_test.go",
+          "objects": [
+            "tools/dashboard/sessions_test.go:671#TestChatPanelAddressAndWay"
+          ]
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "objects": [
             "tools/dashboard/static/app.js:12742#chatWaitsTask"
@@ -660,6 +671,17 @@
           "path": "tools/dashboard/testdata/chat_panel.mjs",
           "reason": "Новые имена ограничены одной фикстурой. sid задаёт адрес, parked хранит снимок, codexPanel хранит панель, destinations содержит ушедшие адреса, taskRoutes содержит альтернативные состояния. Они отдельно сверены в STYLE-005."
         }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/sessions_test.go:671#TestChatPanelAddressAndWay",
+          "symbol": "TestChatPanelAddressAndWay",
+          "location": "tools/dashboard/sessions_test.go:671"
+        }
+      ],
+      "objects": [
+        "tools/dashboard/static/app.js:12742#chatWaitsTask",
+        "tools/dashboard/sessions_test.go:671#TestChatPanelAddressAndWay"
       ],
       "evidence": [
         {
@@ -706,10 +728,73 @@
           "observation": "Предикат только читает st; запрос и запись выполняются позднее в chatPanel.",
           "result": "not_applicable",
           "check": "writes"
+        },
+        {
+          "object": "tools/dashboard/sessions_test.go:671#TestChatPanelAddressAndWay",
+          "check": "meaning",
+          "location": "tools/dashboard/sessions_test.go:671",
+          "observation": "Имя Go теста соответствует проверке панели, адреса и пути отправки.",
+          "result": "checked",
+          "symbol": "TestChatPanelAddressAndWay",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Проверка автоматически выполняется тестовым раннером.",
+              "fact": "Проверка автоматически выполняется тестовым раннером.",
+              "location": "tools/dashboard/sessions_test.go:671",
+              "result": "checked"
+            },
+            {
+              "word": "Chat",
+              "meaning": "Панель открывает сохранённый разговор, маркер называет Codex.",
+              "fact": "Панель открывает сохранённый разговор, маркер называет Codex.",
+              "location": "tools/dashboard/sessions_test.go:681",
+              "result": "checked"
+            },
+            {
+              "word": "Panel",
+              "meaning": "Запускается имеющийся панельный Node стенд.",
+              "fact": "Запускается имеющийся панельный Node стенд.",
+              "location": "tools/dashboard/sessions_test.go:676",
+              "result": "checked"
+            },
+            {
+              "word": "Address",
+              "meaning": "Фикстура подтверждает исходный идентификатор разговора.",
+              "fact": "Фикстура подтверждает исходный идентификатор разговора.",
+              "location": "tools/dashboard/sessions_test.go:681",
+              "result": "checked"
+            },
+            {
+              "word": "And",
+              "meaning": "Имя соединяет проверку адреса и выбор способа отправки.",
+              "fact": "Имя соединяет проверку адреса и выбор способа отправки.",
+              "location": "tools/dashboard/sessions_test.go:681",
+              "result": "checked"
+            },
+            {
+              "word": "Way",
+              "meaning": "Успех требует, чтобы реплика прошла по ожидаемому адресу.",
+              "fact": "Успех требует, чтобы реплика прошла по ожидаемому адресу.",
+              "location": "tools/dashboard/sessions_test.go:681",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/sessions_test.go:671#TestChatPanelAddressAndWay",
+          "check": "result",
+          "location": "tools/dashboard/sessions_test.go:671",
+          "observation": "Тест не возвращает прикладной объект; при сбое завершает раннер через Fatal.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/dashboard/sessions_test.go:671#TestChatPanelAddressAndWay",
+          "check": "writes",
+          "location": "tools/dashboard/sessions_test.go:676",
+          "observation": "Код Go запускает Node стенд и читает его вывод, файлы приложения и очередь не записывает. t.Log ограничен журналом теста.",
+          "result": "not_applicable"
         }
-      ],
-      "objects": [
-        "tools/dashboard/static/app.js:12742#chatWaitsTask"
       ]
     },
     {
@@ -990,6 +1075,12 @@
           "reason": "Новых программных комментариев нет. Текст правил и тестовые условия проверены по их отдельному контракту."
         },
         {
+          "path": "tools/dashboard/sessions_test.go",
+          "objects": [
+            "tools/dashboard/sessions_test.go:666"
+          ]
+        },
+        {
           "path": "tools/dashboard/static/app.js",
           "objects": [
             "tools/dashboard/static/app.js:12744"
@@ -999,6 +1090,22 @@
           "path": "tools/dashboard/testdata/chat_panel.mjs",
           "reason": "Новых программных комментариев нет. Текст правил и тестовые условия проверены по их отдельному контракту."
         }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/sessions_test.go:666",
+          "symbol": "TestChatPanelAddressAndWay",
+          "location": "tools/dashboard/sessions_test.go:666",
+          "comment_fragments": [
+            "Панель разговора: разбор адреса, выбор ручки для реплики, отправка текста и память о ширине.",
+            "Предмет проверки это собранная панель и разобранный адрес, а не написанное в исходнике, поэтому статика поднимается в node с заглушкой DOM (стенд testdata/chat_panel.mjs).",
+            "Без node шаг пропускается: узел стенда, а не рабочей части."
+          ]
+        }
+      ],
+      "objects": [
+        "tools/dashboard/static/app.js:12744",
+        "tools/dashboard/sessions_test.go:666"
       ],
       "evidence": [
         {
@@ -1024,10 +1131,45 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/dashboard/sessions_test.go:666",
+          "location": "tools/dashboard/sessions_test.go:676",
+          "comment_quote": "Панель разговора: разбор адреса, выбор ручки для реплики, отправка текста и память о ширине.",
+          "observation": "Фикстура проверяет адрес, выбор ручки и ширину; отсутствие Node отдельно разрешено в контракте теста.",
+          "result": "checked",
+          "facts": {
+            "purpose": [
+              {
+                "location": "tools/dashboard/sessions_test.go:676",
+                "text": "Комментарий объясняет выбор действующего стенда вместо поиска текста в исходнике."
+              }
+            ],
+            "claim": [
+              {
+                "location": "tools/dashboard/testdata/chat_panel.mjs:454",
+                "text": "Проверка наблюдает реально отправленные адреса; тот же сценарий отдельно проверяет сохранение ширины браузера.",
+                "value": "destinations",
+                "quote": "Панель разговора: разбор адреса, выбор ручки для реплики, отправка текста и память о ширине.",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/sessions_test.go:676",
+                "text": "Go запускает указанную фикстуру Node с приложением в аргументах.",
+                "value": "chat_panel.mjs",
+                "quote": "Предмет проверки это собранная панель и разобранный адрес, а не написанное в исходнике, поэтому статика поднимается в node с заглушкой DOM (стенд testdata/chat_panel.mjs).",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/dashboard/sessions_test.go:674",
+                "text": "Если бинарь отсутствует, результатом будет явный Skip.",
+                "value": "Skip",
+                "quote": "Без node шаг пропускается: узел стенда, а не рабочей части.",
+                "verdict": "checked"
+              }
+            ]
+          }
         }
-      ],
-      "objects": [
-        "tools/dashboard/static/app.js:12744"
       ]
     },
     {
@@ -1077,6 +1219,12 @@
           "object": "Предмет DK-1760",
           "location": "tools/dashboard/testdata/chat_panel.mjs:454",
           "observation": "Коммит включает проверку штатного клика и соседних маршрутов.",
+          "result": "checked"
+        },
+        {
+          "object": "Go обёртка Node стенда",
+          "location": "tools/dashboard/sessions_test.go:681",
+          "observation": "Тест автоматически проверяет наличие маркера только после исполнения реальных ассертов выбора маршрута и соседних веток.",
           "result": "checked"
         }
       ]

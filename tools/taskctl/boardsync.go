@@ -35,7 +35,7 @@ func syncSharedBoard(root string) error {
 }
 
 func acquireBoardForPublication(root string) (*drafttx.Lock, error) {
-	branch, err := fetchBoardBranch(root)
+	branch, originalHead, err := fetchBoardBranch(root)
 	if err != nil {
 		return nil, err
 	}
@@ -49,34 +49,38 @@ func acquireBoardForPublication(root string) (*drafttx.Lock, error) {
 	if err != nil {
 		return nil, err
 	}
-	return syncBoardBeforePublication(root, branch, lock)
+	return syncBoardBeforePublication(root, branch, originalHead, lock)
 }
 
 // Fetch before taking the board lock so an unavailable origin cannot stall
 // readers and other commands for the duration of a network timeout.
-func fetchBoardBranch(root string) (string, error) {
-	branch := headBranch(root)
+func fetchBoardBranch(root string) (branch, head string, err error) {
+	branch = headBranch(root)
 	if branch != "main" && branch != "master" {
-		return "", nil
+		return "", "", nil
 	}
 	remotes, err := gitRun(root, "remote")
 	if err != nil {
-		return "", fmt.Errorf("запись доски отложена: %w", err)
+		return "", "", fmt.Errorf("запись доски отложена: %w", err)
 	}
 	if !slices.Contains(strings.Fields(remotes), "origin") {
-		return "", nil
+		return "", "", nil
+	}
+	head, err = gitRevParse(root, "HEAD")
+	if err != nil {
+		return "", "", fmt.Errorf("запись доски отложена: %w", err)
 	}
 	refspec := "refs/heads/" + branch + ":refs/remotes/origin/" + branch
 	if _, err := gitRun(root, "fetch", "--no-tags", "origin", refspec); err != nil {
-		return "", fmt.Errorf("запись доски отложена: не удалось обновить origin/%s: %w", branch, err)
+		return "", "", fmt.Errorf("запись доски отложена: не удалось обновить origin/%s: %w", branch, err)
 	}
-	return branch, nil
+	return branch, head, nil
 }
 
 // syncBoardBeforePublication takes ownership of lock and returns a lock on
 // success. The external lease protects fast-forward without holding flock
 // across Git hooks.
-func syncBoardBeforePublication(root, branch string, lock *drafttx.Lock) (*drafttx.Lock, error) {
+func syncBoardBeforePublication(root, branch, originalHead string, lock *drafttx.Lock) (*drafttx.Lock, error) {
 	refuse := func(err error) (*drafttx.Lock, error) {
 		return nil, errors.Join(fmt.Errorf("запись доски отложена: %w", err), lock.Close())
 	}
@@ -91,15 +95,18 @@ func syncBoardBeforePublication(root, branch string, lock *drafttx.Lock) (*draft
 	if !ancestor {
 		return refuse(fmt.Errorf("%s нельзя обновить до origin/%s простым fast-forward", branch, branch))
 	}
+	head, err := gitRevParse(root, "HEAD")
+	if err != nil {
+		return refuse(err)
+	}
 	if lag == 0 {
+		if os.Getenv("DEVKIT_BOARD_SYNC") == "1" && head != originalHead {
+			return refuse(fmt.Errorf("доска обновилась, повторите действие по свежей доске"))
+		}
 		return lock, nil
 	}
 	if !treeClean(root) {
 		return refuse(fmt.Errorf("%s отстаёт от origin/%s, в дереве есть рабочие правки", branch, branch))
-	}
-	head, err := gitRevParse(root, "HEAD")
-	if err != nil {
-		return refuse(err)
 	}
 	digest, err := catchupDocsDigest(root)
 	if err != nil {

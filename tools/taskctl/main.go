@@ -1145,6 +1145,13 @@ func main() {
 		}
 		logRun(code)
 		os.Exit(code)
+	case "sync-before-write":
+		needArgs(args[1:], 0, 0, "sync-before-write")
+		var dir string
+		dir, err = findRoot(gdir)
+		if err == nil {
+			err = syncSharedBoard(dir)
+		}
 	case "wake":
 		fs := flag.NewFlagSet("wake", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

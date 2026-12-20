@@ -808,7 +808,8 @@ def park_stale(root, now, call=None, taskctl=None, hook=LOAD_HOOK, home=None):
         except OSError as e:
             lines.append("задача %s в %s: припарковать не вышло, %s" % (tid, root, e))
             continue
-        if p.returncode != 0 and tid in progress_rows(root):
+        if p.returncode != 0 and ("запись доски отложена:" in (p.stdout or "")
+                                  or tid in progress_rows(root)):
             lines.append("задача %s в %s: taskctl отказал с кодом %d: %s"
                          % (tid, root, p.returncode, (p.stdout or "").strip()))
             continue
@@ -873,7 +874,8 @@ def return_abandoned(root, call=None, taskctl=None):
         except OSError as e:
             lines.append("задача %s в %s: вернуть не вышло, %s" % (tid, root, e))
             continue
-        if r.returncode != 0 and tid in progress_rows(root):
+        if r.returncode != 0 and ("запись доски отложена:" in (r.stdout or "")
+                                  or tid in progress_rows(root)):
             lines.append("задача %s в %s: taskctl отказал с кодом %d: %s"
                          % (tid, root, r.returncode, " ".join((r.stdout or "").split())))
             continue

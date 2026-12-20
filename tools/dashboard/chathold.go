@@ -205,6 +205,10 @@ func holdInbox(path string, lines []string, why string, now time.Time) error {
 // остаётся строкой журнала; файл был, а записи не вышло, и строки из входа
 // убирать нельзя, они остались единственной копией сказанного.
 func (s *server) chatHoldWrite(p *Project, id string, lines []string, why string) (filed, ok bool) {
+	if _, _, err := s.taskctlWrite(p.Path, "sync-before-write"); err != nil {
+		s.logf("реплики задачи %s в %s: %v", id, p.Name, err)
+		return false, false
+	}
 	lock, err := drafttx.Acquire(p.Path)
 	if err != nil {
 		s.logf("реплики задачи %s: %v", id, err)

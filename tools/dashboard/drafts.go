@@ -473,6 +473,10 @@ func (s *server) handleDraftPut(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "жду JSON {\"text\": \"...\"}"})
 		return
 	}
+	if _, code, err := s.taskctlWrite(found.Path, "sync-before-write"); err != nil {
+		writeJSON(w, code, map[string]string{"error": err.Error()})
+		return
+	}
 	lock, err := drafttx.Acquire(found.Path)
 	if err != nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})

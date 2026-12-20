@@ -364,6 +364,27 @@ func TestAskAnswerStaysForLiveRow(t *testing.T) {
 	}
 }
 
+func TestChatHoldDeferredByBoardSync(t *testing.T) {
+	e, _ := holdEnv(t)
+	writeScript(t, e.bin, "taskctl", `if [ "$1" = "sync-before-write" ]; then
+	[ "$DEVKIT_BOARD_SYNC" = "1" ] || exit 2
+	echo 'запись доски отложена: origin недоступен' >&2
+	exit 1
+fi
+echo '`+holdBoard+`'`)
+	path := holdTaskFile(t, e.proj, "XR-2")
+	before := readFile(t, path)
+	line := chat.TaskLine(time.Now(), "сообщение остаётся во входе")
+	holdPutLine(t, e.proj, "XR-2", line)
+	e.s.chatHoldSweep()
+	if got := readFile(t, path); got != before {
+		t.Fatalf("карточка изменилась после отказа: %s", got)
+	}
+	if got := chat.ReadLines(chat.Path(e.proj, "task-XR-2")); len(got) != 1 || got[0] != line {
+		t.Fatalf("реплика пропала из входа: %v", got)
+	}
+}
+
 func TestChatHoldSelectsFileUnderDraftLock(t *testing.T) {
 	e, _ := holdEnv(t)
 	lock, err := drafttx.Acquire(e.proj)
@@ -448,7 +469,7 @@ func TestChatHoldSweepIgnoresExpiredAsk(t *testing.T) {
 	draft := holdDraftFile(t, e.proj, "XR-5")
 	sid := "ffff6666-6666-6666-8666-666666666666"
 	if err := chat.WriteAsk(e.proj, "task-XR-5", chat.Ask{Session: sid, Task: "XR-5",
-		Until: time.Now().Add(-time.Hour),
+		Until:     time.Now().Add(-time.Hour),
 		Questions: []chat.Question{{Text: "подтвердите карточки"}}}); err != nil {
 		t.Fatal(err)
 	}

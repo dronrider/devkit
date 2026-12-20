@@ -82,6 +82,9 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 	if got := run(false); !strings.Contains(got.Line, "архив вышестоящей ветки не читается: локальный объект или ссылка отсутствует") {
 		t.Fatalf("не названа причина пропуска: %+v", got)
 	}
+	git("rm", "docs/TASKS-archive.md")
+	run(true)
+	git("restore", "--source=HEAD", "--staged", "--worktree", "docs/TASKS-archive.md")
 
 	recordUpstream := func(branch, row, message string) {
 		t.Helper()

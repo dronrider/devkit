@@ -34,6 +34,9 @@ func upstreamCheckReason(root, id, doc string) string {
 	}
 	archive, err := archiveGit(root, "show", upstream+":"+archivePath)
 	if err != nil {
+		if archiveAbsent(root, upstream) {
+			return ""
+		}
 		return archiveReadFailure("архив вышестоящей ветки не читается", err)
 	}
 	marker := "| " + id + " |"
@@ -54,6 +57,15 @@ func upstreamCheckReason(root, id, doc string) string {
 		return "задача уже в архиве вышестоящей ветки: обновите локальную доску"
 	}
 	return ""
+}
+
+// archiveAbsent отличает проект без архива от сбоя чтения известного архива.
+func archiveAbsent(root, upstream string) bool {
+	if _, err := os.Lstat(filepath.Join(root, archivePath)); !os.IsNotExist(err) {
+		return false
+	}
+	entry, err := archiveGit(root, "ls-tree", "--full-tree", upstream, "--", archivePath)
+	return err == nil && entry == ""
 }
 
 func archivedReopenCount(root, upstream, id string) (int, error) {

@@ -678,6 +678,9 @@ func TestChatPanelAddressAndWay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("панель разговора: %v\n%s", err, out)
 	}
+	if !strings.Contains(string(out), "чат Codex: реплика сохранила исходный адрес") {
+		t.Fatal("стенд не проверил маршрут сохранённого чата Codex")
+	}
 	t.Log(strings.TrimSpace(string(out)))
 }
 

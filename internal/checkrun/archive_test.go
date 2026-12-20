@@ -51,15 +51,21 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 	}
 	run(true)
 
-	git("switch", "upstream")
-	if closeInMerge {
-		git("switch", "-c", "side")
-		git("commit", "--allow-empty", "-m", "Изменение в боковой ветке")
+	recordUpstream := func(branch, row, message string) {
+		t.Helper()
 		git("switch", "upstream")
-		git("merge", "--no-ff", "--no-commit", "side")
+		if closeInMerge {
+			git("switch", "-c", branch)
+			git("commit", "--allow-empty", "-m", "Изменение в боковой ветке")
+			git("switch", "upstream")
+			git("merge", "--no-ff", "--no-commit", branch)
+		}
+		writeArchive(row)
+		git("commit", "-am", message)
 	}
-	writeArchive("| XR-30 | Другая задача |\n| XR-3 | Закрытая задача |\n")
-	git("commit", "-am", "Закрыли XR-3")
+	const other = "| XR-30 | Другая задача |\n"
+	const closed = other + "| XR-3 | Закрытая задача |\n"
+	recordUpstream("side-close", closed, "Закрыли XR-3")
 	git("switch", "main")
 	git("commit", "--allow-empty", "-m", "Есть и местные коммиты")
 	if got := run(false); !strings.Contains(got.Line, "уже в архиве") {
@@ -67,7 +73,12 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 	}
 
 	git("merge", "--no-edit", "upstream")
-	writeArchive("| XR-30 | Другая задача |\n")
+	writeArchive(other)
 	git("commit", "-am", "Локально переоткрыли XR-3")
 	run(true)
+
+	recordUpstream("side-reopen", other, "Переоткрыли XR-3 в upstream")
+	recordUpstream("side-reclose", closed, "Повторно закрыли XR-3 в upstream")
+	git("switch", "main")
+	run(false)
 }

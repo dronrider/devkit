@@ -249,3 +249,84 @@ func TestUIConsoleDelivery(t *testing.T) {
 	view(newDelivery, false)
 	t.Log("Старая редакция открывается повторно. Подмена тега обнаруживается и у отправителя, и у получателя")
 }
+
+func TestUIConsoleDeliveryPathCollisions(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	repo := t.TempDir()
+	const first, second = "<p>Первый макет</p>", "<p>Второй макет</p>"
+	for name, content := range map[string]string{"first.html": first, "second.html": second} {
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitSetup(t, repo)
+	gitOut(t, repo, "config", "core.ignorecase", "false")
+	firstBlob := gitOut(t, repo, "rev-parse", "HEAD:first.html")
+	secondBlob := gitOut(t, repo, "rev-parse", "HEAD:second.html")
+	cases := []struct {
+		name, first, second string
+	}{
+		{"files", "design/offer's first.html", "design/OFFER'S FIRST.HTML"},
+		{"directories", "layouts/small/first.html", "layouts/SMALL/second.html"},
+		{"file-before-directory", "views/asset", "views/ASSET/second.html"},
+		{"directory-before-file", "screens/sample/first.html", "screens/SAMPLE"},
+	}
+	for _, tc := range cases {
+		gitOut(t, repo, "update-index", "--add", "--cacheinfo", "100644", firstBlob, tc.first)
+		gitOut(t, repo, "update-index", "--add", "--cacheinfo", "100644", secondBlob, tc.second)
+	}
+	tree := gitOut(t, repo, "write-tree")
+	commit := gitOut(t, repo, "commit-tree", tree, "-m", "Разные Git-пути макетов")
+	ref := "refs/tags/devkit-ui/XR-005/" + commit
+	gitOut(t, repo, "update-ref", ref, commit)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reader := t.TempDir()
+			gitOut(t, reader, "clone", "-q", "--no-tags", "file://"+repo, ".")
+			probe := filepath.Join(reader, "case-probe")
+			if err := os.WriteFile(probe, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, probeErr := os.Stat(filepath.Join(reader, "CASE-PROBE"))
+			if probeErr != nil && !os.IsNotExist(probeErr) {
+				t.Fatal(probeErr)
+			}
+			caseInsensitive := probeErr == nil
+
+			delivery := uiDelivery{
+				task: "XR-005", remote: "origin", commit: commit, ref: ref,
+				files: []string{tc.first, tc.second},
+			}
+			_, script, _ := strings.Cut(delivery.instructions(), "\n\n")
+			cmd := exec.Command("sh", "-c", script)
+			cmd.Dir = reader
+			out, err := cmd.CombinedOutput()
+			if caseInsensitive {
+				if err == nil || !strings.Contains(string(out), "Коллизия путей") ||
+					strings.Contains(string(out), "Каталог с макетами") {
+					t.Fatalf("ожидался отказ при совпадении путей на диске, получено %v\n%s", err, out)
+				}
+			} else if err != nil || !strings.Contains(string(out), "Каталог с макетами") {
+				t.Fatalf("на регистрозависимом диске оба пути должны остаться доступны: %v\n%s", err, out)
+			}
+			dirs, err := filepath.Glob(filepath.Join(reader, "devkit-ui-*"))
+			if err != nil || len(dirs) != 1 {
+				t.Fatalf("ожидался один каталог выдачи, получено %v, %v", dirs, err)
+			}
+			got, err := os.ReadFile(filepath.Join(dirs[0], tc.first))
+			if err != nil || string(got) != first {
+				t.Fatalf("первый файл в каталоге выдачи изменился: %q, %v", got, err)
+			}
+			if !caseInsensitive {
+				got, err := os.ReadFile(filepath.Join(dirs[0], tc.second))
+				if err != nil || string(got) != second {
+					t.Fatalf("второй файл в каталоге выдачи отличается: %q, %v", got, err)
+				}
+			}
+			t.Logf("регистронезависимый диск: %t", caseInsensitive)
+		})
+	}
+}

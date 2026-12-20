@@ -107,18 +107,31 @@ func (d uiDelivery) instructions() string {
 		"git fetch --no-tags origin " + d.ref,
 		"test \"$(git rev-parse --verify FETCH_HEAD)\" = " + d.commit,
 		fmt.Sprintf("devkit_ui_dir=$(mktemp -d devkit-ui-%s-%s.XXXXXX)", d.task, d.commit[:12]),
+		`devkit_ui_require_unused() {
+    if [ -e "$1" ] || [ -L "$1" ]; then
+        printf 'Коллизия путей при выгрузке макетов. Путь %s уже занят. Измените имена, совпадающие на файловой системе получателя.\n' "$1" >&2
+        return 1
+    fi
+}`,
 	}
-	// Read the selected blobs directly. Checkout filters and archive
-	// attributes may substitute or omit files from the same commit.
+	// Remember exact Git paths. Create each directory component separately
+	// so that a spelling alias cannot reuse another directory on disk.
 	dirs := map[string]bool{".": true}
 	for _, file := range d.files {
-		dir := path.Dir(file)
-		if !dirs[dir] {
-			steps = append(steps, "mkdir -p \"$devkit_ui_dir\"/"+quoteUIPath(dir))
-			dirs[dir] = true
+		dir := ""
+		for _, component := range strings.Split(path.Dir(file), "/") {
+			dir = path.Join(dir, component)
+			if !dirs[dir] {
+				target := "\"$devkit_ui_dir\"/" + quoteUIPath(dir)
+				steps = append(steps, "devkit_ui_require_unused "+target, "mkdir "+target)
+				dirs[dir] = true
+			}
 		}
-		steps = append(steps, "git --no-replace-objects cat-file blob "+quoteUIPath(d.commit+":"+file)+
-			" > \"$devkit_ui_dir\"/"+quoteUIPath(file))
+		// Checkout filters and archive attributes may change the selected
+		// blobs. Direct reads and noclobber preserve what Git delivered.
+		target := "\"$devkit_ui_dir\"/" + quoteUIPath(file)
+		steps = append(steps, "devkit_ui_require_unused "+target,
+			"(set -C; git --no-replace-objects cat-file blob "+quoteUIPath(d.commit+":"+file)+" > "+target+")")
 	}
 	steps = append(steps, "printf 'Каталог с макетами %s\\n' \"$devkit_ui_dir\"")
 	return fmt.Sprintf("Редакция макетов %s в удалённом репозитории %q\n"+

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/gitrun"
-	"github.com/dronrider/devkit/internal/loadfail"
 	"github.com/dronrider/devkit/internal/stage"
 )
 
@@ -81,13 +80,13 @@ func archivedReopenCount(root, upstream, id string) (int, error) {
 func archiveReadFailure(operation string, err error) string {
 	diagnostics := strings.ToLower(err.Error())
 	switch {
-	case loadfail.Shaped(diagnostics):
+	case strings.Contains(diagnostics, "не кончился за") && strings.Contains(diagnostics, "убит вместе с потомками"):
 		return operation + ": истекло время чтения Git"
 	case strings.Contains(diagnostics, "permission denied"), strings.Contains(diagnostics, "operation not permitted"):
 		return operation + ": Git получил отказ в доступе к файлам"
 	case strings.Contains(diagnostics, "needed a single revision"), strings.Contains(diagnostics, "bad object"),
 		strings.Contains(diagnostics, "invalid object"), strings.Contains(diagnostics, "does not exist"),
-		strings.Contains(diagnostics, "not a valid object"):
+		strings.Contains(diagnostics, "not a valid object"), strings.Contains(diagnostics, "exists on disk, but not in"):
 		return operation + ": локальный объект или ссылка отсутствует"
 	default:
 		return operation + ": ошибка локальной команды Git"

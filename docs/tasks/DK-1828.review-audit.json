@@ -1,7 +1,7 @@
 {
   "architecture": {
     "goal": "Не поднимать повторно платную проверку круга задачи, уже закрытого в известной вышестоящей ветке, сохранив проверку нового круга и работу без upstream.",
-    "decision": "Отбор Check читает локальную ссылку Git и архив, а число возвратов в активной и архивной карточках сравнивает общим счётчиком stage.ReopenCount.",
+    "decision": "Отбор Check читает локальную ссылку Git и архив, а число возвратов в активной и архивной карточках сравнивает общим счётчиком stage.ReopenCount. Если архив отсутствует и в рабочем дереве, и в дереве upstream, используется локальная доска.",
     "boundaries": "Статус и круги принадлежат доске и карточкам; taskctl reopen записывает отметку круга. checkrun только читает снимок upstream и локальную карточку, а решение о запуске передаёт существующему Run.",
     "alternative": "Одна проверка наличия строки архива проще, но запретила бы новый круг после локального reopen. Поиск закрывающего коммита сложнее: merge и возврат той же строки искажают сравнение истории.",
     "justification": "Счётчик записывается штатным reopen и различает старый и новый круг без сети. На базе nextCheck проверяет локальную карточку и запускает незавершённый сценарий; при отсутствии upstream это поведение сохраняется.",
@@ -11,12 +11,13 @@
       "internal/checkrun/archive.go:17: Выбор использует локальную tracking-ссылку, строку архива и счётчик reopen.",
       "internal/stage/stage.go:1025: ReopenCount считает машинные отметки в разделе хода работы.",
       "internal/checkrun/archive_test.go:11: Тест проверяет закрытие, локальный новый круг и повторное закрытие в upstream.",
-      "internal/checkrun/archive.go:23: отсутствие upstream и ошибка Git дают разные результаты; известный upstream с нечитаемым архивом не запускает проверку."
+      "internal/checkrun/archive.go:23: отсутствие upstream и ошибка Git дают разные результаты; известный upstream с нечитаемым архивом не запускает проверку.",
+      "internal/checkrun/archive.go:63: archiveAbsent требует подтверждения отсутствия локального файла и пустого успешного ls-tree."
     ]
   },
   "base_sha": "9eccfd87d8d790ef42d4d7d5cf0f2b85bf08d777",
-  "code_hash": "1b2115ffa07afa8f562c5f0f9d045b8267421c39c7be5772057751d76692b5bd",
-  "head_sha": "5d563f728acd8141f176f268ebb0ab42a801d481",
+  "code_hash": "69950f7da1b9d9d7cabe6fc8fcaf3917352efff5b7c80253e4c82e32fb8cd0a1",
+  "head_sha": "0b2d1a476f9bff54799b6c3655d874dcf787893c",
   "id": "DK-1828",
   "rules": [
     {
@@ -74,7 +75,7 @@
                 "text": "taskctl читает число в файле через общий счётчик."
               },
               {
-                "location": "internal/checkrun/archive.go:44",
+                "location": "internal/checkrun/archive.go:47",
                 "text": "checkrun сравнивает локальный круг с архивным."
               }
             ],
@@ -163,7 +164,7 @@
           "facts": {
             "input": [
               {
-                "location": "internal/checkrun/archive_test.go:109",
+                "location": "internal/checkrun/archive_test.go:112",
                 "text": "Локальный Check, круг закрыт в известном upstream.",
                 "case": "закрытый круг в upstream"
               }
@@ -260,7 +261,7 @@
       "evidence": [
         {
           "object": "ARCH-009",
-          "location": "internal/checkrun/archive.go:71",
+          "location": "internal/checkrun/archive.go:83",
           "observation": "Git вызывается через gitrun.RunRawEnv с пределом 2 секунды, gitrun владеет процессом и завершает его.",
           "result": "checked"
         }
@@ -317,7 +318,7 @@
       "evidence": [
         {
           "object": "ARCH-013",
-          "location": "internal/checkrun/archive.go:71",
+          "location": "internal/checkrun/archive.go:83",
           "observation": "Каждый вызов Git только читает данные; повтор не изменяет доску, время ограничено через gitrun.RunRawEnv.",
           "result": "checked"
         }
@@ -636,9 +637,9 @@
       ],
       "evidence": [
         {
-          "object": "internal/checkrun/archive.go:59#archivedReopenCount",
+          "object": "internal/checkrun/archive.go:71#archivedReopenCount",
           "check": "meaning",
-          "location": "internal/checkrun/archive.go:59",
+          "location": "internal/checkrun/archive.go:71",
           "observation": "Функция читает архивную карточку из upstream и возвращает число её отметок возврата либо ошибку.",
           "result": "checked",
           "symbol": "archivedReopenCount",
@@ -647,29 +648,29 @@
               "word": "archived",
               "meaning": "архивная карточка",
               "fact": "читает карточку по пути cardPath",
-              "location": "internal/checkrun/archive.go:72",
+              "location": "internal/checkrun/archive.go:84",
               "result": "checked"
             },
             {
               "word": "Reopen",
               "meaning": "возврат из архива",
               "fact": "использует stage.ReopenCount",
-              "location": "internal/checkrun/archive.go:76",
+              "location": "internal/checkrun/archive.go:88",
               "result": "checked"
             },
             {
               "word": "Count",
               "meaning": "число возвратов",
               "fact": "возвращает int",
-              "location": "internal/checkrun/archive.go:76",
+              "location": "internal/checkrun/archive.go:88",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/checkrun/archive.go:59#archivedReopenCount",
+          "object": "internal/checkrun/archive.go:71#archivedReopenCount",
           "check": "result",
-          "location": "internal/checkrun/archive.go:76",
+          "location": "internal/checkrun/archive.go:88",
           "observation": "Потребитель получает archivedRound, счётчик возвратов архивной карточки, и сравнивает его с локальным.",
           "result": "checked",
           "object_comparison": {
@@ -679,7 +680,7 @@
               "Count"
             ],
             "actual": "ReopenCount",
-            "actual_at": "internal/checkrun/archive.go:76",
+            "actual_at": "internal/checkrun/archive.go:88",
             "proof": {
               "expression": "stage.ReopenCount(doc)",
               "type": "int",
@@ -688,7 +689,7 @@
                   "word": "archived",
                   "role": "context",
                   "fact": {
-                    "location": "internal/checkrun/archive.go:76",
+                    "location": "internal/checkrun/archive.go:88",
                     "text": "Счётчик вычислен для содержимого архивной карточки.",
                     "quote": "return stage.ReopenCount(doc), nil",
                     "value": "stage.ReopenCount(doc)"
@@ -698,7 +699,7 @@
                   "word": "Reopen",
                   "role": "context",
                   "fact": {
-                    "location": "internal/checkrun/archive.go:76",
+                    "location": "internal/checkrun/archive.go:88",
                     "text": "Счётчик вычислен для содержимого архивной карточки.",
                     "quote": "return stage.ReopenCount(doc), nil",
                     "value": "stage.ReopenCount(doc)"
@@ -708,7 +709,7 @@
                   "word": "Count",
                   "role": "object",
                   "fact": {
-                    "location": "internal/checkrun/archive.go:76",
+                    "location": "internal/checkrun/archive.go:88",
                     "text": "Счётчик вычислен для содержимого архивной карточки.",
                     "quote": "return stage.ReopenCount(doc), nil",
                     "value": "stage.ReopenCount(doc)"
@@ -720,21 +721,21 @@
           "result_evidence": {
             "word": "Count",
             "returned": "stage.ReopenCount(doc), nil или 0 и ошибка",
-            "return_at": "internal/checkrun/archive.go:76",
+            "return_at": "internal/checkrun/archive.go:88",
             "consumer": "if localRound > archivedRound {",
-            "consumer_at": "internal/checkrun/archive.go:50",
+            "consumer_at": "internal/checkrun/archive.go:53",
             "flow": {
               "caller": "internal/checkrun/archive.go:19",
-              "call_at": "internal/checkrun/archive.go:46",
+              "call_at": "internal/checkrun/archive.go:49",
               "value": "archivedRound",
               "use_expression": "localRound > archivedRound"
             }
           }
         },
         {
-          "object": "internal/checkrun/archive.go:59#archivedReopenCount",
+          "object": "internal/checkrun/archive.go:71#archivedReopenCount",
           "check": "writes",
-          "location": "internal/checkrun/archive.go:59",
+          "location": "internal/checkrun/archive.go:71",
           "observation": "Только чтение Git-объектов, запись данных отсутствует и имя её не обещает.",
           "result": "not_applicable"
         },
@@ -807,10 +808,10 @@
             "returned": "count типа int",
             "return_at": "internal/stage/stage.go:1042",
             "consumer": "if localRound > 0 {",
-            "consumer_at": "internal/checkrun/archive.go:45",
+            "consumer_at": "internal/checkrun/archive.go:48",
             "flow": {
               "caller": "internal/checkrun/archive.go:19",
-              "call_at": "internal/checkrun/archive.go:44",
+              "call_at": "internal/checkrun/archive.go:47",
               "value": "localRound",
               "use_expression": "localRound > 0"
             }
@@ -927,9 +928,9 @@
           "result": "not_applicable"
         },
         {
-          "object": "internal/checkrun/archive.go:99#archiveGit",
+          "object": "internal/checkrun/archive.go:111#archiveGit",
           "check": "meaning",
-          "location": "internal/checkrun/archive.go:99",
+          "location": "internal/checkrun/archive.go:111",
           "observation": "archiveGit исполняет локальную команду Git для отбора архива и возвращает текст и ошибку.",
           "result": "checked",
           "symbol": "archiveGit",
@@ -945,15 +946,15 @@
               "word": "Git",
               "meaning": "команда git",
               "fact": "вызывает gitrun.RunRawEnv",
-              "location": "internal/checkrun/archive.go:101",
+              "location": "internal/checkrun/archive.go:113",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/checkrun/archive.go:99#archiveGit",
+          "object": "internal/checkrun/archive.go:111#archiveGit",
           "check": "result",
-          "location": "internal/checkrun/archive.go:102",
+          "location": "internal/checkrun/archive.go:114",
           "observation": "out это вывод Git для отбора архива, пробелы по краям удалены; ошибка передана.",
           "result": "checked",
           "object_comparison": {
@@ -962,7 +963,7 @@
               "Git"
             ],
             "actual": "TrimSpace",
-            "actual_at": "internal/checkrun/archive.go:102",
+            "actual_at": "internal/checkrun/archive.go:114",
             "proof": {
               "expression": "strings.TrimSpace(out)",
               "type": "string",
@@ -971,7 +972,7 @@
                   "word": "archive",
                   "role": "context",
                   "fact": {
-                    "location": "internal/checkrun/archive.go:102",
+                    "location": "internal/checkrun/archive.go:114",
                     "text": "Возвращает вывод Git-команды, используемый для проверки архива.",
                     "quote": "return strings.TrimSpace(out), err",
                     "value": "out"
@@ -981,7 +982,7 @@
                   "word": "Git",
                   "role": "context",
                   "fact": {
-                    "location": "internal/checkrun/archive.go:102",
+                    "location": "internal/checkrun/archive.go:114",
                     "text": "Возвращает вывод Git-команды, используемый для проверки архива.",
                     "quote": "return strings.TrimSpace(out), err",
                     "value": "out"
@@ -993,9 +994,9 @@
           "result_evidence": {
             "word": "Git",
             "returned": "strings.TrimSpace(out), err",
-            "return_at": "internal/checkrun/archive.go:102",
+            "return_at": "internal/checkrun/archive.go:114",
             "consumer": "for line := range strings.SplitSeq(archive, \"\\n\") {",
-            "consumer_at": "internal/checkrun/archive.go:40",
+            "consumer_at": "internal/checkrun/archive.go:43",
             "flow": {
               "caller": "internal/checkrun/archive.go:19",
               "call_at": "internal/checkrun/archive.go:35",
@@ -1005,16 +1006,16 @@
           }
         },
         {
-          "object": "internal/checkrun/archive.go:99#archiveGit",
+          "object": "internal/checkrun/archive.go:111#archiveGit",
           "check": "writes",
-          "location": "internal/checkrun/archive.go:99",
+          "location": "internal/checkrun/archive.go:111",
           "observation": "Все вызываемые команды Git в архивном отборе только читают ссылки и объекты; сеть запрещена.",
           "result": "not_applicable"
         },
         {
-          "object": "internal/checkrun/archive.go:80#archiveReadFailure",
+          "object": "internal/checkrun/archive.go:92#archiveReadFailure",
           "check": "meaning",
-          "location": "internal/checkrun/archive.go:80",
+          "location": "internal/checkrun/archive.go:92",
           "observation": "archiveReadFailure формирует безопасную причину отказа чтения данных архива Git.",
           "result": "checked",
           "symbol": "archiveReadFailure",
@@ -1023,29 +1024,29 @@
               "word": "archive",
               "meaning": "архивная операция",
               "fact": "вызывается для чтения архива",
-              "location": "internal/checkrun/archive.go:37",
+              "location": "internal/checkrun/archive.go:40",
               "result": "checked"
             },
             {
               "word": "Read",
               "meaning": "чтение",
               "fact": "сопоставляет ошибку Git",
-              "location": "internal/checkrun/archive.go:81",
+              "location": "internal/checkrun/archive.go:93",
               "result": "checked"
             },
             {
               "word": "Failure",
               "meaning": "отказ",
               "fact": "возвращает строку с классом",
-              "location": "internal/checkrun/archive.go:84",
+              "location": "internal/checkrun/archive.go:96",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/checkrun/archive.go:80#archiveReadFailure",
+          "object": "internal/checkrun/archive.go:92#archiveReadFailure",
           "check": "result",
-          "location": "internal/checkrun/archive.go:96",
+          "location": "internal/checkrun/archive.go:108",
           "observation": "diagnosis это операция и класс отказа чтения Git.",
           "result": "checked",
           "object_comparison": {
@@ -1055,7 +1056,7 @@
               "Failure"
             ],
             "actual": "diagnosis",
-            "actual_at": "internal/checkrun/archive.go:96",
+            "actual_at": "internal/checkrun/archive.go:108",
             "proof": {
               "expression": "diagnosis",
               "type": "string",
@@ -1064,7 +1065,7 @@
                   "word": "archive",
                   "role": "context",
                   "fact": {
-                    "location": "internal/checkrun/archive.go:96",
+                    "location": "internal/checkrun/archive.go:108",
                     "text": "diagnosis содержит операцию чтения и класс отказа.",
                     "quote": "return diagnosis",
                     "value": "diagnosis"
@@ -1074,7 +1075,7 @@
                   "word": "Read",
                   "role": "context",
                   "fact": {
-                    "location": "internal/checkrun/archive.go:96",
+                    "location": "internal/checkrun/archive.go:108",
                     "text": "diagnosis содержит операцию чтения и класс отказа.",
                     "quote": "return diagnosis",
                     "value": "diagnosis"
@@ -1084,7 +1085,7 @@
                   "word": "Failure",
                   "role": "object",
                   "fact": {
-                    "location": "internal/checkrun/archive.go:96",
+                    "location": "internal/checkrun/archive.go:108",
                     "text": "diagnosis содержит операцию чтения и класс отказа.",
                     "quote": "return diagnosis",
                     "value": "diagnosis"
@@ -1096,21 +1097,21 @@
           "result_evidence": {
             "word": "Failure",
             "returned": "diagnosis = operation + \": \" + reason",
-            "return_at": "internal/checkrun/archive.go:96",
+            "return_at": "internal/checkrun/archive.go:108",
             "consumer": "return archiveReadFailure(\"архив вышестоящей ветки не читается\", err)",
-            "consumer_at": "internal/checkrun/archive.go:37",
+            "consumer_at": "internal/checkrun/archive.go:40",
             "flow": {
               "caller": "internal/checkrun/archive.go:19",
-              "call_at": "internal/checkrun/archive.go:37",
+              "call_at": "internal/checkrun/archive.go:40",
               "value": "",
               "use_expression": "archiveReadFailure(\"архив вышестоящей ветки не читается\", err)"
             }
           }
         },
         {
-          "object": "internal/checkrun/archive.go:80#archiveReadFailure",
+          "object": "internal/checkrun/archive.go:92#archiveReadFailure",
           "check": "writes",
-          "location": "internal/checkrun/archive.go:80",
+          "location": "internal/checkrun/archive.go:92",
           "observation": "Функция только формирует строку и не записывает данные.",
           "result": "not_applicable"
         },
@@ -1126,42 +1127,42 @@
               "word": "Test",
               "meaning": "тест Go",
               "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
-              "location": "internal/checkrun/archive_test.go:112",
+              "location": "internal/checkrun/archive_test.go:115",
               "result": "checked"
             },
             {
               "word": "Run",
               "meaning": "подъём проверки",
               "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
-              "location": "internal/checkrun/archive_test.go:112",
+              "location": "internal/checkrun/archive_test.go:115",
               "result": "checked"
             },
             {
               "word": "Skips",
               "meaning": "пропуск подъёма",
               "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
-              "location": "internal/checkrun/archive_test.go:112",
+              "location": "internal/checkrun/archive_test.go:115",
               "result": "checked"
             },
             {
               "word": "Unmerged",
               "meaning": "закрытие ещё не слито в локальную ветку",
               "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
-              "location": "internal/checkrun/archive_test.go:112",
+              "location": "internal/checkrun/archive_test.go:115",
               "result": "checked"
             },
             {
               "word": "Upstream",
               "meaning": "вышестоящая ветка Git",
               "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
-              "location": "internal/checkrun/archive_test.go:112",
+              "location": "internal/checkrun/archive_test.go:115",
               "result": "checked"
             },
             {
               "word": "Closure",
               "meaning": "закрытая задача",
               "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
-              "location": "internal/checkrun/archive_test.go:112",
+              "location": "internal/checkrun/archive_test.go:115",
               "result": "checked"
             }
           ]
@@ -1185,21 +1186,21 @@
               "word": "test",
               "meaning": "вспомогательная тестовая процедура",
               "fact": "Вспомогательная проверка составляет варианты закрытия в upstream и проверяет Run.",
-              "location": "internal/checkrun/archive_test.go:109",
+              "location": "internal/checkrun/archive_test.go:112",
               "result": "checked"
             },
             {
               "word": "Upstream",
               "meaning": "вышестоящая ветка Git",
               "fact": "Вспомогательная проверка составляет варианты закрытия в upstream и проверяет Run.",
-              "location": "internal/checkrun/archive_test.go:109",
+              "location": "internal/checkrun/archive_test.go:112",
               "result": "checked"
             },
             {
               "word": "Closure",
               "meaning": "закрытая задача",
               "fact": "Вспомогательная проверка составляет варианты закрытия в upstream и проверяет Run.",
-              "location": "internal/checkrun/archive_test.go:109",
+              "location": "internal/checkrun/archive_test.go:112",
               "result": "checked"
             }
           ]
@@ -1261,109 +1262,6 @@
           "check": "result",
           "location": "tools/shipctl/checkrun_test.go:272",
           "observation": "Тестовая функция не возвращает прикладной результат; t.Fatalf фиксирует отказ проверки.",
-          "result": "not_applicable"
-        },
-        {
-          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
-          "check": "meaning",
-          "location": "internal/checkrun/archive.go:19",
-          "observation": "Имя называет причину пропуска проверки по upstream; функция отдаёт текст причины или пустую строку при допуске, состояние не пишет.",
-          "result": "checked",
-          "symbol": "upstreamCheckReason",
-          "word_checks": [
-            {
-              "word": "upstream",
-              "meaning": "вышестоящая ветка",
-              "fact": "читает tracking ref и архив",
-              "location": "internal/checkrun/archive.go:24",
-              "result": "checked"
-            },
-            {
-              "word": "Check",
-              "meaning": "отбор проверки",
-              "fact": "nextCheck возвращает причину пропуска",
-              "location": "internal/checkrun/checkrun.go:120",
-              "result": "checked"
-            },
-            {
-              "word": "Reason",
-              "meaning": "причина пропуска",
-              "fact": "возвращает текст причины или пустую строку",
-              "location": "internal/checkrun/archive.go:54",
-              "result": "checked"
-            }
-          ]
-        },
-        {
-          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
-          "check": "result",
-          "location": "internal/checkrun/archive.go:26",
-          "observation": "archiveReadFailure возвращает причину пропуска проверки upstream; пустая строка означает допуск.",
-          "result": "checked",
-          "object_comparison": {
-            "expected": [
-              "upstream",
-              "Check",
-              "Reason"
-            ],
-            "actual": "archiveReadFailure",
-            "actual_at": "internal/checkrun/archive.go:26",
-            "proof": {
-              "expression": "archiveReadFailure(unreadableUpstream, err)",
-              "type": "string",
-              "words": [
-                {
-                  "word": "upstream",
-                  "role": "context",
-                  "fact": {
-                    "location": "internal/checkrun/archive.go:26",
-                    "text": "Причина вызвана отказом чтения вышестоящей ветки при отборе проверки.",
-                    "quote": "return archiveReadFailure(unreadableUpstream, err)",
-                    "value": "archiveReadFailure(unreadableUpstream, err)"
-                  }
-                },
-                {
-                  "word": "Check",
-                  "role": "context",
-                  "fact": {
-                    "location": "internal/checkrun/archive.go:26",
-                    "text": "Причина вызвана отказом чтения вышестоящей ветки при отборе проверки.",
-                    "quote": "return archiveReadFailure(unreadableUpstream, err)",
-                    "value": "archiveReadFailure(unreadableUpstream, err)"
-                  }
-                },
-                {
-                  "word": "Reason",
-                  "role": "object",
-                  "fact": {
-                    "location": "internal/checkrun/archive.go:26",
-                    "text": "Причина вызвана отказом чтения вышестоящей ветки при отборе проверки.",
-                    "quote": "return archiveReadFailure(unreadableUpstream, err)",
-                    "value": "archiveReadFailure(unreadableUpstream, err)"
-                  }
-                }
-              ]
-            }
-          },
-          "result_evidence": {
-            "word": "Reason",
-            "returned": "archiveReadFailure(unreadableUpstream, err), иные причины пропуска или пустая строка",
-            "return_at": "internal/checkrun/archive.go:26",
-            "consumer": "return verifyDeploy, why",
-            "consumer_at": "internal/checkrun/checkrun.go:121",
-            "flow": {
-              "caller": "internal/checkrun/checkrun.go:98",
-              "call_at": "internal/checkrun/checkrun.go:120",
-              "value": "why",
-              "use_expression": "why"
-            }
-          }
-        },
-        {
-          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
-          "check": "writes",
-          "location": "internal/checkrun/archive.go:19",
-          "observation": "Имя не обещает запись, а тело только читает карточку и локальные Git объекты через gitrun.",
           "result": "not_applicable"
         },
         {
@@ -2107,6 +2005,194 @@
               "role": "destination"
             }
           }
+        },
+        {
+          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
+          "check": "meaning",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "Имя называет причину пропуска проверки по upstream; функция отдаёт текст причины или пустую строку при допуске, состояние не пишет.",
+          "result": "checked",
+          "symbol": "upstreamCheckReason",
+          "word_checks": [
+            {
+              "word": "upstream",
+              "meaning": "вышестоящая ветка",
+              "fact": "читает tracking ref и архив",
+              "location": "internal/checkrun/archive.go:24",
+              "result": "checked"
+            },
+            {
+              "word": "Check",
+              "meaning": "отбор проверки",
+              "fact": "nextCheck возвращает причину пропуска",
+              "location": "internal/checkrun/checkrun.go:120",
+              "result": "checked"
+            },
+            {
+              "word": "Reason",
+              "meaning": "причина пропуска",
+              "fact": "возвращает текст причины или пустую строку",
+              "location": "internal/checkrun/archive.go:57",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
+          "check": "result",
+          "location": "internal/checkrun/archive.go:26",
+          "observation": "archiveReadFailure возвращает причину пропуска проверки upstream; пустая строка означает допуск.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "upstream",
+              "Check",
+              "Reason"
+            ],
+            "actual": "archiveReadFailure",
+            "actual_at": "internal/checkrun/archive.go:26",
+            "proof": {
+              "expression": "archiveReadFailure(unreadableUpstream, err)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "upstream",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:26",
+                    "text": "Причина вызвана отказом чтения вышестоящей ветки при отборе проверки.",
+                    "quote": "return archiveReadFailure(unreadableUpstream, err)",
+                    "value": "archiveReadFailure(unreadableUpstream, err)"
+                  }
+                },
+                {
+                  "word": "Check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:26",
+                    "text": "Причина вызвана отказом чтения вышестоящей ветки при отборе проверки.",
+                    "quote": "return archiveReadFailure(unreadableUpstream, err)",
+                    "value": "archiveReadFailure(unreadableUpstream, err)"
+                  }
+                },
+                {
+                  "word": "Reason",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:26",
+                    "text": "Причина вызвана отказом чтения вышестоящей ветки при отборе проверки.",
+                    "quote": "return archiveReadFailure(unreadableUpstream, err)",
+                    "value": "archiveReadFailure(unreadableUpstream, err)"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Reason",
+            "returned": "archiveReadFailure(unreadableUpstream, err), иные причины пропуска или пустая строка",
+            "return_at": "internal/checkrun/archive.go:26",
+            "consumer": "return verifyDeploy, why",
+            "consumer_at": "internal/checkrun/checkrun.go:121",
+            "flow": {
+              "caller": "internal/checkrun/checkrun.go:98",
+              "call_at": "internal/checkrun/checkrun.go:120",
+              "value": "why",
+              "use_expression": "why"
+            }
+          }
+        },
+        {
+          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
+          "check": "writes",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "Имя не обещает запись, а тело только читает карточку и локальные Git объекты через gitrun.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/checkrun/archive.go:63#archiveAbsent",
+          "check": "meaning",
+          "location": "internal/checkrun/archive.go:63",
+          "observation": "archiveAbsent проверяет отсутствие архива в рабочем дереве и в дереве upstream, а при ошибке не подтверждает отсутствие.",
+          "result": "checked",
+          "symbol": "archiveAbsent",
+          "word_checks": [
+            {
+              "word": "archive",
+              "meaning": "файл архива доски",
+              "fact": "проверяет archivePath в файловой системе и дереве Git",
+              "location": "internal/checkrun/archive.go:67",
+              "result": "checked"
+            },
+            {
+              "word": "Absent",
+              "meaning": "отсутствует в обоих местах",
+              "fact": "требует IsNotExist и пустой успешный результат ls-tree",
+              "location": "internal/checkrun/archive.go:68",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive.go:63#archiveAbsent",
+          "check": "result",
+          "location": "internal/checkrun/archive.go:68",
+          "observation": "Выражение err == nil && entry == \"\" истинно лишь после подтверждения отсутствия локального файла.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "archive",
+              "Absent"
+            ],
+            "actual": "err == nil && entry == \"\"",
+            "actual_at": "internal/checkrun/archive.go:68",
+            "proof": {
+              "expression": "err == nil && entry == \"\"",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "archive",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:68",
+                    "text": "Успешная пустая выборка и предыдущая проверка IsNotExist подтверждают отсутствие.",
+                    "quote": "return err == nil && entry == \"\"",
+                    "value": "err == nil && entry == \"\""
+                  }
+                },
+                {
+                  "word": "Absent",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:68",
+                    "text": "Успешная пустая выборка и предыдущая проверка IsNotExist подтверждают отсутствие.",
+                    "quote": "return err == nil && entry == \"\"",
+                    "value": "err == nil && entry == \"\""
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Absent",
+            "returned": "err == nil && entry == \"\"",
+            "return_at": "internal/checkrun/archive.go:68",
+            "consumer": "upstreamCheckReason",
+            "consumer_at": "internal/checkrun/archive.go:37",
+            "flow": {
+              "caller": "internal/checkrun/archive.go:19",
+              "call_at": "internal/checkrun/archive.go:37",
+              "value": "",
+              "use_expression": "archiveAbsent(root, upstream)"
+            }
+          }
+        },
+        {
+          "object": "internal/checkrun/archive.go:63#archiveAbsent",
+          "check": "writes",
+          "location": "internal/checkrun/archive.go:63",
+          "observation": "Только os.Lstat и Git ls-tree; запись данных не выполняется.",
+          "result": "not_applicable"
         }
       ],
       "files": [
@@ -2114,9 +2200,10 @@
           "path": "internal/checkrun/archive.go",
           "objects": [
             "internal/checkrun/archive.go:19#upstreamCheckReason",
-            "internal/checkrun/archive.go:59#archivedReopenCount",
-            "internal/checkrun/archive.go:80#archiveReadFailure",
-            "internal/checkrun/archive.go:99#archiveGit"
+            "internal/checkrun/archive.go:63#archiveAbsent",
+            "internal/checkrun/archive.go:71#archivedReopenCount",
+            "internal/checkrun/archive.go:92#archiveReadFailure",
+            "internal/checkrun/archive.go:111#archiveGit"
           ]
         },
         {
@@ -2146,7 +2233,7 @@
         },
         {
           "path": "tools/shipctl/README.md",
-          "reason": "В изменении файла нет Go-функции."
+          "reason": "В изменении файла нет объявления функции Go."
         },
         {
           "path": "tools/shipctl/checkrun_test.go",
@@ -2165,9 +2252,10 @@
       "id": "common-style:STYLE-001",
       "objects": [
         "internal/checkrun/archive.go:19#upstreamCheckReason",
-        "internal/checkrun/archive.go:59#archivedReopenCount",
-        "internal/checkrun/archive.go:80#archiveReadFailure",
-        "internal/checkrun/archive.go:99#archiveGit",
+        "internal/checkrun/archive.go:63#archiveAbsent",
+        "internal/checkrun/archive.go:71#archivedReopenCount",
+        "internal/checkrun/archive.go:92#archiveReadFailure",
+        "internal/checkrun/archive.go:111#archiveGit",
         "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
         "internal/checkrun/archive_test.go:16#testUpstreamClosure",
         "internal/checkrun/checkrun.go:98#nextCheck",
@@ -2177,7 +2265,7 @@
         "tools/taskctl/reopen.go:37#cmdReopen",
         "tools/taskctl/reopen.go:174#reopenCountFile"
       ],
-      "reason": "Все цели проверены по назначению, результату и записи; доказательства внесены через audit-record.",
+      "reason": "Все 13 целей проверены по смыслу, результату и записи.",
       "result": "checked",
       "source": "common-style",
       "targets": [
@@ -2187,19 +2275,24 @@
           "location": "internal/checkrun/archive.go:19"
         },
         {
-          "object": "internal/checkrun/archive.go:59#archivedReopenCount",
+          "object": "internal/checkrun/archive.go:63#archiveAbsent",
+          "symbol": "archiveAbsent",
+          "location": "internal/checkrun/archive.go:63"
+        },
+        {
+          "object": "internal/checkrun/archive.go:71#archivedReopenCount",
           "symbol": "archivedReopenCount",
-          "location": "internal/checkrun/archive.go:59"
+          "location": "internal/checkrun/archive.go:71"
         },
         {
-          "object": "internal/checkrun/archive.go:80#archiveReadFailure",
+          "object": "internal/checkrun/archive.go:92#archiveReadFailure",
           "symbol": "archiveReadFailure",
-          "location": "internal/checkrun/archive.go:80"
+          "location": "internal/checkrun/archive.go:92"
         },
         {
-          "object": "internal/checkrun/archive.go:99#archiveGit",
+          "object": "internal/checkrun/archive.go:111#archiveGit",
           "symbol": "archiveGit",
-          "location": "internal/checkrun/archive.go:99"
+          "location": "internal/checkrun/archive.go:111"
         },
         {
           "object": "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
@@ -2265,7 +2358,7 @@
       "evidence": [
         {
           "object": "STYLE-003",
-          "location": "internal/checkrun/archive.go:44",
+          "location": "internal/checkrun/archive.go:47",
           "observation": "Круг выражен единым ReopenCount, который использует taskctl; archivedRound и localRound отражают сопоставляемые счётчики.",
           "result": "checked"
         }
@@ -2281,7 +2374,7 @@
       "evidence": [
         {
           "object": "STYLE-004",
-          "location": "internal/checkrun/archive.go:73",
+          "location": "internal/checkrun/archive.go:85",
           "observation": "Предел передан типизированным выражением 2*time.Second; иных изменённых единиц измерения нет.",
           "result": "checked"
         }
@@ -2297,7 +2390,7 @@
       "evidence": [
         {
           "object": "STYLE-005",
-          "location": "internal/checkrun/archive.go:59",
+          "location": "internal/checkrun/archive.go:71",
           "observation": "Публичный ReopenCount называет результат, имена коротких локальных циклов line и file отражают область.",
           "result": "checked"
         }
@@ -2524,7 +2617,7 @@
       "evidence": [
         {
           "object": "STYLE-014",
-          "location": "internal/checkrun/archive.go:84",
+          "location": "internal/checkrun/archive.go:96",
           "observation": "Сообщение называет операцию и класс отказа Git; при отсутствии карточки назван файл, при иных отказах передана причина.",
           "result": "checked"
         }
@@ -2540,14 +2633,14 @@
       "evidence": [
         {
           "object": "internal/checkrun/archive.go:17",
-          "location": "internal/checkrun/archive.go:44",
+          "location": "internal/checkrun/archive.go:47",
           "observation": "Счётчики карточек сравниваются, а маркер пишет taskctl reopen.",
           "result": "checked",
           "comment_quote": "upstreamCheckReason сверяет локальный круг с кругом архивной карточки в известной вышестоящей ветке.",
           "facts": {
             "claim": [
               {
-                "location": "internal/checkrun/archive.go:44",
+                "location": "internal/checkrun/archive.go:47",
                 "text": "Счётчики карточек сравниваются, а маркер пишет taskctl reopen.",
                 "quote": "upstreamCheckReason сверяет локальный круг с кругом архивной карточки в известной вышестоящей ветке.",
                 "value": "localRound",
@@ -2563,22 +2656,22 @@
             ],
             "purpose": [
               {
-                "location": "internal/checkrun/archive.go:44",
+                "location": "internal/checkrun/archive.go:47",
                 "text": "Поясняет контракт или сохраняемое ограничение: Счётчики карточек сравниваются, а маркер пишет taskctl reopen."
               }
             ]
           }
         },
         {
-          "object": "internal/checkrun/archive.go:65",
-          "location": "internal/checkrun/archive.go:65",
+          "object": "internal/checkrun/archive.go:77",
+          "location": "internal/checkrun/archive.go:77",
           "observation": "При отсутствии файла в годовом архиве используется прежнее расположение в docs/tasks.",
           "result": "checked",
           "comment_quote": "старый архив оставлял карточку здесь",
           "facts": {
             "claim": [
               {
-                "location": "internal/checkrun/archive.go:65",
+                "location": "internal/checkrun/archive.go:77",
                 "text": "При отсутствии файла в годовом архиве используется прежнее расположение в docs/tasks.",
                 "quote": "старый архив оставлял карточку здесь",
                 "value": "cardPath",
@@ -2587,7 +2680,7 @@
             ],
             "purpose": [
               {
-                "location": "internal/checkrun/archive.go:65",
+                "location": "internal/checkrun/archive.go:77",
                 "text": "Поясняет контракт или сохраняемое ограничение: При отсутствии файла в годовом архиве используется прежнее расположение в docs/tasks."
               }
             ]
@@ -2666,15 +2759,15 @@
           }
         },
         {
-          "object": "internal/checkrun/archive.go:79",
-          "location": "internal/checkrun/archive.go:95",
+          "object": "internal/checkrun/archive.go:91",
+          "location": "internal/checkrun/archive.go:107",
           "observation": "Классификатор возвращает тип без сырой ошибки Git.",
           "result": "checked",
           "comment_quote": "archiveReadFailure сообщает тип сбоя, не выводя сырые аргументы и диагностику Git.",
           "facts": {
             "claim": [
               {
-                "location": "internal/checkrun/archive.go:95",
+                "location": "internal/checkrun/archive.go:107",
                 "text": "Возвращаемая diagnosis собирается только из operation и фиксированного класса reason.",
                 "quote": "archiveReadFailure сообщает тип сбоя, не выводя сырые аргументы и диагностику Git.",
                 "value": "diagnosis",
@@ -2683,8 +2776,32 @@
             ],
             "purpose": [
               {
-                "location": "internal/checkrun/archive.go:95",
+                "location": "internal/checkrun/archive.go:107",
                 "text": "Документирует намеренное исключение сырой диагностики из результата."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/archive.go:62",
+          "location": "internal/checkrun/archive.go:68",
+          "observation": "Функция возвращает true лишь при отсутствии локального файла и пустом успешном ls-tree.",
+          "result": "checked",
+          "comment_quote": "archiveAbsent отличает проект без архива от сбоя чтения известного архива.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/checkrun/archive.go:68",
+                "text": "Успешное пустое дерево отличает отсутствие от ошибки чтения.",
+                "quote": "archiveAbsent отличает проект без архива от сбоя чтения известного архива.",
+                "value": "entry",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/checkrun/archive.go:64",
+                "text": "Поясняет, почему отсутствие проверяется в двух независимых источниках."
               }
             ]
           }
@@ -2695,13 +2812,14 @@
           "path": "internal/checkrun/archive.go",
           "objects": [
             "internal/checkrun/archive.go:17",
-            "internal/checkrun/archive.go:65",
-            "internal/checkrun/archive.go:79"
+            "internal/checkrun/archive.go:62",
+            "internal/checkrun/archive.go:77",
+            "internal/checkrun/archive.go:91"
           ]
         },
         {
           "path": "internal/checkrun/archive_test.go",
-          "reason": "Новых или изменённых комментариев к функции Go в файле нет."
+          "reason": "В изменении файла нет блока комментария к Go-функции."
         },
         {
           "path": "internal/checkrun/checkrun.go",
@@ -2711,7 +2829,7 @@
         },
         {
           "path": "internal/checkrun/checkrun_test.go",
-          "reason": "Новых или изменённых комментариев к функции Go в файле нет."
+          "reason": "В изменении файла нет блока комментария к Go-функции."
         },
         {
           "path": "internal/stage/stage.go",
@@ -2721,7 +2839,7 @@
         },
         {
           "path": "tools/shipctl/README.md",
-          "reason": "Новых или изменённых комментариев к функции Go в файле нет."
+          "reason": "В изменении файла нет блока комментария к Go-функции."
         },
         {
           "path": "tools/shipctl/checkrun_test.go",
@@ -2731,19 +2849,20 @@
         },
         {
           "path": "tools/taskctl/reopen.go",
-          "reason": "Новых или изменённых комментариев к функции Go в файле нет."
+          "reason": "В изменении файла нет блока комментария к Go-функции."
         }
       ],
       "id": "common-style:STYLE-015",
       "objects": [
         "internal/checkrun/archive.go:17",
-        "internal/checkrun/archive.go:65",
-        "internal/checkrun/archive.go:79",
+        "internal/checkrun/archive.go:62",
+        "internal/checkrun/archive.go:77",
+        "internal/checkrun/archive.go:91",
         "internal/checkrun/checkrun.go:97",
         "internal/stage/stage.go:1024",
         "tools/shipctl/checkrun_test.go:271"
       ],
-      "reason": "Комментарии сопоставлены с реализацией.",
+      "reason": "Новый комментарий и прежние затронутые комментарии сверены с кодом.",
       "result": "checked",
       "source": "common-style",
       "targets": [
@@ -2757,17 +2876,25 @@
           ]
         },
         {
-          "object": "internal/checkrun/archive.go:65",
+          "object": "internal/checkrun/archive.go:62",
+          "symbol": "archiveAbsent",
+          "location": "internal/checkrun/archive.go:62",
+          "comment_fragments": [
+            "archiveAbsent отличает проект без архива от сбоя чтения известного архива."
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive.go:77",
           "symbol": "archivedReopenCount",
-          "location": "internal/checkrun/archive.go:65",
+          "location": "internal/checkrun/archive.go:77",
           "comment_fragments": [
             "старый архив оставлял карточку здесь"
           ]
         },
         {
-          "object": "internal/checkrun/archive.go:79",
+          "object": "internal/checkrun/archive.go:91",
           "symbol": "archiveReadFailure",
-          "location": "internal/checkrun/archive.go:79",
+          "location": "internal/checkrun/archive.go:91",
           "comment_fragments": [
             "archiveReadFailure сообщает тип сбоя, не выводя сырые аргументы и диагностику Git."
           ]
@@ -2856,7 +2983,7 @@
         {
           "object": "TestRunSkipsUnmergedUpstreamClosure",
           "location": "internal/checkrun/archive_test.go:11",
-          "observation": "На 5d563f728 regcheck с базой 9eccfd87d и тестами internal/checkrun/archive_test.go, internal/checkrun/checkrun_test.go, фильтр TestRunSkipsUnmergedUpstreamClosure|TestNeedReportsUnreadableTaskFile завершился 0; лог checkrun-finish.log.",
+          "observation": "На 0b2d1a476 официальный regcheck с базой 9eccfd87d и тестами internal/checkrun/archive_test.go, internal/checkrun/checkrun_test.go завершился 0; журнал /tmp/devkit-checkrun-fix.0FBwfJ/archive-less.log.",
           "result": "checked"
         }
       ],

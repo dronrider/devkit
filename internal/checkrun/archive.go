@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/gitrun"
+	"github.com/dronrider/devkit/internal/loadfail"
 	"github.com/dronrider/devkit/internal/stage"
 )
 
@@ -20,21 +21,21 @@ func upstreamCheckReason(root, id, doc string) string {
 	if _, err := os.Lstat(filepath.Join(root, ".git")); os.IsNotExist(err) {
 		return ""
 	}
-	const unreadableUpstream = "вышестоящая ветка не читается: обновите локальные данные Git"
+	const unreadableUpstream = "вышестоящая ветка не читается"
 	ref, err := archiveGit(root, "for-each-ref", "--format=%(if:equals=*)%(HEAD)%(then)%(upstream)%(end)", "refs/heads")
 	if err != nil {
-		return unreadableUpstream
+		return archiveReadFailure(unreadableUpstream, err)
 	}
 	if ref == "" {
 		return ""
 	}
 	upstream, err := archiveGit(root, "rev-parse", "--verify", ref+"^{commit}")
 	if err != nil {
-		return unreadableUpstream
+		return archiveReadFailure(unreadableUpstream, err)
 	}
 	archive, err := archiveGit(root, "show", upstream+":"+archivePath)
 	if err != nil {
-		return "архив вышестоящей ветки не читается: обновите локальные данные Git"
+		return archiveReadFailure("архив вышестоящей ветки не читается", err)
 	}
 	marker := "| " + id + " |"
 	for line := range strings.SplitSeq(archive, "\n") {
@@ -45,7 +46,7 @@ func upstreamCheckReason(root, id, doc string) string {
 		if localRound > 0 {
 			archivedRound, err := archivedReopenCount(root, upstream, id)
 			if err != nil {
-				return "архивная карточка не читается: обновите локальные данные Git"
+				return archiveReadFailure("архивная карточка не читается", err)
 			}
 			if localRound > archivedRound {
 				return ""
@@ -76,8 +77,25 @@ func archivedReopenCount(root, upstream, id string) (int, error) {
 	return stage.ReopenCount(doc), nil
 }
 
+// archiveReadFailure сообщает тип сбоя, не выводя сырые аргументы и диагностику Git.
+func archiveReadFailure(operation string, err error) string {
+	diagnostics := strings.ToLower(err.Error())
+	switch {
+	case loadfail.Shaped(diagnostics):
+		return operation + ": истекло время чтения Git"
+	case strings.Contains(diagnostics, "permission denied"), strings.Contains(diagnostics, "operation not permitted"):
+		return operation + ": Git получил отказ в доступе к файлам"
+	case strings.Contains(diagnostics, "needed a single revision"), strings.Contains(diagnostics, "bad object"),
+		strings.Contains(diagnostics, "invalid object"), strings.Contains(diagnostics, "does not exist"),
+		strings.Contains(diagnostics, "not a valid object"):
+		return operation + ": локальный объект или ссылка отсутствует"
+	default:
+		return operation + ": ошибка локальной команды Git"
+	}
+}
+
 func archiveGit(root string, args ...string) (string, error) {
-	localOnly := []string{"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL="}
+	localOnly := []string{"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "LC_ALL=C"}
 	out, err := gitrun.RunRawEnv(root, args, localOnly, 2*time.Second)
 	return strings.TrimSpace(out), err
 }

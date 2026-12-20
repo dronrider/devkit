@@ -70,7 +70,7 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 	run(true)
 	git("config", "branch.main.remote", ".")
 	git("config", "branch.main.merge", "refs/heads/unavailable")
-	if got := run(false); !strings.Contains(got.Line, "вышестоящая ветка не читается") {
+	if got := run(false); !strings.Contains(got.Line, "вышестоящая ветка не читается: локальный объект или ссылка отсутствует") {
 		t.Fatalf("не названа причина пропуска: %+v", got)
 	}
 	git("branch", "--set-upstream-to=upstream", "main")
@@ -79,7 +79,7 @@ func testUpstreamClosure(t *testing.T, closeInMerge bool) {
 	git("rm", "docs/TASKS-archive.md")
 	git("commit", "-m", "Архив отсутствует в известной ветке")
 	git("switch", "main")
-	if got := run(false); !strings.Contains(got.Line, "архив вышестоящей ветки не читается") {
+	if got := run(false); !strings.Contains(got.Line, "архив вышестоящей ветки не читается: локальный объект или ссылка отсутствует") {
 		t.Fatalf("не названа причина пропуска: %+v", got)
 	}
 

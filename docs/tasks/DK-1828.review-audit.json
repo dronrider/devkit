@@ -1,0 +1,3706 @@
+{
+  "architecture": {
+    "goal": "Не поднимать повторно платную проверку круга задачи, уже закрытого в известной вышестоящей ветке, сохранив проверку нового круга и работу без upstream.",
+    "decision": "Отбор Check читает локальную ссылку Git и архив, а число возвратов в активной и архивной карточках сравнивает общим счётчиком stage.ReopenCount.",
+    "boundaries": "Статус и круги принадлежат доске и карточкам; taskctl reopen записывает отметку круга. checkrun только читает снимок upstream и локальную карточку, а решение о запуске передаёт существующему Run.",
+    "alternative": "Одна проверка наличия строки архива проще, но запретила бы новый круг после локального reopen. Поиск закрывающего коммита сложнее: merge и возврат той же строки искажают сравнение истории.",
+    "justification": "Счётчик записывается штатным reopen и различает старый и новый круг без сети. На базе nextCheck проверяет локальную карточку и запускает незавершённый сценарий; при отсутствии upstream это поведение сохраняется.",
+    "result": "checked",
+    "evidence": [
+      "internal/checkrun/checkrun.go:116: nextCheck получает причину пропуска до подъёма исполнителя.",
+      "internal/checkrun/archive.go:17: Выбор использует локальную tracking-ссылку, строку архива и счётчик reopen.",
+      "internal/stage/stage.go:1025: ReopenCount считает машинные отметки в разделе хода работы.",
+      "internal/checkrun/archive_test.go:11: Тест проверяет закрытие, локальный новый круг и повторное закрытие в upstream.",
+      "internal/checkrun/archive.go:23: отсутствие upstream и ошибка Git дают разные результаты; известный upstream с нечитаемым архивом не запускает проверку."
+    ]
+  },
+  "base_sha": "9eccfd87d8d790ef42d4d7d5cf0f2b85bf08d777",
+  "code_hash": "1b2115ffa07afa8f562c5f0f9d045b8267421c39c7be5772057751d76692b5bd",
+  "head_sha": "5d563f728acd8141f176f268ebb0ab42a801d481",
+  "id": "DK-1828",
+  "rules": [
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-001",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "upstreamCheckReason выполняет отбор для checkrun; stage.ReopenCount выделяет общий счётчик для taskctl и checkrun.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-001",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-002",
+          "location": "internal/checkrun/archive.go:14",
+          "observation": "checkrun вызывает экспортированные gitrun.RunRawEnv и stage.ReopenCount; taskctl использует тот же контракт счётчика.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-002",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/stage/stage.go:1025#ReopenCount",
+          "symbol": "ReopenCount",
+          "location": "internal/stage/stage.go:1025",
+          "observation": "Единый счётчик отметок доступен taskctl и checkrun через публичную функцию stage.",
+          "result": "checked",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/stage/stage.go:1025",
+                "text": "Общая функция считает отметки.",
+                "quote": "func ReopenCount(text string) int {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/taskctl/reopen.go:182",
+                "text": "taskctl читает число в файле через общий счётчик."
+              },
+              {
+                "location": "internal/checkrun/archive.go:44",
+                "text": "checkrun сравнивает локальный круг с архивным."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/stage/stage.go:1022",
+                "text": "Формат отметки и раздела относится к предмету этапов доски.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/taskctl/reopen.go:182",
+                "text": "Прежняя реализация перенесена в общий пакет без изменения формата."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/stage/stage.go:1025",
+                "text": "Пакет stage уже владеет разбором этапов и отметок.",
+                "value": "internal/stage"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-003",
+      "objects": [
+        "internal/stage/stage.go:1025#ReopenCount"
+      ],
+      "reason": "Счётчик перенесён из taskctl в общий stage, оба потребителя используют одну реализацию.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-004",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "Нового интерфейса или зависимости вне существующего gitrun и stage нет; общее чтение Git даёт защиту от сетевого доступа и таймаут.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-004",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются."
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": [
+        {
+          "object": "shipctl check-run: закрытый круг",
+          "result": "checked",
+          "check": "schema",
+          "location": "internal/checkrun/checkrun.go:365",
+          "observation": "Report задаёт тип полей ответа.",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/checkrun/checkrun.go:365",
+                "text": "Структура Report сериализуется как объект.",
+                "quote": "type Report struct {",
+                "case": "закрытый круг в upstream",
+                "forms": [
+                  "объект JSON с id и line строками и failed и raised логическими значениями"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "shipctl check-run: закрытый круг",
+          "result": "checked",
+          "check": "output",
+          "location": "tools/shipctl/checkrun.go:251",
+          "observation": "CLI сериализует отчёты с причиной и двумя признаками.",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/checkrun/archive_test.go:109",
+                "text": "Локальный Check, круг закрыт в известном upstream.",
+                "case": "закрытый круг в upstream"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/shipctl/checkrun.go:251",
+                "text": "На двух снимках JSON содержит причину архива, raised=false и failed=false.",
+                "case": "закрытый круг в upstream",
+                "forms": [
+                  "объект JSON с id и line строками и failed и raised логическими значениями"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "shipctl check-run: закрытый круг",
+          "result": "checked",
+          "check": "consumer",
+          "location": "docs/tasks/DK-1828.md:9",
+          "observation": "Тик получает причину без запуска проверяющего.",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:9",
+                "text": "Потребитель ожидает объяснение пропуска и отсутствие запуска.",
+                "quote": "Когда в известном upstream задача уже закрыта для того же круга, отбор объясняет пропуск и не запускает платную проверку по местной устаревшей доске.",
+                "case": "закрытый круг в upstream"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-005",
+      "objects": [
+        "shipctl check-run: закрытый круг"
+      ],
+      "reason": "Контракт отбора, JSON и фактический ответ CLI сопоставлены.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-006",
+          "location": "internal/checkrun/checkrun.go:116",
+          "observation": "Отбор находится в общей nextCheck до запуска для check-run и потребителя Need; новый путь записи состояния не содержит.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-006",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-007",
+          "location": "tools/taskctl/reopen.go:174",
+          "observation": "reopenCountFile продолжает возвращать прежний счётчик и ошибки, вычисление перенесено без изменения регулярного выражения и границ раздела.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-007",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-008",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "Карточка и локальная Git-ссылка источник истины для отбора; отдельного кеша и записи нет.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-008",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-009",
+          "location": "internal/checkrun/archive.go:71",
+          "observation": "Git вызывается через gitrun.RunRawEnv с пределом 2 секунды, gitrun владеет процессом и завершает его.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-009",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-010",
+      "reason": "Новый путь только читает локальные Git-объекты и карточки, конкурентной записи не добавлено.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-011",
+          "location": "internal/checkrun/archive.go:24",
+          "observation": "Git вызывается аргументами без shell; ID сопоставляется с префиксом строки и basename карточки, сетевые протоколы запрещены.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-011",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-012",
+          "location": "internal/checkrun/archive.go:35",
+          "observation": "При ошибке чтения архива возвращается причина пропуска, до подъёма исполнителя; работа не начата и отбор можно повторить.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-012",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "ARCH-013",
+          "location": "internal/checkrun/archive.go:71",
+          "observation": "Каждый вызов Git только читает данные; повтор не изменяет доску, время ограничено через gitrun.RunRawEnv.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-architecture:ARCH-013",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/checkrun/checkrun.go:112",
+          "location": "internal/checkrun/checkrun.go:118",
+          "observation": "Неотсутствующий файл: исходная причина чтения включена в сообщение.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/checkrun/checkrun.go:112",
+                "text": "Отказ на указанном шаге отбора."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/checkrun/checkrun.go:118",
+                "text": "Причина передаётся вызывающему.",
+                "quote": "return verifyDeploy, reason",
+                "value": "reason",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/checkrun/checkrun.go:117",
+                "text": "Объявление причины.",
+                "quote": "reason := fmt.Sprintf(\"файл задачи не читается: %v\", err)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/checkrun/checkrun.go:422",
+                "text": "Потребитель возвращает отчёт без поднятия.",
+                "value": "raised=false"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/checkrun/checkrun.go:117",
+                "text": "Неотсутствующий файл: исходная причина чтения включена в сообщение.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/checkrun/checkrun.go:118",
+                "text": "Причина добавляется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/checkrun.go:120",
+          "location": "internal/checkrun/checkrun.go:121",
+          "observation": "Причина upstream содержит класс ошибки без сырой диагностики Git.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/checkrun/checkrun.go:120",
+                "text": "Отказ на указанном шаге отбора."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/checkrun/checkrun.go:121",
+                "text": "Причина передаётся вызывающему.",
+                "quote": "return verifyDeploy, why",
+                "value": "why",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/checkrun/checkrun.go:120",
+                "text": "Объявление причины.",
+                "quote": "if why := upstreamCheckReason(root, row.ID, string(doc)); why != \"\" {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/checkrun/checkrun.go:422",
+                "text": "Потребитель возвращает отчёт без поднятия.",
+                "value": "raised=false"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/checkrun/checkrun.go:120",
+                "text": "Причина upstream содержит класс ошибки без сырой диагностики Git.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/checkrun/checkrun.go:121",
+                "text": "Причина добавляется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-architecture:ARCH-014",
+      "objects": [
+        "internal/checkrun/checkrun.go:112",
+        "internal/checkrun/checkrun.go:120"
+      ],
+      "reason": "Причина ReadFile передаётся, а Git классифицируется без сырой диагностики.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-015",
+      "reason": "SQL и выборка из базы отсутствуют: используются Git show и ls-tree.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-016",
+      "reason": "Обращений к базе и ORM нет; archiveGit запускает git.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-017",
+      "reason": "Транзакций и изменений базы в новом пути нет.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "evidence": [],
+      "files": [
+        {
+          "path": "internal/checkrun/archive.go",
+          "reason": "SQL и вызовов драйвера БД нет."
+        },
+        {
+          "path": "internal/checkrun/archive_test.go",
+          "reason": "SQL и вызовов драйвера БД нет."
+        },
+        {
+          "path": "internal/checkrun/checkrun.go",
+          "reason": "SQL и вызовов драйвера БД нет."
+        },
+        {
+          "path": "internal/checkrun/checkrun_test.go",
+          "reason": "SQL и вызовов драйвера БД нет."
+        },
+        {
+          "path": "internal/stage/stage.go",
+          "reason": "SQL и вызовов драйвера БД нет."
+        },
+        {
+          "path": "tools/shipctl/README.md",
+          "reason": "SQL и вызовов драйвера БД нет."
+        },
+        {
+          "path": "tools/shipctl/checkrun_test.go",
+          "reason": "SQL и вызовов драйвера БД нет."
+        },
+        {
+          "path": "tools/taskctl/reopen.go",
+          "reason": "SQL и вызовов драйвера БД нет."
+        }
+      ],
+      "id": "common-architecture:ARCH-018",
+      "reason": "В затронутых файлах нет вызовов драйверов БД.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-019",
+      "reason": "SQL и доступ к базе не добавляются; archiveGit читает Git-объекты.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-020",
+      "reason": "Устаревший или deprecated механизм не меняется; checkrun и taskctl действующие входы.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-021",
+      "reason": "Deprecated механизм не меняется.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-022",
+      "reason": "Пользовательской настройки для отбора не добавлено.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной."
+    },
+    {
+      "applicability": "not_applicable",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": [],
+      "id": "common-architecture:ARCH-023",
+      "reason": "Новых пользовательских опций нет.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-024",
+      "reason": "Настроек и нового хранилища бизнес-данных нет.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-025",
+      "reason": "Настроек не добавлено.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-026",
+      "reason": "Нового источника конфигурации нет; используются локальные Git refs и карточка.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-027",
+      "reason": "Новых настроек и их комбинаций нет.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-architecture:ARCH-028",
+      "reason": "Пользовательских опций и конфликта конфигураций в диффе нет.",
+      "result": "checked",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность."
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "evidence": [
+        {
+          "object": "internal/checkrun/archive.go:59#archivedReopenCount",
+          "check": "meaning",
+          "location": "internal/checkrun/archive.go:59",
+          "observation": "Функция читает архивную карточку из upstream и возвращает число её отметок возврата либо ошибку.",
+          "result": "checked",
+          "symbol": "archivedReopenCount",
+          "word_checks": [
+            {
+              "word": "archived",
+              "meaning": "архивная карточка",
+              "fact": "читает карточку по пути cardPath",
+              "location": "internal/checkrun/archive.go:72",
+              "result": "checked"
+            },
+            {
+              "word": "Reopen",
+              "meaning": "возврат из архива",
+              "fact": "использует stage.ReopenCount",
+              "location": "internal/checkrun/archive.go:76",
+              "result": "checked"
+            },
+            {
+              "word": "Count",
+              "meaning": "число возвратов",
+              "fact": "возвращает int",
+              "location": "internal/checkrun/archive.go:76",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive.go:59#archivedReopenCount",
+          "check": "result",
+          "location": "internal/checkrun/archive.go:76",
+          "observation": "Потребитель получает archivedRound, счётчик возвратов архивной карточки, и сравнивает его с локальным.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "archived",
+              "Reopen",
+              "Count"
+            ],
+            "actual": "ReopenCount",
+            "actual_at": "internal/checkrun/archive.go:76",
+            "proof": {
+              "expression": "stage.ReopenCount(doc)",
+              "type": "int",
+              "words": [
+                {
+                  "word": "archived",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:76",
+                    "text": "Счётчик вычислен для содержимого архивной карточки.",
+                    "quote": "return stage.ReopenCount(doc), nil",
+                    "value": "stage.ReopenCount(doc)"
+                  }
+                },
+                {
+                  "word": "Reopen",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:76",
+                    "text": "Счётчик вычислен для содержимого архивной карточки.",
+                    "quote": "return stage.ReopenCount(doc), nil",
+                    "value": "stage.ReopenCount(doc)"
+                  }
+                },
+                {
+                  "word": "Count",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:76",
+                    "text": "Счётчик вычислен для содержимого архивной карточки.",
+                    "quote": "return stage.ReopenCount(doc), nil",
+                    "value": "stage.ReopenCount(doc)"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Count",
+            "returned": "stage.ReopenCount(doc), nil или 0 и ошибка",
+            "return_at": "internal/checkrun/archive.go:76",
+            "consumer": "if localRound > archivedRound {",
+            "consumer_at": "internal/checkrun/archive.go:50",
+            "flow": {
+              "caller": "internal/checkrun/archive.go:19",
+              "call_at": "internal/checkrun/archive.go:46",
+              "value": "archivedRound",
+              "use_expression": "localRound > archivedRound"
+            }
+          }
+        },
+        {
+          "object": "internal/checkrun/archive.go:59#archivedReopenCount",
+          "check": "writes",
+          "location": "internal/checkrun/archive.go:59",
+          "observation": "Только чтение Git-объектов, запись данных отсутствует и имя её не обещает.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/stage/stage.go:1025#ReopenCount",
+          "check": "meaning",
+          "location": "internal/stage/stage.go:1025",
+          "observation": "Имя обозначает число отметок возврата; функция считает их в разделе хода работы.",
+          "result": "checked",
+          "symbol": "ReopenCount",
+          "word_checks": [
+            {
+              "word": "Reopen",
+              "meaning": "возврат",
+              "fact": "совпадение с reopenMarkRe",
+              "location": "internal/stage/stage.go:1038",
+              "result": "checked"
+            },
+            {
+              "word": "Count",
+              "meaning": "число",
+              "fact": "count увеличивается и возвращается",
+              "location": "internal/stage/stage.go:1039",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/stage/stage.go:1025#ReopenCount",
+          "check": "result",
+          "location": "internal/stage/stage.go:1042",
+          "observation": "count возвращает количество отметок возврата, местный localRound сравнивается с архивным.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Reopen",
+              "Count"
+            ],
+            "actual": "count",
+            "actual_at": "internal/stage/stage.go:1042",
+            "proof": {
+              "expression": "count",
+              "type": "int",
+              "words": [
+                {
+                  "word": "Reopen",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/stage/stage.go:1042",
+                    "text": "count увеличивается для машинных отметок возврата.",
+                    "quote": "return count",
+                    "value": "count"
+                  }
+                },
+                {
+                  "word": "Count",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/stage/stage.go:1042",
+                    "text": "count увеличивается для машинных отметок возврата.",
+                    "quote": "return count",
+                    "value": "count"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Count",
+            "returned": "count типа int",
+            "return_at": "internal/stage/stage.go:1042",
+            "consumer": "if localRound > 0 {",
+            "consumer_at": "internal/checkrun/archive.go:45",
+            "flow": {
+              "caller": "internal/checkrun/archive.go:19",
+              "call_at": "internal/checkrun/archive.go:44",
+              "value": "localRound",
+              "use_expression": "localRound > 0"
+            }
+          }
+        },
+        {
+          "object": "internal/stage/stage.go:1025#ReopenCount",
+          "check": "writes",
+          "location": "internal/stage/stage.go:1025",
+          "observation": "Функция только читает переданный текст, изменения данных наружу не пишет.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/taskctl/reopen.go:174#reopenCountFile",
+          "check": "meaning",
+          "location": "tools/taskctl/reopen.go:174",
+          "observation": "reopenCountFile читает файл карточки и возвращает число машинных отметок возврата либо ошибку.",
+          "result": "checked",
+          "symbol": "reopenCountFile",
+          "word_checks": [
+            {
+              "word": "reopen",
+              "meaning": "возврат из архива",
+              "fact": "вызывает stage.ReopenCount",
+              "location": "tools/taskctl/reopen.go:182",
+              "result": "checked"
+            },
+            {
+              "word": "Count",
+              "meaning": "число",
+              "fact": "счётчик возвращается вызывающему",
+              "location": "tools/taskctl/reopen.go:182",
+              "result": "checked"
+            },
+            {
+              "word": "File",
+              "meaning": "файл карточки",
+              "fact": "читает файл по path",
+              "location": "tools/taskctl/reopen.go:175",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/taskctl/reopen.go:174#reopenCountFile",
+          "check": "result",
+          "location": "tools/taskctl/reopen.go:182",
+          "observation": "ReopenCount возвращает счётчик отметок в файле и ошибка передаётся вызывающему.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "reopen",
+              "Count",
+              "File"
+            ],
+            "actual": "ReopenCount",
+            "actual_at": "tools/taskctl/reopen.go:182",
+            "proof": {
+              "expression": "stage.ReopenCount(string(data))",
+              "type": "int",
+              "words": [
+                {
+                  "word": "reopen",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/taskctl/reopen.go:182",
+                    "text": "Вычисляет счётчик отметок по содержимому файла карточки.",
+                    "quote": "return stage.ReopenCount(string(data)), nil",
+                    "value": "stage.ReopenCount(string(data))"
+                  }
+                },
+                {
+                  "word": "Count",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/taskctl/reopen.go:182",
+                    "text": "Вычисляет счётчик отметок по содержимому файла карточки.",
+                    "quote": "return stage.ReopenCount(string(data)), nil",
+                    "value": "stage.ReopenCount(string(data))"
+                  }
+                },
+                {
+                  "word": "File",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/taskctl/reopen.go:182",
+                    "text": "Вычисляет счётчик отметок по содержимому файла карточки.",
+                    "quote": "return stage.ReopenCount(string(data)), nil",
+                    "value": "stage.ReopenCount(string(data))"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Count",
+            "returned": "stage.ReopenCount(string(data)), nil; ноль для отсутствующего файла либо ошибка",
+            "return_at": "tools/taskctl/reopen.go:182",
+            "consumer": "return &count",
+            "consumer_at": "tools/taskctl/json.go:170",
+            "flow": {
+              "caller": "tools/taskctl/json.go:165",
+              "call_at": "tools/taskctl/json.go:166",
+              "value": "count",
+              "use_expression": "&count"
+            }
+          }
+        },
+        {
+          "object": "tools/taskctl/reopen.go:174#reopenCountFile",
+          "check": "writes",
+          "location": "tools/taskctl/reopen.go:174",
+          "observation": "Имя не обещает запись, функция читает файл через os.ReadFile.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/checkrun/archive.go:99#archiveGit",
+          "check": "meaning",
+          "location": "internal/checkrun/archive.go:99",
+          "observation": "archiveGit исполняет локальную команду Git для отбора архива и возвращает текст и ошибку.",
+          "result": "checked",
+          "symbol": "archiveGit",
+          "word_checks": [
+            {
+              "word": "archive",
+              "meaning": "архивный отбор",
+              "fact": "вызовы читают upstream и карточку архива",
+              "location": "internal/checkrun/archive.go:35",
+              "result": "checked"
+            },
+            {
+              "word": "Git",
+              "meaning": "команда git",
+              "fact": "вызывает gitrun.RunRawEnv",
+              "location": "internal/checkrun/archive.go:101",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive.go:99#archiveGit",
+          "check": "result",
+          "location": "internal/checkrun/archive.go:102",
+          "observation": "out это вывод Git для отбора архива, пробелы по краям удалены; ошибка передана.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "archive",
+              "Git"
+            ],
+            "actual": "TrimSpace",
+            "actual_at": "internal/checkrun/archive.go:102",
+            "proof": {
+              "expression": "strings.TrimSpace(out)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "archive",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:102",
+                    "text": "Возвращает вывод Git-команды, используемый для проверки архива.",
+                    "quote": "return strings.TrimSpace(out), err",
+                    "value": "out"
+                  }
+                },
+                {
+                  "word": "Git",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:102",
+                    "text": "Возвращает вывод Git-команды, используемый для проверки архива.",
+                    "quote": "return strings.TrimSpace(out), err",
+                    "value": "out"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Git",
+            "returned": "strings.TrimSpace(out), err",
+            "return_at": "internal/checkrun/archive.go:102",
+            "consumer": "for line := range strings.SplitSeq(archive, \"\\n\") {",
+            "consumer_at": "internal/checkrun/archive.go:40",
+            "flow": {
+              "caller": "internal/checkrun/archive.go:19",
+              "call_at": "internal/checkrun/archive.go:35",
+              "value": "archive",
+              "use_expression": "strings.SplitSeq(archive, \"\\n\")"
+            }
+          }
+        },
+        {
+          "object": "internal/checkrun/archive.go:99#archiveGit",
+          "check": "writes",
+          "location": "internal/checkrun/archive.go:99",
+          "observation": "Все вызываемые команды Git в архивном отборе только читают ссылки и объекты; сеть запрещена.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/checkrun/archive.go:80#archiveReadFailure",
+          "check": "meaning",
+          "location": "internal/checkrun/archive.go:80",
+          "observation": "archiveReadFailure формирует безопасную причину отказа чтения данных архива Git.",
+          "result": "checked",
+          "symbol": "archiveReadFailure",
+          "word_checks": [
+            {
+              "word": "archive",
+              "meaning": "архивная операция",
+              "fact": "вызывается для чтения архива",
+              "location": "internal/checkrun/archive.go:37",
+              "result": "checked"
+            },
+            {
+              "word": "Read",
+              "meaning": "чтение",
+              "fact": "сопоставляет ошибку Git",
+              "location": "internal/checkrun/archive.go:81",
+              "result": "checked"
+            },
+            {
+              "word": "Failure",
+              "meaning": "отказ",
+              "fact": "возвращает строку с классом",
+              "location": "internal/checkrun/archive.go:84",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive.go:80#archiveReadFailure",
+          "check": "result",
+          "location": "internal/checkrun/archive.go:96",
+          "observation": "diagnosis это операция и класс отказа чтения Git.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "archive",
+              "Read",
+              "Failure"
+            ],
+            "actual": "diagnosis",
+            "actual_at": "internal/checkrun/archive.go:96",
+            "proof": {
+              "expression": "diagnosis",
+              "type": "string",
+              "words": [
+                {
+                  "word": "archive",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:96",
+                    "text": "diagnosis содержит операцию чтения и класс отказа.",
+                    "quote": "return diagnosis",
+                    "value": "diagnosis"
+                  }
+                },
+                {
+                  "word": "Read",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:96",
+                    "text": "diagnosis содержит операцию чтения и класс отказа.",
+                    "quote": "return diagnosis",
+                    "value": "diagnosis"
+                  }
+                },
+                {
+                  "word": "Failure",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:96",
+                    "text": "diagnosis содержит операцию чтения и класс отказа.",
+                    "quote": "return diagnosis",
+                    "value": "diagnosis"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Failure",
+            "returned": "diagnosis = operation + \": \" + reason",
+            "return_at": "internal/checkrun/archive.go:96",
+            "consumer": "return archiveReadFailure(\"архив вышестоящей ветки не читается\", err)",
+            "consumer_at": "internal/checkrun/archive.go:37",
+            "flow": {
+              "caller": "internal/checkrun/archive.go:19",
+              "call_at": "internal/checkrun/archive.go:37",
+              "value": "",
+              "use_expression": "archiveReadFailure(\"архив вышестоящей ветки не читается\", err)"
+            }
+          }
+        },
+        {
+          "object": "internal/checkrun/archive.go:80#archiveReadFailure",
+          "check": "writes",
+          "location": "internal/checkrun/archive.go:80",
+          "observation": "Функция только формирует строку и не записывает данные.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+          "check": "meaning",
+          "location": "internal/checkrun/archive_test.go:11",
+          "observation": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
+          "result": "checked",
+          "symbol": "TestRunSkipsUnmergedUpstreamClosure",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест Go",
+              "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
+              "location": "internal/checkrun/archive_test.go:112",
+              "result": "checked"
+            },
+            {
+              "word": "Run",
+              "meaning": "подъём проверки",
+              "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
+              "location": "internal/checkrun/archive_test.go:112",
+              "result": "checked"
+            },
+            {
+              "word": "Skips",
+              "meaning": "пропуск подъёма",
+              "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
+              "location": "internal/checkrun/archive_test.go:112",
+              "result": "checked"
+            },
+            {
+              "word": "Unmerged",
+              "meaning": "закрытие ещё не слито в локальную ветку",
+              "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
+              "location": "internal/checkrun/archive_test.go:112",
+              "result": "checked"
+            },
+            {
+              "word": "Upstream",
+              "meaning": "вышестоящая ветка Git",
+              "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
+              "location": "internal/checkrun/archive_test.go:112",
+              "result": "checked"
+            },
+            {
+              "word": "Closure",
+              "meaning": "закрытая задача",
+              "fact": "Проверка Run пропускает закрытие в upstream, ещё не попавшее в локальную историю.",
+              "location": "internal/checkrun/archive_test.go:112",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+          "check": "result",
+          "location": "internal/checkrun/archive_test.go:11",
+          "observation": "Тестовая функция не возвращает прикладной результат; t.Fatalf фиксирует отказ проверки.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/checkrun/archive_test.go:16#testUpstreamClosure",
+          "check": "meaning",
+          "location": "internal/checkrun/archive_test.go:16",
+          "observation": "Вспомогательная проверка составляет варианты закрытия в upstream и проверяет Run.",
+          "result": "checked",
+          "symbol": "testUpstreamClosure",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "вспомогательная тестовая процедура",
+              "fact": "Вспомогательная проверка составляет варианты закрытия в upstream и проверяет Run.",
+              "location": "internal/checkrun/archive_test.go:109",
+              "result": "checked"
+            },
+            {
+              "word": "Upstream",
+              "meaning": "вышестоящая ветка Git",
+              "fact": "Вспомогательная проверка составляет варианты закрытия в upstream и проверяет Run.",
+              "location": "internal/checkrun/archive_test.go:109",
+              "result": "checked"
+            },
+            {
+              "word": "Closure",
+              "meaning": "закрытая задача",
+              "fact": "Вспомогательная проверка составляет варианты закрытия в upstream и проверяет Run.",
+              "location": "internal/checkrun/archive_test.go:109",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive_test.go:16#testUpstreamClosure",
+          "check": "result",
+          "location": "internal/checkrun/archive_test.go:16",
+          "observation": "Тестовая функция не возвращает прикладной результат; t.Fatalf фиксирует отказ проверки.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl",
+          "check": "meaning",
+          "location": "tools/shipctl/checkrun_test.go:272",
+          "observation": "Тест проверяет отказ check-run при отсутствии taskctl в PATH.",
+          "result": "checked",
+          "symbol": "TestCheckRunWithoutTaskctl",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест Go",
+              "fact": "Тест проверяет отказ check-run при отсутствии taskctl в PATH.",
+              "location": "tools/shipctl/checkrun_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "Check",
+              "meaning": "страховка проверки Check",
+              "fact": "Тест проверяет отказ check-run при отсутствии taskctl в PATH.",
+              "location": "tools/shipctl/checkrun_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "Run",
+              "meaning": "подъём проверки",
+              "fact": "Тест проверяет отказ check-run при отсутствии taskctl в PATH.",
+              "location": "tools/shipctl/checkrun_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "Without",
+              "meaning": "отсутствие в PATH",
+              "fact": "Тест проверяет отказ check-run при отсутствии taskctl в PATH.",
+              "location": "tools/shipctl/checkrun_test.go:284",
+              "result": "checked"
+            },
+            {
+              "word": "Taskctl",
+              "meaning": "утилита taskctl",
+              "fact": "Тест проверяет отказ check-run при отсутствии taskctl в PATH.",
+              "location": "tools/shipctl/checkrun_test.go:284",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl",
+          "check": "result",
+          "location": "tools/shipctl/checkrun_test.go:272",
+          "observation": "Тестовая функция не возвращает прикладной результат; t.Fatalf фиксирует отказ проверки.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
+          "check": "meaning",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "Имя называет причину пропуска проверки по upstream; функция отдаёт текст причины или пустую строку при допуске, состояние не пишет.",
+          "result": "checked",
+          "symbol": "upstreamCheckReason",
+          "word_checks": [
+            {
+              "word": "upstream",
+              "meaning": "вышестоящая ветка",
+              "fact": "читает tracking ref и архив",
+              "location": "internal/checkrun/archive.go:24",
+              "result": "checked"
+            },
+            {
+              "word": "Check",
+              "meaning": "отбор проверки",
+              "fact": "nextCheck возвращает причину пропуска",
+              "location": "internal/checkrun/checkrun.go:120",
+              "result": "checked"
+            },
+            {
+              "word": "Reason",
+              "meaning": "причина пропуска",
+              "fact": "возвращает текст причины или пустую строку",
+              "location": "internal/checkrun/archive.go:54",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
+          "check": "result",
+          "location": "internal/checkrun/archive.go:26",
+          "observation": "archiveReadFailure возвращает причину пропуска проверки upstream; пустая строка означает допуск.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "upstream",
+              "Check",
+              "Reason"
+            ],
+            "actual": "archiveReadFailure",
+            "actual_at": "internal/checkrun/archive.go:26",
+            "proof": {
+              "expression": "archiveReadFailure(unreadableUpstream, err)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "upstream",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:26",
+                    "text": "Причина вызвана отказом чтения вышестоящей ветки при отборе проверки.",
+                    "quote": "return archiveReadFailure(unreadableUpstream, err)",
+                    "value": "archiveReadFailure(unreadableUpstream, err)"
+                  }
+                },
+                {
+                  "word": "Check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:26",
+                    "text": "Причина вызвана отказом чтения вышестоящей ветки при отборе проверки.",
+                    "quote": "return archiveReadFailure(unreadableUpstream, err)",
+                    "value": "archiveReadFailure(unreadableUpstream, err)"
+                  }
+                },
+                {
+                  "word": "Reason",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/checkrun/archive.go:26",
+                    "text": "Причина вызвана отказом чтения вышестоящей ветки при отборе проверки.",
+                    "quote": "return archiveReadFailure(unreadableUpstream, err)",
+                    "value": "archiveReadFailure(unreadableUpstream, err)"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Reason",
+            "returned": "archiveReadFailure(unreadableUpstream, err), иные причины пропуска или пустая строка",
+            "return_at": "internal/checkrun/archive.go:26",
+            "consumer": "return verifyDeploy, why",
+            "consumer_at": "internal/checkrun/checkrun.go:121",
+            "flow": {
+              "caller": "internal/checkrun/checkrun.go:98",
+              "call_at": "internal/checkrun/checkrun.go:120",
+              "value": "why",
+              "use_expression": "why"
+            }
+          }
+        },
+        {
+          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
+          "check": "writes",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "Имя не обещает запись, а тело только читает карточку и локальные Git объекты через gitrun.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/checkrun/checkrun.go:98#nextCheck",
+          "check": "meaning",
+          "location": "internal/checkrun/checkrun.go:98",
+          "observation": "nextCheck выбирает следующий вид работы для строки Check и причину, если запуск не нужен.",
+          "result": "checked",
+          "symbol": "nextCheck",
+          "word_checks": [
+            {
+              "word": "next",
+              "meaning": "следующий шаг",
+              "fact": "выбирает действие по отметкам сценария",
+              "location": "internal/checkrun/checkrun.go:123",
+              "result": "checked"
+            },
+            {
+              "word": "Check",
+              "meaning": "работа проверки",
+              "fact": "возвращает checkWork для потребителя",
+              "location": "internal/checkrun/checkrun.go:121",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/checkrun.go:98#nextCheck",
+          "check": "result",
+          "location": "internal/checkrun/checkrun.go:121",
+          "observation": "verifyDeploy это выбранный вид следующей работы, а why причина пропуска; Run использует оба значения.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "next",
+              "Check"
+            ],
+            "actual": "verifyDeploy",
+            "actual_at": "internal/checkrun/checkrun.go:121",
+            "proof": {
+              "expression": "verifyDeploy",
+              "type": "checkWork",
+              "words": [
+                {
+                  "word": "next",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/checkrun.go:121",
+                    "text": "Следующий этап проверки в этом случае verifyDeploy.",
+                    "quote": "return verifyDeploy, why",
+                    "value": "verifyDeploy"
+                  }
+                },
+                {
+                  "word": "Check",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/checkrun/checkrun.go:121",
+                    "text": "Следующий этап проверки в этом случае verifyDeploy.",
+                    "quote": "return verifyDeploy, why",
+                    "value": "verifyDeploy"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Check",
+            "returned": "verifyDeploy, why; другие пути возвращают resumeDebt или resumeVerify с причиной",
+            "return_at": "internal/checkrun/checkrun.go:121",
+            "consumer": "switch work {",
+            "consumer_at": "internal/checkrun/checkrun.go:438",
+            "flow": {
+              "caller": "internal/checkrun/checkrun.go:415",
+              "call_at": "internal/checkrun/checkrun.go:420",
+              "value": "work",
+              "use_expression": "work"
+            }
+          }
+        },
+        {
+          "object": "internal/checkrun/checkrun.go:98#nextCheck",
+          "check": "writes",
+          "location": "internal/checkrun/checkrun.go:98",
+          "observation": "Отбор читает локальные данные и Git, не меняет состояние; имя не обещает запись.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/checkrun/checkrun_test.go:214#TestNeedReportsUnreadableTaskFile",
+          "check": "meaning",
+          "location": "internal/checkrun/checkrun_test.go:214",
+          "observation": "Тест проверяет, что Need сообщает причину ошибки чтения файла карточки.",
+          "result": "checked",
+          "symbol": "TestNeedReportsUnreadableTaskFile",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Go тест",
+              "fact": "Ожидаются причина нечитаемого файла и его путь.",
+              "location": "internal/checkrun/checkrun_test.go:225",
+              "result": "checked"
+            },
+            {
+              "word": "Need",
+              "meaning": "вход Need",
+              "fact": "Ожидаются причина нечитаемого файла и его путь.",
+              "location": "internal/checkrun/checkrun_test.go:225",
+              "result": "checked"
+            },
+            {
+              "word": "Reports",
+              "meaning": "сообщает причину",
+              "fact": "Ожидаются причина нечитаемого файла и его путь.",
+              "location": "internal/checkrun/checkrun_test.go:225",
+              "result": "checked"
+            },
+            {
+              "word": "Unreadable",
+              "meaning": "файл не читается",
+              "fact": "Ожидаются причина нечитаемого файла и его путь.",
+              "location": "internal/checkrun/checkrun_test.go:225",
+              "result": "checked"
+            },
+            {
+              "word": "Task",
+              "meaning": "карточка задачи",
+              "fact": "Ожидаются причина нечитаемого файла и его путь.",
+              "location": "internal/checkrun/checkrun_test.go:225",
+              "result": "checked"
+            },
+            {
+              "word": "File",
+              "meaning": "путь карточки",
+              "fact": "Ожидаются причина нечитаемого файла и его путь.",
+              "location": "internal/checkrun/checkrun_test.go:225",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/checkrun/checkrun_test.go:214#TestNeedReportsUnreadableTaskFile",
+          "check": "result",
+          "location": "internal/checkrun/checkrun_test.go:214",
+          "observation": "Тест ничего не возвращает, отказ фиксируется через t.Fatalf.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/checkrun/archive_test.go:16#testUpstreamClosure",
+          "check": "writes",
+          "location": "internal/checkrun/checkrun_test.go:171",
+          "observation": "project создаёт временную карточку p для проверки закрытия в upstream.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "test",
+              "Upstream",
+              "Closure"
+            ],
+            "actual": "p",
+            "actual_at": "internal/checkrun/checkrun_test.go:167",
+            "proof": {
+              "expression": "os.WriteFile(p, []byte(doc), 0o644)",
+              "words": [
+                {
+                  "word": "test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive_test.go:18",
+                    "text": "Проект и карточка используются в проверке закрытия upstream.",
+                    "quote": "project(t, autonomous, map[string]string{\"XR-3\": doc})",
+                    "value": "project(t, autonomous, map[string]string{\"XR-3\": doc})"
+                  }
+                },
+                {
+                  "word": "Upstream",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive_test.go:18",
+                    "text": "Проект и карточка используются в проверке закрытия upstream.",
+                    "quote": "project(t, autonomous, map[string]string{\"XR-3\": doc})",
+                    "value": "project(t, autonomous, map[string]string{\"XR-3\": doc})"
+                  }
+                },
+                {
+                  "word": "Closure",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive_test.go:18",
+                    "text": "Проект и карточка используются в проверке закрытия upstream.",
+                    "quote": "project(t, autonomous, map[string]string{\"XR-3\": doc})",
+                    "value": "project(t, autonomous, map[string]string{\"XR-3\": doc})"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Closure",
+            "target": "p",
+            "value": "[]byte(doc)",
+            "write_at": "internal/checkrun/checkrun_test.go:171",
+            "file": {
+              "path": "p",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/checkrun/archive_test.go:18",
+                "declaration": "internal/checkrun/checkrun_test.go:154",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "cfg",
+                    "argument": "autonomous"
+                  },
+                  {
+                    "parameter": "docs",
+                    "argument": "map[string]string{\"XR-3\": doc}"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+          "check": "writes",
+          "location": "internal/checkrun/checkrun_test.go:171",
+          "observation": "project создаёт временную карточку p для проверки закрытия в upstream.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Run",
+              "Skips",
+              "Unmerged",
+              "Upstream",
+              "Closure"
+            ],
+            "actual": "p",
+            "actual_at": "internal/checkrun/checkrun_test.go:167",
+            "proof": {
+              "expression": "os.WriteFile(p, []byte(doc), 0o644)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive_test.go:12",
+                    "text": "Подтест вызывает стенд для проверки закрытия в upstream.",
+                    "quote": "t.Run(\"отдельный коммит\", func(t *testing.T) { testUpstreamClosure(t, false) })",
+                    "value": "testUpstreamClosure(t, false)"
+                  }
+                },
+                {
+                  "word": "Run",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive_test.go:12",
+                    "text": "Подтест вызывает стенд для проверки закрытия в upstream.",
+                    "quote": "t.Run(\"отдельный коммит\", func(t *testing.T) { testUpstreamClosure(t, false) })",
+                    "value": "testUpstreamClosure(t, false)"
+                  }
+                },
+                {
+                  "word": "Skips",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive_test.go:12",
+                    "text": "Подтест вызывает стенд для проверки закрытия в upstream.",
+                    "quote": "t.Run(\"отдельный коммит\", func(t *testing.T) { testUpstreamClosure(t, false) })",
+                    "value": "testUpstreamClosure(t, false)"
+                  }
+                },
+                {
+                  "word": "Unmerged",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive_test.go:12",
+                    "text": "Подтест вызывает стенд для проверки закрытия в upstream.",
+                    "quote": "t.Run(\"отдельный коммит\", func(t *testing.T) { testUpstreamClosure(t, false) })",
+                    "value": "testUpstreamClosure(t, false)"
+                  }
+                },
+                {
+                  "word": "Upstream",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive_test.go:12",
+                    "text": "Подтест вызывает стенд для проверки закрытия в upstream.",
+                    "quote": "t.Run(\"отдельный коммит\", func(t *testing.T) { testUpstreamClosure(t, false) })",
+                    "value": "testUpstreamClosure(t, false)"
+                  }
+                },
+                {
+                  "word": "Closure",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/archive_test.go:12",
+                    "text": "Подтест вызывает стенд для проверки закрытия в upstream.",
+                    "quote": "t.Run(\"отдельный коммит\", func(t *testing.T) { testUpstreamClosure(t, false) })",
+                    "value": "testUpstreamClosure(t, false)"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Closure",
+            "target": "p",
+            "value": "[]byte(doc)",
+            "write_at": "internal/checkrun/checkrun_test.go:171",
+            "file": {
+              "path": "p",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/checkrun/archive_test.go:12",
+                "declaration": "internal/checkrun/archive_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "closeInMerge",
+                    "argument": "false"
+                  }
+                ]
+              },
+              {
+                "at": "internal/checkrun/archive_test.go:18",
+                "declaration": "internal/checkrun/checkrun_test.go:154",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "cfg",
+                    "argument": "autonomous"
+                  },
+                  {
+                    "parameter": "docs",
+                    "argument": "map[string]string{\"XR-3\": doc}"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/checkrun_test.go:214#TestNeedReportsUnreadableTaskFile",
+          "check": "writes",
+          "location": "internal/checkrun/checkrun_test.go:171",
+          "observation": "project создаёт временную карточку p для проверки закрытия в upstream.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Need",
+              "Reports",
+              "Unreadable",
+              "Task",
+              "File"
+            ],
+            "actual": "p",
+            "actual_at": "internal/checkrun/checkrun_test.go:167",
+            "proof": {
+              "expression": "os.WriteFile(p, []byte(doc), 0o644)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/checkrun_test.go:216",
+                    "text": "Временный проект создаёт карточку для теста ошибки чтения.",
+                    "quote": "project(t, autonomous, map[string]string{id: doc})",
+                    "value": "project(t, autonomous, map[string]string{id: doc})"
+                  }
+                },
+                {
+                  "word": "Need",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/checkrun_test.go:216",
+                    "text": "Временный проект создаёт карточку для теста ошибки чтения.",
+                    "quote": "project(t, autonomous, map[string]string{id: doc})",
+                    "value": "project(t, autonomous, map[string]string{id: doc})"
+                  }
+                },
+                {
+                  "word": "Reports",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/checkrun_test.go:216",
+                    "text": "Временный проект создаёт карточку для теста ошибки чтения.",
+                    "quote": "project(t, autonomous, map[string]string{id: doc})",
+                    "value": "project(t, autonomous, map[string]string{id: doc})"
+                  }
+                },
+                {
+                  "word": "Unreadable",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/checkrun_test.go:216",
+                    "text": "Временный проект создаёт карточку для теста ошибки чтения.",
+                    "quote": "project(t, autonomous, map[string]string{id: doc})",
+                    "value": "project(t, autonomous, map[string]string{id: doc})"
+                  }
+                },
+                {
+                  "word": "Task",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/checkrun_test.go:216",
+                    "text": "Временный проект создаёт карточку для теста ошибки чтения.",
+                    "quote": "project(t, autonomous, map[string]string{id: doc})",
+                    "value": "project(t, autonomous, map[string]string{id: doc})"
+                  }
+                },
+                {
+                  "word": "File",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/checkrun/checkrun_test.go:216",
+                    "text": "Временный проект создаёт карточку для теста ошибки чтения.",
+                    "quote": "project(t, autonomous, map[string]string{id: doc})",
+                    "value": "project(t, autonomous, map[string]string{id: doc})"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "File",
+            "target": "p",
+            "value": "[]byte(doc)",
+            "write_at": "internal/checkrun/checkrun_test.go:171",
+            "file": {
+              "path": "p",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/checkrun/checkrun_test.go:216",
+                "declaration": "internal/checkrun/checkrun_test.go:154",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "cfg",
+                    "argument": "autonomous"
+                  },
+                  {
+                    "parameter": "docs",
+                    "argument": "map[string]string{id: doc}"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl",
+          "check": "writes",
+          "location": "tools/shipctl/ops_test.go:284",
+          "observation": "checkStand создаёт временный файл настроек выката, который читает cmdCheckRun.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Check",
+              "Run",
+              "Without",
+              "Taskctl"
+            ],
+            "actual": "path",
+            "actual_at": "tools/shipctl/ops_test.go:280",
+            "proof": {
+              "expression": "os.WriteFile(path, []byte(content), 0o644)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/shipctl/checkrun_test.go:273",
+                    "text": "Создаётся стенд для проверки запуска без taskctl.",
+                    "quote": "root, _ := checkStand(t)",
+                    "value": "checkStand(t)"
+                  }
+                },
+                {
+                  "word": "Check",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/shipctl/checkrun_test.go:273",
+                    "text": "Создаётся стенд для проверки запуска без taskctl.",
+                    "quote": "root, _ := checkStand(t)",
+                    "value": "checkStand(t)"
+                  }
+                },
+                {
+                  "word": "Run",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/shipctl/checkrun_test.go:273",
+                    "text": "Создаётся стенд для проверки запуска без taskctl.",
+                    "quote": "root, _ := checkStand(t)",
+                    "value": "checkStand(t)"
+                  }
+                },
+                {
+                  "word": "Without",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/shipctl/checkrun_test.go:273",
+                    "text": "Создаётся стенд для проверки запуска без taskctl.",
+                    "quote": "root, _ := checkStand(t)",
+                    "value": "checkStand(t)"
+                  }
+                },
+                {
+                  "word": "Taskctl",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/shipctl/checkrun_test.go:273",
+                    "text": "Создаётся стенд для проверки запуска без taskctl.",
+                    "quote": "root, _ := checkStand(t)",
+                    "value": "checkStand(t)"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Taskctl",
+            "target": "path",
+            "value": "[]byte(content)",
+            "write_at": "tools/shipctl/ops_test.go:284",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/shipctl/checkrun_test.go:273",
+                "declaration": "tools/shipctl/checkrun_test.go:219",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  }
+                ]
+              },
+              {
+                "at": "tools/shipctl/checkrun_test.go:222",
+                "declaration": "tools/shipctl/testcmd_test.go:11",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "root",
+                    "argument": "root"
+                  },
+                  {
+                    "parameter": "body",
+                    "argument": "\"deploy = true\\nautonomous = true\\n\""
+                  }
+                ]
+              },
+              {
+                "at": "tools/shipctl/testcmd_test.go:13",
+                "declaration": "tools/shipctl/ops_test.go:272",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "root",
+                    "argument": "root"
+                  },
+                  {
+                    "parameter": "name",
+                    "argument": "deployConfigPath"
+                  },
+                  {
+                    "parameter": "content",
+                    "argument": "body"
+                  }
+                ]
+              },
+              {
+                "at": "tools/shipctl/ops_test.go:274",
+                "declaration": "tools/shipctl/ops_test.go:279",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "root"
+                  },
+                  {
+                    "parameter": "name",
+                    "argument": "name"
+                  },
+                  {
+                    "parameter": "content",
+                    "argument": "content"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/taskctl/reopen.go:37#cmdReopen",
+          "check": "meaning",
+          "location": "tools/taskctl/reopen.go:37",
+          "observation": "cmdReopen выполняет команду возвращения задачи из архива в Backlog, сохраняет её и возвращает сообщение.",
+          "result": "checked",
+          "symbol": "cmdReopen",
+          "word_checks": [
+            {
+              "word": "cmd",
+              "meaning": "обработчик команды",
+              "fact": "вызывается CLI для reopen",
+              "location": "tools/taskctl/main.go:1428",
+              "result": "checked"
+            },
+            {
+              "word": "Reopen",
+              "meaning": "возврат задачи",
+              "fact": "перемещает карточку и строку из архива",
+              "location": "tools/taskctl/reopen.go:163",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/taskctl/reopen.go:37#cmdReopen",
+          "check": "result",
+          "location": "tools/taskctl/reopen.go:171",
+          "observation": "Sprintf формирует CLI-сообщение о возврате задачи и числе её возвратов.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "cmd",
+              "Reopen"
+            ],
+            "actual": "Sprintf",
+            "actual_at": "tools/taskctl/reopen.go:171",
+            "proof": {
+              "expression": "fmt.Sprintf(\"%s возвращена в Backlog, возвратов: %d%s\\nдальше: taskctl show %s\", p.ID, stage.ReopenCount(text), tail, p.ID)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "cmd",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/taskctl/reopen.go:171",
+                    "text": "Сообщение об успешном возврате отправляется CLI.",
+                    "quote": "return fmt.Sprintf(\"%s возвращена в Backlog, возвратов: %d%s\\nдальше: taskctl show %s\", p.ID, stage.ReopenCount(text), tail, p.ID), nil",
+                    "value": "fmt.Sprintf(\"%s возвращена в Backlog, возвратов: %d%s\\nдальше: taskctl show %s\", p.ID, stage.ReopenCount(text), tail, p.ID)"
+                  }
+                },
+                {
+                  "word": "Reopen",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/taskctl/reopen.go:171",
+                    "text": "Сообщение об успешном возврате отправляется CLI.",
+                    "quote": "return fmt.Sprintf(\"%s возвращена в Backlog, возвратов: %d%s\\nдальше: taskctl show %s\", p.ID, stage.ReopenCount(text), tail, p.ID), nil",
+                    "value": "fmt.Sprintf(\"%s возвращена в Backlog, возвратов: %d%s\\nдальше: taskctl show %s\", p.ID, stage.ReopenCount(text), tail, p.ID)"
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Reopen",
+            "returned": "fmt.Sprintf(\"%s возвращена в Backlog, возвратов: %d%s\\nдальше: taskctl show %s\", p.ID, stage.ReopenCount(text), tail, p.ID) и nil; при отказе пустая строка и ошибка",
+            "return_at": "tools/taskctl/reopen.go:171",
+            "consumer": "main добавляет tail к msg и печатает результат",
+            "consumer_at": "tools/taskctl/main.go:1627"
+          }
+        },
+        {
+          "object": "tools/taskctl/reopen.go:37#cmdReopen",
+          "check": "writes",
+          "location": "tools/taskctl/reopen.go:153",
+          "observation": "В подготовленную карточку записывается текст с отметкой возврата, затем applyReopened переносит изменения в проект.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "cmd",
+              "Reopen"
+            ],
+            "actual": "stagedTask",
+            "actual_at": "tools/taskctl/reopen.go:142",
+            "proof": {
+              "expression": "os.WriteFile(stagedTask, []byte(text), 0o644)",
+              "words": [
+                {
+                  "word": "cmd",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/taskctl/reopen.go:153",
+                    "text": "На подготовленной карточке фиксируется возврат задачи.",
+                    "quote": "os.WriteFile(stagedTask, []byte(text), 0o644)",
+                    "value": "stagedTask"
+                  }
+                },
+                {
+                  "word": "Reopen",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/taskctl/reopen.go:153",
+                    "text": "На подготовленной карточке фиксируется возврат задачи.",
+                    "quote": "os.WriteFile(stagedTask, []byte(text), 0o644)",
+                    "value": "stagedTask"
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Reopen",
+            "target": "stagedTask",
+            "value": "[]byte(text)",
+            "write_at": "tools/taskctl/reopen.go:153",
+            "file": {
+              "path": "stagedTask",
+              "role": "destination"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "internal/checkrun/archive.go",
+          "objects": [
+            "internal/checkrun/archive.go:19#upstreamCheckReason",
+            "internal/checkrun/archive.go:59#archivedReopenCount",
+            "internal/checkrun/archive.go:80#archiveReadFailure",
+            "internal/checkrun/archive.go:99#archiveGit"
+          ]
+        },
+        {
+          "path": "internal/checkrun/archive_test.go",
+          "objects": [
+            "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+            "internal/checkrun/archive_test.go:16#testUpstreamClosure"
+          ]
+        },
+        {
+          "path": "internal/checkrun/checkrun.go",
+          "objects": [
+            "internal/checkrun/checkrun.go:98#nextCheck"
+          ]
+        },
+        {
+          "path": "internal/checkrun/checkrun_test.go",
+          "objects": [
+            "internal/checkrun/checkrun_test.go:214#TestNeedReportsUnreadableTaskFile"
+          ]
+        },
+        {
+          "path": "internal/stage/stage.go",
+          "objects": [
+            "internal/stage/stage.go:1025#ReopenCount"
+          ]
+        },
+        {
+          "path": "tools/shipctl/README.md",
+          "reason": "В изменении файла нет Go-функции."
+        },
+        {
+          "path": "tools/shipctl/checkrun_test.go",
+          "objects": [
+            "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl"
+          ]
+        },
+        {
+          "path": "tools/taskctl/reopen.go",
+          "objects": [
+            "tools/taskctl/reopen.go:37#cmdReopen",
+            "tools/taskctl/reopen.go:174#reopenCountFile"
+          ]
+        }
+      ],
+      "id": "common-style:STYLE-001",
+      "objects": [
+        "internal/checkrun/archive.go:19#upstreamCheckReason",
+        "internal/checkrun/archive.go:59#archivedReopenCount",
+        "internal/checkrun/archive.go:80#archiveReadFailure",
+        "internal/checkrun/archive.go:99#archiveGit",
+        "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+        "internal/checkrun/archive_test.go:16#testUpstreamClosure",
+        "internal/checkrun/checkrun.go:98#nextCheck",
+        "internal/checkrun/checkrun_test.go:214#TestNeedReportsUnreadableTaskFile",
+        "internal/stage/stage.go:1025#ReopenCount",
+        "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl",
+        "tools/taskctl/reopen.go:37#cmdReopen",
+        "tools/taskctl/reopen.go:174#reopenCountFile"
+      ],
+      "reason": "Все цели проверены по назначению, результату и записи; доказательства внесены через audit-record.",
+      "result": "checked",
+      "source": "common-style",
+      "targets": [
+        {
+          "object": "internal/checkrun/archive.go:19#upstreamCheckReason",
+          "symbol": "upstreamCheckReason",
+          "location": "internal/checkrun/archive.go:19"
+        },
+        {
+          "object": "internal/checkrun/archive.go:59#archivedReopenCount",
+          "symbol": "archivedReopenCount",
+          "location": "internal/checkrun/archive.go:59"
+        },
+        {
+          "object": "internal/checkrun/archive.go:80#archiveReadFailure",
+          "symbol": "archiveReadFailure",
+          "location": "internal/checkrun/archive.go:80"
+        },
+        {
+          "object": "internal/checkrun/archive.go:99#archiveGit",
+          "symbol": "archiveGit",
+          "location": "internal/checkrun/archive.go:99"
+        },
+        {
+          "object": "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+          "symbol": "TestRunSkipsUnmergedUpstreamClosure",
+          "location": "internal/checkrun/archive_test.go:11"
+        },
+        {
+          "object": "internal/checkrun/archive_test.go:16#testUpstreamClosure",
+          "symbol": "testUpstreamClosure",
+          "location": "internal/checkrun/archive_test.go:16"
+        },
+        {
+          "object": "internal/checkrun/checkrun.go:98#nextCheck",
+          "symbol": "nextCheck",
+          "location": "internal/checkrun/checkrun.go:98"
+        },
+        {
+          "object": "internal/checkrun/checkrun_test.go:214#TestNeedReportsUnreadableTaskFile",
+          "symbol": "TestNeedReportsUnreadableTaskFile",
+          "location": "internal/checkrun/checkrun_test.go:214"
+        },
+        {
+          "object": "internal/stage/stage.go:1025#ReopenCount",
+          "symbol": "ReopenCount",
+          "location": "internal/stage/stage.go:1025"
+        },
+        {
+          "object": "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl",
+          "symbol": "TestCheckRunWithoutTaskctl",
+          "location": "tools/shipctl/checkrun_test.go:272"
+        },
+        {
+          "object": "tools/taskctl/reopen.go:37#cmdReopen",
+          "symbol": "cmdReopen",
+          "location": "tools/taskctl/reopen.go:37"
+        },
+        {
+          "object": "tools/taskctl/reopen.go:174#reopenCountFile",
+          "symbol": "reopenCountFile",
+          "location": "tools/taskctl/reopen.go:174"
+        }
+      ],
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-002",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "upstreamCheckReason отдаёт строку причины, stage.ReopenCount число отметок; обе функции не пишут данные.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-002",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-003",
+          "location": "internal/checkrun/archive.go:44",
+          "observation": "Круг выражен единым ReopenCount, который использует taskctl; archivedRound и localRound отражают сопоставляемые счётчики.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-003",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-004",
+          "location": "internal/checkrun/archive.go:73",
+          "observation": "Предел передан типизированным выражением 2*time.Second; иных изменённых единиц измерения нет.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-004",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-005",
+          "location": "internal/checkrun/archive.go:59",
+          "observation": "Публичный ReopenCount называет результат, имена коротких локальных циклов line и file отражают область.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-005",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-006",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "root задаёт дерево Git, id выбирает архивную строку и карточку, doc даёт локальный счётчик возвратов.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-006",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-007",
+          "location": "internal/checkrun/checkrun.go:116",
+          "observation": "nextCheck использует строку причины upstreamCheckReason, счётчик stage.ReopenCount используется в сравнении и ответе taskctl.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-007",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-008",
+          "location": "tools/taskctl/reopen.go:174",
+          "observation": "reopenCount удалён после переноса тела в stage.ReopenCount; оба прежних вызова заменены и функция чтения возвращает те же ошибки.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-008",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-009",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "upstreamCheckReason выбирает причину пропуска; archivedReopenCount читает архивную карточку, archiveGit выполняет локальную команду.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-009",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-010",
+          "location": "internal/checkrun/archive.go:14",
+          "observation": "Пути архива названы archivePath и archiveTasks, 2*time.Second обозначает предел времени Git; флагов bool в новом API нет.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-010",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/checkrun/checkrun.go:98#nextCheck",
+          "location": "internal/checkrun/checkrun.go:120",
+          "observation": "До smoke выполняется upstreamCheckReason; непустая причина сразу передаётся вызывающему.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "internal/checkrun/checkrun.go:98",
+                "text": "nextCheck получает корень и строку."
+              }
+            ],
+            "condition": [
+              {
+                "location": "internal/checkrun/checkrun.go:120",
+                "text": "Непустая why останавливает дальнейший выбор."
+              }
+            ],
+            "step": [
+              {
+                "location": "internal/checkrun/checkrun.go:112",
+                "text": "Прочитать локальную карточку.",
+                "failure": true
+              },
+              {
+                "location": "internal/checkrun/checkrun.go:120",
+                "text": "Сверить upstream.",
+                "failure": true
+              },
+              {
+                "location": "internal/checkrun/checkrun.go:123",
+                "text": "Проверить отметки smoke.",
+                "failure": false
+              }
+            ],
+            "use": [
+              {
+                "location": "internal/checkrun/checkrun.go:120",
+                "related": "internal/checkrun/checkrun.go:112",
+                "text": "Содержимое карточки передаётся для сравнения круга.",
+                "value": "doc",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/checkrun/checkrun.go:121",
+                "related": "internal/checkrun/checkrun.go:120",
+                "text": "Причина передаётся вызывающему.",
+                "value": "why",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/checkrun/checkrun.go:123",
+                "related": "internal/checkrun/checkrun.go:123",
+                "text": "Smoke определяет дальнейший шаг.",
+                "value": "doc",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "internal/checkrun/checkrun.go:121",
+                "text": "Причина пропуска исключает подъём."
+              }
+            ],
+            "control": [
+              {
+                "location": "internal/checkrun/checkrun.go:121",
+                "text": "Ранний return прерывает отбор."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "internal/checkrun/checkrun.go:121",
+                "text": "Возвращает шаг и причину.",
+                "value": "verifyDeploy, why"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "internal/checkrun/checkrun.go:98",
+                "text": "Отдельного error в сигнатуре нет; диагностическая причина в строке why.",
+                "value": "нет"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-style:STYLE-011",
+      "objects": [
+        "internal/checkrun/checkrun.go:98#nextCheck"
+      ],
+      "reason": "Ранние возвраты показывают последовательность отбора и его отказы.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-012",
+          "location": "internal/checkrun/archive.go:19",
+          "observation": "Изменённые функции используют стандартные Go if и возвраты; форматирование gofmt проверено по диффу.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-012",
+      "reason": "Проверено по реализации и потребителю.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-013",
+          "location": "internal/checkrun/checkrun.go:117",
+          "observation": "Причина чтения карточки передаётся через %v. Причина Git сохраняется категорией таймаут, доступ, объект или прочая ошибка без сырого stderr.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-013",
+      "reason": "Сообщения сверены с причинами на границе отбора.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "STYLE-014",
+          "location": "internal/checkrun/archive.go:84",
+          "observation": "Сообщение называет операцию и класс отказа Git; при отсутствии карточки назван файл, при иных отказах передана причина.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-style:STYLE-014",
+      "reason": "Сообщения сверены с причинами на границе отбора.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/checkrun/archive.go:17",
+          "location": "internal/checkrun/archive.go:44",
+          "observation": "Счётчики карточек сравниваются, а маркер пишет taskctl reopen.",
+          "result": "checked",
+          "comment_quote": "upstreamCheckReason сверяет локальный круг с кругом архивной карточки в известной вышестоящей ветке.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/checkrun/archive.go:44",
+                "text": "Счётчики карточек сравниваются, а маркер пишет taskctl reopen.",
+                "quote": "upstreamCheckReason сверяет локальный круг с кругом архивной карточки в известной вышестоящей ветке.",
+                "value": "localRound",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/taskctl/reopen.go:151",
+                "text": "Счётчики карточек сравниваются, а маркер пишет taskctl reopen.",
+                "quote": "Отметку нового круга пишет taskctl reopen.",
+                "value": "line",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/checkrun/archive.go:44",
+                "text": "Поясняет контракт или сохраняемое ограничение: Счётчики карточек сравниваются, а маркер пишет taskctl reopen."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/archive.go:65",
+          "location": "internal/checkrun/archive.go:65",
+          "observation": "При отсутствии файла в годовом архиве используется прежнее расположение в docs/tasks.",
+          "result": "checked",
+          "comment_quote": "старый архив оставлял карточку здесь",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/checkrun/archive.go:65",
+                "text": "При отсутствии файла в годовом архиве используется прежнее расположение в docs/tasks.",
+                "quote": "старый архив оставлял карточку здесь",
+                "value": "cardPath",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/checkrun/archive.go:65",
+                "text": "Поясняет контракт или сохраняемое ограничение: При отсутствии файла в годовом архиве используется прежнее расположение в docs/tasks."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/checkrun.go:97",
+          "location": "internal/checkrun/checkrun.go:112",
+          "observation": "nextCheck читает локальную карточку для отбора следующего шага.",
+          "result": "checked",
+          "comment_quote": "nextCheck выбирает незавершённый шаг по одной версии карточки.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/checkrun/checkrun.go:112",
+                "text": "nextCheck читает локальную карточку для отбора следующего шага.",
+                "quote": "nextCheck выбирает незавершённый шаг по одной версии карточки.",
+                "value": "doc",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/checkrun/checkrun.go:112",
+                "text": "Поясняет контракт или сохраняемое ограничение: nextCheck читает локальную карточку для отбора следующего шага."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/stage/stage.go:1024",
+          "location": "internal/stage/stage.go:1038",
+          "observation": "ReopenCount ограничивает подсчёт разделом Ход работы и регулярной отметкой.",
+          "result": "checked",
+          "comment_quote": "ReopenCount считает отметки taskctl reopen в разделе «Ход работы».",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/stage/stage.go:1038",
+                "text": "ReopenCount ограничивает подсчёт разделом Ход работы и регулярной отметкой.",
+                "quote": "ReopenCount считает отметки taskctl reopen в разделе «Ход работы».",
+                "value": "reopenMarkRe",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/stage/stage.go:1025",
+                "text": "Поясняет контракт или сохраняемое ограничение: ReopenCount ограничивает подсчёт разделом Ход работы и регулярной отметкой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/shipctl/checkrun_test.go:271",
+          "location": "tools/shipctl/checkrun_test.go:284",
+          "observation": "Тест проверяет сообщение отказа при недоступной taskctl.",
+          "result": "checked",
+          "comment_quote": "Без taskctl поднимать нечем: отказ называет, что делать руками.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:284",
+                "text": "Тест проверяет сообщение отказа при недоступной taskctl.",
+                "quote": "Без taskctl поднимать нечем: отказ называет, что делать руками.",
+                "value": "want",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:272",
+                "text": "Поясняет контракт или сохраняемое ограничение: Тест проверяет сообщение отказа при недоступной taskctl."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/archive.go:79",
+          "location": "internal/checkrun/archive.go:95",
+          "observation": "Классификатор возвращает тип без сырой ошибки Git.",
+          "result": "checked",
+          "comment_quote": "archiveReadFailure сообщает тип сбоя, не выводя сырые аргументы и диагностику Git.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/checkrun/archive.go:95",
+                "text": "Возвращаемая diagnosis собирается только из operation и фиксированного класса reason.",
+                "quote": "archiveReadFailure сообщает тип сбоя, не выводя сырые аргументы и диагностику Git.",
+                "value": "diagnosis",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/checkrun/archive.go:95",
+                "text": "Документирует намеренное исключение сырой диагностики из результата."
+              }
+            ]
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "internal/checkrun/archive.go",
+          "objects": [
+            "internal/checkrun/archive.go:17",
+            "internal/checkrun/archive.go:65",
+            "internal/checkrun/archive.go:79"
+          ]
+        },
+        {
+          "path": "internal/checkrun/archive_test.go",
+          "reason": "Новых или изменённых комментариев к функции Go в файле нет."
+        },
+        {
+          "path": "internal/checkrun/checkrun.go",
+          "objects": [
+            "internal/checkrun/checkrun.go:97"
+          ]
+        },
+        {
+          "path": "internal/checkrun/checkrun_test.go",
+          "reason": "Новых или изменённых комментариев к функции Go в файле нет."
+        },
+        {
+          "path": "internal/stage/stage.go",
+          "objects": [
+            "internal/stage/stage.go:1024"
+          ]
+        },
+        {
+          "path": "tools/shipctl/README.md",
+          "reason": "Новых или изменённых комментариев к функции Go в файле нет."
+        },
+        {
+          "path": "tools/shipctl/checkrun_test.go",
+          "objects": [
+            "tools/shipctl/checkrun_test.go:271"
+          ]
+        },
+        {
+          "path": "tools/taskctl/reopen.go",
+          "reason": "Новых или изменённых комментариев к функции Go в файле нет."
+        }
+      ],
+      "id": "common-style:STYLE-015",
+      "objects": [
+        "internal/checkrun/archive.go:17",
+        "internal/checkrun/archive.go:65",
+        "internal/checkrun/archive.go:79",
+        "internal/checkrun/checkrun.go:97",
+        "internal/stage/stage.go:1024",
+        "tools/shipctl/checkrun_test.go:271"
+      ],
+      "reason": "Комментарии сопоставлены с реализацией.",
+      "result": "checked",
+      "source": "common-style",
+      "targets": [
+        {
+          "object": "internal/checkrun/archive.go:17",
+          "symbol": "upstreamCheckReason",
+          "location": "internal/checkrun/archive.go:17",
+          "comment_fragments": [
+            "upstreamCheckReason сверяет локальный круг с кругом архивной карточки в известной вышестоящей ветке.",
+            "Отметку нового круга пишет taskctl reopen."
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive.go:65",
+          "symbol": "archivedReopenCount",
+          "location": "internal/checkrun/archive.go:65",
+          "comment_fragments": [
+            "старый архив оставлял карточку здесь"
+          ]
+        },
+        {
+          "object": "internal/checkrun/archive.go:79",
+          "symbol": "archiveReadFailure",
+          "location": "internal/checkrun/archive.go:79",
+          "comment_fragments": [
+            "archiveReadFailure сообщает тип сбоя, не выводя сырые аргументы и диагностику Git."
+          ]
+        },
+        {
+          "object": "internal/checkrun/checkrun.go:97",
+          "symbol": "nextCheck",
+          "location": "internal/checkrun/checkrun.go:97",
+          "comment_fragments": [
+            "nextCheck выбирает незавершённый шаг по одной версии карточки."
+          ]
+        },
+        {
+          "object": "internal/stage/stage.go:1024",
+          "symbol": "ReopenCount",
+          "location": "internal/stage/stage.go:1024",
+          "comment_fragments": [
+            "ReopenCount считает отметки taskctl reopen в разделе «Ход работы»."
+          ]
+        },
+        {
+          "object": "tools/shipctl/checkrun_test.go:271",
+          "symbol": "TestCheckRunWithoutTaskctl",
+          "location": "tools/shipctl/checkrun_test.go:271",
+          "comment_fragments": [
+            "Без taskctl поднимать нечем: отказ называет, что делать руками."
+          ]
+        }
+      ],
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/stage/stage.go:1024#ReopenCount",
+          "location": "internal/stage/stage.go:1038",
+          "observation": "Подсчёт ограничен указанной отметкой и разделом хода работы.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "internal/stage/stage.go:1024",
+                "text": "Комментарий задаёт предмет и область подсчёта.",
+                "quote": "// ReopenCount считает отметки taskctl reopen в разделе «Ход работы»."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/stage/stage.go:1038",
+                "text": "inHistory и регулярное выражение ограничивают подсчёт.",
+                "quote": "if inHistory && reopenMarkRe.MatchString(line) {"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-style:STYLE-016",
+      "objects": [
+        "internal/stage/stage.go:1024#ReopenCount"
+      ],
+      "reason": "Контракт счётчика и описание отбора проверены на коде.",
+      "result": "checked",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TEST-001",
+          "location": "internal/checkrun/archive_test.go:11",
+          "observation": "Добавлен тест отбора через Run с фиктивным исполнителем и локальным репозиторием Git.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-001",
+      "reason": "Проверено по коду, потребителю или прогону.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestRunSkipsUnmergedUpstreamClosure",
+          "location": "internal/checkrun/archive_test.go:11",
+          "observation": "На 5d563f728 regcheck с базой 9eccfd87d и тестами internal/checkrun/archive_test.go, internal/checkrun/checkrun_test.go, фильтр TestRunSkipsUnmergedUpstreamClosure|TestNeedReportsUnreadableTaskFile завершился 0; лог checkrun-finish.log.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-002",
+      "reason": "Исполнитель подтвердил официальный regcheck на cd55e8a2a.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "checkrun.Run",
+          "location": "internal/checkrun/archive_test.go:11",
+          "observation": "Пакетный тест проверяет сценарии через Run с локальным Git и fake-исполнителем.",
+          "result": "checked"
+        },
+        {
+          "object": "shipctl check-run",
+          "location": "tools/shipctl/checkrun.go:244",
+          "observation": "На cd55e8a2a проверено shipctl check-run --json на двух снимках: архивная причина, raised=false, failed=false и код 0; 5d563f728 изменяет только диагностику локального чтения.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-003",
+      "reason": "Проверены локальный пакет и установленный CLI на двух снимках.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+          "location": "internal/checkrun/archive_test.go:11",
+          "observation": "Тест создаёт локальный Git и запускает его как внешний процесс, поэтому не является изолированным юнитом.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/checkrun/archive_test.go:11",
+                "text": "Оба подслучая вызывают testUpstreamClosure."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/checkrun/archive_test.go:21",
+                "text": "exec.Command запускает Git в t.TempDir.",
+                "verdict": "integration"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:141",
+                "text": "Сборщик запускает go test без обозначения его юнит-прогоном; отдельной команды изолированных юнитов пакета checkrun в README и tools/devkitctl не найдено."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "internal/checkrun/archive_test.go:11",
+                "text": "Отдельно выполнено go test ./checkrun -run ^TestRunSkipsUnmergedUpstreamClosure$ -count=1; общий прогон модуля включает тест."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl",
+          "location": "tools/shipctl/checkrun_test.go:272",
+          "observation": "Тест использует файловый стенд и доступный процесс Git, а taskctl исключён из PATH.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:272",
+                "text": "Проверяет причину отказа при отсутствии taskctl."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:274",
+                "text": "exec.LookPath и ссылка на Git позволяют внешнему процессу работать.",
+                "verdict": "integration"
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:141",
+                "text": "go test модуля это общий прогон; отдельной команды юнитов shipctl в тestrun не задано."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:272",
+                "text": "GOWORK=off go -C tools/shipctl test -run ^(TestCheckRun|TestBoardCheck) ./... выполнен на cef1b4c3d; на cd55e8a2a test не менялся."
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-tests:TEST-004",
+      "objects": [
+        "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+        "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl"
+      ],
+      "reason": "Локальный Git делает тест компонентным; выделенного прогона юнитов этого пакета в проекте не обнаружено.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск."
+    },
+    {
+      "applicability": "applicable",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": [
+        {
+          "object": "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+          "check": "strength",
+          "location": "internal/checkrun/archive_test.go:65",
+          "observation": "Подъём закрытого круга приведёт к Raised=true и t.Fatalf.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "internal/checkrun/archive_test.go:65",
+                "text": "Условие завершает тест при расхождении.",
+                "quote": "if got.Raised != wantRaised || got.Failed || (len(f.planned) != 0) != wantRaised {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/checkrun/archive_test.go:11",
+                "text": "Run получает фальшивого исполнителя и локальный Git.",
+                "value": "integration"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "internal/checkrun/archive_test.go:65",
+                "text": "Подъём закрытого круга приведёт к Raised=true и t.Fatalf."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+          "check": "overlap",
+          "kind": "single",
+          "location": "internal/checkrun/archive_test.go:65",
+          "observation": "Искали аналогичное утверждение по изменённым тестам и соседним потребителям; отдельной автоматической пары для этого входа не нашли.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "internal/checkrun/archive_test.go:65",
+                "related": "internal/checkrun/archive_test.go:11",
+                "text": "Основное утверждение теста.",
+                "quote": "if got.Raised != wantRaised || got.Failed || (len(f.planned) != 0) != wantRaised {",
+                "via": "internal/checkrun/archive_test.go:16"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "internal/checkrun/archive_test.go:11",
+                "text": "Run получает фальшивого исполнителя и локальный Git.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:228",
+                "text": "Сверены тесты checkrun и shipctl по строке сценария; отдельный автотест уровня system с тем же входом не найден.",
+                "value": "system"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/checkrun_test.go:214#TestNeedReportsUnreadableTaskFile",
+          "check": "strength",
+          "location": "internal/checkrun/checkrun_test.go:225",
+          "observation": "Возврат прежнего сообщения об отсутствующем файле не проходит проверку.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "internal/checkrun/checkrun_test.go:225",
+                "text": "Условие завершает тест при расхождении.",
+                "quote": "if !strings.HasPrefix(reason, \"файл задачи не читается:\") || !strings.Contains(reason, card) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/checkrun/checkrun_test.go:214",
+                "text": "Need читает каталог вместо файла в t.TempDir.",
+                "value": "unit"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "internal/checkrun/checkrun_test.go:225",
+                "text": "Возврат прежнего сообщения об отсутствующем файле не проходит проверку."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/checkrun/checkrun_test.go:214#TestNeedReportsUnreadableTaskFile",
+          "check": "overlap",
+          "kind": "single",
+          "location": "internal/checkrun/checkrun_test.go:225",
+          "observation": "Искали аналогичное утверждение по изменённым тестам и соседним потребителям; отдельной автоматической пары для этого входа не нашли.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "internal/checkrun/checkrun_test.go:225",
+                "related": "internal/checkrun/checkrun_test.go:214",
+                "text": "Основное утверждение теста.",
+                "quote": "if !strings.HasPrefix(reason, \"файл задачи не читается:\") || !strings.Contains(reason, card) {"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "internal/checkrun/checkrun_test.go:214",
+                "text": "Need читает каталог вместо файла в t.TempDir.",
+                "value": "unit"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:228",
+                "text": "Сверены тесты checkrun и shipctl по строке сценария; отдельный автотест уровня system с тем же входом не найден.",
+                "value": "system"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl",
+          "check": "strength",
+          "location": "tools/shipctl/checkrun_test.go:285",
+          "observation": "Пропуск ошибки отсутствующего taskctl или текста исправления приведёт к t.Fatalf.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:285",
+                "text": "Условие завершает тест при расхождении.",
+                "quote": "if !failed || !strings.Contains(out, want) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:272",
+                "text": "cmdCheckRun работает со стендом и PATH с одним Git.",
+                "value": "integration"
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:285",
+                "text": "Пропуск ошибки отсутствующего taskctl или текста исправления приведёт к t.Fatalf."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl",
+          "check": "overlap",
+          "kind": "single",
+          "location": "tools/shipctl/checkrun_test.go:285",
+          "observation": "Искали аналогичное утверждение по изменённым тестам и соседним потребителям; отдельной автоматической пары для этого входа не нашли.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:285",
+                "related": "tools/shipctl/checkrun_test.go:272",
+                "text": "Основное утверждение теста.",
+                "quote": "if !failed || !strings.Contains(out, want) {"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/shipctl/checkrun_test.go:272",
+                "text": "cmdCheckRun работает со стендом и PATH с одним Git.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "internal/checkrun/checkrun_test.go:154",
+                "text": "Сверены тесты checkrun и shipctl по строке сценария; отдельный автотест уровня system с тем же входом не найден.",
+                "value": "system"
+              }
+            ]
+          }
+        }
+      ],
+      "id": "common-tests:TEST-005",
+      "objects": [
+        "internal/checkrun/archive_test.go:11#TestRunSkipsUnmergedUpstreamClosure",
+        "internal/checkrun/checkrun_test.go:214#TestNeedReportsUnreadableTaskFile",
+        "tools/shipctl/checkrun_test.go:272#TestCheckRunWithoutTaskctl"
+      ],
+      "reason": "Сила и перекрытие утверждений сопоставлены; live CLI проверялся отдельно.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestRunSkipsUnmergedUpstreamClosure",
+          "location": "internal/checkrun/archive_test.go:11",
+          "observation": "В отдельной копии 62c546611 отключение пропуска, обратное сравнение кругов и игнорирование отказа архива каждое вызывало --- FAIL; эти ветки на cd55e8a2a сохранены.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-006",
+      "reason": "Три мутации отсеяны тестом.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-tests:TEST-007",
+      "reason": "Новые тесты строят историю Git последовательно и не проверяют таймеры, гонки или отмену.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "common-tests:TEST-008",
+      "reason": "Исключённого слоя интерфейса нет.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "project",
+          "location": "internal/checkrun/checkrun_test.go:154",
+          "observation": "project использует t.TempDir и временный HOME, запись не направляется в боевой каталог.",
+          "result": "checked"
+        }
+      ],
+      "id": "common-tests:TEST-009",
+      "reason": "project использует t.TempDir и временный HOME, запись не направляется в боевой каталог.",
+      "result": "checked",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "reason": "Вводный текст указывает на общие правила, отдельного поведения не задаёт.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-927d754447cbe51a",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Границы"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "project-architecture:block-bd4bce11068e7b08",
+          "location": "internal/checkrun/archive.go:1",
+          "observation": "Новый Go-файл лежит в существующем пакете internal/checkrun, счётчик в существующем internal/stage; в раскладке README.go предписан internal для общего Go-кода.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "reason": "Факт сверён с затронутым объектом.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3795ec1243732caa",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-feefa59680bc01df",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Инварианты"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "reason": "Визуализация вызовов в чате и parseReplies не меняются.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-746f66466c253955",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "reason": "PreparedQuestion и ожидание груминга не меняются.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "reason": "Форма черновиков дашборда не меняется.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "reason": "Путь запуска чатов и agentctl exec не меняются.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-cb2e71352723d930",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Финальный ответ обычного чата Codex передаёт дашборду текст для ленты\n  и исход хода через `turn/start.outputSchema`. Только подтверждённое\n  ожидание операции сохраняет билет. Ход и поколение билета сверяются\n  с историей исходной нити при восстановлении или повторной доставке."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3380b0e14dbf5e5c",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. После 30 минут без\n  событий текущего хода дашборд запрашивает состояние нити через\n  `thread/read`. Если Codex подтвердил завершение этого хода, дашборд\n  снимает занятость и принимает исход из ответа. Носитель включается внутри\n  дашборда для профиля `protocol=codex`; у прочих запусков остаётся `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-9c814a6998496b37",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "project-architecture:block-e81a11204b6858d1",
+          "location": "internal/checkrun/archive.go:1",
+          "observation": "Новый файл Go находится в существующем internal/checkrun, на уровне репозитория новых каталогов нет.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "reason": "Факт сверён с затронутым объектом.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-414cfee6ece27659",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-2896dde8774e1968",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-94b25098e47c91a3",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВ сохранённом времени старта `Z` и `+00:00` означают UTC. Оба варианта\nчитаются на системном Python 3.9.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "reason": "Правило о дашборде или заголовок; дифф касается checkrun, stage и taskctl, файлов дашборда нет.",
+      "result": "checked",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления)."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-8bfebc193cc45790",
+      "reason": "Описание, заголовок либо правило для дашборда, hook или проверочной утилиты; изменён отбор checkrun, stage и taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "# Стиль devkit"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-2f21840e1463a01e",
+      "reason": "Вводный текст указывает на общие правила, отдельного поведения не задаёт.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-9c4dd47968139c01",
+      "reason": "Описание, заголовок либо правило для дашборда, hook или проверочной утилиты; изменён отбор checkrun, stage и taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Ошибки и отказы"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-88e50c4f780c246c",
+      "reason": "Описание, заголовок либо правило для дашборда, hook или проверочной утилиты; изменён отбор checkrun, stage и taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-2212761035e243fb",
+      "reason": "Описание, заголовок либо правило для дашборда, hook или проверочной утилиты; изменён отбор checkrun, stage и taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-41b95475184c2aef",
+      "reason": "Описание, заголовок либо правило для дашборда, hook или проверочной утилиты; изменён отбор checkrun, stage и taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Раскладка тестов"
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "project-style:block-519646d7d9f951be",
+          "location": "internal/checkrun/archive_test.go:1",
+          "observation": "Go-тест расположен рядом с модулем archive.go и имеет суффикс _test.go.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-519646d7d9f951be",
+      "reason": "Факт сверён с затронутым объектом.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "project-style:block-9573ef33db114342",
+          "location": "internal/checkrun/checkrun_test.go:154",
+          "observation": "project вызывает t.TempDir для синтетического проекта; архивный тест инициализирует Git в нём.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-9573ef33db114342",
+      "reason": "Факт сверён с затронутым объектом.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "project-style:block-f4f0c16e8ec594dc",
+          "location": "internal/checkrun/archive_test.go:11",
+          "observation": "Регрессионный тест на базовой версии проверен исполнителем через regcheck; тест на текущей версии прошёл.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "reason": "Факт сверён с затронутым объектом.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "reason": "Описание, заголовок либо правило для дашборда, hook или проверочной утилиты; изменён отбор checkrun, stage и taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-b03ef741121d44a0",
+      "reason": "Описание, заголовок либо правило для дашборда, hook или проверочной утилиты; изменён отбор checkrun, stage и taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте."
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-a969903cd6ddc137",
+      "reason": "Описание, заголовок либо правило для дашборда, hook или проверочной утилиты; изменён отбор checkrun, stage и taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "## Имена"
+    },
+    {
+      "applicability": "not_applicable",
+      "evidence": [],
+      "id": "project-style:block-c785ad31965daade",
+      "reason": "Описание, заголовок либо правило для дашборда, hook или проверочной утилиты; изменён отбор checkrun, stage и taskctl.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`."
+    },
+    {
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "project-style:block-b3298c360a523f07",
+          "location": "tools/shipctl/README.md:1386",
+          "observation": "Изменённая пользовательская документация на русском языке и описывает условия отбора.",
+          "result": "checked"
+        }
+      ],
+      "id": "project-style:block-b3298c360a523f07",
+      "reason": "Факт сверён с затронутым объектом.",
+      "result": "checked",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
+    }
+  ],
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "58d345c7bb5963507781803cf68e9e9e675763ff8f7af841a247cfcb709c7650"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "task_hash": "f6061757670289d0e4314cad9b908d36dc98c3573cd57bd4dcbd92d6888042ca",
+  "version": 1
+}

@@ -248,6 +248,29 @@ func TestUIConsoleDelivery(t *testing.T) {
 	}
 	view(newDelivery, false)
 	t.Log("Старая редакция открывается повторно. Подмена тега обнаруживается и у отправителя, и у получателя")
+
+	currentConfig := filepath.Join(board, "current-classification.json")
+	nextConfig := filepath.Join(board, "classification.json")
+	if err := os.Rename(nextConfig, currentConfig); err != nil {
+		t.Fatal(err)
+	}
+	next := classify("<button id=confirm>Продолжить</button>")
+	gitOut(t, code, "checkout", "--detach", "-q", current)
+	run(0, "ui", "set", task, "--file", currentConfig)
+	gitOut(t, remote, "update-ref", "-d", tag(current))
+
+	t.Setenv("DEVKIT_UI_TEST_COMMIT", next)
+	t.Setenv("DEVKIT_UI_TEST_TASKCTL", bin)
+	t.Setenv("DEVKIT_UI_TEST_CLASSIFICATION", nextConfig)
+	hook := `#!/bin/sh
+git checkout --detach -q "$DEVKIT_UI_TEST_COMMIT" &&
+exec "$DEVKIT_UI_TEST_TASKCTL" ui set XR-005 --file "$DEVKIT_UI_TEST_CLASSIFICATION"
+`
+	if err := os.WriteFile(filepath.Join(code, ".git", "hooks", "pre-push"), []byte(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	read(view(deliver(0), true), first, revised)
+	contains(present(1), tag(next))
 }
 
 func TestUIConsoleDeliveryPathCollisions(t *testing.T) {

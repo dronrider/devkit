@@ -24,16 +24,20 @@ const (
 
 func cmdUIDeliver(root, start, id, remote string) (string, error) {
 	var shown uigate.Snapshot
-	var delivery uiDelivery
+	var codeRoot string
 	_, err := readUIDecisionInput(root, start, id, func(in uigate.Input, code string) error {
+		codeRoot = code
 		var err error
 		shown, err = uigate.PrepareSnapshot(in)
-		if err != nil {
-			return err
-		}
-		delivery, err = verifyOrPublishUIDelivery(code, remote, shown, uiDeliveryPublishIfMissing)
 		return err
 	})
+	if err != nil {
+		return "", err
+	}
+	if _, err := cliFinishDraftLock(true); err != nil {
+		return "", err
+	}
+	delivery, err := verifyOrPublishUIDelivery(codeRoot, remote, shown, uiDeliveryPublishIfMissing)
 	if err != nil {
 		return "", err
 	}

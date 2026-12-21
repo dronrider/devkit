@@ -23,7 +23,8 @@ func (g *queryGoSource) checkNameGitTagWrite(e Evidence, entry queryFunc) error 
 	if objects := nameProofObjects(pair); len(objects) != 0 && !sameObjectName(objects, []string{"tag"}) {
 		return fmt.Errorf("proof.effect: цель Git push не соответствует объекту в имени")
 	}
-	path := nameGitPath{g: g, fn: entry, packages: map[queryFunc]*nameStateSource{}}
+	typed, _ := g.nameStateSource(entry)
+	path := nameGitPath{g: g, fn: entry, typed: typed}
 	for i, hop := range w.Calls {
 		next, err := path.follow(hop)
 		if err != nil {
@@ -226,7 +227,7 @@ func (p nameGitPath) fieldInitializer(expr *ast.SelectorExpr) ast.Expr {
 			}
 		case *ast.CallExpr:
 			if sel, ok := n.Fun.(*ast.SelectorExpr); ok && nameUsesObject(sel.X, id.Obj) {
-				s := p.source()
+				s := p.typed
 				if s == nil {
 					return nil
 				}

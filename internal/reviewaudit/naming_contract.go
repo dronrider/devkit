@@ -130,7 +130,8 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 		})
 		return issue
 	}
-	return visit(nameGitPath{g: g, fn: fn, packages: map[queryFunc]*nameStateSource{}}, token.NoPos)
+	typed, _ := g.nameStateSource(fn)
+	return visit(nameGitPath{g: g, fn: fn, typed: typed}, token.NoPos)
 }
 
 func checkNameImplementation(contract, implementation string, source *evidenceSource) (string, error) {
@@ -226,7 +227,7 @@ func (p nameGitPath) otherMethod(sel *ast.SelectorExpr, next queryFunc) bool {
 	if sel.Sel.Name == "Close" && p.g.nameOSFileReceiver(p.fn, sel.X) {
 		return true
 	}
-	s := p.source()
+	s := p.typed
 	if s == nil {
 		return false
 	}

@@ -129,6 +129,12 @@ exec "$GIT_AUDIT_REAL_GIT" "$@"
 	if !strings.Contains(template, `"kind": "git_tag"`) || !strings.Contains(template, `"remote": "remote"`) {
 		t.Fatalf("audit-template не подготовил доказательство git_tag:\n%s", template)
 	}
+	for _, status := range []string{"pending", "not_applicable"} {
+		template := cli("", "audit-template", "STYLE-001", "--check", "writes", "--kind", "git_tag", "--object", object, "--result", status)
+		if strings.Contains(template, `"effect"`) {
+			t.Fatalf("audit-template добавил доказательство для результата %s:\n%s", status, template)
+		}
+	}
 	record(`"refs/tags/pre-release"`, "refspec")
 	cli("refspec", "audit-check", id)
 	record(ref, "")

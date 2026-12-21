@@ -12,22 +12,8 @@ import (
 type nameGitPath struct {
 	g        *queryGoSource
 	fn       queryFunc
-	packages map[queryFunc]*nameStateSource
+	typed    *nameStateSource
 	bindings map[*ast.Object]constant.Value
-}
-
-func (p nameGitPath) source() *nameStateSource {
-	key := queryFunc{file: p.fn.file, base: p.fn.base}
-	s := p.packages[key]
-	if s == nil {
-		s, _ = p.g.nameStateSource(p.fn)
-		if s != nil {
-			for file := range s.files {
-				p.packages[file] = s
-			}
-		}
-	}
-	return s
 }
 
 func (p nameGitPath) follow(hop NameWriteCall) (nameGitPath, error) {
@@ -62,12 +48,16 @@ func (p nameGitPath) resolves(call *ast.CallExpr, next queryFunc) bool {
 	}
 	// Resolve methods by object identity. A matching name on a receiver of
 	// another type cannot connect the audited symbol to this operation.
-	s := p.source()
+	s := p.typed
 	return call != nil && s != nil && s.localFunction(call.Fun).node == next.node
 }
 
 func (p nameGitPath) bind(next queryFunc, call *ast.CallExpr) nameGitPath {
-	out := nameGitPath{g: p.g, fn: next, packages: p.packages, bindings: map[*ast.Object]constant.Value{}}
+	typed := p.typed
+	if next.file != p.fn.file && (typed == nil || typed.files[queryFunc{file: next.file, base: next.base}] == nil) {
+		typed, _ = p.g.nameStateSource(next)
+	}
+	out := nameGitPath{g: p.g, fn: next, typed: typed, bindings: map[*ast.Object]constant.Value{}}
 	for slot, arg := range call.Args {
 		param := nameHTTPParameter(next, slot)
 		if param == nil || param.Obj == nil {
@@ -84,7 +74,7 @@ func (p nameGitPath) value(expr ast.Expr) constant.Value {
 	if expr == nil {
 		return nil
 	}
-	if source := p.source(); source != nil {
+	if source := p.typed; source != nil {
 		v := source.Types[expr].Value
 		if v != nil && v.Kind() != constant.Unknown {
 			return v
@@ -156,7 +146,7 @@ func (p nameGitPath) localValue(id *ast.Ident, decl ast.Node) constant.Value {
 		return p.value(init)
 	}
 	spec, ok := decl.(*ast.ValueSpec)
-	source := p.source()
+	source := p.typed
 	if !ok || len(spec.Values) != 0 || source == nil || source.TypeOf(id) == nil {
 		return nil
 	}
@@ -246,7 +236,7 @@ func (p nameGitPath) reachable(call *ast.CallExpr, parents []ast.Node) bool {
 			return false
 		}
 	}
-	facts := make(nameGitConditions)
+	facts := nameGitConditions{}
 	for i, parent := range parents {
 		switch n := parent.(type) {
 		case *ast.BlockStmt:
@@ -255,24 +245,23 @@ func (p nameGitPath) reachable(call *ast.CallExpr, parents []ast.Node) bool {
 					continue
 				}
 			}
-			if !p.prefix(n.List, call, facts) {
-				return false
-			}
+			facts = p.prefix(n.List, call, facts)
 		case *ast.IfStmt:
 			inThen, inElse := nameStateContains(n.Body, call), nameStateContains(n.Else, call)
-			if (inThen || inElse) && !p.possible(facts, n.Cond, inThen, call) {
-				return false
+			if inThen || inElse {
+				facts = p.branchConditions(facts, n.Cond, inThen, call)
 			}
 		case *ast.SwitchStmt:
 			if !p.switchArm(n, call) {
 				return false
 			}
 		case *ast.CaseClause:
-			if !p.prefix(n.Body, call, facts) {
-				return false
-			}
+			facts = p.prefix(n.Body, call, facts)
 		case *ast.AssignStmt, *ast.ReturnStmt, *ast.ExprStmt, *ast.ParenExpr:
 		default:
+			return false
+		}
+		if facts == nil {
 			return false
 		}
 	}
@@ -323,22 +312,27 @@ func (p nameGitPath) switchArm(sw *ast.SwitchStmt, call ast.Node) bool {
 	return fallback
 }
 
-func (p nameGitPath) prefix(stmts []ast.Stmt, call ast.Node, facts nameGitConditions) bool {
+func (p nameGitPath) prefix(stmts []ast.Stmt, call ast.Node, facts nameGitConditions) nameGitConditions {
 	for _, stmt := range stmts {
 		if nameStateContains(stmt, call) {
-			return true
+			return facts
 		}
 		if p.stops(stmt) {
-			return false
+			return nil
 		}
 		if branch, ok := stmt.(*ast.IfStmt); ok {
-			if p.stops(branch.Body) && !p.possible(facts, branch.Cond, false, call) ||
-				p.stops(branch.Else) && !p.possible(facts, branch.Cond, true, call) {
-				return false
+			switch {
+			case p.stops(branch.Body):
+				facts = p.branchConditions(facts, branch.Cond, false, call)
+			case p.stops(branch.Else):
+				facts = p.branchConditions(facts, branch.Cond, true, call)
+			}
+			if facts == nil {
+				return nil
 			}
 		}
 	}
-	return false
+	return nil
 }
 
 func (p nameGitPath) stops(stmt ast.Stmt) bool {
@@ -363,10 +357,12 @@ func (p nameGitPath) stops(stmt ast.Stmt) bool {
 }
 
 func (p nameGitPath) excluded(call *ast.CallExpr, parents []ast.Node) bool {
-	return slices.ContainsFunc(parents, func(parent ast.Node) bool {
-		branch, ok := parent.(*ast.IfStmt)
-		return ok && p.excludedByIf(branch, call)
-	})
+	for _, parent := range parents {
+		if branch, ok := parent.(*ast.IfStmt); ok && p.excludedByIf(branch, call) {
+			return true
+		}
+	}
+	return false
 }
 
 func (p nameGitPath) pushCommand(call *ast.CallExpr) bool {

@@ -51,7 +51,11 @@ func EvidenceTemplates(dir, id, check, object, result, kind string) ([]Evidence,
 				return nil, err
 			}
 		}
-		fillEvidenceTemplate(id, &entry, entryKind)
+		if id == namingRule && name == "writes" && entryKind == "git_tag" && (result == "checked" || result == "violated") {
+			entry = gitTagEvidenceTemplate(entry)
+		} else {
+			fillEvidenceTemplate(id, &entry, entryKind)
+		}
 		if id == namingRule && entry.ObjectComparison != nil {
 			fillNameExpectationTemplate(&entry)
 		}
@@ -63,6 +67,24 @@ func EvidenceTemplates(dir, id, check, object, result, kind string) ([]Evidence,
 		templates = append(templates, entry)
 	}
 	return templates, nil
+}
+
+func gitTagEvidenceTemplate(entry Evidence) Evidence {
+	const at = "файл:строка вызова gitrun.Run"
+	word := ""
+	return Evidence{
+		Object: entry.Object, Check: entry.Check, Result: entry.Result, Heading: entry.Heading,
+		ObjectComparison: &NameObjectComparison{
+			Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо",
+			Actual: "tag", ActualAt: at,
+			Proof: &NameObjectProof{
+				Expression: `gitrun.Run(root, []string{"push", "--force-with-lease=" + ref + ":", "--", remote, commit + ":" + ref}, limit)`,
+				Effect:     &NameSystemWrite{Kind: "git_tag", Remote: "remote"},
+				Words:      []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}},
+			},
+		},
+		WriteEvidence: &WriteEvidence{Word: &word, Target: "ref", Value: "commit", WriteAt: at},
+	}
 }
 
 func fillNameExpectationTemplate(entry *Evidence) {
@@ -334,7 +356,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "git_tag", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
@@ -350,14 +372,6 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 				case "effect":
 					p.Expression = "полный вызов системной операции"
 					p.Effect = &NameSystemWrite{Kind: "unsetenv или signal"}
-				case "git_tag":
-					p.Expression = `gitrun.Run(root, []string{"push", "--force-with-lease=" + ref + ":", "--", remote, commit + ":" + ref}, limit)`
-					p.Effect = &NameSystemWrite{Kind: kind, Remote: "remote"}
-					entry.ObjectComparison.Actual = "tag"
-					entry.ObjectComparison.ActualAt = "файл:строка вызова gitrun.Run"
-					entry.WriteEvidence.Target = "ref"
-					entry.WriteEvidence.Value = "commit"
-					entry.WriteEvidence.WriteAt = entry.ObjectComparison.ActualAt
 				case "http_html":
 					p.Expression = "s.tpl.ExecuteTemplate(w, name, data)"
 					p.Effect = &NameSystemWrite{Kind: kind}

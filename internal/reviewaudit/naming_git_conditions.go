@@ -4,33 +4,42 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/token"
+	"slices"
 )
 
 type nameGitCondition struct {
-	value constant.Value
-	equal bool
+	object *ast.Object
+	value  constant.Value
+	equal  bool
 }
 
-type nameGitConditions map[*ast.Object][]nameGitCondition
+// A nil slice marks an impossible path. A possible path can start with no facts.
+type nameGitConditions []nameGitCondition
 
-// Keep scalar facts implied by the path to the call. An unknown condition
-// stays possible. Only the required side of && or || implies both operands.
-func (p nameGitPath) possible(facts nameGitConditions, expr ast.Expr, want bool, call ast.Node) bool {
+// Only the required side of && or || implies facts about both operands.
+func (p nameGitPath) branchConditions(facts nameGitConditions, expr ast.Expr, want bool, call ast.Node) nameGitConditions {
 	if v := p.value(expr); v != nil && v.Kind() == constant.Bool {
-		return constant.BoolVal(v) == want
+		if constant.BoolVal(v) != want {
+			return nil
+		}
+		return facts
 	}
 	switch n := ast.Unparen(expr).(type) {
 	case *ast.Ident:
 		return p.withCondition(facts, n, constant.MakeBool(true), want, call)
 	case *ast.UnaryExpr:
 		if n.Op == token.NOT {
-			return p.possible(facts, n.X, !want, call)
+			return p.branchConditions(facts, n.X, !want, call)
 		}
 	case *ast.BinaryExpr:
 		switch n.Op {
 		case token.LAND, token.LOR:
 			if want == (n.Op == token.LAND) {
-				return p.possible(facts, n.X, want, call) && p.possible(facts, n.Y, want, call)
+				preceding := p.branchConditions(facts, n.X, want, call)
+				if preceding == nil {
+					return nil
+				}
+				return p.branchConditions(preceding, n.Y, want, call)
 			}
 		case token.EQL, token.NEQ:
 			equal := want == (n.Op == token.EQL)
@@ -44,12 +53,12 @@ func (p nameGitPath) possible(facts nameGitConditions, expr ast.Expr, want bool,
 			}
 		}
 	}
-	return true
+	return facts
 }
 
-func (p nameGitPath) withCondition(facts nameGitConditions, id *ast.Ident, value constant.Value, equal bool, call ast.Node) bool {
+func (p nameGitPath) withCondition(facts nameGitConditions, id *ast.Ident, value constant.Value, equal bool, call ast.Node) nameGitConditions {
 	if value == nil || p.stableLocal(id, call) == nil {
-		return true
+		return facts
 	}
 	switch value.Kind() {
 	case constant.Bool:
@@ -58,19 +67,18 @@ func (p nameGitPath) withCondition(facts nameGitConditions, id *ast.Ident, value
 		}
 	case constant.Int, constant.String:
 	default:
-		return true
+		return facts
 	}
-	for _, prior := range facts[id.Obj] {
-		if prior.value.Kind() != value.Kind() {
+	for _, prior := range facts {
+		if prior.object != id.Obj || prior.value.Kind() != value.Kind() {
 			continue
 		}
 		same := constant.Compare(prior.value, token.EQL, value)
 		if same && prior.equal != equal || !same && prior.equal && equal {
-			return false
+			return nil
 		}
 	}
-	facts[id.Obj] = append(facts[id.Obj], nameGitCondition{value: value, equal: equal})
-	return true
+	return append(slices.Clone(facts), nameGitCondition{object: id.Obj, value: value, equal: equal})
 }
 
 func (p nameGitPath) guardSupported(expr ast.Expr) bool {

@@ -43,11 +43,15 @@ func (g *queryGoSource) checkNameGitTagWrite(e Evidence, entry queryFunc) error 
 	if !sameNameExpression(remote, p.Effect.Remote) {
 		return fmt.Errorf("proof.effect.remote: укажите точное выражение удалённого репозитория")
 	}
+	if value, known := path.stringValue(remote); known && value == "" {
+		return fmt.Errorf("proof.effect.remote: имя удалённого репозитория пусто")
+	}
 	commit, ref := nameGitRefspec(refspec)
 	if commit == nil || !sameNameExpression(commit, w.Value) || !sameNameExpression(ref, w.Target) {
 		return fmt.Errorf("proof.effect: refspec должен соединять значение commit и целевой ref через двоеточие")
 	}
-	if value, ok := path.stringValue(commit); ok && (value == "" || strings.ContainsAny(value, ":*")) {
+	value, known := path.stringValue(commit)
+	if known && (value == "" || strings.HasPrefix(value, "+") || strings.ContainsAny(value, ":*")) {
 		return fmt.Errorf("proof.effect: значение refspec должно обозначать коммит")
 	}
 	if !path.tagRef(ref) {
@@ -60,16 +64,21 @@ func (g *queryGoSource) checkNameGitTagWrite(e Evidence, entry queryFunc) error 
 		case "--no-mirror", "--no-follow-tags", "--recurse-submodules=no":
 		default:
 			option = "--force-with-lease"
-			prefix, ref, suffix := nameGitConcat(arg)
-			if ref == nil || nameSettingKey(prefix) != "--force-with-lease=" || nameSettingKey(suffix) != ":" ||
-				!sameNameExpression(ref, w.Target) {
+			prefix, leaseRef, suffix := nameGitConcat(arg)
+			if leaseRef == nil || nameSettingKey(prefix) != "--force-with-lease=" || nameSettingKey(suffix) != ":" {
 				return fmt.Errorf("proof.effect: неподтверждённый аргумент git push %s", nameExpression(arg))
+			}
+			if !sameNameExpression(leaseRef, w.Target) || !path.stableRef(ref) {
+				return fmt.Errorf("proof.effect: укажите в lease ту же устойчивую ссылку, что и в refspec")
 			}
 		}
 		if seen[option] {
 			return fmt.Errorf("proof.effect: повтор аргумента git push %s", option)
 		}
 		seen[option] = true
+	}
+	if !known && !seen["--force-with-lease"] {
+		return fmt.Errorf("proof.effect: для динамического коммита нужен --force-with-lease с пустым ожидаемым значением того же ref")
 	}
 	return checkNameWriteWordLinks(p.Words, nameWriteLines(e, map[string]bool{w.WriteAt: true}))
 }
@@ -114,16 +123,32 @@ func nameGitConcat(expr ast.Expr) (ast.Expr, ast.Expr, ast.Expr) {
 	return ast.Unparen(inner.X), ast.Unparen(inner.Y), ast.Unparen(outer.Y)
 }
 
-func (p nameGitPath) tagRef(expr ast.Expr) bool {
-	if selected, ok := ast.Unparen(expr).(*ast.SelectorExpr); ok {
-		initial := p.fieldInitializer(selected)
-		if initial == nil {
-			return false
-		}
-		expr = initial
+func (p nameGitPath) stableRef(expr ast.Expr) bool {
+	if _, known := p.stringValue(expr); known {
+		return true
 	}
+	switch e := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		return p.stableLocal(e, e) != nil
+	case *ast.SelectorExpr:
+		return p.fieldInitializer(e) != nil
+	}
+	return false
+}
+
+func (p nameGitPath) tagRef(expr ast.Expr) bool {
 	if value, ok := p.stringValue(expr); ok {
 		return nameGitTagName(value, false)
+	}
+	switch e := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		if initial := nameGitLocalInitializer(e, p.stableLocal(e, e)); initial != nil {
+			expr = initial
+		}
+	case *ast.SelectorExpr:
+		if initial := p.fieldInitializer(e); initial != nil {
+			expr = initial
+		}
 	}
 	// A dynamic suffix remains part of the quoted Go argument, immediately
 	// after a literal namespace prefix from the same reference expression.

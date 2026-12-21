@@ -351,7 +351,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 					p.Expression = "полный вызов системной операции"
 					p.Effect = &NameSystemWrite{Kind: "unsetenv или signal"}
 				case "git_tag":
-					p.Expression = `gitrun.Run(root, []string{"push", "--", remote, commit + ":" + ref}, limit)`
+					p.Expression = `gitrun.Run(root, []string{"push", "--force-with-lease=" + ref + ":", "--", remote, commit + ":" + ref}, limit)`
 					p.Effect = &NameSystemWrite{Kind: kind, Remote: "remote"}
 					entry.ObjectComparison.Actual = "tag"
 					entry.ObjectComparison.ActualAt = "файл:строка вызова gitrun.Run"

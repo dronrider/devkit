@@ -57,14 +57,22 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 		gitBindings string
 	}
 	visited := map[visitKey]bool{}
+	active := map[*ast.FuncDecl]int{}
 	var visit func(nameGitPath, token.Pos) error
 	visit = func(git nameGitPath, stop token.Pos) error {
 		current := git.fn
+		if active[current.node] != 0 {
+			// Recursion may change an argument on every call. Check its
+			// effects once with unknown arguments instead of enumerating them.
+			git.bindings = nil
+		}
 		key := visitKey{current.node, stop, fmt.Sprint(git.bindings)}
 		if visited[key] {
 			return nil
 		}
 		visited[key] = true
+		active[current.node]++
+		defer func() { active[current.node]-- }()
 		var issue error
 		ast.PreorderStack(current.node.Body, nil, func(n ast.Node, parents []ast.Node) bool {
 			if issue != nil {

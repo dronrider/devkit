@@ -33,6 +33,7 @@ func publishTag(root, remote, revision string, mode publishMode) {
 `
 	type shape struct {
 		Code, Command, Remote, Ref, Commit, Mode string
+		RevisionArg                              string
 	}
 	for _, tc := range []struct {
 		name string
@@ -72,6 +73,63 @@ func publishTag(root, remote, revision string, mode publishMode) {
 		{name: "extra refspec", edit: func(s *shape) {
 			s.Command = strings.Replace(s.Command, `d.commit + ":" + d.ref,`, `d.commit + ":" + d.ref, "HEAD:refs/heads/main",`, 1)
 		}, want: "proof.effect"},
+		{name: "empty commit field deletes tag", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, "commit: revision", `commit: ""`, 1)
+		}, want: "коммит"},
+		{name: "force marker without a commit also deletes tag", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, "commit: revision", `commit: "+"`, 1)
+		}, want: "коммит"},
+		{name: "dynamic commit without creation lease", edit: func(s *shape) {
+			s.Command = strings.Replace(s.Command, `"--force-with-lease=" + d.ref + ":", `, "", 1)
+		}, want: "динамического коммита"},
+		{name: "wildcard commit is not a single refspec", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, "commit: revision", `commit: "refs/tags/*"`, 1)
+		}, want: "коммит"},
+		{name: "wildcard destination", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, `"refs/tags/material/" + revision`, `"refs/tags/material/*"`, 1)
+		}, want: "refs/tags/"},
+		{name: "ref expression is evaluated twice", edit: func(s *shape) {
+			s.Ref = `"refs/tags/volatile/" + next()`
+			s.Command = strings.ReplaceAll(s.Command, "d.ref", "("+s.Ref+")")
+		}, want: "устойчивую ссылку"},
+		{name: "empty commit comes from caller", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, "remote, revision, publishMissing)", `remote, "", publishMissing)`, 1)
+			s.RevisionArg = `""`
+		}, want: "коммит"},
+		{name: "empty remote cannot publish", edit: func(s *shape) {
+			s.Command = strings.Replace(s.Command, `"--", remote,`, `"--", "",`, 1)
+			s.Remote = `""`
+		}, want: "remote"},
+		{name: "contradictory branches", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, "  publishTag(root, remote, revision, publishMissing)", `  if remote == "" {
+   if remote != "" {
+    publishTag(root, remote, revision, publishMissing)
+   }
+  }`, 1)
+		}, want: "достижим"},
+		{name: "assignment makes the second branch possible", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, "  publishTag(root, remote, revision, publishMissing)", `  if remote == "" {
+   remote = "origin"
+   if remote != "" {
+    publishTag(root, remote, revision, publishMissing)
+   }
+  }`, 1)
+		}},
+		{name: "guard follows a returning branch", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, " if remote !=", ` if remote != "" { return }
+ if remote !=`, 1)
+		}, want: "достижим"},
+		{name: "local flag stops publication", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, ` if remote != "" &&`, ` enabled := false
+ if enabled &&`, 1)
+		}, want: "достижим"},
+		{name: "opaque function guard cannot prove reachability", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, ` if remote != "" &&`, ` if func() bool { return false }() &&`, 1)
+		}, want: "достижим"},
+		{name: "early return on empty remote", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, " if remote !=", ` if remote == "" { return }
+ if remote !=`, 1)
+		}},
 		{name: "dry run", edit: func(s *shape) {
 			s.Command = strings.Replace(s.Command, `"--no-mirror"`, `"--dry-run"`, 1)
 		}, want: "proof.effect"},
@@ -96,7 +154,7 @@ func publishTag(root, remote, revision string, mode publishMode) {
 		}, want: "достижим"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := shape{Code: code, Command: command, Remote: "remote", Ref: "d.ref", Commit: "d.commit", Mode: "publishMissing"}
+			s := shape{Code: code, Command: command, Remote: "remote", Ref: "d.ref", Commit: "d.commit", Mode: "publishMissing", RevisionArg: "revision"}
 			if tc.edit != nil {
 				tc.edit(&s)
 			}
@@ -120,7 +178,7 @@ func publishTag(root, remote, revision string, mode publishMode) {
 					"word": "dispatch", "target": s.Ref, "value": s.Commit, "write_at": "@gitrun.Run",
 					"calls": []NameWriteCall{{
 						At: "@publishTag(root", Declaration: "@func publishTag",
-						Bindings: []NameCallBinding{{"root", "root"}, {"remote", "remote"}, {"revision", "revision"}, {"mode", s.Mode}},
+						Bindings: []NameCallBinding{{"root", "root"}, {"remote", "remote"}, {"revision", s.RevisionArg}, {"mode", s.Mode}},
 					}},
 				},
 			}
@@ -144,6 +202,12 @@ func publish(write bool) {
 }
 func verifyOnly() { publish(false) }
 func allowWrite() { publish(true) }
+func follow(value string) {
+ if value == "other" { publish(true) }
+ if len(value) > 8 { return }
+ follow(value + "x")
+}
+func recursive() { follow("") }
 func read() {
  gitrun.Run(".", []string{"ls-remote", "--", "origin", "refs/tags/material"}, 0)
 }
@@ -153,6 +217,7 @@ func read() {
 	assertTargetCheck(t, checkNameObjectNoWrites(e, at("func read"), []string{"read"}, source), "")
 	assertTargetCheck(t, checkNameObjectNoWrites(e, at("func verifyOnly"), []string{"verify", "Only"}, source), "")
 	assertTargetCheck(t, checkNameObjectNoWrites(e, at("func allowWrite"), []string{"allow", "Write"}, source), "git push")
+	assertTargetCheck(t, checkNameObjectNoWrites(e, at("func recursive"), []string{"recursive"}, source), "git push")
 }
 
 func TestNameNoWritesResolvesCloseReceiver(t *testing.T) {

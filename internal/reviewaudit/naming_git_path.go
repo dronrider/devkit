@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/token"
+	"go/types"
 	"slices"
 )
 
@@ -89,8 +90,15 @@ func (p nameGitPath) value(expr ast.Expr) constant.Value {
 	}
 	switch e := ast.Unparen(expr).(type) {
 	case *ast.Ident:
-		if v := p.bindings[e.Obj]; v != nil && nameHTTPParameterStable(p.fn, e.Obj, e) {
-			return v
+		if decl := p.stableLocal(e, e); decl != nil {
+			if v := p.bindings[e.Obj]; v != nil {
+				return v
+			}
+			return p.localValue(e, decl)
+		}
+	case *ast.SelectorExpr:
+		if init := p.fieldInitializer(e); init != nil {
+			return p.value(init)
 		}
 	case *ast.UnaryExpr:
 		if left := p.value(e.X); e.Op == token.NOT && left != nil && left.Kind() == constant.Bool {
@@ -99,6 +107,10 @@ func (p nameGitPath) value(expr ast.Expr) constant.Value {
 	case *ast.BinaryExpr:
 		left, right := p.value(e.X), p.value(e.Y)
 		switch e.Op {
+		case token.ADD:
+			if left != nil && left.Kind() == constant.String && right != nil && right.Kind() == constant.String {
+				return constant.BinaryOp(left, token.ADD, right)
+			}
 		case token.LAND:
 			if nameGitBool(left, false) || nameGitBool(right, false) {
 				return constant.MakeBool(false)
@@ -116,6 +128,63 @@ func (p nameGitPath) value(expr ast.Expr) constant.Value {
 		case token.EQL, token.NEQ:
 			if left != nil && right != nil && left.Kind() == right.Kind() {
 				return constant.MakeBool(constant.Compare(left, e.Op, right))
+			}
+		}
+	}
+	return nil
+}
+
+// Restrict symbolic assumptions to local variables that cannot be reassigned
+// or escape by address before the selected call.
+func (p nameGitPath) stableLocal(id *ast.Ident, until ast.Node) ast.Node {
+	if id.Obj == nil || id.Obj.Kind != ast.Var {
+		return nil
+	}
+	decl, ok := id.Obj.Decl.(ast.Node)
+	if !ok || decl.End() >= until.Pos() ||
+		!nameStateContains(p.fn.node.Body, decl) && !nameStateContains(p.fn.node.Type.Params, decl) ||
+		!namePointerResultStable(p.fn.node.Body, decl, until, id.Obj) {
+		return nil
+	}
+	return decl
+}
+
+func (p nameGitPath) localValue(id *ast.Ident, decl ast.Node) constant.Value {
+	if init := nameGitLocalInitializer(id, decl); init != nil {
+		return p.value(init)
+	}
+	spec, ok := decl.(*ast.ValueSpec)
+	source := p.source()
+	if !ok || len(spec.Values) != 0 || source == nil || source.TypeOf(id) == nil {
+		return nil
+	}
+	if b, ok := source.TypeOf(id).Underlying().(*types.Basic); ok {
+		switch b.Kind() {
+		case types.Bool:
+			return constant.MakeBool(false)
+		case types.String:
+			return constant.MakeString("")
+		}
+	}
+	return nil
+}
+
+func nameGitLocalInitializer(id *ast.Ident, decl ast.Node) ast.Expr {
+	switch n := decl.(type) {
+	case *ast.AssignStmt:
+		if n.Tok == token.DEFINE && len(n.Lhs) == len(n.Rhs) {
+			for i, lhs := range n.Lhs {
+				if nameUsesObject(lhs, id.Obj) {
+					return n.Rhs[i]
+				}
+			}
+		}
+	case *ast.ValueSpec:
+		if len(n.Names) == len(n.Values) {
+			for i, name := range n.Names {
+				if name.Obj == id.Obj {
+					return n.Values[i]
+				}
 			}
 		}
 	}
@@ -149,6 +218,7 @@ func (p nameGitPath) reachable(call *ast.CallExpr, parents []ast.Node) bool {
 			return false
 		}
 	}
+	facts := make(nameGitConditions)
 	for i, parent := range parents {
 		switch n := parent.(type) {
 		case *ast.BlockStmt:
@@ -157,11 +227,12 @@ func (p nameGitPath) reachable(call *ast.CallExpr, parents []ast.Node) bool {
 					continue
 				}
 			}
-			if !p.prefix(n.List, call) {
+			if !p.prefix(n.List, call, facts) {
 				return false
 			}
 		case *ast.IfStmt:
-			if p.excludedByIf(n, call) {
+			inThen, inElse := nameStateContains(n.Body, call), nameStateContains(n.Else, call)
+			if (inThen || inElse) && (!nameGitGuard(n.Cond) || !p.possible(facts, n.Cond, inThen, call)) {
 				return false
 			}
 		case *ast.SwitchStmt:
@@ -169,7 +240,7 @@ func (p nameGitPath) reachable(call *ast.CallExpr, parents []ast.Node) bool {
 				return false
 			}
 		case *ast.CaseClause:
-			if !p.prefix(n.Body, call) {
+			if !p.prefix(n.Body, call, facts) {
 				return false
 			}
 		case *ast.AssignStmt, *ast.ReturnStmt, *ast.ExprStmt, *ast.ParenExpr:
@@ -182,11 +253,14 @@ func (p nameGitPath) reachable(call *ast.CallExpr, parents []ast.Node) bool {
 
 func (p nameGitPath) excludedByIf(branch *ast.IfStmt, node ast.Node) bool {
 	value := p.value(branch.Cond)
-	return nameGitContains(branch.Body, node) && nameGitBool(value, false) ||
-		nameGitContains(branch.Else, node) && nameGitBool(value, true)
+	return nameStateContains(branch.Body, node) && nameGitBool(value, false) ||
+		nameStateContains(branch.Else, node) && nameGitBool(value, true)
 }
 
 func (p nameGitPath) switchArm(sw *ast.SwitchStmt, call ast.Node) bool {
+	if sw.Tag != nil && !nameGitGuard(sw.Tag) {
+		return false
+	}
 	tag := p.value(sw.Tag)
 	if sw.Tag == nil {
 		tag = constant.MakeBool(true)
@@ -194,7 +268,7 @@ func (p nameGitPath) switchArm(sw *ast.SwitchStmt, call ast.Node) bool {
 	var fallback bool
 	for _, arm := range sw.Body.List {
 		clause := arm.(*ast.CaseClause)
-		inside := nameGitContains(clause, call)
+		inside := nameStateContains(clause, call)
 		if len(clause.List) == 0 {
 			fallback = inside
 			continue
@@ -202,7 +276,10 @@ func (p nameGitPath) switchArm(sw *ast.SwitchStmt, call ast.Node) bool {
 		var possible, definite bool
 		for _, expr := range clause.List {
 			v := p.value(expr)
-			if tag == nil || v == nil {
+			if v == nil {
+				return false
+			}
+			if tag == nil {
 				possible = true
 			} else if v.Kind() == tag.Kind() && constant.Compare(v, token.EQL, tag) {
 				possible, definite = true, true
@@ -218,17 +295,19 @@ func (p nameGitPath) switchArm(sw *ast.SwitchStmt, call ast.Node) bool {
 	return fallback
 }
 
-func nameGitContains(parent, child ast.Node) bool {
-	return parent != nil && parent.Pos() <= child.Pos() && child.End() <= parent.End()
-}
-
-func (p nameGitPath) prefix(stmts []ast.Stmt, call ast.Node) bool {
+func (p nameGitPath) prefix(stmts []ast.Stmt, call ast.Node, facts nameGitConditions) bool {
 	for _, stmt := range stmts {
-		if nameGitContains(stmt, call) {
+		if nameStateContains(stmt, call) {
 			return true
 		}
 		if p.stops(stmt) {
 			return false
+		}
+		if branch, ok := stmt.(*ast.IfStmt); ok {
+			if p.stops(branch.Body) && !p.possible(facts, branch.Cond, false, call) ||
+				p.stops(branch.Else) && !p.possible(facts, branch.Cond, true, call) {
+				return false
+			}
 		}
 	}
 	return false
@@ -247,9 +326,12 @@ func (p nameGitPath) stops(stmt ast.Stmt) bool {
 			return p.stops(n.Else)
 		}
 		return n.Else != nil && p.stops(n.Body) && p.stops(n.Else)
-	default:
-		return p.g.nameNestedFieldExit(p.fn, stmt)
+	case *ast.ExprStmt:
+		if call, ok := ast.Unparen(n.X).(*ast.CallExpr); ok && p.g.namePackageSelector(p.fn, call.Fun, "os", "Exit") {
+			return true
+		}
 	}
+	return p.g.nameNestedFieldExit(p.fn, stmt)
 }
 
 func (p nameGitPath) excluded(call *ast.CallExpr, parents []ast.Node) bool {

@@ -25,9 +25,11 @@ func (g *queryGoSource) checkNameGitTagWrite(e Evidence, entry queryFunc) error 
 	}
 	path := nameGitPath{g: g, fn: entry, packages: map[queryFunc]*nameStateSource{}}
 	for i, hop := range w.Calls {
-		if err := path.follow(hop); err != nil {
+		next, err := path.follow(hop)
+		if err != nil {
 			return fmt.Errorf("write_evidence.calls[%d]: %w", i, err)
 		}
+		path = next
 	}
 	call, parents, err := g.call(path.fn, w.WriteAt, func(x ast.Expr) bool {
 		return g.namePackageSelector(path.fn, x, nameGitrunImport, "Run")

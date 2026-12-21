@@ -30,31 +30,30 @@ func (p nameGitPath) source() *nameStateSource {
 	return s
 }
 
-func (p *nameGitPath) follow(hop NameWriteCall) error {
+func (p nameGitPath) follow(hop NameWriteCall) (nameGitPath, error) {
 	next, err := p.g.declaration(hop.Declaration)
 	if err != nil {
-		return err
+		return p, err
 	}
 	call, parents, err := p.g.call(p.fn, hop.At, func(x ast.Expr) bool {
 		return calledName(x) == next.node.Name.Name
 	})
 	if err != nil || p.fn.base != next.base || hop.ReceiverAt != "" || !p.resolves(call, next) {
-		return fmt.Errorf("укажите достижимый вызов объявленной функции")
+		return p, fmt.Errorf("укажите достижимый вызов объявленной функции")
 	}
 	if err := p.checkCallPath(call, parents); err != nil {
-		return err
+		return p, err
 	}
 	params := paramNames(next.node.Type.Params)
 	if len(params) != len(call.Args) || len(hop.Bindings) != len(call.Args) || call.Ellipsis.IsValid() {
-		return fmt.Errorf("bindings: укажите все аргументы вызова")
+		return p, fmt.Errorf("bindings: укажите все аргументы вызова")
 	}
 	for j, binding := range hop.Bindings {
 		if binding.Parameter != params[j] || !sameNameExpression(call.Args[j], binding.Argument) {
-			return fmt.Errorf("bindings[%d]: параметр %s получает %s", j, params[j], nameExpression(call.Args[j]))
+			return p, fmt.Errorf("bindings[%d]: параметр %s получает %s", j, params[j], nameExpression(call.Args[j]))
 		}
 	}
-	*p = p.bind(next, call)
-	return nil
+	return p.bind(next, call), nil
 }
 
 func (p nameGitPath) resolves(call *ast.CallExpr, next queryFunc) bool {

@@ -542,7 +542,8 @@ func checkNameObject(e Evidence, word *string, words []string, observed, declara
 		})) {
 		return fmt.Errorf("actual: укажите точный идентификатор фактического объекта")
 	}
-	if !destinationExpr && !httpEffect && !containsIdentifier(line, pair.Actual) {
+	gitTag := e.Check == "writes" && pair.Proof != nil && pair.Proof.Effect != nil && pair.Proof.Effect.Kind == "git_tag"
+	if !destinationExpr && !httpEffect && !gitTag && !containsIdentifier(line, pair.Actual) {
 		return fmt.Errorf("actual_at: идентификатор %q должен быть виден в %s", pair.Actual, pair.ActualAt)
 	}
 	structuredWrite := e.Check == "writes" && e.WriteEvidence != nil && (e.WriteEvidence.File != nil || e.WriteEvidence.Callback != nil || pair.Proof != nil)

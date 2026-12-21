@@ -52,21 +52,27 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 		}
 	}
 	type visitKey struct {
-		node *ast.FuncDecl
-		stop token.Pos
+		node        *ast.FuncDecl
+		stop        token.Pos
+		gitBindings string
 	}
 	visited := map[visitKey]bool{}
-	var visit func(queryFunc, token.Pos) error
-	visit = func(current queryFunc, stop token.Pos) error {
-		key := visitKey{current.node, stop}
+	var visit func(nameGitPath, token.Pos) error
+	visit = func(git nameGitPath, stop token.Pos) error {
+		current := git.fn
+		key := visitKey{current.node, stop, fmt.Sprint(git.bindings)}
 		if visited[key] {
 			return nil
 		}
 		visited[key] = true
-		for n := range ast.Preorder(current.node.Body) {
+		var issue error
+		ast.PreorderStack(current.node.Body, nil, func(n ast.Node, parents []ast.Node) bool {
+			if issue != nil {
+				return false
+			}
 			call, ok := n.(*ast.CallExpr)
 			if !ok || stop.IsValid() && n.Pos() >= stop {
-				continue
+				return true
 			}
 			sel, selected := call.Fun.(*ast.SelectorExpr)
 			if selected && (g.importPath(current, nameIdentifier(sel.X)) == "os" &&
@@ -76,32 +82,47 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 				if sel.Sel.Name == "WriteString" {
 					operation = "возможная запись"
 				}
-				return fmt.Errorf("not_applicable запрещён: %s %s в %s; заполните write_evidence и calls", operation, sel.Sel.Name, nameRef(current, g.fset.Position(call.Pos()).Line))
+				issue = fmt.Errorf("not_applicable запрещён: %s %s в %s; заполните write_evidence и calls", operation, sel.Sel.Name, nameRef(current, g.fset.Position(call.Pos()).Line))
+				return false
 			}
 			if g.namePackageSelector(current, call.Fun, "github.com/spf13/viper", "Set") {
-				return fmt.Errorf("not_applicable запрещён: запись настройки в %s; укажите вызов и чтение ключа", nameRef(current, g.fset.Position(call.Pos()).Line))
+				issue = fmt.Errorf("not_applicable запрещён: запись настройки в %s; укажите вызов и чтение ключа", nameRef(current, g.fset.Position(call.Pos()).Line))
+				return false
+			}
+			if git.pushCommand(call) && !git.excluded(call, parents) {
+				issue = fmt.Errorf("not_applicable запрещён: возможная запись git push в %s; заполните write_evidence и calls", nameRef(current, g.fset.Position(call.Pos()).Line))
+				return false
 			}
 			for _, next := range functions[calledName(call.Fun)] {
-				if (next.node.Recv != nil) != selected || g.receiver(current, next, call, "") != nil {
+				if (next.node.Recv != nil) != selected || g.receiver(current, next, call, "") != nil ||
+					selected && git.otherMethod(sel, next) {
 					continue
 				}
 				var cutoff token.Pos
 				callback := nameCallbackGuard(next, call)
 				if write := callback.argumentWrite(); write != nil {
-					return fmt.Errorf("not_applicable запрещён: callback меняет переданное значение в %s",
+					issue = fmt.Errorf("not_applicable запрещён: callback меняет переданное значение в %s",
 						nameRef(current, g.fset.Position(write.Pos()).Line))
+					return false
 				}
 				if callback.alwaysFalse() {
 					cutoff = callback.guard.End()
 				}
-				if err := visit(next, cutoff); err != nil {
-					return err
+				child := git
+				child.fn = next
+				child.bindings = nil
+				if git.resolves(call, next) {
+					child = git.bind(next, call)
+				}
+				if issue = visit(child, cutoff); issue != nil {
+					return false
 				}
 			}
-		}
-		return nil
+			return true
+		})
+		return issue
 	}
-	return visit(fn, token.NoPos)
+	return visit(nameGitPath{g: g, fn: fn, packages: map[queryFunc]*nameStateSource{}}, token.NoPos)
 }
 
 func checkNameImplementation(contract, implementation string, source *evidenceSource) (string, error) {
@@ -189,4 +210,41 @@ func (g *queryGoSource) checkNameGuard(e Evidence, fn queryFunc, needed map[stri
 		}
 	}
 	return fmt.Errorf("guards: нет связанной обязательной проверки")
+}
+
+// When a receiver is known, methods on unrelated types are not call edges.
+// Unknown receivers still go through the existing conservative search.
+func (p nameGitPath) otherMethod(sel *ast.SelectorExpr, next queryFunc) bool {
+	if sel.Sel.Name == "Close" && p.g.nameOSFileReceiver(p.fn, sel.X) {
+		return true
+	}
+	s := p.source()
+	if s == nil {
+		return false
+	}
+	resolved := s.localFunction(sel)
+	return resolved.node != nil && resolved.node != next.node
+}
+
+func (g *queryGoSource) nameOSFileReceiver(fn queryFunc, expr ast.Expr) bool {
+	id, ok := ast.Unparen(expr).(*ast.Ident)
+	if !ok || id.Obj == nil {
+		return false
+	}
+	switch binding := id.Obj.Decl.(type) {
+	case *ast.Field:
+		return g.nameOSFileType(fn, binding.Type)
+	case *ast.ValueSpec:
+		return binding.Type != nil && g.nameOSFileType(fn, binding.Type)
+	case *ast.AssignStmt:
+		if binding.Tok != token.DEFINE || len(binding.Lhs) != 2 || !nameUsesObject(binding.Lhs[0], id.Obj) || len(binding.Rhs) != 1 {
+			return false
+		}
+		if g.nameOpenFileBinding(fn, binding) != nil {
+			return true
+		}
+		open, ok := ast.Unparen(binding.Rhs[0]).(*ast.CallExpr)
+		return ok && len(open.Args) == 1 && g.namePackageSelector(fn, open.Fun, "os", "Open")
+	}
+	return false
 }

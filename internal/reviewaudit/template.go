@@ -334,7 +334,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "git_tag", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
@@ -350,6 +350,14 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 				case "effect":
 					p.Expression = "полный вызов системной операции"
 					p.Effect = &NameSystemWrite{Kind: "unsetenv или signal"}
+				case "git_tag":
+					p.Expression = `gitrun.Run(root, []string{"push", "--", remote, commit + ":" + ref}, limit)`
+					p.Effect = &NameSystemWrite{Kind: kind, Remote: "remote"}
+					entry.ObjectComparison.Actual = "tag"
+					entry.ObjectComparison.ActualAt = "файл:строка вызова gitrun.Run"
+					entry.WriteEvidence.Target = "ref"
+					entry.WriteEvidence.Value = "commit"
+					entry.WriteEvidence.WriteAt = entry.ObjectComparison.ActualAt
 				case "http_html":
 					p.Expression = "s.tpl.ExecuteTemplate(w, name, data)"
 					p.Effect = &NameSystemWrite{Kind: kind}

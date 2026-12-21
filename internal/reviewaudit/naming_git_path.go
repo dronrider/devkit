@@ -1,0 +1,284 @@
+package reviewaudit
+
+import (
+	"fmt"
+	"go/ast"
+	"go/constant"
+	"go/token"
+	"slices"
+)
+
+type nameGitPath struct {
+	g        *queryGoSource
+	fn       queryFunc
+	packages map[queryFunc]*nameStateSource
+	bindings map[*ast.Object]constant.Value
+}
+
+func (p nameGitPath) source() *nameStateSource {
+	key := queryFunc{file: p.fn.file, base: p.fn.base}
+	s := p.packages[key]
+	if s == nil {
+		s, _ = p.g.nameStateSource(p.fn)
+		if s != nil {
+			for file := range s.files {
+				p.packages[file] = s
+			}
+		}
+	}
+	return s
+}
+
+func (p *nameGitPath) follow(hop NameWriteCall) error {
+	next, err := p.g.declaration(hop.Declaration)
+	if err != nil {
+		return err
+	}
+	call, parents, err := p.g.call(p.fn, hop.At, func(x ast.Expr) bool {
+		return calledName(x) == next.node.Name.Name
+	})
+	if err != nil || p.fn.base != next.base || hop.ReceiverAt != "" || !p.resolves(call, next) || !p.reachable(call, parents) {
+		return fmt.Errorf("укажите достижимый вызов объявленной функции")
+	}
+	params := paramNames(next.node.Type.Params)
+	if len(params) != len(call.Args) || len(hop.Bindings) != len(call.Args) || call.Ellipsis.IsValid() {
+		return fmt.Errorf("bindings: укажите все аргументы вызова")
+	}
+	for j, binding := range hop.Bindings {
+		if binding.Parameter != params[j] || !sameNameExpression(call.Args[j], binding.Argument) {
+			return fmt.Errorf("bindings[%d]: параметр %s получает %s", j, params[j], nameExpression(call.Args[j]))
+		}
+	}
+	*p = p.bind(next, call)
+	return nil
+}
+
+func (p nameGitPath) resolves(call *ast.CallExpr, next queryFunc) bool {
+	if p.g.nameLocalFileCall(p.fn, next, call) {
+		return true
+	}
+	// Resolve methods by object identity. A matching name on a receiver of
+	// another type cannot connect the audited symbol to this operation.
+	s := p.source()
+	return call != nil && s != nil && s.localFunction(call.Fun).node == next.node
+}
+
+func (p nameGitPath) bind(next queryFunc, call *ast.CallExpr) nameGitPath {
+	out := nameGitPath{g: p.g, fn: next, packages: p.packages, bindings: map[*ast.Object]constant.Value{}}
+	for slot, arg := range call.Args {
+		param := nameHTTPParameter(next, slot)
+		if param == nil || param.Obj == nil {
+			continue
+		}
+		if v := p.value(arg); v != nil {
+			out.bindings[param.Obj] = v
+		}
+	}
+	return out
+}
+
+func (p nameGitPath) value(expr ast.Expr) constant.Value {
+	if expr == nil {
+		return nil
+	}
+	if source := p.source(); source != nil {
+		v := source.Types[expr].Value
+		if v != nil && v.Kind() != constant.Unknown {
+			return v
+		}
+	}
+	switch e := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		if v := p.bindings[e.Obj]; v != nil && nameHTTPParameterStable(p.fn, e.Obj, e) {
+			return v
+		}
+	case *ast.UnaryExpr:
+		if left := p.value(e.X); e.Op == token.NOT && left != nil && left.Kind() == constant.Bool {
+			return constant.MakeBool(!constant.BoolVal(left))
+		}
+	case *ast.BinaryExpr:
+		left, right := p.value(e.X), p.value(e.Y)
+		switch e.Op {
+		case token.LAND:
+			if nameGitBool(left, false) || nameGitBool(right, false) {
+				return constant.MakeBool(false)
+			}
+			if nameGitBool(left, true) && nameGitBool(right, true) {
+				return constant.MakeBool(true)
+			}
+		case token.LOR:
+			if nameGitBool(left, true) || nameGitBool(right, true) {
+				return constant.MakeBool(true)
+			}
+			if nameGitBool(left, false) && nameGitBool(right, false) {
+				return constant.MakeBool(false)
+			}
+		case token.EQL, token.NEQ:
+			if left != nil && right != nil && left.Kind() == right.Kind() {
+				return constant.MakeBool(constant.Compare(left, e.Op, right))
+			}
+		}
+	}
+	return nil
+}
+
+func nameGitBool(v constant.Value, want bool) bool {
+	return v != nil && v.Kind() == constant.Bool && constant.BoolVal(v) == want
+}
+
+func (p nameGitPath) reachable(call *ast.CallExpr, parents []ast.Node) bool {
+	node, _ := nameStateParent(parents)
+	switch stmt := node.(type) {
+	case *ast.AssignStmt:
+		if len(stmt.Rhs) != 1 || ast.Unparen(stmt.Rhs[0]) != call {
+			return false
+		}
+	case *ast.ReturnStmt:
+		if !slices.ContainsFunc(stmt.Results, func(x ast.Expr) bool { return ast.Unparen(x) == call }) {
+			return false
+		}
+	case *ast.ExprStmt:
+		if ast.Unparen(stmt.X) != call {
+			return false
+		}
+	default:
+		return false
+	}
+	for n := range ast.Preorder(p.fn.node.Body) {
+		if branch, ok := n.(*ast.BranchStmt); ok && (branch.Tok == token.GOTO || branch.Tok == token.FALLTHROUGH) {
+			return false
+		}
+	}
+	for i, parent := range parents {
+		switch n := parent.(type) {
+		case *ast.BlockStmt:
+			if i > 0 {
+				if sw, ok := parents[i-1].(*ast.SwitchStmt); ok && sw.Body == n {
+					continue
+				}
+			}
+			if !p.prefix(n.List, call) {
+				return false
+			}
+		case *ast.IfStmt:
+			if p.excludedByIf(n, call) {
+				return false
+			}
+		case *ast.SwitchStmt:
+			if !p.switchArm(n, call) {
+				return false
+			}
+		case *ast.CaseClause:
+			if !p.prefix(n.Body, call) {
+				return false
+			}
+		case *ast.AssignStmt, *ast.ReturnStmt, *ast.ExprStmt, *ast.ParenExpr:
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func (p nameGitPath) excludedByIf(branch *ast.IfStmt, node ast.Node) bool {
+	value := p.value(branch.Cond)
+	return nameGitContains(branch.Body, node) && nameGitBool(value, false) ||
+		nameGitContains(branch.Else, node) && nameGitBool(value, true)
+}
+
+func (p nameGitPath) switchArm(sw *ast.SwitchStmt, call ast.Node) bool {
+	tag := p.value(sw.Tag)
+	if sw.Tag == nil {
+		tag = constant.MakeBool(true)
+	}
+	var fallback bool
+	for _, arm := range sw.Body.List {
+		clause := arm.(*ast.CaseClause)
+		inside := nameGitContains(clause, call)
+		if len(clause.List) == 0 {
+			fallback = inside
+			continue
+		}
+		var possible, definite bool
+		for _, expr := range clause.List {
+			v := p.value(expr)
+			if tag == nil || v == nil {
+				possible = true
+			} else if v.Kind() == tag.Kind() && constant.Compare(v, token.EQL, tag) {
+				possible, definite = true, true
+			}
+		}
+		if inside {
+			return possible
+		}
+		if definite {
+			return false
+		}
+	}
+	return fallback
+}
+
+func nameGitContains(parent, child ast.Node) bool {
+	return parent != nil && parent.Pos() <= child.Pos() && child.End() <= parent.End()
+}
+
+func (p nameGitPath) prefix(stmts []ast.Stmt, call ast.Node) bool {
+	for _, stmt := range stmts {
+		if nameGitContains(stmt, call) {
+			return true
+		}
+		if p.stops(stmt) {
+			return false
+		}
+	}
+	return false
+}
+
+func (p nameGitPath) stops(stmt ast.Stmt) bool {
+	switch n := stmt.(type) {
+	case *ast.BlockStmt:
+		return slices.ContainsFunc(n.List, p.stops)
+	case *ast.IfStmt:
+		v := p.value(n.Cond)
+		if nameGitBool(v, true) {
+			return p.stops(n.Body)
+		}
+		if nameGitBool(v, false) {
+			return p.stops(n.Else)
+		}
+		return n.Else != nil && p.stops(n.Body) && p.stops(n.Else)
+	default:
+		return p.g.nameNestedFieldExit(p.fn, stmt)
+	}
+}
+
+func (p nameGitPath) excluded(call *ast.CallExpr, parents []ast.Node) bool {
+	return slices.ContainsFunc(parents, func(parent ast.Node) bool {
+		branch, ok := parent.(*ast.IfStmt)
+		return ok && p.excludedByIf(branch, call)
+	})
+}
+
+func (p nameGitPath) pushCommand(call *ast.CallExpr) bool {
+	method := calledName(call.Fun)
+	if method != "Run" && method != "RunRaw" {
+		return false
+	}
+	args := p.g.nameGitArgs(p.fn, call, method)
+	if len(args) == 0 {
+		return false
+	}
+	command, known := p.stringValue(args[0])
+	if !known || command != "push" {
+		return false
+	}
+	for _, arg := range args[1:] {
+		switch nameSettingKey(arg) {
+		case "--":
+			return true
+		case "-n", "--dry-run":
+			return false
+		}
+	}
+	return true
+}

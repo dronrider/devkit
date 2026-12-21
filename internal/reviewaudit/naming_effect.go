@@ -42,10 +42,13 @@ func (i *nameConsumerIssue) Unwrap() error { return i.err }
 func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 	p := e.ObjectComparison.Proof
 	original := fn
+	gitTag := p.Effect != nil && p.Effect.Kind == "git_tag"
 	var err error
-	fn, err = g.nameWriteFunction(fn, e.WriteEvidence.Calls)
-	if err != nil {
-		return err
+	if !gitTag {
+		fn, err = g.nameWriteFunction(fn, e.WriteEvidence.Calls)
+		if err != nil {
+			return err
+		}
 	}
 	var conclusion error
 	if p.Reference == nil {
@@ -61,6 +64,9 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 		return errors.Join(conclusion, fmt.Errorf("writes: выберите proof.assignment, proof.api, proof.cli, proof.sql, proof.setting, proof.effect или proof.reference по фактической операции"))
 	}
 	if effect := p.Effect; effect != nil {
+		if (effect.Remote != "") != gitTag {
+			return errors.Join(conclusion, fmt.Errorf("proof.effect.remote: укажите удалённый репозиторий только для git_tag"))
+		}
 		if (effect.Stdin != nil) != (effect.Kind == "stdin_jsonl") {
 			return errors.Join(conclusion, fmt.Errorf("proof.effect.stdin: укажите описание входа только для stdin_jsonl"))
 		}
@@ -75,6 +81,8 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 		}
 	}
 	switch {
+	case gitTag:
+		err = g.checkNameGitTagWrite(e, original)
 	case p.Assignment != nil:
 		err = g.checkNameAssignment(e, original, fn)
 	case p.Effect != nil && p.Effect.Kind == "stdin_jsonl":

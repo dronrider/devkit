@@ -73,20 +73,28 @@ func (p nameGitPath) withCondition(facts nameGitConditions, id *ast.Ident, value
 	return true
 }
 
-func nameGitGuard(expr ast.Expr) bool {
+func (p nameGitPath) guardSupported(expr ast.Expr) bool {
 	switch n := ast.Unparen(expr).(type) {
-	case *ast.Ident, *ast.BasicLit:
+	case *ast.Ident:
+		if n.Obj == nil || p.value(n) != nil {
+			return true
+		}
+		decl, _ := n.Obj.Decl.(ast.Node)
+		init := nameGitLocalInitializer(n, decl)
+		_, computed := ast.Unparen(init).(*ast.CallExpr)
+		return init == nil || computed
+	case *ast.BasicLit:
 		return true
 	case *ast.SelectorExpr:
-		return nameGitGuard(n.X)
+		return p.guardSupported(n.X)
 	case *ast.IndexExpr:
-		return nameGitGuard(n.X) && nameGitGuard(n.Index)
+		return p.guardSupported(n.X) && p.guardSupported(n.Index)
 	case *ast.UnaryExpr:
-		return n.Op == token.NOT && nameGitGuard(n.X)
+		return n.Op == token.NOT && p.guardSupported(n.X)
 	case *ast.BinaryExpr:
 		switch n.Op {
 		case token.EQL, token.NEQ, token.LAND, token.LOR:
-			return nameGitGuard(n.X) && nameGitGuard(n.Y)
+			return p.guardSupported(n.X) && p.guardSupported(n.Y)
 		}
 	}
 	return false

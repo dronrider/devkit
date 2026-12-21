@@ -38,8 +38,11 @@ func (p *nameGitPath) follow(hop NameWriteCall) error {
 	call, parents, err := p.g.call(p.fn, hop.At, func(x ast.Expr) bool {
 		return calledName(x) == next.node.Name.Name
 	})
-	if err != nil || p.fn.base != next.base || hop.ReceiverAt != "" || !p.resolves(call, next) || !p.reachable(call, parents) {
+	if err != nil || p.fn.base != next.base || hop.ReceiverAt != "" || !p.resolves(call, next) {
 		return fmt.Errorf("укажите достижимый вызов объявленной функции")
+	}
+	if err := p.checkCallPath(call, parents); err != nil {
+		return err
 	}
 	params := paramNames(next.node.Type.Params)
 	if len(params) != len(call.Args) || len(hop.Bindings) != len(call.Args) || call.Ellipsis.IsValid() {
@@ -195,6 +198,32 @@ func nameGitBool(v constant.Value, want bool) bool {
 	return v != nil && v.Kind() == constant.Bool && constant.BoolVal(v) == want
 }
 
+func (p nameGitPath) checkCallPath(call *ast.CallExpr, parents []ast.Node) error {
+	branches := 0
+	var condition ast.Expr
+	for _, parent := range parents {
+		switch stmt := parent.(type) {
+		case *ast.IfStmt:
+			if nameStateContains(stmt.Body, call) || nameStateContains(stmt.Else, call) {
+				branches++
+				condition = stmt.Cond
+			}
+		case *ast.CaseClause:
+			branches++
+		}
+	}
+	if branches > 1 {
+		return fmt.Errorf("достижимость вызова через вложенные ветви if или switch не проверяется")
+	}
+	if condition != nil && !p.guardSupported(condition) {
+		return fmt.Errorf("достижимость вызова: условие должно опираться на исходные скалярные значения")
+	}
+	if !p.reachable(call, parents) {
+		return fmt.Errorf("укажите достижимый прямой вызов")
+	}
+	return nil
+}
+
 func (p nameGitPath) reachable(call *ast.CallExpr, parents []ast.Node) bool {
 	node, _ := nameStateParent(parents)
 	switch stmt := node.(type) {
@@ -232,7 +261,7 @@ func (p nameGitPath) reachable(call *ast.CallExpr, parents []ast.Node) bool {
 			}
 		case *ast.IfStmt:
 			inThen, inElse := nameStateContains(n.Body, call), nameStateContains(n.Else, call)
-			if (inThen || inElse) && (!nameGitGuard(n.Cond) || !p.possible(facts, n.Cond, inThen, call)) {
+			if (inThen || inElse) && !p.possible(facts, n.Cond, inThen, call) {
 				return false
 			}
 		case *ast.SwitchStmt:
@@ -258,7 +287,7 @@ func (p nameGitPath) excludedByIf(branch *ast.IfStmt, node ast.Node) bool {
 }
 
 func (p nameGitPath) switchArm(sw *ast.SwitchStmt, call ast.Node) bool {
-	if sw.Tag != nil && !nameGitGuard(sw.Tag) {
+	if sw.Tag != nil && !p.guardSupported(sw.Tag) {
 		return false
 	}
 	tag := p.value(sw.Tag)

@@ -107,13 +107,35 @@ func publishTag(root, remote, revision string, mode publishMode) {
    }
   }`, 1)
 		}, want: "достижим"},
-		{name: "assignment makes the second branch possible", edit: func(s *shape) {
-			s.Code = strings.Replace(s.Code, "  publishTag(root, remote, revision, publishMissing)", `  if remote == "" {
-   remote = "origin"
-   if remote != "" {
-    publishTag(root, remote, revision, publishMissing)
-   }
+		{name: "switch branch contradicts nested condition", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, "  publishTag(root, remote, revision, publishMissing)", `  if action != "send" {
+   publishTag(root, remote, revision, publishMissing)
   }`, 1)
+		}, want: "вложенные ветви"},
+		{name: "nested condition uses alias", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, ` switch action {
+ case "send":
+  publishTag(root, remote, revision, publishMissing)
+ }`, ` if remote == "" {
+  sameRemote := remote
+  if sameRemote != "" {
+   publishTag(root, remote, revision, publishMissing)
+  }
+ }`, 1)
+		}, want: "вложенные ветви"},
+		{name: "single condition uses unknown local alias", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, ` switch action {
+ case "send":
+  publishTag(root, remote, revision, publishMissing)
+ }`, ` sameRemote := remote
+ if remote == "" && sameRemote != "" {
+  publishTag(root, remote, revision, publishMissing)
+ }`, 1)
+		}, want: "условие"},
+		{name: "assignment after returning guard in a switch case", edit: func(s *shape) {
+			s.Code = strings.Replace(s.Code, "  publishTag(root, remote, revision, publishMissing)", `  if remote == "" { return }
+  remote = "origin"
+  publishTag(root, remote, revision, publishMissing)`, 1)
 		}},
 		{name: "guard follows a returning branch", edit: func(s *shape) {
 			s.Code = strings.Replace(s.Code, " if remote !=", ` if remote != "" { return }

@@ -32,8 +32,11 @@ func (g *queryGoSource) checkNameGitTagWrite(e Evidence, entry queryFunc) error 
 	call, parents, err := g.call(path.fn, w.WriteAt, func(x ast.Expr) bool {
 		return g.namePackageSelector(path.fn, x, nameGitrunImport, "Run")
 	})
-	if err != nil || !sameNameExpression(call, p.Expression) || !path.reachable(call, parents) {
+	if err != nil || !sameNameExpression(call, p.Expression) {
 		return fmt.Errorf("proof.effect: укажите полный достижимый вызов internal/gitrun.Run")
+	}
+	if err := path.checkCallPath(call, parents); err != nil {
+		return fmt.Errorf("proof.effect: %w", err)
 	}
 	args := g.nameGitArgs(path.fn, call, "Run")
 	if len(args) < 4 || nameSettingKey(args[0]) != "push" || nameSettingKey(args[len(args)-3]) != "--" {

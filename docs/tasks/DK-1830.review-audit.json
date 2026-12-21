@@ -18,12 +18,15 @@
       "docs/tasks/DK-1830.md, раздел «Проверка». Обкатка taskctl на a228f489c прошла. Стенд 97 на a228f489c подтвердил 3 из 3 проходов правила после уточнения и 0 из 3 до него.",
       "tools/taskctl/uidelivery.go:28, tools/taskctl/ui.go:393, tools/taskctl/uidelivery.go:37, tools/taskctl/uidelivery.go:40. Сначала подтверждается исходный вход, затем снимается замок чтения и отдельно публикуется этот снимок.",
       "tools/taskctl/uidelivery_test.go:265, tools/taskctl/uidelivery_test.go:272, tools/taskctl/uidelivery_test.go:273. Pre-push меняет карточку на следующую редакцию. Доставка выдаёт старые байты, предъявление требует тег новой редакции. На HEAD^ регрессия воспроизведена через regcheck.",
-      "TestUIConsoleDelivery прошёл с отдельно собранным taskctl из d0745cdc4, переданным через DEVKIT_TASKCTL_ARTIFACT."
+      "TestUIConsoleDelivery прошёл с отдельно собранным taskctl из d0745cdc4, переданным через DEVKIT_TASKCTL_ARTIFACT.",
+      "tools/taskctl/main.go:830, tools/taskctl/main.go:928. После переноса 13 патчей совпали по git range-diff. Доставка и предъявление используют те же обработчики. tools/taskctl/clitx.go:197-205, tools/taskctl/boardsync.go:37-52. Новая база выбирает способ получения замка при публикации доски. Оба пути возвращают замок, который хранится в cliTx. Доставка освобождает его до публикации тега.",
+      "TestUIConsoleDelivery, TestUIConsoleDeliveryPathCollisions и TestUIConnectedProjectWithSeparateGitWorktree прошли на ed3878f1a. Для консольной доставки использован отдельно собранный бинарник из того же дерева и временный локальный репозиторий Git.",
+      "TestBoardPublicationSync и TestCLIGitTagAudit прошли на ed3878f1a. Проверено обновление доски перед публикацией и статическая запись Git-тега без вызова git push."
     ]
   },
-  "base_sha": "88d996028f2d25c974bbbc5a4542d9029402c3e0",
-  "code_hash": "1b167bd32e74d9a9f3323f42ba53dab440cad5f22adeabe1431b32523071ab66",
-  "head_sha": "d0745cdc41c4cd62d113ca231b2a2a43519a93c4",
+  "base_sha": "2d94158af3e37b9a1dbe22e698caeb2dcfaa2d43",
+  "code_hash": "2a778e94f8ee332d353a25a4579cecde7fc986fd0bda54743c0a070bf0e915c0",
+  "head_sha": "ed3878f1a20eaf531fd35922cb78b82466004cd3",
   "id": "DK-1830",
   "rules": [
     {
@@ -666,14 +669,14 @@
         },
         {
           "object": "taskctl decide --ui-present",
-          "location": "tools/taskctl/main.go:875",
+          "location": "tools/taskctl/main.go:888",
           "observation": "Проверены публичная форма и условия заявленной операции.",
           "result": "checked",
           "check": "schema",
           "facts": {
             "schema": [
               {
-                "location": "tools/taskctl/main.go:875",
+                "location": "tools/taskctl/main.go:888",
                 "text": "Публикация подтверждается чтением тега перед неизменной записью снимка.",
                 "quote": "needArgs(pos, 1, 1, \"decide <ID> --ui-present [--ui-remote <имя>] [--json]\")",
                 "case": "доставленная редакция",
@@ -682,7 +685,7 @@
                 ]
               },
               {
-                "location": "tools/taskctl/main.go:875",
+                "location": "tools/taskctl/main.go:888",
                 "text": "Прежде доставки снимок не записывается. Ответ подсказывает штатный вход.",
                 "quote": "needArgs(pos, 1, 1, \"decide <ID> --ui-present [--ui-remote <имя>] [--json]\")",
                 "case": "несохранённый тег",
@@ -691,7 +694,7 @@
                 ]
               },
               {
-                "location": "tools/taskctl/main.go:875",
+                "location": "tools/taskctl/main.go:888",
                 "text": "Действующий путь продолжает предъявлять без флага доставки и без Git-чтения тега.",
                 "quote": "needArgs(pos, 1, 1, \"decide <ID> --ui-present [--ui-remote <имя>] [--json]\")",
                 "case": "прямое предъявление",
@@ -1992,7 +1995,7 @@
             ],
             "classification": [
               {
-                "location": "tools/taskctl/clitx.go:261",
+                "location": "tools/taskctl/clitx.go:265",
                 "text": "Ошибка освобождения замка возвращается с исходной причиной. Публикация не начинается.",
                 "quote": "return \"\", err",
                 "verdict": "forwarded"
@@ -2000,7 +2003,7 @@
             ],
             "classification_definition": [
               {
-                "location": "tools/taskctl/clitx.go:261",
+                "location": "tools/taskctl/clitx.go:265",
                 "text": "Отказ шага передаётся вызывающей стороне.",
                 "quote": "return \"\", err"
               }
@@ -2014,7 +2017,7 @@
             ],
             "cause": [
               {
-                "location": "tools/taskctl/clitx.go:261",
+                "location": "tools/taskctl/clitx.go:265",
                 "text": "Исходный err передаётся целиком.",
                 "verdict": "preserved"
               }
@@ -2272,7 +2275,7 @@
             ],
             "before": [
               {
-                "location": "tools/taskctl/main.go:823",
+                "location": "tools/taskctl/main.go:836",
                 "text": "Парсер начинает с пустого значения, обработчик проверяет его с учётом операции."
               }
             ],
@@ -2284,7 +2287,7 @@
             ],
             "activation": [
               {
-                "location": "tools/taskctl/main.go:823",
+                "location": "tools/taskctl/main.go:836",
                 "text": "Значение применяется в текущем вызове CLI."
               }
             ]
@@ -2292,7 +2295,7 @@
         },
         {
           "object": "--ui-remote",
-          "location": "tools/taskctl/main.go:823",
+          "location": "tools/taskctl/main.go:836",
           "observation": "Без флага действует прежнее предъявление. Флаг project добавляет чтение тега перед записью снимка.",
           "result": "checked",
           "check": "basis",
@@ -2350,7 +2353,7 @@
         },
         {
           "object": "--ui-remote",
-          "location": "tools/taskctl/main.go:823",
+          "location": "tools/taskctl/main.go:836",
           "observation": "Необязательный строковый аргумент запускает проверку в том же вызове. Явно пустой аргумент отклоняется.",
           "result": "checked"
         },
@@ -2435,8 +2438,8 @@
       ],
       "evidence": [
         {
-          "object": "tools/taskctl/main.go:515#main",
-          "location": "tools/taskctl/main.go:515",
+          "object": "tools/taskctl/main.go:528#main",
+          "location": "tools/taskctl/main.go:528",
           "observation": "Разбирает CLI и выбирает обработчик подкоманды.",
           "result": "checked",
           "check": "meaning",
@@ -2446,14 +2449,14 @@
               "word": "main",
               "meaning": "Точка входа процесса.",
               "fact": "Разбирает CLI и выбирает обработчик подкоманды.",
-              "location": "tools/taskctl/main.go:547",
+              "location": "tools/taskctl/main.go:560",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/taskctl/main.go:515#main",
-          "location": "tools/taskctl/main.go:515",
+          "object": "tools/taskctl/main.go:528#main",
+          "location": "tools/taskctl/main.go:528",
           "observation": "Прикладного возвращаемого объекта нет. Результат процесса передаётся в stdout и кодом выхода.",
           "result": "not_applicable",
           "check": "result"
@@ -2568,8 +2571,8 @@
         },
         {
           "object": "tools/taskctl/ui.go:31#uiLockedBoardRoot",
-          "location": "internal/drafttx/tx.go:169",
-          "observation": "Запись снимка берёт эксклюзивный замок. Доставка берёт общий замок подготовленной доски через AcquireRead, который переходит в Acquire при подготовке или восстановлении.",
+          "location": "tools/taskctl/clitx.go:205",
+          "observation": "Обработка UI регистрирует полученный замок доски в cliTx. Общая команда читает тот же указатель и закрывает замок. При обычной доставке берётся замок чтения. Предъявление берёт замок записи. Если запрошена публикация доски, замок берётся через acquirePublicationLock с предварительной проверкой ветки. Выбор находится в tools/taskctl/clitx.go:197-201. Оба пути сходятся на acquireCLILock в tools/taskctl/boardsync.go:43 и tools/taskctl/boardsync.go:48.",
           "result": "checked",
           "check": "writes",
           "object_comparison": {
@@ -2579,34 +2582,29 @@
               "Board",
               "Root"
             ],
-            "actual": "f",
-            "actual_at": "internal/drafttx/tx.go:169",
+            "actual": "cliTx",
+            "actual_at": "tools/taskctl/clitx.go:205",
             "proof": {
-              "expression": "syscall.Flock(int(f.Fd()), syscall.LOCK_EX)",
-              "effect": {
-                "kind": "flock",
-                "open_at": "internal/drafttx/tx.go:165",
-                "path": "filepath.Join(common, \"lock\")"
-              },
+              "expression": "cliTx",
               "words": [
                 {
                   "word": "ui",
                   "role": "context",
                   "fact": {
                     "location": "tools/taskctl/ui.go:37",
-                    "text": "Вход UI получает замок доски через общий механизм CLI.",
+                    "text": "Обработчики команд UI берут замок доски через общий вход CLI.",
                     "quote": "if err := cliTakeDraftLock(board); err != nil {",
-                    "value": "board"
+                    "value": "cliTakeDraftLock"
                   }
                 },
                 {
                   "word": "Locked",
                   "role": "condition",
                   "fact": {
-                    "location": "internal/drafttx/tx.go:169",
-                    "text": "Для изменяющей команды создаётся эксклюзивный замок.",
-                    "quote": "if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {",
-                    "value": "syscall.LOCK_EX"
+                    "location": "tools/taskctl/clitx.go:205",
+                    "text": "Запись выполняется после успешного получения замка. Дальнейшие операции CLI используют сохранённый указатель.",
+                    "quote": "cliTx = l",
+                    "value": "l"
                   }
                 },
                 {
@@ -2614,7 +2612,7 @@
                   "role": "context",
                   "fact": {
                     "location": "tools/taskctl/ui.go:37",
-                    "text": "Выбранная доска определяет ключ замка.",
+                    "text": "Замок берётся на доске задачи.",
                     "quote": "if err := cliTakeDraftLock(board); err != nil {",
                     "value": "board"
                   }
@@ -2623,20 +2621,34 @@
                   "word": "Root",
                   "role": "source",
                   "fact": {
-                    "location": "tools/taskctl/clitx.go:197",
-                    "text": "Ключ строится от канонического корня проекта.",
-                    "quote": "l, err := acquireCLILock(root)",
-                    "value": "root"
+                    "location": "tools/taskctl/ui.go:37",
+                    "text": "Ключ замка строится по корню доски, выбранному в uiBoardRoot.",
+                    "quote": "if err := cliTakeDraftLock(board); err != nil {",
+                    "value": "board"
                   }
                 }
-              ]
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/taskctl/clitx.go:205",
+                    "target": "cliTx",
+                    "value": "l"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/taskctl/clitx.go:225",
+                  "at": "tools/taskctl/clitx.go:262",
+                  "expression": "cliTx.Close()"
+                }
+              }
             }
           },
           "write_evidence": {
             "word": "Locked",
-            "target": "int(f.Fd())",
-            "value": "syscall.LOCK_EX",
-            "write_at": "internal/drafttx/tx.go:169",
+            "target": "cliTx",
+            "value": "l",
+            "write_at": "tools/taskctl/clitx.go:205",
             "calls": [
               {
                 "at": "tools/taskctl/ui.go:37",
@@ -2645,40 +2657,6 @@
                   {
                     "parameter": "root",
                     "argument": "board"
-                  }
-                ]
-              },
-              {
-                "at": "tools/taskctl/clitx.go:197",
-                "declaration": "tools/taskctl/clitx.go:177",
-                "bindings": [
-                  {
-                    "parameter": "root",
-                    "argument": "root"
-                  }
-                ]
-              },
-              {
-                "at": "tools/taskctl/clitx.go:184",
-                "declaration": "internal/drafttx/tx.go:126",
-                "bindings": [
-                  {
-                    "parameter": "root",
-                    "argument": "root"
-                  }
-                ]
-              },
-              {
-                "at": "internal/drafttx/tx.go:127",
-                "declaration": "internal/drafttx/tx.go:137",
-                "bindings": [
-                  {
-                    "parameter": "root",
-                    "argument": "root"
-                  },
-                  {
-                    "parameter": "allowExternal",
-                    "argument": "false"
                   }
                 ]
               }
@@ -2772,7 +2750,7 @@
             "returned": "msg передаёт текст соответствующей команды UI. Вторая и третья позиции содержат статус и ошибку для main.",
             "consumer": "main получает stdout-результат, код выхода и ошибку от диспетчера.",
             "return_at": "tools/taskctl/ui.go:73",
-            "consumer_at": "tools/taskctl/main.go:817"
+            "consumer_at": "tools/taskctl/main.go:830"
           }
         },
         {
@@ -2826,10 +2804,10 @@
             "returned": "p.Requested || p.Present || p.Answer != \"\" || p.Remote != \"\" || p.Verdict != \"\" || p.Source != \"\" || p.JSON",
             "consumer": "main",
             "return_at": "tools/taskctl/ui.go:122",
-            "consumer_at": "tools/taskctl/main.go:915",
+            "consumer_at": "tools/taskctl/main.go:928",
             "flow": {
-              "caller": "tools/taskctl/main.go:515",
-              "call_at": "tools/taskctl/main.go:915",
+              "caller": "tools/taskctl/main.go:528",
+              "call_at": "tools/taskctl/main.go:928",
               "use_expression": "p.UI.active()"
             }
           }
@@ -3025,7 +3003,7 @@
             "returned": "string(data) содержит кодированный JSON снимка. Текстовая ветвь печатает предмет, ответ печатает подтверждение записи.",
             "consumer": "main записывает полученный от cmdDecide результат в stdout.",
             "return_at": "tools/taskctl/ui.go:438",
-            "consumer_at": "tools/taskctl/main.go:916"
+            "consumer_at": "tools/taskctl/main.go:929"
           }
         },
         {
@@ -3889,10 +3867,10 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:515#main",
+          "object": "tools/taskctl/main.go:528#main",
           "check": "writes",
           "result": "checked",
-          "location": "tools/taskctl/main.go:817",
+          "location": "tools/taskctl/main.go:830",
           "observation": "Путь выполняет git push с коммитом и ссылкой тега материала.",
           "object_comparison": {
             "expected": [
@@ -3911,7 +3889,7 @@
                   "word": "main",
                   "role": "context",
                   "fact": {
-                    "location": "tools/taskctl/main.go:817",
+                    "location": "tools/taskctl/main.go:830",
                     "quote": "msg, exitCode, err = runUICommand(gdir, args[1:])",
                     "value": "runUICommand",
                     "text": "Исходный вызов входит в проверенный путь публикации тега."
@@ -3927,7 +3905,7 @@
             "write_at": "tools/taskctl/uidelivery.go:81",
             "calls": [
               {
-                "at": "tools/taskctl/main.go:817",
+                "at": "tools/taskctl/main.go:830",
                 "declaration": "tools/taskctl/ui.go:43",
                 "bindings": [
                   {
@@ -4280,7 +4258,7 @@
         {
           "path": "tools/taskctl/main.go",
           "objects": [
-            "tools/taskctl/main.go:515#main"
+            "tools/taskctl/main.go:528#main"
           ]
         },
         {
@@ -4313,7 +4291,7 @@
       ],
       "id": "common-style:STYLE-001",
       "objects": [
-        "tools/taskctl/main.go:515#main",
+        "tools/taskctl/main.go:528#main",
         "tools/taskctl/ui.go:31#uiLockedBoardRoot",
         "tools/taskctl/ui.go:43#runUICommand",
         "tools/taskctl/ui.go:121#uiDecisionParams.active",
@@ -4332,9 +4310,9 @@
       "source": "common-style",
       "targets": [
         {
-          "object": "tools/taskctl/main.go:515#main",
+          "object": "tools/taskctl/main.go:528#main",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:515"
+          "location": "tools/taskctl/main.go:528"
         },
         {
           "object": "tools/taskctl/ui.go:31#uiLockedBoardRoot",
@@ -5110,21 +5088,21 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/taskctl/main.go:566",
-          "location": "tools/taskctl/main.go:569",
+          "object": "tools/taskctl/main.go:579",
+          "location": "tools/taskctl/main.go:582",
           "observation": "Точный отбор предотвращает обработку известной подкоманды как текста нового черновика.",
           "result": "checked",
           "comment_quote": "Подкоманда узнаётся точным совпадением первого позиционного аргумента; так defer не превращается в текст нового черновика.",
           "facts": {
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:569",
+                "location": "tools/taskctl/main.go:582",
                 "text": "Точный отбор предотвращает обработку известной подкоманды как текста нового черновика."
               }
             ],
             "claim": [
               {
-                "location": "tools/taskctl/main.go:569",
+                "location": "tools/taskctl/main.go:582",
                 "text": "Точный отбор предотвращает обработку известной подкоманды как текста нового черновика.",
                 "quote": "Подкоманда узнаётся точным совпадением первого позиционного аргумента; так defer не превращается в текст нового черновика.",
                 "value": "draftSubs[args[1]]",
@@ -5134,21 +5112,21 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:771",
-          "location": "tools/taskctl/main.go:775",
+          "object": "tools/taskctl/main.go:784",
+          "location": "tools/taskctl/main.go:788",
           "observation": "Подкоманда с лишним вторым аргументом даёт предметную ошибку до проверки числа аргументов.",
           "result": "checked",
           "comment_quote": "Страж стоит до счёта аргументов: у «draft add \"текст\"» лишний аргумент есть, но сказать про него надо не «лишний», а что подкоманды add у draft нет.",
           "facts": {
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:775",
+                "location": "tools/taskctl/main.go:788",
                 "text": "Подкоманда с лишним вторым аргументом даёт предметную ошибку до проверки числа аргументов."
               }
             ],
             "claim": [
               {
-                "location": "tools/taskctl/main.go:775",
+                "location": "tools/taskctl/main.go:788",
                 "text": "Подкоманда с лишним вторым аргументом даёт предметную ошибку до проверки числа аргументов.",
                 "quote": "Страж стоит до счёта аргументов: у «draft add \"текст\"» лишний аргумент есть, но сказать про него надо не «лишний», а что подкоманды add у draft нет.",
                 "value": "draftTextGuard(pos[0])",
@@ -5158,28 +5136,28 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:1139",
-          "location": "tools/taskctl/main.go:1142",
+          "object": "tools/taskctl/main.go:1152",
+          "location": "tools/taskctl/main.go:1155",
           "observation": "Ветвь CodeBusy печатает объяснение в stderr.",
           "result": "checked",
           "comment_quote": "При CodeBusy причина идёт в stderr. Тик откладывает подъём и обрабатывает этот случай по коду выхода.",
           "facts": {
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:1142",
+                "location": "tools/taskctl/main.go:1155",
                 "text": "Ветвь CodeBusy печатает объяснение в stderr."
               }
             ],
             "claim": [
               {
-                "location": "tools/taskctl/main.go:1142",
+                "location": "tools/taskctl/main.go:1155",
                 "text": "Ветвь CodeBusy печатает объяснение в stderr.",
                 "quote": "При CodeBusy причина идёт в stderr.",
                 "value": "os.Stderr",
                 "verdict": "checked"
               },
               {
-                "location": "tools/taskctl/main.go:1147",
+                "location": "tools/taskctl/main.go:1160",
                 "text": "Тик получает код выхода вместе с сообщением, так что сигнал известен вызывающей стороне.",
                 "quote": "Тик откладывает подъём и обрабатывает этот случай по коду выхода.",
                 "value": "os.Exit(code)",
@@ -5189,21 +5167,21 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:1162",
-          "location": "tools/taskctl/main.go:499",
+          "object": "tools/taskctl/main.go:1184",
+          "location": "tools/taskctl/main.go:502",
           "observation": "Неудачный переход получает статус 1 и остаётся для следующего прохода.",
           "result": "checked",
           "comment_quote": "Строка, оставшаяся стоять, это код 1: тик по нему не считает её разбуженной и повторит следующим заходом.",
           "facts": {
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:499",
+                "location": "tools/taskctl/main.go:502",
                 "text": "Неудачный переход получает статус 1 и остаётся для следующего прохода."
               }
             ],
             "claim": [
               {
-                "location": "tools/taskctl/main.go:499",
+                "location": "tools/taskctl/main.go:502",
                 "text": "Неудачный переход получает статус 1 и остаётся для следующего прохода.",
                 "quote": "Строка, оставшаяся стоять, это код 1: тик по нему не считает её разбуженной и повторит следующим заходом.",
                 "value": "logRun(1)",
@@ -5213,21 +5191,21 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:1276",
-          "location": "tools/taskctl/main.go:887",
+          "object": "tools/taskctl/main.go:1298",
+          "location": "tools/taskctl/main.go:900",
           "observation": "Команда отличает переданную позиционную реплику от входа через stdin. Пример обосновывает сохранение точных символов замечания.",
           "result": "checked",
           "comment_quote": "Без позиционного текста замечание читается со stdin (DK-452): bash разворачивает обратные кавычки внутри двойных кавычек, а heredoc с кавычками у маркера передаёт такой текст дословно.",
           "facts": {
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:887",
+                "location": "tools/taskctl/main.go:900",
                 "text": "Команда отличает переданную позиционную реплику от входа через stdin. Пример обосновывает сохранение точных символов замечания."
               }
             ],
             "claim": [
               {
-                "location": "tools/taskctl/main.go:887",
+                "location": "tools/taskctl/main.go:900",
                 "text": "Команда отличает переданную позиционную реплику от входа через stdin. Пример обосновывает сохранение точных символов замечания.",
                 "quote": "Без позиционного текста замечание читается со stdin (DK-452): bash разворачивает обратные кавычки внутри двойных кавычек, а heredoc с кавычками у маркера передаёт такой текст дословно.",
                 "value": "len(pos) == 2",
@@ -5237,21 +5215,21 @@
           }
         },
         {
-          "object": "tools/taskctl/main.go:1541",
-          "location": "tools/taskctl/main.go:1548",
+          "object": "tools/taskctl/main.go:1563",
+          "location": "tools/taskctl/main.go:1570",
           "observation": "Для team специализация набора флагов начинается после выбора подкоманды по исходному аргументу.",
           "result": "checked",
           "comment_quote": "Подкоманда срезается по сырой строке, флаги разбирает своя ветка: общий разбор не знает --kind и --role, а переносить их наверх значило бы раздуть шапку команды ради одной подкоманды.",
           "facts": {
             "purpose": [
               {
-                "location": "tools/taskctl/main.go:1548",
+                "location": "tools/taskctl/main.go:1570",
                 "text": "Для team специализация набора флагов начинается после выбора подкоманды по исходному аргументу."
               }
             ],
             "claim": [
               {
-                "location": "tools/taskctl/main.go:1548",
+                "location": "tools/taskctl/main.go:1570",
                 "text": "Для team специализация набора флагов начинается после выбора подкоманды по исходному аргументу.",
                 "quote": "Подкоманда срезается по сырой строке, флаги разбирает своя ветка: общий разбор не знает --kind и --role, а переносить их наверх значило бы раздуть шапку команды ради одной подкоманды.",
                 "value": "args[1]",
@@ -5453,12 +5431,12 @@
         {
           "path": "tools/taskctl/main.go",
           "objects": [
-            "tools/taskctl/main.go:566",
-            "tools/taskctl/main.go:771",
-            "tools/taskctl/main.go:1139",
-            "tools/taskctl/main.go:1162",
-            "tools/taskctl/main.go:1276",
-            "tools/taskctl/main.go:1541"
+            "tools/taskctl/main.go:579",
+            "tools/taskctl/main.go:784",
+            "tools/taskctl/main.go:1152",
+            "tools/taskctl/main.go:1184",
+            "tools/taskctl/main.go:1298",
+            "tools/taskctl/main.go:1563"
           ]
         },
         {
@@ -5484,12 +5462,12 @@
       ],
       "id": "common-style:STYLE-015",
       "objects": [
-        "tools/taskctl/main.go:566",
-        "tools/taskctl/main.go:771",
-        "tools/taskctl/main.go:1139",
-        "tools/taskctl/main.go:1162",
-        "tools/taskctl/main.go:1276",
-        "tools/taskctl/main.go:1541",
+        "tools/taskctl/main.go:579",
+        "tools/taskctl/main.go:784",
+        "tools/taskctl/main.go:1152",
+        "tools/taskctl/main.go:1184",
+        "tools/taskctl/main.go:1298",
+        "tools/taskctl/main.go:1563",
         "tools/taskctl/ui.go:30",
         "tools/taskctl/uidelivery.go:73",
         "tools/taskctl/uidelivery.go:79",
@@ -5502,50 +5480,50 @@
       "source": "common-style",
       "targets": [
         {
-          "object": "tools/taskctl/main.go:566",
+          "object": "tools/taskctl/main.go:579",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:566",
+          "location": "tools/taskctl/main.go:579",
           "comment_fragments": [
             "Подкоманда узнаётся точным совпадением первого позиционного аргумента; так defer не превращается в текст нового черновика."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:771",
+          "object": "tools/taskctl/main.go:784",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:771",
+          "location": "tools/taskctl/main.go:784",
           "comment_fragments": [
             "Страж стоит до счёта аргументов: у «draft add \"текст\"» лишний аргумент есть, но сказать про него надо не «лишний», а что подкоманды add у draft нет."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1139",
+          "object": "tools/taskctl/main.go:1152",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1139",
+          "location": "tools/taskctl/main.go:1152",
           "comment_fragments": [
             "При CodeBusy причина идёт в stderr.",
             "Тик откладывает подъём и обрабатывает этот случай по коду выхода."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1162",
+          "object": "tools/taskctl/main.go:1184",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1162",
+          "location": "tools/taskctl/main.go:1184",
           "comment_fragments": [
             "Строка, оставшаяся стоять, это код 1: тик по нему не считает её разбуженной и повторит следующим заходом."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1276",
+          "object": "tools/taskctl/main.go:1298",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1276",
+          "location": "tools/taskctl/main.go:1298",
           "comment_fragments": [
             "Без позиционного текста замечание читается со stdin (DK-452): bash разворачивает обратные кавычки внутри двойных кавычек, а heredoc с кавычками у маркера передаёт такой текст дословно."
           ]
         },
         {
-          "object": "tools/taskctl/main.go:1541",
+          "object": "tools/taskctl/main.go:1563",
           "symbol": "main",
-          "location": "tools/taskctl/main.go:1541",
+          "location": "tools/taskctl/main.go:1563",
           "comment_fragments": [
             "Подкоманда срезается по сырой строке, флаги разбирает своя ветка: общий разбор не знает --kind и --role, а переносить их наверх значило бы раздуть шапку команды ради одной подкоманды."
           ]

@@ -1,0 +1,245 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/dronrider/devkit/internal/draftmeta"
+	"github.com/dronrider/devkit/internal/reviewaudit"
+	"github.com/dronrider/devkit/internal/sessions"
+	"github.com/dronrider/devkit/internal/stage"
+)
+
+// Настройки принадлежат диспетчеру. В задаче, флагах CLI и ответе наблюдателя
+// не выбирают ни подписанта, ни исполняемый файл.
+type runtimePolicy struct {
+	Root      string `json:"root"`
+	Observer  string `json:"observer"`
+	Runner    string `json:"runner"`
+	PublicKey string `json:"public_key"`
+}
+
+type runtimeRequest struct {
+	Assignment string                      `json:"assignment"`
+	Role       string                      `json:"role"`
+	Task       string                      `json:"task"`
+	Commit     string                      `json:"commit"`
+	Model      string                      `json:"model"`
+	Harness    string                      `json:"harness"`
+	Effort     string                      `json:"effort"`
+	Targets    []reviewaudit.RuntimeTarget `json:"targets"`
+}
+
+type runtimeResponse struct {
+	Assignment string          `json:"assignment"`
+	Role       string          `json:"role"`
+	Session    string          `json:"session"`
+	Evidence   json.RawMessage `json:"evidence"`
+}
+
+func externalRuntimeFile(root, path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", errors.New("для проверяющего нужен абсолютный путь вне репозитория")
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	for _, candidate := range []string{path, resolved} {
+		rel, err := filepath.Rel(root, candidate)
+		if err != nil || filepath.IsLocal(rel) {
+			return "", errors.New("файлы диспетчера должны находиться вне репозитория")
+		}
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0022 != 0 {
+		return "", fmt.Errorf("нужен обычный файл без записи для группы и остальных: %s", resolved)
+	}
+	return resolved, nil
+}
+
+func loadRuntimePolicy(home, root string) (runtimePolicy, error) {
+	var p runtimePolicy
+	dir, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return p, err
+	}
+	file, err := externalRuntimeFile(dir, filepath.Join(home, ".devkit", "style-runtime.json"))
+	if err != nil {
+		return p, fmt.Errorf("настройте независимого проверяющего в ~/.devkit/style-runtime.json: %w", err)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return p, err
+	}
+	if err = decodeRuntimeJSON(data, &p); err != nil {
+		return p, err
+	}
+	main, err := filepath.EvalSymlinks(stage.MainRoot(dir))
+	if err != nil {
+		return p, err
+	}
+	if _, err = externalRuntimeFile(main, file); err != nil {
+		return p, err
+	}
+	if p.Root != main || p.Runner == "" || strings.ContainsAny(p.Runner, " \t\r\n,*?!") {
+		return p, errors.New("конфигурация не назначает проверяющего для этого дерева")
+	}
+	if p.Observer, err = externalRuntimeFile(dir, p.Observer); err != nil {
+		return p, err
+	}
+	if p.PublicKey, err = externalRuntimeFile(dir, p.PublicKey); err != nil {
+		return p, err
+	}
+	for _, path := range []string{p.Observer, p.PublicKey} {
+		if _, err = externalRuntimeFile(main, path); err != nil {
+			return p, err
+		}
+	}
+	// ssh-keygen -Y sign с открытым ключом обращается к агенту диспетчера.
+	// Приватный ключ из файла этой команде не передаём.
+	key, err := os.ReadFile(p.PublicKey)
+	if err != nil {
+		return p, err
+	}
+	if !bytes.HasPrefix(key, []byte("ssh-ed25519 ")) || bytes.ContainsAny(bytes.TrimSpace(key), "\n\r") {
+		return p, errors.New("public_key должен содержать один открытый ключ ssh-ed25519")
+	}
+	return p, nil
+}
+
+func decodeRuntimeJSON(data []byte, target any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(target); err != nil {
+		return err
+	}
+	if err := dec.Decode(new(any)); err != io.EOF {
+		return errors.New("ожидался один объект JSON")
+	}
+	return nil
+}
+
+// Наблюдатель получает задание по закрытому каналу процесса. Ввод оператора,
+// переменные назначения родителя и дескрипторы агента ему не передаются.
+func observeRuntime(ctx context.Context, observer string, a runtimeRequest, authors ...stage.Author) (json.RawMessage, error) {
+	request, err := json.Marshal(a)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, observer)
+	cmd.Dir = filepath.Dir(observer)
+	cmd.Env = []string{"PATH=/usr/bin:/bin"}
+	cmd.Stdin = bytes.NewReader(request)
+	cmd.WaitDelay = 3 * time.Second
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("независимый прогон: %w", err)
+	}
+	var r runtimeResponse
+	if err = decodeRuntimeJSON(out, &r); err != nil {
+		return nil, err
+	}
+	if a.Role != roleReview || a.Assignment == "" || r.Assignment != a.Assignment || r.Role != roleReview || strings.TrimSpace(r.Session) == "" {
+		return nil, errors.New("нет ответа независимой сессии на текущее назначение ревью")
+	}
+	if r.Session != strings.TrimSpace(r.Session) || r.Session == sessions.Own() {
+		return nil, errors.New("необходима отдельная сессия ревью")
+	}
+	for _, author := range authors {
+		if author.Session == r.Session {
+			return nil, errors.New("автор задачи не может подтвердить собственный прогон")
+		}
+	}
+	return r.Evidence, nil
+}
+
+func signRuntimePayload(ctx context.Context, key, socket string, data []byte) (string, error) {
+
+	if !filepath.IsAbs(socket) {
+		return "", errors.New("для подписи нужен SSH-агент доверенного диспетчера")
+	}
+	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-Y", "sign", "-f", key, "-n", "devkit-style-001")
+	cmd.Dir = filepath.Dir(key)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "SSH_AUTH_SOCK=" + socket}
+	cmd.Stdin = bytes.NewReader(data)
+	signature, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("подпись проверяющего через SSH-агент: %w", err)
+	}
+	return string(signature), nil
+}
+
+func cmdAttest(root, id, signingSocket string) (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	policy, err := loadRuntimePolicy(home, root)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(signingSocket) {
+		return "", errors.New("до прогона запустите SSH-агент доверенного диспетчера")
+	}
+	if err = draftmeta.GuardRecord(root, id); err != nil {
+		return "", err
+	}
+	pick, err := pickVerdict(root, id, roleReview, "")
+	if err != nil {
+		return "", err
+	}
+	v := pick.V
+	if v.Groom || v.Model == "" || v.Model == "-" || v.Via == "" || v.Via == "-" {
+		return "", fmt.Errorf("%s: проверяющий не назначен: %s", id, v.Reason)
+	}
+	commit, targets, err := reviewaudit.RuntimeTargets(root, id)
+	if err != nil {
+		return "", err
+	}
+	if len(targets) == 0 {
+		return "", errors.New("нет открытых проверок записи или результата")
+	}
+	assignment, err := newSessionID()
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+	req := runtimeRequest{Assignment: assignment, Role: roleReview, Task: id, Commit: commit, Model: v.Model, Harness: v.Via, Effort: v.Effort, Targets: targets}
+	record, err := stage.Load(stage.Path(stage.Home(), policy.Root, id))
+	if err != nil {
+		return "", err
+	}
+	card, err := os.ReadFile(filepath.Join(root, "docs", "tasks", id+".md"))
+	if err != nil {
+		return "", err
+	}
+	authors := stage.CircleAuthors(strings.Split(string(card), "\n"), record.Stages)
+	evidence, err := observeRuntime(ctx, policy.Observer, req, authors...)
+	if err != nil {
+		return "", err
+	}
+	result, err := reviewaudit.AttestRuntime(root, id, commit, policy.Runner, targets, evidence, func(data []byte) (string, error) {
+		return signRuntimePayload(ctx, policy.PublicKey, signingSocket, data)
+	})
+	if err != nil {
+		return "", err
+	}
+	if !result.Saved {
+		return "", fmt.Errorf("пакет независимой проверки отклонён: %v", result.Issues)
+	}
+	return fmt.Sprintf("%s: проверяющий %s подтвердил %d наблюдений для %s. Дальше taskctl review audit-check %s", id, policy.Runner, result.Submitted, commit, id), nil
+}

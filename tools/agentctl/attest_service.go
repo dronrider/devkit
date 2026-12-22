@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -31,6 +32,8 @@ const (
 	maxRuntimeTreeBytes           = 128 << 20
 	defaultRuntimeAssignmentLimit = 65_536
 	maxRuntimeAssignmentLimit     = 262_144
+	runtimeRunPrefix              = "run-"
+	runtimeRunMarker              = ".devkit-runtime-run"
 )
 
 type runtimeService struct {
@@ -341,11 +344,14 @@ func (s runtimeService) observe(ctx context.Context, req runtimeRequest, assignm
 	if err := assignments.claim(req.Assignment); err != nil {
 		return runtimeResponse{}, err
 	}
-	dir, err := os.MkdirTemp(s.State, "run-")
+	dir, err := os.MkdirTemp(s.State, runtimeRunPrefix)
 	if err != nil {
 		return runtimeResponse{}, errors.New("не удалось подготовить одноразовое дерево")
 	}
 	defer os.RemoveAll(dir)
+	if err := os.WriteFile(filepath.Join(dir, runtimeRunMarker), nil, 0600); err != nil {
+		return runtimeResponse{}, errors.New("не удалось пометить одноразовое дерево")
+	}
 	var tree string
 	if req.Probe {
 		if err := s.prepareSourceGit(ctx, dir); err != nil {
@@ -466,7 +472,10 @@ func (a *runtimeAssignments) claim(assignment string) error {
 		return errors.New("не удалось записать назначение")
 	}
 	a.remaining--
-	return f.Close()
+	if err := f.Close(); err != nil {
+		return errors.New("не удалось завершить запись назначения")
+	}
+	return nil
 }
 
 func (s runtimeService) checkout(ctx context.Context, dir string, req runtimeRequest) (string, error) {
@@ -671,6 +680,9 @@ func (s runtimeService) serve(ctx context.Context) error {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return errors.New("служба для этого каталога состояния уже запущена")
 	}
+	if err := s.removeInterruptedRuns(); err != nil {
+		return fmt.Errorf("не удалось убрать прерванные прогоны: %w", err)
+	}
 	assignments, err := openRuntimeAssignments(s.State, s.MaxAssignments)
 	if err != nil {
 		return err
@@ -720,6 +732,43 @@ func (s runtimeService) serve(ctx context.Context) error {
 			_ = conn.Close()
 		}
 	}
+}
+
+// The service holds the state lock before removing marked trees from earlier runs.
+func (s runtimeService) removeInterruptedRuns() error {
+	state, err := os.OpenRoot(s.State)
+	if err != nil {
+		return err
+	}
+	defer state.Close()
+	entries, err := fs.ReadDir(state.FS(), ".")
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		number, found := strings.CutPrefix(entry.Name(), runtimeRunPrefix)
+		if !entry.IsDir() || !found {
+			continue
+		}
+		if _, err := strconv.ParseUint(number, 10, 32); err != nil {
+			continue
+		}
+		marker, err := state.Lstat(filepath.Join(entry.Name(), runtimeRunMarker))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !marker.Mode().IsRegular() || marker.Mode().Perm() != 0600 || marker.Size() != 0 ||
+			marker.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+			continue
+		}
+		if err := state.RemoveAll(entry.Name()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s runtimeService) runtimeListener() (*net.UnixListener, bool, error) {

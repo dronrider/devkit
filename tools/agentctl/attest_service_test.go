@@ -180,6 +180,82 @@ func TestAttestServicePreservesKeyAndClaimAcrossRuns(t *testing.T) {
 	}
 }
 
+func TestAttestServiceRemovesInterruptedRunOnRestart(t *testing.T) {
+	socketDir, err := os.MkdirTemp("/tmp", "dk-restart-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(socketDir)
+	s := runtimeService{State: t.TempDir(), Runner: "reviewer", Socket: filepath.Join(socketDir, "r.sock")}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	publicKey, err := s.initKey(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const assignment = "10000000-1111-4111-8111-111111111111"
+	if err := testRuntimeAssignments(t, s.State, 0).claim(assignment); err != nil {
+		t.Fatal(err)
+	}
+	interrupted := filepath.Join(s.State, "run-101")
+	unmarked := filepath.Join(s.State, "run-102")
+	outside := t.TempDir()
+	marker := ".devkit-runtime-run"
+	for _, dir := range []string{interrupted, unmarked} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{interrupted, outside} {
+		if err := os.WriteFile(filepath.Join(dir, marker), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(s.State, "run-103")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(interrupted, "external")); err != nil {
+		t.Fatal(err)
+	}
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		if err := s.serve(ctx); err != nil {
+			t.Errorf("служба не запустилась: %v", err)
+		}
+	}()
+	defer func() {
+		cancel()
+		<-stopped
+	}()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if _, err := os.Lstat(s.Socket); err == nil {
+			break
+		}
+		select {
+		case <-stopped:
+			t.Fatal("служба завершилась до открытия сокета")
+		case <-ctx.Done():
+			t.Fatal("служба не открыла сокет за отведённое время")
+		case <-ticker.C:
+		}
+	}
+	if _, err := os.Lstat(interrupted); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("перезапуск оставил временное дерево: %v", err)
+	}
+	for _, name := range []string{unmarked, link, filepath.Join(outside, marker), filepath.Join(s.State, "assignments", assignment)} {
+		if _, err := os.Lstat(name); err != nil {
+			t.Errorf("перезапуск затронул %s: %v", filepath.Base(name), err)
+		}
+	}
+	if after, err := s.signers(ctx); err != nil || after != publicKey {
+		t.Fatalf("перезапуск изменил ключ: %v", err)
+	}
+}
+
 func TestAttestAssignmentLimitPersistsAcrossRestarts(t *testing.T) {
 	state := t.TempDir()
 	const existing = "10000000-1111-4111-8111-111111111111"

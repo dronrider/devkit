@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -353,7 +354,13 @@ func checkRuntimeJSONValue(decoder *json.Decoder) error {
 			if err != nil {
 				return err
 			}
-			key := strings.ToLower(token.(string))
+			key := strings.Map(func(r rune) rune {
+				// Match encoding/json's case folding for struct field names.
+				for next := unicode.SimpleFold(r); next > r; next = unicode.SimpleFold(r) {
+					r = next
+				}
+				return unicode.SimpleFold(r)
+			}, token.(string))
 			if seen[key] {
 				return fmt.Errorf("повторное поле JSON %q", key)
 			}

@@ -84,6 +84,109 @@ func waitAppTaskRecoveryCarrierExit(t *testing.T, e *testEnv, sid string) {
 	}
 }
 
+func TestAppTaskSilenceRecoversSameThread(t *testing.T) {
+	e, client := appTaskEnv(t, "task-silent-active")
+	appTaskRecoveryFixture(t, e)
+	code, first := appTaskStart(t, e, client)
+	if code != http.StatusOK {
+		t.Fatalf("запуск: %d %+v", code, first)
+	}
+	sid := first["session"]
+	before := e.s.chatStoreRead(sid)
+	live := e.s.appLive(sid)
+	if live == nil || before.Thread == "" {
+		t.Fatal("нет исходной нити задачи")
+	}
+
+	say := func(index int, text, way string) string {
+		t.Helper()
+		code, raw := appTaskSay(t, e, client, sid, text, fmt.Sprintf("silent-followup-%d", index))
+		var got struct {
+			Way string `json:"way"`
+			ID  string `json:"app_message_id"`
+		}
+		if code != http.StatusOK || json.Unmarshal([]byte(raw), &got) != nil || got.Way != way || got.ID == "" {
+			t.Fatalf("реплика %d, ожидался %s: %d %s", index, way, code, raw)
+		}
+		return got.ID
+	}
+
+	updates := []string{"Уточнение до зависания 1", "Уточнение до зависания 2"}
+	ids := make([]string, len(updates))
+	for i, text := range updates {
+		ids[i] = say(i, text, "appserver")
+	}
+
+	// The fake client still answers both probes on the wire. Move the last
+	// work event into the past so they run without a wall-clock wait.
+	live.mu.Lock()
+	turn := live.taskTurn
+	if turn == nil {
+		live.mu.Unlock()
+		t.Fatal("рабочий ход исчез до проверки")
+	}
+	turn.last = time.Now().Add(-time.Hour)
+	select {
+	case turn.wake <- struct{}{}:
+	default:
+	}
+	live.mu.Unlock()
+
+	const reason = "ход Codex остался активным после 60 минут без событий работы"
+	appWaitFeed(t, e, sid, reason)
+	waitAppTaskLockGone(t, e)
+	waitAppTaskRecoveryCarrierExit(t, e, sid)
+	e.s.appWorkers.Wait()
+	if e.s.appLive(sid) != nil || e.s.appTaskFind(sid, "", "") != nil || e.s.chatStoreRead(sid).TaskRun {
+		t.Fatal("зависший клиент или оболочка остались владельцем чата")
+	}
+	logPath := filepath.Join(e.proj, "fake-app-log")
+	if log := readFile(t, logPath); strings.Count(log, "read th-1") != 2 {
+		t.Fatalf("до остановки ожидались две сверки: %s", log)
+	}
+
+	appMode(t, e, "mute")
+	if err := e.s.appTaskRecoveryTick(nil); err != nil {
+		t.Fatal(err)
+	}
+	after := e.s.chatStoreRead(sid)
+	if after.Thread != before.Thread || after.TaskRunID == before.TaskRunID || !after.TaskRun ||
+		e.s.appLive(sid) == nil || e.s.mainChatBind(before.Task).Chat != sid {
+		t.Fatalf("продолжение сменило чат или не подняло оболочку: до %+v, после %+v", before, after)
+	}
+	for i, text := range updates {
+		if got := say(i, text, "dup"); got != ids[i] {
+			t.Fatalf("квитанция уточнения %d сменилась: %s, ожидалась %s", i, got, ids[i])
+		}
+	}
+
+	newText := "Уточнение после восстановления"
+	say(len(updates), newText, "appserver")
+	log := readFile(t, logPath)
+	if strings.Count(log, "input ") != 2 || strings.Count(log, "resume th-1") != 1 || strings.Count(log, "steer ") != 3 {
+		t.Fatalf("потерялась доставка или появился лишний ход либо повтор: %s", log)
+	}
+	counts := make(map[string]int)
+	failures := 0
+	for _, line := range e.s.appFeedRead(sid) {
+		if line.Role == "user" {
+			counts[line.Text]++
+		}
+		if line.Fail && strings.Contains(line.Text, reason) {
+			failures++
+		}
+	}
+	for _, text := range append(updates, newText) {
+		if counts[text] != 1 {
+			t.Fatalf("уточнение %q записалось в ленту %d раз", text, counts[text])
+		}
+	}
+	if failures != 1 {
+		t.Fatalf("причина прерывания записалась в ленту %d раз", failures)
+	}
+	t.Log("Две сверки, причина в ленте, выход оболочки, прежняя нить и квитанции, новое уточнение без повторной доставки")
+}
+
 func TestAppTaskRecoveryRestartsSameThread(t *testing.T) {
 	e, c := appTaskEnv(t, "mute")
 	appTaskRecoveryFixture(t, e)

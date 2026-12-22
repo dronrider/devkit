@@ -53,10 +53,16 @@ func appTaskTurnID(method string, params json.RawMessage, thread string) string 
 	return ids.TurnID
 }
 
-func appTaskWorkEvent(method string, params json.RawMessage) bool {
+// Progress prolongs a live turn. Only the established work events confirm
+// a recovery; auxiliary updates can also arrive while a client is resuming.
+func appTaskTurnProgress(method string, params json.RawMessage) (progress, work bool) {
 	switch method {
 	case "item/agentMessage/delta", "item/reasoning/summaryTextDelta", "item/reasoning/textDelta", "item/plan/delta":
-		return true
+		return true, true
+	case "item/reasoning/summaryPartAdded", "turn/plan/updated", "turn/diff/updated",
+		"item/commandExecution/outputDelta", "item/fileChange/outputDelta", "item/fileChange/patchUpdated", "item/mcpToolCall/progress",
+		"item/autoApprovalReview/started", "item/autoApprovalReview/completed", "hook/started", "hook/completed":
+		return true, false
 	case "item/started", "item/completed":
 		var event struct {
 			Item struct {
@@ -66,11 +72,18 @@ func appTaskWorkEvent(method string, params json.RawMessage) bool {
 		if json.Unmarshal(params, &event) == nil {
 			switch event.Item.Type {
 			case "agentMessage", "reasoning", "commandExecution", "fileChange", "mcpToolCall", "collabAgentToolCall":
-				return true
+				return true, true
+			case "plan", "dynamicToolCall", "functionCallOutput", "subAgentActivity", "webSearch", "imageView", "imageGeneration":
+				return true, false
 			}
 		}
 	}
-	return false
+	return false, false
+}
+
+func appTaskWorkEvent(method string, params json.RawMessage) bool {
+	_, work := appTaskTurnProgress(method, params)
+	return work
 }
 
 // The chat lock guards activity while the request is still returning its turn ID.
@@ -79,8 +92,12 @@ func (t *appTaskTurn) note(method string, params json.RawMessage, now time.Time)
 	if turn == "" || t.turn != "" && t.turn != turn {
 		return
 	}
+	progress, work := appTaskTurnProgress(method, params)
+	// User messages can arrive while a tool is still hung.
+	if !progress && method != "turn/started" && method != "turn/completed" {
+		return
+	}
 	t.seq++
-	work := appTaskWorkEvent(method, params)
 	if t.turn == "" {
 		t.early[turn] = appTaskActivity{last: now, work: t.early[turn].work || work}
 	} else {
@@ -113,7 +130,22 @@ func (c *appChat) waitTaskTurnProbe(t *appTaskTurn, turn string, stop <-chan str
 	t.work = t.early[turn].work
 	t.early = nil
 	c.mu.Unlock()
-	remaining := func() time.Duration { c.mu.Lock(); defer c.mu.Unlock(); return time.Until(t.last.Add(cap)) }
+	// An active snapshot buys one extra interval for this activity sequence.
+	// Only a new event moves the clock that the probe deadlines are based on.
+	var activeAt *uint64
+	inGrace := func() bool { return activeAt != nil && *activeAt == t.seq }
+	remainingLocked := func() time.Duration {
+		deadline := t.last.Add(cap)
+		if inGrace() {
+			deadline = deadline.Add(cap)
+		}
+		return time.Until(deadline)
+	}
+	remaining := func() time.Duration {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return remainingLocked()
+	}
 	confirmWork := func() {
 		if confirm != nil {
 			confirm()
@@ -160,7 +192,7 @@ func (c *appChat) waitTaskTurnProbe(t *appTaskTurn, turn string, stop <-chan str
 			return fmt.Errorf("процесс клиента вышел: %s", c.proc.errWhyFmt())
 		case <-timer.C:
 			c.mu.Lock()
-			left, seq := time.Until(t.last.Add(cap)), t.seq
+			left, seq := remainingLocked(), t.seq
 			c.mu.Unlock()
 			if left > 0 {
 				timer.Reset(left)
@@ -210,9 +242,13 @@ func (c *appChat) waitTaskTurnProbe(t *appTaskTurn, turn string, stop <-chan str
 				return err
 			}
 			if active {
-				t.last = time.Now()
+				if inGrace() {
+					c.mu.Unlock()
+					return fmt.Errorf("ход Codex остался активным после %d минут без событий работы", 2*cap/time.Minute)
+				}
+				activeAt = &result.seq
+				timer.Reset(remainingLocked())
 				c.mu.Unlock()
-				timer.Reset(cap)
 				continue
 			}
 			_, err = appTaskCompletion(status, t.thread, turn)
@@ -226,8 +262,8 @@ func (c *appChat) waitTaskTurnProbe(t *appTaskTurn, turn string, stop <-chan str
 	}
 }
 
-// The exact turn supplies terminal status. An active matching thread also
-// renews waiting when Codex has not yet projected the running turn into history.
+// The exact turn supplies terminal status. The thread can still report
+// activity before Codex projects the running turn into its history.
 func appTaskProbeStatus(raw json.RawMessage, thread, turn string, callErr error) (bool, json.RawMessage, error) {
 	if callErr != nil {
 		return false, nil, fmt.Errorf("не удалось проверить ход Codex после тишины: %w", callErr)
@@ -370,6 +406,17 @@ func (s *server) appTaskServe(a *appTask, p *Project) {
 			return
 		}
 		err = s.appTaskPass(a, p, conn)
+		code, why := 0, ""
+		if err != nil {
+			code, why = 75, err.Error()
+			select {
+			case <-a.stop:
+			default:
+				// Record the reason before the reply lets task-run exit.
+				s.appTaskRecoveryFailure(a.sid, a.root, a.task, a.pid, err)
+			}
+		}
+		json.NewEncoder(conn).Encode(map[string]any{"code": code, "error": why})
 		conn.Close()
 		if err == nil {
 			continue
@@ -379,7 +426,6 @@ func (s *server) appTaskServe(a *appTask, p *Project) {
 			return
 		default:
 		}
-		s.appTaskRecoveryFailure(a.sid, a.root, a.task, a.pid, err)
 		s.appDrop(a.sid, "проход задачи завершился отказом")
 		select {
 		case a.ready <- err:
@@ -403,13 +449,6 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 		return errors.New("неверный заказ носителя app-server")
 	}
 	conn.SetReadDeadline(time.Time{})
-	defer func() {
-		code, why := 0, ""
-		if err != nil {
-			code, why = 75, err.Error()
-		}
-		json.NewEncoder(conn).Encode(map[string]any{"code": code, "error": why})
-	}()
 	if taskhead.Owner(taskhead.LockPath(a.home, a.task)) != a.pid {
 		return errors.New("замок конвейера задачи сменился")
 	}

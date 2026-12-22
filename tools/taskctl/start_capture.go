@@ -3,7 +3,10 @@ package main
 import (
 	"crypto/sha256"
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/gitrun"
@@ -28,6 +31,52 @@ func startCapture(changes []drafttx.Change) *plans.StartCapture {
 		}
 	}
 	return capture
+}
+
+// A board commit carries all rows. Refuse it if it would leave any newly
+// captured task plan outside that commit, including a start recovered by Acquire.
+func guardPendingStarts(root string, paths []string) error {
+	const dir = "docs/tasks"
+	const suffix = "-plan.json"
+	entries, err := os.ReadDir(filepath.Join(root, dir))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var candidates []string
+	for _, entry := range entries {
+		id, found := strings.CutSuffix(entry.Name(), suffix)
+		if !found || !idRe.MatchString(id) || entry.IsDir() {
+			continue
+		}
+		path := dir + "/" + entry.Name()
+		if !slices.Contains(paths, path) {
+			candidates = append(candidates, path)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	files, err := gitRun(root, "ls-tree", "--name-only", "-z", "HEAD", "--", dir+"/")
+	if err != nil {
+		return err
+	}
+	tracked := make(map[string]bool)
+	for _, path := range strings.Split(files, "\x00") {
+		tracked[path] = true
+	}
+	var pending []string
+	for _, path := range candidates {
+		if !tracked[path] {
+			pending = append(pending, strings.TrimSuffix(filepath.Base(path), suffix))
+		}
+	}
+	if len(pending) != 0 {
+		return fmt.Errorf("доска ждёт коммит старта %s; сначала закоммитьте переход вместе с его снимком", strings.Join(pending, ", "))
+	}
+	return nil
 }
 
 func resumeStart(root, id string, admission uigate.Admission, opts CommitOpts) (string, bool, error) {

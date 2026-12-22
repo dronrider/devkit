@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -356,6 +357,12 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 	lock, err := drafttx.Acquire(root)
 	if err != nil {
 		return "", err
+	}
+	if slices.Contains(paths, startBoard) {
+		if err := guardPendingStarts(root, paths); err != nil {
+			lock.Close()
+			return "", err
+		}
 	}
 	token, err := lock.BeginPublication()
 	closeErr := lock.Close()
@@ -764,6 +771,16 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 		}
 		if held := ed.held(row); len(held) > 0 {
 			return "", fmt.Errorf("%s ждёт предпосылку: %s; ребро «после» снимает слияние её работы в main либо закрытие, нельзя перевести в in-progress", id, edgeWords(held))
+		}
+	}
+	if c.Msg != "" {
+		var paths []string
+		if target == SectInProgress {
+			path, _ := plans.TaskPath(id)
+			paths = []string{filepath.ToSlash(path)}
+		}
+		if err := guardPendingStarts(root, paths); err != nil {
+			return "", err
 		}
 	}
 	admission, err := moveUIAdmission(root, context.start, id, target)

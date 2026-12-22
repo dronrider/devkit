@@ -213,3 +213,62 @@ func TestPlanRetriesStartCommitWithoutOtherBoardEdits(t *testing.T) {
 		t.Fatalf("retry committed unexpected paths: %s", paths)
 	}
 }
+
+func TestPlanNeighborDoesNotCommitAnUnfinishedStart(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	writeHook(t, root, "pre-commit", "#!/bin/sh\nexit 1\n")
+
+	move := func(id string) (string, error) {
+		return runCLI(t, "-C", root, "move", id, "in-progress", "-m", "docs(tasks): "+id+" в работу")
+	}
+	if out, err := move("XR-004"); err == nil {
+		t.Fatalf("commit hook did not interrupt first start: %s", out)
+	}
+	if err := os.Remove(filepath.Join(root, ".git", "hooks", "pre-commit")); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := move("XR-002"); err == nil || !strings.Contains(out, "доска ждёт коммит старта XR-004") {
+		t.Fatalf("second start did not report the first one: %v, %s", err, out)
+	}
+	if got := gitOut(t, root, "rev-parse", "HEAD"); got != head {
+		t.Fatalf("second start committed the unfinished board: %s -> %s", head, got)
+	}
+	if got := sect(t, root, "XR-002"); got != SectBacklog {
+		t.Fatalf("second start changed the board: %s", got)
+	}
+	if snapshot, err := plans.ReadTask(root, "XR-002"); snapshot != nil || err != nil {
+		t.Fatalf("second start created a plan: %v, %v", snapshot, err)
+	}
+
+	for _, id := range []string{"XR-004", "XR-002"} {
+		if out, err := move(id); err != nil {
+			t.Fatalf("retry %s: %v, %s", id, err, out)
+		}
+		if got := gitOut(t, root, "show", "--format=", "--name-only", "HEAD"); got != "docs/TASKS.md\ndocs/tasks/"+id+"-plan.json" {
+			t.Fatalf("retry %s committed unexpected files: %s", id, got)
+		}
+	}
+}
+
+func TestPlanNeighborsCanMoveWithoutCommit(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	for _, id := range []string{"XR-004", "XR-002"} {
+		if _, err := cmdMove(root, id, SectInProgress, "", CommitOpts{}); err != nil {
+			t.Fatal(err)
+		}
+		if snapshot, err := plans.ReadTask(root, id); snapshot == nil || err != nil {
+			t.Fatalf("%s: snapshot %v, %v", id, snapshot, err)
+		}
+	}
+	if _, err := (CommitOpts{Msg: "docs(tasks): обновить доску"}).apply(root, []string{startBoard}); err == nil ||
+		!strings.Contains(err.Error(), "XR-002, XR-004") {
+		t.Fatalf("board-only commit did not report both uncommitted plans: %v", err)
+	}
+	if got := gitOut(t, root, "rev-parse", "HEAD"); got != head {
+		t.Fatalf("unexpected commit: %s -> %s", head, got)
+	}
+}

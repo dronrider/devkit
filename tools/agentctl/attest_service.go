@@ -240,6 +240,8 @@ func checkRuntimeMirror(root string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "/usr/bin/git", "config", "--file", filepath.Join(root, "config"), "--no-includes", "--list", "--null")
+	// The installer may be running from a checkout the observer cannot enter.
+	cmd.Dir = "/"
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
 	var result runtimeResponseBuffer
 	cmd.Stdout = &result
@@ -557,6 +559,7 @@ func (s runtimeService) signers(ctx context.Context) (string, error) {
 		return "", errors.New("ключ должен принадлежать службе и иметь права 0600")
 	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-y", "-f", s.key())
+	cmd.Dir = s.State
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
 	pub, err := cmd.Output()
 	fields := strings.Fields(string(pub))
@@ -577,6 +580,7 @@ func (s runtimeService) initKey(ctx context.Context) (string, error) {
 	defer os.RemoveAll(tmp)
 	key := filepath.Join(tmp, "key")
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
+	cmd.Dir = tmp
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
 	if err := cmd.Run(); err != nil {
 		return "", errors.New("не удалось создать ключ службы")

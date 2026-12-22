@@ -331,8 +331,16 @@ func TestAttestServiceRejectsOversizedTreeBeforeCheckout(t *testing.T) {
 
 func TestAttestServiceChecksProtectedBareMirrorFiles(t *testing.T) {
 	path := initRuntimeMirror(t)
-	if err := checkRuntimeMirror(path); err != nil {
+	workingDirectory := filepath.Join(t.TempDir(), "checkout")
+	if err := os.Mkdir(workingDirectory, 0700); err != nil {
 		t.Fatal(err)
+	}
+	t.Chdir(workingDirectory)
+	if err := os.Remove(workingDirectory); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkRuntimeMirror(path); err != nil {
+		t.Fatalf("проверка зеркала зависит от доступности рабочего каталога: %v", err)
 	}
 	if err := os.Chmod(filepath.Join(path, "config"), 0664); err != nil {
 		t.Fatal(err)

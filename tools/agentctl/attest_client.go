@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -130,17 +131,22 @@ func managedRuntimeExchange(ctx context.Context, profile reviewaudit.RuntimeClie
 func requestRuntimeSocket(ctx context.Context, socket string, body []byte) ([]byte, error) {
 	dialer := net.Dialer{Timeout: 5 * time.Second}
 	conn, err := dialer.DialContext(ctx, "unix", socket)
+	if errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM) {
+		return nil, errors.New("нет права на подключение к сокету локальной проверки")
+	}
 	if err != nil {
-		return nil, errors.New("локальная служба проверки недоступна, проверьте сокет и права на подключение")
+		return nil, errors.New("локальная служба проверки недоступна, проверьте запуск службы")
 	}
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	if _, err := conn.Write(body); err != nil {
-		return nil, fmt.Errorf("не удалось передать назначение локальной службе: %w", err)
+	_, writeErr := conn.Write(body)
+	if writeErr != nil && !errors.Is(writeErr, syscall.EPIPE) && !errors.Is(writeErr, syscall.ECONNRESET) {
+		return nil, fmt.Errorf("не удалось передать назначение локальной службе: %w", writeErr)
 	}
-	if err := conn.(*net.UnixConn).CloseWrite(); err != nil {
-		return nil, fmt.Errorf("не удалось завершить ввод назначения: %w", err)
+	closeErr := conn.(*net.UnixConn).CloseWrite()
+	if closeErr != nil && !errors.Is(closeErr, syscall.ENOTCONN) && !errors.Is(closeErr, syscall.EPIPE) {
+		return nil, fmt.Errorf("не удалось завершить ввод назначения: %w", closeErr)
 	}
 	response, err := io.ReadAll(io.LimitReader(conn, maxRuntimeResponse+1))
 	if ctx.Err() != nil {
@@ -148,6 +154,9 @@ func requestRuntimeSocket(ctx context.Context, socket string, body []byte) ([]by
 	}
 	if err == nil && len(response) > maxRuntimeResponse {
 		return nil, errors.New("ответ службы проверки слишком большой")
+	}
+	if err == nil && len(response) == 0 && (writeErr != nil || closeErr != nil) {
+		return nil, errors.New("локальная служба закрыла подключение без ответа")
 	}
 	return response, err
 }
@@ -167,6 +176,8 @@ func requestRuntimeSSH(ctx context.Context, profile reviewaudit.RuntimeClient, i
 	cmd.WaitDelay = 3 * time.Second
 	var out runtimeResponseBuffer
 	cmd.Stdout = &out
+	var diagnostic runtimeResponseBuffer
+	cmd.Stderr = &diagnostic
 	err := cmd.Run()
 	switch {
 	case out.exceeded:
@@ -174,9 +185,20 @@ func requestRuntimeSSH(ctx context.Context, profile reviewaudit.RuntimeClient, i
 	case ctx.Err() != nil:
 		return nil, fmt.Errorf("командная служба не завершила прогон: %w", ctx.Err())
 	case err != nil:
-		return nil, fmt.Errorf("не удалось получить ответ службы %s, проверьте доступ и ключ узла", profile.Host)
+		return nil, runtimeSSHFailure(profile.Host, diagnostic.body.String())
 	default:
 		return out.body.Bytes(), nil
+	}
+}
+
+func runtimeSSHFailure(host, diagnostic string) error {
+	switch {
+	case strings.Contains(diagnostic, "Host key verification failed"), strings.Contains(diagnostic, "REMOTE HOST IDENTIFICATION HAS CHANGED"):
+		return fmt.Errorf("ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем", host)
+	case strings.Contains(diagnostic, "Permission denied"):
+		return fmt.Errorf("SSH-доступ к службе %s отклонён, проверьте ключ участника", host)
+	default:
+		return fmt.Errorf("командная служба %s недоступна, проверьте соединение и запущенную службу", host)
 	}
 }
 

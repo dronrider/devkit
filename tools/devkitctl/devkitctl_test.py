@@ -3,6 +3,7 @@
 машинному контуру, обвязка выката, рубеж основного чекаута и сводка запусков.
 """
 import hashlib
+import io
 import json
 import os
 import platform
@@ -11,6 +12,7 @@ import shutil
 import tempfile
 import time
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -91,6 +93,11 @@ class RuntimeProfileStatusTest(unittest.TestCase):
         run_profile.assert_called_with(
             ["/bin/agentctl", "-C", "/project", "attest-status", "--probe"],
             cwd=root, capture_output=True, text=True, timeout=25)
+        self.assertEqual(devkitctl.runtime_profile_status(root, True, active_only=True),
+                         (["проект не подключён"], ""))
+        run_profile.assert_called_with(
+            ["/bin/agentctl", "-C", "/project", "attest-status", "--probe", "--active-only"],
+            cwd=root, capture_output=True, text=True, timeout=25)
 
     @mock.patch.object(devkitctl.shutil, "which", return_value="/bin/agentctl")
     @mock.patch.object(devkitctl.subprocess, "run")
@@ -100,6 +107,79 @@ class RuntimeProfileStatusTest(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertIn("не удалось выполнить", findings[0])
         self.assertEqual(status, "")
+
+    @mock.patch.object(devkitctl.os, "geteuid", return_value=501)
+    @mock.patch.object(devkitctl, "protected_admin_agentctl", return_value=Path("/admin/agentctl"))
+    @mock.patch.object(devkitctl.shutil, "which", return_value="/user/agentctl")
+    @mock.patch.object(devkitctl.subprocess, "run")
+    def test_repair_elevates_only_planned_project_with_admin_binary(self, run, _, admin, __):
+        root = Path("/project")
+        project = "1" * 64
+        run.side_effect = [
+            mock.Mock(returncode=0, stdout=project + "\n", stderr=""),
+            mock.Mock(returncode=0, stdout="профиль восстановлен\n", stderr=""),
+        ]
+        self.assertEqual(devkitctl.repair_runtime_profile(root, "/custom/agentctl"),
+                         ([], "профиль восстановлен"))
+        admin.assert_called_once_with("/custom/agentctl")
+        self.assertEqual(run.call_args_list, [
+            mock.call(["/user/agentctl", "attest-repair-local", "--plan", "/project"],
+                      cwd=root, capture_output=True, text=True, timeout=28),
+            mock.call(["/usr/bin/sudo", "-n", "--", "/admin/agentctl", "attest-repair-local", "--apply", project],
+                      cwd="/", capture_output=True, text=True, timeout=28),
+        ])
+
+    @mock.patch.object(devkitctl, "protected_admin_agentctl")
+    @mock.patch.object(devkitctl.shutil, "which", return_value="/user/agentctl")
+    @mock.patch.object(devkitctl.subprocess, "run")
+    def test_repair_skips_elevation_if_unrepairable(self, run, _, admin):
+        root = Path("/project")
+        for code, stdout, diagnostic, expected in (
+            (0, "", "", []),
+            (1, "", "служба отключена", ["служба отключена"]),
+            (1, "", "проба не подтвердила закреплённый ключ", ["закреплённый ключ"]),
+            (0, "/project", "", ["некорректный идентификатор проекта"]),
+        ):
+            with self.subTest(code=code, stdout=stdout):
+                run.reset_mock(return_value=True)
+                run.return_value = mock.Mock(returncode=code, stdout=stdout, stderr=diagnostic)
+                findings, status = devkitctl.repair_runtime_profile(root, "/custom/agentctl")
+                self.assertEqual(len(findings), len(expected))
+                if expected:
+                    self.assertIn(expected[0], findings[0])
+                self.assertEqual(status, "")
+                self.assertEqual(run.call_count, 1)
+                admin.assert_not_called()
+
+    @mock.patch.object(devkitctl, "repair_runtime_profile")
+    @mock.patch.object(devkitctl, "runtime_profile_status", return_value=([], "штатный осмотр"))
+    @mock.patch.object(devkitctl, "check_machine", return_value=([], []))
+    def test_doctor_calls_repair_only_with_fix(self, _, status, repair):
+        lexists = os.path.lexists
+        with tempfile.TemporaryDirectory() as directory:
+            root = git_init(Path(directory).resolve() / "project")
+            home = Path(directory) / "home"
+            home.mkdir()
+            with fake_home(home), mock.patch.object(devkitctl.os.path, "lexists", side_effect=lambda path: (
+                    path in ("/etc/devkit/style-runtime", "/etc/devkit/style-services") or lexists(path))), \
+                    redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+                repair.return_value = [], ""
+                devkitctl.doctor(root)
+                repair.assert_not_called()
+                status.assert_called_once_with(root, False, active_only=False)
+                status.reset_mock()
+                devkitctl.doctor(root, fix=True)
+                status.assert_called_once_with(root, False, active_only=True)
+                repair.reset_mock()
+                status.reset_mock()
+                repair.return_value = [], "открытый профиль восстановлен"
+                devkitctl.doctor(root, fix=True, admin_agentctl="/admin/agentctl")
+                repair.assert_called_once_with(root, "/admin/agentctl")
+                status.assert_not_called()
+                self.assertIn("починено: открытый профиль восстановлен", out.getvalue())
+                repair.return_value = ["прежний ключ не подтверждён"], ""
+                self.assertEqual(devkitctl.doctor(root, fix=True), 1)
+                self.assertIn("прежний ключ не подтверждён", out.getvalue())
 
     @mock.patch.object(devkitctl.os, "geteuid", return_value=501)
     @mock.patch.object(devkitctl.sys.stdin, "isatty", return_value=False)

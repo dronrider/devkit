@@ -34,6 +34,20 @@ func setupRuntimeStart(ctx context.Context, s runtimeService, _ string) error {
 	return err
 }
 
+func checkRuntimeRepairService(ctx context.Context, s runtimeService) error {
+	const systemctl = "/usr/bin/systemctl"
+	state, err := setupRuntimeCommand(ctx, systemctl, "is-enabled", s.Runner+".socket")
+	if err != nil || strings.TrimSpace(string(state)) != "enabled" {
+		return fmt.Errorf("сокет службы %s отключён или не зарегистрирован, проверьте настройку systemd", s.Runner)
+	}
+	for _, unit := range []string{s.Runner + ".socket", s.Runner + ".service"} {
+		if _, err := setupRuntimeCommand(ctx, systemctl, "is-active", "--quiet", unit); err != nil {
+			return fmt.Errorf("%s не работает, проверьте состояние службы systemd", unit)
+		}
+	}
+	return nil
+}
+
 func setupRuntimeAs(ctx context.Context, login, binary string, args ...string) ([]byte, error) {
 	return setupRuntimeCommand(ctx, "/usr/sbin/runuser", append([]string{"-u", login, "--", binary}, args...)...)
 }

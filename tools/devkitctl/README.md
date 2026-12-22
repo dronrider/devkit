@@ -22,7 +22,7 @@ new --prefix XX [--name "..."] [--no-board] [-C dir]
     [--runtime-config <файл>] [--runtime-mode local|team]
 corp [--prefix XX] [--name "..."] [--contour имя] [--key ABC] [--branch tpl]
      [--remote адрес] [--local dir] [-C dir]
-doctor [--fix] [--layout] [--runtime] [-C dir]
+doctor [--fix] [--layout] [--runtime] [--admin-agentctl <файл>] [-C dir]
 runtime-setup --config <файл> [--mode local|team] [-C dir]
 map [-C dir] [--write]
 update [--pin] [--check]
@@ -1415,6 +1415,14 @@ python3, тащить же в Go-утилиту первую внешнюю за
 ```sh
 python3 tools/devkitctl/harness.py kit/harness/claude-code.toml
 ```
+
+Если из установленного профиля `local` пропало открытое описание,
+`doctor --fix` может восстановить его по защищённой конфигурации службы и
+закреплённому ключу. Команда проверяет, что служба включена и уже работает,
+затем проверяет подписанный ответ на пробу от прежнего клиента. После
+успешной пробы `doctor` через `sudo -n` вызывает релизный `agentctl`, который
+повторяет проверку и записывает описание. Укажите `--admin-agentctl`, если
+доверенный бинарник лежит вне `/usr/local/bin/agentctl`.
 
 `doctor --fix` доводит обвязку уже подключённого проекта и машины до актуальной:
 после `git pull` devkit это способ забрать новые её части одной командой, без

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -85,6 +86,74 @@ func TestAttestServiceFetchesOnlyExpectedTaskRevision(t *testing.T) {
 		if err := s.validate(changed); err == nil {
 			t.Fatalf("принято изменённое назначение: %+v", changed)
 		}
+	}
+}
+
+func TestAttestServiceDeepensHistoryToAuditBase(t *testing.T) {
+	repo := t.TempDir()
+	run := func(input string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command("/usr/bin/git", args...)
+		cmd.Dir = repo
+		cmd.Stdin = strings.NewReader(input)
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+		out, err := cmd.Output()
+		if err != nil {
+			var status *exec.ExitError
+			if errors.As(err, &status) {
+				t.Fatalf("git %v: %v\n%s", args, err, status.Stderr)
+			}
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	run("", "init", "-q", "--bare", "--template=")
+	const commit = "committer Fixture <fixture@example.invalid> 1 +0000\ndata 1\nx\n"
+	run("commit refs/heads/main\n"+commit+"\n", "fast-import", "--quiet")
+	base := run("", "rev-parse", "refs/heads/main")
+	var history strings.Builder
+	for index := 0; index < 257; index++ {
+		history.WriteString("commit refs/heads/xr-42\n" + commit)
+		if index == 0 {
+			fmt.Fprintf(&history, "from %s\n", base)
+		}
+		if index == 256 {
+			report := fmt.Sprintf(`{"version":1,"id":"XR-42","base_sha":"%s","head_sha":"%s"}`, base, base)
+			fmt.Fprintf(&history, "M 100644 inline docs/tasks/XR-42.review-audit.json\ndata %d\n%s\n", len(report), report)
+			history.WriteString("M 100644 inline docs/tasks/XR-42.md\ndata 4\ntask\n")
+		}
+		history.WriteByte('\n')
+	}
+	run(history.String(), "fast-import", "--quiet")
+	req := runtimeRequest{Task: "XR-42", Commit: run("", "rev-parse", "refs/heads/xr-42")}
+	s := runtimeService{Source: repo}
+	ctx := context.Background()
+	checkout := func() (string, string) {
+		t.Helper()
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tree, err := s.checkout(ctx, dir, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := runtimeSourceGit(ctx, tree, dir, "merge-base", "--is-ancestor", base, req.Commit); err == nil {
+			t.Fatal("фикстура не воспроизвела отсутствие базы после первого fetch")
+		}
+		return dir, tree
+	}
+	dir, tree := checkout()
+	if err := s.ensureAuditHistory(ctx, dir, tree, req); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runtimeSourceGit(ctx, tree, dir, "merge-base", "--is-ancestor", base, req.Commit); err != nil {
+		t.Fatalf("исходная база не стала предком доступной истории: %v", err)
+	}
+	dir, tree = checkout()
+	run("", "update-ref", "refs/heads/xr-42", base)
+	if err := s.ensureAuditHistory(ctx, dir, tree, req); err == nil || !strings.Contains(err.Error(), "не совпал") {
+		t.Fatalf("догрузка не отклонила перемещённую вершину: %v", err)
 	}
 }
 
@@ -209,6 +278,19 @@ func TestAttestServiceRejectsAnotherSocketUID(t *testing.T) {
 	s := runtimeService{RequesterUID: &requester}
 	if err := s.checkRuntimePeer(peer); err == nil || !strings.Contains(err.Error(), "нет права на независимую проверку") {
 		t.Fatalf("чужой UID прошёл проверку подключения: %v", err)
+	}
+}
+
+func TestAttestRuntimeDistinguishesSSHSetupFailures(t *testing.T) {
+	for _, test := range []struct{ diagnostic, expected string }{
+		{"Host key verification failed.\n", "ключ узла службы review.example не подтверждён"},
+		{"Permission denied (publickey).\n", "SSH-доступ к службе review.example отклонён"},
+		{"ssh: connect to host review.example port 22: Connection refused\n", "командная служба review.example недоступна"},
+	} {
+		got := runtimeSSHFailure("review.example", test.diagnostic)
+		if !strings.Contains(got.Error(), test.expected) || strings.Contains(got.Error(), test.diagnostic) {
+			t.Errorf("диагностика %q: %v", test.diagnostic, got)
+		}
 	}
 }
 

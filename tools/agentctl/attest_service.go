@@ -360,6 +360,9 @@ func (s runtimeService) observe(ctx context.Context, req runtimeRequest) (runtim
 		if err != nil {
 			return runtimeResponse{}, err
 		}
+		if err := s.ensureAuditHistory(ctx, dir, tree, req); err != nil {
+			return runtimeResponse{}, err
+		}
 		if err := reviewaudit.ManagedRuntimeScope(tree, s.Standards, req.Task, req.Commit, req.Targets); err != nil {
 			return runtimeResponse{}, fmt.Errorf("цели не совпали с аудитом проверяемой ревизии: %w", err)
 		}
@@ -415,13 +418,8 @@ func (s runtimeService) checkout(ctx context.Context, dir string, req runtimeReq
 	if _, err := git("init", "--quiet", "--template=", "--object-format="+format); err != nil {
 		return "", errors.New("не удалось создать git-дерево проверяющего")
 	}
-	ref := "refs/heads/" + strings.ToLower(req.Task)
-	if _, err := git("fetch", "--quiet", "--depth=256", "--no-tags", "--no-recurse-submodules", "--", s.Source, ref); err != nil {
-		return "", fmt.Errorf("источник службы не предоставил ветку %s, опубликуйте ревизию или проверьте доступ службы", ref)
-	}
-	tip, err := git("rev-parse", "--verify", "FETCH_HEAD^{commit}")
-	if err != nil || strings.TrimSpace(string(tip)) != req.Commit {
-		return "", errors.New("полный SHA назначения не совпал с вершиной ветки в источнике службы")
+	if err := s.fetchRuntimeRevision(ctx, dir, tree, req, "--depth=256"); err != nil {
+		return "", err
 	}
 	entries, err := git("ls-tree", "-rlz", "--full-tree", req.Commit)
 	if err != nil {
@@ -434,6 +432,44 @@ func (s runtimeService) checkout(ctx context.Context, dir string, req runtimeReq
 		return "", errors.New("не удалось извлечь ревизию проверки")
 	}
 	return tree, nil
+}
+
+func (s runtimeService) fetchRuntimeRevision(ctx context.Context, dir, tree string, req runtimeRequest, history string) error {
+	ref := "refs/heads/" + strings.ToLower(req.Task)
+	if _, err := runtimeSourceGit(ctx, tree, dir, "fetch", "--quiet", history, "--no-tags", "--no-recurse-submodules", "--", s.Source, ref); err != nil {
+		if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) {
+			return fmt.Errorf("источник службы не успел предоставить историю ветки %s: %w", ref, err)
+		}
+		return fmt.Errorf("источник службы не предоставил ветку %s, проверьте публикацию ревизии, доступ и предел размера", ref)
+	}
+	tip, err := runtimeSourceGit(ctx, tree, dir, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
+	if err != nil || strings.TrimSpace(string(tip)) != req.Commit {
+		return errors.New("полный SHA назначения не совпал с вершиной ветки в источнике службы")
+	}
+	return nil
+}
+
+func (s runtimeService) ensureAuditHistory(ctx context.Context, dir, tree string, req runtimeRequest) error {
+	anchors, err := reviewaudit.RuntimeAuditAnchors(tree, req.Task)
+	if err != nil {
+		return fmt.Errorf("источник службы не предоставил отчёт назначенной ревизии: %w", err)
+	}
+	shallow, err := runtimeSourceGit(ctx, tree, dir, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(shallow)) != "true" {
+		return nil
+	}
+	for _, anchor := range anchors {
+		if _, err := runtimeSourceGit(ctx, tree, dir, "merge-base", "--is-ancestor", anchor, req.Commit); err != nil {
+			if err := s.fetchRuntimeRevision(ctx, dir, tree, req, "--unshallow"); err != nil {
+				return fmt.Errorf("не удалось получить историю до базы аудита: %w", err)
+			}
+			break
+		}
+	}
+	return nil
 }
 
 func (s runtimeService) prepareSourceGit(ctx context.Context, dir string) error {
@@ -492,6 +528,9 @@ func runtimeSourceGit(ctx context.Context, work, home string, args ...string) ([
 	var out runtimeResponseBuffer
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, err
 	}
 	return out.body.Bytes(), nil

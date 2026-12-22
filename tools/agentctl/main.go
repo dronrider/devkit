@@ -24,6 +24,7 @@ const usageText = `agentctl: выбор исполнителя под задач
                           вердикт потолком уровня из раздела «Бюджет» файла цели
   attest <ID>             запустить доверенного наблюдателя и проверить подписи STYLE-001
   attest-status          проверить настройку независимого наблюдателя, --probe прогоняет пробу
+  attest-repair-local    восстановить открытый профиль службы local через devkitctl doctor --fix
   attest-install <файл>   установить открытый профиль независимой проверки
   attest-setup-local <файл> установить и проверить личную службу на Linux или macOS
   attest-init <файл>      создать ключ службы и вывести строку allowed_signers
@@ -263,7 +264,7 @@ func main() {
 	if versionRequested() {
 		return
 	}
-	if runtimeServiceCLI(os.Args[1:]) {
+	if runtimeServiceCLI(os.Args[1:]) || runtimeRepairCLI(os.Args[1:]) {
 		return
 	}
 	// Порог свежести снимка настраивается машинным файлом, и подтягивается он
@@ -333,10 +334,16 @@ func main() {
 		dir := fs.String("C", gdir, "стартовая директория")
 		optional := fs.Bool("if-configured", false, "проверить только подключённый проект")
 		probe := fs.Bool("probe", false, "прогнать одноразовую проверку готовности через службу")
+		activeOnly := fs.Bool("active-only", false, "обращаться только к запущенной личной системной службе")
 		pos := frame.ParseArgs(fs, args[1:])
-		needArgs(pos, 0, 0, "attest-status [--if-configured | --probe]")
+		needArgs(pos, 0, 0, "attest-status [--if-configured | --probe] [--active-only]")
 		if *probe && *optional {
 			fail(fmt.Errorf("для --probe требуется настроенный проект"))
+		}
+		if *activeOnly {
+			if err := checkInstalledRuntimeActivity(*dir); err != nil {
+				fail(err)
+			}
 		}
 		if *probe {
 			msg, err = probeRuntime(*dir, signingSocket)

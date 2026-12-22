@@ -6,7 +6,7 @@ test "${GITHUB_ACTIONS:-}" = true
 test "$(uname -s)" = Darwin
 root=$(/usr/bin/git rev-parse --show-toplevel)
 work=$(mktemp -d /private/tmp/dk-runtime-mac.XXXXXX)
-protected=$(sudo -n mktemp -d /private/tmp/dk-runtime-system.XXXXXX)
+protected=$(sudo -n mktemp -d /private/var/db/dk-runtime-system.XXXXXX)
 cleanup() {
     if [ -n "${label:-}" ]; then
         sudo -n /bin/launchctl bootout "system/$label" 2>/dev/null || true
@@ -26,6 +26,18 @@ done
 export DEVKIT_HOME="$root"
 export DEVKIT_HARNESS=claude-code
 export PATH="$work/bin:$PATH"
+export HOME="$work/home"
+mkdir -p "$HOME/.devkit"
+cat > "$HOME/.devkit/harness.local" <<'EOF'
+default = "claude-code"
+enabled = ["claude-code"]
+
+[claude-code]
+mini = "fixture-mini"
+base = "fixture-review"
+pro = "fixture-pro"
+max = "fixture-max"
+EOF
 origin="$protected/source.git"
 sudo -n /usr/bin/git init -q --bare --initial-branch=main "$origin"
 checkout="$work/project"
@@ -132,6 +144,31 @@ sudo -n /bin/launchctl kickstart -k "system/$label"
 python3 "$root/tools/devkitctl/devkitctl.py" runtime-setup \
     --mode local --config "$bundle" --admin-agentctl "$protected/agentctl" -C "$checkout"
 cmp "$signers" "$work/signers"
+
+doctor_checkout="$work/doctor-project"
+/usr/bin/git clone -q "$origin" "$doctor_checkout"
+repair_profile() {
+    python3 "$root/tools/devkitctl/devkitctl.py" doctor --fix --runtime \
+        --admin-agentctl "$protected/agentctl" -C "$doctor_checkout" > "$work/doctor.log" 2>&1 || true
+}
+sudo -n mv "$profile" "$protected/client-profile.json"
+repair_profile
+cat "$work/doctor.log"
+grep -F 'восстановлен профиль' "$work/doctor.log"
+test -f "$profile"
+cmp "$signers" "$work/signers"
+ssh-keygen -q -t ed25519 -N '' -f "$work/other-signer"
+awk 'NR == FNR {principal = $1 " " $2; next} {print principal, $1, $2}' \
+    "$work/signers" "$work/other-signer.pub" > "$work/conflicting-signers"
+sudo -n install -o root -g wheel -m 0644 "$work/conflicting-signers" "$signers"
+sudo -n rm "$profile"
+repair_profile
+cat "$work/doctor.log"
+grep -F 'проба не подтвердила закреплённый ключ' "$work/doctor.log"
+test ! -e "$profile"
+cmp "$signers" "$work/conflicting-signers"
+sudo -n install -o root -g wheel -m 0644 "$work/signers" "$signers"
+sudo -n mv "$protected/client-profile.json" "$profile"
 
 audit=docs/tasks/RX-937.review-audit.json
 prepare_audit() {

@@ -28,6 +28,28 @@ func RuntimeTargets(root, id string) (commit string, targets []RuntimeTarget, er
 	return scope.head, scope.targets, nil
 }
 
+// RuntimeAuditAnchors identifies the commits whose ancestry the observer must
+// be able to check before it validates the audit in its disposable repository.
+func RuntimeAuditAnchors(root, id string) ([2]string, error) {
+	var anchors [2]string
+	path, err := Path(root, id, true)
+	if err != nil {
+		return anchors, err
+	}
+	if err := checkRuntimeReportPath(path); err != nil {
+		return anchors, err
+	}
+	report, err := readReport(path)
+	if err != nil {
+		return anchors, err
+	}
+	if report.Version != 1 || report.ID != id || !fullNameRuntimeCommit.MatchString(report.BaseSHA) ||
+		!fullNameRuntimeCommit.MatchString(report.HeadSHA) {
+		return anchors, errors.New("отчёт должен указывать задачу и полные SHA базы и проверенной вершины")
+	}
+	return [2]string{report.BaseSHA, report.HeadSHA}, nil
+}
+
 type runtimeScope struct {
 	root, path, head string
 	targets          []RuntimeTarget

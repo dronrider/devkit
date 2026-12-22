@@ -67,6 +67,26 @@ func setupRuntimeStart(ctx context.Context, s runtimeService, manager string) er
 	return waitRuntimeSocket(ctx, s.Socket)
 }
 
+func checkRuntimeRepairService(ctx context.Context, s runtimeService) error {
+	const launchctl = "/bin/launchctl"
+	label := darwinRuntimeLabel(s)
+	states, err := setupRuntimeCommand(ctx, launchctl, "print-disabled", "system")
+	if err != nil {
+		return fmt.Errorf("не удалось подтвердить состояние %s в launchd", label)
+	}
+	for _, line := range strings.Split(string(states), "\n") {
+		name, state, found := strings.Cut(strings.TrimSpace(line), " => ")
+		if found && name == strconv.Quote(label) && state != "enabled" && state != "false" {
+			return fmt.Errorf("служба %s отключена, проверьте настройку launchd", label)
+		}
+	}
+	status, err := setupRuntimeCommand(ctx, launchctl, "print", "system/"+label)
+	if err != nil || !strings.Contains(string(status), "\n\tstate = running\n") {
+		return fmt.Errorf("служба %s не работает, проверьте состояние launchd", label)
+	}
+	return nil
+}
+
 func waitRuntimeSocket(ctx context.Context, path string) error {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()

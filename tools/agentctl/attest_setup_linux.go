@@ -36,14 +36,19 @@ func setupRuntimeStart(ctx context.Context, s runtimeService, _ string) error {
 
 func checkRuntimeRepairService(ctx context.Context, s runtimeService) error {
 	const systemctl = "/usr/bin/systemctl"
-	state, err := setupRuntimeCommand(ctx, systemctl, "is-enabled", s.Runner+".socket")
+	socket := s.Runner + ".socket"
+	state, err := setupRuntimeCommand(ctx, systemctl, "is-enabled", socket)
 	if err != nil || strings.TrimSpace(string(state)) != "enabled" {
 		return fmt.Errorf("сокет службы %s отключён или не зарегистрирован, проверьте настройку systemd", s.Runner)
 	}
-	for _, unit := range []string{s.Runner + ".socket", s.Runner + ".service"} {
-		if _, err := setupRuntimeCommand(ctx, systemctl, "is-active", "--quiet", unit); err != nil {
-			return fmt.Errorf("%s не работает, проверьте состояние службы systemd", unit)
-		}
+	if _, err := setupRuntimeCommand(ctx, systemctl, "is-active", "--quiet", socket); err != nil {
+		return fmt.Errorf("%s не работает, проверьте состояние сокета systemd", socket)
+	}
+	// An enabled and listening socket starts its service on the first request.
+	service := s.Runner + ".service"
+	state, err = setupRuntimeCommand(ctx, systemctl, "show", "--property=LoadState", "--value", service)
+	if err != nil || strings.TrimSpace(string(state)) != "loaded" {
+		return fmt.Errorf("%s недоступна, проверьте регистрацию и маску службы systemd", service)
 	}
 	return nil
 }

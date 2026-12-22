@@ -154,9 +154,19 @@ doctor_devkit="$work/devkit-doctor"
 /usr/bin/git clone -q "$checkout" "$doctor_checkout"
 /usr/bin/git -C "$doctor_checkout" remote set-url origin "$origin"
 repair_profile() {
-    python3 "$doctor_devkit/tools/devkitctl/devkitctl.py" doctor --fix --runtime \
-        --admin-agentctl "$protected/agentctl" -C "$doctor_checkout" > "$work/doctor.log" 2>&1 || true
-    grep -E 'независимая проверка|закреплённый ключ' "$work/doctor.log" || true
+    python3 - "$doctor_devkit/tools/devkitctl/devkitctl.py" doctor --fix --runtime \
+        --admin-agentctl "$protected/agentctl" -C "$doctor_checkout" > "$work/doctor.log" 2>&1 <<'PY' || true
+import faulthandler
+from pathlib import Path
+import runpy
+import sys
+
+sys.argv = sys.argv[1:]
+sys.path.insert(0, str(Path(sys.argv[0]).parent))
+faulthandler.dump_traceback_later(120, exit=True)
+runpy.run_path(sys.argv[0], run_name='__main__')
+PY
+    grep -E 'независимая проверка|закреплённый ключ|^Timeout|^[[:space:]]+File ' "$work/doctor.log" || true
 }
 sudo -n mv "$profile" "$protected/client-profile.json"
 repair_profile

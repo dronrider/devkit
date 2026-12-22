@@ -15,6 +15,7 @@ import (
 const managedTrustDir = "devkit/style-runtime"
 
 var ErrRuntimeProjectNotConfigured = errors.New("проект не подключён к независимой проверке")
+var ErrInvalidRuntimeOrigin = errors.New("укажите один URL origin проекта")
 
 type runtimeTrust struct {
 	allowed string
@@ -62,12 +63,17 @@ func managedRuntimeTrust(system string, owner uint32, checkout string) (runtimeT
 	if !info.IsDir() || !hasProtectedRuntimeOwnership(info, owner) {
 		return fail(fmt.Errorf("каталог %s должен принадлежать администратору и быть закрыт для записи остальными", managedTrustDir))
 	}
-	origin, err := runtimeProjectOrigin(checkout)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	origin, err := ReadRuntimeOrigin(ctx, checkout, nil)
+	cancel()
 	if errors.Is(err, ErrRuntimeProjectNotConfigured) {
 		return runtimeTrust{}, nil
 	}
+	if errors.Is(err, ErrInvalidRuntimeOrigin) {
+		return fail(errors.New("в чекауте выпуска укажите один URL origin проекта"))
+	}
 	if err != nil {
-		return fail(err)
+		return fail(errors.New("в чекауте выпуска нужен настроенный origin проекта"))
 	}
 	project := RuntimeProjectID(origin)
 	name := filepath.Join(managedTrustDir, project+".allowed_signers")
@@ -100,25 +106,29 @@ func hasProtectedRuntimeOwnership(info os.FileInfo, owner uint32) bool {
 	return ok && st.Uid == owner && info.Mode().Perm()&0022 == 0
 }
 
-// The release checkout supplies project identity. Ignore process Git
-// overrides and included configuration when reading its configured origin.
-func runtimeProjectOrigin(checkout string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "/usr/bin/git", "-C", checkout, "config", "--local", "--no-includes", "--null", "--get-all", "remote.origin.url")
-	cmd.Dir = checkout
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull}
-	out, err := cmd.Output()
+// ReadRuntimeOrigin reads one local origin with includes disabled. The default
+// command ignores Git environment overrides. The installer supplies a command
+// that reads the checkout as the developer who owns it.
+func ReadRuntimeOrigin(ctx context.Context, checkout string, runAs func(context.Context, string, ...string) ([]byte, error)) (string, error) {
+	if runAs == nil {
+		runAs = func(ctx context.Context, binary string, args ...string) ([]byte, error) {
+			cmd := exec.CommandContext(ctx, binary, args...)
+			cmd.Dir = checkout
+			cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull}
+			return cmd.Output()
+		}
+	}
+	out, err := runAs(ctx, "/usr/bin/git", "-C", checkout, "config", "--local", "--no-includes", "--null", "--get-all", "remote.origin.url")
 	if err != nil {
 		var status *exec.ExitError
 		if errors.As(err, &status) && status.ExitCode() == 1 {
-			return "", fmt.Errorf("%w, в чекауте выпуска настройте origin", ErrRuntimeProjectNotConfigured)
+			return "", ErrRuntimeProjectNotConfigured
 		}
-		return "", errors.New("в чекауте выпуска нужен настроенный origin проекта")
+		return "", err
 	}
-	origin := strings.TrimSuffix(string(out), "\x00")
-	if origin == "" || strings.TrimSpace(origin) != origin || strings.ContainsAny(origin, "\x00\r\n") {
-		return "", errors.New("в чекауте выпуска укажите один URL origin проекта")
+	origin, terminated := strings.CutSuffix(string(out), "\x00")
+	if !terminated || origin == "" || strings.TrimSpace(origin) != origin || strings.ContainsAny(origin, "\x00\r\n") {
+		return "", ErrInvalidRuntimeOrigin
 	}
 	return origin, nil
 }

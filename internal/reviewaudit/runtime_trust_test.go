@@ -1,11 +1,32 @@
 package reviewaudit
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestReadRuntimeOriginUsesOneLocalValue(t *testing.T) {
+	root := t.TempDir()
+	gitT(t, root, "init", "-q")
+	included := filepath.Join(t.TempDir(), "gitconfig")
+	write(t, included, "[remote \"origin\"]\nurl = https://example.invalid/included\n")
+	gitT(t, root, "config", "--local", "include.path", included)
+	if origin, err := ReadRuntimeOrigin(t.Context(), root, nil); origin != "" || !errors.Is(err, ErrRuntimeProjectNotConfigured) {
+		t.Fatalf("origin из подключённой настройки: %q, %v", origin, err)
+	}
+	const first = "git@example.invalid:team/review.git"
+	gitT(t, root, "config", "--local", "--add", "remote.origin.url", first)
+	if origin, err := ReadRuntimeOrigin(t.Context(), root, nil); origin != first || err != nil {
+		t.Fatalf("локальный origin: %q, %v", origin, err)
+	}
+	gitT(t, root, "config", "--local", "--add", "remote.origin.url", "https://example.invalid/second")
+	if origin, err := ReadRuntimeOrigin(t.Context(), root, nil); origin != "" || !errors.Is(err, ErrInvalidRuntimeOrigin) {
+		t.Fatalf("несколько локальных origin: %q, %v", origin, err)
+	}
+}
 
 func TestManagedRuntimeTrustUsesReleaseOrigin(t *testing.T) {
 	source, releaseKey, run, _ := nameRuntimeFixture(t)

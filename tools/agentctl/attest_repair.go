@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strconv"
@@ -105,17 +104,15 @@ func runtimeRepairProject(ctx context.Context, checkout string) (string, error) 
 	if !filepath.IsAbs(checkout) {
 		return "", errors.New("для восстановления укажите абсолютный путь к клону")
 	}
-	out, err := setupRuntimeCommand(ctx, "/usr/bin/git", "-C", checkout, "config", "--local", "--no-includes", "--null", "--get-all", "remote.origin.url")
-	if err != nil {
-		var status *exec.ExitError
-		if errors.As(err, &status) && status.ExitCode() == 1 {
-			return "", nil
-		}
-		return "", errors.New("для восстановления нужен настроенный origin проекта")
+	origin, err := reviewaudit.ReadRuntimeOrigin(ctx, checkout, nil)
+	if errors.Is(err, reviewaudit.ErrRuntimeProjectNotConfigured) {
+		return "", nil
 	}
-	origin := strings.TrimSuffix(string(out), "\x00")
-	if origin == "" || strings.TrimSpace(origin) != origin || strings.ContainsAny(origin, "\x00\r\n") {
+	if errors.Is(err, reviewaudit.ErrInvalidRuntimeOrigin) {
 		return "", errors.New("для восстановления укажите один URL origin проекта")
+	}
+	if err != nil {
+		return "", errors.New("для восстановления нужен настроенный origin проекта")
 	}
 	return reviewaudit.RuntimeProjectID(origin), nil
 }

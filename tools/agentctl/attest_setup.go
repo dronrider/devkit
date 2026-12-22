@@ -80,12 +80,13 @@ func setupLocalRuntime(body []byte) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	origin, err := setupRuntimeAs(ctx, setup.User, "/usr/bin/git", "-C", setup.Checkout,
-		"config", "--local", "--no-includes", "--null", "--get-all", "remote.origin.url")
-	if err != nil || setup.Origin == "" || string(origin) != setup.Origin+"\x00" {
+	origin, err := reviewaudit.ReadRuntimeOrigin(ctx, setup.Checkout, func(ctx context.Context, binary string, args ...string) ([]byte, error) {
+		return setupRuntimeAs(ctx, setup.User, binary, args...)
+	})
+	if err != nil || origin != setup.Origin {
 		return errors.New("origin в комплекте должен совпасть с единственным origin рабочего клона")
 	}
-	project := reviewaudit.RuntimeProjectID(setup.Origin)
+	project := reviewaudit.RuntimeProjectID(origin)
 	name := "devkit-rt-" + project[:16]
 	account := "dkrt-" + project[:16]
 	s := runtimeService{

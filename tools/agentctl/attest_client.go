@@ -22,6 +22,8 @@ import (
 
 const maxRuntimeResponse = 2 << 20
 
+var errRuntimeSocketNoResponse = errors.New("локальная служба закрыла подключение без ответа")
+
 func runtimeStatus(root string, optional bool) (string, error) {
 	profile, err := reviewaudit.ManagedRuntimeClient(root)
 	if optional && err == nil && profile == nil {
@@ -155,8 +157,8 @@ func requestRuntimeSocket(ctx context.Context, socket string, body []byte) ([]by
 	if err == nil && len(response) > maxRuntimeResponse {
 		return nil, errors.New("ответ службы проверки слишком большой")
 	}
-	if err == nil && len(response) == 0 && (writeErr != nil || closeErr != nil) {
-		return nil, errors.New("локальная служба закрыла подключение без ответа")
+	if err == nil && len(response) == 0 {
+		return nil, errRuntimeSocketNoResponse
 	}
 	return response, err
 }
@@ -186,6 +188,8 @@ func requestRuntimeSSH(ctx context.Context, profile reviewaudit.RuntimeClient, i
 		return nil, fmt.Errorf("командная служба не завершила прогон: %w", ctx.Err())
 	case err != nil:
 		return nil, runtimeSSHFailure(profile.Host, diagnostic.body.String())
+	case out.body.Len() == 0:
+		return nil, runtimeTeamNoResponse(profile.Host)
 	default:
 		return out.body.Bytes(), nil
 	}
@@ -197,9 +201,15 @@ func runtimeSSHFailure(host, diagnostic string) error {
 		return fmt.Errorf("ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем", host)
 	case strings.Contains(diagnostic, "Permission denied"):
 		return fmt.Errorf("SSH-доступ к службе %s отклонён, проверьте ключ участника", host)
+	case strings.Contains(diagnostic, errRuntimeSocketNoResponse.Error()):
+		return runtimeTeamNoResponse(host)
 	default:
 		return fmt.Errorf("командная служба %s недоступна, проверьте соединение и запущенную службу", host)
 	}
+}
+
+func runtimeTeamNoResponse(host string) error {
+	return fmt.Errorf("командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон", host)
 }
 
 type runtimeResponseBuffer struct {

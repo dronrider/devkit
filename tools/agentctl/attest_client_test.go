@@ -94,6 +94,45 @@ func TestManagedAttestationUsesLocalSocket(t *testing.T) {
 	}
 }
 
+func TestAttestReportsSocketClosedWithoutResponse(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "dk-no-reply-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "review.sock")
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	if err := listener.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	finished := make(chan error, 1)
+	go func() {
+		conn, err := listener.AcceptUnix()
+		if err == nil {
+			defer conn.Close()
+			if err = conn.SetReadDeadline(deadline); err == nil {
+				_, err = io.Copy(io.Discard, conn)
+			}
+		}
+		finished <- err
+	}()
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	defer cancel()
+	p := reviewaudit.RuntimeClient{Mode: "local", Socket: path}
+	evidence, err := requestManagedRuntime(ctx, p, "", runtimeRequest{Role: roleReview}, nil)
+	if serviceErr := <-finished; serviceErr != nil {
+		t.Fatal(serviceErr)
+	}
+	if len(evidence) != 0 || err == nil || !strings.Contains(err.Error(), "закрыла подключение без ответа") {
+		t.Fatalf("обрыв запроса должен дать диагноз службы: %v", err)
+	}
+}
+
 func answerRuntimeTestRequest(listener *net.UnixListener, deadline time.Time) error {
 	conn, err := listener.AcceptUnix()
 	if err != nil {

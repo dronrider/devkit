@@ -426,6 +426,7 @@ func TestAttestRuntimeDistinguishesSSHSetupFailures(t *testing.T) {
 		{"Host key verification failed.\n", "ключ узла службы review.example не подтверждён"},
 		{"Permission denied (publickey).\n", "SSH-доступ к службе review.example отклонён"},
 		{"ssh: connect to host review.example port 22: Connection refused\n", "командная служба review.example недоступна"},
+		{"ошибка: локальная служба закрыла подключение без ответа\n", "командная служба review.example закрыла подключение без ответа"},
 	} {
 		got := runtimeSSHFailure("review.example", test.diagnostic)
 		if !strings.Contains(got.Error(), test.expected) || strings.Contains(got.Error(), test.diagnostic) {

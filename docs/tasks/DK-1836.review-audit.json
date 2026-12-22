@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1836",
   "base_sha": "7a540264b835acb76507372697d8f64b9c572f04",
-  "head_sha": "e955a9b5383e1b43cea924d2178a779370f3bfb9",
-  "code_hash": "272e41f11a98294052c4f651051afd9d692aab038b03f764bd9ca09b8346f98c",
+  "head_sha": "8c46ff6d4f5abb6f92a89ed19ecd6de7b461b81b",
+  "code_hash": "3396a4cffee3689a189bd5dcaa5af7896cff260d9ba463821d0f873633d6de95",
   "task_hash": "9601d6751af1a419c46c8c7348460f90d7858e35e4ad933e3bad200a102fbc8f",
   "sources": [
     {
@@ -55,7 +55,12 @@
       "tools/devkitctl/devkitctl.py:3119 и :3464 связывают doctor --fix со стадиями плана и применения. tools/agentctl/attest_repair.go:273 повторно проверяет защищённые системные данные и публикует JSON после проверки закреплённого ключа. tools/agentctl/attest_setup_linux.go:37 требует слушающий сокет и загружаемую службу, которая может стартовать по запросу.",
       "В точном клоне 22877046c прошли TestAttestRepairUsesPinnedKeyBeforePublishing, TestAttestRepairSkipsProfilesOutsideLocalRecovery, TestAttestServiceDeepensHistoryToAuditBase, TestAttestServiceReadinessThroughProxy и TestAttestDarwinAccountResumesAndKeepsUID. В 85fe93353 код этих маршрутов не менялся. Изменены два теста, использовавшие репозиторий разработки в роли источника, и документация. Исполнитель сообщает, что Attest|Runtime прошли на 85fe93353 за 6.999 s.",
       "На 68f60c103 в чистом Git-клоне прошли TestManagedRuntimeClientUsesOnlyProtectedProfile, TestManagedRuntimeTrustLeavesOtherProjectsOnExistingPolicy и TestManagedRuntimeTrustRejectsWritableFilesAndDirectories (2.947 s). В ccdfc39f8 поведение загрузки профиля и тестовые сценарии не менялись. Комментарий ManagedRuntimeClient уточнён до фактического договора об отсутствии профиля текущего проекта.",
-      "По журналу Intel macOS CI на 097e9519b, просмотренному исполнителем, завершились первичная и повторная установка и подписанные пробы. e955a9b53 меняет только приёмочный Shell-сценарий после установки. Проверка полного прогона и исхода doctor остаётся открытой."
+      "По журналу Intel macOS CI на 097e9519b, просмотренному исполнителем, завершились первичная и повторная установка и подписанные пробы. e955a9b53 меняет только приёмочный Shell-сценарий после установки. Проверка полного прогона и исхода doctor остаётся открытой.",
+      "На e50e0188f шесть целевых тестов reviewaudit прошли за 3.561 s, включая выбор доверия на выпуске, сохранение внешней политики и отказ незавершённой настройки. Семь RuntimeProfileStatusTest прошли за 0.997 s. Во временном Git-клоне CLI отверг неизвестный режим, отсутствие явного режима без TTY, --runtime-mode без комплекта и несовпадающий origin команды до запроса административных прав.",
+      "CheckManagedRuntimeScope возвращает статус сопоставления области с коммитом и целями. hasProtectedRuntimeOwnership сообщает о совпадении UID и запрете записи группе и остальным. Обе пары новых имён и поведения, шесть проверок, приняты audit-record на точном e50e0188f.",
+      "На e50e0188f отдельно прошли TestAttestServiceFetchesOnlyExpectedTaskRevision, TestAttestServiceDeepensHistoryToAuditBase и TestAttestServiceChecksProtectedBareMirrorFiles (3.241 s). Вход локального зеркала, достижимость базы и запуск из рабочего каталога, доступность которого потеряна, подтверждены на точной вершине.",
+      "По предоставленному испытателем журналу e50e0188f на одноразовом агенте HTTPS-источник дал две подписанные квитанции одноразовой пробы, проверенные по открытому ключу стенда. С заведомо недоступным HTTPS-источником тот же штатный вход дал «источник ревизий недоступен службе» и evidence=null. Продовый пакет задачи через HTTPS в этом опыте не запрашивался.",
+      "На 8c46ff6d4 исходники продукта, места проверенных объектов и проверенный приоритет настроек совпадают с e50e0188f. Затронут только файл системного macOS-сценария, который теперь запускает тот же doctor из связанного дерева devkit. Конечный исход этого прогона ещё открыт."
     ]
   },
   "rules": [
@@ -525,8 +530,8 @@
       "source": "common-architecture",
       "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
       "applicability": "applicable",
-      "result": "pending",
-      "reason": "Прослежены mode, закреплённый ключ узла и применение комплекта при повторе установки. Остальные параметры CLI и политика окружения ещё требуют разбора.",
+      "result": "checked",
+      "reason": "Прослежён и проверен приоритет CLI и окружения, системной и внешней политики, источника выпуска и входов установки, диагностики, восстановления и наблюдения. Проверены режимы local и team, альтернативный защищённый бинарь, локальное зеркало и HTTPS-источник с различимым отказом. Независимое подтверждение обычной задачи в обоих режимах учитывается в постановке и приёмке.",
       "evidence": [
         {
           "object": "Выбор транспорта по mode",
@@ -547,26 +552,80 @@
           "observation": "Установщик сравнивает существующие файлы с ожидаемым комплектом. При расхождении отказывает до записи отсутствующих элементов. При восстановлении JSON публикуется после пробы с прежним ключом."
         },
         {
-          "object": "Параметры CLI и окружения",
-          "location": "tools/devkitctl/devkitctl.py:3119",
-          "result": "pending",
-          "observation": "Доктор передаёт ограниченный набор параметров режима восстановления.",
-          "heading": "### Открытые проверки",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/devkitctl/devkitctl.py:3119",
-                "text": "Какие значения CLI и окружения сохраняют приоритет системной настройки на всех входах установки, диагностики и выпуска?"
-              }
-            ]
-          }
+          "object": "Установочный CLI выбирает local или team",
+          "location": "tools/devkitctl/devkitctl.py:3151",
+          "result": "checked",
+          "observation": "Явный --mode/--runtime-mode передаётся из argparse в общий setup_runtime_project и имеет приоритет над запросом в терминале. Если аргумент опущен, только TTY разрешает запросить режим, пустой ввод выбирает local. Значения local и team запускают разные команды. Командный пакет должен содержать profile.mode=team. На e50e0188f штатный CLI в одноразовом клоне вернул 2 для неизвестного и отсутствующего режима без TTY, и 2 для --runtime-mode без --runtime-config; test_team_setup_checks_signed_probe_as_developer подтвердил attest-install и пробу для явного team. CONNECT.md:65 описывает оба варианта."
+        },
+        {
+          "object": "Привязка установочного пакета к клону",
+          "location": "tools/devkitctl/devkitctl.py:3196",
+          "result": "checked",
+          "observation": "Из комплекта читается origin, точная строка сверяется со значением локального origin выбранного клона. В режиме local ещё совпадает checkout, а agentctl повторяет сверку от имени настроенного разработчика и с окружением системной команды. На e50e0188f прямой CLI с обычным командным комплектом для другого проекта вернул 1 с сообщением о несовпадении origin до sudo. tools/agentctl/attest_service.go:65 повторно сверяет переданную контрольную сумму пакета перед установкой."
+        },
+        {
+          "object": "Путь бинаря администратора и пользовательский PATH",
+          "location": "tools/devkitctl/devkitctl.py:3133",
+          "result": "checked",
+          "observation": "Установщик runtime-setup и new используют --admin-agentctl, по умолчанию /usr/local/bin/agentctl. В doctor пользовательский агент из PATH строит план, защищённый заданный бинарь применяется только для --apply после ненулевого плана и проверки ID; обычный doctor использует пользовательский агент из PATH. Путь администратора и его предки проверяются по владельцу и правам. test_repair_elevates_only_planned_project_with_admin_binary подтвердил разные бинарники и точную передачу проекта, test_repair_skips_elevation_if_unrepairable подтвердил отсутствие sudo после отказа. Договор описан в tools/devkitctl/README.md:51."
+        },
+        {
+          "object": "Быстрая диагностика, проба и восстановление",
+          "location": "tools/devkitctl/devkitctl.py:3460",
+          "result": "checked",
+          "observation": "Для корп-клона doctor берёт исходный Git-клон, а не каталог правил сбоку. По умолчанию при наличии системного каталога передаётся --if-configured, с явным --runtime передаётся --probe. Восстановление включается только --fix при наличии установки службы. После подходящего успешного восстановления проверка уже сделана в apply, после отказа второй вход не маскирует причину. RuntimeProfileStatusTest перепроверил разные аргументы, вывод и код отказа. Если выбран --layout, main запускает только layout_only, как обещает справка о режиме раскладки."
+        },
+        {
+          "object": "Ключ проекта, домашняя политика и признак частичной настройки",
+          "location": "internal/reviewaudit/runtime_trust.go:27",
+          "result": "checked",
+          "observation": "Полный локальный origin проекта определяет запись в /etc/devkit/style-runtime. При наличии системного доверия результат возвращается до чтения DEVKIT_STYLE_RUN_ALLOWED_SIGNERS или домашнего JSON. Если у конкретного проекта никаких компонентов нет, внешний режим доступен через прежний список и ~/.devkit/style-runtime.json. Признак частичной установки или отзыва для этого проекта запрещает подстановку внешнего списка. TestManagedRuntimeTrustLeavesOtherProjectsOnExistingPolicy и TestManagedRuntimeClientUsesOnlyProtectedProfile на e50e0188f подтвердили развилки и отдельность профилей. tools/agentctl/README.md:2753 описывает договор."
+        },
+        {
+          "object": "Авторитетный origin и рабочее дерево в воротах выпуска",
+          "location": "internal/reviewaudit/committed.go:63",
+          "result": "checked",
+          "observation": "До и после ребейза shipctl передаёт отдельно reviewRoot/testDir и исходный корень выпуска. Проверяющий выбирает системный профиль по origin корня выпуска, а код и отчёт берёт из проверяемой ревизии. runtimeProjectOrigin использует абсолютный /usr/bin/git, локальный config без include и явное окружение. TestManagedRuntimeTrustUsesReleaseOrigin на e50e0188f подтвердил выбор списка выпуска при другом origin кандидата и заданной альтернативной настройке процесса. В том же тесте прежний системный список недоступен после удаления с оставленным признаком установки."
+        },
+        {
+          "object": "Учётные данные транспорта и полномочия подписанта",
+          "location": "tools/agentctl/attest_client.go:164",
+          "result": "checked",
+          "observation": "Уже выбранный системный профиль определяет режим, сокет либо SSH host/user/port и файл ключа узла. SSH подключается со своим явным набором аргументов и игнорирует домашний ssh config. SSH_AUTH_SOCK, если он абсолютный, передаётся лишь SSH-процессу для входа, без переадресации на сервер. Unix-путь не использует агент. Старый внешний observer получает очищенное окружение, а его путь и открытый ключ читаются из прежнего доверенного домашнего файла. Сопоставлено с tools/agentctl/README.md:2764 и вызовами tools/agentctl/attest.go:223, :263."
+        },
+        {
+          "object": "Локальная конфигурация, права клиента и системный менеджер",
+          "location": "tools/agentctl/attest_repair.go:165",
+          "result": "checked",
+          "observation": "--apply принимает только проверенный ID проекта и повторно загружает защищённые JSON службы, метку .managed и системный .allowed_signers. Новый JSON берёт Runner и Socket из этого системного состояния, не из рабочего дерева или argv. UID клиента берётся из той же настройки. До записи используется прежний закреплённый ключ. systemd должен держать активный сокет и уметь загрузить службу, launchd проверяет запущенную незапрещённую запись. Развилки несовпадения ключа, другого UID и чужого профиля подтверждены тестами восстановления и независимой Debian-приёмкой; tools/devkitctl/README.md:51."
+        },
+        {
+          "object": "Разрешённые задачи и материал наблюдателя",
+          "location": "tools/agentctl/attest_service.go:314",
+          "result": "checked",
+          "observation": "Служба читает task_prefix, origin, source и standards из защищённого при запуске файла. task_prefix задаёт допустимый ID обычной задачи, а origin связывает проект. Ветка берётся по ID запроса и читается из s.Source, точная вершина повторно сверяется с назначением. При пробе s.Source проверяется на доступность, а одноразовый аудит строится с s.Standards. При обычном наблюдении s.Source задаёт источник кода, s.Standards задаёт стандарты, клиентский пакет не меняет их. Ограничения 128 целей, 128 МиБ дерева и таймауты объявлены отдельно от конфигурации службы."
+        },
+        {
+          "object": "HTTPS-источник службы",
+          "location": "tools/agentctl/attest_service.go:198",
+          "result": "checked",
+          "observation": "HTTPS из системной настройки передаётся в source-операции Git в явно ограниченном окружении; это видно в tools/agentctl/attest_service.go:348 для пробы и :441 для загрузки опубликованной ветки. На e50e0188f исполнитель на одноразовой службе подтвердил выбор существующего открытого HTTPS-источника: attest-init, attest-serve и attest-proxy вернули обе квитанции пробы, обе подписи подтвердил ssh-keygen -Y verify. При смене настройки на заведомо недоступный HTTPS-источник та же проба вернула «источник ревизий недоступен службе» и evidence=null. Эта проверка подтверждает действие настройки на пробу и различимость отказа. Загрузку точного SHA обычной задачи наблюдали в отдельном сценарии на локальном зеркале."
         }
       ],
       "objects": [
         "Выбор транспорта по mode",
         "Закреплённый ключ узла для team",
         "Сохранение действующих параметров при переустановке",
-        "Параметры CLI и окружения"
+        "Установочный CLI выбирает local или team",
+        "Привязка установочного пакета к клону",
+        "Путь бинаря администратора и пользовательский PATH",
+        "Быстрая диагностика, проба и восстановление",
+        "Ключ проекта, домашняя политика и признак частичной настройки",
+        "Авторитетный origin и рабочее дерево в воротах выпуска",
+        "Учётные данные транспорта и полномочия подписанта",
+        "Локальная конфигурация, права клиента и системный менеджер",
+        "Разрешённые задачи и материал наблюдателя",
+        "HTTPS-источник службы"
       ]
     },
     {
@@ -613,6 +672,18 @@
               }
             ]
           }
+        },
+        {
+          "object": "Хранение и действие системной настройки",
+          "location": "tools/agentctl/README.md:2753",
+          "result": "checked",
+          "observation": "Открытый профиль и доверие проекта размещает администратор в /etc/devkit/style-runtime. Новые рабочие деревья с точным тем же origin читают те же файлы. Клиент читает режим при вызове, а daemon задаёт source, standards, UID и ограничения при запуске и при обновлении требует перезапуска по инструкции tools/agentctl/README.md:2804."
+        },
+        {
+          "object": "Умолчания установщика и doctor",
+          "location": "tools/devkitctl/devkitctl.py:4099",
+          "result": "checked",
+          "observation": "--fix и --runtime по умолчанию выключены; `--layout` выбирает самостоятельный осмотр раскладки. Явный режим установки приоритетен, TTY без выбора предлагает local. Защищённый бинарь администратора имеет умолчание /usr/local/bin/agentctl, а PATH используется для пользовательских стадий."
         }
       ]
     },
@@ -648,8 +719,8 @@
       "source": "common-style",
       "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "Проверены цель назначения, чтение настроек и условий доверия, обе реализации получения UID, несколько проверок источника и создание ограниченного наблюдения Go. Два расхождения имён подтверждены, остальное покрытие открыто.",
+      "result": "pending",
+      "reason": "Переименования CheckManagedRuntimeScope и hasProtectedRuntimeOwnership приняты. Проверены входы чтения запроса и комплекта, классификация отказа SSH, смысл быстрых и полных проб и передача пакета клиентом. Прежние принятые записи сохранены. Не заполнены остальные цели и часть подсвидетельств по транспортным входам.",
       "checks": [
         "meaning",
         "result",
@@ -741,7 +812,7 @@
             "internal/reviewaudit/runtime_assignment.go:44#CheckRuntimeAttestation",
             "internal/reviewaudit/runtime_assignment.go:73#VerifyManagedRuntimeProbe",
             "internal/reviewaudit/runtime_assignment.go:85#VerifyRuntimeProbeWithSigners",
-            "internal/reviewaudit/runtime_assignment.go:113#ManagedRuntimeScope",
+            "internal/reviewaudit/runtime_assignment.go:113#CheckManagedRuntimeScope",
             "internal/reviewaudit/runtime_assignment.go:123#SignManagedRuntime"
           ]
         },
@@ -818,7 +889,7 @@
             "internal/reviewaudit/runtime_trust.go:25#RuntimeProjectID",
             "internal/reviewaudit/runtime_trust.go:27#loadRuntimeTrust",
             "internal/reviewaudit/runtime_trust.go:36#managedRuntimeTrust",
-            "internal/reviewaudit/runtime_trust.go:98#managedTrustOwner",
+            "internal/reviewaudit/runtime_trust.go:98#hasProtectedRuntimeOwnership",
             "internal/reviewaudit/runtime_trust.go:105#runtimeProjectOrigin"
           ]
         },
@@ -1190,8 +1261,8 @@
           "location": "internal/reviewaudit/runtime_assignment.go:85"
         },
         {
-          "object": "internal/reviewaudit/runtime_assignment.go:113#ManagedRuntimeScope",
-          "symbol": "ManagedRuntimeScope",
+          "object": "internal/reviewaudit/runtime_assignment.go:113#CheckManagedRuntimeScope",
+          "symbol": "CheckManagedRuntimeScope",
           "location": "internal/reviewaudit/runtime_assignment.go:113"
         },
         {
@@ -1350,8 +1421,8 @@
           "location": "internal/reviewaudit/runtime_trust.go:36"
         },
         {
-          "object": "internal/reviewaudit/runtime_trust.go:98#managedTrustOwner",
-          "symbol": "managedTrustOwner",
+          "object": "internal/reviewaudit/runtime_trust.go:98#hasProtectedRuntimeOwnership",
+          "symbol": "hasProtectedRuntimeOwnership",
           "location": "internal/reviewaudit/runtime_trust.go:98"
         },
         {
@@ -1934,7 +2005,7 @@
         "internal/reviewaudit/runtime_assignment.go:44#CheckRuntimeAttestation",
         "internal/reviewaudit/runtime_assignment.go:73#VerifyManagedRuntimeProbe",
         "internal/reviewaudit/runtime_assignment.go:85#VerifyRuntimeProbeWithSigners",
-        "internal/reviewaudit/runtime_assignment.go:113#ManagedRuntimeScope",
+        "internal/reviewaudit/runtime_assignment.go:113#CheckManagedRuntimeScope",
         "internal/reviewaudit/runtime_assignment.go:123#SignManagedRuntime",
         "internal/reviewaudit/runtime_assignment_test.go:12#TestSignManagedRuntimeValidatesControlsBeforeSigning",
         "internal/reviewaudit/runtime_client.go:28#ManagedRuntimeClient",
@@ -1966,7 +2037,7 @@
         "internal/reviewaudit/runtime_trust.go:25#RuntimeProjectID",
         "internal/reviewaudit/runtime_trust.go:27#loadRuntimeTrust",
         "internal/reviewaudit/runtime_trust.go:36#managedRuntimeTrust",
-        "internal/reviewaudit/runtime_trust.go:98#managedTrustOwner",
+        "internal/reviewaudit/runtime_trust.go:98#hasProtectedRuntimeOwnership",
         "internal/reviewaudit/runtime_trust.go:105#runtimeProjectOrigin",
         "internal/reviewaudit/runtime_trust_test.go:10#TestManagedRuntimeTrustUsesReleaseOrigin",
         "internal/reviewaudit/runtime_trust_test.go:60#TestManagedRuntimeTrustLeavesOtherProjectsOnExistingPolicy",
@@ -2524,111 +2595,6 @@
           "observation": "Шаблон имени и разбор IP только читают переданную строку и возвращают признак."
         },
         {
-          "object": "internal/reviewaudit/runtime_trust.go:98#managedTrustOwner",
-          "check": "meaning",
-          "result": "violated",
-          "location": "internal/reviewaudit/runtime_trust.go:98",
-          "observation": "Именем обозначен владелец системного доверия, а функция возвращает признак совпадения UID и отсутствия разрешения записи у группы и остальных. Предлагаемое имя isManagedTrustOwnerProtected.",
-          "symbol": "managedTrustOwner",
-          "word_checks": [
-            {
-              "word": "managed",
-              "location": "internal/reviewaudit/runtime_trust.go:52",
-              "meaning": "Файл или каталог административного профиля.",
-              "fact": "Проверка применяется к каталогу, который содержит системное доверие.",
-              "result": "checked"
-            },
-            {
-              "word": "Trust",
-              "location": "internal/reviewaudit/runtime_trust.go:92",
-              "meaning": "Список доверенных подписантов и каталоги его пути.",
-              "fact": "Та же проверка применяется к метаданным списка подписантов.",
-              "result": "checked"
-            },
-            {
-              "word": "Owner",
-              "location": "internal/reviewaudit/runtime_trust.go:100",
-              "meaning": "Функция по имени выглядит как получение владельца.",
-              "fact": "Вместо UID функция возвращает булево условие с проверкой прав.",
-              "result": "violated"
-            }
-          ],
-          "heading": "### Открытые проверки"
-        },
-        {
-          "object": "internal/reviewaudit/runtime_trust.go:98#managedTrustOwner",
-          "check": "result",
-          "result": "violated",
-          "location": "internal/reviewaudit/runtime_trust.go:98",
-          "observation": "Действительный результат выражается булевым признаком совпадения UID и защиты от записи. Приёмник на его основании разрешает или отклоняет файл, не получает владельца.",
-          "result_evidence": {
-            "word": "Owner",
-            "returned": "ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
-            "return_at": "internal/reviewaudit/runtime_trust.go:100",
-            "consumer": "managedRuntimeTrust",
-            "consumer_at": "internal/reviewaudit/runtime_trust.go:52",
-            "flow": {
-              "caller": "internal/reviewaudit/runtime_trust.go:36",
-              "call_at": "internal/reviewaudit/runtime_trust.go:52",
-              "value": "",
-              "use_expression": "!parent.IsDir() || !managedTrustOwner(parent, owner)"
-            }
-          },
-          "object_comparison": {
-            "expected": [
-              "managed",
-              "Trust",
-              "Owner"
-            ],
-            "actual": "ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
-            "actual_at": "internal/reviewaudit/runtime_trust.go:100",
-            "proof": {
-              "type": "bool",
-              "expression": "ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
-              "words": [
-                {
-                  "word": "managed",
-                  "role": "context",
-                  "fact": {
-                    "location": "internal/reviewaudit/runtime_trust.go:100",
-                    "quote": "return ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
-                    "value": "owner",
-                    "text": "Управляемое доверие доступно только после этой проверки."
-                  }
-                },
-                {
-                  "word": "Trust",
-                  "role": "source",
-                  "fact": {
-                    "location": "internal/reviewaudit/runtime_trust.go:100",
-                    "quote": "return ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
-                    "value": "owner",
-                    "text": "Проверяемое состояние принадлежит списку подписантов."
-                  }
-                },
-                {
-                  "word": "Owner",
-                  "role": "object",
-                  "fact": {
-                    "location": "internal/reviewaudit/runtime_trust.go:100",
-                    "quote": "return ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
-                    "value": "st.Uid == owner",
-                    "text": "Сравнение возвращает признак, а не UID. В выражении также есть проверка режима доступа."
-                  }
-                }
-              ]
-            }
-          },
-          "heading": "### Открытые проверки"
-        },
-        {
-          "object": "internal/reviewaudit/runtime_trust.go:98#managedTrustOwner",
-          "check": "writes",
-          "result": "not_applicable",
-          "location": "internal/reviewaudit/runtime_trust.go:98",
-          "observation": "Функция читает метаданные файла, сравнивает UID и права записи. Метаданные файла не меняются."
-        },
-        {
           "object": "internal/reviewaudit/runtime_assignment.go:44#CheckRuntimeAttestation",
           "check": "meaning",
           "result": "checked",
@@ -2672,111 +2638,6 @@
           "result": "not_applicable",
           "location": "internal/reviewaudit/runtime_assignment.go:44",
           "observation": "Декодирование выделяет локальный массив, сравнение не меняет пакет или состояние вызывающего."
-        },
-        {
-          "object": "internal/reviewaudit/runtime_assignment.go:113#ManagedRuntimeScope",
-          "check": "meaning",
-          "result": "violated",
-          "location": "internal/reviewaudit/runtime_assignment.go:113",
-          "observation": "Имя воспринимается как получение области управляемой проверки, но функция проверяет область независимого чекаута и возвращает только статус. Непосредственный вызов использует исход в if. Подходящее имя CheckManagedRuntimeScope.",
-          "symbol": "ManagedRuntimeScope",
-          "word_checks": [
-            {
-              "word": "Managed",
-              "location": "internal/reviewaudit/runtime_assignment.go:114",
-              "meaning": "Управляемая проверка по независимо полученному исходнику.",
-              "fact": "Функция принимает корень чекаута и защищённые правила.",
-              "result": "checked"
-            },
-            {
-              "word": "Runtime",
-              "location": "internal/reviewaudit/runtime_assignment.go:118",
-              "meaning": "Назначение наблюдения.",
-              "fact": "Проверка сравнивает коммит и цели независимого прогона.",
-              "result": "checked"
-            },
-            {
-              "word": "Scope",
-              "location": "internal/reviewaudit/runtime_assignment.go:118",
-              "meaning": "По имени функция возвращает область ревью.",
-              "fact": "Возвращается только ошибка соответствия, структура scope остаётся локальной.",
-              "result": "violated"
-            }
-          ],
-          "heading": "### Открытые проверки"
-        },
-        {
-          "object": "internal/reviewaudit/runtime_assignment.go:113#ManagedRuntimeScope",
-          "check": "result",
-          "result": "violated",
-          "location": "internal/reviewaudit/runtime_assignment.go:113",
-          "observation": "Результат matchRuntimeAssignment имеет тип error и используется как условие отказа. Потребитель не получает runtimeScope. Переименование должно сделать действие проверкой.",
-          "heading": "### Открытые проверки",
-          "object_comparison": {
-            "expected": [
-              "Managed",
-              "Runtime",
-              "Scope"
-            ],
-            "actual": "matchRuntimeAssignment",
-            "actual_at": "internal/reviewaudit/runtime_assignment.go:118",
-            "proof": {
-              "expression": "matchRuntimeAssignment(scope, commit, targets)",
-              "type": "error",
-              "words": [
-                {
-                  "word": "Managed",
-                  "role": "context",
-                  "fact": {
-                    "location": "internal/reviewaudit/runtime_assignment.go:114",
-                    "quote": "scope, err := readRuntimeScopeWithStandards(root, id, standards)",
-                    "value": "scope",
-                    "text": "Область строится из защищённых стандартов для нужной задачи."
-                  }
-                },
-                {
-                  "word": "Runtime",
-                  "role": "context",
-                  "fact": {
-                    "location": "internal/reviewaudit/runtime_assignment.go:118",
-                    "quote": "return matchRuntimeAssignment(scope, commit, targets)",
-                    "value": "commit",
-                    "text": "Проверка связывает область с назначенной ревизией."
-                  }
-                },
-                {
-                  "word": "Scope",
-                  "role": "object",
-                  "fact": {
-                    "location": "internal/reviewaudit/runtime_assignment.go:118",
-                    "quote": "return matchRuntimeAssignment(scope, commit, targets)",
-                    "value": "scope",
-                    "text": "Область служит входом проверки, потребитель получает только ошибку."
-                  }
-                }
-              ]
-            }
-          },
-          "result_evidence": {
-            "word": "Scope",
-            "returned": "matchRuntimeAssignment(scope, commit, targets)",
-            "return_at": "internal/reviewaudit/runtime_assignment.go:118",
-            "consumer": "observe прекращает прогон при ошибке сверки области",
-            "consumer_at": "tools/agentctl/attest_service.go:369",
-            "flow": {
-              "caller": "tools/agentctl/attest_service.go:331",
-              "call_at": "tools/agentctl/attest_service.go:368",
-              "value": "err",
-              "use_expression": "fmt.Errorf(\"цели не совпали с аудитом проверяемой ревизии: %w\", err)"
-            }
-          }
-        },
-        {
-          "object": "internal/reviewaudit/runtime_assignment.go:113#ManagedRuntimeScope",
-          "check": "writes",
-          "result": "not_applicable",
-          "location": "internal/reviewaudit/runtime_assignment.go:113",
-          "observation": "Область строится чтением отчёта и Git, затем сверяется SHA и набор целей. Дерево и отчёт остаются без изменений."
         },
         {
           "object": "tools/agentctl/attest_repair.go:137#checkInstalledRuntimeActivity",
@@ -4649,6 +4510,610 @@
           "result": "not_applicable",
           "location": "internal/reviewaudit/runtime_go_probe.go:436",
           "observation": "Сведения помещаются в новый массив, переданные параметры и файлы не меняются."
+        },
+        {
+          "object": "internal/reviewaudit/runtime_trust.go:98#hasProtectedRuntimeOwnership",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/runtime_trust.go:98",
+          "observation": "Имя выражает предикат защищённого системного владения. Он подтверждает сведения об UID, совпадение с ожидаемым UID и отсутствие прав записи у группы и остальных.",
+          "symbol": "hasProtectedRuntimeOwnership",
+          "word_checks": [
+            {
+              "word": "has",
+              "location": "internal/reviewaudit/runtime_trust.go:100",
+              "meaning": "Предикат наличия требуемых признаков владения.",
+              "fact": "Функция возвращает булев ответ, который вызывающий использует в ветке отказа.",
+              "result": "checked"
+            },
+            {
+              "word": "Protected",
+              "location": "internal/reviewaudit/runtime_trust.go:100",
+              "meaning": "У группы и остальных отсутствует разрешение писать.",
+              "fact": "Сравнение маски прав с нулём отдельно от совпадения UID.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "internal/reviewaudit/runtime_trust.go:52",
+              "meaning": "Данные системного наблюдателя.",
+              "fact": "Владелец и права проверяются перед загрузкой административного профиля и закреплённого ключа.",
+              "result": "checked"
+            },
+            {
+              "word": "Ownership",
+              "location": "internal/reviewaudit/runtime_trust.go:100",
+              "meaning": "Файл или каталог принадлежит ожидаемому владельцу и защищён от записи остальными.",
+              "fact": "Сравниваются фактический и ожидаемый UID. Принимается только совпадение.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/runtime_trust.go:98#hasProtectedRuntimeOwnership",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/runtime_trust.go:98",
+          "observation": "Функция возвращает bool. Загрузчик принимает каталог лишь при совпадении UID и отсутствии разрешений группы или остальных на запись.",
+          "result_evidence": {
+            "word": "Ownership",
+            "returned": "ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
+            "return_at": "internal/reviewaudit/runtime_trust.go:100",
+            "consumer": "managedRuntimeTrust",
+            "consumer_at": "internal/reviewaudit/runtime_trust.go:52",
+            "flow": {
+              "caller": "internal/reviewaudit/runtime_trust.go:36",
+              "call_at": "internal/reviewaudit/runtime_trust.go:52",
+              "value": "",
+              "use_expression": "!parent.IsDir() || !hasProtectedRuntimeOwnership(parent, owner)"
+            }
+          },
+          "object_comparison": {
+            "expected": [
+              "has",
+              "Protected",
+              "Runtime",
+              "Ownership"
+            ],
+            "actual": "ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
+            "actual_at": "internal/reviewaudit/runtime_trust.go:100",
+            "proof": {
+              "type": "bool",
+              "expression": "ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
+              "words": [
+                {
+                  "word": "has",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/runtime_trust.go:100",
+                    "quote": "return ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
+                    "value": "ok",
+                    "text": "Функция возвращает булев ответ, который вызывающий использует в ветке отказа."
+                  }
+                },
+                {
+                  "word": "Protected",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/runtime_trust.go:100",
+                    "quote": "return ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
+                    "value": "info.Mode().Perm()&0022 == 0",
+                    "text": "Сравнение маски прав с нулём отдельно от совпадения UID."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/runtime_trust.go:100",
+                    "quote": "return ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
+                    "value": "owner",
+                    "text": "Владелец и права проверяются перед загрузкой административного профиля и закреплённого ключа."
+                  }
+                },
+                {
+                  "word": "Ownership",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/runtime_trust.go:100",
+                    "quote": "return ok && st.Uid == owner && info.Mode().Perm()&0022 == 0",
+                    "value": "st.Uid == owner",
+                    "text": "Сравниваются фактический и ожидаемый UID. Принимается только совпадение."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/runtime_trust.go:98#hasProtectedRuntimeOwnership",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/runtime_trust.go:98",
+          "observation": "Функция читает метаданные файла, сравнивает UID и права записи. Метаданные файла не меняются."
+        },
+        {
+          "object": "internal/reviewaudit/runtime_assignment.go:113#CheckManagedRuntimeScope",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/runtime_assignment.go:113",
+          "observation": "Проверяет назначенный коммит и цели по аудиту независимо полученного чекаута. Имя теперь обещает проверку области, а статус ошибки отражает этот договор.",
+          "symbol": "CheckManagedRuntimeScope",
+          "word_checks": [
+            {
+              "word": "Check",
+              "location": "internal/reviewaudit/runtime_assignment.go:118",
+              "meaning": "Проверить, что область совпадает с назначением.",
+              "fact": "Функция возвращает статус matchRuntimeAssignment. Вызывающий прекращает наблюдение при ошибке.",
+              "result": "checked"
+            },
+            {
+              "word": "Managed",
+              "location": "internal/reviewaudit/runtime_assignment.go:114",
+              "meaning": "Управляемая проверка по независимо полученному исходнику.",
+              "fact": "Функция принимает корень чекаута и защищённые правила.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "internal/reviewaudit/runtime_assignment.go:118",
+              "meaning": "Назначение наблюдения.",
+              "fact": "Проверка сравнивает коммит и цели независимого прогона.",
+              "result": "checked"
+            },
+            {
+              "word": "Scope",
+              "location": "internal/reviewaudit/runtime_assignment.go:118",
+              "meaning": "Проверяемая область ревью.",
+              "fact": "Вызов передаёт внутренний scope, коммит и цели в matchRuntimeAssignment.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/runtime_assignment.go:113#CheckManagedRuntimeScope",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/runtime_assignment.go:113",
+          "observation": "Имя обещает проверку области. Единственный возврат error используется в tools/agentctl/attest_service.go:368 как статус допуска к наблюдению. Саму структуру области функция не возвращает."
+        },
+        {
+          "object": "internal/reviewaudit/runtime_assignment.go:113#CheckManagedRuntimeScope",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/runtime_assignment.go:113",
+          "observation": "Область строится чтением отчёта и Git, затем сверяется SHA и набор целей. Дерево и отчёт остаются без изменений."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:296#readRuntimeRequest",
+          "check": "meaning",
+          "result": "checked",
+          "location": "tools/agentctl/attest_service.go:296",
+          "observation": "Читает байты запроса в пределах размера протокола и возвращает ошибку для превышения.",
+          "symbol": "readRuntimeRequest",
+          "word_checks": [
+            {
+              "word": "read",
+              "location": "tools/agentctl/attest_service.go:297",
+              "meaning": "Чтение байтов с ограничением.",
+              "fact": "io.ReadAll получает поток, ограниченный maxRuntimeRequest+1.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_service.go:711",
+              "meaning": "Назначение независимого наблюдателя.",
+              "fact": "Обработчик читает его из соединения Unix-сокета.",
+              "result": "checked"
+            },
+            {
+              "word": "Request",
+              "location": "tools/agentctl/attest_service.go:714",
+              "meaning": "Входное сообщение, из которого декодируется назначение.",
+              "fact": "Результат передаётся JSON-декодеру до выполнения наблюдения.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:296#readRuntimeRequest",
+          "check": "result",
+          "result": "checked",
+          "location": "tools/agentctl/attest_service.go:296",
+          "observation": "Возвращает байты входного запроса и ошибку. Обработчик передаёт эти байты декодеру только после успешного чтения.",
+          "result_evidence": {
+            "word": "Request",
+            "returned": "body",
+            "return_at": "tools/agentctl/attest_service.go:301",
+            "consumer": "handle декодирует прочитанное назначение",
+            "consumer_at": "tools/agentctl/attest_service.go:714",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:704",
+              "call_at": "tools/agentctl/attest_service.go:711",
+              "value": "body",
+              "use_expression": "decodeRuntimeJSON(body, &req)"
+            }
+          },
+          "object_comparison": {
+            "expected": [
+              "Runtime",
+              "Request"
+            ],
+            "actual": "body",
+            "actual_at": "tools/agentctl/attest_service.go:301",
+            "proof": {
+              "type": "[]byte",
+              "expression": "body",
+              "words": [
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:297",
+                    "quote": "body, err := io.ReadAll(io.LimitReader(input, maxRuntimeRequest+1))",
+                    "value": "maxRuntimeRequest",
+                    "text": "Предел относится к запросу наблюдателя и сопутствующим системным входам."
+                  }
+                },
+                {
+                  "word": "Request",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:301",
+                    "quote": "return body, err",
+                    "value": "body",
+                    "text": "Возвращаются прочитанные байты, а не декодированное назначение."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:296#readRuntimeRequest",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "tools/agentctl/attest_service.go:296",
+          "observation": "Функция только читает предоставленный поток и создаёт срез в памяти. В файл и сокет ответа не записывает."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:108#readRuntimeBundle",
+          "check": "meaning",
+          "result": "checked",
+          "location": "tools/agentctl/attest_service.go:108",
+          "observation": "Читает исходные байты установочного комплекта наблюдателя из обычного файла с ограничением размера.",
+          "symbol": "readRuntimeBundle",
+          "word_checks": [
+            {
+              "word": "read",
+              "location": "tools/agentctl/attest_service.go:112",
+              "meaning": "Открывает файл на чтение.",
+              "fact": "os.OpenFile использует режим O_RDONLY.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_service.go:61",
+              "meaning": "Установочный вход независимой проверки.",
+              "fact": "Эта команда читает комплект перед проверкой контрольной суммы и выбором установки.",
+              "result": "checked"
+            },
+            {
+              "word": "Bundle",
+              "location": "tools/agentctl/attest_service.go:124",
+              "meaning": "Байты комплекта профиля.",
+              "fact": "Подготовленный как обычный файл комплект передаётся ограниченному читателю.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:108#readRuntimeBundle",
+          "check": "result",
+          "result": "checked",
+          "location": "tools/agentctl/attest_service.go:108",
+          "observation": "Возвращает байты комплекта. Административная команда сверяет переданную контрольную сумму с прочитанными байтами до установки.",
+          "result_evidence": {
+            "word": "Bundle",
+            "returned": "readRuntimeRequest(f)",
+            "return_at": "tools/agentctl/attest_service.go:124",
+            "consumer": "runtimeServiceCLI вычисляет контрольную сумму тех же байтов перед установкой",
+            "consumer_at": "tools/agentctl/attest_service.go:65",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:46",
+              "call_at": "tools/agentctl/attest_service.go:61",
+              "value": "body",
+              "use_expression": "sha256.Sum256(body)"
+            }
+          },
+          "object_comparison": {
+            "expected": [
+              "Runtime",
+              "Bundle"
+            ],
+            "actual": "readRuntimeRequest",
+            "actual_at": "tools/agentctl/attest_service.go:124",
+            "proof": {
+              "type": "[]byte",
+              "expression": "readRuntimeRequest(f)",
+              "words": [
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:124",
+                    "quote": "return readRuntimeRequest(f)",
+                    "value": "readRuntimeRequest(f)",
+                    "text": "Предел протокола применяется к административному комплекту наблюдателя."
+                  }
+                },
+                {
+                  "word": "Bundle",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:112",
+                    "quote": "f, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NONBLOCK, 0)",
+                    "value": "f",
+                    "text": "Возвращается содержимое выбранного файла комплекта."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:108#readRuntimeBundle",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "tools/agentctl/attest_service.go:108",
+          "observation": "Файл открывается в режиме O_RDONLY и передаётся читателю. Изменение профиля выполняется вызывающей командой после проверки."
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:194#runtimeSSHFailure",
+          "check": "meaning",
+          "result": "checked",
+          "location": "tools/agentctl/attest_client.go:194",
+          "observation": "Переводит отказ SSH-транспорта в понятную пользователю ошибку командной проверки.",
+          "symbol": "runtimeSSHFailure",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_client.go:188",
+              "meaning": "Ошибка транспорта командного наблюдателя.",
+              "fact": "Вызывается при отказе процесса клиента SSH.",
+              "result": "checked"
+            },
+            {
+              "word": "SSH",
+              "location": "tools/agentctl/attest_client.go:196",
+              "meaning": "Диагностика SSH соединения и полномочий.",
+              "fact": "Распознаются сообщения о ключе узла и отказе доступа.",
+              "result": "checked"
+            },
+            {
+              "word": "Failure",
+              "location": "tools/agentctl/attest_client.go:197",
+              "meaning": "Предметная ошибка с действием пользователя.",
+              "fact": "При несовпадении ключа вывод советует сверить закреплённое значение с владельцем.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:194#runtimeSSHFailure",
+          "check": "result",
+          "result": "checked",
+          "location": "tools/agentctl/attest_client.go:194",
+          "observation": "Возвращает ошибку подходящей категории. Тест читает Error() и различает отказ проверки ключа, отказ доступа и недоступность.",
+          "result_evidence": {
+            "word": "Failure",
+            "returned": "fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
+            "return_at": "tools/agentctl/attest_client.go:197",
+            "consumer": "TestAttestRuntimeDistinguishesSSHSetupFailures сверяет опубликованную диагностику",
+            "consumer_at": "tools/agentctl/attest_service_test.go:290",
+            "flow": {
+              "caller": "tools/agentctl/attest_service_test.go:283",
+              "call_at": "tools/agentctl/attest_service_test.go:289",
+              "value": "got",
+              "use_expression": "!strings.Contains(got.Error(), test.expected) || strings.Contains(got.Error(), test.diagnostic)"
+            }
+          },
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "SSH",
+              "Failure"
+            ],
+            "actual": "Errorf",
+            "actual_at": "tools/agentctl/attest_client.go:197",
+            "proof": {
+              "type": "error",
+              "expression": "fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:197",
+                    "quote": "return fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
+                    "value": "fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
+                    "text": "Формирует ошибку для командной службы независимых наблюдений."
+                  }
+                },
+                {
+                  "word": "SSH",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:197",
+                    "quote": "return fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
+                    "value": "host",
+                    "text": "Категория ошибки определяется из stderr SSH."
+                  }
+                },
+                {
+                  "word": "Failure",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:197",
+                    "quote": "return fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
+                    "value": "fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
+                    "text": "Потребитель получает ошибку с инструкцией и именем узла."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:194#runtimeSSHFailure",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "tools/agentctl/attest_client.go:194",
+          "observation": "Разбирает строку диагностики и формирует значение ошибки. Сеть, файлы и переменные окружения не меняются."
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:25#runtimeStatus",
+          "check": "meaning",
+          "result": "checked",
+          "location": "tools/agentctl/attest_client.go:25",
+          "observation": "Возвращает сообщение о настройке клиента независимой проверки. В режиме local проверяет доступность соединения с Unix-сокетом, в team проверяет настройки и закреплённый ключ хоста по результату загрузчика.",
+          "symbol": "runtimeStatus",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_client.go:26",
+              "meaning": "Системный профиль независимого наблюдателя.",
+              "fact": "Данные текущего проекта читает ManagedRuntimeClient.",
+              "result": "checked"
+            },
+            {
+              "word": "Status",
+              "location": "tools/agentctl/attest_client.go:49",
+              "meaning": "Диагностическое состояние соединения или профиля.",
+              "fact": "Для local сообщается доступный сокет, для team сообщается наличие настроек и ключа; полную пробу выполняет отдельная команда.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:71#probeRuntime",
+          "check": "meaning",
+          "result": "checked",
+          "location": "tools/agentctl/attest_client.go:71",
+          "observation": "Запрашивает полную проверку готовности текущего профиля и сообщает результат после проверки доверия.",
+          "symbol": "probeRuntime",
+          "word_checks": [
+            {
+              "word": "probe",
+              "location": "tools/agentctl/attest_client.go:79",
+              "meaning": "Запросить одноразовый проверочный сценарий.",
+              "fact": "runtimeProbeExchange получает квитанции и привязку к назначению.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_client.go:83",
+              "meaning": "Наблюдение и контроль независимой службы.",
+              "fact": "Полученный пакет проверяется с доверенными параметрами текущего проекта.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:54#requestManagedRuntime",
+          "check": "meaning",
+          "result": "checked",
+          "location": "tools/agentctl/attest_client.go:54",
+          "observation": "Выполняет запрос наблюдений у настроенной системной службы и возвращает пакет с привязкой к актуальному назначению.",
+          "symbol": "requestManagedRuntime",
+          "word_checks": [
+            {
+              "word": "request",
+              "location": "tools/agentctl/attest_client.go:55",
+              "meaning": "Передать запрос и получить ответ.",
+              "fact": "Выбор транспорта делается по системному профилю.",
+              "result": "checked"
+            },
+            {
+              "word": "Managed",
+              "location": "tools/agentctl/attest.go:263",
+              "meaning": "Ветвь подключения с системным профилем.",
+              "fact": "Вызывается только при наличии полученного профиля.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_client.go:63",
+              "meaning": "Квитанции наблюдений текущего назначения.",
+              "fact": "Проверяется совпадение проекта, назначения и сессии.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:54#requestManagedRuntime",
+          "check": "result",
+          "result": "checked",
+          "location": "tools/agentctl/attest_client.go:54",
+          "observation": "Возвращает JSON-пакет подписанных наблюдений. cmdAttest передаёт его, без преобразования, проверке доказательств и записи отчёта.",
+          "result_evidence": {
+            "word": "Runtime",
+            "returned": "response.Evidence",
+            "return_at": "tools/agentctl/attest_client.go:68",
+            "consumer": "cmdAttest передаёт packet в RecordRuntimeAttestation",
+            "consumer_at": "tools/agentctl/attest.go:269",
+            "flow": {
+              "caller": "tools/agentctl/attest.go:206",
+              "call_at": "tools/agentctl/attest.go:265",
+              "value": "packet",
+              "use_expression": "reviewaudit.RecordRuntimeAttestation(root, id, commit, runner, targets, packet)"
+            }
+          },
+          "object_comparison": {
+            "expected": [
+              "request",
+              "Managed",
+              "Runtime"
+            ],
+            "actual": "Evidence",
+            "actual_at": "tools/agentctl/attest_client.go:68",
+            "proof": {
+              "type": "json.RawMessage",
+              "expression": "response.Evidence",
+              "words": [
+                {
+                  "word": "request",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:59",
+                    "quote": "response, err := checkedRuntimeResponse(req, reply, authors)",
+                    "value": "response",
+                    "text": "Ответ относится к текущему запросу после сверки назначения и свежести."
+                  }
+                },
+                {
+                  "word": "Managed",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:55",
+                    "quote": "reply, err := managedRuntimeExchange(ctx, profile, identitySocket, req)",
+                    "value": "reply",
+                    "text": "Пакет приходит через транспорт действующего системного профиля."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:68",
+                    "quote": "return response.Evidence, nil",
+                    "value": "response.Evidence",
+                    "text": "Возвращаются квитанции наблюдений после проверки соответствия назначению."
+                  }
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -4775,7 +5240,7 @@
       "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
       "applicability": "applicable",
       "result": "pending",
-      "reason": "Проверены комментарии к системному профилю, одноразовому образцу, подписи и этапу публикации. Остальные блоки требуют пообъектной проверки.",
+      "reason": "Проверены комментарии к системному профилю, одноразовому образцу, проверке области, подписи и порядку публикации. Остальные блоки требуют разбора.",
       "files": [
         {
           "path": ".github/workflows/ci.yml"
@@ -5141,10 +5606,10 @@
         },
         {
           "object": "internal/reviewaudit/runtime_assignment.go:112",
-          "symbol": "ManagedRuntimeScope",
+          "symbol": "CheckManagedRuntimeScope",
           "location": "internal/reviewaudit/runtime_assignment.go:112",
           "comment_fragments": [
-            "ManagedRuntimeScope checks the request against the independent checkout."
+            "CheckManagedRuntimeScope checks the request against the independent checkout."
           ]
         },
         {
@@ -6096,6 +6561,30 @@
               {
                 "location": "internal/reviewaudit/runtime_readiness.go:46",
                 "text": "Комментарий задаёт границу доступа одноразовой пробы к материалу проекта."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/runtime_assignment.go:112",
+          "location": "tools/agentctl/attest_service.go:368",
+          "result": "checked",
+          "observation": "Комментарий объясняет, что проверяется независимо полученный чекаут перед наблюдением.",
+          "comment_quote": "CheckManagedRuntimeScope checks the request against the independent checkout.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_service.go:368",
+                "text": "Перед вычислением наблюдений служба передаёт в CheckManagedRuntimeScope собственное временное дерево, защищённые стандарты, задачу, полный SHA и цели.",
+                "quote": "CheckManagedRuntimeScope checks the request against the independent checkout.",
+                "value": "CheckManagedRuntimeScope",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_service.go:361",
+                "text": "Комментарий задаёт границу источника данных, по которым подтверждается назначение."
               }
             ]
           }

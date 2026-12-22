@@ -85,6 +85,7 @@ func TestAttestRuntimeRejectsBeforeSigning(t *testing.T) {
 		{"лишнее поле задачи", "XR-1", commit, targets, bytes.Replace(body, []byte(`[{`), []byte(`[{"task":"XR-1",`), 1)},
 		{"лишняя проверка", "XR-1", commit, targets, bytes.Replace(body, []byte(`"check":"writes"`), []byte(`"check":"meaning"`), 1)},
 		{"повтор поля", "XR-1", commit, targets, bytes.Replace(body, []byte(`"check":"writes"`), []byte(`"Check":"meaning","check":"writes"`), 1)},
+		{"неоднозначная Unicode-подпись", "XR-1", commit, targets, bytes.Replace(body, []byte(`"signature":""`), []byte(`"\u017fignature":"external","signature":""`), 1)},
 		{"чужой runner", "XR-1", commit, targets, bytes.Replace(body, []byte(`"runner":""`), []byte(`"runner":"other"`), 1)},
 		{"готовая подпись", "XR-1", commit, targets, bytes.Replace(body, []byte(`"signature":""`), []byte(`"signature":"external"`), 1)},
 		{"другая задача в payload", "XR-1", commit, targets, withPayload(func(payload string) string {

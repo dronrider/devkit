@@ -81,14 +81,16 @@ func (p RuntimeClient) validate() error {
 			return errors.New("в профиле local удалите поля host, user и port")
 		}
 	case "team":
-		switch {
-		case p.Socket != "":
+		if p.Socket != "" {
 			return errors.New("в профиле team удалите поле socket")
-		case !validRuntimeHost(p.Host):
+		}
+		if !validRuntimeHost(p.Host) {
 			return errors.New("в host укажите имя или IP-адрес службы")
-		case !runtimePrincipal.MatchString(p.User):
+		}
+		if !runtimePrincipal.MatchString(p.User) {
 			return errors.New("в user укажите учётную запись службы без пробелов")
-		case p.Port < 1 || p.Port > 65535:
+		}
+		if p.Port < 1 || p.Port > 65535 {
 			return errors.New("в port укажите число от 1 до 65535")
 		}
 	default:

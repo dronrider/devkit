@@ -64,6 +64,12 @@ func TestRuntimeClientNamesInvalidProfileField(t *testing.T) {
 		{"пустая учётная запись", team, func(p *RuntimeClient) { p.User = "" }, "в user укажите учётную запись"},
 		{"пустой подписант", local, func(p *RuntimeClient) { p.Runner = "" }, "в runner укажите имя подписанта"},
 		{"неизвестный режим", local, func(p *RuntimeClient) { p.Mode = "invalid" }, "в mode укажите local или team"},
+		{"несколько ошибок local", local, func(p *RuntimeClient) {
+			p.Socket, p.Host = "relative.sock", "example.invalid"
+		}, "socket должен быть абсолютным"},
+		{"несколько ошибок team", team, func(p *RuntimeClient) {
+			p.Host, p.Port = "wrong host", 0
+		}, "в host укажите имя или IP-адрес"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			profile := tc.profile

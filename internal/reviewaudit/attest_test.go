@@ -2,6 +2,7 @@ package reviewaudit
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAttestRuntimeRecordsBothVersions(t *testing.T) {
@@ -55,6 +57,157 @@ func TestAttestRuntimeRecordsBothVersions(t *testing.T) {
 	if _, remaining, err := RuntimeTargets(root, "XR-1"); err != nil || len(remaining) != 0 {
 		t.Fatalf("закрытые проверки предлагаются снова: %v, %v", remaining, err)
 	}
+}
+
+func TestAgentctlAttestRecordsIndependentObservation(t *testing.T) {
+	root, path, key, previous, targets, packet := runtimeAttestationFixture(t)
+	write(t, filepath.Join(root, "docs", "TASKS.md"), `## In progress
+
+| ID | Задача | Тип | P | R | Цена | Ссылка |
+|---|---|---|---|---|---|---|
+| XR-1 | Наблюдение | task | P3 | 5 (0+3+0+0+2) | S | [tasks/XR-1.md](tasks/XR-1.md) |
+`)
+	gitT(t, root, "add", "docs/TASKS.md")
+	gitT(t, root, "commit", "-qm", "board")
+	commit := gitT(t, root, "rev-parse", "HEAD")
+	for _, entry := range packet {
+		proof := entry.ObjectComparison.Proof.Runtime
+		proof.Payload = strings.Replace(proof.Payload, previous, commit, 1)
+	}
+	canonicalRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	observer := filepath.Join(dir, "observer")
+	write(t, filepath.Join(dir, "evidence.json"), string(encodeRuntimePacket(t, packet)))
+	write(t, observer, `#!/bin/sh
+set -eu
+test -z "${SSH_AUTH_SOCK-}${HOME-}${DEVKIT_STYLE_RUN_ALLOWED_SIGNERS-}"
+cat > request.json
+assignment=$(sed -n 's/^.*"assignment":"\([^"]*\)".*$/\1/p' request.json)
+test -n "$assignment"
+printf '{"assignment":"%s","role":"review","session":"independent-fixture","evidence":' "$assignment"
+cat evidence.json
+printf '}'
+`)
+	if err := os.Chmod(observer, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	home, devkit := os.Getenv("HOME"), os.Getenv("DEVKIT_HOME")
+	write(t, filepath.Join(home, ".devkit", "style-runtime.json"), string(encodeRuntimePacket(t, map[string]string{
+		"root": canonicalRoot, "observer": observer, "runner": "independent-reviewer", "public_key": key + ".pub",
+	})))
+	write(t, filepath.Join(home, ".devkit", "harness.local"), `default = "claude-code"
+enabled = ["claude-code"]
+
+[claude-code]
+mini = "fixture-mini"
+base = "fixture-review"
+pro = "fixture-pro"
+max = "fixture-max"
+`)
+	profile := filepath.Join("..", "..", "kit", "harness", "claude-code.toml")
+	write(t, filepath.Join(devkit, "kit", "harness", "claude-code.toml"), string(readRuntimeAudit(t, profile)))
+
+	bin := filepath.Join(dir, "agentctl")
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	build := exec.CommandContext(ctx, "go", "build", "-o", bin, ".")
+	build.Dir = filepath.Join("..", "..", "tools", "agentctl")
+	build.Env = append(os.Environ(), "GOWORK=off")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("сборка agentctl: %v\n%s", err, out)
+	}
+	socket := startRuntimeFixtureAgent(t, key)
+	cmd := exec.CommandContext(ctx, bin, "attest", "XR-1")
+	cmd.Dir = root
+	cmd.Env = []string{
+		"HOME=" + home, "DEVKIT_HOME=" + devkit, "DEVKIT_HARNESS=claude-code", "PATH=/usr/bin:/bin",
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "SSH_AUTH_SOCK=" + socket,
+		nameRuntimeSigners + "=" + os.Getenv(nameRuntimeSigners),
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), commit) {
+		t.Fatalf("agentctl attest: %v\n%s", err, out)
+	}
+
+	var request struct {
+		Assignment string          `json:"assignment"`
+		Role       string          `json:"role"`
+		Task       string          `json:"task"`
+		Commit     string          `json:"commit"`
+		Model      string          `json:"model"`
+		Harness    string          `json:"harness"`
+		Targets    []RuntimeTarget `json:"targets"`
+	}
+	if err := json.Unmarshal(readRuntimeAudit(t, filepath.Join(dir, "request.json")), &request); err != nil {
+		t.Fatal(err)
+	}
+	if request.Assignment == "" || request.Role != "review" || request.Task != "XR-1" || request.Commit != commit ||
+		request.Model != "fixture-review" || request.Harness != "claude-code" || !slices.Equal(request.Targets, targets) {
+		t.Fatalf("неверное назначение наблюдателю: %+v", request)
+	}
+
+	report, err := readReport(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.HeadSHA != commit {
+		t.Fatalf("квитанции записаны для %s вместо %s", report.HeadSHA, commit)
+	}
+	rule := findTargetRule(t, &report, namingRule)
+	for _, original := range packet {
+		index := slices.IndexFunc(rule.Evidence, func(entry Evidence) bool {
+			return entry.Object == original.Object && entry.Check == original.Check
+		})
+		if index < 0 || rule.Evidence[index].Result != "checked" || rule.Evidence[index].ObjectComparison == nil ||
+			rule.Evidence[index].ObjectComparison.Proof == nil || rule.Evidence[index].ObjectComparison.Proof.Runtime == nil {
+			t.Fatalf("нет сохранённого прогона для %s / %s", original.Object, original.Check)
+		}
+		proof := rule.Evidence[index].ObjectComparison.Proof.Runtime
+		if proof.Runner != "independent-reviewer" || proof.Payload != original.ObjectComparison.Proof.Runtime.Payload {
+			t.Fatalf("записана другая квитанция: %+v", proof)
+		}
+		if err := checkNameRuntimeSignature(proof, root); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func startRuntimeFixtureAgent(t *testing.T, key string) string {
+	t.Helper()
+	// The short directory avoids the platform limit for Unix socket addresses.
+	dir, err := os.MkdirTemp("/tmp", "dk-attest-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "agent")
+	agent := exec.Command("ssh-agent", "-D", "-a", socket)
+	if err := agent.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { agent.Process.Kill(); agent.Wait() })
+	for deadline := time.Now().Add(3 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(socket); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("тестовый ssh-agent не создал сокет")
+		}
+	}
+	add := exec.Command("ssh-add", key)
+	add.Env = append(os.Environ(), "SSH_AUTH_SOCK="+socket)
+	if out, err := add.CombinedOutput(); err != nil {
+		t.Fatalf("ssh-add: %v\n%s", err, out)
+	}
+	if err := os.Remove(key); err != nil {
+		t.Fatal(err)
+	}
+	return socket
 }
 
 func TestAttestRuntimeRejectsBeforeSigning(t *testing.T) {

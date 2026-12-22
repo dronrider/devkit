@@ -16,12 +16,13 @@
       "Перед слиянием и после подготовки дерева вызывается reviewAuditGate (tools/shipctl/ops.go:1283 и tools/shipctl/ops.go:1350).",
       "ValidateAt проверяет аудит на SHA выпуска. TestRuntimeReportIntegrationUsesCommittedAudit проверяет подмену рабочего отчёта (tools/shipctl/push.go:316 и internal/reviewaudit/committed.go:16).",
       "На IRC-182 при c8dbd3dd TestIRC182UnsignedPacket пропустил восемь реальных наблюдений до передачи подписанту (internal/reviewaudit/attest.go:254).",
-      "Приёмка после поставки по ACCEPTANCE.md. На доверенной машине выполнить agentctl attest IRC-182 и taskctl review audit-check IRC-182. Ожидаются восемь подтверждённых записей и допуск к слиянию. В ревью рабочий ключ и адаптер были недоступны, поэтому это ожидание на целевой машине не проверено."
+      "Приёмка после поставки по ACCEPTANCE.md. На доверенной машине выполнить agentctl attest IRC-182 и taskctl review audit-check IRC-182. Ожидаются восемь подтверждённых записей и допуск к слиянию. В ревью рабочий ключ и адаптер были недоступны, поэтому это ожидание на целевой машине не проверено.",
+      "docs/tasks/DK-1834.md:41 и раздел «Проверка». Сценарий 8712ec9c выбирает тесты назначения, отказа и атомарности. В свежем дереве с временным HOME пакеты reviewaudit и agentctl завершились успешно за 10,234 и 9,464 секунды."
     ]
   },
   "base_sha": "cefd1f13d23089d03bdbf30990b01d3a6de90e44",
   "code_hash": "70b20f02f8acf26e42718c6db44b8c34cc03ca96f44681bd25ffc7e1913d5b4a",
-  "head_sha": "a32f93633b89db2dc7ff450da016d7a3ee1fdf5a",
+  "head_sha": "d644df50168fe2c9aa02df9dc71e37c0e8ff5118",
   "id": "DK-1834",
   "rules": [
     {
@@ -10415,6 +10416,6 @@
       "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
     }
   ],
-  "task_hash": "3fef0b8ba351a688b4407abbbcdd71b3fc359dd7f9317d5819fea98f146e704d",
+  "task_hash": "7cc309bdc889ca6dc9f173a604df33c6346e9188e44657d2945ac3c6a48839bc",
   "version": 1
 }

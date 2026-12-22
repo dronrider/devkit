@@ -218,6 +218,19 @@ func TestAttestAssignmentLimitPersistsAcrossRestarts(t *testing.T) {
 	}
 }
 
+func TestAttestAssignmentReportsUnavailableFullJournal(t *testing.T) {
+	state := t.TempDir()
+	journal := filepath.Join(state, "assignments")
+	if err := os.WriteFile(journal, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	assignments := runtimeAssignments{dir: journal}
+	err := assignments.claim("10000000-1111-4111-8111-111111111111")
+	if err == nil || !strings.Contains(err.Error(), "не удалось прочитать журнал назначений") {
+		t.Fatalf("нечитаемый журнал должен дать причину отказа: %v", err)
+	}
+}
+
 func testRuntimeAssignments(t *testing.T, state string, limit int) *runtimeAssignments {
 	t.Helper()
 	assignments, err := openRuntimeAssignments(state, limit)

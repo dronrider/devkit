@@ -441,19 +441,26 @@ func openRuntimeAssignments(state string, configured int) (*runtimeAssignments, 
 
 // The service holds its state lock while the journal is open. The mutex
 // serializes claims and keeps the remaining capacity consistent across workers.
+var errRuntimeAssignmentAlreadyClaimed = errors.New("назначение уже предъявляли, запросите новый прогон")
+
 func (a *runtimeAssignments) claim(assignment string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	path := filepath.Join(a.dir, assignment)
 	if a.remaining == 0 {
-		if _, err := os.Lstat(path); err == nil {
-			return errors.New("назначение уже предъявляли, запросите новый прогон")
+		_, err := os.Lstat(path)
+		switch {
+		case err == nil:
+			return errRuntimeAssignmentAlreadyClaimed
+		case errors.Is(err, os.ErrNotExist):
+			return errors.New("журнал назначений заполнен, обратитесь к владельцу службы для проверки лимита max_assignments")
+		default:
+			return errors.New("не удалось прочитать журнал назначений")
 		}
-		return errors.New("журнал назначений заполнен, обратитесь к владельцу службы для проверки лимита max_assignments")
 	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if errors.Is(err, os.ErrExist) {
-		return errors.New("назначение уже предъявляли, запросите новый прогон")
+		return errRuntimeAssignmentAlreadyClaimed
 	}
 	if err != nil {
 		return errors.New("не удалось записать назначение")

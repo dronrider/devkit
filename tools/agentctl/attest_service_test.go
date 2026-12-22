@@ -172,12 +172,59 @@ func TestAttestServicePreservesKeyAndClaimAcrossRuns(t *testing.T) {
 		t.Fatalf("после повтора изменилось открытое доверие: %v", err)
 	}
 	const assignment = "10000000-1111-4111-8111-111111111111"
-	if err := s.claim(assignment); err != nil {
+	if err := testRuntimeAssignments(t, s.State, 0).claim(assignment); err != nil {
 		t.Fatal(err)
 	}
-	if err := restarted.claim(assignment); err == nil || !strings.Contains(err.Error(), "уже предъявляли") {
+	if err := testRuntimeAssignments(t, restarted.State, 0).claim(assignment); err == nil || !strings.Contains(err.Error(), "уже предъявляли") {
 		t.Fatalf("служба приняла повтор назначения: %v", err)
 	}
+}
+
+func TestAttestAssignmentLimitPersistsAcrossRestarts(t *testing.T) {
+	state := t.TempDir()
+	const existing = "10000000-1111-4111-8111-111111111111"
+	if err := testRuntimeAssignments(t, state, 2).claim(existing); err != nil {
+		t.Fatal(err)
+	}
+	assignments := testRuntimeAssignments(t, state, 2)
+	results := make(chan error, 2)
+	for _, id := range []string{"20000000-2222-4222-8222-222222222222", "30000000-3333-4333-8333-333333333333"} {
+		go func() { results <- assignments.claim(id) }()
+	}
+	accepted := 0
+	for range 2 {
+		if err := <-results; err == nil {
+			accepted++
+		} else if !strings.Contains(err.Error(), "журнал назначений заполнен") {
+			t.Fatal(err)
+		}
+	}
+	if accepted != 1 {
+		t.Fatalf("принятых назначений на одно свободное место: %d", accepted)
+	}
+	const next = "40000000-4444-4444-8444-444444444444"
+	full := testRuntimeAssignments(t, state, 2)
+	if err := full.claim(next); err == nil || !strings.Contains(err.Error(), "журнал назначений заполнен") {
+		t.Fatalf("после перезапуска журнал потерял предел: %v", err)
+	}
+	if err := full.claim(existing); err == nil || !strings.Contains(err.Error(), "уже предъявляли") {
+		t.Fatalf("предел изменил отказ по прежнему назначению: %v", err)
+	}
+	if err := testRuntimeAssignments(t, state, 3).claim(next); err != nil {
+		t.Fatalf("проверка лимита после его увеличения владельцем: %v", err)
+	}
+	if _, err := openRuntimeAssignments(state, maxRuntimeAssignmentLimit+1); err == nil {
+		t.Fatal("принят недопустимый лимит журнала")
+	}
+}
+
+func testRuntimeAssignments(t *testing.T, state string, limit int) *runtimeAssignments {
+	t.Helper()
+	assignments, err := openRuntimeAssignments(state, limit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return assignments
 }
 
 func TestAttestServiceReadinessThroughProxy(t *testing.T) {
@@ -202,13 +249,14 @@ func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
+	assignments := testRuntimeAssignments(t, s.State, 2)
 	done := make(chan error, 1)
 	go func() {
 		conn, err := listener.AcceptUnix()
 		if err == nil {
 			err = s.checkRuntimePeer(conn)
 			if err == nil {
-				s.handle(ctx, conn)
+				s.handle(ctx, conn, assignments)
 			} else {
 				_ = conn.Close()
 			}
@@ -243,8 +291,12 @@ func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 	}
 	req.Assignment = "20000000-2222-4222-8222-222222222222"
 	s.Source = filepath.Join(t.TempDir(), "missing.git")
-	if _, err := s.observe(ctx, req); err == nil || !strings.Contains(err.Error(), "источник ревизий недоступен") {
+	if _, err := s.observe(ctx, req, assignments); err == nil || !strings.Contains(err.Error(), "источник ревизий недоступен") {
 		t.Fatalf("проба скрыла отказ источника ревизий: %v", err)
+	}
+	req.Assignment = "30000000-3333-4333-8333-333333333333"
+	if _, err := s.observe(ctx, req, assignments); err == nil || !strings.Contains(err.Error(), "журнал назначений заполнен") {
+		t.Fatalf("следующая проба пропустила предел журнала: %v", err)
 	}
 }
 

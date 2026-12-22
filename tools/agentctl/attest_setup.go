@@ -19,12 +19,13 @@ import (
 )
 
 type localRuntimeSetup struct {
-	Origin    string `json:"origin"`
-	Source    string `json:"source"`
-	Standards string `json:"standards"`
-	Prefix    string `json:"task_prefix"`
-	User      string `json:"user"`
-	Checkout  string `json:"checkout"`
+	Origin         string `json:"origin"`
+	Source         string `json:"source"`
+	Standards      string `json:"standards"`
+	Prefix         string `json:"task_prefix"`
+	User           string `json:"user"`
+	Checkout       string `json:"checkout"`
+	MaxAssignments int    `json:"max_assignments,omitempty"`
 }
 
 type runtimeSetupFile struct {
@@ -42,6 +43,9 @@ func setupLocalRuntime(body []byte) error {
 	defer syscall.Umask(mask)
 	var setup localRuntimeSetup
 	if err := decodeRuntimeJSON(body, &setup); err != nil {
+		return err
+	}
+	if _, err := runtimeAssignmentLimit(setup.MaxAssignments); err != nil {
 		return err
 	}
 	requester, err := user.Lookup(setup.User)
@@ -82,7 +86,8 @@ func setupLocalRuntime(body []byte) error {
 	account := "dkrt-" + project[:16]
 	s := runtimeService{
 		Origin: setup.Origin, Source: setup.Source, Standards: setup.Standards, Prefix: setup.Prefix, Runner: name,
-		RequesterUID: &allowedUID,
+		RequesterUID:   &allowedUID,
+		MaxAssignments: setup.MaxAssignments,
 	}
 	manager, socketDir := setupRuntimeServicePaths(&s, project)
 	if err := protectedRuntimePath(manager, true); err != nil {

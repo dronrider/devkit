@@ -25,21 +25,24 @@ import (
 )
 
 const (
-	maxRuntimeRequest     = 128 << 10
-	runtimeServiceTimeout = 25 * time.Minute
-	runtimeSourceTimeout  = 30 * time.Second
-	maxRuntimeTreeBytes   = 128 << 20
+	maxRuntimeRequest             = 128 << 10
+	runtimeServiceTimeout         = 25 * time.Minute
+	runtimeSourceTimeout          = 30 * time.Second
+	maxRuntimeTreeBytes           = 128 << 20
+	defaultRuntimeAssignmentLimit = 65_536
+	maxRuntimeAssignmentLimit     = 262_144
 )
 
 type runtimeService struct {
-	Origin       string  `json:"origin"`
-	Source       string  `json:"source"`
-	Standards    string  `json:"standards"`
-	Prefix       string  `json:"task_prefix"`
-	State        string  `json:"state"`
-	Socket       string  `json:"socket"`
-	Runner       string  `json:"runner"`
-	RequesterUID *uint32 `json:"requester_uid,omitempty"`
+	Origin         string  `json:"origin"`
+	Source         string  `json:"source"`
+	Standards      string  `json:"standards"`
+	Prefix         string  `json:"task_prefix"`
+	State          string  `json:"state"`
+	Socket         string  `json:"socket"`
+	Runner         string  `json:"runner"`
+	RequesterUID   *uint32 `json:"requester_uid,omitempty"`
+	MaxAssignments int     `json:"max_assignments,omitempty"`
 }
 
 // The daemon and forced SSH command do not consult workspace or user settings.
@@ -153,6 +156,9 @@ func readRuntimeService(path string) (runtimeService, error) {
 		return s, err
 	}
 	if err := decodeRuntimeJSON(data, &s); err != nil {
+		return s, err
+	}
+	if _, err := runtimeAssignmentLimit(s.MaxAssignments); err != nil {
 		return s, err
 	}
 	if !servicePrefix.MatchString(s.Prefix) || !servicePrincipal.MatchString(s.Runner) ||
@@ -328,11 +334,11 @@ func (s runtimeService) validate(req runtimeRequest) error {
 	return nil
 }
 
-func (s runtimeService) observe(ctx context.Context, req runtimeRequest) (runtimeResponse, error) {
+func (s runtimeService) observe(ctx context.Context, req runtimeRequest, assignments *runtimeAssignments) (runtimeResponse, error) {
 	if err := s.validate(req); err != nil {
 		return runtimeResponse{}, err
 	}
-	if err := s.claim(req.Assignment); err != nil {
+	if err := assignments.claim(req.Assignment); err != nil {
 		return runtimeResponse{}, err
 	}
 	dir, err := os.MkdirTemp(s.State, "run-")
@@ -389,18 +395,70 @@ func (s runtimeService) observe(ctx context.Context, req runtimeRequest) (runtim
 	}, nil
 }
 
-func (s runtimeService) claim(assignment string) error {
-	dir := filepath.Join(s.State, "assignments")
-	if err := os.Mkdir(dir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
-		return errors.New("не удалось открыть журнал назначений")
+type runtimeAssignments struct {
+	mu        sync.Mutex
+	dir       string
+	remaining int
+}
+
+func runtimeAssignmentLimit(configured int) (int, error) {
+	if configured < 0 || configured > maxRuntimeAssignmentLimit {
+		return 0, fmt.Errorf("max_assignments должен быть от 0 до %d", maxRuntimeAssignmentLimit)
 	}
-	f, err := os.OpenFile(filepath.Join(dir, assignment), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if configured == 0 {
+		return defaultRuntimeAssignmentLimit, nil
+	}
+	return configured, nil
+}
+
+func openRuntimeAssignments(state string, configured int) (*runtimeAssignments, error) {
+	limit, err := runtimeAssignmentLimit(configured)
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Join(state, "assignments")
+	if err := os.Mkdir(dir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+		return nil, fmt.Errorf("не удалось создать журнал назначений: %w", err)
+	}
+	file, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return nil, fmt.Errorf("не удалось открыть журнал назначений: %w", err)
+	}
+	defer file.Close()
+	remaining := limit
+	for remaining > 0 {
+		names, err := file.Readdirnames(min(remaining, 512))
+		remaining -= len(names)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("не удалось прочитать журнал назначений: %w", err)
+		}
+	}
+	return &runtimeAssignments{dir: dir, remaining: remaining}, nil
+}
+
+// The service holds its state lock while the journal is open. The mutex
+// serializes claims and keeps the remaining capacity consistent across workers.
+func (a *runtimeAssignments) claim(assignment string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	path := filepath.Join(a.dir, assignment)
+	if a.remaining == 0 {
+		if _, err := os.Lstat(path); err == nil {
+			return errors.New("назначение уже предъявляли, запросите новый прогон")
+		}
+		return errors.New("журнал назначений заполнен, обратитесь к владельцу службы для проверки лимита max_assignments")
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if errors.Is(err, os.ErrExist) {
 		return errors.New("назначение уже предъявляли, запросите новый прогон")
 	}
 	if err != nil {
 		return errors.New("не удалось записать назначение")
 	}
+	a.remaining--
 	return f.Close()
 }
 
@@ -606,6 +664,10 @@ func (s runtimeService) serve(ctx context.Context) error {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return errors.New("служба для этого каталога состояния уже запущена")
 	}
+	assignments, err := openRuntimeAssignments(s.State, s.MaxAssignments)
+	if err != nil {
+		return err
+	}
 	listener, activated, err := s.runtimeListener()
 	if err != nil {
 		return err
@@ -643,7 +705,7 @@ func (s runtimeService) serve(ctx context.Context) error {
 		case active <- struct{}{}:
 			workers.Go(func() {
 				defer func() { <-active }()
-				s.handle(ctx, conn)
+				s.handle(ctx, conn, assignments)
 			})
 		default:
 			_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
@@ -701,7 +763,7 @@ func listenRuntimeSocket(path string) (*net.UnixListener, error) {
 	return net.ListenUnix("unix", address)
 }
 
-func (s runtimeService) handle(ctx context.Context, conn *net.UnixConn) {
+func (s runtimeService) handle(ctx context.Context, conn *net.UnixConn, assignments *runtimeAssignments) {
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
@@ -716,7 +778,7 @@ func (s runtimeService) handle(ctx context.Context, conn *net.UnixConn) {
 	var reply runtimeResponse
 	if err == nil {
 		ctx, cancel := context.WithTimeout(ctx, runtimeServiceTimeout)
-		reply, err = s.observe(ctx, req)
+		reply, err = s.observe(ctx, req, assignments)
 		cancel()
 	}
 	if err != nil {

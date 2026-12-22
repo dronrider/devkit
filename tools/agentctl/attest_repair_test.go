@@ -46,11 +46,12 @@ func TestAttestRepairUsesPinnedKeyBeforePublishing(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer listener.Close()
+			assignments := testRuntimeAssignments(t, service.State, 0)
 			served := make(chan error, 1)
 			go func() {
 				conn, err := listener.AcceptUnix()
 				if err == nil {
-					service.handle(ctx, conn)
+					service.handle(ctx, conn, assignments)
 				}
 				served <- err
 			}()

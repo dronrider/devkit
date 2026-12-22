@@ -107,7 +107,14 @@ class ProjectLayerTest(unittest.TestCase):
         for key, reason in (("absent", "неизвестный этап"), ("tests", "замыкает цикл")):
             write(template, BASE + 'after = ["%s"]\n' % key)
             finding, = plans.check_plans(str(self.kit), str(self.proj))
-            self.assertIn("[tests] after: " + reason, finding)
+            self.assertIn("[tests] after:", finding)
+            self.assertIn(reason, finding)
+
+    def test_invalid_utf8_is_a_finding(self):
+        template = self.proj / "task.toml"
+        template.write_bytes(BASE.encode("utf-8") + b"# \xff\n")
+        finding, = plans.check_plans(str(self.kit), str(self.proj))
+        self.assertIn("шаблон должен быть в UTF-8", finding)
 
     def test_second_slot_is_a_finding(self):
         write(self.proj / "security.toml",

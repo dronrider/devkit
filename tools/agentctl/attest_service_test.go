@@ -118,10 +118,11 @@ func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(dir)
+	requester := uint32(os.Geteuid())
 	s := runtimeService{
 		Origin: "https://example.invalid/review", State: t.TempDir(), Standards: repoRoot(t),
-		Source: repoRoot(t),
-		Runner: "reviewer", Socket: filepath.Join(dir, "r.sock"),
+		Source: repoRoot(t), Runner: "reviewer", Socket: filepath.Join(dir, "r.sock"),
+		RequesterUID: &requester,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -137,7 +138,12 @@ func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 	go func() {
 		conn, err := listener.AcceptUnix()
 		if err == nil {
-			s.handle(ctx, conn)
+			err = s.checkRuntimePeer(conn)
+			if err == nil {
+				s.handle(ctx, conn)
+			} else {
+				_ = conn.Close()
+			}
 		}
 		done <- err
 	}()
@@ -171,6 +177,38 @@ func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 	s.Source = filepath.Join(t.TempDir(), "missing.git")
 	if _, err := s.observe(ctx, req); err == nil || !strings.Contains(err.Error(), "источник ревизий недоступен") {
 		t.Fatalf("проба скрыла отказ источника ревизий: %v", err)
+	}
+}
+
+func TestAttestServiceRejectsAnotherSocketUID(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root допускается к проверке служебного сокета")
+	}
+	dir, err := os.MkdirTemp("/tmp", "dk-peer-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "r.sock")
+	listener, err := listenRuntimeSocket(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	client, err := net.DialTimeout("unix", path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	peer, err := listener.AcceptUnix()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	requester := uint32(os.Geteuid()) + 1
+	s := runtimeService{RequesterUID: &requester}
+	if err := s.checkRuntimePeer(peer); err == nil || !strings.Contains(err.Error(), "нет права на независимую проверку") {
+		t.Fatalf("чужой UID прошёл проверку подключения: %v", err)
 	}
 }
 

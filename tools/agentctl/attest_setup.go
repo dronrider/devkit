@@ -10,8 +10,6 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
-	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -29,15 +27,19 @@ type localRuntimeSetup struct {
 	Checkout  string `json:"checkout"`
 }
 
-var unitPath = regexp.MustCompile(`^/[A-Za-z0-9/_.-]+$`)
+type runtimeSetupFile struct {
+	path string
+	body []byte
+}
 
 func setupLocalRuntime(body []byte) error {
-	if runtime.GOOS != "linux" {
-		return errors.New("автоматическая установка личной службы требует Linux с systemd; см. «Служба независимой проверки» в README agentctl")
-	}
 	if os.Geteuid() != 0 {
-		return errors.New("права администратора нужны для выделенной учётной записи, сокета systemd и открытого профиля в /etc/devkit")
+		return errors.New("права администратора нужны для выделенной учётной записи, системной службы и открытого профиля в /etc/devkit")
 	}
+	// This is a dedicated installer process. Public service paths must be
+	// traversable by the new account even when sudo inherited a stricter mask.
+	mask := syscall.Umask(0022)
+	defer syscall.Umask(mask)
 	var setup localRuntimeSetup
 	if err := decodeRuntimeJSON(body, &setup); err != nil {
 		return err
@@ -59,7 +61,7 @@ func setupLocalRuntime(body []byte) error {
 		return err
 	}
 	binary, err = filepath.EvalSymlinks(binary)
-	if err != nil || !unitPath.MatchString(binary) || protectedRuntimePath(binary, false) != nil {
+	if err != nil || !validRuntimeSetupExecutable(binary) || protectedRuntimePath(binary, false) != nil {
 		return errors.New("для установки используйте релизный agentctl из каталога администратора")
 	}
 	if err := checkRuntimeStandards(setup.Standards); err != nil {
@@ -68,13 +70,9 @@ func setupLocalRuntime(body []byte) error {
 	if err := checkRuntimeSource(setup.Source); err != nil {
 		return err
 	}
-	if err := protectedRuntimePath("/etc/systemd/system", true); err != nil {
-		return fmt.Errorf("установка требует доступного каталога служб systemd: %w", err)
-	}
-	const runuser = "/usr/sbin/runuser"
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	origin, err := setupRuntimeCommand(ctx, runuser, "-u", setup.User, "--", "/usr/bin/git", "-C", setup.Checkout,
+	origin, err := setupRuntimeAs(ctx, setup.User, "/usr/bin/git", "-C", setup.Checkout,
 		"config", "--local", "--no-includes", "--null", "--get-all", "remote.origin.url")
 	if err != nil || setup.Origin == "" || string(origin) != setup.Origin+"\x00" {
 		return errors.New("origin в комплекте должен совпасть с единственным origin рабочего клона")
@@ -84,10 +82,19 @@ func setupLocalRuntime(body []byte) error {
 	account := "dkrt-" + project[:16]
 	s := runtimeService{
 		Origin: setup.Origin, Source: setup.Source, Standards: setup.Standards, Prefix: setup.Prefix, Runner: name,
-		State: filepath.Join("/var/lib/devkit-style", project), Socket: filepath.Join("/run", name+".sock"),
 		RequesterUID: &allowedUID,
 	}
-	for _, dir := range []string{"/etc/devkit", "/etc/devkit/style-services", "/var/lib/devkit-style"} {
+	manager, socketDir := setupRuntimeServicePaths(&s, project)
+	if err := protectedRuntimePath(manager, true); err != nil {
+		return fmt.Errorf("установка требует защищённого каталога системных служб: %w", err)
+	}
+	etc, err := filepath.EvalSymlinks("/etc")
+	if err != nil {
+		return err
+	}
+	systemDevkit := filepath.Join(etc, "devkit")
+	serviceDir := filepath.Join(systemDevkit, "style-services")
+	for _, dir := range []string{systemDevkit, serviceDir, filepath.Dir(s.State)} {
 		if err := os.Mkdir(dir, 0755); err != nil && !errors.Is(err, os.ErrExist) {
 			return err
 		}
@@ -95,7 +102,7 @@ func setupLocalRuntime(body []byte) error {
 			return err
 		}
 	}
-	configPath := filepath.Join("/etc/devkit/style-services", project+".json")
+	configPath := filepath.Join(serviceDir, project+".json")
 	lock, err := os.OpenFile(configPath+".lock", os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, 0600)
 	if err != nil {
 		return err
@@ -108,21 +115,13 @@ func setupLocalRuntime(body []byte) error {
 	if err != nil {
 		return err
 	}
-	service, socket := runtimeLocalUnits(s, binary, account, configPath, setup.User)
-	files := []struct {
-		path string
-		body []byte
-	}{
-		{configPath, config},
-		{filepath.Join("/etc/systemd/system", name+".service"), []byte(service)},
-		{filepath.Join("/etc/systemd/system", name+".socket"), []byte(socket)},
-	}
+	files := append([]runtimeSetupFile{{configPath, config}}, setupRuntimeFiles(s, binary, account, configPath, setup.User, manager)...)
 	for _, file := range files {
 		if _, err := checkRuntimeSetupFile(file.path, file.body); err != nil {
 			return err
 		}
 	}
-	uid, gid, err := setupRuntimeAccount(ctx, account, project)
+	uid, gid, err := setupRuntimeAccount(ctx, account, project, serviceDir)
 	if err != nil {
 		return err
 	}
@@ -135,22 +134,15 @@ func setupLocalRuntime(body []byte) error {
 			return err
 		}
 	}
-	if err := os.Mkdir(s.State, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+	if err := setupRuntimeOwnedDir(s.State, 0700, uid, gid); err != nil {
 		return err
 	}
-	info, err := os.Lstat(s.State)
-	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
-		return errors.New("каталог состояния службы должен быть обычным каталогом с правами 0700")
-	}
-	owner := info.Sys().(*syscall.Stat_t).Uid
-	if owner == 0 {
-		if err := os.Chown(s.State, uid, gid); err != nil {
+	if socketDir != "" {
+		if err := setupRuntimeOwnedDir(socketDir, 0755, uid, gid); err != nil {
 			return err
 		}
-	} else if owner != uint32(uid) {
-		return errors.New("каталог состояния уже принадлежит другой службе")
 	}
-	signers, err := setupRuntimeCommand(ctx, runuser, "-u", account, "--", binary, "attest-init", configPath)
+	signers, err := setupRuntimeAs(ctx, account, binary, "attest-init", configPath)
 	if err != nil {
 		return fmt.Errorf("подготовка ключа службы: %w", err)
 	}
@@ -167,25 +159,43 @@ func setupLocalRuntime(body []byte) error {
 	if err != nil {
 		return err
 	}
-	if _, err := setupRuntimeCommand(ctx, "/usr/bin/systemctl", "daemon-reload"); err != nil {
-		return err
-	}
-	if _, err := setupRuntimeCommand(ctx, "/usr/bin/systemctl", "enable", "--now", name+".socket"); err != nil {
+	if err := setupRuntimeStart(ctx, s, manager); err != nil {
 		return err
 	}
 	if err := verifyRuntimeSetup(profile, signers); err != nil {
-		return fmt.Errorf("подготовленная служба не прошла пробу, проверьте журнал %s.service: %w", name, err)
+		return fmt.Errorf("подготовленная служба %s не прошла пробу: %w", name, err)
 	}
 	status, err := reviewaudit.InstallRuntimeProfile(bundle)
 	if err != nil {
 		return err
 	}
-	reply, err := setupRuntimeCommand(ctx, runuser, "-u", setup.User, "--", binary, "-C", setup.Checkout, "attest-status", "--probe")
+	reply, err := setupRuntimeAs(ctx, setup.User, binary, "-C", setup.Checkout, "attest-status", "--probe")
 	if err != nil {
 		return fmt.Errorf("служба установлена, проба готовности завершилась отказом: %w", err)
 	}
 	fmt.Println(status)
 	fmt.Print(string(reply))
+	return nil
+}
+
+func setupRuntimeOwnedDir(path string, mode os.FileMode, uid, gid int) error {
+	if err := os.Mkdir(path, mode); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode().Perm() != mode {
+		return fmt.Errorf("каталог %s должен иметь права %04o", path, mode)
+	}
+	owner := info.Sys().(*syscall.Stat_t)
+	if owner.Uid == 0 {
+		return os.Chown(path, uid, gid)
+	}
+	if owner.Uid != uint32(uid) || owner.Gid != uint32(gid) {
+		return fmt.Errorf("каталог %s уже принадлежит другой службе", path)
+	}
 	return nil
 }
 
@@ -204,62 +214,6 @@ func verifyRuntimeSetup(profile reviewaudit.RuntimeClient, signers []byte) error
 		return err
 	}
 	return reviewaudit.VerifyRuntimeProbeWithSigners(allowed, profile.Runner, packet, binding)
-}
-
-func setupRuntimeAccount(ctx context.Context, name, project string) (int, int, error) {
-	comment := "Devkit STYLE-001 " + project
-	record, err := setupRuntimeCommand(ctx, "/usr/bin/getent", "passwd", name)
-	if err != nil {
-		if _, err := setupRuntimeCommand(ctx, "/usr/sbin/useradd", "--system", "--user-group", "--no-create-home",
-			"--comment", comment, "--shell", "/usr/sbin/nologin", name); err != nil {
-			return 0, 0, err
-		}
-		record, err = setupRuntimeCommand(ctx, "/usr/bin/getent", "passwd", name)
-		if err != nil {
-			return 0, 0, err
-		}
-	}
-	fields := strings.Split(strings.TrimSpace(string(record)), ":")
-	if len(fields) != 7 || fields[0] != name || fields[4] != comment || fields[6] != "/usr/sbin/nologin" {
-		return 0, 0, errors.New("имя служебной учётной записи уже занято")
-	}
-	uid, uidErr := strconv.Atoi(fields[2])
-	gid, gidErr := strconv.Atoi(fields[3])
-	if uidErr != nil || gidErr != nil || uid <= 0 || gid <= 0 {
-		return 0, 0, errors.New("службе нужны отдельные непривилегированные UID и GID")
-	}
-	return uid, gid, nil
-}
-
-func runtimeLocalUnits(s runtimeService, binary, account, conf, requester string) (string, string) {
-	service := fmt.Sprintf(`[Unit]
-Description=Devkit STYLE-001 observer
-
-[Service]
-User=%s
-Group=%s
-ExecStart=%s attest-serve %s
-NoNewPrivileges=yes
-PrivateTmp=yes
-ProtectSystem=strict
-ReadWritePaths=%s
-MemoryMax=768M
-TasksMax=64
-LimitFSIZE=134217728
-`, account, account, binary, conf, s.State)
-	socket := fmt.Sprintf(`[Unit]
-Description=Devkit STYLE-001 observer socket
-
-[Socket]
-ListenStream=%s
-SocketUser=%s
-SocketMode=0600
-RemoveOnStop=yes
-
-[Install]
-WantedBy=sockets.target
-`, s.Socket, requester)
-	return service, socket
 }
 
 func checkRuntimeSetupFile(path string, data []byte) (bool, error) {

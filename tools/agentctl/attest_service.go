@@ -569,7 +569,11 @@ func (s runtimeService) serve(ctx context.Context) error {
 	}
 	defer listener.Close()
 	if !activated {
-		if err := os.Chmod(s.Socket, 0660); err != nil {
+		mode := os.FileMode(0660)
+		if s.RequesterUID != nil {
+			mode = 0666 // Individual authorization is checked against the peer UID.
+		}
+		if err := os.Chmod(s.Socket, mode); err != nil {
 			return err
 		}
 	}
@@ -585,6 +589,12 @@ func (s runtimeService) serve(ctx context.Context) error {
 				return nil
 			}
 			return err
+		}
+		if err := s.checkRuntimePeer(conn); err != nil {
+			_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
+			_ = json.NewEncoder(conn).Encode(runtimeResponse{Error: err.Error()})
+			_ = conn.Close()
+			continue
 		}
 		select {
 		case active <- struct{}{}:
@@ -655,14 +665,6 @@ func (s runtimeService) handle(ctx context.Context, conn *net.UnixConn) {
 	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		return
 	}
-	if s.RequesterUID != nil {
-		peer, err := runtimePeerUID(conn)
-		if err != nil || (peer != *s.RequesterUID && peer != 0) {
-			_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
-			_ = json.NewEncoder(conn).Encode(runtimeResponse{Error: "нет права на независимую проверку этого проекта"})
-			return
-		}
-	}
 	body, err := readRuntimeRequest(conn)
 	var req runtimeRequest
 	if err == nil {
@@ -681,6 +683,20 @@ func (s runtimeService) handle(ctx context.Context, conn *net.UnixConn) {
 		return
 	}
 	_ = json.NewEncoder(conn).Encode(reply)
+}
+
+func (s runtimeService) checkRuntimePeer(conn *net.UnixConn) error {
+	if s.RequesterUID == nil {
+		return nil
+	}
+	peer, err := runtimePeerUID(conn)
+	if err != nil {
+		return fmt.Errorf("ядро не подтвердило UID клиента независимой проверки: %w", err)
+	}
+	if peer != *s.RequesterUID && peer != 0 {
+		return errors.New("нет права на независимую проверку этого проекта")
+	}
+	return nil
 }
 
 func runtimeProxy(socket string, input io.Reader, output io.Writer) error {

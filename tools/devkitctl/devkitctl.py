@@ -8,7 +8,7 @@
       .devkit/deploy.local для shipctl; --no-board для внешнего трекера
 
   devkitctl runtime-setup --config <файл> [--mode local|team] [-C dir]
-      подключить независимую проверку: установить личную службу Linux
+      подключить независимую проверку: установить личную службу Linux или macOS
       или открытый профиль команды, затем прогнать пробу готовности
 
   devkitctl corp [--prefix XX] [--name "..."] [--local dir] [-C dir]
@@ -3133,7 +3133,7 @@ def setup_runtime_project(start, mode, config, admin_agentctl):
     command = "attest-setup-local" if mode == "local" else "attest-install"
     args = [str(executable), command, str(bundle), checksum]
     if os.geteuid() != 0:
-        action = "создать служебную учётную запись, сокет systemd и профиль" if mode == "local" else "установить открытое доверие команды в /etc/devkit"
+        action = "создать служебную учётную запись, зарегистрировать службу и установить профиль" if mode == "local" else "установить открытое доверие команды в /etc/devkit"
         print(f"Для независимой проверки нужны права администратора, чтобы {action}.", flush=True)
         args = ["/usr/bin/sudo"] + ([] if sys.stdin.isatty() else ["-n"]) + args
     try:

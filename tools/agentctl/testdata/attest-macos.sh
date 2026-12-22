@@ -153,8 +153,10 @@ doctor_devkit="$work/devkit-doctor"
 /usr/bin/git -C "$root" worktree add -q --detach "$doctor_devkit" HEAD
 /usr/bin/git clone -q "$checkout" "$doctor_checkout"
 /usr/bin/git -C "$doctor_checkout" remote set-url origin "$origin"
+doctor_python=$(command -v python3)
 repair_profile() {
-    python3 - "$doctor_devkit/tools/devkitctl/devkitctl.py" doctor --fix --runtime \
+    PATH="$work/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$doctor_python" - \
+        "$doctor_devkit/tools/devkitctl/devkitctl.py" doctor --fix --runtime \
         --admin-agentctl "$protected/agentctl" -C "$doctor_checkout" > "$work/doctor.log" 2>&1 <<'PY' || true
 import faulthandler
 from pathlib import Path

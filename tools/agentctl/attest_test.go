@@ -138,3 +138,16 @@ func TestAttestSignsWithAgentOnly(t *testing.T) {
 		t.Fatal("подпись без агента")
 	}
 }
+
+func TestAttestRejectsAmbiguousObserver(t *testing.T) {
+	for _, response := range []string{
+		`{"assignment":"old","assignment":"current","role":"review"}`,
+		`{"role":"exec","ROLE":"review"}`,
+		`{"session":"parent","\u0073ession":"reviewer"}`,
+		`{"session":"reviewer"}{}`,
+	} {
+		if err := decodeRuntimeJSON([]byte(response), &runtimeResponse{}); err == nil {
+			t.Errorf("неоднозначный ответ принят %s", response)
+		}
+	}
+}

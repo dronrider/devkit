@@ -34,12 +34,14 @@
       "В e377f5174 прежние имена тестовой Debian-оболочки разделены: service_user из второго аргумента идёт в runuser и systemd, project_checkout используется Git, service_suffix строит имя unit, install_profile_from_bundle явно устанавливает профиль. Риск постоянно растущего журнала закрыт на 4ddc5a5be с проверкой реального сокета; e377f5174 заранее отвергает ограничение ниже трёх в локальной установке.",
       "Оболочка Ubuntu из e810bf365 прогнана с безопасным исполняемым заменителем parallel.py: при успехе код 0 и весь лог; при падении код 1, весь лог 14 строк и аннотация первых 12 совпадений с разделителями %0A; при отсутствии имени ошибка с подсказкой. Этим проверена только оболочка, не полный набор реальных Go-тестов.",
       "9dedae330 меняет только синтетический armStand: user.name и user.email назначаются git config --local перед первым коммитом во временном тестовом каталоге. Независимый Linux-проверяющий подтвердил отказ без идентичности на базе и кандидате и успех 3/3 с ней; поставляемые команды не меняются.",
-      "Родитель получил из публичного GitHub REST job 158088162026, runtime-macos completed success на e377f5174c. Сценарий и соответствующий шаг CI затем не менялись до e87527f69. Проверены исполняемые утверждения: ранний отказ лимиту 1 без JSON/state, установка с umask 077, повтор с тем же UID и ключом, чужой UID, повтор после launchd, положительный и конфликтный doctor, два разных подписанных SHA и устаревший отчёт. Сырой лог job недоступен; сопоставлен его итог с исходным сценарием. https://github.com/dronrider/devkit/actions/runs/51184739189/job/158088162026"
+      "Родитель получил из публичного GitHub REST job 158088162026, runtime-macos completed success на e377f5174c. Сценарий и соответствующий шаг CI затем не менялись до e87527f69. Проверены исполняемые утверждения: ранний отказ лимиту 1 без JSON/state, установка с umask 077, повтор с тем же UID и ключом, чужой UID, повтор после launchd, положительный и конфликтный doctor, два разных подписанных SHA и устаревший отчёт. Сырой лог job недоступен; сопоставлен его итог с исходным сценарием. https://github.com/dronrider/devkit/actions/runs/51184739189/job/158088162026",
+      "На 4a3766cc9 во временном Git-клоне проверен runtime_setup_bundle_checksum для local и team: вычислен точный SHA-256, изменение одних пробельных байтов меняет результат, чужой checkout отвергнут. Для check_runtime_profile безопасный заменитель agentctl подтвердил разные argv при именованных probe=False и probe=True. Прежние имена устранены без изменения нормального поведения CLI.",
+      "На версии кода до двух локальных переименований независимый четырёхшаговый rehearse, полный internal/reviewaudit и 14 тестов audit_progress прошли по подтверждению исполнителя. Ubuntu на 9dedae330 завершила Go-модули tools и перешла к шагу аудита; это не утверждение об исходе всей работы CI."
     ]
   },
   "base_sha": "7a540264b835acb76507372697d8f64b9c572f04",
-  "code_hash": "9e67c29f3c4aec0d6adc82c0d04050cfd1ff45afc9a1b54f30f8500da8fbde6a",
-  "head_sha": "e87527f69fa785a85e352d6c9e2a3aaaec0d593a",
+  "code_hash": "560861534d52c6e57f30d49a8f20e2ac093774ea038beeccd73262088cd209a9",
+  "head_sha": "4a3766cc9a994f5182e0716beec019611e600193",
   "id": "DK-1836",
   "rules": [
     {
@@ -843,7 +845,7 @@
         },
         {
           "object": "Привязка установочного пакета к клону",
-          "location": "tools/devkitctl/devkitctl.py:3196",
+          "location": "tools/devkitctl/devkitctl.py:3197",
           "result": "checked",
           "observation": "Из комплекта читается origin, точная строка сверяется со значением локального origin выбранного клона. В режиме local ещё совпадает checkout, а agentctl повторяет сверку от имени настроенного разработчика и с окружением системной команды. На e50e0188f прямой CLI с обычным командным комплектом для другого проекта вернул 1 с сообщением о несовпадении origin до sudo. tools/agentctl/attest_service.go:68 повторно сверяет переданную контрольную сумму пакета перед установкой."
         },
@@ -855,7 +857,7 @@
         },
         {
           "object": "Быстрая диагностика, проба и восстановление",
-          "location": "tools/devkitctl/devkitctl.py:3460",
+          "location": "tools/devkitctl/devkitctl.py:3461",
           "result": "checked",
           "observation": "Для корп-клона doctor берёт исходный Git-клон, а не каталог правил сбоку. По умолчанию при наличии системного каталога передаётся --if-configured, с явным --runtime передаётся --probe. Восстановление включается только --fix при наличии установки службы. После подходящего успешного восстановления проверка уже сделана в apply, после отказа второй вход не маскирует причину. RuntimeProfileStatusTest перепроверил разные аргументы, вывод и код отказа. Если выбран --layout, main запускает только layout_only, как обещает справка о режиме раскладки."
         },
@@ -897,7 +899,7 @@
         },
         {
           "object": "doctor --layout --runtime",
-          "location": "tools/devkitctl/devkitctl.py:4101",
+          "location": "tools/devkitctl/devkitctl.py:4102",
           "observation": "До de9bff891 реальный `doctor --layout --runtime` возвращал 0 без пробы. На de9bff891 тот же вход отвергнут argparse до диагностики с кодом 2 и обоими именами флагов; отдельный `doctor --layout` вернул 0. Регрессия test_doctor_rejects_runtime_with_layout проверяет отсутствие вызова doctor, layout_only и log_run. Синопсис README:25 показывает взаимоисключение.",
           "result": "checked"
         },
@@ -998,7 +1000,7 @@
         },
         {
           "object": "Умолчания установщика и doctor",
-          "location": "tools/devkitctl/devkitctl.py:4099",
+          "location": "tools/devkitctl/devkitctl.py:4100",
           "result": "checked",
           "observation": "--fix и --runtime по умолчанию выключены; `--layout` выбирает самостоятельный осмотр раскладки. Явный режим установки приоритетен, TTY без выбора предлагает local. Защищённый бинарь администратора имеет умолчание /usr/local/bin/agentctl, а PATH используется для пользовательских стадий."
         }
@@ -1023,7 +1025,7 @@
       "evidence": [
         {
           "object": "doctor --layout --runtime",
-          "location": "tools/devkitctl/devkitctl.py:4101",
+          "location": "tools/devkitctl/devkitctl.py:4102",
           "observation": "До de9bff891 реальный `doctor --layout --runtime` возвращал 0 без пробы. На de9bff891 тот же вход отвергнут argparse до диагностики с кодом 2 и обоими именами флагов; отдельный `doctor --layout` вернул 0. Регрессия test_doctor_rejects_runtime_with_layout проверяет отсутствие вызова doctor, layout_only и log_run. Синопсис README:25 показывает взаимоисключение.",
           "result": "checked"
         },
@@ -7389,6 +7391,2215 @@
             "consumer_at": "tools/agentctl/testdata/attest-macos.sh:264",
             "consumer": "Цикл проверяет SHA относительно предыдущего отчёта для каждого вида наблюдения."
           }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3188#runtime_setup_bundle_checksum",
+          "location": "tools/devkitctl/devkitctl.py:3188",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет принятие установочного комплекта в указанном клоне, вычисляет и возвращает SHA-256 именно прочитанных байтов. Вызывающая сторона добавляет её в argv администратора.",
+          "symbol": "runtime_setup_bundle_checksum",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "meaning": "Независимый наблюдатель",
+              "location": "tools/devkitctl/devkitctl.py:3167",
+              "fact": "Контрольная сумма потребляется в обоих входах установки наблюдателя.",
+              "result": "checked"
+            },
+            {
+              "word": "setup",
+              "meaning": "Вход установки",
+              "location": "tools/devkitctl/devkitctl.py:3168",
+              "fact": "argv привязывает путь комплекта к рассчитанной сумме.",
+              "result": "checked"
+            },
+            {
+              "word": "bundle",
+              "meaning": "Файл установочного комплекта",
+              "location": "tools/devkitctl/devkitctl.py:3190",
+              "fact": "Сумма рассчитана по байтам файла, проверенного для origin текущего клона.",
+              "result": "checked"
+            },
+            {
+              "word": "checksum",
+              "meaning": "Шестнадцатеричный SHA-256",
+              "location": "tools/devkitctl/devkitctl.py:3210",
+              "fact": "Функция возвращает точную контрольную сумму принятых байтов.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3188#runtime_setup_bundle_checksum",
+          "location": "tools/devkitctl/devkitctl.py:3188",
+          "check": "result",
+          "result": "checked",
+          "observation": "Команда записывает checksum в свой массив args и только после этого вызывает установщик. В живом временном Git-клоне допустимы local и team; изменение только пробела меняет возвращаемую сумму, а чужой checkout отвергается.",
+          "result_evidence": {
+            "word": "checksum",
+            "returned": "checksum содержит строку из 64 шестнадцатеричных знаков. Полное выражение hashlib.sha256(body).hexdigest().",
+            "return_at": "tools/devkitctl/devkitctl.py:3210",
+            "consumer": "Команда записывает checksum в свой массив args и только после этого вызывает установщик. В живом временном Git-клоне допустимы local и team; изменение только пробела меняет возвращаемую сумму, а чужой checkout отвергается.",
+            "consumer_at": "tools/devkitctl/devkitctl.py:3168"
+          },
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "setup",
+              "bundle",
+              "checksum"
+            ],
+            "actual": "checksum",
+            "actual_at": "tools/devkitctl/devkitctl.py:3162",
+            "equivalent_at": "tools/devkitctl/devkitctl.py:3162"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3188#runtime_setup_bundle_checksum",
+          "location": "tools/devkitctl/devkitctl.py:3188",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция читает файл в режиме rb, запрашивает только git config --get-all и вычисляет строку. Системный профиль, клонированный репозиторий и исходный файл она не меняет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3089#check_runtime_profile",
+          "location": "tools/devkitctl/devkitctl.py:3089",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Обычный осмотр и активная проверка выбираются явно параметром probe, обязательным по имени. Функция возвращает пару диагностик и сообщения читателю.",
+          "symbol": "check_runtime_profile",
+          "word_checks": [
+            {
+              "word": "check",
+              "meaning": "Проверка либо проба",
+              "location": "tools/devkitctl/devkitctl.py:3094",
+              "fact": "Имя охватывает чтение при probe=False и активный запрос при probe=True.",
+              "result": "checked"
+            },
+            {
+              "word": "runtime",
+              "meaning": "Независимый исполнитель",
+              "location": "tools/devkitctl/devkitctl.py:3093",
+              "fact": "Используется штатный вход наблюдателя.",
+              "result": "checked"
+            },
+            {
+              "word": "profile",
+              "meaning": "Профиль текущего клона",
+              "location": "tools/devkitctl/devkitctl.py:3097",
+              "fact": "Без запроса активной пробы выполняется проверка подключённого профиля.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3089#check_runtime_profile",
+          "location": "tools/devkitctl/devkitctl.py:3089",
+          "check": "result",
+          "result": "pending",
+          "observation": "Валидация имени и фактическая пара из списка ошибок и сообщения уже прослежены в doctor; каким структурированным доказательством отразить обе ветви возврата вместе, если проверяющий Python-формат принимает идентификатор результата, а здесь используется распаковка пары?",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/devkitctl.py:3470",
+                "text": "Валидация имени и фактическая пара из списка ошибок и сообщения уже прослежены в doctor; каким структурированным доказательством отразить обе ветви возврата вместе, если проверяющий Python-формат принимает идентификатор результата, а здесь используется распаковка пары?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3089#check_runtime_profile",
+          "location": "tools/devkitctl/devkitctl.py:3089",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Активный вариант вызывает Go-обработчик, который сохраняет одноразовое назначение, пассивный вариант не выполняет наблюдение. Как сопоставить групповую запись журнала действия с этой Python-командой отдельным проверяемым артефактом?",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/devkitctl.py:3095",
+                "text": "Активный вариант вызывает Go-обработчик, который сохраняет одноразовое назначение, пассивный вариант не выполняет наблюдение. Как сопоставить групповую запись журнала действия с этой Python-командой отдельным проверяемым артефактом?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3111#protected_admin_agentctl",
+          "location": "tools/devkitctl/devkitctl.py:3111",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Возвращает физический Path выбранной администраторской программы после подтверждения владельца и прав записи у программы и каталогов. Режим не запускает программу.",
+          "symbol": "protected_admin_agentctl",
+          "word_checks": [
+            {
+              "word": "protected",
+              "meaning": "Закрытый для записи группы и остальных",
+              "location": "tools/devkitctl/devkitctl.py:3114",
+              "fact": "Проверяется владелец и возможность записи во всю цепочку пути.",
+              "result": "checked"
+            },
+            {
+              "word": "admin",
+              "meaning": "Системный владелец",
+              "location": "tools/devkitctl/devkitctl.py:3114",
+              "fact": "Для прохода UID владельца должен быть 0.",
+              "result": "checked"
+            },
+            {
+              "word": "agentctl",
+              "meaning": "Путь программы, настроенной как agentctl",
+              "location": "tools/devkitctl/devkitctl.py:3134",
+              "fact": "Этот же путь передают вместо пользовательского PATH при применении ремонта.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3111#protected_admin_agentctl",
+          "location": "tools/devkitctl/devkitctl.py:3111",
+          "check": "result",
+          "result": "checked",
+          "observation": "При применении ремонта тот же Path без подмены приводится к строке и становится argv[0] доверенного вызова. Тест проверяет противопоставление пользовательского и администраторского путей.",
+          "result_evidence": {
+            "word": "agentctl",
+            "returned": "executable содержит полный физический путь файла как pathlib.Path.",
+            "return_at": "tools/devkitctl/devkitctl.py:3116",
+            "consumer": "При применении ремонта тот же Path без подмены приводится к строке и становится argv[0] доверенного вызова. Тест проверяет противопоставление пользовательского и администраторского путей.",
+            "consumer_at": "tools/devkitctl/devkitctl.py:3134"
+          },
+          "object_comparison": {
+            "expected": [
+              "protected",
+              "admin",
+              "agentctl"
+            ],
+            "actual": "executable",
+            "actual_at": "tools/devkitctl/devkitctl.py:3133",
+            "equivalent_at": "tools/devkitctl/devkitctl.py:3133"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3111#protected_admin_agentctl",
+          "location": "tools/devkitctl/devkitctl.py:3111",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция разрешает путь, читает тип файла и его метаданные. Запись и запуск принадлежат вызывающему коду."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3119#repair_runtime_profile",
+          "location": "tools/devkitctl/devkitctl.py:3119",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Сначала просит пользовательский процесс спланировать ремонт, валидирует ID проекта и только после нужной пробы поднимает права для записи существующего локального профиля.",
+          "symbol": "repair_runtime_profile",
+          "word_checks": [
+            {
+              "word": "repair",
+              "meaning": "Условное восстановление",
+              "location": "tools/devkitctl/devkitctl.py:3134",
+              "fact": "Применение запускается только после имеющегося плана.",
+              "result": "checked"
+            },
+            {
+              "word": "runtime",
+              "meaning": "Установленная системная служба",
+              "location": "tools/devkitctl/devkitctl.py:3124",
+              "fact": "Планирует только независимая служба с уже закреплённым доверием.",
+              "result": "checked"
+            },
+            {
+              "word": "profile",
+              "meaning": "Публичное описание local",
+              "location": "tools/devkitctl/devkitctl.py:3465",
+              "fact": "После ремонта doctor обрабатывает либо вывод о записи профиля, либо список причин.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3119#repair_runtime_profile",
+          "location": "tools/devkitctl/devkitctl.py:3119",
+          "check": "result",
+          "result": "pending",
+          "observation": "Ремонт возвращает пустую пару при отсутствии плана, список причин при отказе и текст успешной публикации. Как представить оба результата распаковки отдельными проверяемыми чтениями в ветвях doctor?",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/devkitctl.py:3465",
+                "text": "Ремонт возвращает пустую пару при отсутствии плана, список причин при отказе и текст успешной публикации. Как представить оба результата распаковки отдельными проверяемыми чтениями в ветвях doctor?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3119#repair_runtime_profile",
+          "location": "tools/devkitctl/devkitctl.py:3119",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Путь включает промежуточный план и Go apply: какой наблюдаемый системный JSON и существующий ключ связывают фактический исход публикации с этим subprocess.run в позитиве и конфликте?",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/devkitctl.py:3137",
+                "text": "Путь включает промежуточный план и Go apply: какой наблюдаемый системный JSON и существующий ключ связывают фактический исход публикации с этим subprocess.run в позитиве и конфликте?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3146#setup_runtime_project",
+          "location": "tools/devkitctl/devkitctl.py:3146",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Подключает наблюдателя к клону по комплекту: локальная установка службы или установка доверия для team с последующей подписанной пробой.",
+          "symbol": "setup_runtime_project",
+          "word_checks": [
+            {
+              "word": "setup",
+              "meaning": "Установить и проверить",
+              "location": "tools/devkitctl/devkitctl.py:3167",
+              "fact": "Выбор разного административного входа определяется режимом, успех охватывает проверку.",
+              "result": "checked"
+            },
+            {
+              "word": "runtime",
+              "meaning": "Независимая проверка",
+              "location": "tools/devkitctl/devkitctl.py:3180",
+              "fact": "Командный режим после установки запрашивает активную пробу.",
+              "result": "checked"
+            },
+            {
+              "word": "project",
+              "meaning": "Выбранный клон",
+              "location": "tools/devkitctl/devkitctl.py:3147",
+              "fact": "Привязка к repo проверяется перед установкой; helper годится для new и runtime-setup.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3146#setup_runtime_project",
+          "location": "tools/devkitctl/devkitctl.py:3146",
+          "check": "result",
+          "result": "checked",
+          "observation": "Парсер runtime-setup переносит исход функции целиком в rc общего CLI; при отказе без клона или неверном режиме применяется 2, при обычном рабочем выходе 0, при отказе установки или пробы 1.",
+          "result_evidence": {
+            "word": "project",
+            "returned": "rc содержит целочисленный код 0, 1 или 2. В режиме team код 0 или 1 зависит от результата пробы.",
+            "return_at": "tools/devkitctl/devkitctl.py:3185",
+            "consumer": "Парсер runtime-setup переносит исход функции целиком в rc общего CLI; при отказе без клона или неверном режиме применяется 2, при обычном рабочем выходе 0, при отказе установки или пробы 1.",
+            "consumer_at": "tools/devkitctl/devkitctl.py:4229"
+          },
+          "object_comparison": {
+            "expected": [
+              "setup",
+              "runtime",
+              "project"
+            ],
+            "actual": "rc",
+            "actual_at": "tools/devkitctl/devkitctl.py:4229",
+            "equivalent_at": "tools/devkitctl/devkitctl.py:4229"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3146#setup_runtime_project",
+          "location": "tools/devkitctl/devkitctl.py:3146",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Установка local создаёт системную службу и профиль, team пишет только открытое доверие. Как отдельно связать файловые и служебные эффекты двух команд с Python-вызовом и записать их межъязыковым доказательством?",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/devkitctl.py:3174",
+                "text": "Установка local создаёт системную службу и профиль, team пишет только открытое доверие. Как отдельно связать файловые и служебные эффекты двух команд с Python-вызовом и записать их межъязыковым доказательством?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3093#args",
+          "location": "tools/devkitctl/devkitctl.py:3093",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Аргументы вызова agentctl для данного клона, далее дополняются --probe/--if-configured и при необходимости --active-only.",
+          "symbol": "args",
+          "word_checks": [
+            {
+              "word": "args",
+              "meaning": "args",
+              "location": "tools/devkitctl/devkitctl.py:3101",
+              "fact": "Аргументы вызова agentctl для данного клона, далее дополняются --probe/--if-configured и при необходимости --active-only.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3093#args",
+          "location": "tools/devkitctl/devkitctl.py:3093",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3093#args",
+          "location": "tools/devkitctl/devkitctl.py:3093",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Аргументы вызова agentctl для данного клона, далее дополняются --probe/--if-configured и при необходимости --active-only.",
+          "object_comparison": {
+            "expected": [
+              "args"
+            ],
+            "actual": "args",
+            "actual_at": "tools/devkitctl/devkitctl.py:3093"
+          },
+          "write_evidence": {
+            "word": "args",
+            "target": "args",
+            "value": "[agentctl, \"-C\", str(root), \"attest-status\"]",
+            "write_at": "tools/devkitctl/devkitctl.py:3093"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3113#permissions",
+          "location": "tools/devkitctl/devkitctl.py:3113",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Ленивый перечень метаданных прав файла и всех родителей; используется в проверке UID и полного запрета записи посторонним.",
+          "symbol": "permissions",
+          "word_checks": [
+            {
+              "word": "permissions",
+              "meaning": "permissions",
+              "location": "tools/devkitctl/devkitctl.py:3114",
+              "fact": "Ленивый перечень метаданных прав файла и всех родителей; используется в проверке UID и полного запрета записи посторонним.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3113#permissions",
+          "location": "tools/devkitctl/devkitctl.py:3113",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3113#permissions",
+          "location": "tools/devkitctl/devkitctl.py:3113",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Ленивый перечень метаданных прав файла и всех родителей; используется в проверке UID и полного запрета записи посторонним.",
+          "object_comparison": {
+            "expected": [
+              "permissions"
+            ],
+            "actual": "permissions",
+            "actual_at": "tools/devkitctl/devkitctl.py:3113"
+          },
+          "write_evidence": {
+            "word": "permissions",
+            "target": "permissions",
+            "value": "(p.stat() for p in (executable, *executable.parents))",
+            "write_at": "tools/devkitctl/devkitctl.py:3113"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3112#executable",
+          "location": "tools/devkitctl/devkitctl.py:3112",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Физический путь исполняемого файла после раскрытия пути и ссылок; возвращается при разрешённом владельце и режиме записи.",
+          "symbol": "executable",
+          "word_checks": [
+            {
+              "word": "executable",
+              "meaning": "executable",
+              "location": "tools/devkitctl/devkitctl.py:3116",
+              "fact": "Физический путь исполняемого файла после раскрытия пути и ссылок; возвращается при разрешённом владельце и режиме записи.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3112#executable",
+          "location": "tools/devkitctl/devkitctl.py:3112",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3112#executable",
+          "location": "tools/devkitctl/devkitctl.py:3112",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Физический путь исполняемого файла после раскрытия пути и ссылок; возвращается при разрешённом владельце и режиме записи.",
+          "object_comparison": {
+            "expected": [
+              "executable"
+            ],
+            "actual": "executable",
+            "actual_at": "tools/devkitctl/devkitctl.py:3112"
+          },
+          "write_evidence": {
+            "word": "executable",
+            "target": "executable",
+            "value": "Path(path).expanduser().resolve(strict=True)",
+            "write_at": "tools/devkitctl/devkitctl.py:3112"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3124#plan",
+          "location": "tools/devkitctl/devkitctl.py:3124",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Результат запуска стадии плана: код и stderr для отказа, stdout для ID или штатного пропуска.",
+          "symbol": "plan",
+          "word_checks": [
+            {
+              "word": "plan",
+              "meaning": "plan",
+              "location": "tools/devkitctl/devkitctl.py:3128",
+              "fact": "Результат запуска стадии плана: код и stderr для отказа, stdout для ID или штатного пропуска.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3124#plan",
+          "location": "tools/devkitctl/devkitctl.py:3124",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3124#plan",
+          "location": "tools/devkitctl/devkitctl.py:3124",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Результат запуска стадии плана: код и stderr для отказа, stdout для ID или штатного пропуска.",
+          "object_comparison": {
+            "expected": [
+              "plan"
+            ],
+            "actual": "plan",
+            "actual_at": "tools/devkitctl/devkitctl.py:3124"
+          },
+          "write_evidence": {
+            "word": "plan",
+            "target": "plan",
+            "value": "subprocess.run([agentctl, \"attest-repair-local\", \"--plan\", str(root)], ...)",
+            "write_at": "tools/devkitctl/devkitctl.py:3124"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3128#project",
+          "location": "tools/devkitctl/devkitctl.py:3128",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "64-символьный системный ID проекта из плана, сравнивается с требуемым форматом перед включением в args административной стадии.",
+          "symbol": "project",
+          "word_checks": [
+            {
+              "word": "project",
+              "meaning": "project",
+              "location": "tools/devkitctl/devkitctl.py:3134",
+              "fact": "64-символьный системный ID проекта из плана, сравнивается с требуемым форматом перед включением в args административной стадии.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3128#project",
+          "location": "tools/devkitctl/devkitctl.py:3128",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3128#project",
+          "location": "tools/devkitctl/devkitctl.py:3128",
+          "check": "writes",
+          "result": "checked",
+          "observation": "64-символьный системный ID проекта из плана, сравнивается с требуемым форматом перед включением в args административной стадии.",
+          "object_comparison": {
+            "expected": [
+              "project"
+            ],
+            "actual": "project",
+            "actual_at": "tools/devkitctl/devkitctl.py:3128"
+          },
+          "write_evidence": {
+            "word": "project",
+            "target": "project",
+            "value": "plan.stdout.strip()",
+            "write_at": "tools/devkitctl/devkitctl.py:3128"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3137#repair",
+          "location": "tools/devkitctl/devkitctl.py:3137",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Результат запуска стадии фактического ремонта, проверяется по returncode, stdout и stderr.",
+          "symbol": "repair",
+          "word_checks": [
+            {
+              "word": "repair",
+              "meaning": "repair",
+              "location": "tools/devkitctl/devkitctl.py:3141",
+              "fact": "Результат запуска стадии фактического ремонта, проверяется по returncode, stdout и stderr.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3137#repair",
+          "location": "tools/devkitctl/devkitctl.py:3137",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3137#repair",
+          "location": "tools/devkitctl/devkitctl.py:3137",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Результат запуска стадии фактического ремонта, проверяется по returncode, stdout и stderr.",
+          "object_comparison": {
+            "expected": [
+              "repair"
+            ],
+            "actual": "repair",
+            "actual_at": "tools/devkitctl/devkitctl.py:3137"
+          },
+          "write_evidence": {
+            "word": "repair",
+            "target": "repair",
+            "value": "subprocess.run(args, cwd=\"/\", capture_output=True, text=True, timeout=28)",
+            "write_at": "tools/devkitctl/devkitctl.py:3137"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3139#diagnostic",
+          "location": "tools/devkitctl/devkitctl.py:3139",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Читаемая причина отказа администратора; пустой stderr получает заранее заданную причину.",
+          "symbol": "diagnostic",
+          "word_checks": [
+            {
+              "word": "diagnostic",
+              "meaning": "diagnostic",
+              "location": "tools/devkitctl/devkitctl.py:3140",
+              "fact": "Читаемая причина отказа администратора; пустой stderr получает заранее заданную причину.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3139#diagnostic",
+          "location": "tools/devkitctl/devkitctl.py:3139",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3139#diagnostic",
+          "location": "tools/devkitctl/devkitctl.py:3139",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Читаемая причина отказа администратора; пустой stderr получает заранее заданную причину.",
+          "object_comparison": {
+            "expected": [
+              "diagnostic"
+            ],
+            "actual": "diagnostic",
+            "actual_at": "tools/devkitctl/devkitctl.py:3139"
+          },
+          "write_evidence": {
+            "word": "diagnostic",
+            "target": "diagnostic",
+            "value": "repair.stderr.strip() or \"администратор не подтвердил восстановление\"",
+            "write_at": "tools/devkitctl/devkitctl.py:3139"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3161#bundle",
+          "location": "tools/devkitctl/devkitctl.py:3161",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Разрешённый системный путь файла установочного комплекта. Его валидируют и передают тому же установщику.",
+          "symbol": "bundle",
+          "word_checks": [
+            {
+              "word": "bundle",
+              "meaning": "bundle",
+              "location": "tools/devkitctl/devkitctl.py:3162",
+              "fact": "Разрешённый системный путь файла установочного комплекта. Его валидируют и передают тому же установщику.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3161#bundle",
+          "location": "tools/devkitctl/devkitctl.py:3161",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3161#bundle",
+          "location": "tools/devkitctl/devkitctl.py:3161",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Разрешённый системный путь файла установочного комплекта. Его валидируют и передают тому же установщику.",
+          "object_comparison": {
+            "expected": [
+              "bundle"
+            ],
+            "actual": "bundle",
+            "actual_at": "tools/devkitctl/devkitctl.py:3161"
+          },
+          "write_evidence": {
+            "word": "bundle",
+            "target": "bundle",
+            "value": "Path(config).expanduser().resolve(strict=True)",
+            "write_at": "tools/devkitctl/devkitctl.py:3161"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3162#checksum",
+          "location": "tools/devkitctl/devkitctl.py:3162",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "SHA-256 байтов принятого комплекта передаётся привилегированному установщику, который сравнивает её до применения.",
+          "symbol": "checksum",
+          "word_checks": [
+            {
+              "word": "checksum",
+              "meaning": "checksum",
+              "location": "tools/devkitctl/devkitctl.py:3168",
+              "fact": "SHA-256 байтов принятого комплекта передаётся привилегированному установщику, который сравнивает её до применения.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3162#checksum",
+          "location": "tools/devkitctl/devkitctl.py:3162",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3162#checksum",
+          "location": "tools/devkitctl/devkitctl.py:3162",
+          "check": "writes",
+          "result": "checked",
+          "observation": "SHA-256 байтов принятого комплекта передаётся привилегированному установщику, который сравнивает её до применения.",
+          "object_comparison": {
+            "expected": [
+              "checksum"
+            ],
+            "actual": "checksum",
+            "actual_at": "tools/devkitctl/devkitctl.py:3162"
+          },
+          "write_evidence": {
+            "word": "checksum",
+            "target": "checksum",
+            "value": "runtime_setup_bundle_checksum(root, mode, bundle)",
+            "write_at": "tools/devkitctl/devkitctl.py:3162"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3167#command",
+          "location": "tools/devkitctl/devkitctl.py:3167",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Имя подкоманды изготовителя профиля зависит от base mode; оно занимает позицию подкоманды в argv.",
+          "symbol": "command",
+          "word_checks": [
+            {
+              "word": "command",
+              "meaning": "command",
+              "location": "tools/devkitctl/devkitctl.py:3168",
+              "fact": "Имя подкоманды изготовителя профиля зависит от base mode; оно занимает позицию подкоманды в argv.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3167#command",
+          "location": "tools/devkitctl/devkitctl.py:3167",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3167#command",
+          "location": "tools/devkitctl/devkitctl.py:3167",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Имя подкоманды изготовителя профиля зависит от base mode; оно занимает позицию подкоманды в argv.",
+          "object_comparison": {
+            "expected": [
+              "command"
+            ],
+            "actual": "command",
+            "actual_at": "tools/devkitctl/devkitctl.py:3167"
+          },
+          "write_evidence": {
+            "word": "command",
+            "target": "command",
+            "value": "\"attest-setup-local\" if mode == \"local\" else \"attest-install\"",
+            "write_at": "tools/devkitctl/devkitctl.py:3167"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3174#completed",
+          "location": "tools/devkitctl/devkitctl.py:3174",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Результат завершённого внешнего процесса, код 0/не 0 определяет исход установки до отдельной team-пробы.",
+          "symbol": "completed",
+          "word_checks": [
+            {
+              "word": "completed",
+              "meaning": "completed",
+              "location": "tools/devkitctl/devkitctl.py:3179",
+              "fact": "Результат завершённого внешнего процесса, код 0/не 0 определяет исход установки до отдельной team-пробы.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3174#completed",
+          "location": "tools/devkitctl/devkitctl.py:3174",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3174#completed",
+          "location": "tools/devkitctl/devkitctl.py:3174",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Результат завершённого внешнего процесса, код 0/не 0 определяет исход установки до отдельной team-пробы.",
+          "object_comparison": {
+            "expected": [
+              "completed"
+            ],
+            "actual": "completed",
+            "actual_at": "tools/devkitctl/devkitctl.py:3174"
+          },
+          "write_evidence": {
+            "word": "completed",
+            "target": "completed",
+            "value": "subprocess.run(args, cwd=root, timeout=180)",
+            "write_at": "tools/devkitctl/devkitctl.py:3174"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3191#body",
+          "location": "tools/devkitctl/devkitctl.py:3191",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Неизменённые исходные байты комплекта, ограниченные сверху; те же байты разбираются и хешируются.",
+          "symbol": "body",
+          "word_checks": [
+            {
+              "word": "body",
+              "meaning": "body",
+              "location": "tools/devkitctl/devkitctl.py:3210",
+              "fact": "Неизменённые исходные байты комплекта, ограниченные сверху; те же байты разбираются и хешируются.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3191#body",
+          "location": "tools/devkitctl/devkitctl.py:3191",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3191#body",
+          "location": "tools/devkitctl/devkitctl.py:3191",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Неизменённые исходные байты комплекта, ограниченные сверху; те же байты разбираются и хешируются.",
+          "object_comparison": {
+            "expected": [
+              "body"
+            ],
+            "actual": "body",
+            "actual_at": "tools/devkitctl/devkitctl.py:3191"
+          },
+          "write_evidence": {
+            "word": "body",
+            "target": "body",
+            "value": "source.read(128 * 1024 + 1)",
+            "write_at": "tools/devkitctl/devkitctl.py:3191"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3194#data",
+          "location": "tools/devkitctl/devkitctl.py:3194",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Разобранный Python-объект того же JSON, проверяемый как словарь с origin и необходимыми полями текущего режима.",
+          "symbol": "data",
+          "word_checks": [
+            {
+              "word": "data",
+              "meaning": "data",
+              "location": "tools/devkitctl/devkitctl.py:3200",
+              "fact": "Разобранный Python-объект того же JSON, проверяемый как словарь с origin и необходимыми полями текущего режима.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3194#data",
+          "location": "tools/devkitctl/devkitctl.py:3194",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3194#data",
+          "location": "tools/devkitctl/devkitctl.py:3194",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Разобранный Python-объект того же JSON, проверяемый как словарь с origin и необходимыми полями текущего режима.",
+          "object_comparison": {
+            "expected": [
+              "data"
+            ],
+            "actual": "data",
+            "actual_at": "tools/devkitctl/devkitctl.py:3194"
+          },
+          "write_evidence": {
+            "word": "data",
+            "target": "data",
+            "value": "json.loads(body)",
+            "write_at": "tools/devkitctl/devkitctl.py:3194"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3203#checkout",
+          "location": "tools/devkitctl/devkitctl.py:3203",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Путь из поля checkout local, он обязан быть абсолютным и совпадать с физическим каталогом клона.",
+          "symbol": "checkout",
+          "word_checks": [
+            {
+              "word": "checkout",
+              "meaning": "checkout",
+              "location": "tools/devkitctl/devkitctl.py:3204",
+              "fact": "Путь из поля checkout local, он обязан быть абсолютным и совпадать с физическим каталогом клона.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3203#checkout",
+          "location": "tools/devkitctl/devkitctl.py:3203",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3203#checkout",
+          "location": "tools/devkitctl/devkitctl.py:3203",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь из поля checkout local, он обязан быть абсолютным и совпадать с физическим каталогом клона.",
+          "object_comparison": {
+            "expected": [
+              "checkout"
+            ],
+            "actual": "checkout",
+            "actual_at": "tools/devkitctl/devkitctl.py:3203"
+          },
+          "write_evidence": {
+            "word": "checkout",
+            "target": "checkout",
+            "value": "data.get(\"checkout\", \"\")",
+            "write_at": "tools/devkitctl/devkitctl.py:3203"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3207#profile",
+          "location": "tools/devkitctl/devkitctl.py:3207",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Вложенная конфигурация команды из комплекта, она должна иметь режим team.",
+          "symbol": "profile",
+          "word_checks": [
+            {
+              "word": "profile",
+              "meaning": "profile",
+              "location": "tools/devkitctl/devkitctl.py:3208",
+              "fact": "Вложенная конфигурация команды из комплекта, она должна иметь режим team.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3207#profile",
+          "location": "tools/devkitctl/devkitctl.py:3207",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3207#profile",
+          "location": "tools/devkitctl/devkitctl.py:3207",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Вложенная конфигурация команды из комплекта, она должна иметь режим team.",
+          "object_comparison": {
+            "expected": [
+              "profile"
+            ],
+            "actual": "profile",
+            "actual_at": "tools/devkitctl/devkitctl.py:3207"
+          },
+          "write_evidence": {
+            "word": "profile",
+            "target": "profile",
+            "value": "data.get(\"profile\")",
+            "write_at": "tools/devkitctl/devkitctl.py:3207"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3461#runtime_root",
+          "location": "tools/devkitctl/devkitctl.py:3461",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Корень реального клона для независимого профиля; при корп-связке выбирается клон с Git origin.",
+          "symbol": "runtime_root",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "meaning": "runtime",
+              "location": "tools/devkitctl/devkitctl.py:3465",
+              "fact": "Корень реального клона для независимого профиля; при корп-связке выбирается клон с Git origin.",
+              "result": "checked"
+            },
+            {
+              "word": "root",
+              "meaning": "root",
+              "location": "tools/devkitctl/devkitctl.py:3465",
+              "fact": "Корень реального клона для независимого профиля; при корп-связке выбирается клон с Git origin.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3461#runtime_root",
+          "location": "tools/devkitctl/devkitctl.py:3461",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3461#runtime_root",
+          "location": "tools/devkitctl/devkitctl.py:3461",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Корень реального клона для независимого профиля; при корп-связке выбирается клон с Git origin.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "root"
+            ],
+            "actual": "runtime_root",
+            "actual_at": "tools/devkitctl/devkitctl.py:3461"
+          },
+          "write_evidence": {
+            "word": "root",
+            "target": "runtime_root",
+            "value": "Path(clone) if clone else root",
+            "write_at": "tools/devkitctl/devkitctl.py:3461"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3463#runtime_fix",
+          "location": "tools/devkitctl/devkitctl.py:3463",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Условие запуска ремонта только с --fix при наличии системных настроек и переключения статуса профиля на active-only.",
+          "symbol": "runtime_fix",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "meaning": "runtime",
+              "location": "tools/devkitctl/devkitctl.py:3470",
+              "fact": "Условие запуска ремонта только с --fix при наличии системных настроек и переключения статуса профиля на active-only.",
+              "result": "checked"
+            },
+            {
+              "word": "fix",
+              "meaning": "fix",
+              "location": "tools/devkitctl/devkitctl.py:3470",
+              "fact": "Условие запуска ремонта только с --fix при наличии системных настроек и переключения статуса профиля на active-only.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3463#runtime_fix",
+          "location": "tools/devkitctl/devkitctl.py:3463",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:3463#runtime_fix",
+          "location": "tools/devkitctl/devkitctl.py:3463",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Условие запуска ремонта только с --fix при наличии системных настроек и переключения статуса профиля на active-only.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "fix"
+            ],
+            "actual": "runtime_fix",
+            "actual_at": "tools/devkitctl/devkitctl.py:3463"
+          },
+          "write_evidence": {
+            "word": "fix",
+            "target": "runtime_fix",
+            "value": "fix and os.path.lexists(\"/etc/devkit/style-services\")",
+            "write_at": "tools/devkitctl/devkitctl.py:3463"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4102#doctor_mode",
+          "location": "tools/devkitctl/devkitctl.py:4102",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Группа двух режимов doctor, которые argparse считает взаимоисключающими.",
+          "symbol": "doctor_mode",
+          "word_checks": [
+            {
+              "word": "doctor",
+              "meaning": "doctor",
+              "location": "tools/devkitctl/devkitctl.py:4103",
+              "fact": "Группа двух режимов doctor, которые argparse считает взаимоисключающими.",
+              "result": "checked"
+            },
+            {
+              "word": "mode",
+              "meaning": "mode",
+              "location": "tools/devkitctl/devkitctl.py:4103",
+              "fact": "Группа двух режимов doctor, которые argparse считает взаимоисключающими.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4102#doctor_mode",
+          "location": "tools/devkitctl/devkitctl.py:4102",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4102#doctor_mode",
+          "location": "tools/devkitctl/devkitctl.py:4102",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Группа двух режимов doctor, которые argparse считает взаимоисключающими.",
+          "object_comparison": {
+            "expected": [
+              "doctor",
+              "mode"
+            ],
+            "actual": "doctor_mode",
+            "actual_at": "tools/devkitctl/devkitctl.py:4102"
+          },
+          "write_evidence": {
+            "word": "mode",
+            "target": "doctor_mode",
+            "value": "d.add_mutually_exclusive_group()",
+            "write_at": "tools/devkitctl/devkitctl.py:4102"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4117#runtime_setup",
+          "location": "tools/devkitctl/devkitctl.py:4117",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Парсер команды, которая подключает наблюдатель и передаёт режим, каталог и обязательный комплект установщику.",
+          "symbol": "runtime_setup",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "meaning": "runtime",
+              "location": "tools/devkitctl/devkitctl.py:4120",
+              "fact": "Парсер команды, которая подключает наблюдатель и передаёт режим, каталог и обязательный комплект установщику.",
+              "result": "checked"
+            },
+            {
+              "word": "setup",
+              "meaning": "setup",
+              "location": "tools/devkitctl/devkitctl.py:4120",
+              "fact": "Парсер команды, которая подключает наблюдатель и передаёт режим, каталог и обязательный комплект установщику.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4117#runtime_setup",
+          "location": "tools/devkitctl/devkitctl.py:4117",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная переменная приобретает значение в сценарии. Отдельного возвращаемого результата у её объявления нет."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4117#runtime_setup",
+          "location": "tools/devkitctl/devkitctl.py:4117",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Парсер команды, которая подключает наблюдатель и передаёт режим, каталог и обязательный комплект установщику.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "setup"
+            ],
+            "actual": "runtime_setup",
+            "actual_at": "tools/devkitctl/devkitctl.py:4117"
+          },
+          "write_evidence": {
+            "word": "setup",
+            "target": "runtime_setup",
+            "value": "sub.add_parser(\"runtime-setup\", ...)",
+            "write_at": "tools/devkitctl/devkitctl.py:4117"
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4103#--layout",
+          "location": "tools/devkitctl/devkitctl.py:4103",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Ограничивает действие диагностикой раскладки; вариант взаимоисключён с --runtime.",
+          "symbol": "--layout",
+          "word_checks": [
+            {
+              "word": "layout",
+              "meaning": "layout",
+              "location": "tools/devkitctl/devkitctl.py:4103",
+              "fact": "Ограничивает действие диагностикой раскладки; вариант взаимоисключён с --runtime.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4103#--layout",
+          "location": "tools/devkitctl/devkitctl.py:4103",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4103#--layout",
+          "location": "tools/devkitctl/devkitctl.py:4103",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4105#--runtime",
+          "location": "tools/devkitctl/devkitctl.py:4105",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Запрашивает настоящую пробу независимого наблюдателя в привычном doctor.",
+          "symbol": "--runtime",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "meaning": "runtime",
+              "location": "tools/devkitctl/devkitctl.py:4105",
+              "fact": "Запрашивает настоящую пробу независимого наблюдателя в привычном doctor.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4105#--runtime",
+          "location": "tools/devkitctl/devkitctl.py:4105",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4105#--runtime",
+          "location": "tools/devkitctl/devkitctl.py:4105",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4107#--admin-agentctl",
+          "location": "tools/devkitctl/devkitctl.py:4107",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Явный абсолютный путь выпускаемого agentctl администратора.",
+          "symbol": "--admin-agentctl",
+          "word_checks": [
+            {
+              "word": "admin",
+              "meaning": "admin",
+              "location": "tools/devkitctl/devkitctl.py:4107",
+              "fact": "Явный абсолютный путь выпускаемого agentctl администратора.",
+              "result": "checked"
+            },
+            {
+              "word": "agentctl",
+              "meaning": "agentctl",
+              "location": "tools/devkitctl/devkitctl.py:4107",
+              "fact": "Явный абсолютный путь выпускаемого agentctl администратора.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4107#--admin-agentctl",
+          "location": "tools/devkitctl/devkitctl.py:4107",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4107#--admin-agentctl",
+          "location": "tools/devkitctl/devkitctl.py:4107",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4114#--runtime-config",
+          "location": "tools/devkitctl/devkitctl.py:4114",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Имя файла установочного комплекта наблюдателя при new.",
+          "symbol": "--runtime-config",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "meaning": "runtime",
+              "location": "tools/devkitctl/devkitctl.py:4114",
+              "fact": "Имя файла установочного комплекта наблюдателя при new.",
+              "result": "checked"
+            },
+            {
+              "word": "config",
+              "meaning": "config",
+              "location": "tools/devkitctl/devkitctl.py:4114",
+              "fact": "Имя файла установочного комплекта наблюдателя при new.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4114#--runtime-config",
+          "location": "tools/devkitctl/devkitctl.py:4114",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4114#--runtime-config",
+          "location": "tools/devkitctl/devkitctl.py:4114",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4115#--runtime-mode",
+          "location": "tools/devkitctl/devkitctl.py:4115",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Выбор local или team для устанавливаемого комплекта; без комплекта отвергается.",
+          "symbol": "--runtime-mode",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "meaning": "runtime",
+              "location": "tools/devkitctl/devkitctl.py:4115",
+              "fact": "Выбор local или team для устанавливаемого комплекта; без комплекта отвергается.",
+              "result": "checked"
+            },
+            {
+              "word": "mode",
+              "meaning": "mode",
+              "location": "tools/devkitctl/devkitctl.py:4115",
+              "fact": "Выбор local или team для устанавливаемого комплекта; без комплекта отвергается.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4115#--runtime-mode",
+          "location": "tools/devkitctl/devkitctl.py:4115",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4115#--runtime-mode",
+          "location": "tools/devkitctl/devkitctl.py:4115",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4116#--admin-agentctl",
+          "location": "tools/devkitctl/devkitctl.py:4116",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Явный абсолютный путь выпускаемого agentctl администратора.",
+          "symbol": "--admin-agentctl",
+          "word_checks": [
+            {
+              "word": "admin",
+              "meaning": "admin",
+              "location": "tools/devkitctl/devkitctl.py:4116",
+              "fact": "Явный абсолютный путь выпускаемого agentctl администратора.",
+              "result": "checked"
+            },
+            {
+              "word": "agentctl",
+              "meaning": "agentctl",
+              "location": "tools/devkitctl/devkitctl.py:4116",
+              "fact": "Явный абсолютный путь выпускаемого agentctl администратора.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4116#--admin-agentctl",
+          "location": "tools/devkitctl/devkitctl.py:4116",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4116#--admin-agentctl",
+          "location": "tools/devkitctl/devkitctl.py:4116",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4117#runtime-setup",
+          "location": "tools/devkitctl/devkitctl.py:4117",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Имя самостоятельного CLI-входа установки наблюдателя и проверки готовности.",
+          "symbol": "runtime-setup",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "meaning": "runtime",
+              "location": "tools/devkitctl/devkitctl.py:4117",
+              "fact": "Имя самостоятельного CLI-входа установки наблюдателя и проверки готовности.",
+              "result": "checked"
+            },
+            {
+              "word": "setup",
+              "meaning": "setup",
+              "location": "tools/devkitctl/devkitctl.py:4117",
+              "fact": "Имя самостоятельного CLI-входа установки наблюдателя и проверки готовности.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4117#runtime-setup",
+          "location": "tools/devkitctl/devkitctl.py:4117",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4117#runtime-setup",
+          "location": "tools/devkitctl/devkitctl.py:4117",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4119#--mode",
+          "location": "tools/devkitctl/devkitctl.py:4119",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Режим local или team при runtime-setup.",
+          "symbol": "--mode",
+          "word_checks": [
+            {
+              "word": "mode",
+              "meaning": "mode",
+              "location": "tools/devkitctl/devkitctl.py:4119",
+              "fact": "Режим local или team при runtime-setup.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4119#--mode",
+          "location": "tools/devkitctl/devkitctl.py:4119",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4119#--mode",
+          "location": "tools/devkitctl/devkitctl.py:4119",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4120#--config",
+          "location": "tools/devkitctl/devkitctl.py:4120",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Обязательный файл комплекта команды runtime-setup.",
+          "symbol": "--config",
+          "word_checks": [
+            {
+              "word": "config",
+              "meaning": "config",
+              "location": "tools/devkitctl/devkitctl.py:4120",
+              "fact": "Обязательный файл комплекта команды runtime-setup.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4120#--config",
+          "location": "tools/devkitctl/devkitctl.py:4120",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4120#--config",
+          "location": "tools/devkitctl/devkitctl.py:4120",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4121#--admin-agentctl",
+          "location": "tools/devkitctl/devkitctl.py:4121",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Явный абсолютный путь выпускаемого agentctl администратора.",
+          "symbol": "--admin-agentctl",
+          "word_checks": [
+            {
+              "word": "admin",
+              "meaning": "admin",
+              "location": "tools/devkitctl/devkitctl.py:4121",
+              "fact": "Явный абсолютный путь выпускаемого agentctl администратора.",
+              "result": "checked"
+            },
+            {
+              "word": "agentctl",
+              "meaning": "agentctl",
+              "location": "tools/devkitctl/devkitctl.py:4121",
+              "fact": "Явный абсолютный путь выпускаемого agentctl администратора.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4121#--admin-agentctl",
+          "location": "tools/devkitctl/devkitctl.py:4121",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Регистрация CLI-имени не возвращает прикладной объект вызывающему. Парсер строит общий Namespace, а действие выполняет отдельный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl.py:4121#--admin-agentctl",
+          "location": "tools/devkitctl/devkitctl.py:4121",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Объект задаёт текстовое имя параметра CLI. Опция передаёт значение входа, состояние меняет выбранный обработчик."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:77#RuntimeProfileStatusTest",
+          "location": "tools/devkitctl/devkitctl_test.py:77",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Семейство проверок статуса, активной пробы, профиля и административного вызова; объединено по одному публичному маршруту проверки и настройки.",
+          "symbol": "RuntimeProfileStatusTest",
+          "word_checks": [
+            {
+              "word": "Runtime",
+              "meaning": "Runtime",
+              "location": "tools/devkitctl/devkitctl_test.py:94",
+              "fact": "Семейство проверок статуса, активной пробы, профиля и административного вызова; объединено по одному публичному маршруту проверки и настройки.",
+              "result": "checked"
+            },
+            {
+              "word": "Profile",
+              "meaning": "Profile",
+              "location": "tools/devkitctl/devkitctl_test.py:94",
+              "fact": "Семейство проверок статуса, активной пробы, профиля и административного вызова; объединено по одному публичному маршруту проверки и настройки.",
+              "result": "checked"
+            },
+            {
+              "word": "Status",
+              "meaning": "Status",
+              "location": "tools/devkitctl/devkitctl_test.py:94",
+              "fact": "Семейство проверок статуса, активной пробы, профиля и административного вызова; объединено по одному публичному маршруту проверки и настройки.",
+              "result": "checked"
+            },
+            {
+              "word": "Test",
+              "meaning": "Test",
+              "location": "tools/devkitctl/devkitctl_test.py:94",
+              "fact": "Семейство проверок статуса, активной пробы, профиля и административного вызова; объединено по одному публичному маршруту проверки и настройки.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:77#RuntimeProfileStatusTest",
+          "location": "tools/devkitctl/devkitctl_test.py:77",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Это сценарий unittest. Проверяемый исход выражается assertions и статусом теста, а не прикладным возвращаемым результатом."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:77#RuntimeProfileStatusTest",
+          "location": "tools/devkitctl/devkitctl_test.py:77",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Проверки пользуются временными Git/JSON-фикстурами; какие записи реально принадлежат тесту и подготовке, и какие симулированы моками в этой цепочке?",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/devkitctl_test.py:94",
+                "text": "Проверки пользуются временными Git/JSON-фикстурами; какие записи реально принадлежат тесту и подготовке, и какие симулированы моками в этой цепочке?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:82#test_doctor_rejects_runtime_with_layout",
+          "location": "tools/devkitctl/devkitctl_test.py:82",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Несовместимая пара флагов должна остановиться с кодом 2 до действий диагностики.",
+          "symbol": "test_doctor_rejects_runtime_with_layout",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "test",
+              "location": "tools/devkitctl/devkitctl_test.py:85",
+              "fact": "Несовместимая пара флагов должна остановиться с кодом 2 до действий диагностики.",
+              "result": "checked"
+            },
+            {
+              "word": "doctor",
+              "meaning": "doctor",
+              "location": "tools/devkitctl/devkitctl_test.py:85",
+              "fact": "Несовместимая пара флагов должна остановиться с кодом 2 до действий диагностики.",
+              "result": "checked"
+            },
+            {
+              "word": "rejects",
+              "meaning": "rejects",
+              "location": "tools/devkitctl/devkitctl_test.py:85",
+              "fact": "Несовместимая пара флагов должна остановиться с кодом 2 до действий диагностики.",
+              "result": "checked"
+            },
+            {
+              "word": "runtime",
+              "meaning": "runtime",
+              "location": "tools/devkitctl/devkitctl_test.py:85",
+              "fact": "Несовместимая пара флагов должна остановиться с кодом 2 до действий диагностики.",
+              "result": "checked"
+            },
+            {
+              "word": "with",
+              "meaning": "with",
+              "location": "tools/devkitctl/devkitctl_test.py:85",
+              "fact": "Несовместимая пара флагов должна остановиться с кодом 2 до действий диагностики.",
+              "result": "checked"
+            },
+            {
+              "word": "layout",
+              "meaning": "layout",
+              "location": "tools/devkitctl/devkitctl_test.py:85",
+              "fact": "Несовместимая пара флагов должна остановиться с кодом 2 до действий диагностики.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:82#test_doctor_rejects_runtime_with_layout",
+          "location": "tools/devkitctl/devkitctl_test.py:82",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Это сценарий unittest. Проверяемый исход выражается assertions и статусом теста, а не прикладным возвращаемым результатом."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:82#test_doctor_rejects_runtime_with_layout",
+          "location": "tools/devkitctl/devkitctl_test.py:82",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Тест подменяет subprocess или переход к диагностике. В описанном входе эффект установки и изменения системной конфигурации не исполняются."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:94#test_profile_status_and_finding",
+          "location": "tools/devkitctl/devkitctl_test.py:94",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет пару статусного сообщения и списка ошибок, включая разные назначения probe.",
+          "symbol": "test_profile_status_and_finding",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "test",
+              "location": "tools/devkitctl/devkitctl_test.py:105",
+              "fact": "Проверяет пару статусного сообщения и списка ошибок, включая разные назначения probe.",
+              "result": "checked"
+            },
+            {
+              "word": "profile",
+              "meaning": "profile",
+              "location": "tools/devkitctl/devkitctl_test.py:105",
+              "fact": "Проверяет пару статусного сообщения и списка ошибок, включая разные назначения probe.",
+              "result": "checked"
+            },
+            {
+              "word": "status",
+              "meaning": "status",
+              "location": "tools/devkitctl/devkitctl_test.py:105",
+              "fact": "Проверяет пару статусного сообщения и списка ошибок, включая разные назначения probe.",
+              "result": "checked"
+            },
+            {
+              "word": "and",
+              "meaning": "and",
+              "location": "tools/devkitctl/devkitctl_test.py:105",
+              "fact": "Проверяет пару статусного сообщения и списка ошибок, включая разные назначения probe.",
+              "result": "checked"
+            },
+            {
+              "word": "finding",
+              "meaning": "finding",
+              "location": "tools/devkitctl/devkitctl_test.py:105",
+              "fact": "Проверяет пару статусного сообщения и списка ошибок, включая разные назначения probe.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:94#test_profile_status_and_finding",
+          "location": "tools/devkitctl/devkitctl_test.py:94",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Это сценарий unittest. Проверяемый исход выражается assertions и статусом теста, а не прикладным возвращаемым результатом."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:94#test_profile_status_and_finding",
+          "location": "tools/devkitctl/devkitctl_test.py:94",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Тест подменяет subprocess или переход к диагностике. В описанном входе эффект установки и изменения системной конфигурации не исполняются."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:117#test_profile_status_bounds_time",
+          "location": "tools/devkitctl/devkitctl_test.py:117",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Показывает отказ subprocess по выставленному таймауту и понятное диагностическое сообщение вызывающему.",
+          "symbol": "test_profile_status_bounds_time",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "test",
+              "location": "tools/devkitctl/devkitctl_test.py:121",
+              "fact": "Показывает отказ subprocess по выставленному таймауту и понятное диагностическое сообщение вызывающему.",
+              "result": "checked"
+            },
+            {
+              "word": "profile",
+              "meaning": "profile",
+              "location": "tools/devkitctl/devkitctl_test.py:121",
+              "fact": "Показывает отказ subprocess по выставленному таймауту и понятное диагностическое сообщение вызывающему.",
+              "result": "checked"
+            },
+            {
+              "word": "status",
+              "meaning": "status",
+              "location": "tools/devkitctl/devkitctl_test.py:121",
+              "fact": "Показывает отказ subprocess по выставленному таймауту и понятное диагностическое сообщение вызывающему.",
+              "result": "checked"
+            },
+            {
+              "word": "bounds",
+              "meaning": "bounds",
+              "location": "tools/devkitctl/devkitctl_test.py:121",
+              "fact": "Показывает отказ subprocess по выставленному таймауту и понятное диагностическое сообщение вызывающему.",
+              "result": "checked"
+            },
+            {
+              "word": "time",
+              "meaning": "time",
+              "location": "tools/devkitctl/devkitctl_test.py:121",
+              "fact": "Показывает отказ subprocess по выставленному таймауту и понятное диагностическое сообщение вызывающему.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:117#test_profile_status_bounds_time",
+          "location": "tools/devkitctl/devkitctl_test.py:117",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Это сценарий unittest. Проверяемый исход выражается assertions и статусом теста, а не прикладным возвращаемым результатом."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:117#test_profile_status_bounds_time",
+          "location": "tools/devkitctl/devkitctl_test.py:117",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Тест подменяет subprocess или переход к диагностике. В описанном входе эффект установки и изменения системной конфигурации не исполняются."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:128#test_repair_elevates_only_planned_project_with_admin_binary",
+          "location": "tools/devkitctl/devkitctl_test.py:128",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+          "symbol": "test_repair_elevates_only_planned_project_with_admin_binary",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "test",
+              "location": "tools/devkitctl/devkitctl_test.py:141",
+              "fact": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+              "result": "checked"
+            },
+            {
+              "word": "repair",
+              "meaning": "repair",
+              "location": "tools/devkitctl/devkitctl_test.py:141",
+              "fact": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+              "result": "checked"
+            },
+            {
+              "word": "elevates",
+              "meaning": "elevates",
+              "location": "tools/devkitctl/devkitctl_test.py:141",
+              "fact": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+              "result": "checked"
+            },
+            {
+              "word": "only",
+              "meaning": "only",
+              "location": "tools/devkitctl/devkitctl_test.py:141",
+              "fact": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+              "result": "checked"
+            },
+            {
+              "word": "planned",
+              "meaning": "planned",
+              "location": "tools/devkitctl/devkitctl_test.py:141",
+              "fact": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+              "result": "checked"
+            },
+            {
+              "word": "project",
+              "meaning": "project",
+              "location": "tools/devkitctl/devkitctl_test.py:141",
+              "fact": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+              "result": "checked"
+            },
+            {
+              "word": "with",
+              "meaning": "with",
+              "location": "tools/devkitctl/devkitctl_test.py:141",
+              "fact": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+              "result": "checked"
+            },
+            {
+              "word": "admin",
+              "meaning": "admin",
+              "location": "tools/devkitctl/devkitctl_test.py:141",
+              "fact": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+              "result": "checked"
+            },
+            {
+              "word": "binary",
+              "meaning": "binary",
+              "location": "tools/devkitctl/devkitctl_test.py:141",
+              "fact": "Проверяет аргументы обычного плана и повышенного apply, включая точный ID и двоичный файл из защищённого пути.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:128#test_repair_elevates_only_planned_project_with_admin_binary",
+          "location": "tools/devkitctl/devkitctl_test.py:128",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Это сценарий unittest. Проверяемый исход выражается assertions и статусом теста, а не прикладным возвращаемым результатом."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:128#test_repair_elevates_only_planned_project_with_admin_binary",
+          "location": "tools/devkitctl/devkitctl_test.py:128",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Тест подменяет subprocess или переход к диагностике. В описанном входе эффект установки и изменения системной конфигурации не исполняются."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:148#test_repair_skips_elevation_if_unrepairable",
+          "location": "tools/devkitctl/devkitctl_test.py:148",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Отключение, неподходящий ключ, пустой план и неверный ID остаются до повышенного вызова.",
+          "symbol": "test_repair_skips_elevation_if_unrepairable",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "test",
+              "location": "tools/devkitctl/devkitctl_test.py:165",
+              "fact": "Отключение, неподходящий ключ, пустой план и неверный ID остаются до повышенного вызова.",
+              "result": "checked"
+            },
+            {
+              "word": "repair",
+              "meaning": "repair",
+              "location": "tools/devkitctl/devkitctl_test.py:165",
+              "fact": "Отключение, неподходящий ключ, пустой план и неверный ID остаются до повышенного вызова.",
+              "result": "checked"
+            },
+            {
+              "word": "skips",
+              "meaning": "skips",
+              "location": "tools/devkitctl/devkitctl_test.py:165",
+              "fact": "Отключение, неподходящий ключ, пустой план и неверный ID остаются до повышенного вызова.",
+              "result": "checked"
+            },
+            {
+              "word": "elevation",
+              "meaning": "elevation",
+              "location": "tools/devkitctl/devkitctl_test.py:165",
+              "fact": "Отключение, неподходящий ключ, пустой план и неверный ID остаются до повышенного вызова.",
+              "result": "checked"
+            },
+            {
+              "word": "if",
+              "meaning": "if",
+              "location": "tools/devkitctl/devkitctl_test.py:165",
+              "fact": "Отключение, неподходящий ключ, пустой план и неверный ID остаются до повышенного вызова.",
+              "result": "checked"
+            },
+            {
+              "word": "unrepairable",
+              "meaning": "unrepairable",
+              "location": "tools/devkitctl/devkitctl_test.py:165",
+              "fact": "Отключение, неподходящий ключ, пустой план и неверный ID остаются до повышенного вызова.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:148#test_repair_skips_elevation_if_unrepairable",
+          "location": "tools/devkitctl/devkitctl_test.py:148",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Это сценарий unittest. Проверяемый исход выражается assertions и статусом теста, а не прикладным возвращаемым результатом."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:148#test_repair_skips_elevation_if_unrepairable",
+          "location": "tools/devkitctl/devkitctl_test.py:148",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Тест подменяет subprocess или переход к диагностике. В описанном входе эффект установки и изменения системной конфигурации не исполняются."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:170#test_doctor_calls_repair_only_with_fix",
+          "location": "tools/devkitctl/devkitctl_test.py:170",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Доктор вызывает восстановление только при --fix и печатает фактический исход; обычная диагностика профиль не ремонтирует.",
+          "symbol": "test_doctor_calls_repair_only_with_fix",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "test",
+              "location": "tools/devkitctl/devkitctl_test.py:190",
+              "fact": "Доктор вызывает восстановление только при --fix и печатает фактический исход; обычная диагностика профиль не ремонтирует.",
+              "result": "checked"
+            },
+            {
+              "word": "doctor",
+              "meaning": "doctor",
+              "location": "tools/devkitctl/devkitctl_test.py:190",
+              "fact": "Доктор вызывает восстановление только при --fix и печатает фактический исход; обычная диагностика профиль не ремонтирует.",
+              "result": "checked"
+            },
+            {
+              "word": "calls",
+              "meaning": "calls",
+              "location": "tools/devkitctl/devkitctl_test.py:190",
+              "fact": "Доктор вызывает восстановление только при --fix и печатает фактический исход; обычная диагностика профиль не ремонтирует.",
+              "result": "checked"
+            },
+            {
+              "word": "repair",
+              "meaning": "repair",
+              "location": "tools/devkitctl/devkitctl_test.py:190",
+              "fact": "Доктор вызывает восстановление только при --fix и печатает фактический исход; обычная диагностика профиль не ремонтирует.",
+              "result": "checked"
+            },
+            {
+              "word": "only",
+              "meaning": "only",
+              "location": "tools/devkitctl/devkitctl_test.py:190",
+              "fact": "Доктор вызывает восстановление только при --fix и печатает фактический исход; обычная диагностика профиль не ремонтирует.",
+              "result": "checked"
+            },
+            {
+              "word": "with",
+              "meaning": "with",
+              "location": "tools/devkitctl/devkitctl_test.py:190",
+              "fact": "Доктор вызывает восстановление только при --fix и печатает фактический исход; обычная диагностика профиль не ремонтирует.",
+              "result": "checked"
+            },
+            {
+              "word": "fix",
+              "meaning": "fix",
+              "location": "tools/devkitctl/devkitctl_test.py:190",
+              "fact": "Доктор вызывает восстановление только при --fix и печатает фактический исход; обычная диагностика профиль не ремонтирует.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:170#test_doctor_calls_repair_only_with_fix",
+          "location": "tools/devkitctl/devkitctl_test.py:170",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Это сценарий unittest. Проверяемый исход выражается assertions и статусом теста, а не прикладным возвращаемым результатом."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:170#test_doctor_calls_repair_only_with_fix",
+          "location": "tools/devkitctl/devkitctl_test.py:170",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Проверки пользуются временными Git/JSON-фикстурами; какие записи реально принадлежат тесту и подготовке, и какие симулированы моками в этой цепочке?",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/devkitctl_test.py:190",
+                "text": "Проверки пользуются временными Git/JSON-фикстурами; какие записи реально принадлежат тесту и подготовке, и какие симулированы моками в этой цепочке?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:202#test_team_setup_checks_signed_probe_as_developer",
+          "location": "tools/devkitctl/devkitctl_test.py:202",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "После административной установки вызывается проба в процессе разработчика; точный вызов probe=True проверяется отдельно.",
+          "symbol": "test_team_setup_checks_signed_probe_as_developer",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "test",
+              "location": "tools/devkitctl/devkitctl_test.py:214",
+              "fact": "После административной установки вызывается проба в процессе разработчика; точный вызов probe=True проверяется отдельно.",
+              "result": "checked"
+            },
+            {
+              "word": "team",
+              "meaning": "team",
+              "location": "tools/devkitctl/devkitctl_test.py:214",
+              "fact": "После административной установки вызывается проба в процессе разработчика; точный вызов probe=True проверяется отдельно.",
+              "result": "checked"
+            },
+            {
+              "word": "setup",
+              "meaning": "setup",
+              "location": "tools/devkitctl/devkitctl_test.py:214",
+              "fact": "После административной установки вызывается проба в процессе разработчика; точный вызов probe=True проверяется отдельно.",
+              "result": "checked"
+            },
+            {
+              "word": "checks",
+              "meaning": "checks",
+              "location": "tools/devkitctl/devkitctl_test.py:214",
+              "fact": "После административной установки вызывается проба в процессе разработчика; точный вызов probe=True проверяется отдельно.",
+              "result": "checked"
+            },
+            {
+              "word": "signed",
+              "meaning": "signed",
+              "location": "tools/devkitctl/devkitctl_test.py:214",
+              "fact": "После административной установки вызывается проба в процессе разработчика; точный вызов probe=True проверяется отдельно.",
+              "result": "checked"
+            },
+            {
+              "word": "probe",
+              "meaning": "probe",
+              "location": "tools/devkitctl/devkitctl_test.py:214",
+              "fact": "После административной установки вызывается проба в процессе разработчика; точный вызов probe=True проверяется отдельно.",
+              "result": "checked"
+            },
+            {
+              "word": "as",
+              "meaning": "as",
+              "location": "tools/devkitctl/devkitctl_test.py:214",
+              "fact": "После административной установки вызывается проба в процессе разработчика; точный вызов probe=True проверяется отдельно.",
+              "result": "checked"
+            },
+            {
+              "word": "developer",
+              "meaning": "developer",
+              "location": "tools/devkitctl/devkitctl_test.py:214",
+              "fact": "После административной установки вызывается проба в процессе разработчика; точный вызов probe=True проверяется отдельно.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:202#test_team_setup_checks_signed_probe_as_developer",
+          "location": "tools/devkitctl/devkitctl_test.py:202",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Это сценарий unittest. Проверяемый исход выражается assertions и статусом теста, а не прикладным возвращаемым результатом."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:202#test_team_setup_checks_signed_probe_as_developer",
+          "location": "tools/devkitctl/devkitctl_test.py:202",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Проверки пользуются временными Git/JSON-фикстурами; какие записи реально принадлежат тесту и подготовке, и какие симулированы моками в этой цепочке?",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/devkitctl_test.py:214",
+                "text": "Проверки пользуются временными Git/JSON-фикстурами; какие записи реально принадлежат тесту и подготовке, и какие симулированы моками в этой цепочке?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:218#test_setup_rejects_another_project_before_sudo",
+          "location": "tools/devkitctl/devkitctl_test.py:218",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Несовпадающий origin комплекта отвергнут до вызова sudo, subprocess вызывается только для чтения Git.",
+          "symbol": "test_setup_rejects_another_project_before_sudo",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "test",
+              "location": "tools/devkitctl/devkitctl_test.py:226",
+              "fact": "Несовпадающий origin комплекта отвергнут до вызова sudo, subprocess вызывается только для чтения Git.",
+              "result": "checked"
+            },
+            {
+              "word": "setup",
+              "meaning": "setup",
+              "location": "tools/devkitctl/devkitctl_test.py:226",
+              "fact": "Несовпадающий origin комплекта отвергнут до вызова sudo, subprocess вызывается только для чтения Git.",
+              "result": "checked"
+            },
+            {
+              "word": "rejects",
+              "meaning": "rejects",
+              "location": "tools/devkitctl/devkitctl_test.py:226",
+              "fact": "Несовпадающий origin комплекта отвергнут до вызова sudo, subprocess вызывается только для чтения Git.",
+              "result": "checked"
+            },
+            {
+              "word": "another",
+              "meaning": "another",
+              "location": "tools/devkitctl/devkitctl_test.py:226",
+              "fact": "Несовпадающий origin комплекта отвергнут до вызова sudo, subprocess вызывается только для чтения Git.",
+              "result": "checked"
+            },
+            {
+              "word": "project",
+              "meaning": "project",
+              "location": "tools/devkitctl/devkitctl_test.py:226",
+              "fact": "Несовпадающий origin комплекта отвергнут до вызова sudo, subprocess вызывается только для чтения Git.",
+              "result": "checked"
+            },
+            {
+              "word": "before",
+              "meaning": "before",
+              "location": "tools/devkitctl/devkitctl_test.py:226",
+              "fact": "Несовпадающий origin комплекта отвергнут до вызова sudo, subprocess вызывается только для чтения Git.",
+              "result": "checked"
+            },
+            {
+              "word": "sudo",
+              "meaning": "sudo",
+              "location": "tools/devkitctl/devkitctl_test.py:226",
+              "fact": "Несовпадающий origin комплекта отвергнут до вызова sudo, subprocess вызывается только для чтения Git.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:218#test_setup_rejects_another_project_before_sudo",
+          "location": "tools/devkitctl/devkitctl_test.py:218",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Это сценарий unittest. Проверяемый исход выражается assertions и статусом теста, а не прикладным возвращаемым результатом."
+        },
+        {
+          "object": "tools/devkitctl/devkitctl_test.py:218#test_setup_rejects_another_project_before_sudo",
+          "location": "tools/devkitctl/devkitctl_test.py:218",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Проверки пользуются временными Git/JSON-фикстурами; какие записи реально принадлежат тесту и подготовке, и какие симулированы моками в этой цепочке?",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/devkitctl_test.py:226",
+                "text": "Проверки пользуются временными Git/JSON-фикстурами; какие записи реально принадлежат тесту и подготовке, и какие симулированы моками в этой цепочке?"
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -7848,10 +10059,156 @@
           "reason": "Синопсисы и примеры ссылаются на команды и аргументы, объявленные через argparse в devkitctl.py; альтернативы --layout и --runtime в справке повторяют взаимоисключение в реализации. Документ не объявляет новые имена."
         },
         {
-          "path": "tools/devkitctl/devkitctl.py"
+          "path": "tools/devkitctl/devkitctl.py",
+          "objects": [
+            "tools/devkitctl/devkitctl.py:3188#runtime_setup_bundle_checksum",
+            "tools/devkitctl/devkitctl.py:3089#check_runtime_profile",
+            "tools/devkitctl/devkitctl.py:3111#protected_admin_agentctl",
+            "tools/devkitctl/devkitctl.py:3119#repair_runtime_profile",
+            "tools/devkitctl/devkitctl.py:3146#setup_runtime_project",
+            "tools/devkitctl/devkitctl.py:3093#args",
+            "tools/devkitctl/devkitctl.py:3113#permissions",
+            "tools/devkitctl/devkitctl.py:3112#executable",
+            "tools/devkitctl/devkitctl.py:3124#plan",
+            "tools/devkitctl/devkitctl.py:3128#project",
+            "tools/devkitctl/devkitctl.py:3137#repair",
+            "tools/devkitctl/devkitctl.py:3139#diagnostic",
+            "tools/devkitctl/devkitctl.py:3161#bundle",
+            "tools/devkitctl/devkitctl.py:3162#checksum",
+            "tools/devkitctl/devkitctl.py:3167#command",
+            "tools/devkitctl/devkitctl.py:3174#completed",
+            "tools/devkitctl/devkitctl.py:3191#body",
+            "tools/devkitctl/devkitctl.py:3194#data",
+            "tools/devkitctl/devkitctl.py:3203#checkout",
+            "tools/devkitctl/devkitctl.py:3207#profile",
+            "tools/devkitctl/devkitctl.py:3461#runtime_root",
+            "tools/devkitctl/devkitctl.py:3463#runtime_fix",
+            "tools/devkitctl/devkitctl.py:4102#doctor_mode",
+            "tools/devkitctl/devkitctl.py:4117#runtime_setup",
+            "tools/devkitctl/devkitctl.py:3213#doctor",
+            "tools/devkitctl/devkitctl.py:3089#root",
+            "tools/devkitctl/devkitctl.py:3089#probe",
+            "tools/devkitctl/devkitctl.py:3089#agentctl",
+            "tools/devkitctl/devkitctl.py:3089#active_only",
+            "tools/devkitctl/devkitctl.py:3090#agentctl",
+            "tools/devkitctl/devkitctl.py:3111#path",
+            "tools/devkitctl/devkitctl.py:3119#root",
+            "tools/devkitctl/devkitctl.py:3119#admin_agentctl",
+            "tools/devkitctl/devkitctl.py:3120#agentctl",
+            "tools/devkitctl/devkitctl.py:3142#e",
+            "tools/devkitctl/devkitctl.py:3146#start",
+            "tools/devkitctl/devkitctl.py:3146#mode",
+            "tools/devkitctl/devkitctl.py:3146#config",
+            "tools/devkitctl/devkitctl.py:3146#admin_agentctl",
+            "tools/devkitctl/devkitctl.py:3163#e",
+            "tools/devkitctl/devkitctl.py:3168#args",
+            "tools/devkitctl/devkitctl.py:3175#e",
+            "tools/devkitctl/devkitctl.py:3181#finding",
+            "tools/devkitctl/devkitctl.py:3188#root",
+            "tools/devkitctl/devkitctl.py:3188#mode",
+            "tools/devkitctl/devkitctl.py:3188#bundle",
+            "tools/devkitctl/devkitctl.py:3197#proc",
+            "tools/devkitctl/devkitctl.py:3213#start",
+            "tools/devkitctl/devkitctl.py:3213#fix",
+            "tools/devkitctl/devkitctl.py:3213#runtime",
+            "tools/devkitctl/devkitctl.py:3213#admin_agentctl",
+            "tools/devkitctl/devkitctl.py:3101#proc",
+            "tools/devkitctl/devkitctl.py:3133#executable",
+            "tools/devkitctl/devkitctl.py:3134#args",
+            "tools/devkitctl/devkitctl.py:3147#root",
+            "tools/devkitctl/devkitctl.py:3147#in_git",
+            "tools/devkitctl/devkitctl.py:3160#executable",
+            "tools/devkitctl/devkitctl.py:3170#action",
+            "tools/devkitctl/devkitctl.py:3172#args",
+            "tools/devkitctl/devkitctl.py:3180#findings",
+            "tools/devkitctl/devkitctl.py:3180#status",
+            "tools/devkitctl/devkitctl.py:3190#source",
+            "tools/devkitctl/devkitctl.py:4219#rc",
+            "tools/devkitctl/devkitctl.py:3113#p",
+            "tools/devkitctl/devkitctl.py:3136#args",
+            "tools/devkitctl/devkitctl.py:3153#mode",
+            "tools/devkitctl/devkitctl.py:3462#repair_findings",
+            "tools/devkitctl/devkitctl.py:3462#repaired",
+            "tools/devkitctl/devkitctl.py:3466#findings",
+            "tools/devkitctl/devkitctl.py:3471#findings",
+            "tools/devkitctl/devkitctl.py:3155#mode",
+            "tools/devkitctl/devkitctl.py:3465#repair_findings",
+            "tools/devkitctl/devkitctl.py:3465#repaired",
+            "tools/devkitctl/devkitctl.py:3470#cf",
+            "tools/devkitctl/devkitctl.py:3470#status",
+            "tools/devkitctl/devkitctl.py:3114#info",
+            "tools/devkitctl/devkitctl.py:4227#rc",
+            "tools/devkitctl/devkitctl.py:4229#rc",
+            "tools/devkitctl/devkitctl.py:4103#--layout",
+            "tools/devkitctl/devkitctl.py:4105#--runtime",
+            "tools/devkitctl/devkitctl.py:4107#--admin-agentctl",
+            "tools/devkitctl/devkitctl.py:4114#--runtime-config",
+            "tools/devkitctl/devkitctl.py:4115#--runtime-mode",
+            "tools/devkitctl/devkitctl.py:4116#--admin-agentctl",
+            "tools/devkitctl/devkitctl.py:4117#runtime-setup",
+            "tools/devkitctl/devkitctl.py:4119#--mode",
+            "tools/devkitctl/devkitctl.py:4120#--config",
+            "tools/devkitctl/devkitctl.py:4121#--admin-agentctl"
+          ],
+          "reason": "AST изменённых строк и ручное чтение парсера дают объявления функций, аргументов, локальных значений и открытых имён CLI. Одинаковое имя разных областей записано по каждой строке. Пустые заглушки параметров unittest не являются пользовательскими именами."
         },
         {
-          "path": "tools/devkitctl/devkitctl_test.py"
+          "path": "tools/devkitctl/devkitctl_test.py",
+          "objects": [
+            "tools/devkitctl/devkitctl_test.py:77#RuntimeProfileStatusTest",
+            "tools/devkitctl/devkitctl_test.py:82#test_doctor_rejects_runtime_with_layout",
+            "tools/devkitctl/devkitctl_test.py:94#test_profile_status_and_finding",
+            "tools/devkitctl/devkitctl_test.py:117#test_profile_status_bounds_time",
+            "tools/devkitctl/devkitctl_test.py:128#test_repair_elevates_only_planned_project_with_admin_binary",
+            "tools/devkitctl/devkitctl_test.py:148#test_repair_skips_elevation_if_unrepairable",
+            "tools/devkitctl/devkitctl_test.py:170#test_doctor_calls_repair_only_with_fix",
+            "tools/devkitctl/devkitctl_test.py:202#test_team_setup_checks_signed_probe_as_developer",
+            "tools/devkitctl/devkitctl_test.py:218#test_setup_rejects_another_project_before_sudo",
+            "tools/devkitctl/devkitctl_test.py:82#log_run",
+            "tools/devkitctl/devkitctl_test.py:82#layout_only",
+            "tools/devkitctl/devkitctl_test.py:82#doctor",
+            "tools/devkitctl/devkitctl_test.py:94#run_profile",
+            "tools/devkitctl/devkitctl_test.py:95#root",
+            "tools/devkitctl/devkitctl_test.py:117#run_profile",
+            "tools/devkitctl/devkitctl_test.py:128#run",
+            "tools/devkitctl/devkitctl_test.py:128#admin",
+            "tools/devkitctl/devkitctl_test.py:129#root",
+            "tools/devkitctl/devkitctl_test.py:130#project",
+            "tools/devkitctl/devkitctl_test.py:148#run",
+            "tools/devkitctl/devkitctl_test.py:148#admin",
+            "tools/devkitctl/devkitctl_test.py:149#root",
+            "tools/devkitctl/devkitctl_test.py:170#status",
+            "tools/devkitctl/devkitctl_test.py:170#repair",
+            "tools/devkitctl/devkitctl_test.py:171#lexists",
+            "tools/devkitctl/devkitctl_test.py:202#find_root",
+            "tools/devkitctl/devkitctl_test.py:202#run",
+            "tools/devkitctl/devkitctl_test.py:202#probe",
+            "tools/devkitctl/devkitctl_test.py:218#find_root",
+            "tools/devkitctl/devkitctl_test.py:218#run",
+            "tools/devkitctl/devkitctl_test.py:83#error",
+            "tools/devkitctl/devkitctl_test.py:83#result",
+            "tools/devkitctl/devkitctl_test.py:119#findings",
+            "tools/devkitctl/devkitctl_test.py:119#status",
+            "tools/devkitctl/devkitctl_test.py:150#code",
+            "tools/devkitctl/devkitctl_test.py:150#stdout",
+            "tools/devkitctl/devkitctl_test.py:150#diagnostic",
+            "tools/devkitctl/devkitctl_test.py:150#expected",
+            "tools/devkitctl/devkitctl_test.py:172#directory",
+            "tools/devkitctl/devkitctl_test.py:173#root",
+            "tools/devkitctl/devkitctl_test.py:174#home",
+            "tools/devkitctl/devkitctl_test.py:203#directory",
+            "tools/devkitctl/devkitctl_test.py:204#root",
+            "tools/devkitctl/devkitctl_test.py:205#bundle",
+            "tools/devkitctl/devkitctl_test.py:209#binary",
+            "tools/devkitctl/devkitctl_test.py:219#directory",
+            "tools/devkitctl/devkitctl_test.py:220#root",
+            "tools/devkitctl/devkitctl_test.py:221#bundle",
+            "tools/devkitctl/devkitctl_test.py:178#out",
+            "tools/devkitctl/devkitctl_test.py:159#findings",
+            "tools/devkitctl/devkitctl_test.py:159#status",
+            "tools/devkitctl/devkitctl_test.py:176#path"
+          ],
+          "reason": "AST изменённых строк и ручное чтение парсера дают объявления функций, аргументов, локальных значений и открытых имён CLI. Одинаковое имя разных областей записано по каждой строке. Пустые заглушки параметров unittest не являются пользовательскими именами."
         },
         {
           "path": "tools/shipctl/ops.go",
@@ -8138,7 +10495,147 @@
         "tools/agentctl/testdata/attest-macos.sh:261#current",
         "tools/agentctl/testdata/attest-macos.sh:261#previous",
         "tools/agentctl/testdata/attest-macos.sh:74#SetMemo",
-        "tools/agentctl/testdata/attest-macos.sh:253#observations"
+        "tools/agentctl/testdata/attest-macos.sh:253#observations",
+        "tools/devkitctl/devkitctl.py:3188#runtime_setup_bundle_checksum",
+        "tools/devkitctl/devkitctl.py:3089#check_runtime_profile",
+        "tools/devkitctl/devkitctl.py:3111#protected_admin_agentctl",
+        "tools/devkitctl/devkitctl.py:3119#repair_runtime_profile",
+        "tools/devkitctl/devkitctl.py:3146#setup_runtime_project",
+        "tools/devkitctl/devkitctl.py:3093#args",
+        "tools/devkitctl/devkitctl.py:3113#permissions",
+        "tools/devkitctl/devkitctl.py:3112#executable",
+        "tools/devkitctl/devkitctl.py:3124#plan",
+        "tools/devkitctl/devkitctl.py:3128#project",
+        "tools/devkitctl/devkitctl.py:3137#repair",
+        "tools/devkitctl/devkitctl.py:3139#diagnostic",
+        "tools/devkitctl/devkitctl.py:3161#bundle",
+        "tools/devkitctl/devkitctl.py:3162#checksum",
+        "tools/devkitctl/devkitctl.py:3167#command",
+        "tools/devkitctl/devkitctl.py:3174#completed",
+        "tools/devkitctl/devkitctl.py:3191#body",
+        "tools/devkitctl/devkitctl.py:3194#data",
+        "tools/devkitctl/devkitctl.py:3203#checkout",
+        "tools/devkitctl/devkitctl.py:3207#profile",
+        "tools/devkitctl/devkitctl.py:3461#runtime_root",
+        "tools/devkitctl/devkitctl.py:3463#runtime_fix",
+        "tools/devkitctl/devkitctl.py:4102#doctor_mode",
+        "tools/devkitctl/devkitctl.py:4117#runtime_setup",
+        "tools/devkitctl/devkitctl.py:3213#doctor",
+        "tools/devkitctl/devkitctl.py:3089#root",
+        "tools/devkitctl/devkitctl.py:3089#probe",
+        "tools/devkitctl/devkitctl.py:3089#agentctl",
+        "tools/devkitctl/devkitctl.py:3089#active_only",
+        "tools/devkitctl/devkitctl.py:3090#agentctl",
+        "tools/devkitctl/devkitctl.py:3111#path",
+        "tools/devkitctl/devkitctl.py:3119#root",
+        "tools/devkitctl/devkitctl.py:3119#admin_agentctl",
+        "tools/devkitctl/devkitctl.py:3120#agentctl",
+        "tools/devkitctl/devkitctl.py:3142#e",
+        "tools/devkitctl/devkitctl.py:3146#start",
+        "tools/devkitctl/devkitctl.py:3146#mode",
+        "tools/devkitctl/devkitctl.py:3146#config",
+        "tools/devkitctl/devkitctl.py:3146#admin_agentctl",
+        "tools/devkitctl/devkitctl.py:3163#e",
+        "tools/devkitctl/devkitctl.py:3168#args",
+        "tools/devkitctl/devkitctl.py:3175#e",
+        "tools/devkitctl/devkitctl.py:3181#finding",
+        "tools/devkitctl/devkitctl.py:3188#root",
+        "tools/devkitctl/devkitctl.py:3188#mode",
+        "tools/devkitctl/devkitctl.py:3188#bundle",
+        "tools/devkitctl/devkitctl.py:3197#proc",
+        "tools/devkitctl/devkitctl.py:3213#start",
+        "tools/devkitctl/devkitctl.py:3213#fix",
+        "tools/devkitctl/devkitctl.py:3213#runtime",
+        "tools/devkitctl/devkitctl.py:3213#admin_agentctl",
+        "tools/devkitctl/devkitctl.py:3101#proc",
+        "tools/devkitctl/devkitctl.py:3133#executable",
+        "tools/devkitctl/devkitctl.py:3134#args",
+        "tools/devkitctl/devkitctl.py:3147#root",
+        "tools/devkitctl/devkitctl.py:3147#in_git",
+        "tools/devkitctl/devkitctl.py:3160#executable",
+        "tools/devkitctl/devkitctl.py:3170#action",
+        "tools/devkitctl/devkitctl.py:3172#args",
+        "tools/devkitctl/devkitctl.py:3180#findings",
+        "tools/devkitctl/devkitctl.py:3180#status",
+        "tools/devkitctl/devkitctl.py:3190#source",
+        "tools/devkitctl/devkitctl.py:4219#rc",
+        "tools/devkitctl/devkitctl.py:3113#p",
+        "tools/devkitctl/devkitctl.py:3136#args",
+        "tools/devkitctl/devkitctl.py:3153#mode",
+        "tools/devkitctl/devkitctl.py:3462#repair_findings",
+        "tools/devkitctl/devkitctl.py:3462#repaired",
+        "tools/devkitctl/devkitctl.py:3466#findings",
+        "tools/devkitctl/devkitctl.py:3471#findings",
+        "tools/devkitctl/devkitctl.py:3155#mode",
+        "tools/devkitctl/devkitctl.py:3465#repair_findings",
+        "tools/devkitctl/devkitctl.py:3465#repaired",
+        "tools/devkitctl/devkitctl.py:3470#cf",
+        "tools/devkitctl/devkitctl.py:3470#status",
+        "tools/devkitctl/devkitctl.py:3114#info",
+        "tools/devkitctl/devkitctl.py:4227#rc",
+        "tools/devkitctl/devkitctl.py:4229#rc",
+        "tools/devkitctl/devkitctl.py:4103#--layout",
+        "tools/devkitctl/devkitctl.py:4105#--runtime",
+        "tools/devkitctl/devkitctl.py:4107#--admin-agentctl",
+        "tools/devkitctl/devkitctl.py:4114#--runtime-config",
+        "tools/devkitctl/devkitctl.py:4115#--runtime-mode",
+        "tools/devkitctl/devkitctl.py:4116#--admin-agentctl",
+        "tools/devkitctl/devkitctl.py:4117#runtime-setup",
+        "tools/devkitctl/devkitctl.py:4119#--mode",
+        "tools/devkitctl/devkitctl.py:4120#--config",
+        "tools/devkitctl/devkitctl.py:4121#--admin-agentctl",
+        "tools/devkitctl/devkitctl_test.py:77#RuntimeProfileStatusTest",
+        "tools/devkitctl/devkitctl_test.py:82#test_doctor_rejects_runtime_with_layout",
+        "tools/devkitctl/devkitctl_test.py:94#test_profile_status_and_finding",
+        "tools/devkitctl/devkitctl_test.py:117#test_profile_status_bounds_time",
+        "tools/devkitctl/devkitctl_test.py:128#test_repair_elevates_only_planned_project_with_admin_binary",
+        "tools/devkitctl/devkitctl_test.py:148#test_repair_skips_elevation_if_unrepairable",
+        "tools/devkitctl/devkitctl_test.py:170#test_doctor_calls_repair_only_with_fix",
+        "tools/devkitctl/devkitctl_test.py:202#test_team_setup_checks_signed_probe_as_developer",
+        "tools/devkitctl/devkitctl_test.py:218#test_setup_rejects_another_project_before_sudo",
+        "tools/devkitctl/devkitctl_test.py:82#log_run",
+        "tools/devkitctl/devkitctl_test.py:82#layout_only",
+        "tools/devkitctl/devkitctl_test.py:82#doctor",
+        "tools/devkitctl/devkitctl_test.py:94#run_profile",
+        "tools/devkitctl/devkitctl_test.py:95#root",
+        "tools/devkitctl/devkitctl_test.py:117#run_profile",
+        "tools/devkitctl/devkitctl_test.py:128#run",
+        "tools/devkitctl/devkitctl_test.py:128#admin",
+        "tools/devkitctl/devkitctl_test.py:129#root",
+        "tools/devkitctl/devkitctl_test.py:130#project",
+        "tools/devkitctl/devkitctl_test.py:148#run",
+        "tools/devkitctl/devkitctl_test.py:148#admin",
+        "tools/devkitctl/devkitctl_test.py:149#root",
+        "tools/devkitctl/devkitctl_test.py:170#status",
+        "tools/devkitctl/devkitctl_test.py:170#repair",
+        "tools/devkitctl/devkitctl_test.py:171#lexists",
+        "tools/devkitctl/devkitctl_test.py:202#find_root",
+        "tools/devkitctl/devkitctl_test.py:202#run",
+        "tools/devkitctl/devkitctl_test.py:202#probe",
+        "tools/devkitctl/devkitctl_test.py:218#find_root",
+        "tools/devkitctl/devkitctl_test.py:218#run",
+        "tools/devkitctl/devkitctl_test.py:83#error",
+        "tools/devkitctl/devkitctl_test.py:83#result",
+        "tools/devkitctl/devkitctl_test.py:119#findings",
+        "tools/devkitctl/devkitctl_test.py:119#status",
+        "tools/devkitctl/devkitctl_test.py:150#code",
+        "tools/devkitctl/devkitctl_test.py:150#stdout",
+        "tools/devkitctl/devkitctl_test.py:150#diagnostic",
+        "tools/devkitctl/devkitctl_test.py:150#expected",
+        "tools/devkitctl/devkitctl_test.py:172#directory",
+        "tools/devkitctl/devkitctl_test.py:173#root",
+        "tools/devkitctl/devkitctl_test.py:174#home",
+        "tools/devkitctl/devkitctl_test.py:203#directory",
+        "tools/devkitctl/devkitctl_test.py:204#root",
+        "tools/devkitctl/devkitctl_test.py:205#bundle",
+        "tools/devkitctl/devkitctl_test.py:209#binary",
+        "tools/devkitctl/devkitctl_test.py:219#directory",
+        "tools/devkitctl/devkitctl_test.py:220#root",
+        "tools/devkitctl/devkitctl_test.py:221#bundle",
+        "tools/devkitctl/devkitctl_test.py:178#out",
+        "tools/devkitctl/devkitctl_test.py:159#findings",
+        "tools/devkitctl/devkitctl_test.py:159#status",
+        "tools/devkitctl/devkitctl_test.py:176#path"
       ],
       "reason": "Новые имена закреплены в Debian-сценарии; исходные расхождения prefix, project и bundle устранены. Инвентаризация сценариев, Python и новых операционных целей не закончена.",
       "result": "pending",
@@ -9674,6 +12171,116 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:48",
+          "location": "tools/agentctl/attest_service.go:54",
+          "result": "checked",
+          "observation": "Комментарий отмечает ранние изолированные входы, объясняя, почему сделать системный запуск через обычную конфигурацию CLI нельзя.",
+          "comment_quote": "The daemon and forced SSH command do not consult workspace or user settings.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_service.go:54",
+                "value": "attest-proxy",
+                "text": "Диспетчер вызывает proxy до чтения пользовательского слоя основной команды. Proxy получает один явный сокет и протокол stdin/stdout, daemon получает явно названный защищённый файл службы. Git subprocess использует фиксированный PATH и служебный HOME со своим конфигом; рабочий checkout и домашние настройки клиента не участвуют.",
+                "quote": "The daemon and forced SSH command do not consult workspace or user settings.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_service.go:54",
+                "text": "Комментарий отмечает ранние изолированные входы, объясняя, почему сделать системный запуск через обычную конфигурацию CLI нельзя."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:249",
+          "location": "tools/agentctl/attest_service.go:250",
+          "result": "checked",
+          "observation": "Комментарий объясняет выбор рабочего каталога Git и условие, когда наследовать cwd нельзя.",
+          "comment_quote": "The installer may be running from a checkout the observer cannot enter.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_service.go:250",
+                "value": "Dir",
+                "text": "Конфигурация bare-зеркала читается по абсолютному имени, а процесс запускается от /. Прежняя регрессия с недоступным cwd воспроизвела отказ на входе службы до этой правки; текущий системный сценарий использует зеркало владельца администратора.",
+                "quote": "The installer may be running from a checkout the observer cannot enter.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_service.go:250",
+                "text": "Комментарий объясняет выбор рабочего каталога Git и условие, когда наследовать cwd нельзя."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:442",
+          "location": "tools/agentctl/attest_service.go:445",
+          "result": "checked",
+          "observation": "Комментарий различает межпроцессный замок и общий счётчик двух воркеров.",
+          "comment_quote": "The service holds its state lock while the journal is open.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_service.go:667",
+                "value": "openRuntimeAssignments",
+                "text": "После эксклюзивного lock каталога один runtimeAssignments открывается до слушателя и передаётся всем воркерам; lock закрывается после их завершения. На фоне не существует второго учёта того же каталога в штатном процессе.",
+                "quote": "The service holds its state lock while the journal is open.",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/agentctl/attest_service.go:445",
+                "value": "Lock",
+                "text": "Один mutex покрывает остаток, O_EXCL и уменьшение счётчика. При одном свободном месте два штатных клиента одновременно получили ровно одну подписанную пробу и один отказ по пределу, без лишней записи. После изменения лимита старый файл остался прежним.",
+                "quote": "The mutex serializes claims and keeps the remaining capacity consistent across workers.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_service.go:445",
+                "text": "Комментарий различает межпроцессный замок и общий счётчик двух воркеров."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:539",
+          "location": "tools/agentctl/attest_service.go:573",
+          "result": "checked",
+          "observation": "Комментарий объясняет, почему разрешённое системное зеркало нужно связывать с конфигурацией, видимой и клиенту, и его локальному дочернему процессу.",
+          "comment_quote": "This file applies to the local upload-pack subprocess too.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_service.go:578",
+                "value": "GIT_CONFIG_GLOBAL",
+                "text": "При чтении локального bare-зеркала служба передаёт один защищённый временный global-файл в окружение Git. В изолированной пробе /usr/bin/git fetch вызвал одноразовую обёртку local upload-pack: GIT_CONFIG_GLOBAL был сохранён, а GIT_CONFIG_PARAMETERS от клиентского -c был снят. Fetch из временного bare-источника завершился 0.",
+                "quote": "This file applies to the local upload-pack subprocess too.",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/agentctl/attest_service.go:573",
+                "value": "core.hooksPath",
+                "text": "Параметр -c остаётся у клиентской команды: при безопасной пробе с одним тестовым marker обёртка дочернего upload-pack получила global-файл и не получила GIT_CONFIG_PARAMETERS.",
+                "quote": "A -c option to the fetching Git would only apply to the client process.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_service.go:573",
+                "text": "Комментарий объясняет, почему разрешённое системное зеркало нужно связывать с конфигурацией, видимой и клиенту, и его локальному дочернему процессу."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -10898,7 +13505,7 @@
         },
         {
           "object": "Синопсис взаимоисключения режимов doctor",
-          "location": "tools/devkitctl/devkitctl.py:4101",
+          "location": "tools/devkitctl/devkitctl.py:4102",
           "observation": "Встроенный usage и README задают альтернативу. Реальный запуск с парой флагов завершился 2 с обоими именами, в отличие от отдельной проверки раскладки с кодом 0.",
           "result": "checked",
           "facts": {
@@ -10911,7 +13518,7 @@
             ],
             "implementation": [
               {
-                "location": "tools/devkitctl/devkitctl.py:4101",
+                "location": "tools/devkitctl/devkitctl.py:4102",
                 "text": "Встроенный usage и README задают альтернативу. Реальный запуск с парой флагов завершился 2 с обоими именами, в отличие от отдельной проверки раскладки с кодом 0."
               }
             ]
@@ -10959,14 +13566,14 @@
         },
         {
           "object": "Исход старого doctor при отсутствии открытого профиля",
-          "location": "tools/devkitctl/devkitctl.py:3462",
+          "location": "tools/devkitctl/devkitctl.py:3463",
           "result": "pending",
           "observation": "Новый doctor --fix проходит обе ветви приёмочного сценария. На старой основе отсутствие вызова восстановления установлено чтением кода, но тот же системный сценарий старой ревизии в изолированной VM в этом проходе не запускался.",
           "heading": "### Открытые проверки",
           "facts": {
             "question": [
               {
-                "location": "tools/devkitctl/devkitctl.py:3462",
+                "location": "tools/devkitctl/devkitctl.py:3463",
                 "text": "Какой код и вывод даёт старая версия doctor --fix на том же восполнимом профиле и сохраняется ли отсутствующий JSON?"
               }
             ]

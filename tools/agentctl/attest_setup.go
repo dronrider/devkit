@@ -45,8 +45,12 @@ func setupLocalRuntime(body []byte) error {
 	if err := decodeRuntimeJSON(body, &setup); err != nil {
 		return err
 	}
-	if _, err := runtimeAssignmentLimit(setup.MaxAssignments); err != nil {
+	limit, err := runtimeAssignmentLimit(setup.MaxAssignments)
+	if err != nil {
 		return err
+	}
+	if limit < 3 {
+		return errors.New("для локальной установки max_assignments должен быть не меньше 3: две пробы и первое назначение")
 	}
 	requester, err := user.Lookup(setup.User)
 	if err != nil || requester.Uid == "0" || !servicePrincipal.MatchString(setup.User) {
@@ -260,6 +264,7 @@ func writeRuntimeSetupFile(path string, data []byte) error {
 
 func setupRuntimeCommand(ctx context.Context, binary string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, binary, args...)
+	cmd.Dir = "/"
 	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL=C"}
 	out, err := cmd.Output()
 	var status *exec.ExitError

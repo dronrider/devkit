@@ -30,14 +30,14 @@ git_config() {
 task_id=RX-941
 prepare() {
     name=$1
-    prefix=$2
-    project="$base/$name"
-    git init -q -b main "$project"
-    git init -q --bare "$project.git"
-    git -C "$project.git" symbolic-ref HEAD refs/heads/main
-    cd "$project"
+    service_user=$2
+    project_checkout="$base/$name"
+    git init -q -b main "$project_checkout"
+    git init -q --bare "$project_checkout.git"
+    git -C "$project_checkout.git" symbolic-ref HEAD refs/heads/main
+    cd "$project_checkout"
     git_config
-    git remote add origin "$project.git"
+    git remote add origin "$project_checkout.git"
     mkdir -p docs/tasks
     cat > docs/TASKS.md <<'BOARD'
 ## In progress
@@ -131,8 +131,8 @@ GO
     git add packet.go packet_test.go
     git commit -qm 'RX-941 code'
     prepare_audit
-    install -d -m 0700 -o "$prefix" -g "$prefix" "$base/$name-state"
-    install -d -m 2750 -o "$prefix" -g "$prefix" "$base/$name-sockets"
+    install -d -m 0700 -o "$service_user" -g "$service_user" "$base/$name-state"
+    install -d -m 2750 -o "$service_user" -g "$service_user" "$base/$name-sockets"
     python3 - "$base" "$name" > "$base/$name-service.json" <<'PY'
 import json
 import sys
@@ -141,8 +141,8 @@ json.dump(dict(origin=f"{root}/{name}.git", source=f"{root}/{name}.git",
                task_prefix="RX", standards=f"{root}/rules", state=f"{root}/{name}-state",
                socket=f"{root}/{name}-sockets/review.sock", runner=f"{name}-review"), sys.stdout)
 PY
-    runuser -u "$prefix" -- agentctl attest-init "$base/$name-service.json" > "$base/$name-signer"
-    systemd-run --quiet --unit "dk1836-$name" --uid "$prefix" --gid "$prefix" -p NoNewPrivileges=yes       -p MemoryMax=768M -p TasksMax=32 agentctl attest-serve "$base/$name-service.json"
+    runuser -u "$service_user" -- agentctl attest-init "$base/$name-service.json" > "$base/$name-signer"
+    systemd-run --quiet --unit "dk1836-$name" --uid "$service_user" --gid "$service_user" -p NoNewPrivileges=yes       -p MemoryMax=768M -p TasksMax=32 agentctl attest-serve "$base/$name-service.json"
     if [ "$name" = personal ]; then
         test -z "$(runuser -u dkclient1 -- find "$base/$name-state" -maxdepth 1 -name signing-key 2>/dev/null || true)"
     fi
@@ -168,7 +168,7 @@ PY
     git commit -qm 'RX-941 open observations'
     git push -q origin rx-941
 }
-bundle() {
+install_profile_from_bundle() {
     python3 - "$base" "$1" > "$base/$1-profile.json" <<'PY'
 import json
 from pathlib import Path
@@ -203,9 +203,9 @@ HARNESS
 }
 prepare personal dk1836sign
 prepare team dk1836team
-bundle personal
-bundle personal
-bundle team
+install_profile_from_bundle personal
+install_profile_from_bundle personal
+install_profile_from_bundle team
 configure_client dkclient1
 configure_client dkclient2
 install -d -o dkrequests -g dk1836team -m 0700 /home/dkrequests/.ssh
@@ -294,8 +294,8 @@ JSON
 agentctl attest-setup-local "$base/automatic-install.json"
 agentctl attest-setup-local "$base/automatic-install.json"
 runuser -u dkclient1 -- agentctl -C /home/dkclient1/automatic attest RX-941
-project=$(printf '%s' "$base/automatic.git" | sha256sum | cut -c1-16)
-systemctl stop "devkit-rt-$project.service"
+service_suffix=$(printf '%s' "$base/automatic.git" | sha256sum | cut -c1-16)
+systemctl stop "devkit-rt-$service_suffix.service"
 runuser -u dkclient1 -- agentctl -C /home/dkclient1/automatic attest-status --probe
 echo 'Automatic local install, task and restart passed'
 

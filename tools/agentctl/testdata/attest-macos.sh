@@ -103,15 +103,19 @@ publish() {
 }
 publish
 bundle="$work/setup.json"
-python3 - "$bundle" "$origin" "$protected" "$checkout" <<'PY'
+undersized_bundle="$work/setup-undersized.json"
+python3 - "$bundle" "$undersized_bundle" "$origin" "$protected" "$checkout" <<'PY'
 import getpass
 import json
 import sys
 
-bundle, origin, protected, checkout = sys.argv[1:]
+bundle, undersized, origin, protected, checkout = sys.argv[1:]
+settings = dict(origin=origin, source=origin, standards=protected + '/rules',
+                task_prefix='RX', user=getpass.getuser(), checkout=checkout)
 with open(bundle, 'w') as output:
-    json.dump(dict(origin=origin, source=origin, standards=protected + '/rules',
-                   task_prefix='RX', user=getpass.getuser(), checkout=checkout), output)
+    json.dump(settings, output)
+with open(undersized, 'w') as output:
+    json.dump(dict(settings, max_assignments=1), output)
 PY
 project=$(printf '%s' "$origin" | shasum -a 256 | cut -d' ' -f1)
 label="ru.devkit.devkit-rt-${project:0:16}"
@@ -120,6 +124,13 @@ state="/private/var/db/devkit-style/$project"
 profile="/etc/devkit/style-runtime/$project.json"
 signers="/etc/devkit/style-runtime/$project.allowed_signers"
 
+if sudo -n "$protected/agentctl" attest-setup-local "$undersized_bundle" > "$work/undersized.log" 2>&1; then
+    echo 'установщик принял лимит, которого не хватит на пробы и первое назначение' >&2
+    exit 1
+fi
+grep -F 'max_assignments должен быть не меньше 3' "$work/undersized.log"
+test ! -e "$profile"
+test ! -e "$state"
 sudo -n /bin/sh -c 'umask 077; exec "$@"' sh "$protected/agentctl" attest-setup-local "$bundle"
 uid=$(id -u "$account")
 cp "$signers" "$work/signers"

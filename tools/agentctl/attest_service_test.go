@@ -90,7 +90,7 @@ func TestAttestServiceFetchesOnlyExpectedTaskRevision(t *testing.T) {
 }
 
 func TestAttestServiceDeepensHistoryToAuditBase(t *testing.T) {
-	repo := t.TempDir()
+	repo := initRuntimeMirror(t)
 	run := func(input string, args ...string) string {
 		t.Helper()
 		cmd := exec.Command("/usr/bin/git", args...)
@@ -107,7 +107,6 @@ func TestAttestServiceDeepensHistoryToAuditBase(t *testing.T) {
 		}
 		return strings.TrimSpace(string(out))
 	}
-	run("", "init", "-q", "--bare", "--template=")
 	const commit = "committer Fixture <fixture@example.invalid> 1 +0000\ndata 1\nx\n"
 	run("commit refs/heads/main\n"+commit+"\n", "fast-import", "--quiet")
 	base := run("", "rev-parse", "refs/heads/main")
@@ -190,7 +189,7 @@ func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 	requester := uint32(os.Geteuid())
 	s := runtimeService{
 		Origin: "https://example.invalid/review", State: t.TempDir(), Standards: repoRoot(t),
-		Source: repoRoot(t), Runner: "reviewer", Socket: filepath.Join(dir, "r.sock"),
+		Source: initRuntimeMirror(t), Runner: "reviewer", Socket: filepath.Join(dir, "r.sock"),
 		RequesterUID: &requester,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -331,14 +330,7 @@ func TestAttestServiceRejectsOversizedTreeBeforeCheckout(t *testing.T) {
 }
 
 func TestAttestServiceChecksProtectedBareMirrorFiles(t *testing.T) {
-	path, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("/usr/bin/git", "init", "-q", "--bare", "--template=", path)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git init: %v\n%s", err, output)
-	}
+	path := initRuntimeMirror(t)
 	if err := checkRuntimeMirror(path); err != nil {
 		t.Fatal(err)
 	}
@@ -348,6 +340,20 @@ func TestAttestServiceChecksProtectedBareMirrorFiles(t *testing.T) {
 	if err := checkRuntimeMirror(path); err == nil {
 		t.Fatal("принят доступный на запись конфиг зеркала")
 	}
+}
+
+func initRuntimeMirror(t *testing.T) string {
+	t.Helper()
+	path, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("/usr/bin/git", "init", "-q", "--bare", "--template=", path)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, output)
+	}
+	return path
 }
 
 func TestAttestSetupKeepsExistingAdministratorFile(t *testing.T) {

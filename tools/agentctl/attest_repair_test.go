@@ -19,7 +19,7 @@ func TestAttestRepairUsesPinnedKeyBeforePublishing(t *testing.T) {
 			repair, service, profilePath := runtimeRepairFixture(t)
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			service.Source, service.Standards = repoRoot(t), repoRoot(t)
+			service.Source, service.Standards = initRuntimeMirror(t), repoRoot(t)
 			service.State = t.TempDir()
 			pin, err := service.initKey(ctx)
 			if err != nil {

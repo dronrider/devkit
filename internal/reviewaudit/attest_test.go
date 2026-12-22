@@ -341,6 +341,49 @@ func TestRuntimeTargetsRequiresCleanWorktree(t *testing.T) {
 	}
 }
 
+func TestRuntimeTargetsAfterAuditRefresh(t *testing.T) {
+	root, path, _, _, want, _ := runtimeAttestationFixture(t)
+	previous, err := readReport(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Create(root, path, "XR-1", previous.BaseSHA, true); err != nil {
+		t.Fatal(err)
+	}
+	backups, err := filepath.Glob(path + ".previous-*")
+	if err != nil || len(backups) != 1 {
+		t.Fatalf("резервные копии обновления: %v, %v", backups, err)
+	}
+	refreshed, err := readReport(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*findTargetRule(t, &refreshed, namingRule) = *findTargetRule(t, &previous, namingRule)
+	save(t, path, refreshed)
+	gitT(t, root, "add", path)
+	gitT(t, root, "commit", "-qm", "refresh audit metadata")
+	head := gitT(t, root, "rev-parse", "HEAD")
+	commit, targets, err := RuntimeTargets(root, "XR-1")
+	if err != nil || commit != head || !slices.Equal(targets, want) {
+		t.Fatalf("назначение после audit --refresh: %s, %v, %v", commit, targets, err)
+	}
+	gitT(t, root, "add", backups[0])
+	if _, _, err := RuntimeTargets(root, "XR-1"); err == nil || !strings.Contains(err.Error(), filepath.Base(backups[0])) {
+		t.Fatalf("копия в индексе должна блокировать назначение: %v", err)
+	}
+	gitT(t, root, "reset", "-q", "--", backups[0])
+	archive := filepath.Join(t.TempDir(), "backup.json")
+	if err := os.Rename(backups[0], archive); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(archive, backups[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := RuntimeTargets(root, "XR-1"); err == nil || !strings.Contains(err.Error(), filepath.Base(backups[0])) {
+		t.Fatalf("символическая ссылка должна блокировать назначение: %v", err)
+	}
+}
+
 func runtimeAttestationFixture(t *testing.T) (root, path, key, commit string, targets []RuntimeTarget, packet []Evidence) {
 	t.Helper()
 	source, key, run, makeWrite := nameRuntimeFixture(t)

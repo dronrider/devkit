@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -189,10 +190,16 @@ func checkRuntimeWorkingHead(root, path, head string) error {
 	if err != nil {
 		return err
 	}
+	report = filepath.ToSlash(report)
 	for _, entry := range strings.Split(status, "\x00") {
-		if len(entry) > 3 && entry[3:] != filepath.ToSlash(report) {
-			return fmt.Errorf("для прогона закоммитьте изменение %q", entry[3:])
+		if len(entry) <= 3 {
+			continue
 		}
+		name := entry[3:]
+		if name == report || (strings.HasPrefix(entry, "?? ") && isPrivateRuntimeAuditBackup(root, report, name)) {
+			continue
+		}
+		return fmt.Errorf("для прогона закоммитьте изменение %q", name)
 	}
 	current, err := gitRaw(root, "--no-replace-objects", "rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
@@ -202,6 +209,18 @@ func checkRuntimeWorkingHead(root, path, head string) error {
 		return fmt.Errorf("HEAD изменился во время проверки прогона")
 	}
 	return nil
+}
+
+func isPrivateRuntimeAuditBackup(root, report, name string) bool {
+	suffix, found := strings.CutPrefix(name, report+".previous-")
+	if !found {
+		return false
+	}
+	if _, err := strconv.ParseUint(suffix, 10, 32); err != nil {
+		return false
+	}
+	info, err := os.Lstat(filepath.Join(root, name))
+	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0
 }
 
 // AttestRuntime signs the independent observer's complete unsigned packet and

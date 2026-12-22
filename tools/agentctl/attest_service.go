@@ -439,10 +439,10 @@ func openRuntimeAssignments(state string, configured int) (*runtimeAssignments, 
 	return &runtimeAssignments{dir: dir, remaining: remaining}, nil
 }
 
-// The service holds its state lock while the journal is open. The mutex
-// serializes claims and keeps the remaining capacity consistent across workers.
 var errRuntimeAssignmentAlreadyClaimed = errors.New("назначение уже предъявляли, запросите новый прогон")
 
+// The service holds its state lock while the journal is open. The mutex
+// serializes claims and keeps the remaining capacity consistent across workers.
 func (a *runtimeAssignments) claim(assignment string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()

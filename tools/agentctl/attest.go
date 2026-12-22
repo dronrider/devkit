@@ -93,18 +93,22 @@ func loadRuntimePolicy(home, root string) (runtimePolicy, error) {
 	if _, err = externalRuntimeFile(main, file); err != nil {
 		return p, err
 	}
-	if p.Root != main || p.Runner == "" || strings.ContainsAny(p.Runner, " \t\r\n,*?!") {
-		return p, errors.New("конфигурация не назначает проверяющего для этого дерева")
+	if p.Root != main {
+		return p, fmt.Errorf("style-runtime.json: для root укажите физический путь основного клона %q", main)
 	}
-	if p.Observer, err = externalRuntimeFile(dir, p.Observer); err != nil {
-		return p, err
+	if p.Runner == "" || strings.ContainsAny(p.Runner, " \t\r\n,*?!") {
+		return p, errors.New("style-runtime.json: для runner укажите имя проверяющего из allowed_signers без пробелов и шаблонов")
 	}
-	if p.PublicKey, err = externalRuntimeFile(dir, p.PublicKey); err != nil {
-		return p, err
-	}
-	for _, path := range []string{p.Observer, p.PublicKey} {
-		if _, err = externalRuntimeFile(main, path); err != nil {
-			return p, err
+	for _, field := range []struct {
+		name  string
+		value *string
+	}{{"observer", &p.Observer}, {"public_key", &p.PublicKey}} {
+		for _, tree := range []string{dir, main} {
+			resolved, err := externalRuntimeFile(tree, *field.value)
+			if err != nil {
+				return p, fmt.Errorf("style-runtime.json: %s: %w", field.name, err)
+			}
+			*field.value = resolved
 		}
 	}
 	// ssh-keygen -Y sign с открытым ключом обращается к агенту диспетчера.

@@ -151,3 +151,37 @@ func TestAttestRejectsAmbiguousObserver(t *testing.T) {
 		}
 	}
 }
+
+func TestAttestIdentifiesMissingSetting(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".devkit")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := runtimePolicy{}
+	for _, name := range []string{"root", "runner", "observer", "public_key"} {
+		data, err := json.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(dir, "style-runtime.json")
+		if err = os.WriteFile(file, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = loadRuntimePolicy(home, root); err == nil || !strings.Contains(err.Error(), name) {
+			t.Fatalf("настройка %q: %v", name, err)
+		}
+		switch name {
+		case "root":
+			p.Root = root
+		case "runner":
+			p.Runner = "test"
+		case "observer":
+			p.Observer = "/bin/sh"
+		}
+	}
+}

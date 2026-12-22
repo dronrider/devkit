@@ -33,12 +33,13 @@
       "На свежем Debian 12.15 arm64 с утилитами d9f228b1a первая подписанная ревизия QT-483 b15501a5241e9e60ea498a3c63803c7e73b9c0fe подтвердила writes quartz:devkit observation против unmarked и result devkit-first title против devkit-control title. После независимого продвижения main только в docs/TASKS.md кандидат b28c6a7f8caaac3a5bd3ba4121a63a4c007243f0 отказал обеим квитанциям из-за отсутствия прежнего прогона среди предков. Тест не запускался, локальный и зеркальный main сохранили 192e0b2d03937b9f9476149831e05ba7497606b3. После штатного refresh, вывода файла резервной копии за дерево, публикации отчёта и attest обе цели подтверждены для ea6a54e32fbbb00fac761659b7a8d2df70a45e25. Тест на e0495f223df6 и fast-forward прошли, итог main ccae36d0f983b3bfdf713742dcfc43a013e3bd84. Проверка охватывает продвижение до merge, отдельное изменение main во время теста в неё не входило.",
       "В e377f5174 прежние имена тестовой Debian-оболочки разделены: service_user из второго аргумента идёт в runuser и systemd, project_checkout используется Git, service_suffix строит имя unit, install_profile_from_bundle явно устанавливает профиль. Риск постоянно растущего журнала закрыт на 4ddc5a5be с проверкой реального сокета; e377f5174 заранее отвергает ограничение ниже трёх в локальной установке.",
       "Оболочка Ubuntu из e810bf365 прогнана с безопасным исполняемым заменителем parallel.py: при успехе код 0 и весь лог; при падении код 1, весь лог 14 строк и аннотация первых 12 совпадений с разделителями %0A; при отсутствии имени ошибка с подсказкой. Этим проверена только оболочка, не полный набор реальных Go-тестов.",
-      "9dedae330 меняет только синтетический armStand: user.name и user.email назначаются git config --local перед первым коммитом во временном тестовом каталоге. Независимый Linux-проверяющий подтвердил отказ без идентичности на базе и кандидате и успех 3/3 с ней; поставляемые команды не меняются."
+      "9dedae330 меняет только синтетический armStand: user.name и user.email назначаются git config --local перед первым коммитом во временном тестовом каталоге. Независимый Linux-проверяющий подтвердил отказ без идентичности на базе и кандидате и успех 3/3 с ней; поставляемые команды не меняются.",
+      "Родитель получил из публичного GitHub REST job 158088162026, runtime-macos completed success на e377f5174c. Сценарий и соответствующий шаг CI затем не менялись до e87527f69. Проверены исполняемые утверждения: ранний отказ лимиту 1 без JSON/state, установка с umask 077, повтор с тем же UID и ключом, чужой UID, повтор после launchd, положительный и конфликтный doctor, два разных подписанных SHA и устаревший отчёт. Сырой лог job недоступен; сопоставлен его итог с исходным сценарием. https://github.com/dronrider/devkit/actions/runs/51184739189/job/158088162026"
     ]
   },
   "base_sha": "7a540264b835acb76507372697d8f64b9c572f04",
   "code_hash": "9e67c29f3c4aec0d6adc82c0d04050cfd1ff45afc9a1b54f30f8500da8fbde6a",
-  "head_sha": "f57c9e7fb3b95250f263370295835eed231cabe4",
+  "head_sha": "e87527f69fa785a85e352d6c9e2a3aaaec0d593a",
   "id": "DK-1836",
   "rules": [
     {
@@ -5361,6 +5362,2033 @@
             "value": "++count",
             "write_at": ".github/workflows/ci.yml:77"
           }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:7#root",
+          "location": "tools/agentctl/testdata/attest-macos.sh:7",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "root",
+          "observation": "Путь верхнего каталога checkout текущей сборки; обе утилиты компилируются из его подпапок.",
+          "word_checks": [
+            {
+              "word": "root",
+              "meaning": "Путь верхнего каталога checkout текущей сборки; обе утилиты компилируются из его подпапок.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:21",
+              "fact": "Путь верхнего каталога checkout текущей сборки; обе утилиты компилируются из его подпапок.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:7#root",
+          "location": "tools/agentctl/testdata/attest-macos.sh:7",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:7#root",
+          "location": "tools/agentctl/testdata/attest-macos.sh:7",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь верхнего каталога checkout текущей сборки; обе утилиты компилируются из его подпапок.",
+          "object_comparison": {
+            "expected": [
+              "root"
+            ],
+            "actual": "root",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:7"
+          },
+          "write_evidence": {
+            "word": "root",
+            "target": "root",
+            "value": "$(/usr/bin/git rev-parse --show-toplevel)",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:7"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:8#work",
+          "location": "tools/agentctl/testdata/attest-macos.sh:8",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "work",
+          "observation": "Временное рабочее основание сценария для бинарников, клона, копий аудита и логов.",
+          "word_checks": [
+            {
+              "word": "work",
+              "meaning": "Временное рабочее основание сценария для бинарников, клона, копий аудита и логов.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:20",
+              "fact": "Временное рабочее основание сценария для бинарников, клона, копий аудита и логов.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:8#work",
+          "location": "tools/agentctl/testdata/attest-macos.sh:8",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:8#work",
+          "location": "tools/agentctl/testdata/attest-macos.sh:8",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Временное рабочее основание сценария для бинарников, клона, копий аудита и логов.",
+          "object_comparison": {
+            "expected": [
+              "work"
+            ],
+            "actual": "work",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:8"
+          },
+          "write_evidence": {
+            "word": "work",
+            "target": "work",
+            "value": "$(mktemp -d /private/tmp/dk-runtime-mac.XXXXXX)",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:8"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:9#protected",
+          "location": "tools/agentctl/testdata/attest-macos.sh:9",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "protected",
+          "observation": "Создаваемый администратором каталог сохраняет исполняемый файл и эталонные правила, доступные только администратору на запись.",
+          "word_checks": [
+            {
+              "word": "protected",
+              "meaning": "Создаваемый администратором каталог сохраняет исполняемый файл и эталонные правила, доступные только администратору на запись.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:24",
+              "fact": "Создаваемый администратором каталог сохраняет исполняемый файл и эталонные правила, доступные только администратору на запись.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:9#protected",
+          "location": "tools/agentctl/testdata/attest-macos.sh:9",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:9#protected",
+          "location": "tools/agentctl/testdata/attest-macos.sh:9",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Создаваемый администратором каталог сохраняет исполняемый файл и эталонные правила, доступные только администратору на запись.",
+          "object_comparison": {
+            "expected": [
+              "protected"
+            ],
+            "actual": "protected",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:9"
+          },
+          "write_evidence": {
+            "word": "protected",
+            "target": "protected",
+            "value": "$(sudo -n mktemp -d /private/var/db/dk-runtime-system.XXXXXX)",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:9"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:44#origin",
+          "location": "tools/agentctl/testdata/attest-macos.sh:44",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "origin",
+          "observation": "Путь администраторского bare-репозитория. Клон записывает его как Git origin, а служба читает его же как источник.",
+          "word_checks": [
+            {
+              "word": "origin",
+              "meaning": "Путь администраторского bare-репозитория. Клон записывает его как Git origin, а служба читает его же как источник.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:51",
+              "fact": "Путь администраторского bare-репозитория. Клон записывает его как Git origin, а служба читает его же как источник.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:44#origin",
+          "location": "tools/agentctl/testdata/attest-macos.sh:44",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:44#origin",
+          "location": "tools/agentctl/testdata/attest-macos.sh:44",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь администраторского bare-репозитория. Клон записывает его как Git origin, а служба читает его же как источник.",
+          "object_comparison": {
+            "expected": [
+              "origin"
+            ],
+            "actual": "origin",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:44"
+          },
+          "write_evidence": {
+            "word": "origin",
+            "target": "origin",
+            "value": "\"$protected/source.git\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:44"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:46#checkout",
+          "location": "tools/agentctl/testdata/attest-macos.sh:46",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "checkout",
+          "observation": "Путь рабочего git-дерева тестового проекта; его создают, туда переходят, его указывают как клон разработчика при установке.",
+          "word_checks": [
+            {
+              "word": "checkout",
+              "meaning": "Путь рабочего git-дерева тестового проекта; его создают, туда переходят, его указывают как клон разработчика при установке.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:48",
+              "fact": "Путь рабочего git-дерева тестового проекта; его создают, туда переходят, его указывают как клон разработчика при установке.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:46#checkout",
+          "location": "tools/agentctl/testdata/attest-macos.sh:46",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:46#checkout",
+          "location": "tools/agentctl/testdata/attest-macos.sh:46",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь рабочего git-дерева тестового проекта; его создают, туда переходят, его указывают как клон разработчика при установке.",
+          "object_comparison": {
+            "expected": [
+              "checkout"
+            ],
+            "actual": "checkout",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:46"
+          },
+          "write_evidence": {
+            "word": "checkout",
+            "target": "checkout",
+            "value": "\"$work/project\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:46"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:105#bundle",
+          "location": "tools/agentctl/testdata/attest-macos.sh:105",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "bundle",
+          "observation": "Путь обычного JSON-комплекта local, который передаётся при первичной и повторной установке.",
+          "word_checks": [
+            {
+              "word": "bundle",
+              "meaning": "Путь обычного JSON-комплекта local, который передаётся при первичной и повторной установке.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:134",
+              "fact": "Путь обычного JSON-комплекта local, который передаётся при первичной и повторной установке.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:105#bundle",
+          "location": "tools/agentctl/testdata/attest-macos.sh:105",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:105#bundle",
+          "location": "tools/agentctl/testdata/attest-macos.sh:105",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь обычного JSON-комплекта local, который передаётся при первичной и повторной установке.",
+          "object_comparison": {
+            "expected": [
+              "bundle"
+            ],
+            "actual": "bundle",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:105"
+          },
+          "write_evidence": {
+            "word": "bundle",
+            "target": "bundle",
+            "value": "\"$work/setup.json\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:105"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:106#undersized_bundle",
+          "location": "tools/agentctl/testdata/attest-macos.sh:106",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "undersized_bundle",
+          "observation": "Установочный комплект с лимитом 1, для которого тест ожидает ранний отказ и отсутствие состояния и профильного JSON.",
+          "word_checks": [
+            {
+              "word": "undersized",
+              "meaning": "Меньше минимального запаса",
+              "location": "tools/agentctl/testdata/attest-macos.sh:118",
+              "fact": "Контрольный JSON принудительно задаёт max_assignments=1.",
+              "result": "checked"
+            },
+            {
+              "word": "bundle",
+              "meaning": "JSON-комплект установки",
+              "location": "tools/agentctl/testdata/attest-macos.sh:127",
+              "fact": "Передаётся тому же attest-setup-local, что и обычный комплект.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:106#undersized_bundle",
+          "location": "tools/agentctl/testdata/attest-macos.sh:106",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:106#undersized_bundle",
+          "location": "tools/agentctl/testdata/attest-macos.sh:106",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Установочный комплект с лимитом 1, для которого тест ожидает ранний отказ и отсутствие состояния и профильного JSON.",
+          "object_comparison": {
+            "expected": [
+              "undersized",
+              "bundle"
+            ],
+            "actual": "undersized_bundle",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:106"
+          },
+          "write_evidence": {
+            "word": "bundle",
+            "target": "undersized_bundle",
+            "value": "\"$work/setup-undersized.json\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:106"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:120#project",
+          "location": "tools/agentctl/testdata/attest-macos.sh:120",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "project",
+          "observation": "Идентификатор проекта по полному отпечатку Git origin. Он отделён от пути клона checkout; длинная форма выбирает состояние и файлы профиля, сокращённая служит суффиксом.",
+          "word_checks": [
+            {
+              "word": "project",
+              "meaning": "Идентификатор проекта по полному отпечатку Git origin. Он отделён от пути клона checkout; длинная форма выбирает состояние и файлы профиля, сокращённая служит суффиксом.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:123",
+              "fact": "Идентификатор проекта по полному отпечатку Git origin. Он отделён от пути клона checkout; длинная форма выбирает состояние и файлы профиля, сокращённая служит суффиксом.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:120#project",
+          "location": "tools/agentctl/testdata/attest-macos.sh:120",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:120#project",
+          "location": "tools/agentctl/testdata/attest-macos.sh:120",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Идентификатор проекта по полному отпечатку Git origin. Он отделён от пути клона checkout; длинная форма выбирает состояние и файлы профиля, сокращённая служит суффиксом.",
+          "object_comparison": {
+            "expected": [
+              "project"
+            ],
+            "actual": "project",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:120"
+          },
+          "write_evidence": {
+            "word": "project",
+            "target": "project",
+            "value": "$(printf '%s' \"$origin\" | shasum -a 256 | cut -d' ' -f1)",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:120"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:121#label",
+          "location": "tools/agentctl/testdata/attest-macos.sh:121",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "label",
+          "observation": "Зарегистрированная метка LaunchDaemon того же проекта, подставляется в kickstart и cleanup.",
+          "word_checks": [
+            {
+              "word": "label",
+              "meaning": "Зарегистрированная метка LaunchDaemon того же проекта, подставляется в kickstart и cleanup.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:157",
+              "fact": "Зарегистрированная метка LaunchDaemon того же проекта, подставляется в kickstart и cleanup.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:121#label",
+          "location": "tools/agentctl/testdata/attest-macos.sh:121",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:121#label",
+          "location": "tools/agentctl/testdata/attest-macos.sh:121",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Зарегистрированная метка LaunchDaemon того же проекта, подставляется в kickstart и cleanup.",
+          "object_comparison": {
+            "expected": [
+              "label"
+            ],
+            "actual": "label",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:121"
+          },
+          "write_evidence": {
+            "word": "label",
+            "target": "label",
+            "value": "\"ru.devkit.devkit-rt-${project:0:16}\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:121"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:122#account",
+          "location": "tools/agentctl/testdata/attest-macos.sh:122",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "account",
+          "observation": "Имя system account наблюдателя; id -u проверяет выделенный и сохранённый UID.",
+          "word_checks": [
+            {
+              "word": "account",
+              "meaning": "Имя system account наблюдателя; id -u проверяет выделенный и сохранённый UID.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:135",
+              "fact": "Имя system account наблюдателя; id -u проверяет выделенный и сохранённый UID.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:122#account",
+          "location": "tools/agentctl/testdata/attest-macos.sh:122",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:122#account",
+          "location": "tools/agentctl/testdata/attest-macos.sh:122",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Имя system account наблюдателя; id -u проверяет выделенный и сохранённый UID.",
+          "object_comparison": {
+            "expected": [
+              "account"
+            ],
+            "actual": "account",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:122"
+          },
+          "write_evidence": {
+            "word": "account",
+            "target": "account",
+            "value": "\"dkrt-${project:0:16}\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:122"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:123#state",
+          "location": "tools/agentctl/testdata/attest-macos.sh:123",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "state",
+          "observation": "До успешной установки каталог состояния отсутствует. После установки тестовый разработчик не может прочитать signing-key.",
+          "word_checks": [
+            {
+              "word": "state",
+              "meaning": "До успешной установки каталог состояния отсутствует. После установки тестовый разработчик не может прочитать signing-key.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:141",
+              "fact": "До успешной установки каталог состояния отсутствует. После установки тестовый разработчик не может прочитать signing-key.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:123#state",
+          "location": "tools/agentctl/testdata/attest-macos.sh:123",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:123#state",
+          "location": "tools/agentctl/testdata/attest-macos.sh:123",
+          "check": "writes",
+          "result": "checked",
+          "observation": "До успешной установки каталог состояния отсутствует. После установки тестовый разработчик не может прочитать signing-key.",
+          "object_comparison": {
+            "expected": [
+              "state"
+            ],
+            "actual": "state",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:123"
+          },
+          "write_evidence": {
+            "word": "state",
+            "target": "state",
+            "value": "\"/private/var/db/devkit-style/$project\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:123"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:124#profile",
+          "location": "tools/agentctl/testdata/attest-macos.sh:124",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "profile",
+          "observation": "Путь открытого клиентского JSON-профиля. Из него читают сокет, а варианты отсутствия и восстановления проверяют по этому же пути.",
+          "word_checks": [
+            {
+              "word": "profile",
+              "meaning": "Путь открытого клиентского JSON-профиля. Из него читают сокет, а варианты отсутствия и восстановления проверяют по этому же пути.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:142",
+              "fact": "Путь открытого клиентского JSON-профиля. Из него читают сокет, а варианты отсутствия и восстановления проверяют по этому же пути.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:124#profile",
+          "location": "tools/agentctl/testdata/attest-macos.sh:124",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:124#profile",
+          "location": "tools/agentctl/testdata/attest-macos.sh:124",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь открытого клиентского JSON-профиля. Из него читают сокет, а варианты отсутствия и восстановления проверяют по этому же пути.",
+          "object_comparison": {
+            "expected": [
+              "profile"
+            ],
+            "actual": "profile",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:124"
+          },
+          "write_evidence": {
+            "word": "profile",
+            "target": "profile",
+            "value": "\"/etc/devkit/style-runtime/$project.json\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:124"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:125#signers",
+          "location": "tools/agentctl/testdata/attest-macos.sh:125",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "signers",
+          "observation": "Путь к списку разрешённых подписантов проекта. Его байты сверяются после повтора, после ремонта и при альтернативном закреплённом доверии.",
+          "word_checks": [
+            {
+              "word": "signers",
+              "meaning": "Путь к списку разрешённых подписантов проекта. Его байты сверяются после повтора, после ремонта и при альтернативном закреплённом доверии.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:136",
+              "fact": "Путь к списку разрешённых подписантов проекта. Его байты сверяются после повтора, после ремонта и при альтернативном закреплённом доверии.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:125#signers",
+          "location": "tools/agentctl/testdata/attest-macos.sh:125",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:125#signers",
+          "location": "tools/agentctl/testdata/attest-macos.sh:125",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь к списку разрешённых подписантов проекта. Его байты сверяются после повтора, после ремонта и при альтернативном закреплённом доверии.",
+          "object_comparison": {
+            "expected": [
+              "signers"
+            ],
+            "actual": "signers",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:125"
+          },
+          "write_evidence": {
+            "word": "signers",
+            "target": "signers",
+            "value": "\"/etc/devkit/style-runtime/$project.allowed_signers\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:125"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:135#uid",
+          "location": "tools/agentctl/testdata/attest-macos.sh:135",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "uid",
+          "observation": "Числовой идентификатор выделенной учётной записи; последующий id -u той же записи сравнивается с ним.",
+          "word_checks": [
+            {
+              "word": "uid",
+              "meaning": "Числовой идентификатор выделенной учётной записи; последующий id -u той же записи сравнивается с ним.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:139",
+              "fact": "Числовой идентификатор выделенной учётной записи; последующий id -u той же записи сравнивается с ним.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:135#uid",
+          "location": "tools/agentctl/testdata/attest-macos.sh:135",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:135#uid",
+          "location": "tools/agentctl/testdata/attest-macos.sh:135",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Числовой идентификатор выделенной учётной записи; последующий id -u той же записи сравнивается с ним.",
+          "object_comparison": {
+            "expected": [
+              "uid"
+            ],
+            "actual": "uid",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:135"
+          },
+          "write_evidence": {
+            "word": "uid",
+            "target": "uid",
+            "value": "$(id -u \"$account\")",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:135"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:142#socket",
+          "location": "tools/agentctl/testdata/attest-macos.sh:142",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "socket",
+          "observation": "Путь точки приёма Unix, прочитанный из клиентского профиля и используемый фактическим процессом с другим UID для подтверждения отказа.",
+          "word_checks": [
+            {
+              "word": "socket",
+              "meaning": "Путь точки приёма Unix, прочитанный из клиентского профиля и используемый фактическим процессом с другим UID для подтверждения отказа.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:143",
+              "fact": "Путь точки приёма Unix, прочитанный из клиентского профиля и используемый фактическим процессом с другим UID для подтверждения отказа.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:142#socket",
+          "location": "tools/agentctl/testdata/attest-macos.sh:142",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:142#socket",
+          "location": "tools/agentctl/testdata/attest-macos.sh:142",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь точки приёма Unix, прочитанный из клиентского профиля и используемый фактическим процессом с другим UID для подтверждения отказа.",
+          "object_comparison": {
+            "expected": [
+              "socket"
+            ],
+            "actual": "socket",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:142"
+          },
+          "write_evidence": {
+            "word": "socket",
+            "target": "socket",
+            "value": "$(python3 -c ... \"$profile\")",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:142"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:162#doctor_checkout",
+          "location": "tools/agentctl/testdata/attest-macos.sh:162",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "doctor_checkout",
+          "observation": "Самостоятельный клон того же проекта, в котором выполняют doctor; remote этого клона выставлен на тот же origin.",
+          "word_checks": [
+            {
+              "word": "doctor",
+              "meaning": "Диагностический сценарий",
+              "location": "tools/agentctl/testdata/attest-macos.sh:170",
+              "fact": "Команда запускает doctor --fix --runtime.",
+              "result": "checked"
+            },
+            {
+              "word": "checkout",
+              "meaning": "Клон проверяемого проекта",
+              "location": "tools/agentctl/testdata/attest-macos.sh:165",
+              "fact": "git clone создаёт checkout; doctor -C адресует его.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:162#doctor_checkout",
+          "location": "tools/agentctl/testdata/attest-macos.sh:162",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:162#doctor_checkout",
+          "location": "tools/agentctl/testdata/attest-macos.sh:162",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Самостоятельный клон того же проекта, в котором выполняют doctor; remote этого клона выставлен на тот же origin.",
+          "object_comparison": {
+            "expected": [
+              "doctor",
+              "checkout"
+            ],
+            "actual": "doctor_checkout",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:162"
+          },
+          "write_evidence": {
+            "word": "checkout",
+            "target": "doctor_checkout",
+            "value": "\"$work/doctor-project\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:162"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:163#doctor_devkit",
+          "location": "tools/agentctl/testdata/attest-macos.sh:163",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "doctor_devkit",
+          "observation": "Связанное дерево самого Devkit для запуска doctor по коду проверяемой версии с обычной раскладкой worktree.",
+          "word_checks": [
+            {
+              "word": "doctor",
+              "meaning": "Команда диагностики",
+              "location": "tools/agentctl/testdata/attest-macos.sh:170",
+              "fact": "Из этого каталога запускается devkitctl.py doctor.",
+              "result": "checked"
+            },
+            {
+              "word": "devkit",
+              "meaning": "Дерево исходников Devkit",
+              "location": "tools/agentctl/testdata/attest-macos.sh:164",
+              "fact": "git из исходного корня Devkit добавляет рабочее дерево на том же HEAD.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:163#doctor_devkit",
+          "location": "tools/agentctl/testdata/attest-macos.sh:163",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:163#doctor_devkit",
+          "location": "tools/agentctl/testdata/attest-macos.sh:163",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Связанное дерево самого Devkit для запуска doctor по коду проверяемой версии с обычной раскладкой worktree.",
+          "object_comparison": {
+            "expected": [
+              "doctor",
+              "devkit"
+            ],
+            "actual": "doctor_devkit",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:163"
+          },
+          "write_evidence": {
+            "word": "devkit",
+            "target": "doctor_devkit",
+            "value": "\"$work/devkit-doctor\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:163"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:167#doctor_python",
+          "location": "tools/agentctl/testdata/attest-macos.sh:167",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "doctor_python",
+          "observation": "Путь интерпретатора определяется до ограничения PATH для doctor, чтобы запустить выбранный Python без зависимости от PATH дочерних команд.",
+          "word_checks": [
+            {
+              "word": "doctor",
+              "meaning": "Конкретный запуск диагностики",
+              "location": "tools/agentctl/testdata/attest-macos.sh:170",
+              "fact": "Python читает обёртку и запускает devkitctl.py doctor.",
+              "result": "checked"
+            },
+            {
+              "word": "python",
+              "meaning": "Python-интерпретатор",
+              "location": "tools/agentctl/testdata/attest-macos.sh:169",
+              "fact": "Путь получен command -v и передан как исполняемый файл.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:167#doctor_python",
+          "location": "tools/agentctl/testdata/attest-macos.sh:167",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:167#doctor_python",
+          "location": "tools/agentctl/testdata/attest-macos.sh:167",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь интерпретатора определяется до ограничения PATH для doctor, чтобы запустить выбранный Python без зависимости от PATH дочерних команд.",
+          "object_comparison": {
+            "expected": [
+              "doctor",
+              "python"
+            ],
+            "actual": "doctor_python",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:167"
+          },
+          "write_evidence": {
+            "word": "python",
+            "target": "doctor_python",
+            "value": "$(command -v python3)",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:167"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:201#audit",
+          "location": "tools/agentctl/testdata/attest-macos.sh:201",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "audit",
+          "observation": "Относительный путь отчёта задачи; его редактируют и коммитят, переключают старый и актуальный пакет, затем читают наблюдения.",
+          "word_checks": [
+            {
+              "word": "audit",
+              "meaning": "Относительный путь отчёта задачи; его редактируют и коммитят, переключают старый и актуальный пакет, затем читают наблюдения.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:240",
+              "fact": "Относительный путь отчёта задачи; его редактируют и коммитят, переключают старый и актуальный пакет, затем читают наблюдения.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:201#audit",
+          "location": "tools/agentctl/testdata/attest-macos.sh:201",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:201#audit",
+          "location": "tools/agentctl/testdata/attest-macos.sh:201",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Относительный путь отчёта задачи; его редактируют и коммитят, переключают старый и актуальный пакет, затем читают наблюдения.",
+          "object_comparison": {
+            "expected": [
+              "audit"
+            ],
+            "actual": "audit",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:201"
+          },
+          "write_evidence": {
+            "word": "audit",
+            "target": "audit",
+            "value": "docs/tasks/RX-937.review-audit.json",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:201"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:10#cleanup",
+          "location": "tools/agentctl/testdata/attest-macos.sh:10",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "cleanup",
+          "observation": "Закрывает LaunchDaemon и удаляет отдельное связанное дерево Devkit при завершении job. Остальные временные файлы принадлежат одноразовой VM.",
+          "word_checks": [
+            {
+              "word": "cleanup",
+              "meaning": "Освобождение ресурсов окружения",
+              "location": "tools/agentctl/testdata/attest-macos.sh:15",
+              "fact": "EXIT вызывает очистку созданного рабочего дерева; служба выгружается строкой 12.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:10#cleanup",
+          "location": "tools/agentctl/testdata/attest-macos.sh:10",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Функция применяется как команда сценария. Её успешность определяется статусовыми и внешними эффектами; отдельный результат данных не возвращается."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:10#cleanup",
+          "location": "tools/agentctl/testdata/attest-macos.sh:10",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Как независимо зафиксировать конечное состояние link worktree после git worktree remove, если сама очистка подавляет его отказ?",
+          "kind": "flow",
+          "heading": "### Открытые проверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/testdata/attest-macos.sh:15",
+                "value": "remove",
+                "text": "Как независимо зафиксировать конечное состояние link worktree после git worktree remove, если сама очистка подавляет его отказ?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:99#publish",
+          "location": "tools/agentctl/testdata/attest-macos.sh:99",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "publish",
+          "observation": "Переносит локальные refs из checkout в защищённый origin через Git bundle. Последующий attest читает опубликованную версию.",
+          "word_checks": [
+            {
+              "word": "publish",
+              "meaning": "Публикация веток в отдельном Git источнике",
+              "location": "tools/agentctl/testdata/attest-macos.sh:101",
+              "fact": "Привилегированный fetch переносит main и rx-937 из файла bundle в origin.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:99#publish",
+          "location": "tools/agentctl/testdata/attest-macos.sh:99",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Функция применяется как команда сценария. Её успешность определяется статусовыми и внешними эффектами; отдельный результат данных не возвращается."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:99#publish",
+          "location": "tools/agentctl/testdata/attest-macos.sh:99",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Проверяет ли git fetch состояние обеих refs защищённого origin после позднего повторного вызова отдельно от успешной подписи новой ревизии?",
+          "kind": "flow",
+          "heading": "### Открытые проверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/testdata/attest-macos.sh:101",
+                "value": "fetch",
+                "text": "Проверяет ли git fetch состояние обеих refs защищённого origin после позднего повторного вызова отдельно от успешной подписи новой ревизии?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:168#repair_profile",
+          "location": "tools/agentctl/testdata/attest-macos.sh:168",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "repair_profile",
+          "observation": "Запускает штатный doctor для попытки ремонта профиля и печатает известные диагностические строки. Фактический успех отличает вызывающая сторона проверками профиля и закреплённого списка.",
+          "word_checks": [
+            {
+              "word": "repair",
+              "meaning": "Попытка восстановить",
+              "location": "tools/agentctl/testdata/attest-macos.sh:170",
+              "fact": "doctor вызван с --fix --runtime, код возврата подавляется в пользу проверки фактических исходов.",
+              "result": "checked"
+            },
+            {
+              "word": "profile",
+              "meaning": "Клиентский профиль",
+              "location": "tools/agentctl/testdata/attest-macos.sh:187",
+              "fact": "Позитивный проход требует появления профиля, отрицательный оставляет его отсутствующим в :196.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:168#repair_profile",
+          "location": "tools/agentctl/testdata/attest-macos.sh:168",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Функция применяется как команда сценария. Её успешность определяется статусовыми и внешними эффектами; отдельный результат данных не возвращается."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:168#repair_profile",
+          "location": "tools/agentctl/testdata/attest-macos.sh:168",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Можно ли получить структурированное подтверждение пути фактической записи профиля через вызываемый внешний CLI и отличить его от одной диагностической строки grep?",
+          "kind": "flow",
+          "heading": "### Открытые проверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/testdata/attest-macos.sh:186",
+                "value": "grep",
+                "text": "Можно ли получить структурированное подтверждение пути фактической записи профиля через вызываемый внешний CLI и отличить его от одной диагностической строки grep?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:202#prepare_audit",
+          "location": "tools/agentctl/testdata/attest-macos.sh:202",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "prepare_audit",
+          "observation": "Подготавливает и публикует корректные открытые цели RX-937 перед двумя принятыми автоматическими наблюдениями.",
+          "word_checks": [
+            {
+              "word": "prepare",
+              "meaning": "Подготовить Git-версию для наблюдателя",
+              "location": "tools/agentctl/testdata/attest-macos.sh:228",
+              "fact": "Изменённый отчёт коммитится, затем публикуется вызовом publish.",
+              "result": "checked"
+            },
+            {
+              "word": "audit",
+              "meaning": "Снимок аудита задачи",
+              "location": "tools/agentctl/testdata/attest-macos.sh:203",
+              "fact": "taskctl создаёт или обновляет отчёт от main, встроенный Python оставляет две цели.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:202#prepare_audit",
+          "location": "tools/agentctl/testdata/attest-macos.sh:202",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Функция применяется как команда сценария. Её успешность определяется статусовыми и внешними эффектами; отдельный результат данных не возвращается."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:202#prepare_audit",
+          "location": "tools/agentctl/testdata/attest-macos.sh:202",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Где в принимаемом Git-источнике после publish фиксируется сравнение байтов отчёта с подготовленной локальной картой открытых целей?",
+          "kind": "flow",
+          "heading": "### Открытые проверки",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/testdata/attest-macos.sh:229",
+                "value": "publish",
+                "text": "Где в принимаемом Git-источнике после publish фиксируется сравнение байтов отчёта с подготовленной локальной картой открытых целей?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:4#status",
+          "location": "tools/agentctl/testdata/attest-macos.sh:4",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "status",
+          "observation": "Обработчик ERR сохраняет код отказавшей команды и печатает его рядом со строкой сценария.",
+          "word_checks": [
+            {
+              "word": "status",
+              "meaning": "Обработчик ERR сохраняет код отказавшей команды и печатает его рядом со строкой сценария.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:4",
+              "fact": "Обработчик ERR сохраняет код отказавшей команды и печатает его рядом со строкой сценария.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:4#status",
+          "location": "tools/agentctl/testdata/attest-macos.sh:4",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:4#status",
+          "location": "tools/agentctl/testdata/attest-macos.sh:4",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Обработчик ERR сохраняет код отказавшей команды и печатает его рядом со строкой сценария.",
+          "object_comparison": {
+            "expected": [
+              "status"
+            ],
+            "actual": "status",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:4"
+          },
+          "write_evidence": {
+            "word": "status",
+            "target": "status",
+            "value": "$?",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:4"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:26#file",
+          "location": "tools/agentctl/testdata/attest-macos.sh:26",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "file",
+          "observation": "Локальное имя файла стандарта используется как компонент пути при копировании из исходного checkout в защищённый каталог.",
+          "word_checks": [
+            {
+              "word": "file",
+              "meaning": "Локальное имя файла стандарта используется как компонент пути при копировании из исходного checkout в защищённый каталог.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:27",
+              "fact": "Локальное имя файла стандарта используется как компонент пути при копировании из исходного checkout в защищённый каталог.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:26#file",
+          "location": "tools/agentctl/testdata/attest-macos.sh:26",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:26#file",
+          "location": "tools/agentctl/testdata/attest-macos.sh:26",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Локальное имя файла стандарта используется как компонент пути при копировании из исходного checkout в защищённый каталог.",
+          "object_comparison": {
+            "expected": [
+              "file"
+            ],
+            "actual": "file",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:26"
+          },
+          "write_evidence": {
+            "word": "file",
+            "target": "file",
+            "value": "RULES.md RULES.architecture.md RULES.style.md",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:26"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:72#memo",
+          "location": "tools/agentctl/testdata/attest-macos.sh:72",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "memo",
+          "observation": "Тестовое строковое состояние начинается с empty; SetMemo присваивает memo только при enabled, ReadMemo возвращает то же значение.",
+          "word_checks": [
+            {
+              "word": "memo",
+              "meaning": "Тестовое строковое состояние начинается с empty; SetMemo присваивает memo только при enabled, ReadMemo возвращает то же значение.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:81",
+              "fact": "Тестовое строковое состояние начинается с empty; SetMemo присваивает memo только при enabled, ReadMemo возвращает то же значение.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:72#memo",
+          "location": "tools/agentctl/testdata/attest-macos.sh:72",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:72#memo",
+          "location": "tools/agentctl/testdata/attest-macos.sh:72",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Тестовое строковое состояние начинается с empty; SetMemo присваивает memo только при enabled, ReadMemo возвращает то же значение.",
+          "object_comparison": {
+            "expected": [
+              "memo"
+            ],
+            "actual": "memo",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:72"
+          },
+          "write_evidence": {
+            "word": "memo",
+            "target": "memo",
+            "value": "\"empty\"",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:72"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#bundle",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "bundle",
+          "observation": "По первому пути из параметров Python записывается установочный комплект с лимитом по умолчанию.",
+          "word_checks": [
+            {
+              "word": "bundle",
+              "meaning": "По первому пути из параметров Python записывается установочный комплект с лимитом по умолчанию.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:115",
+              "fact": "По первому пути из параметров Python записывается установочный комплект с лимитом по умолчанию.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#bundle",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#bundle",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "writes",
+          "result": "checked",
+          "observation": "По первому пути из параметров Python записывается установочный комплект с лимитом по умолчанию.",
+          "object_comparison": {
+            "expected": [
+              "bundle"
+            ],
+            "actual": "bundle",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          },
+          "write_evidence": {
+            "word": "bundle",
+            "target": "bundle",
+            "value": "sys.argv[1:]",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#undersized",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "undersized",
+          "observation": "По второму пути записывается комплект с max_assignments=1, ниже минимума журнала.",
+          "word_checks": [
+            {
+              "word": "undersized",
+              "meaning": "По второму пути записывается комплект с max_assignments=1, ниже минимума журнала.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:117",
+              "fact": "По второму пути записывается комплект с max_assignments=1, ниже минимума журнала.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#undersized",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#undersized",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "writes",
+          "result": "checked",
+          "observation": "По второму пути записывается комплект с max_assignments=1, ниже минимума журнала.",
+          "object_comparison": {
+            "expected": [
+              "undersized"
+            ],
+            "actual": "undersized",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          },
+          "write_evidence": {
+            "word": "undersized",
+            "target": "undersized",
+            "value": "sys.argv[1:]",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#origin",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "origin",
+          "observation": "Git origin того же проекта передаётся как его идентичность и как источник доступа наблюдателя.",
+          "word_checks": [
+            {
+              "word": "origin",
+              "meaning": "Git origin того же проекта передаётся как его идентичность и как источник доступа наблюдателя.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:113",
+              "fact": "Git origin того же проекта передаётся как его идентичность и как источник доступа наблюдателя.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#origin",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#origin",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Git origin того же проекта передаётся как его идентичность и как источник доступа наблюдателя.",
+          "object_comparison": {
+            "expected": [
+              "origin"
+            ],
+            "actual": "origin",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          },
+          "write_evidence": {
+            "word": "origin",
+            "target": "origin",
+            "value": "sys.argv[1:]",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#protected",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "protected",
+          "observation": "Каталог администратора, из которого Python выводит путь к защищённому standards.",
+          "word_checks": [
+            {
+              "word": "protected",
+              "meaning": "Каталог администратора, из которого Python выводит путь к защищённому standards.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:113",
+              "fact": "Каталог администратора, из которого Python выводит путь к защищённому standards.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#protected",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#protected",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Каталог администратора, из которого Python выводит путь к защищённому standards.",
+          "object_comparison": {
+            "expected": [
+              "protected"
+            ],
+            "actual": "protected",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          },
+          "write_evidence": {
+            "word": "protected",
+            "target": "protected",
+            "value": "sys.argv[1:]",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#checkout",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "checkout",
+          "observation": "Путь рабочей копии передаётся одноимённому полю установочного комплекта.",
+          "word_checks": [
+            {
+              "word": "checkout",
+              "meaning": "Путь рабочей копии передаётся одноимённому полю установочного комплекта.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:114",
+              "fact": "Путь рабочей копии передаётся одноимённому полю установочного комплекта.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#checkout",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:112#checkout",
+          "location": "tools/agentctl/testdata/attest-macos.sh:112",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь рабочей копии передаётся одноимённому полю установочного комплекта.",
+          "object_comparison": {
+            "expected": [
+              "checkout"
+            ],
+            "actual": "checkout",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          },
+          "write_evidence": {
+            "word": "checkout",
+            "target": "checkout",
+            "value": "sys.argv[1:]",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:112"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:113#settings",
+          "location": "tools/agentctl/testdata/attest-macos.sh:113",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "settings",
+          "observation": "Словарь настроек используется для обычного комплекта и копируется с одним переопределением лимита для отрицательного контроля.",
+          "word_checks": [
+            {
+              "word": "settings",
+              "meaning": "Словарь настроек используется для обычного комплекта и копируется с одним переопределением лимита для отрицательного контроля.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:116",
+              "fact": "Словарь настроек используется для обычного комплекта и копируется с одним переопределением лимита для отрицательного контроля.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:113#settings",
+          "location": "tools/agentctl/testdata/attest-macos.sh:113",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:113#settings",
+          "location": "tools/agentctl/testdata/attest-macos.sh:113",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Словарь настроек используется для обычного комплекта и копируется с одним переопределением лимита для отрицательного контроля.",
+          "object_comparison": {
+            "expected": [
+              "settings"
+            ],
+            "actual": "settings",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:113"
+          },
+          "write_evidence": {
+            "word": "settings",
+            "target": "settings",
+            "value": "dict(origin=origin, source=origin, ...)",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:113"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:115#output",
+          "location": "tools/agentctl/testdata/attest-macos.sh:115",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "output",
+          "observation": "Выходной поток обычного установочного JSON; короткая область блока with.",
+          "word_checks": [
+            {
+              "word": "output",
+              "meaning": "Выходной поток обычного установочного JSON; короткая область блока with.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:116",
+              "fact": "Выходной поток обычного установочного JSON; короткая область блока with.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:115#output",
+          "location": "tools/agentctl/testdata/attest-macos.sh:115",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:115#output",
+          "location": "tools/agentctl/testdata/attest-macos.sh:115",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Выходной поток обычного установочного JSON; короткая область блока with.",
+          "object_comparison": {
+            "expected": [
+              "output"
+            ],
+            "actual": "output",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:115"
+          },
+          "write_evidence": {
+            "word": "output",
+            "target": "output",
+            "value": "open(bundle, 'w')",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:115"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:117#output",
+          "location": "tools/agentctl/testdata/attest-macos.sh:117",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "output",
+          "observation": "Выходной поток контрольного JSON с лимитом 1; отдельная область блока with.",
+          "word_checks": [
+            {
+              "word": "output",
+              "meaning": "Выходной поток контрольного JSON с лимитом 1; отдельная область блока with.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:118",
+              "fact": "Выходной поток контрольного JSON с лимитом 1; отдельная область блока with.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:117#output",
+          "location": "tools/agentctl/testdata/attest-macos.sh:117",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:117#output",
+          "location": "tools/agentctl/testdata/attest-macos.sh:117",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Выходной поток контрольного JSON с лимитом 1; отдельная область блока with.",
+          "object_comparison": {
+            "expected": [
+              "output"
+            ],
+            "actual": "output",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:117"
+          },
+          "write_evidence": {
+            "word": "output",
+            "target": "output",
+            "value": "open(undersized, 'w')",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:117"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:152#answer",
+          "location": "tools/agentctl/testdata/attest-macos.sh:152",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "answer",
+          "observation": "Разобранный ответ службы под чужим UID; проверяются отказ и отсутствие evidence.",
+          "word_checks": [
+            {
+              "word": "answer",
+              "meaning": "Разобранный ответ службы под чужим UID; проверяются отказ и отсутствие evidence.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:154",
+              "fact": "Разобранный ответ службы под чужим UID; проверяются отказ и отсутствие evidence.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:152#answer",
+          "location": "tools/agentctl/testdata/attest-macos.sh:152",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:152#answer",
+          "location": "tools/agentctl/testdata/attest-macos.sh:152",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Разобранный ответ службы под чужим UID; проверяются отказ и отсутствие evidence.",
+          "object_comparison": {
+            "expected": [
+              "answer"
+            ],
+            "actual": "answer",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:152"
+          },
+          "write_evidence": {
+            "word": "answer",
+            "target": "answer",
+            "value": "json.load(response)",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:152"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:209#path",
+          "location": "tools/agentctl/testdata/attest-macos.sh:209",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "path",
+          "observation": "Путь файла отчёта передан Python; тот же Path читает исходный файл и сохраняет изменённый JSON.",
+          "word_checks": [
+            {
+              "word": "path",
+              "meaning": "Путь файла отчёта передан Python; тот же Path читает исходный файл и сохраняет изменённый JSON.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:220",
+              "fact": "Путь файла отчёта передан Python; тот же Path читает исходный файл и сохраняет изменённый JSON.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:209#path",
+          "location": "tools/agentctl/testdata/attest-macos.sh:209",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:209#path",
+          "location": "tools/agentctl/testdata/attest-macos.sh:209",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Путь файла отчёта передан Python; тот же Path читает исходный файл и сохраняет изменённый JSON.",
+          "object_comparison": {
+            "expected": [
+              "path"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:209"
+          },
+          "write_evidence": {
+            "word": "path",
+            "target": "path",
+            "value": "Path(sys.argv[1])",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:209"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:210#report",
+          "location": "tools/agentctl/testdata/attest-macos.sh:210",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "report",
+          "observation": "Содержимое полного отчёта в памяти. После поправки одного правила тот же отчёт возвращается на диск.",
+          "word_checks": [
+            {
+              "word": "report",
+              "meaning": "Содержимое полного отчёта в памяти. После поправки одного правила тот же отчёт возвращается на диск.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:220",
+              "fact": "Содержимое полного отчёта в памяти. После поправки одного правила тот же отчёт возвращается на диск.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:210#report",
+          "location": "tools/agentctl/testdata/attest-macos.sh:210",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:210#report",
+          "location": "tools/agentctl/testdata/attest-macos.sh:210",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Содержимое полного отчёта в памяти. После поправки одного правила тот же отчёт возвращается на диск.",
+          "object_comparison": {
+            "expected": [
+              "report"
+            ],
+            "actual": "report",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:210"
+          },
+          "write_evidence": {
+            "word": "report",
+            "target": "report",
+            "value": "json.loads(path.read_text())",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:210"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:211#rule",
+          "location": "tools/agentctl/testdata/attest-macos.sh:211",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "rule",
+          "observation": "Выбранная запись STYLE-001. Ей присваивается перечень открытых доказательств для двух целей.",
+          "word_checks": [
+            {
+              "word": "rule",
+              "meaning": "Выбранная запись STYLE-001. Ей присваивается перечень открытых доказательств для двух целей.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:214",
+              "fact": "Выбранная запись STYLE-001. Ей присваивается перечень открытых доказательств для двух целей.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:211#rule",
+          "location": "tools/agentctl/testdata/attest-macos.sh:211",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:211#rule",
+          "location": "tools/agentctl/testdata/attest-macos.sh:211",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Выбранная запись STYLE-001. Ей присваивается перечень открытых доказательств для двух целей.",
+          "object_comparison": {
+            "expected": [
+              "rule"
+            ],
+            "actual": "rule",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:211"
+          },
+          "write_evidence": {
+            "word": "rule",
+            "target": "rule",
+            "value": "next(item for item in report[\"rules\"] if item[\"id\"].endswith(\":STYLE-001\"))",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:211"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:212#checks",
+          "location": "tools/agentctl/testdata/attest-macos.sh:212",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "checks",
+          "observation": "Карта сопоставляет имена двух функций типам будущих наблюдений и ограничивает включаемые цели.",
+          "word_checks": [
+            {
+              "word": "checks",
+              "meaning": "Карта сопоставляет имена двух функций типам будущих наблюдений и ограничивает включаемые цели.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:215",
+              "fact": "Карта сопоставляет имена двух функций типам будущих наблюдений и ограничивает включаемые цели.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:212#checks",
+          "location": "tools/agentctl/testdata/attest-macos.sh:212",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:212#checks",
+          "location": "tools/agentctl/testdata/attest-macos.sh:212",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Карта сопоставляет имена двух функций типам будущих наблюдений и ограничивает включаемые цели.",
+          "object_comparison": {
+            "expected": [
+              "checks"
+            ],
+            "actual": "checks",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:212"
+          },
+          "write_evidence": {
+            "word": "checks",
+            "target": "checks",
+            "value": "{\"SetMemo\": \"writes\", \"CreateNote\": \"result\"}",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:212"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:254#report",
+          "location": "tools/agentctl/testdata/attest-macos.sh:254",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "report",
+          "observation": "Полный объект аудита выбранной ревизии, из которого берётся правило STYLE-001.",
+          "word_checks": [
+            {
+              "word": "report",
+              "meaning": "Полный объект аудита выбранной ревизии, из которого берётся правило STYLE-001.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:255",
+              "fact": "Полный объект аудита выбранной ревизии, из которого берётся правило STYLE-001.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:254#report",
+          "location": "tools/agentctl/testdata/attest-macos.sh:254",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:254#report",
+          "location": "tools/agentctl/testdata/attest-macos.sh:254",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Полный объект аудита выбранной ревизии, из которого берётся правило STYLE-001.",
+          "object_comparison": {
+            "expected": [
+              "report"
+            ],
+            "actual": "report",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:254"
+          },
+          "write_evidence": {
+            "word": "report",
+            "target": "report",
+            "value": "json.loads(Path(path).read_text())",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:254"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:255#rule",
+          "location": "tools/agentctl/testdata/attest-macos.sh:255",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "rule",
+          "observation": "Правило STYLE-001; его evidence задаёт возвращаемую карту наблюдений для данной ревизии.",
+          "word_checks": [
+            {
+              "word": "rule",
+              "meaning": "Правило STYLE-001; его evidence задаёт возвращаемую карту наблюдений для данной ревизии.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:258",
+              "fact": "Правило STYLE-001; его evidence задаёт возвращаемую карту наблюдений для данной ревизии.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:255#rule",
+          "location": "tools/agentctl/testdata/attest-macos.sh:255",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:255#rule",
+          "location": "tools/agentctl/testdata/attest-macos.sh:255",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Правило STYLE-001; его evidence задаёт возвращаемую карту наблюдений для данной ревизии.",
+          "object_comparison": {
+            "expected": [
+              "rule"
+            ],
+            "actual": "rule",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:255"
+          },
+          "write_evidence": {
+            "word": "rule",
+            "target": "rule",
+            "value": "next(item for item in report[\"rules\"] if item[\"id\"].endswith(\":STYLE-001\"))",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:255"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:261#current",
+          "location": "tools/agentctl/testdata/attest-macos.sh:261",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "current",
+          "observation": "Карта текущего отчёта из первого аргумента. Её ключи, SHA и прочитанные наблюдения сверяются в конце сценария.",
+          "word_checks": [
+            {
+              "word": "current",
+              "meaning": "Карта текущего отчёта из первого аргумента. Её ключи, SHA и прочитанные наблюдения сверяются в конце сценария.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:266",
+              "fact": "Карта текущего отчёта из первого аргумента. Её ключи, SHA и прочитанные наблюдения сверяются в конце сценария.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:261#current",
+          "location": "tools/agentctl/testdata/attest-macos.sh:261",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:261#current",
+          "location": "tools/agentctl/testdata/attest-macos.sh:261",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Карта текущего отчёта из первого аргумента. Её ключи, SHA и прочитанные наблюдения сверяются в конце сценария.",
+          "object_comparison": {
+            "expected": [
+              "current"
+            ],
+            "actual": "current",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:261"
+          },
+          "write_evidence": {
+            "word": "current",
+            "target": "current",
+            "value": "map(observations, sys.argv[1:])",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:261"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:261#previous",
+          "location": "tools/agentctl/testdata/attest-macos.sh:261",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "previous",
+          "observation": "Карта сохранённого предыдущего отчёта из второго аргумента, с ней сравнивают SHA каждого вида наблюдения.",
+          "word_checks": [
+            {
+              "word": "previous",
+              "meaning": "Карта сохранённого предыдущего отчёта из второго аргумента, с ней сравнивают SHA каждого вида наблюдения.",
+              "location": "tools/agentctl/testdata/attest-macos.sh:264",
+              "fact": "Карта сохранённого предыдущего отчёта из второго аргумента, с ней сравнивают SHA каждого вида наблюдения.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:261#previous",
+          "location": "tools/agentctl/testdata/attest-macos.sh:261",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальное имя обозначает присваиваемое значение внутри сценария; оно не является отдельным возвращаемым результатом функции."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:261#previous",
+          "location": "tools/agentctl/testdata/attest-macos.sh:261",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Карта сохранённого предыдущего отчёта из второго аргумента, с ней сравнивают SHA каждого вида наблюдения.",
+          "object_comparison": {
+            "expected": [
+              "previous"
+            ],
+            "actual": "previous",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:261"
+          },
+          "write_evidence": {
+            "word": "previous",
+            "target": "previous",
+            "value": "map(observations, sys.argv[1:])",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:261"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:74#SetMemo",
+          "location": "tools/agentctl/testdata/attest-macos.sh:74",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "SetMemo",
+          "observation": "Условная запись memo в тестовом пакете.",
+          "word_checks": [
+            {
+              "word": "Set",
+              "meaning": "Записать только при включении",
+              "location": "tools/agentctl/testdata/attest-macos.sh:75",
+              "fact": "Условие enabled ограничивает запись.",
+              "result": "checked"
+            },
+            {
+              "word": "Memo",
+              "meaning": "Строка состояния",
+              "location": "tools/agentctl/testdata/attest-macos.sh:76",
+              "fact": "memo получает value и читается через ReadMemo.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:74#SetMemo",
+          "location": "tools/agentctl/testdata/attest-macos.sh:74",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Синтетическая функция выполняет условное присваивание и не возвращает прикладного значения."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:74#SetMemo",
+          "location": "tools/agentctl/testdata/attest-macos.sh:74",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Объект назначения читается в ReadMemo. Подписанная проверка требует различия основных и контрольных значений.",
+          "object_comparison": {
+            "expected": [
+              "Memo"
+            ],
+            "actual": "memo",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:76"
+          },
+          "write_evidence": {
+            "word": "Memo",
+            "target": "memo",
+            "value": "value",
+            "write_at": "tools/agentctl/testdata/attest-macos.sh:76"
+          }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:253#observations",
+          "location": "tools/agentctl/testdata/attest-macos.sh:253",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "observations",
+          "observation": "Читает отчёт выбранной ревизии и образует карту подписанных payload по ключу проверок.",
+          "word_checks": [
+            {
+              "word": "observations",
+              "meaning": "Наблюдения по записи и результату",
+              "location": "tools/agentctl/testdata/attest-macos.sh:257",
+              "fact": "Декодированные payload индексируются полем check.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:253#observations",
+          "location": "tools/agentctl/testdata/attest-macos.sh:253",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция читает файл, разбирает JSON и возвращает новый словарь. Отчёт, состояние службы и доверие не изменяются."
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:253#observations",
+          "location": "tools/agentctl/testdata/attest-macos.sh:253",
+          "check": "result",
+          "result": "checked",
+          "observation": "Функция возвращает словарь payload по ключу check. Результаты observations сохраняются в current и previous. Затем проверяются обе цели и различные коммиты.",
+          "object_comparison": {
+            "expected": [
+              "observations"
+            ],
+            "actual": "current",
+            "actual_at": "tools/agentctl/testdata/attest-macos.sh:261",
+            "equivalent_at": "tools/agentctl/testdata/attest-macos.sh:261"
+          },
+          "result_evidence": {
+            "word": "observations",
+            "returned": "current хранит разобранный JSON payload по ключу check. previous хранит те же данные прежнего отчёта",
+            "return_at": "tools/agentctl/testdata/attest-macos.sh:256",
+            "consumer_at": "tools/agentctl/testdata/attest-macos.sh:264",
+            "consumer": "Цикл проверяет SHA относительно предыдущего отчёта для каждого вида наблюдения."
+          }
         }
       ],
       "files": [
@@ -5755,7 +7783,65 @@
           ]
         },
         {
-          "path": "tools/agentctl/testdata/attest-macos.sh"
+          "path": "tools/agentctl/testdata/attest-macos.sh",
+          "objects": [
+            "tools/agentctl/testdata/attest-macos.sh:7#root",
+            "tools/agentctl/testdata/attest-macos.sh:8#work",
+            "tools/agentctl/testdata/attest-macos.sh:9#protected",
+            "tools/agentctl/testdata/attest-macos.sh:44#origin",
+            "tools/agentctl/testdata/attest-macos.sh:46#checkout",
+            "tools/agentctl/testdata/attest-macos.sh:105#bundle",
+            "tools/agentctl/testdata/attest-macos.sh:106#undersized_bundle",
+            "tools/agentctl/testdata/attest-macos.sh:120#project",
+            "tools/agentctl/testdata/attest-macos.sh:121#label",
+            "tools/agentctl/testdata/attest-macos.sh:122#account",
+            "tools/agentctl/testdata/attest-macos.sh:123#state",
+            "tools/agentctl/testdata/attest-macos.sh:124#profile",
+            "tools/agentctl/testdata/attest-macos.sh:125#signers",
+            "tools/agentctl/testdata/attest-macos.sh:135#uid",
+            "tools/agentctl/testdata/attest-macos.sh:142#socket",
+            "tools/agentctl/testdata/attest-macos.sh:162#doctor_checkout",
+            "tools/agentctl/testdata/attest-macos.sh:163#doctor_devkit",
+            "tools/agentctl/testdata/attest-macos.sh:167#doctor_python",
+            "tools/agentctl/testdata/attest-macos.sh:201#audit",
+            "tools/agentctl/testdata/attest-macos.sh:10#cleanup",
+            "tools/agentctl/testdata/attest-macos.sh:99#publish",
+            "tools/agentctl/testdata/attest-macos.sh:168#repair_profile",
+            "tools/agentctl/testdata/attest-macos.sh:202#prepare_audit",
+            "tools/agentctl/testdata/attest-macos.sh:80#ReadMemo",
+            "tools/agentctl/testdata/attest-macos.sh:84#CreateNote",
+            "tools/agentctl/testdata/attest-macos.sh:88#useNote",
+            "tools/agentctl/testdata/attest-macos.sh:92#dispatch",
+            "tools/agentctl/testdata/attest-macos.sh:148#client",
+            "tools/agentctl/testdata/attest-macos.sh:151#response",
+            "tools/agentctl/testdata/attest-macos.sh:190#principal",
+            "tools/agentctl/testdata/attest-macos.sh:222#previous",
+            "tools/agentctl/testdata/attest-macos.sh:263#check",
+            "tools/agentctl/testdata/attest-macos.sh:263#observed",
+            "tools/agentctl/testdata/attest-macos.sh:4#status",
+            "tools/agentctl/testdata/attest-macos.sh:26#file",
+            "tools/agentctl/testdata/attest-macos.sh:72#memo",
+            "tools/agentctl/testdata/attest-macos.sh:112#bundle",
+            "tools/agentctl/testdata/attest-macos.sh:112#undersized",
+            "tools/agentctl/testdata/attest-macos.sh:112#origin",
+            "tools/agentctl/testdata/attest-macos.sh:112#protected",
+            "tools/agentctl/testdata/attest-macos.sh:112#checkout",
+            "tools/agentctl/testdata/attest-macos.sh:113#settings",
+            "tools/agentctl/testdata/attest-macos.sh:115#output",
+            "tools/agentctl/testdata/attest-macos.sh:117#output",
+            "tools/agentctl/testdata/attest-macos.sh:152#answer",
+            "tools/agentctl/testdata/attest-macos.sh:209#path",
+            "tools/agentctl/testdata/attest-macos.sh:210#report",
+            "tools/agentctl/testdata/attest-macos.sh:211#rule",
+            "tools/agentctl/testdata/attest-macos.sh:212#checks",
+            "tools/agentctl/testdata/attest-macos.sh:254#report",
+            "tools/agentctl/testdata/attest-macos.sh:255#rule",
+            "tools/agentctl/testdata/attest-macos.sh:261#current",
+            "tools/agentctl/testdata/attest-macos.sh:261#previous",
+            "tools/agentctl/testdata/attest-macos.sh:74#SetMemo",
+            "tools/agentctl/testdata/attest-macos.sh:253#observations"
+          ],
+          "reason": "Перечислены Bash-переменные, выбранные внешние имена, наблюдаемые временные пути, обработчики и объявления во встроенных Python и Go-файлах. Формы heredoc для TOML и карточки используют заданный внешний формат. Отдельные цепочки записи файлов/процессов и часть встроенного кода остаются проверками."
         },
         {
           "path": "tools/devkitctl/README.md",
@@ -5997,7 +8083,62 @@
         ".github/workflows/ci.yml:68#log",
         ".github/workflows/ci.yml:73#failures",
         ".github/workflows/ci.yml:77#count",
-        "tools/taskctl/arm_test.go:18#armStand"
+        "tools/taskctl/arm_test.go:18#armStand",
+        "tools/agentctl/testdata/attest-macos.sh:7#root",
+        "tools/agentctl/testdata/attest-macos.sh:8#work",
+        "tools/agentctl/testdata/attest-macos.sh:9#protected",
+        "tools/agentctl/testdata/attest-macos.sh:44#origin",
+        "tools/agentctl/testdata/attest-macos.sh:46#checkout",
+        "tools/agentctl/testdata/attest-macos.sh:105#bundle",
+        "tools/agentctl/testdata/attest-macos.sh:106#undersized_bundle",
+        "tools/agentctl/testdata/attest-macos.sh:120#project",
+        "tools/agentctl/testdata/attest-macos.sh:121#label",
+        "tools/agentctl/testdata/attest-macos.sh:122#account",
+        "tools/agentctl/testdata/attest-macos.sh:123#state",
+        "tools/agentctl/testdata/attest-macos.sh:124#profile",
+        "tools/agentctl/testdata/attest-macos.sh:125#signers",
+        "tools/agentctl/testdata/attest-macos.sh:135#uid",
+        "tools/agentctl/testdata/attest-macos.sh:142#socket",
+        "tools/agentctl/testdata/attest-macos.sh:162#doctor_checkout",
+        "tools/agentctl/testdata/attest-macos.sh:163#doctor_devkit",
+        "tools/agentctl/testdata/attest-macos.sh:167#doctor_python",
+        "tools/agentctl/testdata/attest-macos.sh:201#audit",
+        "tools/agentctl/testdata/attest-macos.sh:10#cleanup",
+        "tools/agentctl/testdata/attest-macos.sh:99#publish",
+        "tools/agentctl/testdata/attest-macos.sh:168#repair_profile",
+        "tools/agentctl/testdata/attest-macos.sh:202#prepare_audit",
+        "tools/agentctl/testdata/attest-macos.sh:80#ReadMemo",
+        "tools/agentctl/testdata/attest-macos.sh:84#CreateNote",
+        "tools/agentctl/testdata/attest-macos.sh:88#useNote",
+        "tools/agentctl/testdata/attest-macos.sh:92#dispatch",
+        "tools/agentctl/testdata/attest-macos.sh:148#client",
+        "tools/agentctl/testdata/attest-macos.sh:151#response",
+        "tools/agentctl/testdata/attest-macos.sh:190#principal",
+        "tools/agentctl/testdata/attest-macos.sh:222#previous",
+        "tools/agentctl/testdata/attest-macos.sh:263#check",
+        "tools/agentctl/testdata/attest-macos.sh:263#observed",
+        "tools/agentctl/testdata/attest-macos.sh:4#status",
+        "tools/agentctl/testdata/attest-macos.sh:26#file",
+        "tools/agentctl/testdata/attest-macos.sh:72#memo",
+        "tools/agentctl/testdata/attest-macos.sh:112#bundle",
+        "tools/agentctl/testdata/attest-macos.sh:112#undersized",
+        "tools/agentctl/testdata/attest-macos.sh:112#origin",
+        "tools/agentctl/testdata/attest-macos.sh:112#protected",
+        "tools/agentctl/testdata/attest-macos.sh:112#checkout",
+        "tools/agentctl/testdata/attest-macos.sh:113#settings",
+        "tools/agentctl/testdata/attest-macos.sh:115#output",
+        "tools/agentctl/testdata/attest-macos.sh:117#output",
+        "tools/agentctl/testdata/attest-macos.sh:152#answer",
+        "tools/agentctl/testdata/attest-macos.sh:209#path",
+        "tools/agentctl/testdata/attest-macos.sh:210#report",
+        "tools/agentctl/testdata/attest-macos.sh:211#rule",
+        "tools/agentctl/testdata/attest-macos.sh:212#checks",
+        "tools/agentctl/testdata/attest-macos.sh:254#report",
+        "tools/agentctl/testdata/attest-macos.sh:255#rule",
+        "tools/agentctl/testdata/attest-macos.sh:261#current",
+        "tools/agentctl/testdata/attest-macos.sh:261#previous",
+        "tools/agentctl/testdata/attest-macos.sh:74#SetMemo",
+        "tools/agentctl/testdata/attest-macos.sh:253#observations"
       ],
       "reason": "Новые имена закреплены в Debian-сценарии; исходные расхождения prefix, project и bundle устранены. Инвентаризация сценариев, Python и новых операционных целей не закончена.",
       "result": "pending",
@@ -7289,6 +9430,250 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/agentctl/testdata/attest-macos.sh:1",
+          "location": "tools/agentctl/testdata/attest-macos.sh:134",
+          "result": "checked",
+          "observation": "Комментарий объясняет, почему установку привилегированных фикстур можно запускать только в одноразовом госте CI. Формат шаблона включает рядом расположенный shebang в этот же блок.",
+          "comment_quote": "!/bin/bash Run on a disposable GitHub-hosted macOS guest with passwordless sudo.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/testdata/attest-macos.sh:134",
+                "value": "sudo",
+                "text": "CI запускает Bash на macos-15-intel, скрипт проверяет GITHUB_ACTIONS и Darwin. Первичная установка выполняется sudo -n, для чего нужен заранее доступный root без пароля. Публичный REST API показал completed success для runtime-macos на e377f5174c. CLI лог шага недоступен.",
+                "quote": "!/bin/bash Run on a disposable GitHub-hosted macOS guest with passwordless sudo.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/testdata/attest-macos.sh:134",
+                "text": "Комментарий объясняет, почему установку привилегированных фикстур можно запускать только в одноразовом госте CI. Формат шаблона включает рядом расположенный shebang в этот же блок."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_peer_darwin.go:15",
+          "location": "tools/agentctl/attest_peer_darwin.go:26",
+          "result": "checked",
+          "observation": "Комментарий называет ABI ядра Darwin, объясняя поля структуры и проверку формата результата.",
+          "comment_quote": "XNU returns struct xucred for getsockopt(SOL_LOCAL, LOCAL_PEERCRED).",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_peer_darwin.go:26",
+                "value": "SYS_GETSOCKOPT",
+                "text": "SDK macOS определяет SOL_LOCAL=0 и LOCAL_PEERCRED=1 в sys/un.h; sys/ucred.h объявляет xucred с версией, UID и группами. Darwin-вход получает эту структуру через getsockopt, отклоняет иной размер/версию и берёт UID из результата. Сценарий CI проверяет отказ чужому UID.",
+                "quote": "XNU returns struct xucred for getsockopt(SOL_LOCAL, LOCAL_PEERCRED).",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_peer_darwin.go:26",
+                "text": "Комментарий называет ABI ядра Darwin, объясняя поля структуры и проверку формата результата."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_setup.go:40",
+          "location": "tools/agentctl/attest_setup.go:42",
+          "result": "checked",
+          "observation": "Комментарий фиксирует причину изменения process-wide umask и случай запуска с более строгим ограничением.",
+          "comment_quote": "This is a dedicated installer process.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_service.go:77",
+                "value": "setupLocalRuntime",
+                "text": "Ранний диспетчер agentctl отдельной веткой принимает attest-setup-local, вызывает установку и возвращается без обслуживающего цикла. Граница обычного CLI не использует эту локальную umask.",
+                "quote": "This is a dedicated installer process.",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/agentctl/attest_setup.go:42",
+                "value": "Umask",
+                "text": "Только установка выставляет 0022 с defer восстановления предыдущей маски, чтобы служебная учётная запись имела проход по публичным директорям. macOS-сценарий запускает именно sudo с umask 077 в строке 134, затем проверяет открытый профиль и повтор.",
+                "quote": "Public service paths must be traversable by the new account even when sudo inherited a stricter mask.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_setup.go:42",
+                "text": "Комментарий фиксирует причину изменения process-wide umask и случай запуска с более строгим ограничением."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_setup_darwin.go:66",
+          "location": "tools/agentctl/attest_setup.go:174",
+          "result": "checked",
+          "observation": "Комментарий отделяет доступность запущенного процесса от принятого открытого доверия.",
+          "comment_quote": "The installer will verify a fresh signed probe before trusting the job.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_setup.go:174",
+                "value": "verifyRuntimeSetup",
+                "text": "После успешного launchctl и ожидания Unix-сокета установщик делает подписанную пробу и только затем вызывает InstallRuntimeProfile. Пассивный сокет не является достаточным результатом установки.",
+                "quote": "The installer will verify a fresh signed probe before trusting the job.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_setup.go:174",
+                "text": "Комментарий отделяет доступность запущенного процесса от принятого открытого доверия."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:34",
+          "location": "tools/agentctl/attest_repair.go:49",
+          "result": "checked",
+          "observation": "Комментарий задаёт границу перехода от обычного плана к привилегированному применению.",
+          "comment_quote": "The elevated command takes only a project ID.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_repair.go:77",
+                "value": "applyAsAdministrator",
+                "text": "В рабочем маршруте doctor повышает права лишь для --apply, передавая ID проекта. --plan отдельно подготавливает ID из обычного checkout. На административной ветке проверяется EUID и формат ID до вывода системных имён.",
+                "quote": "The elevated command takes only a project ID.",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/agentctl/attest_repair.go:49",
+                "value": "localRuntimeRepair",
+                "text": "Системная конфигурация восстанавливается от физического /etc/devkit. Аргумент проект, SUDO_UID для действующего клиента и защищённый бинарник не являются подменой источника доверия. Ключ пробе задаёт закреплённый системный список; в сценарии его несовпадение приводит к отказу публикации.",
+                "quote": "It never reads the caller's checkout, environment-based trust or a user-supplied service configuration.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_repair.go:49",
+                "text": "Комментарий задаёт границу перехода от обычного плана к привилегированному применению."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:277",
+          "location": "tools/agentctl/attest_setup.go:262",
+          "result": "checked",
+          "observation": "Комментарий объясняет общий межпроцессный замок и защиту окончательной публикации от появления файла.",
+          "comment_quote": "The regular installer uses the same directory lock.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/runtime_install.go:88",
+                "value": "Flock",
+                "text": "Обычная установка открывает корневой каталог системного профиля и берёт неблокирующий flock. В local apply открывается тот же каталог; отдельный системный lock установки демона существует дополнительно.",
+                "quote": "The regular installer uses the same directory lock.",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/agentctl/attest_setup.go:262",
+                "value": "Link",
+                "text": "После взятия замка apply читает кандидата, проверяет подписанную пробу, перечитывает ключ и профиль и передаёт запись writeRuntimeSetupFile. Публикация выполняется os.Link без замены чужого файла. Предыдущий независимый прогон подтвердил конкурентный отказ и отсутствие JSON при сменившемся доверии.",
+                "quote": "Recheck after taking it and publish with an exclusive link, even if a file appears concurrently.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_setup.go:262",
+                "text": "Комментарий объясняет общий межпроцессный замок и защиту окончательной публикации от появления файла."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:140",
+          "location": "tools/agentctl/attest_client.go:34",
+          "result": "checked",
+          "observation": "Комментарий закрепляет точку формирования диагностики отсутствующей или нечитаемой конфигурации.",
+          "comment_quote": "The status command owns diagnosis of unreadable and missing profiles.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_client.go:34",
+                "value": "New",
+                "text": "checkInstalledRuntimeActivity пропускает непригодный или отсутствующий профиль и не маскирует его сообщением об активности. Ветка attest-status после предварительной проверки вызывает runtimeStatus/probeRuntime; обязательные формы сами сообщают отсутствие профиля и возвращают ошибку чтения.",
+                "quote": "The status command owns diagnosis of unreadable and missing profiles.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_client.go:34",
+                "text": "Комментарий закрепляет точку формирования диагностики отсутствующей или нечитаемой конфигурации."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:679",
+          "location": "tools/agentctl/attest_service.go:801",
+          "result": "checked",
+          "observation": "Комментарий объясняет, почему режим Unix-сокета сам по себе не разрешает независимую проверку.",
+          "comment_quote": "Individual authorization is checked against the peer UID.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_service.go:801",
+                "value": "peer",
+                "text": "Прямой Unix-сокет с RequesterUID разрешает соединение, но до воркера checkRuntimePeer сравнивает UID ядра с указанным клиентом или администратором. Сценарий использует nobody и требует отказа без квитанций.",
+                "quote": "Individual authorization is checked against the peer UID.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_service.go:801",
+                "text": "Комментарий объясняет, почему режим Unix-сокета сам по себе не разрешает независимую проверку."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:740",
+          "location": "tools/agentctl/attest_service.go:749",
+          "result": "checked",
+          "observation": "Комментарий связывает удаление старого сокета с правами владельца и исключительной границей процесса.",
+          "comment_quote": "Called after acquiring the service's state lock.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/agentctl/attest_service.go:664",
+                "value": "Flock",
+                "text": "serve берёт lock каталога состояния перед runtimeListener и его прямым вызовом listenRuntimeSocket. Активированный сокет systemd обрабатывается отдельно.",
+                "quote": "Called after acquiring the service's state lock.",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/agentctl/attest_service.go:749",
+                "value": "Geteuid",
+                "text": "При EADDRINUSE проверяются тип сокета и UID. Успешное подключение исключает удаление активного сокета, а заменить старый можно только после ECONNREFUSED. Родительский каталог уже проверен readRuntimeService.",
+                "quote": "A stale socket must belong to this account and live in the already checked socket directory.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/agentctl/attest_service.go:749",
+                "text": "Комментарий связывает удаление старого сокета с правами владельца и исключительной границей процесса."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -7515,7 +9900,10 @@
           "reason": "Меняется только TestAttestRequiresIndependentObserver; у теста нет комментария. Сохранившиеся блоки рядом описывают другие тесты квоты."
         },
         {
-          "path": "tools/agentctl/testdata/attest-macos.sh"
+          "path": "tools/agentctl/testdata/attest-macos.sh",
+          "objects": [
+            "tools/agentctl/testdata/attest-macos.sh:1"
+          ]
         },
         {
           "path": "tools/devkitctl/README.md",
@@ -7681,7 +10069,8 @@
         "tools/shipctl/ops.go:2219",
         "tools/shipctl/ops.go:2232",
         "tools/shipctl/push.go:302",
-        "tools/taskctl/arm_test.go:14"
+        "tools/taskctl/arm_test.go:14",
+        "tools/agentctl/testdata/attest-macos.sh:1"
       ],
       "reason": "Проверены комментарии к системному профилю, одноразовому образцу, проверке области, подписи и порядку публикации. Остальные блоки требуют разбора.",
       "result": "pending",

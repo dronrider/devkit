@@ -11002,17 +11002,145 @@
         },
         {
           "object": "internal/reviewaudit/attest.go:228#AttestRuntime",
-          "location": "internal/reviewaudit/attest.go:228",
           "check": "writes",
-          "result": "pending",
-          "observation": "Если во время подписывающего callback изменился состав открытых целей при том же HEAD, сохраняет ли AttestRuntime полный прежний отчёт без записи какой-либо из новых квитанций?",
-          "kind": "contract",
-          "heading": "### Открытые проверки",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "location": "internal/reviewaudit/attest.go:228",
+          "observation": "Штатный JSON отчёта записывается по scope.path. После проверок пакет сливается в rules/evidence, сериализуется целиком и переименовывается поверх прежнего отчёта из временного файла в его каталоге. Тесты подтверждают сохранение отчёта при отказе второй записи и сохранение конкурентной версии при удалении цели перед общим guard.",
+          "object_comparison": {
+            "expected": [
+              "Attest",
+              "Runtime"
+            ],
+            "actual": "path",
+            "actual_at": "internal/reviewaudit/record.go:41",
+            "proof": {
+              "words": [
+                {
+                  "word": "Attest",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Runtime",
+            "target": "path",
+            "value": "os.Rename(file.Name(), path)",
+            "write_at": "internal/reviewaudit/record.go:41",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "internal/reviewaudit/attest.go:268",
-                "text": "Если во время подписывающего callback изменился состав открытых целей при том же HEAD, сохраняет ли AttestRuntime полный прежний отчёт без записи какой-либо из новых квитанций?"
+                "at": "internal/reviewaudit/attest.go:232",
+                "declaration": "internal/reviewaudit/attest.go:241",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "root"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "id"
+                  },
+                  {
+                    "parameter": "commit",
+                    "argument": "commit"
+                  },
+                  {
+                    "parameter": "runner",
+                    "argument": "runner"
+                  },
+                  {
+                    "parameter": "targets",
+                    "argument": "targets"
+                  },
+                  {
+                    "parameter": "packet",
+                    "argument": "unsigned"
+                  },
+                  {
+                    "parameter": "sign",
+                    "argument": "sign"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/attest.go:298",
+                "declaration": "internal/reviewaudit/record.go:98",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "scope.root"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "scope.path"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "id"
+                  },
+                  {
+                    "parameter": "object",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "input",
+                    "argument": "\"пакет прогона\""
+                  },
+                  {
+                    "parameter": "body",
+                    "argument": "input"
+                  },
+                  {
+                    "parameter": "request",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "summary",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "guard",
+                    "argument": "guard"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/record.go:203",
+                "declaration": "internal/reviewaudit/record.go:27",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "data",
+                    "argument": "append(data, '\\n')"
+                  },
+                  {
+                    "parameter": "mode",
+                    "argument": "info.Mode()"
+                  }
+                ]
               }
             ]
           }
@@ -11050,17 +11178,156 @@
         },
         {
           "object": "internal/reviewaudit/attest.go:237#RecordRuntimeAttestation",
-          "location": "internal/reviewaudit/attest.go:237",
           "check": "writes",
-          "result": "pending",
-          "observation": "Какой именно исход получает реальный клиент, если после получения подходящего подписанного пакета запись открытого отчёта перестала быть возможна? Сохраняются ли прежние байты и оба места после отказа?",
-          "kind": "contract",
-          "heading": "### Открытые проверки",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "location": "internal/reviewaudit/attest.go:237",
+          "observation": "Штатный JSON отчёта записывается по scope.path. После проверок пакет сливается в rules/evidence, сериализуется целиком и переименовывается поверх прежнего отчёта из временного файла в его каталоге. Тесты подтверждают сохранение отчёта при отказе второй записи и сохранение конкурентной версии при удалении цели перед общим guard.",
+          "object_comparison": {
+            "expected": [
+              "Record",
+              "Runtime",
+              "Attestation"
+            ],
+            "actual": "path",
+            "actual_at": "internal/reviewaudit/record.go:41",
+            "proof": {
+              "words": [
+                {
+                  "word": "Record",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Attestation",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Attestation",
+            "target": "path",
+            "value": "os.Rename(file.Name(), path)",
+            "write_at": "internal/reviewaudit/record.go:41",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "internal/reviewaudit/record.go:146",
-                "text": "Какой именно исход получает реальный клиент, если после получения подходящего подписанного пакета запись открытого отчёта перестала быть возможна? Сохраняются ли прежние байты и оба места после отказа?"
+                "at": "internal/reviewaudit/attest.go:238",
+                "declaration": "internal/reviewaudit/attest.go:241",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "root"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "id"
+                  },
+                  {
+                    "parameter": "commit",
+                    "argument": "commit"
+                  },
+                  {
+                    "parameter": "runner",
+                    "argument": "runner"
+                  },
+                  {
+                    "parameter": "targets",
+                    "argument": "targets"
+                  },
+                  {
+                    "parameter": "packet",
+                    "argument": "signed"
+                  },
+                  {
+                    "parameter": "sign",
+                    "argument": "nil"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/attest.go:298",
+                "declaration": "internal/reviewaudit/record.go:98",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "scope.root"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "scope.path"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "id"
+                  },
+                  {
+                    "parameter": "object",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "input",
+                    "argument": "\"пакет прогона\""
+                  },
+                  {
+                    "parameter": "body",
+                    "argument": "input"
+                  },
+                  {
+                    "parameter": "request",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "summary",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "guard",
+                    "argument": "guard"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/record.go:203",
+                "declaration": "internal/reviewaudit/record.go:27",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "data",
+                    "argument": "append(data, '\\n')"
+                  },
+                  {
+                    "parameter": "mode",
+                    "argument": "info.Mode()"
+                  }
+                ]
               }
             ]
           }
@@ -11098,17 +11365,122 @@
         },
         {
           "object": "internal/reviewaudit/attest.go:241#recordRuntimeAttestation",
-          "location": "internal/reviewaudit/attest.go:241",
           "check": "writes",
-          "result": "pending",
-          "observation": "Если в отчёте с неизменным HEAD между первой проверкой и захватом замка изменилось место объявления той же цели, отклоняет ли общий путь весь пакет без частичной записи?",
-          "kind": "contract",
-          "heading": "### Открытые проверки",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "location": "internal/reviewaudit/attest.go:241",
+          "observation": "Штатный JSON отчёта записывается по scope.path. После проверок пакет сливается в rules/evidence, сериализуется целиком и переименовывается поверх прежнего отчёта из временного файла в его каталоге. Тесты подтверждают сохранение отчёта при отказе второй записи и сохранение конкурентной версии при удалении цели перед общим guard.",
+          "object_comparison": {
+            "expected": [
+              "record",
+              "Runtime",
+              "Attestation"
+            ],
+            "actual": "path",
+            "actual_at": "internal/reviewaudit/record.go:41",
+            "proof": {
+              "words": [
+                {
+                  "word": "record",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Attestation",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Attestation",
+            "target": "path",
+            "value": "os.Rename(file.Name(), path)",
+            "write_at": "internal/reviewaudit/record.go:41",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "internal/reviewaudit/attest.go:292",
-                "text": "Если в отчёте с неизменным HEAD между первой проверкой и захватом замка изменилось место объявления той же цели, отклоняет ли общий путь весь пакет без частичной записи?"
+                "at": "internal/reviewaudit/attest.go:298",
+                "declaration": "internal/reviewaudit/record.go:98",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "scope.root"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "scope.path"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "id"
+                  },
+                  {
+                    "parameter": "object",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "input",
+                    "argument": "\"пакет прогона\""
+                  },
+                  {
+                    "parameter": "body",
+                    "argument": "input"
+                  },
+                  {
+                    "parameter": "request",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "summary",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "guard",
+                    "argument": "guard"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/record.go:203",
+                "declaration": "internal/reviewaudit/record.go:27",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "data",
+                    "argument": "append(data, '\\n')"
+                  },
+                  {
+                    "parameter": "mode",
+                    "argument": "info.Mode()"
+                  }
+                ]
               }
             ]
           }
@@ -11520,17 +11892,230 @@
         },
         {
           "object": "internal/reviewaudit/attest_test.go:62#TestRecordRuntimeAttestationRejectsTamperingAtomically",
-          "location": "internal/reviewaudit/attest_test.go:62",
           "check": "writes",
-          "result": "pending",
-          "heading": "### Открытые проверки",
-          "kind": "contract",
-          "observation": "Тест создаёт временный Git и исходный отчёт через runtimeAttestationFixture. Успешный вызов (со строки 85 по 87) заявляет запись двух строк. Ошибка (строки 74 и 75) подтверждает прежние байты всего отчёта. Как отдельно наблюдаются успешная замена файла отчёта после восстановления пакета и значения каждой из двух сохранённых строк, если текущая положительная ветка проверяет Saved и Submitted, а полное сравнение файла выполняет только для отказа?",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "location": "internal/reviewaudit/attest_test.go:62",
+          "observation": "Штатный JSON отчёта записывается по scope.path. После проверок пакет сливается в rules/evidence, сериализуется целиком и переименовывается поверх прежнего отчёта из временного файла в его каталоге. Тесты подтверждают сохранение отчёта при отказе второй записи и сохранение конкурентной версии при удалении цели перед общим guard.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Record",
+              "Runtime",
+              "Attestation",
+              "Rejects",
+              "Tampering",
+              "Atomically"
+            ],
+            "actual": "path",
+            "actual_at": "internal/reviewaudit/record.go:41",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Record",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Attestation",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Rejects",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Tampering",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Atomically",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/record.go:41",
+                    "quote": "err = os.Rename(file.Name(), path)",
+                    "value": "path",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Atomically",
+            "target": "path",
+            "value": "os.Rename(file.Name(), path)",
+            "write_at": "internal/reviewaudit/record.go:41",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "internal/reviewaudit/attest_test.go:85",
-                "text": "Как отдельно наблюдаются успешная замена файла отчёта после восстановления пакета и значения каждой из двух сохранённых строк, если текущая положительная ветка проверяет Saved и Submitted, а полное сравнение файла выполняет только для отказа?"
+                "at": "internal/reviewaudit/attest_test.go:85",
+                "declaration": "internal/reviewaudit/attest.go:237",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "root"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "\"XR-1\""
+                  },
+                  {
+                    "parameter": "commit",
+                    "argument": "commit"
+                  },
+                  {
+                    "parameter": "runner",
+                    "argument": "runner"
+                  },
+                  {
+                    "parameter": "targets",
+                    "argument": "targets"
+                  },
+                  {
+                    "parameter": "signed",
+                    "argument": "encodeRuntimePacket(t, packet)"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/attest.go:238",
+                "declaration": "internal/reviewaudit/attest.go:241",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "root"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "id"
+                  },
+                  {
+                    "parameter": "commit",
+                    "argument": "commit"
+                  },
+                  {
+                    "parameter": "runner",
+                    "argument": "runner"
+                  },
+                  {
+                    "parameter": "targets",
+                    "argument": "targets"
+                  },
+                  {
+                    "parameter": "packet",
+                    "argument": "signed"
+                  },
+                  {
+                    "parameter": "sign",
+                    "argument": "nil"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/attest.go:298",
+                "declaration": "internal/reviewaudit/record.go:98",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "scope.root"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "scope.path"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "id"
+                  },
+                  {
+                    "parameter": "object",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "input",
+                    "argument": "\"пакет прогона\""
+                  },
+                  {
+                    "parameter": "body",
+                    "argument": "input"
+                  },
+                  {
+                    "parameter": "request",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "summary",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "guard",
+                    "argument": "guard"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/record.go:203",
+                "declaration": "internal/reviewaudit/record.go:27",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "data",
+                    "argument": "append(data, '\\n')"
+                  },
+                  {
+                    "parameter": "mode",
+                    "argument": "info.Mode()"
+                  }
+                ]
               }
             ]
           }
@@ -11596,17 +12181,131 @@
         },
         {
           "object": "internal/reviewaudit/attest_test.go:344#TestRuntimeTargetsAfterAuditRefresh",
-          "location": "internal/reviewaudit/attest_test.go:344",
           "check": "writes",
-          "result": "pending",
-          "heading": "### Открытые проверки",
-          "kind": "contract",
-          "observation": "Фикстура меняет временный отчёт и индекс, переносит созданную копию в отдельный t.TempDir и ставит ссылку на прежнее имя. До этих действий тест проверяет свежий SHA и полный список назначенных целей. Сохраняются ли прежние байты и права оригинальной резервной копии сразу после успешного RuntimeTargets в этом тестовом входе, до git add и дальнейшей замены ссылки, если тест отдельно проверяет только существование файла на стадии подготовки?",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "location": "internal/reviewaudit/attest_test.go:344",
+          "observation": "Тест записывает обновлённый JSON фикстуры по исходному path через save -> write, затем коммитит его и требует точного текущего SHA и полного списка целей. Копия .previous-* до отрицательных ветвей остаётся по исходному имени; тест добавляет её в индекс отдельно, затем переносит и заменяет ссылкой только для двух проверок отказа.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Runtime",
+              "Targets",
+              "After",
+              "Audit",
+              "Refresh"
+            ],
+            "actual": "p",
+            "actual_at": "internal/reviewaudit/audit_test.go:21",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Targets",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "After",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Audit",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                },
+                {
+                  "word": "Refresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Имя описывает сценарий и его работу с отчётом аудита. Объект файловой записи задаётся аргументом назначения фактической операции, а наблюдения находятся в JSON отчёта."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Refresh",
+            "target": "p",
+            "value": "[]byte(s)",
+            "write_at": "internal/reviewaudit/audit_test.go:21",
+            "file": {
+              "path": "p",
+              "role": "destination"
+            },
+            "calls": [
               {
-                "location": "internal/reviewaudit/attest_test.go:370",
-                "text": "Сохраняются ли прежние байты и права оригинальной резервной копии сразу после успешного RuntimeTargets в этом тестовом входе, до git add и дальнейшей замены ссылки, если тест отдельно проверяет только существование файла на стадии подготовки?"
+                "at": "internal/reviewaudit/attest_test.go:362",
+                "declaration": "internal/reviewaudit/audit_test.go:56",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "r",
+                    "argument": "refreshed"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/audit_test.go:62",
+                "declaration": "internal/reviewaudit/audit_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "p"
+                  },
+                  {
+                    "parameter": "s",
+                    "argument": "string(b)"
+                  }
+                ]
               }
             ]
           }

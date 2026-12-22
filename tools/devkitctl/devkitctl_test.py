@@ -76,6 +76,19 @@ class EnvironmentTest(SandboxCase):
 
 class RuntimeProfileStatusTest(unittest.TestCase):
 
+    @mock.patch.object(devkitctl, "doctor")
+    @mock.patch.object(devkitctl, "layout_only", return_value=0)
+    @mock.patch.object(devkitctl, "log_run")
+    def test_doctor_rejects_runtime_with_layout(self, log_run, layout_only, doctor):
+        with redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit) as result:
+            devkitctl.main(["doctor", "--layout", "--runtime"])
+        self.assertEqual(result.exception.code, 2)
+        self.assertIn("--layout", error.getvalue())
+        self.assertIn("--runtime", error.getvalue())
+        layout_only.assert_not_called()
+        doctor.assert_not_called()
+        log_run.assert_not_called()
+
     @mock.patch.object(devkitctl.shutil, "which", return_value="/bin/agentctl")
     @mock.patch.object(devkitctl.subprocess, "run")
     def test_profile_status_and_finding(self, run_profile, _):

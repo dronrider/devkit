@@ -23,7 +23,7 @@
       Прогон повторяемый: боковая директория не трогается, доводится обвязка
       клона, поэтому он же восстанавливает обвязку после переклонирования
 
-  devkitctl doctor [--fix] [--runtime] [--admin-agentctl <файл>] [-C dir]
+  devkitctl doctor [--fix] [--layout | --runtime] [--admin-agentctl <файл>] [-C dir]
       проверить обвязку проекта; корень не под git это находка, а не отказ:
       проектная половина (файлы правил, git-хуки, доска, обвязка выката,
       markdown-ссылки) по дереву вниз не идёт, машинный контур ниже
@@ -4098,10 +4098,11 @@ def main(argv):
     d.add_argument("-C", dest="dir", default=".", help="директория проекта")
     d.add_argument("--fix", action="store_true",
                    help="доводить обвязку до актуальной (additive, заполненное не трогает)")
-    d.add_argument("--layout", action="store_true",
-                   help="только раскладка devkit, без машинной обвязки (шаг CI)")
-    d.add_argument("--runtime", action="store_true",
-                   help="прогнать проверку готовности независимого наблюдателя")
+    doctor_mode = d.add_mutually_exclusive_group()
+    doctor_mode.add_argument("--layout", action="store_true",
+                             help="только раскладка devkit, без машинной обвязки (шаг CI)")
+    doctor_mode.add_argument("--runtime", action="store_true",
+                             help="прогнать проверку готовности независимого наблюдателя")
     d.add_argument("--admin-agentctl", default="/usr/local/bin/agentctl",
                    help="релизный agentctl администратора для восстановления службы local")
     n = sub.add_parser("new", help="подключить новый проект")

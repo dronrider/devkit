@@ -11,6 +11,9 @@ cleanup() {
     if [ -n "${label:-}" ]; then
         sudo -n /bin/launchctl bootout "system/$label" 2>/dev/null || true
     fi
+    if [ -n "${doctor_devkit:-}" ]; then
+        /usr/bin/git -C "$root" worktree remove --force "$doctor_devkit" 2>/dev/null || true
+    fi
 }
 trap cleanup EXIT
 
@@ -146,10 +149,12 @@ python3 "$root/tools/devkitctl/devkitctl.py" runtime-setup \
 cmp "$signers" "$work/signers"
 
 doctor_checkout="$work/doctor-project"
+doctor_devkit="$work/devkit-doctor"
+/usr/bin/git -C "$root" worktree add -q --detach "$doctor_devkit" HEAD
 /usr/bin/git clone -q "$checkout" "$doctor_checkout"
 /usr/bin/git -C "$doctor_checkout" remote set-url origin "$origin"
 repair_profile() {
-    python3 "$root/tools/devkitctl/devkitctl.py" doctor --fix --runtime \
+    python3 "$doctor_devkit/tools/devkitctl/devkitctl.py" doctor --fix --runtime \
         --admin-agentctl "$protected/agentctl" -C "$doctor_checkout" > "$work/doctor.log" 2>&1 || true
     grep -E 'независимая проверка|закреплённый ключ' "$work/doctor.log" || true
 }

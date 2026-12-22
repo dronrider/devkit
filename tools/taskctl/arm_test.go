@@ -22,6 +22,8 @@ func armStand(t *testing.T, limit int) string {
 		t.Fatal(err)
 	}
 	wakeGit(t, root, "init", "-q", "-b", "main")
+	gitOut(t, root, "config", "--local", "user.name", "test")
+	gitOut(t, root, "config", "--local", "user.email", "test@example.invalid")
 	wakeGit(t, root, "add", ".")
 	wakeGit(t, root, "commit", "-qm", "seed")
 	old := batchCeiling

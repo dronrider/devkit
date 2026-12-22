@@ -85,14 +85,21 @@ func RecordNameEvidenceBatch(root, path, id, input, request, summary string) (Na
 }
 
 func recordNameEvidence(root, path, id, object, input, request, summary string) (NameEvidenceBatchResult, []Evidence, error) {
-	batch := object == ""
 	var result NameEvidenceBatchResult
 	body, err := os.ReadFile(input)
 	if err != nil {
 		return result, nil, err
 	}
+	return recordNameEvidencePacket(root, path, id, object, input, body, request, summary, nil)
+}
+
+type nameEvidenceGuard func(root string, report, snapshot Report) error
+
+func recordNameEvidencePacket(root, path, id, object, input string, body []byte, request, summary string, guard nameEvidenceGuard) (NameEvidenceBatchResult, []Evidence, error) {
+	batch := object == ""
+	var result NameEvidenceBatchResult
 	var rows []json.RawMessage
-	err = json.Unmarshal(body, &rows)
+	err := json.Unmarshal(body, &rows)
 	if err == nil && len(rows) == 0 {
 		err = fmt.Errorf("нужен массив записей цели")
 	}
@@ -114,7 +121,11 @@ func recordNameEvidence(root, path, id, object, input, request, summary string) 
 	if err != nil {
 		return result, nil, err
 	}
-	if report.HeadSHA != snapshot.HeadSHA {
+	if guard != nil {
+		if err := guard(root, report, snapshot); err != nil {
+			return result, nil, err
+		}
+	} else if report.HeadSHA != snapshot.HeadSHA {
 		return result, nil, fmt.Errorf("HEAD изменился после создания аудита")
 	}
 	i := slices.IndexFunc(report.Rules, func(r Rule) bool { return r.ID == namingRule })
@@ -170,6 +181,15 @@ func recordNameEvidence(root, path, id, object, input, request, summary string) 
 		}
 		if strings.TrimSpace(head) != snapshot.HeadSHA {
 			return result, nil, fmt.Errorf("HEAD изменился во время проверки пакета доказательств")
+		}
+	}
+	if guard != nil {
+		if err := checkRuntimeWorkingHead(root, path, snapshot.HeadSHA); err != nil {
+			return result, nil, err
+		}
+		doc["head_sha"], err = json.Marshal(snapshot.HeadSHA)
+		if err != nil {
+			return result, nil, err
 		}
 	}
 	doc["rules"], err = json.Marshal(rules)

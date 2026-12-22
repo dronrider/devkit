@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run on a disposable GitHub-hosted macOS guest with passwordless sudo.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'status=$?; echo "Сбой сценария на строке $LINENO (код $status)" >&2' ERR
 test "${GITHUB_ACTIONS:-}" = true
 test "$(uname -s)" = Darwin
 root=$(/usr/bin/git rev-parse --show-toplevel)

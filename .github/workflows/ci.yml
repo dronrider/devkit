@@ -20,7 +20,19 @@ jobs:
         env:
           GOWORK: 'off'
           CGO_ENABLED: '0'
-        run: bash tools/agentctl/testdata/attest-macos.sh
+        run: |
+          log="$RUNNER_TEMP/attest-macos.log"
+          if bash tools/agentctl/testdata/attest-macos.sh > "$log" 2>&1; then
+            cat "$log"
+          else
+            cat "$log"
+            details=$(tail -n 24 "$log" | tail -c 3500)
+            details=${details//%/%25}
+            details=${details//$'\r'/%0D}
+            details=${details//$'\n'/%0A}
+            echo "::error title=Сценарий личной службы на macOS::$details"
+            exit 1
+          fi
   tests:
     runs-on: ubuntu-latest
     steps:

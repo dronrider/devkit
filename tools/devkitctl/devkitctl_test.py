@@ -2,6 +2,7 @@
 """Подключение проекта и диагностика обвязки: new, doctor по проекту и по
 машинному контуру, обвязка выката, рубеж основного чекаута и сводка запусков.
 """
+import hashlib
 import json
 import os
 import platform
@@ -99,6 +100,37 @@ class RuntimeProfileStatusTest(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertIn("не удалось выполнить", findings[0])
         self.assertEqual(status, "")
+
+    @mock.patch.object(devkitctl.os, "geteuid", return_value=501)
+    @mock.patch.object(devkitctl.sys.stdin, "isatty", return_value=False)
+    @mock.patch.object(devkitctl, "runtime_profile_status", return_value=([], "проба прошла"))
+    @mock.patch.object(devkitctl.subprocess, "run")
+    @mock.patch.object(devkitctl, "project_root")
+    def test_team_setup_checks_signed_probe_as_developer(self, find_root, run, probe, *_):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            bundle = root / "team.json"
+            bundle.write_text('{"origin":"team","profile":{"mode":"team"}}', encoding="utf-8")
+            find_root.return_value = root, True
+            run.side_effect = [mock.Mock(returncode=0, stdout="team\0"), mock.Mock(returncode=0)]
+            binary = str(Path("/usr/bin/git").resolve())
+            self.assertEqual(devkitctl.setup_runtime_project(root, "team", bundle, binary), 0)
+            run.assert_called_with(
+                ["/usr/bin/sudo", "-n", binary, "attest-install", str(bundle), hashlib.sha256(bundle.read_bytes()).hexdigest()],
+                cwd=root, timeout=180)
+            probe.assert_called_once_with(root, True, binary)
+
+    @mock.patch.object(devkitctl.subprocess, "run")
+    @mock.patch.object(devkitctl, "project_root")
+    def test_setup_rejects_another_project_before_sudo(self, find_root, run):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            bundle = root / "team.json"
+            bundle.write_text('{"origin":"another","profile":{"mode":"team"}}', encoding="utf-8")
+            find_root.return_value = root, True
+            run.return_value = mock.Mock(returncode=0, stdout="current\0")
+            self.assertEqual(devkitctl.setup_runtime_project(root, "team", bundle, "/usr/bin/git"), 1)
+            self.assertEqual(run.call_count, 1)
 
 
 class NewProjectTest(SandboxCase):

@@ -71,12 +71,6 @@ func CheckRuntimeAttestation(packet []byte, expected RuntimeAttestation) error {
 // VerifyManagedRuntimeProbe uses the project's production trust to verify a
 // synthetic assignment. Product audits reject its signed probe marker.
 func VerifyManagedRuntimeProbe(root, runner string, packet []byte, expected RuntimeAttestation) error {
-	if !expected.Probe {
-		return fmt.Errorf("квитанция не относится к проверке готовности")
-	}
-	if err := CheckRuntimeAttestation(packet, expected); err != nil {
-		return err
-	}
 	trust, err := managedRuntimeTrust("/etc", 0, root)
 	if err != nil {
 		return err
@@ -84,6 +78,18 @@ func VerifyManagedRuntimeProbe(root, runner string, packet []byte, expected Runt
 	if !trust.managed || trust.project != expected.Project {
 		return fmt.Errorf("проверка готовности относится к другому профилю")
 	}
+	return VerifyRuntimeProbeWithSigners(trust.allowed, runner, packet, expected)
+}
+
+// VerifyRuntimeProbeWithSigners validates a probe before activating its trust.
+func VerifyRuntimeProbeWithSigners(allowed, runner string, packet []byte, expected RuntimeAttestation) error {
+	if !expected.Probe {
+		return fmt.Errorf("квитанция не относится к проверке готовности")
+	}
+	if err := CheckRuntimeAttestation(packet, expected); err != nil {
+		return err
+	}
+	trust := runtimeTrust{allowed: allowed, managed: true}
 	var entries []Evidence
 	if err := json.Unmarshal(packet, &entries); err != nil {
 		return err

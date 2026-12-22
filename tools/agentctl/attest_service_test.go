@@ -209,3 +209,43 @@ func TestAttestServiceRejectsOversizedTreeBeforeCheckout(t *testing.T) {
 		t.Fatalf("дерево ровно допустимого размера: %v", err)
 	}
 }
+
+func TestAttestServiceChecksProtectedBareMirrorFiles(t *testing.T) {
+	path, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("/usr/bin/git", "init", "-q", "--bare", "--template=", path)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, output)
+	}
+	if err := checkRuntimeMirror(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(path, "config"), 0664); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkRuntimeMirror(path); err == nil {
+		t.Fatal("принят доступный на запись конфиг зеркала")
+	}
+}
+
+func TestAttestSetupKeepsExistingAdministratorFile(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "local.service")
+	for _, contents := range []string{"approved", "approved"} {
+		if err := writeRuntimeSetupFile(path, []byte(contents)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writeRuntimeSetupFile(path, []byte("replacement")); err == nil {
+		t.Fatal("установка молча заменила действующую настройку")
+	}
+	current, err := os.ReadFile(path)
+	if err != nil || string(current) != "approved" {
+		t.Fatalf("действующая настройка изменилась: %s, %v", current, err)
+	}
+}

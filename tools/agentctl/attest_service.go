@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,13 +32,14 @@ const (
 )
 
 type runtimeService struct {
-	Origin    string `json:"origin"`
-	Source    string `json:"source"`
-	Standards string `json:"standards"`
-	Prefix    string `json:"task_prefix"`
-	State     string `json:"state"`
-	Socket    string `json:"socket"`
-	Runner    string `json:"runner"`
+	Origin       string  `json:"origin"`
+	Source       string  `json:"source"`
+	Standards    string  `json:"standards"`
+	Prefix       string  `json:"task_prefix"`
+	State        string  `json:"state"`
+	Socket       string  `json:"socket"`
+	Runner       string  `json:"runner"`
+	RequesterUID *uint32 `json:"requester_uid,omitempty"`
 }
 
 // The daemon and forced SSH command do not consult workspace or user settings.
@@ -46,23 +48,37 @@ func runtimeServiceCLI(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "attest-init", "attest-serve", "attest-proxy", "attest-install":
+	case "attest-init", "attest-serve", "attest-proxy", "attest-install", "attest-setup-local":
 		if len(args) == 2 && helpRequested(args) {
 			fmt.Print(usageText)
 			return true
 		}
-		needArgs(args[1:], 1, 1, args[0]+" <абсолютный путь>")
 	default:
 		return false
 	}
-	if args[0] == "attest-proxy" {
-		if err := runtimeProxy(args[1], os.Stdin, os.Stdout); err != nil {
+	if args[0] == "attest-install" || args[0] == "attest-setup-local" {
+		needArgs(args[1:], 1, 2, args[0]+" <абсолютный путь> [sha256]")
+		body, err := readRuntimeBundle(args[1])
+		if err != nil {
+			fail(err)
+		}
+		if len(args) == 3 && fmt.Sprintf("%x", sha256.Sum256(body)) != args[2] {
+			fail(errors.New("комплект изменился после проверки, проверьте его и повторите установку"))
+		}
+		if args[0] == "attest-install" {
+			message, err := reviewaudit.InstallRuntimeProfile(body)
+			if err != nil {
+				fail(err)
+			}
+			fmt.Println(message)
+		} else if err := setupLocalRuntime(body); err != nil {
 			fail(err)
 		}
 		return true
 	}
-	if args[0] == "attest-install" {
-		if err := installRuntimeBundle(args[1]); err != nil {
+	needArgs(args[1:], 1, 1, args[0]+" <абсолютный путь>")
+	if args[0] == "attest-proxy" {
+		if err := runtimeProxy(args[1], os.Stdin, os.Stdout); err != nil {
 			fail(err)
 		}
 		return true
@@ -89,32 +105,23 @@ func runtimeServiceCLI(args []string) bool {
 	return true
 }
 
-func installRuntimeBundle(file string) error {
+func readRuntimeBundle(file string) ([]byte, error) {
 	if !filepath.IsAbs(file) {
-		return errors.New("укажите абсолютный путь к комплекту профиля")
+		return nil, errors.New("укажите абсолютный путь к комплекту профиля")
 	}
 	f, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return errors.New("комплект профиля должен быть обычным файлом")
+		return nil, errors.New("комплект профиля должен быть обычным файлом")
 	}
-	body, err := readRuntimeRequest(f)
-	if err != nil {
-		return err
-	}
-	message, err := reviewaudit.InstallRuntimeProfile(body)
-	if err != nil {
-		return err
-	}
-	fmt.Println(message)
-	return nil
+	return readRuntimeRequest(f)
 }
 
 var (
@@ -167,13 +174,11 @@ func readRuntimeService(path string) (runtimeService, error) {
 			return s, fmt.Errorf("%s: %w", item.name, err)
 		}
 	}
-	if filepath.IsAbs(s.Source) {
-		if err := protectedRuntimePath(s.Source, true); err != nil {
-			return s, fmt.Errorf("source: %w", err)
-		}
-	} else if remote, err := url.Parse(s.Source); err != nil || remote.Scheme != "https" || remote.Hostname() == "" ||
-		remote.User != nil || remote.RawQuery != "" || remote.Fragment != "" {
-		return s, errors.New("source: нужен HTTPS-адрес без учётных данных или путь к защищённому зеркалу")
+	if err := checkRuntimeStandards(s.Standards); err != nil {
+		return s, err
+	}
+	if err := checkRuntimeSource(s.Source); err != nil {
+		return s, err
 	}
 	info, err := os.Stat(s.State)
 	if err != nil {
@@ -183,6 +188,78 @@ func readRuntimeService(path string) (runtimeService, error) {
 		return s, errors.New("каталог state должен принадлежать учётной записи службы и иметь права 0700")
 	}
 	return s, nil
+}
+
+func checkRuntimeSource(source string) error {
+	if filepath.IsAbs(source) {
+		if err := checkRuntimeMirror(source); err != nil {
+			return fmt.Errorf("source: %w", err)
+		}
+	} else if remote, err := url.Parse(source); err != nil || remote.Scheme != "https" || remote.Hostname() == "" ||
+		remote.User != nil || remote.RawQuery != "" || remote.Fragment != "" {
+		return errors.New("source: нужен HTTPS-адрес без учётных данных или путь к защищённому зеркалу")
+	}
+	return nil
+}
+
+func checkRuntimeStandards(root string) error {
+	for _, name := range []string{"RULES.architecture.md", "RULES.style.md", "RULES.md"} {
+		if err := protectedRuntimePath(filepath.Join(root, name), false); err != nil {
+			return fmt.Errorf("standards: %w", err)
+		}
+	}
+	return nil
+}
+
+func checkRuntimeMirror(root string) error {
+	if err := protectedRuntimePath(root, true); err != nil {
+		return err
+	}
+	if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		uid := info.Sys().(*syscall.Stat_t).Uid
+		if (!info.IsDir() && !info.Mode().IsRegular()) || info.Mode().Perm()&0022 != 0 ||
+			(uid != 0 && uid != uint32(os.Geteuid())) {
+			return errors.New("зеркало Git должно принадлежать администратору или службе и не содержать ссылок")
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	for _, name := range []string{"objects/info/alternates", "objects/info/http-alternates", "info/grafts"} {
+		if _, err := os.Lstat(filepath.Join(root, name)); !errors.Is(err, os.ErrNotExist) {
+			return errors.New("зеркало Git должно хранить свои объекты и историю")
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/usr/bin/git", "config", "--file", filepath.Join(root, "config"), "--no-includes", "--list", "--null")
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+	var result runtimeResponseBuffer
+	cmd.Stdout = &result
+	if err := cmd.Run(); err != nil {
+		return errors.New("источником на диске должен быть защищённый bare-репозиторий Git")
+	}
+	bare := false
+	for _, item := range strings.Split(string(result.body.Bytes()), "\x00") {
+		key, value, _ := strings.Cut(item, "\n")
+		switch {
+		case strings.HasPrefix(key, "include.") || strings.HasPrefix(key, "includeif."):
+			return errors.New("конфигурация зеркала Git должна быть в одном защищённом файле")
+		case key == "core.bare":
+			bare = value == "true"
+		}
+	}
+	if !bare {
+		return errors.New("источником на диске должен быть защищённый bare-репозиторий Git")
+	}
+	return nil
 }
 
 func protectedRuntimePath(path string, dir bool) error {
@@ -263,9 +340,15 @@ func (s runtimeService) observe(ctx context.Context, req runtimeRequest) (runtim
 	defer os.RemoveAll(dir)
 	var tree string
 	if req.Probe {
-		tree = dir
-		if _, err := runtimeSourceGit(ctx, tree, dir, "ls-remote", "--", s.Source, "HEAD"); err != nil {
+		if err := s.prepareSourceGit(ctx, dir); err != nil {
+			return runtimeResponse{}, err
+		}
+		if _, err := runtimeSourceGit(ctx, dir, dir, "ls-remote", "--", s.Source, "HEAD"); err != nil {
 			return runtimeResponse{}, errors.New("проверка готовности: источник ревизий недоступен службе")
+		}
+		tree = filepath.Join(dir, "tree")
+		if err := os.Mkdir(tree, 0700); err != nil {
+			return runtimeResponse{}, err
 		}
 		req.Task = reviewaudit.RuntimeProbeTask
 		req.Commit, req.Targets, err = reviewaudit.PrepareRuntimeProbe(tree, s.Standards)
@@ -321,6 +404,9 @@ func (s runtimeService) checkout(ctx context.Context, dir string, req runtimeReq
 	if err := os.Mkdir(tree, 0700); err != nil {
 		return "", err
 	}
+	if err := s.prepareSourceGit(ctx, dir); err != nil {
+		return "", err
+	}
 	git := func(args ...string) ([]byte, error) { return runtimeSourceGit(ctx, tree, dir, args...) }
 	format := "sha1"
 	if len(req.Commit) == 64 {
@@ -348,6 +434,19 @@ func (s runtimeService) checkout(ctx context.Context, dir string, req runtimeReq
 		return "", errors.New("не удалось извлечь ревизию проверки")
 	}
 	return tree, nil
+}
+
+func (s runtimeService) prepareSourceGit(ctx context.Context, dir string) error {
+	if !filepath.IsAbs(s.Source) {
+		return nil
+	}
+	// This file applies to the local upload-pack subprocess too. A -c
+	// option to the fetching Git would only apply to the client process.
+	config := filepath.Join(dir, "source.gitconfig")
+	if _, err := runtimeSourceGit(ctx, dir, dir, "config", "--file", config, "safe.directory", s.Source); err != nil {
+		return errors.New("не удалось настроить Git для защищённого зеркала службы")
+	}
+	return nil
 }
 
 func checkRuntimeTreeSize(entries []byte) error {
@@ -380,7 +479,7 @@ func runtimeSourceGit(ctx context.Context, work, home string, args ...string) ([
 	}, args...)...)
 	cmd.Dir = work
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "HOME=" + home, "GIT_CONFIG_NOSYSTEM=1",
-		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0"}
+		"GIT_CONFIG_GLOBAL=" + filepath.Join(home, "source.gitconfig"), "GIT_TERMINAL_PROMPT=0"}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
 		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
@@ -464,13 +563,15 @@ func (s runtimeService) serve(ctx context.Context) error {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return errors.New("служба для этого каталога состояния уже запущена")
 	}
-	listener, err := listenRuntimeSocket(s.Socket)
+	listener, activated, err := s.runtimeListener()
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
-	if err := os.Chmod(s.Socket, 0660); err != nil {
-		return err
+	if !activated {
+		if err := os.Chmod(s.Socket, 0660); err != nil {
+			return err
+		}
 	}
 	stop := context.AfterFunc(ctx, func() { _ = listener.Close() })
 	defer stop()
@@ -497,6 +598,28 @@ func (s runtimeService) serve(ctx context.Context) error {
 			_ = conn.Close()
 		}
 	}
+}
+
+func (s runtimeService) runtimeListener() (*net.UnixListener, bool, error) {
+	if os.Getenv("LISTEN_PID") == "" && os.Getenv("LISTEN_FDS") == "" {
+		listener, err := listenRuntimeSocket(s.Socket)
+		return listener, false, err
+	}
+	if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) || os.Getenv("LISTEN_FDS") != "1" {
+		return nil, false, errors.New("службе нужен один сокет от systemd")
+	}
+	file := os.NewFile(3, "review-listener")
+	defer file.Close()
+	listener, err := net.FileListener(file)
+	if err != nil {
+		return nil, false, err
+	}
+	unix, ok := listener.(*net.UnixListener)
+	if !ok || unix.Addr().String() != s.Socket {
+		_ = listener.Close()
+		return nil, false, errors.New("systemd передал другой сокет независимой проверки")
+	}
+	return unix, true, nil
 }
 
 // Called after acquiring the service's state lock. A stale socket must belong
@@ -531,6 +654,14 @@ func (s runtimeService) handle(ctx context.Context, conn *net.UnixConn) {
 	defer stop()
 	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		return
+	}
+	if s.RequesterUID != nil {
+		peer, err := runtimePeerUID(conn)
+		if err != nil || (peer != *s.RequesterUID && peer != 0) {
+			_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
+			_ = json.NewEncoder(conn).Encode(runtimeResponse{Error: "нет права на независимую проверку этого проекта"})
+			return
+		}
 	}
 	body, err := readRuntimeRequest(conn)
 	var req runtimeRequest

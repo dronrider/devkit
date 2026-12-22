@@ -19,9 +19,11 @@ python3 ~/projects/devkit/tools/devkitctl/devkitctl.py <команда>
 
 ```
 new --prefix XX [--name "..."] [--no-board] [-C dir]
+    [--runtime-config <файл>] [--runtime-mode local|team]
 corp [--prefix XX] [--name "..."] [--contour имя] [--key ABC] [--branch tpl]
      [--remote адрес] [--local dir] [-C dir]
 doctor [--fix] [--layout] [--runtime] [-C dir]
+runtime-setup --config <файл> [--mode local|team] [-C dir]
 map [-C dir] [--write]
 update [--pin] [--check]
 catchup [--hook]

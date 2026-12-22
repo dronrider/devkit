@@ -23,7 +23,7 @@ const maxRuntimeResponse = 2 << 20
 
 func runtimeStatus(root string, optional bool) (string, error) {
 	profile, err := reviewaudit.ManagedRuntimeClient(root)
-	if optional && (errors.Is(err, reviewaudit.ErrRuntimeProjectNotConfigured) || err == nil && profile == nil) {
+	if optional && err == nil && profile == nil {
 		return "", nil
 	}
 	if err != nil {
@@ -75,31 +75,41 @@ func probeRuntime(root, identitySocket string) (string, error) {
 	if profile == nil {
 		return "", errors.New("независимая проверка: системный профиль проекта не настроен")
 	}
-	assignment, err := newSessionID()
+	packet, binding, err := runtimeProbeExchange(*profile, identitySocket)
 	if err != nil {
 		return "", err
+	}
+	if err := reviewaudit.VerifyManagedRuntimeProbe(root, profile.Runner, packet, binding); err != nil {
+		return "", fmt.Errorf("квитанции проверки готовности отклонены: %w", err)
+	}
+	return fmt.Sprintf("независимая проверка %s: %s подтвердил запись и результат с отрицательными контролями", profile.Mode, profile.Runner), nil
+}
+
+func runtimeProbeExchange(profile reviewaudit.RuntimeClient, identitySocket string) (json.RawMessage, reviewaudit.RuntimeAttestation, error) {
+	var binding reviewaudit.RuntimeAttestation
+	assignment, err := newSessionID()
+	if err != nil {
+		return nil, binding, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)
 	defer cancel()
 	req := runtimeRequest{Project: profile.Project, Assignment: assignment, Role: roleReview, Probe: true}
-	body, err := managedRuntimeExchange(ctx, *profile, identitySocket, req)
+	body, err := managedRuntimeExchange(ctx, profile, identitySocket, req)
 	if err != nil {
-		return "", err
+		return nil, binding, err
 	}
 	var response runtimeResponse
 	if err := decodeRuntimeJSON(body, &response); err != nil {
-		return "", err
+		return nil, binding, err
 	}
 	req.Task, req.Commit = reviewaudit.RuntimeProbeTask, response.Commit
 	if _, err := checkedRuntimeResponse(req, body, nil); err != nil {
-		return "", err
+		return nil, binding, err
 	}
-	if err := reviewaudit.VerifyManagedRuntimeProbe(root, profile.Runner, response.Evidence, reviewaudit.RuntimeAttestation{
+	binding = reviewaudit.RuntimeAttestation{
 		Project: req.Project, Assignment: req.Assignment, Session: response.Session, Probe: true,
-	}); err != nil {
-		return "", fmt.Errorf("квитанции проверки готовности отклонены: %w", err)
 	}
-	return fmt.Sprintf("независимая проверка %s: %s подтвердил запись и результат с отрицательными контролями", profile.Mode, profile.Runner), nil
+	return response.Evidence, binding, nil
 }
 
 func managedRuntimeExchange(ctx context.Context, profile reviewaudit.RuntimeClient, identitySocket string, req runtimeRequest) ([]byte, error) {

@@ -32,9 +32,14 @@ type runtimeScope struct {
 	root, path, head string
 	targets          []RuntimeTarget
 	declarations     map[string]string
+	symbols          map[string]string
 }
 
 func readRuntimeScope(root, id string) (runtimeScope, error) {
+	return readRuntimeScopeWithStandards(root, id, "")
+}
+
+func readRuntimeScopeWithStandards(root, id, standards string) (runtimeScope, error) {
 	top, err := git(root, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return runtimeScope{}, err
@@ -53,7 +58,7 @@ func readRuntimeScope(root, id string) (runtimeScope, error) {
 	}
 	defer lock.Close()
 
-	root, report, snapshot, err := currentSnapshot(root, path, id, "")
+	root, report, snapshot, err := currentSnapshotWithStandards(root, path, id, "", standards)
 	if err != nil {
 		return runtimeScope{}, err
 	}
@@ -71,14 +76,15 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 		return runtimeScope{}, err
 	}
 	index := slices.IndexFunc(report.Rules, func(rule Rule) bool { return rule.ID == namingRule })
+	scope := runtimeScope{root: root, path: path, head: snapshot.HeadSHA, targets: []RuntimeTarget{},
+		declarations: make(map[string]string), symbols: make(map[string]string)}
 	if index < 0 {
-		return runtimeScope{}, fmt.Errorf("в отчёте нет правила STYLE-001")
+		return scope, nil
 	}
 	rule := report.Rules[index]
-	scope := runtimeScope{root: root, path: path, head: snapshot.HeadSHA, targets: []RuntimeTarget{},
-		declarations: make(map[string]string)}
 	for _, target := range rule.Targets {
 		scope.declarations[target.Object] = target.Location
+		scope.symbols[target.Object] = target.Symbol
 	}
 	objects := make(map[string]bool, len(rule.Objects))
 	for _, object := range rule.Objects {
@@ -97,6 +103,7 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 		seen[target] = true
 		if entry.Check == "meaning" && scope.declarations[entry.Object] == "" {
 			scope.declarations[entry.Object] = entry.Location
+			scope.symbols[entry.Object] = entry.Symbol
 		}
 		if entry.Result == "pending" && (entry.Check == "writes" || entry.Check == "result") {
 			scope.targets = append(scope.targets, target)
@@ -177,9 +184,22 @@ func checkRuntimeWorkingHead(root, path, head string) error {
 // AttestRuntime signs the independent observer's complete unsigned packet and
 // submits it to the same evidence checks as an external signed packet.
 func AttestRuntime(root, id, commit, runner string, targets []RuntimeTarget, unsigned []byte, sign func([]byte) (string, error)) (NameEvidenceBatchResult, error) {
+	if sign == nil {
+		return NameEvidenceBatchResult{}, fmt.Errorf("для прогона нужен доверенный подписант")
+	}
+	return recordRuntimeAttestation(root, id, commit, runner, targets, unsigned, sign)
+}
+
+// RecordRuntimeAttestation accepts a complete packet signed by an independent
+// service. It uses the same evidence checks and atomic write as AttestRuntime.
+func RecordRuntimeAttestation(root, id, commit, runner string, targets []RuntimeTarget, signed []byte) (NameEvidenceBatchResult, error) {
+	return recordRuntimeAttestation(root, id, commit, runner, targets, signed, nil)
+}
+
+func recordRuntimeAttestation(root, id, commit, runner string, targets []RuntimeTarget, packet []byte, sign func([]byte) (string, error)) (NameEvidenceBatchResult, error) {
 	var result NameEvidenceBatchResult
 	if !fullNameRuntimeCommit.MatchString(commit) || runner == "" ||
-		strings.ContainsAny(runner, " \t\r\n\x00") || sign == nil {
+		strings.ContainsAny(runner, " \t\r\n\x00") {
 		return result, fmt.Errorf("прогон требует полный SHA и назначенного проверяющего с подписью")
 	}
 	scope, err := readRuntimeScope(root, id)
@@ -189,23 +209,29 @@ func AttestRuntime(root, id, commit, runner string, targets []RuntimeTarget, uns
 	if err := matchRuntimeAssignment(scope, commit, targets); err != nil {
 		return result, err
 	}
-	entries, err := prepareRuntimePacket(scope, id, unsigned)
+	packetRunner := runner
+	if sign != nil {
+		packetRunner = ""
+	}
+	entries, err := prepareRuntimePacket(scope, id, packetRunner, packet)
 	if err != nil {
 		return result, err
 	}
-	if _, err := nameRuntimeAllowedSigners(scope.root); err != nil {
+	if _, err := loadRuntimeTrust(scope.root, scope.root); err != nil {
 		return result, err
 	}
-	for _, entry := range entries {
-		proof := entry.ObjectComparison.Proof.Runtime
-		signature, err := sign([]byte(proof.Payload))
-		if err != nil {
-			return result, fmt.Errorf("%s / %s: подпись прогона: %w", entry.Object, entry.Check, err)
+	if sign != nil {
+		for _, entry := range entries {
+			proof := entry.ObjectComparison.Proof.Runtime
+			signature, err := sign([]byte(proof.Payload))
+			if err != nil {
+				return result, fmt.Errorf("%s / %s: подпись прогона: %w", entry.Object, entry.Check, err)
+			}
+			if strings.TrimSpace(signature) == "" {
+				return result, fmt.Errorf("%s / %s: получена пустая подпись прогона", entry.Object, entry.Check)
+			}
+			proof.Runner, proof.Signature = runner, signature
 		}
-		if strings.TrimSpace(signature) == "" {
-			return result, fmt.Errorf("%s / %s: получена пустая подпись прогона", entry.Object, entry.Check)
-		}
-		proof.Runner, proof.Signature = runner, signature
 	}
 	input, err := json.Marshal(entries)
 	if err != nil {
@@ -251,7 +277,7 @@ func matchRuntimeAssignment(scope runtimeScope, commit string, assigned []Runtim
 	return nil
 }
 
-func prepareRuntimePacket(scope runtimeScope, id string, body []byte) ([]Evidence, error) {
+func prepareRuntimePacket(scope runtimeScope, id, runner string, body []byte) ([]Evidence, error) {
 	if err := CheckRuntimeJSON(body); err != nil {
 		return nil, err
 	}
@@ -280,21 +306,24 @@ func prepareRuntimePacket(scope runtimeScope, id string, body []byte) ([]Evidenc
 		return nil, err
 	}
 	for _, entry := range entries {
-		if err := checkUnsignedRuntimeEntry(entry, id, scope.head, scope.declarations[entry.Object]); err != nil {
+		if err := checkRuntimePacketEntry(entry, id, scope.head, scope.declarations[entry.Object], runner); err != nil {
 			return nil, fmt.Errorf("%s / %s: %w", entry.Object, entry.Check, err)
 		}
 	}
 	return entries, nil
 }
 
-func checkUnsignedRuntimeEntry(entry Evidence, id, commit, declaration string) error {
+func checkRuntimePacketEntry(entry Evidence, id, commit, declaration, runner string) error {
 	pair := entry.ObjectComparison
 	if entry.Result != "checked" || pair == nil || pair.Proof == nil || pair.Proof.Runtime == nil {
 		return fmt.Errorf("прогон требует checked и proof.runtime")
 	}
 	proof := pair.Proof.Runtime
-	if proof.Runner != "" || proof.Signature != "" {
+	if runner == "" && (proof.Runner != "" || proof.Signature != "") {
 		return fmt.Errorf("в исходном пакете runner и signature должны быть пустыми")
+	}
+	if runner != "" && (proof.Runner != runner || strings.TrimSpace(proof.Signature) == "") {
+		return fmt.Errorf("квитанция должна быть подписана назначенным проверяющим %q", runner)
 	}
 	if err := CheckRuntimeJSON([]byte(proof.Payload)); err != nil {
 		return err

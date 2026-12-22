@@ -1,0 +1,151 @@
+package reviewaudit
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+)
+
+type runtimeProfileBundle struct {
+	Origin     string        `json:"origin"`
+	Profile    RuntimeClient `json:"profile"`
+	PublicKey  string        `json:"public_key"`
+	KnownHosts string        `json:"known_hosts,omitempty"`
+}
+
+// InstallRuntimeProfile installs public client configuration supplied by the
+// service owner. Replacement of trust requires a separate administrator action.
+func InstallRuntimeProfile(data []byte) (string, error) {
+	if os.Geteuid() != 0 {
+		return "", errors.New("установка системного профиля в /etc/devkit требует прав администратора")
+	}
+	return installRuntimeProfile("/etc", 0, data)
+}
+
+func installRuntimeProfile(system string, owner uint32, data []byte) (string, error) {
+	if err := CheckRuntimeJSON(data); err != nil {
+		return "", err
+	}
+	var bundle runtimeProfileBundle
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&bundle); err != nil {
+		return "", err
+	}
+	if bundle.Origin == "" || strings.TrimSpace(bundle.Origin) != bundle.Origin || strings.ContainsAny(bundle.Origin, "\x00\r\n") {
+		return "", errors.New("в комплекте укажите точное значение origin проекта")
+	}
+	if err := bundle.Profile.validate(); err != nil {
+		return "", err
+	}
+	key := strings.Fields(bundle.PublicKey)
+	if len(key) != 2 || key[0] != "ssh-ed25519" || strings.ContainsAny(bundle.PublicKey, "\x00\r\n") {
+		return "", errors.New("комплект должен содержать один открытый ключ Ed25519")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-l", "-f", "-")
+	cmd.Stdin = strings.NewReader(bundle.PublicKey + "\n")
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
+	if err := cmd.Run(); err != nil {
+		return "", errors.New("не удалось прочитать открытый ключ подписанта")
+	}
+	if bundle.Profile.Mode == "team" && strings.TrimSpace(bundle.KnownHosts) == "" {
+		return "", errors.New("комплект team должен содержать закреплённый ключ узла")
+	}
+	if bundle.Profile.Mode == "local" && bundle.KnownHosts != "" {
+		return "", errors.New("ключ узла используется только в режиме team")
+	}
+	if len(bundle.KnownHosts) > 64<<10 || strings.ContainsRune(bundle.KnownHosts, '\x00') {
+		return "", errors.New("некорректный список known_hosts")
+	}
+	root := filepath.Join(system, managedTrustDir)
+	for _, dir := range []string{filepath.Dir(root), root} {
+		if err := os.Mkdir(dir, 0755); err != nil && !errors.Is(err, os.ErrExist) {
+			return "", err
+		}
+		info, err := os.Lstat(dir)
+		if err != nil {
+			return "", err
+		}
+		if !info.IsDir() || !managedTrustOwner(info, owner) {
+			return "", fmt.Errorf("каталог %s должен принадлежать администратору", dir)
+		}
+	}
+	lock, err := os.Open(root)
+	if err != nil {
+		return "", err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return "", fmt.Errorf("другая установка профиля ещё выполняется: %w", err)
+	}
+	base, err := os.OpenRoot(root)
+	if err != nil {
+		return "", err
+	}
+	defer base.Close()
+	project := RuntimeProjectID(bundle.Origin)
+	profile, err := json.Marshal(bundle.Profile)
+	if err != nil {
+		return "", err
+	}
+	list := bundle.Profile.Runner + " namespaces=\"devkit-style-001\" " + strings.Join(key, " ") + "\n"
+	type profileFile struct {
+		name string
+		body []byte
+	}
+	files := []profileFile{
+		{project + ".managed", []byte("managed\n")},
+		{project + ".json", append(profile, '\n')},
+	}
+	if bundle.Profile.Mode == "team" {
+		files = append(files, profileFile{project + ".known_hosts", []byte(strings.TrimSpace(bundle.KnownHosts) + "\n")})
+	}
+	// Publish trust after its client settings have been placed.
+	files = append(files, profileFile{project + ".allowed_signers", []byte(list)})
+	var missing []int
+	for i, file := range files {
+		if _, err := base.Lstat(file.name); errors.Is(err, os.ErrNotExist) {
+			missing = append(missing, i)
+			continue
+		} else if err != nil {
+			return "", err
+		}
+		old, err := readRuntimeClientFile(base, file.name, owner)
+		if err != nil {
+			return "", err
+		}
+		if !bytes.Equal(old, file.body) {
+			return "", fmt.Errorf("профиль %s уже отличается, обратитесь к владельцу выпуска", file.name)
+		}
+	}
+	for _, i := range missing {
+		file := files[i]
+		f, err := os.CreateTemp(root, ".profile-")
+		if err != nil {
+			return "", err
+		}
+		tmp := f.Name()
+		defer os.Remove(tmp)
+		_, writeErr := f.Write(file.body)
+		modeErr := f.Chmod(0644)
+		closeErr := f.Close()
+		if err := errors.Join(writeErr, modeErr, closeErr); err != nil {
+			return "", err
+		}
+		if err := os.Link(tmp, filepath.Join(root, file.name)); err != nil {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("независимая проверка %s: профиль %s установлен, подписант %s",
+		bundle.Profile.Mode, project, bundle.Profile.Runner), nil
+}

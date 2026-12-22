@@ -39,6 +39,7 @@ type nameRuntimeRecord struct {
 	Write       nameRuntimeWrite       `json:"write"`
 	Read        nameRuntimeObservation `json:"read"`
 	Negative    nameRuntimeControl     `json:"negative"`
+	Assignment  *RuntimeAttestation    `json:"managed_assignment,omitempty"`
 }
 
 type nameRuntimeSite struct {
@@ -70,7 +71,7 @@ func checkNameRuntimeWrite(e Evidence, declaration string, source *evidenceSourc
 	}
 	pair, write := e.ObjectComparison, e.WriteEvidence
 	proof := pair.Proof.Runtime
-	if err := checkNameRuntimeSignature(proof, source.root); err != nil {
+	if err := source.checkRuntimeSignature(proof); err != nil {
 		return err
 	}
 	run, err := readNameRuntimeRecord(proof.Payload)
@@ -284,13 +285,35 @@ func nameRuntimeAllowedSigners(root string) (string, error) {
 }
 
 func checkNameRuntimeSignature(proof *NameRuntimeProof, root string) error {
+	return (&evidenceSource{root: root}).checkRuntimeSignature(proof)
+}
+
+func (source *evidenceSource) checkRuntimeSignature(proof *NameRuntimeProof) error {
+	if proof != nil && proof == source.unsignedRun {
+		return nil // Only the service's pre-signing validation sets unsignedRun.
+	}
 	if proof.Runner == "" || strings.ContainsAny(proof.Runner, " \t\r\n\x00") || proof.Payload == "" || proof.Signature == "" {
 		return fmt.Errorf("proof.runtime: заполните runner, payload и signature")
 	}
-	allowed, err := nameRuntimeAllowedSigners(root)
-	if err != nil {
-		return err
+	trust := source.runtimeTrust
+	if trust == nil {
+		current, err := loadRuntimeTrust(source.root, source.root)
+		if err != nil {
+			return err
+		}
+		trust = &current
 	}
+	if assignment, err := readRuntimeAttestation(proof.Payload); err != nil {
+		return err
+	} else if assignment != nil && assignment.Probe {
+		return fmt.Errorf("proof.runtime: квитанция проверки готовности неприменима к задаче")
+	} else if assignment != nil && (!trust.managed || assignment.Project != trust.project) {
+		return fmt.Errorf("proof.runtime: подписанное назначение относится к другому проекту")
+	}
+	return verifyRuntimeSignature(proof, trust)
+}
+
+func verifyRuntimeSignature(proof *NameRuntimeProof, trust *runtimeTrust) error {
 	tmp, err := os.MkdirTemp("", "devkit-style-runtime-")
 	if err != nil {
 		return err
@@ -302,7 +325,14 @@ func checkNameRuntimeSignature(proof *NameRuntimeProof, root string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ssh-keygen", "-Y", "verify", "-f", allowed, "-I", proof.Runner, "-n", nameRuntimeNamespace, "-s", sig)
+	binary := "ssh-keygen"
+	if trust.managed {
+		binary = "/usr/bin/ssh-keygen"
+	}
+	cmd := exec.CommandContext(ctx, binary, "-Y", "verify", "-f", trust.allowed, "-I", proof.Runner, "-n", nameRuntimeNamespace, "-s", sig)
+	if trust.managed {
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
+	}
 	cmd.Dir = tmp
 	cmd.Stdin = strings.NewReader(proof.Payload)
 	if err := cmd.Run(); err != nil {

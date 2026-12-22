@@ -21,7 +21,7 @@ python3 ~/projects/devkit/tools/devkitctl/devkitctl.py <команда>
 new --prefix XX [--name "..."] [--no-board] [-C dir]
 corp [--prefix XX] [--name "..."] [--contour имя] [--key ABC] [--branch tpl]
      [--remote адрес] [--local dir] [-C dir]
-doctor [--fix] [--layout] [-C dir]
+doctor [--fix] [--layout] [--runtime] [-C dir]
 map [-C dir] [--write]
 update [--pin] [--check]
 catchup [--hook]
@@ -39,6 +39,12 @@ incidents [--open] [--id ID]
 
 Порядок подключения целиком, оба сценария подряд, лежит в
 [CONNECT.md](../../CONNECT.md); здесь разбор самих команд.
+
+`doctor --runtime -C <клон>` запрашивает у службы одноразовую проверку
+готовности STYLE-001. В неё входят основное наблюдение, отрицательный
+контроль и проверка подписи. Обычный `doctor` читает системный профиль,
+если тот подключён. Порядок развёртывания службы и установки открытого
+профиля описан в [README agentctl](../agentctl/README.md#системный-профиль-проекта).
 
 `new` подключает проект и доводит его до рабочего состояния сам: директории нет
 значит заводит её, каталог не под git значит делает `git init` (без него

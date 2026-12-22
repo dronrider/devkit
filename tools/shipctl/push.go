@@ -302,6 +302,10 @@ func reviewTraceGate(root, remoteSHA, localSHA string) error {
 // reviewAuditGate проверяет файлы выпускаемого коммита, не смешивая их
 // с незакоммиченной работой других сессий в общем дереве.
 func reviewAuditGate(root, id string, board bool, sha string) error {
+	return reviewAuditGateFrom(root, root, id, board, sha)
+}
+
+func reviewAuditGateFrom(root, authority, id string, board bool, sha string) error {
 	if sha == "" {
 		var err error
 		sha, err = git(root, "rev-parse", "HEAD")
@@ -313,7 +317,7 @@ func reviewAuditGate(root, id string, board bool, sha string) error {
 	if err != nil {
 		return err
 	}
-	if err := reviewaudit.ValidateAt(root, path, id, sha); err != nil {
+	if err := reviewaudit.ValidateAtFrom(root, authority, path, id, sha); err != nil {
 		return fmt.Errorf("отчёт ревью %s не готов: %w", id, err)
 	}
 	return nil

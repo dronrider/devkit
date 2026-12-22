@@ -1,0 +1,211 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dronrider/devkit/internal/reviewaudit"
+)
+
+func TestAttestServiceFetchesOnlyExpectedTaskRevision(t *testing.T) {
+	mirror := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("/usr/bin/git", args...)
+		cmd.Dir = mirror
+		cmd.Env = []string{
+			"PATH=/usr/bin:/bin", "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
+			"GIT_AUTHOR_NAME=Fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid",
+			"GIT_COMMITTER_NAME=Fixture", "GIT_COMMITTER_EMAIL=fixture@example.invalid",
+		}
+		body, err := cmd.Output()
+		if err != nil {
+			var status *exec.ExitError
+			if errors.As(err, &status) {
+				t.Fatalf("git %v: %v\n%s", args, err, status.Stderr)
+			}
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return strings.TrimSpace(string(body))
+	}
+	git("init", "--quiet", "--template=", "--initial-branch=xr-42")
+	commit := func(content string) string {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(mirror, "revision.txt"), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		git("add", "revision.txt")
+		git("commit", "-qm", content)
+		return git("rev-parse", "HEAD")
+	}
+	s := runtimeService{Prefix: "XR", Origin: "https://example.invalid/project", Source: mirror}
+	req := runtimeRequest{
+		Project: s.project(), Role: roleReview, Task: "XR-42", Commit: commit("first"),
+		Assignment: "10000000-1111-4111-8111-111111111111",
+		Targets:    []reviewaudit.RuntimeTarget{{Object: "revision.go#ReadRevision", Check: "result"}},
+	}
+	ctx := context.Background()
+	assertRevision := func(content string) {
+		t.Helper()
+		tree, err := s.checkout(ctx, t.TempDir(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := os.ReadFile(filepath.Join(tree, "revision.txt"))
+		if err != nil || string(body) != content {
+			t.Fatalf("дерево наблюдателя: %q, %v", body, err)
+		}
+	}
+	assertRevision("first")
+	second := commit("second")
+	if _, err := s.checkout(ctx, t.TempDir(), req); err == nil || !strings.Contains(err.Error(), "не совпал") {
+		t.Fatalf("проверка уступила устаревшей ревизии: %v", err)
+	}
+	req.Commit = second
+	assertRevision("second")
+
+	for _, edit := range []func(*runtimeRequest){
+		func(r *runtimeRequest) { r.Project = strings.Repeat("0", 64) },
+		func(r *runtimeRequest) { r.Role = roleExec },
+		func(r *runtimeRequest) { r.Task = "OTHER-42" },
+		func(r *runtimeRequest) { r.Commit = "HEAD" },
+		func(r *runtimeRequest) { r.Targets = append(r.Targets, r.Targets[0]) },
+	} {
+		changed := req
+		edit(&changed)
+		if err := s.validate(changed); err == nil {
+			t.Fatalf("принято изменённое назначение: %+v", changed)
+		}
+	}
+}
+
+func TestAttestServicePreservesKeyAndClaimAcrossRuns(t *testing.T) {
+	s := runtimeService{State: t.TempDir(), Runner: "reviewer"}
+	ctx := context.Background()
+	pub, err := s.initKey(ctx)
+	if err != nil || !strings.HasPrefix(pub, `reviewer namespaces="devkit-style-001" ssh-ed25519 `) {
+		t.Fatalf("открытое доверие: %q, %v", pub, err)
+	}
+	signature, err := s.sign(ctx, []byte("наблюдение"))
+	if err != nil || !strings.HasPrefix(signature, "-----BEGIN SSH SIGNATURE-----") {
+		t.Fatalf("подпись одноразового наблюдения: %v", err)
+	}
+	restarted := runtimeService{State: s.State, Runner: s.Runner}
+	if again, err := restarted.initKey(ctx); err != nil || again != pub {
+		t.Fatalf("после повтора изменилось открытое доверие: %v", err)
+	}
+	const assignment = "10000000-1111-4111-8111-111111111111"
+	if err := s.claim(assignment); err != nil {
+		t.Fatal(err)
+	}
+	if err := restarted.claim(assignment); err == nil || !strings.Contains(err.Error(), "уже предъявляли") {
+		t.Fatalf("служба приняла повтор назначения: %v", err)
+	}
+}
+
+func TestAttestServiceReadinessThroughProxy(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "dk-probe-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	s := runtimeService{
+		Origin: "https://example.invalid/review", State: t.TempDir(), Standards: repoRoot(t),
+		Source: repoRoot(t),
+		Runner: "reviewer", Socket: filepath.Join(dir, "r.sock"),
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := s.initKey(ctx); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: s.Socket, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	done := make(chan error, 1)
+	go func() {
+		conn, err := listener.AcceptUnix()
+		if err == nil {
+			s.handle(ctx, conn)
+		}
+		done <- err
+	}()
+	req := runtimeRequest{
+		Project: s.project(), Assignment: "10000000-1111-4111-8111-111111111111", Role: roleReview, Probe: true,
+	}
+	body, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := runtimeProxy(s.Socket, bytes.NewReader(body), &out); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	var reply runtimeResponse
+	if err := decodeRuntimeJSON(out.Bytes(), &reply); err != nil {
+		t.Fatal(err)
+	}
+	if reply.Error != "" || reply.Task != reviewaudit.RuntimeProbeTask || reply.Commit == "" {
+		t.Fatalf("ответ реальной службы: %+v", reply)
+	}
+	if err := reviewaudit.CheckRuntimeAttestation(reply.Evidence, reviewaudit.RuntimeAttestation{
+		Project: s.project(), Assignment: req.Assignment, Session: reply.Session, Probe: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	req.Assignment = "20000000-2222-4222-8222-222222222222"
+	s.Source = filepath.Join(t.TempDir(), "missing.git")
+	if _, err := s.observe(ctx, req); err == nil || !strings.Contains(err.Error(), "источник ревизий недоступен") {
+		t.Fatalf("проба скрыла отказ источника ревизий: %v", err)
+	}
+}
+
+func TestAttestServiceReplacesStaleSocketAndKeepsActiveListener(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "dk-socket-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "r.sock")
+	first, err := listenRuntimeSocket(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.SetUnlinkOnClose(false)
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	second, err := listenRuntimeSocket(path)
+	if err != nil {
+		t.Fatalf("перезапуск после оставшегося сокета: %v", err)
+	}
+	defer second.Close()
+	if replacement, err := listenRuntimeSocket(path); err == nil {
+		replacement.Close()
+		t.Fatal("перезапуск заменил живой сокет")
+	}
+}
+
+func TestAttestServiceRejectsOversizedTreeBeforeCheckout(t *testing.T) {
+	entries := []byte("100644 blob a 134217728\tfirst\x00100755 blob b     1\tsecond\x00")
+	if err := checkRuntimeTreeSize(entries); err == nil || !strings.Contains(err.Error(), "128 МиБ") {
+		t.Fatalf("проверка общего размера дерева: %v", err)
+	}
+	if err := checkRuntimeTreeSize(entries[:bytes.IndexByte(entries, 0)+1]); err != nil {
+		t.Fatalf("дерево ровно допустимого размера: %v", err)
+	}
+}

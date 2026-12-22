@@ -28,6 +28,8 @@ type runtimePolicy struct {
 }
 
 type runtimeRequest struct {
+	Project    string                      `json:"project,omitempty"`
+	Probe      bool                        `json:"probe,omitempty"`
 	Assignment string                      `json:"assignment"`
 	Role       string                      `json:"role"`
 	Task       string                      `json:"task"`
@@ -39,10 +41,14 @@ type runtimeRequest struct {
 }
 
 type runtimeResponse struct {
+	Project    string          `json:"project,omitempty"`
+	Task       string          `json:"task,omitempty"`
+	Commit     string          `json:"commit,omitempty"`
 	Assignment string          `json:"assignment"`
 	Role       string          `json:"role"`
 	Session    string          `json:"session"`
 	Evidence   json.RawMessage `json:"evidence"`
+	Error      string          `json:"error,omitempty"`
 }
 
 func externalRuntimeFile(root, path string) (string, error) {
@@ -148,22 +154,37 @@ func observeRuntime(ctx context.Context, observer string, a runtimeRequest, auth
 	if err != nil {
 		return nil, fmt.Errorf("независимый прогон: %w", err)
 	}
+	return runtimeResponseEvidence(a, out, authors)
+}
+
+func runtimeResponseEvidence(a runtimeRequest, out []byte, authors []stage.Author) (json.RawMessage, error) {
+	r, err := checkedRuntimeResponse(a, out, authors)
+	return r.Evidence, err
+}
+
+func checkedRuntimeResponse(a runtimeRequest, out []byte, authors []stage.Author) (runtimeResponse, error) {
 	var r runtimeResponse
-	if err = decodeRuntimeJSON(out, &r); err != nil {
-		return nil, err
+	if err := decodeRuntimeJSON(out, &r); err != nil {
+		return r, err
+	}
+	if r.Error != "" && a.Project != "" {
+		return r, fmt.Errorf("независимая проверка: %s", r.Error)
 	}
 	if a.Role != roleReview || a.Assignment == "" || r.Assignment != a.Assignment || r.Role != roleReview || strings.TrimSpace(r.Session) == "" {
-		return nil, errors.New("нет ответа независимой сессии на текущее назначение ревью")
+		return r, errors.New("нет ответа независимой сессии на текущее назначение ревью")
+	}
+	if a.Project != "" && (r.Project != a.Project || r.Task != a.Task || r.Commit != a.Commit) {
+		return r, errors.New("ответ службы относится к другому проекту, задаче или ревизии")
 	}
 	if r.Session != strings.TrimSpace(r.Session) || r.Session == sessions.Own() {
-		return nil, errors.New("необходима отдельная сессия ревью")
+		return r, errors.New("необходима отдельная сессия ревью")
 	}
 	for _, author := range authors {
 		if author.Session == r.Session {
-			return nil, errors.New("автор задачи не может подтвердить собственный прогон")
+			return r, errors.New("автор задачи не может подтвердить собственный прогон")
 		}
 	}
-	return r.Evidence, nil
+	return r, nil
 }
 
 func signRuntimePayload(ctx context.Context, key, socket string, data []byte) (string, error) {
@@ -183,19 +204,35 @@ func signRuntimePayload(ctx context.Context, key, socket string, data []byte) (s
 }
 
 func cmdAttest(root, id, signingSocket string) (string, error) {
-	home, err := os.UserHomeDir()
+	if err := draftmeta.GuardRecord(root, id); err != nil {
+		return "", err
+	}
+	commit, targets, err := reviewaudit.RuntimeTargets(root, id)
 	if err != nil {
 		return "", err
 	}
-	policy, err := loadRuntimePolicy(home, root)
+	if len(targets) == 0 {
+		return fmt.Sprintf("%s: открытых проверок записи или результата нет", id), nil
+	}
+	client, err := reviewaudit.ManagedRuntimeClient(root)
 	if err != nil {
 		return "", err
 	}
-	if !filepath.IsAbs(signingSocket) {
-		return "", errors.New("до прогона запустите SSH-агент доверенного диспетчера")
-	}
-	if err = draftmeta.GuardRecord(root, id); err != nil {
-		return "", err
+	var policy runtimePolicy
+	main := stage.MainRoot(root)
+	if client == nil {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		policy, err = loadRuntimePolicy(home, root)
+		if err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(signingSocket) {
+			return "", errors.New("до прогона запустите SSH-агент доверенного диспетчера")
+		}
+		main = policy.Root
 	}
 	pick, err := pickVerdict(root, id, roleReview, "")
 	if err != nil {
@@ -205,13 +242,6 @@ func cmdAttest(root, id, signingSocket string) (string, error) {
 	if v.Groom || v.Model == "" || v.Model == "-" || v.Via == "" || v.Via == "-" {
 		return "", fmt.Errorf("%s: проверяющий не назначен: %s", id, v.Reason)
 	}
-	commit, targets, err := reviewaudit.RuntimeTargets(root, id)
-	if err != nil {
-		return "", err
-	}
-	if len(targets) == 0 {
-		return "", errors.New("нет открытых проверок записи или результата")
-	}
 	assignment, err := newSessionID()
 	if err != nil {
 		return "", err
@@ -219,7 +249,7 @@ func cmdAttest(root, id, signingSocket string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	req := runtimeRequest{Assignment: assignment, Role: roleReview, Task: id, Commit: commit, Model: v.Model, Harness: v.Via, Effort: v.Effort, Targets: targets}
-	record, err := stage.Load(stage.Path(stage.Home(), policy.Root, id))
+	record, err := stage.Load(stage.Path(stage.Home(), main, id))
 	if err != nil {
 		return "", err
 	}
@@ -228,18 +258,32 @@ func cmdAttest(root, id, signingSocket string) (string, error) {
 		return "", err
 	}
 	authors := stage.CircleAuthors(strings.Split(string(card), "\n"), record.Stages)
-	evidence, err := observeRuntime(ctx, policy.Observer, req, authors...)
-	if err != nil {
-		return "", err
-	}
-	result, err := reviewaudit.AttestRuntime(root, id, commit, policy.Runner, targets, evidence, func(data []byte) (string, error) {
-		return signRuntimePayload(ctx, policy.PublicKey, signingSocket, data)
-	})
-	if err != nil {
-		return "", err
+	var result reviewaudit.NameEvidenceBatchResult
+	runner := policy.Runner
+	if client != nil {
+		req.Project, runner = client.Project, client.Runner
+		packet, err := requestManagedRuntime(ctx, *client, signingSocket, req, authors)
+		if err != nil {
+			return "", err
+		}
+		result, err = reviewaudit.RecordRuntimeAttestation(root, id, commit, runner, targets, packet)
+		if err != nil {
+			return "", err
+		}
+	} else {
+		evidence, err := observeRuntime(ctx, policy.Observer, req, authors...)
+		if err != nil {
+			return "", err
+		}
+		result, err = reviewaudit.AttestRuntime(root, id, commit, runner, targets, evidence, func(data []byte) (string, error) {
+			return signRuntimePayload(ctx, policy.PublicKey, signingSocket, data)
+		})
+		if err != nil {
+			return "", err
+		}
 	}
 	if !result.Saved {
 		return "", fmt.Errorf("пакет независимой проверки отклонён: %v", result.Issues)
 	}
-	return fmt.Sprintf("%s: проверяющий %s подтвердил %d наблюдений для %s. Дальше taskctl review audit-check %s", id, policy.Runner, result.Submitted, commit, id), nil
+	return fmt.Sprintf("%s: проверяющий %s подтвердил %d наблюдений для %s. Дальше taskctl review audit-check %s", id, runner, result.Submitted, commit, id), nil
 }

@@ -93,6 +93,7 @@ type Report struct {
 	Architecture Architecture `json:"architecture"`
 	Rules        []Rule       `json:"rules"`
 	taskText     string
+	runtimeTrust *runtimeTrust
 }
 
 func digest(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
@@ -728,6 +729,10 @@ func validateReviewedWorktree(root, path, sha string) error {
 }
 
 func currentSnapshot(root, path, id, request string) (string, Report, Report, error) {
+	return currentSnapshotWithStandards(root, path, id, request, "")
+}
+
+func currentSnapshotWithStandards(root, path, id, request, standards string) (string, Report, Report, error) {
 	top, err := git(root, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", Report{}, Report{}, err
@@ -745,7 +750,7 @@ func currentSnapshot(root, path, id, request string) (string, Report, Report, er
 	} else if r.RequestPath == "" {
 		return "", Report{}, Report{}, fmt.Errorf("постановка не привязана к аудиту; review audit %s --refresh --request <файл>", id)
 	}
-	now, e := snapshot(root, path, id, r.BaseSHA, "", request)
+	now, e := snapshot(root, path, id, r.BaseSHA, standards, request)
 	return root, r, now, e
 }
 

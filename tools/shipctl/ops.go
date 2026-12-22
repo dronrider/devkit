@@ -1280,7 +1280,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err := trace.ReviewLevel(p.ID, taskDoc); err != nil {
 		return "", err
 	}
-	if err := reviewAuditGate(reviewRoot, p.ID, true, ""); err != nil {
+	if err := reviewAuditGateFrom(reviewRoot, root, p.ID, true, ""); err != nil {
 		return "", err
 	}
 	if err := trace.Stand(root, main, branch, p.ID, taskDoc); err != nil {
@@ -1347,7 +1347,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			return "", fmt.Errorf("%w: ребейз на %s не прошёл, разбирать руками:\n%s", errRebaseConflict, main, cmdoutFrame(workDir, "git-rebase", out))
 		}
 	}
-	if err := reviewAuditGate(testDir, p.ID, true, ""); err != nil {
+	if err := reviewAuditGateFrom(testDir, root, p.ID, true, ""); err != nil {
 		return "", fmt.Errorf("после ребейза: %w", err)
 	}
 	// Тесты идут не в workDir, а в свежем дереве на ребейзнутом коммите и в
@@ -2242,7 +2242,7 @@ func ffCatchUp(root, workDir, wt, main, branch string) (string, int, error) {
 			git(workDir, "rebase", "--abort")
 		}
 		if rebaseErr == nil {
-			rebaseErr = reviewAuditGate(workDir, branchTaskID(workDir), true, "")
+			rebaseErr = reviewAuditGateFrom(workDir, root, branchTaskID(workDir), true, "")
 		}
 		if wt == "" {
 			if _, err := git(root, "checkout", main); err != nil {

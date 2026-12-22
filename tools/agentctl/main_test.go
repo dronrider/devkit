@@ -438,15 +438,8 @@ func quotaAgeMinutes(t *testing.T, out string) int {
 
 func TestAttestRequiresIndependentObserver(t *testing.T) {
 	root := writeBoard(t)
-	home := t.TempDir()
-	cmd := exec.Command("go", "run", ".", "-C", root, "attest", "T-100")
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd.Env = append(os.Environ(), "HOME="+home, "GOCACHE="+filepath.Join(cache, "go-build"))
-	out, err := cmd.CombinedOutput()
-	if err == nil || !strings.Contains(string(out), ".devkit/style-runtime.json") {
-		t.Fatalf("ожидали указание на настройку наблюдателя, получено %v %.300s", err, out)
+	_, err := loadRuntimePolicy(t.TempDir(), root)
+	if err == nil || !strings.Contains(err.Error(), ".devkit/style-runtime.json") {
+		t.Fatalf("ожидали указание на настройку наблюдателя, получено %v", err)
 	}
 }

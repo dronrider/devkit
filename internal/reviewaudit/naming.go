@@ -111,19 +111,19 @@ type NameFileWrite struct {
 func checkNames(root, reportPath, output string, report Report) error {
 	for _, rule := range report.Rules {
 		if rule.ID == namingRule && len(rule.Objects) != 0 {
-			return checkNameEvidence(root, reportPath, output, report.BaseSHA, report.ID, rule)
+			return checkNameEvidence(root, reportPath, output, report.BaseSHA, report.ID, rule, report.runtimeTrust)
 		}
 	}
 	return nil
 }
 
-func checkNameEvidence(root, reportPath, output, base, id string, rule Rule) error {
+func checkNameEvidence(root, reportPath, output, base, id string, rule Rule, trust *runtimeTrust) error {
 	files, err := os.OpenRoot(root)
 	if err != nil {
 		return err
 	}
 	defer files.Close()
-	source := evidenceSource{root: root, reportPath: reportPath, output: output, base: base, taskID: id, files: files, cache: make(map[string][]string)}
+	source := evidenceSource{root: root, reportPath: reportPath, output: output, base: base, taskID: id, files: files, cache: make(map[string][]string), runtimeTrust: trust}
 	targets := make(map[string]Target, len(rule.Targets))
 	for _, target := range rule.Targets {
 		targets[target.Object] = target
@@ -1074,15 +1074,17 @@ func containsIdentifier(line, name string) bool {
 }
 
 type evidenceSource struct {
-	root       string
-	reportPath string
-	output     string
-	base       string
-	taskID     string
-	taskText   string
-	files      *os.Root
-	cache      map[string][]string
-	names      map[string]bool
+	root         string
+	reportPath   string
+	output       string
+	base         string
+	taskID       string
+	taskText     string
+	files        *os.Root
+	cache        map[string][]string
+	names        map[string]bool
+	runtimeTrust *runtimeTrust
+	unsignedRun  *NameRuntimeProof
 }
 
 func evidenceLocation(ref string) (path string, line int, fromBase bool, err error) {

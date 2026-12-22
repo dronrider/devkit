@@ -141,7 +141,7 @@ func (c *uiMergeCandidate) merge(sha string, fromPrimary bool) (preSha, mergedSH
 		if err != nil {
 			return "", "", catchUps, err
 		}
-		if err = reviewAuditGate(tree, c.admission.Result.Task, true, ""); err != nil {
+		if err = reviewAuditGateFrom(tree, c.root, c.admission.Result.Task, true, ""); err != nil {
 			return "", "", catchUps, err
 		}
 		sha, err = git(tree, "rev-parse", "HEAD")

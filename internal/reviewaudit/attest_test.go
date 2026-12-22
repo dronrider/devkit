@@ -59,6 +59,38 @@ func TestAttestRuntimeRecordsBothVersions(t *testing.T) {
 	}
 }
 
+func TestRecordRuntimeAttestationRejectsTamperingAtomically(t *testing.T) {
+	root, path, key, commit, targets, packet := runtimeAttestationFixture(t)
+	before := readRuntimeAudit(t, path)
+	const runner = "independent-reviewer"
+	for i := range packet {
+		proof := packet[i].ObjectComparison.Proof.Runtime
+		proof.Runner = runner
+		proof.Signature = signRuntimePayload(t, key, []byte(proof.Payload))
+	}
+	last := packet[len(packet)-1].ObjectComparison.Proof.Runtime
+	payload := last.Payload
+	last.Payload += " "
+	result, err := RecordRuntimeAttestation(root, "XR-1", commit, runner, targets, encodeRuntimePacket(t, packet))
+	if err != nil || result.Saved || len(result.Issues) != 1 || !bytes.Equal(readRuntimeAudit(t, path), before) {
+		t.Fatalf("подменённый пакет: %+v, %v", result, err)
+	}
+	last.Payload = payload
+	if result, err := RecordRuntimeAttestation(root, "XR-1", commit, runner, targets, encodeRuntimePacket(t, packet[:1])); err == nil || result.Saved {
+		t.Fatalf("неполный пакет: %+v, %v", result, err)
+	}
+	if result, err := RecordRuntimeAttestation(root, "XR-1", commit, "other-runner", targets, encodeRuntimePacket(t, packet)); err == nil || result.Saved {
+		t.Fatalf("подписант вне назначения: %+v, %v", result, err)
+	}
+	result, err = RecordRuntimeAttestation(root, "XR-1", commit, runner, targets, encodeRuntimePacket(t, packet))
+	if err != nil || !result.Saved || result.Submitted != len(packet) {
+		t.Fatalf("полный пакет: %+v, %v", result, err)
+	}
+	if result, err := RecordRuntimeAttestation(root, "XR-1", commit, runner, targets, encodeRuntimePacket(t, packet)); err == nil || result.Saved {
+		t.Fatalf("повтор пакета: %+v, %v", result, err)
+	}
+}
+
 func TestAgentctlAttestRecordsIndependentObservation(t *testing.T) {
 	root, path, key, previous, targets, packet := runtimeAttestationFixture(t)
 	write(t, filepath.Join(root, "docs", "TASKS.md"), `## In progress

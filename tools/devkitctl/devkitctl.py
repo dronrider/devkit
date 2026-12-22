@@ -18,7 +18,7 @@
       Прогон повторяемый: боковая директория не трогается, доводится обвязка
       клона, поэтому он же восстанавливает обвязку после переклонирования
 
-  devkitctl doctor [--fix] [-C dir]
+  devkitctl doctor [--fix] [--runtime] [-C dir]
       проверить обвязку проекта; корень не под git это находка, а не отказ:
       проектная половина (файлы правил, git-хуки, доска, обвязка выката,
       markdown-ссылки) по дереву вниз не идёт, машинный контур ниже
@@ -3080,7 +3080,27 @@ def check_map_freshness(root, fix=False):
     return findings, fixed
 
 
-def doctor(start, fix=False):
+def runtime_profile_status(root, required):
+    agentctl = shutil.which("agentctl")
+    if not agentctl:
+        return ["независимая проверка: agentctl не в PATH, выполните devkitctl update"], ""
+    args = [agentctl, "-C", str(root), "attest-status"]
+    if required:
+        args.append("--probe")
+    else:
+        args.append("--if-configured")
+    try:
+        proc = subprocess.run(args,
+                              cwd=root, capture_output=True, text=True,
+                              timeout=25 if required else 8)
+    except (OSError, subprocess.TimeoutExpired):
+        return ["независимая проверка: не удалось выполнить agentctl attest-status"], ""
+    if proc.returncode:
+        return [proc.stderr.strip() or "независимая проверка: причина отказа не указана"], ""
+    return [], proc.stdout.strip()
+
+
+def doctor(start, fix=False, runtime=False):
     findings, fixed = [], []
     root, in_git = project_root(start)
     local = None
@@ -3328,6 +3348,11 @@ def doctor(start, fix=False):
         cf, cd = check_cmdout(root, fix)
         findings += cf
         fixed += cd
+        if runtime or os.path.lexists("/etc/devkit/style-runtime"):
+            cf, status = runtime_profile_status(Path(clone) if clone else root, runtime)
+            findings += cf
+            if status:
+                print(status)
     for m in fixed:
         print("починено: %s" % m)
     for f in findings:
@@ -3958,6 +3983,8 @@ def main(argv):
                    help="доводить обвязку до актуальной (additive, заполненное не трогает)")
     d.add_argument("--layout", action="store_true",
                    help="только раскладка devkit, без машинной обвязки (шаг CI)")
+    d.add_argument("--runtime", action="store_true",
+                   help="прогнать проверку готовности независимого наблюдателя")
     n = sub.add_parser("new", help="подключить новый проект")
     n.add_argument("-C", dest="dir", default=".", help="директория проекта")
     n.add_argument("--prefix", default="", help="префикс ID задач доски, заглавными (XR)")
@@ -4060,7 +4087,7 @@ def main(argv):
         # репозиторий devkit только fetch и checkout в update.run, а их доктор
         # не зовёт: установка бинарей из его --fix идёт без git-команд вовсе.
         update.git_cache(True)
-        rc = layout_only(a.dir) if a.layout else doctor(a.dir, a.fix)
+        rc = layout_only(a.dir) if a.layout else doctor(a.dir, a.fix, a.runtime)
     elif a.cmd == "map":
         rc = run_map(a.dir, a.write)
     elif a.cmd == "new":

@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import devkitctl
 import selfcheck
@@ -68,6 +69,36 @@ class EnvironmentTest(SandboxCase):
         # Системная часть PATH подставная, и самопроверке не на чем стоять, если
         # чего-то из неё на машине нет.
         self.assertEqual(self.box.missing_tools, [], "в PATH нет инструментов самопроверки")
+
+
+class RuntimeProfileStatusTest(unittest.TestCase):
+
+    @mock.patch.object(devkitctl.shutil, "which", return_value="/bin/agentctl")
+    @mock.patch.object(devkitctl.subprocess, "run")
+    def test_profile_status_and_finding(self, run_profile, _):
+        root = Path("/project")
+        run_profile.return_value = mock.Mock(
+            returncode=0, stdout="профиль найден\n", stderr="")
+        self.assertEqual(devkitctl.runtime_profile_status(root, False), ([], "профиль найден"))
+        run_profile.assert_called_once_with(
+            ["/bin/agentctl", "-C", "/project", "attest-status", "--if-configured"],
+            cwd=root, capture_output=True, text=True, timeout=8)
+        run_profile.return_value = mock.Mock(
+            returncode=1, stdout="", stderr="проект не подключён\n")
+        self.assertEqual(devkitctl.runtime_profile_status(root, True),
+                         (["проект не подключён"], ""))
+        run_profile.assert_called_with(
+            ["/bin/agentctl", "-C", "/project", "attest-status", "--probe"],
+            cwd=root, capture_output=True, text=True, timeout=25)
+
+    @mock.patch.object(devkitctl.shutil, "which", return_value="/bin/agentctl")
+    @mock.patch.object(devkitctl.subprocess, "run")
+    def test_profile_status_bounds_time(self, run_profile, _):
+        run_profile.side_effect = devkitctl.subprocess.TimeoutExpired("agentctl", 8)
+        findings, status = devkitctl.runtime_profile_status(Path("/project"), True)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("не удалось выполнить", findings[0])
+        self.assertEqual(status, "")
 
 
 class NewProjectTest(SandboxCase):

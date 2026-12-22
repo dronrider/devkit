@@ -1,0 +1,571 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/url"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/dronrider/devkit/internal/reviewaudit"
+)
+
+const (
+	maxRuntimeRequest     = 128 << 10
+	runtimeServiceTimeout = 25 * time.Minute
+	runtimeSourceTimeout  = 30 * time.Second
+	maxRuntimeTreeBytes   = 128 << 20
+)
+
+type runtimeService struct {
+	Origin    string `json:"origin"`
+	Source    string `json:"source"`
+	Standards string `json:"standards"`
+	Prefix    string `json:"task_prefix"`
+	State     string `json:"state"`
+	Socket    string `json:"socket"`
+	Runner    string `json:"runner"`
+}
+
+// The daemon and forced SSH command do not consult workspace or user settings.
+func runtimeServiceCLI(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "attest-init", "attest-serve", "attest-proxy", "attest-install":
+		if len(args) == 2 && helpRequested(args) {
+			fmt.Print(usageText)
+			return true
+		}
+		needArgs(args[1:], 1, 1, args[0]+" <абсолютный путь>")
+	default:
+		return false
+	}
+	if args[0] == "attest-proxy" {
+		if err := runtimeProxy(args[1], os.Stdin, os.Stdout); err != nil {
+			fail(err)
+		}
+		return true
+	}
+	if args[0] == "attest-install" {
+		if err := installRuntimeBundle(args[1]); err != nil {
+			fail(err)
+		}
+		return true
+	}
+	s, err := readRuntimeService(args[1])
+	if err != nil {
+		fail(err)
+	}
+	if args[0] == "attest-init" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		line, err := s.initKey(ctx)
+		if err != nil {
+			fail(err)
+		}
+		fmt.Println(line)
+	} else {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := s.serve(ctx); err != nil {
+			fail(err)
+		}
+	}
+	return true
+}
+
+func installRuntimeBundle(file string) error {
+	if !filepath.IsAbs(file) {
+		return errors.New("укажите абсолютный путь к комплекту профиля")
+	}
+	f, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New("комплект профиля должен быть обычным файлом")
+	}
+	body, err := readRuntimeRequest(f)
+	if err != nil {
+		return err
+	}
+	message, err := reviewaudit.InstallRuntimeProfile(body)
+	if err != nil {
+		return err
+	}
+	fmt.Println(message)
+	return nil
+}
+
+var (
+	servicePrincipal = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
+	servicePrefix    = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
+	serviceTask      = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}-[0-9]{1,12}$`)
+	serviceCommit    = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
+	serviceNonce     = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+)
+
+func (s runtimeService) project() string { return reviewaudit.RuntimeProjectID(s.Origin) }
+func (s runtimeService) key() string     { return filepath.Join(s.State, "signing-key") }
+
+func readRuntimeService(path string) (runtimeService, error) {
+	var s runtimeService
+	if os.Geteuid() == 0 {
+		return s, errors.New("запускайте службу независимой проверки под отдельной непривилегированной учётной записью")
+	}
+	if err := protectedRuntimePath(path, false); err != nil {
+		return s, fmt.Errorf("настройка службы: %w", err)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return s, err
+	}
+	defer file.Close()
+	data, err := readRuntimeRequest(file)
+	if err != nil {
+		return s, err
+	}
+	if err := decodeRuntimeJSON(data, &s); err != nil {
+		return s, err
+	}
+	if !servicePrefix.MatchString(s.Prefix) || !servicePrincipal.MatchString(s.Runner) ||
+		s.Origin == "" || strings.TrimSpace(s.Origin) != s.Origin || strings.ContainsAny(s.Origin, "\x00\r\n") {
+		return s, errors.New("задайте origin проекта, task_prefix и имя runner")
+	}
+	if !filepath.IsAbs(s.Socket) || filepath.Clean(s.Socket) != s.Socket {
+		return s, errors.New("задайте абсолютный путь socket")
+	}
+	for _, item := range []struct {
+		name, path string
+		dir        bool
+	}{
+		{"state", s.State, true},
+		{"standards", s.Standards, true},
+		{"socket", filepath.Dir(s.Socket), true},
+	} {
+		if err := protectedRuntimePath(item.path, item.dir); err != nil {
+			return s, fmt.Errorf("%s: %w", item.name, err)
+		}
+	}
+	if filepath.IsAbs(s.Source) {
+		if err := protectedRuntimePath(s.Source, true); err != nil {
+			return s, fmt.Errorf("source: %w", err)
+		}
+	} else if remote, err := url.Parse(s.Source); err != nil || remote.Scheme != "https" || remote.Hostname() == "" ||
+		remote.User != nil || remote.RawQuery != "" || remote.Fragment != "" {
+		return s, errors.New("source: нужен HTTPS-адрес без учётных данных или путь к защищённому зеркалу")
+	}
+	info, err := os.Stat(s.State)
+	if err != nil {
+		return s, err
+	}
+	if info.Mode().Perm() != 0700 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return s, errors.New("каталог state должен принадлежать учётной записи службы и иметь права 0700")
+	}
+	return s, nil
+}
+
+func protectedRuntimePath(path string, dir bool) error {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return errors.New("нужен абсолютный путь")
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return err
+	}
+	if path != resolved {
+		return errors.New("используйте физический путь без ссылок")
+	}
+	for name, wantDir := resolved, dir; ; name, wantDir = filepath.Dir(name), true {
+		info, err := os.Lstat(name)
+		if err != nil {
+			return err
+		}
+		uid := info.Sys().(*syscall.Stat_t).Uid
+		protected := info.Mode().Perm()&0022 == 0 ||
+			(wantDir && name != resolved && uid == 0 && info.Mode()&os.ModeSticky != 0)
+		kind := (wantDir && info.IsDir()) || (!wantDir && info.Mode().IsRegular())
+		if !kind || !protected || (uid != 0 && uid != uint32(os.Geteuid())) {
+			return errors.New("файл и каталог должны быть защищены от записи автора")
+		}
+		if name == filepath.Dir(name) {
+			return nil
+		}
+	}
+}
+
+func readRuntimeRequest(input io.Reader) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(input, maxRuntimeRequest+1))
+	if err == nil && len(body) > maxRuntimeRequest {
+		err = errors.New("назначение превышает допустимый размер")
+	}
+	return body, err
+}
+
+func (s runtimeService) validate(req runtimeRequest) error {
+	if req.Project != s.project() || req.Role != roleReview || !serviceNonce.MatchString(req.Assignment) {
+		return errors.New("назначение не относится к проекту и роли review")
+	}
+	if req.Probe {
+		if req.Task != "" || req.Commit != "" || len(req.Targets) != 0 {
+			return errors.New("проверка готовности сама создаёт материал")
+		}
+		return nil
+	}
+	if !serviceTask.MatchString(req.Task) || !strings.HasPrefix(req.Task, s.Prefix+"-") || !serviceCommit.MatchString(req.Commit) {
+		return errors.New("неверные задача или полный SHA")
+	}
+	if len(req.Targets) == 0 || len(req.Targets) > 128 {
+		return errors.New("нужны открытые цели writes/result, максимум 128 за прогон")
+	}
+	seen := make(map[reviewaudit.RuntimeTarget]bool, len(req.Targets))
+	for _, target := range req.Targets {
+		if target.Object == "" || len(target.Object) > 1024 || strings.ContainsAny(target.Object, "\x00\r\n") ||
+			(target.Check != "writes" && target.Check != "result") || seen[target] {
+			return errors.New("назначение содержит неверную или повторную цель")
+		}
+		seen[target] = true
+	}
+	return nil
+}
+
+func (s runtimeService) observe(ctx context.Context, req runtimeRequest) (runtimeResponse, error) {
+	if err := s.validate(req); err != nil {
+		return runtimeResponse{}, err
+	}
+	if err := s.claim(req.Assignment); err != nil {
+		return runtimeResponse{}, err
+	}
+	dir, err := os.MkdirTemp(s.State, "run-")
+	if err != nil {
+		return runtimeResponse{}, errors.New("не удалось подготовить одноразовое дерево")
+	}
+	defer os.RemoveAll(dir)
+	var tree string
+	if req.Probe {
+		tree = dir
+		if _, err := runtimeSourceGit(ctx, tree, dir, "ls-remote", "--", s.Source, "HEAD"); err != nil {
+			return runtimeResponse{}, errors.New("проверка готовности: источник ревизий недоступен службе")
+		}
+		req.Task = reviewaudit.RuntimeProbeTask
+		req.Commit, req.Targets, err = reviewaudit.PrepareRuntimeProbe(tree, s.Standards)
+		if err != nil {
+			return runtimeResponse{}, fmt.Errorf("проверка готовности не смогла создать одноразовый аудит: %w", err)
+		}
+	} else {
+		tree, err = s.checkout(ctx, dir, req)
+		if err != nil {
+			return runtimeResponse{}, err
+		}
+		if err := reviewaudit.ManagedRuntimeScope(tree, s.Standards, req.Task, req.Commit, req.Targets); err != nil {
+			return runtimeResponse{}, fmt.Errorf("цели не совпали с аудитом проверяемой ревизии: %w", err)
+		}
+	}
+	session, err := newSessionID()
+	if err != nil {
+		return runtimeResponse{}, err
+	}
+	packet, err := reviewaudit.ObserveManagedGo(tree, s.Standards, req.Task, req.Commit, req.Targets)
+	if err != nil {
+		return runtimeResponse{}, err
+	}
+	signed, err := reviewaudit.SignManagedRuntime(tree, s.Standards, req.Task, req.Commit, s.Runner, req.Targets,
+		reviewaudit.RuntimeAttestation{Project: req.Project, Assignment: req.Assignment, Session: session, Probe: req.Probe},
+		packet, func(data []byte) (string, error) { return s.sign(ctx, data) })
+	if err != nil {
+		return runtimeResponse{}, err
+	}
+	return runtimeResponse{
+		Project: req.Project, Task: req.Task, Commit: req.Commit, Assignment: req.Assignment,
+		Role: req.Role, Session: session, Evidence: signed,
+	}, nil
+}
+
+func (s runtimeService) claim(assignment string) error {
+	dir := filepath.Join(s.State, "assignments")
+	if err := os.Mkdir(dir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+		return errors.New("не удалось открыть журнал назначений")
+	}
+	f, err := os.OpenFile(filepath.Join(dir, assignment), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if errors.Is(err, os.ErrExist) {
+		return errors.New("назначение уже предъявляли, запросите новый прогон")
+	}
+	if err != nil {
+		return errors.New("не удалось записать назначение")
+	}
+	return f.Close()
+}
+
+func (s runtimeService) checkout(ctx context.Context, dir string, req runtimeRequest) (string, error) {
+	tree := filepath.Join(dir, "tree")
+	if err := os.Mkdir(tree, 0700); err != nil {
+		return "", err
+	}
+	git := func(args ...string) ([]byte, error) { return runtimeSourceGit(ctx, tree, dir, args...) }
+	format := "sha1"
+	if len(req.Commit) == 64 {
+		format = "sha256"
+	}
+	if _, err := git("init", "--quiet", "--template=", "--object-format="+format); err != nil {
+		return "", errors.New("не удалось создать git-дерево проверяющего")
+	}
+	ref := "refs/heads/" + strings.ToLower(req.Task)
+	if _, err := git("fetch", "--quiet", "--depth=256", "--no-tags", "--no-recurse-submodules", "--", s.Source, ref); err != nil {
+		return "", fmt.Errorf("источник службы не предоставил ветку %s, опубликуйте ревизию или проверьте доступ службы", ref)
+	}
+	tip, err := git("rev-parse", "--verify", "FETCH_HEAD^{commit}")
+	if err != nil || strings.TrimSpace(string(tip)) != req.Commit {
+		return "", errors.New("полный SHA назначения не совпал с вершиной ветки в источнике службы")
+	}
+	entries, err := git("ls-tree", "-rlz", "--full-tree", req.Commit)
+	if err != nil {
+		return "", errors.New("не удалось проверить содержимое ревизии")
+	}
+	if err := checkRuntimeTreeSize(entries); err != nil {
+		return "", err
+	}
+	if _, err := git("checkout", "--quiet", "--detach", req.Commit); err != nil {
+		return "", errors.New("не удалось извлечь ревизию проверки")
+	}
+	return tree, nil
+}
+
+func checkRuntimeTreeSize(entries []byte) error {
+	var size uint64
+	for _, entry := range bytes.Split(entries, []byte{0}) {
+		if len(entry) == 0 {
+			continue
+		}
+		meta, _, _ := bytes.Cut(entry, []byte{'\t'})
+		fields := bytes.Fields(meta)
+		if len(fields) != 4 || string(fields[1]) != "blob" ||
+			(string(fields[0]) != "100644" && string(fields[0]) != "100755") {
+			return errors.New("независимая проверка требует дерево без ссылок и подмодулей")
+		}
+		n, err := strconv.ParseUint(string(fields[3]), 10, 64)
+		if err != nil || n > maxRuntimeTreeBytes-size {
+			return errors.New("дерево ревизии превышает 128 МиБ, нужен отдельный проверяющий")
+		}
+		size += n
+	}
+	return nil
+}
+
+func runtimeSourceGit(ctx context.Context, work, home string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, runtimeSourceTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/usr/bin/git", append([]string{
+		"--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "protocol.allow=never",
+		"-c", "protocol.file.allow=always", "-c", "protocol.https.allow=always",
+	}, args...)...)
+	cmd.Dir = work
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "HOME=" + home, "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0"}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+		return err
+	}
+	cmd.WaitDelay = 3 * time.Second
+	var out runtimeResponseBuffer
+	cmd.Stdout = &out
+	if err := cmd.Run(); err != nil {
+		return nil, err
+	}
+	return out.body.Bytes(), nil
+}
+
+func (s runtimeService) sign(ctx context.Context, data []byte) (string, error) {
+	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-Y", "sign", "-f", s.key(), "-n", "devkit-style-001")
+	cmd.Dir = s.State
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
+	cmd.Stdin = bytes.NewReader(data)
+	sig, err := cmd.Output()
+	if err != nil {
+		return "", errors.New("не удалось подписать наблюдение ключом службы")
+	}
+	return string(sig), nil
+}
+
+func (s runtimeService) signers(ctx context.Context) (string, error) {
+	info, err := os.Lstat(s.key())
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return "", errors.New("ключ должен принадлежать службе и иметь права 0600")
+	}
+	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-y", "-f", s.key())
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
+	pub, err := cmd.Output()
+	fields := strings.Fields(string(pub))
+	if err != nil || len(fields) < 2 || fields[0] != "ssh-ed25519" {
+		return "", errors.New("не удалось прочитать открытый ключ службы Ed25519")
+	}
+	return fmt.Sprintf("%s namespaces=\"devkit-style-001\" %s %s", s.Runner, fields[0], fields[1]), nil
+}
+
+func (s runtimeService) initKey(ctx context.Context) (string, error) {
+	if _, err := os.Lstat(s.key()); !errors.Is(err, os.ErrNotExist) {
+		return s.signers(ctx)
+	}
+	tmp, err := os.MkdirTemp(s.State, "key-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+	key := filepath.Join(tmp, "key")
+	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
+	if err := cmd.Run(); err != nil {
+		return "", errors.New("не удалось создать ключ службы")
+	}
+	if err := os.Link(key, s.key()); err != nil && !errors.Is(err, os.ErrExist) {
+		return "", err
+	}
+	return s.signers(ctx)
+}
+
+func (s runtimeService) serve(ctx context.Context) error {
+	keyCheck, cancel := context.WithTimeout(ctx, 10*time.Second)
+	_, err := s.signers(keyCheck)
+	cancel()
+	if err != nil {
+		return err
+	}
+	lock, err := os.OpenFile(filepath.Join(s.State, "service.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return errors.New("служба для этого каталога состояния уже запущена")
+	}
+	listener, err := listenRuntimeSocket(s.Socket)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	if err := os.Chmod(s.Socket, 0660); err != nil {
+		return err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = listener.Close() })
+	defer stop()
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	active := make(chan struct{}, 2)
+	for {
+		conn, err := listener.AcceptUnix()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		select {
+		case active <- struct{}{}:
+			workers.Go(func() {
+				defer func() { <-active }()
+				s.handle(ctx, conn)
+			})
+		default:
+			_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
+			_ = json.NewEncoder(conn).Encode(runtimeResponse{Error: "служба занята, повторите запрос"})
+			_ = conn.Close()
+		}
+	}
+}
+
+// Called after acquiring the service's state lock. A stale socket must belong
+// to this account and live in the already checked socket directory.
+func listenRuntimeSocket(path string) (*net.UnixListener, error) {
+	address := &net.UnixAddr{Name: path, Net: "unix"}
+	listener, err := net.ListenUnix("unix", address)
+	if !errors.Is(err, syscall.EADDRINUSE) {
+		return listener, err
+	}
+	info, statErr := os.Lstat(path)
+	if statErr != nil || info.Mode()&os.ModeSocket == 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return nil, err
+	}
+	conn, dialErr := net.DialTimeout("unix", path, time.Second)
+	if dialErr == nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	if !errors.Is(dialErr, syscall.ECONNREFUSED) {
+		return nil, err
+	}
+	if removeErr := os.Remove(path); removeErr != nil {
+		return nil, removeErr
+	}
+	return net.ListenUnix("unix", address)
+}
+
+func (s runtimeService) handle(ctx context.Context, conn *net.UnixConn) {
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return
+	}
+	body, err := readRuntimeRequest(conn)
+	var req runtimeRequest
+	if err == nil {
+		err = decodeRuntimeJSON(body, &req)
+	}
+	var reply runtimeResponse
+	if err == nil {
+		ctx, cancel := context.WithTimeout(ctx, runtimeServiceTimeout)
+		reply, err = s.observe(ctx, req)
+		cancel()
+	}
+	if err != nil {
+		reply = runtimeResponse{Error: err.Error()}
+	}
+	if err := conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return
+	}
+	_ = json.NewEncoder(conn).Encode(reply)
+}
+
+func runtimeProxy(socket string, input io.Reader, output io.Writer) error {
+	if !filepath.IsAbs(socket) || filepath.Clean(socket) != socket {
+		return errors.New("нужен абсолютный путь к сокету службы")
+	}
+	body, err := readRuntimeRequest(input)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), runtimeServiceTimeout+10*time.Second)
+	defer cancel()
+	reply, err := requestRuntimeSocket(ctx, socket, body)
+	if err != nil {
+		return err
+	}
+	_, err = output.Write(reply)
+	return err
+}

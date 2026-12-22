@@ -64,7 +64,23 @@ jobs:
         # Вложенные go build в тестах с временным HOME используют тот же кеш.
         env:
           GOCACHE: ${{ runner.temp }}/go-build
-        run: python3 tools/devkitctl/parallel.py --only-go
+        run: |
+          log="$RUNNER_TEMP/test-go.log"
+          if python3 tools/devkitctl/parallel.py --only-go > "$log" 2>&1; then
+            cat "$log"
+          else
+            cat "$log"
+            failures=$(awk '
+              match($0, /^--- FAIL: Test[A-Za-z0-9_]+/) ||
+              match($0, /^FAILED \(first=go:[a-z0-9_-]+\)/) {
+                print substr($0, RSTART, RLENGTH)
+                if (++count == 12) exit
+              }
+            ' "$log")
+            failures=${failures//$'\n'/%0A}
+            printf '::error title=Тесты Go-модулей Ubuntu::%s\n' "${failures:-Нет названия упавшего теста в выводе раннера}"
+            exit 1
+          fi
       - name: тесты аудита и обхода имён с taskctl
         run: |
           (cd internal && go test ./reviewaudit)

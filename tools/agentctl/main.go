@@ -22,6 +22,7 @@ const usageText = `agentctl: выбор исполнителя под задач
                           --role review отдаёт вердикт для агента-ревьювера
                           (уровень ниже исполнителя, пол base), --goal режет
                           вердикт потолком уровня из раздела «Бюджет» файла цели
+  attest <ID>             запустить доверенного наблюдателя и проверить подписи STYLE-001
   check <ID>              кем прогонять сценарий проверки: те же машинные
                           строки model, effort, tier и via, что у pick, и
                           причина хвостом. Уровень идёт вердиктом роли ревью,
@@ -277,6 +278,13 @@ func main() {
 		fmt.Print(usageText)
 		return
 	}
+	var signingSocket string
+	if args[0] == "attest" {
+		signingSocket = os.Getenv("SSH_AUTH_SOCK")
+		if err := os.Unsetenv("SSH_AUTH_SOCK"); err != nil {
+			fail(err)
+		}
+	}
 	logStart, logCmd = gdir, args[0]
 	touchWork(args)
 	var msg string
@@ -297,16 +305,20 @@ func main() {
 			fail(rerr)
 		}
 		msg, err = cmdPick(root, pos[0], *role, *goal)
-	case "check":
-		fs := flag.NewFlagSet("check", flag.ExitOnError)
+	case "check", "attest":
+		fs := flag.NewFlagSet(args[0], flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")
 		pos := frame.ParseArgs(fs, args[1:])
-		needArgs(pos, 1, 1, "check <ID>")
+		needArgs(pos, 1, 1, args[0]+" <ID>")
 		root, rerr := findRoot(*dir)
 		if rerr != nil {
 			fail(rerr)
 		}
-		msg, err = cmdCheck(root, pos[0])
+		if args[0] == "attest" {
+			msg, err = cmdAttest(root, pos[0], signingSocket)
+		} else {
+			msg, err = cmdCheck(root, pos[0])
+		}
 	case "run":
 		fs := flag.NewFlagSet("run", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

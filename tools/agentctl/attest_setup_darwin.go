@@ -191,7 +191,7 @@ func setupDarwinRuntimeAccount(ctx context.Context, dscl, list darwinRuntimeDire
 		}
 		records = append(records, record)
 	}
-	if occupied[accountID] {
+	if accountID != 0 && occupied[accountID] {
 		return 0, errors.New("идентификатор служебной записи уже используется другой учётной записью")
 	}
 	if accountID == 0 {

@@ -47,9 +47,9 @@ func TestAttestDarwinAccountResumesAndKeepsUID(t *testing.T) {
 	list := func(_ context.Context, args ...string) ([]byte, error) {
 		switch args[0] {
 		case "-list":
-			result := "other\n"
+			result := "system\nother\n"
 			if len(args) == 3 {
-				result = "other 300\n"
+				result = "system 0\nother 300\n"
 			}
 			if record := records[args[1]+"/"+account]; record != nil {
 				if len(args) == 2 {

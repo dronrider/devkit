@@ -15,6 +15,7 @@ import (
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/gitrun"
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/trace"
@@ -774,6 +775,11 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 			return "", err
 		}
 	}
+	if row.Sect == target && target == SectInProgress && c.Msg != "" {
+		if msg, resumed, err := resumeStart(root, id, admission, c); resumed || err != nil {
+			return msg, err
+		}
+	}
 	if row.Sect == target && !admission.NeedsImplementationReceipt() {
 		return "", fmt.Errorf("%s уже в %s", id, target)
 	}
@@ -855,7 +861,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 		return "", err
 	}
 	now := time.Now()
-	var plan *drafttx.Change
+	var plan *plans.Snapshot
 	if target == SectInProgress {
 		plan, err = startPlan(root, row, now)
 		if err != nil {
@@ -887,7 +893,8 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	openWait(root, id, target, reason, now)
 	paths := []string{filepath.Join("docs", "TASKS.md")}
 	if plan != nil {
-		paths = append(paths, plan.Path)
+		planPath, _ := plans.TaskPath(id)
+		paths = append(paths, planPath)
 	}
 	if card != "" {
 		paths = append(paths, card)

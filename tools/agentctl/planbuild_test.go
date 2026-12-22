@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/dronrider/devkit/internal/plans"
 
 	"github.com/dronrider/devkit/internal/reviewnote"
 )
@@ -382,8 +385,8 @@ func TestPlanDoneTasklessNoBoard(t *testing.T) {
 // TestPlanSuffix: суффикс читается при любом наборе хвостов, стоящих позже.
 func TestPlanSuffix(t *testing.T) {
 	cases := map[string]string{
-		"Просто":                                          "",
-		"Режим [план: poc]":                               "poc",
+		"Просто":            "",
+		"Режим [план: poc]": "poc",
 		"Режим [план: poc] [приёмка: user]":               "poc",
 		"Ждём [план: bug] [приёмка: mixed] [провал: 500]": "bug",
 		"Стоп [план: task] [блок: ждём железо]":           "task",
@@ -413,5 +416,71 @@ func TestPlanAssemblePathsTail(t *testing.T) {
 	items := planAssemble(tpl, nil)
 	if len(items) != 2 || items[1].Text != "вычитка при правке **/*.md" {
 		t.Fatalf("этап с маской стоит без хвоста: %+v", items)
+	}
+}
+
+func TestPlanRevisionRequiresFreshTrace(t *testing.T) {
+	root, _ := planKit(t)
+	const id = "XR-001"
+	planBoard(t, root, id+" | Правка | task | P2 | 39 (25+8+1+0+4) | M | -")
+	text := `title = "План"
+[extra]
+title = "Дополнительная проверка"
+by = "сам"
+trace = "слово"
+`
+	tpl, err := plans.Parse("task.toml", text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := plans.NewSnapshot(id, "task", "agent", tpl, time.Now())
+	path, err := plans.TaskPath(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeSnapshot := func() {
+		t.Helper()
+		data, err := json.Marshal(snapshot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		planWriteFile(t, filepath.Join(root, path), string(data))
+	}
+	writeSnapshot()
+	home := filepath.Dir(root)
+	env := planEnv(nil)
+	run := func(op string, args ...string) error {
+		_, err := planRun(home, op, args, "revision", id, false, root, "", env)
+		return err
+	}
+	if err := run("set"); err != nil {
+		t.Fatal(err)
+	}
+	if err := run("done", "1"); err != nil {
+		t.Fatal(err)
+	}
+	update, err := plans.Parse("task.toml", strings.Replace(text, `trace = "слово"`, `trace = "review"`, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := snapshot.Revise(update, time.Now(), "Требуется ревью"); err != nil {
+		t.Fatal(err)
+	}
+	writeSnapshot()
+	if err := run("done", "1"); err == nil || !strings.Contains(err.Error(), "обновите план сессии") {
+		t.Fatalf("old stage passed after revision: %v", err)
+	}
+	if err := run("set"); err != nil {
+		t.Fatal(err)
+	}
+	file := planReadHead(t, home, "revision-sub-XR-001.json")
+	if stage := file.Items[0]; stage.State != "pending" || stage.Trace != "review" {
+		t.Fatalf("new obligation inherited completion: %+v", stage)
+	}
+	if err := run("done", "1"); err == nil {
+		t.Fatal("review gate passed without a review")
 	}
 }

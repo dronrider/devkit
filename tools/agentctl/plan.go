@@ -25,10 +25,11 @@ import (
 // пункты агента наследуют оба у этапа-слота, куда легли (LLD DK-972, решение
 // 5). Пункты «без шаблона» и файлы прежнего формата живут без этапа и следа.
 type planItem struct {
-	Text  string `json:"text"`
-	State string `json:"state"`
-	Stage string `json:"stage,omitempty"`
-	Trace string `json:"trace,omitempty"`
+	Text       string `json:"text"`
+	State      string `json:"state"`
+	Stage      string `json:"stage,omitempty"`
+	Trace      string `json:"trace,omitempty"`
+	StageProof string `json:"stage_proof,omitempty"`
 }
 
 // planFile это файл плана с шапкой: имя шаблона, из которого план собран, либо
@@ -243,7 +244,9 @@ func planCarry(old, fresh []planItem) []planItem {
 	taken := make([]bool, len(old))
 	for i := range fresh {
 		for j := range old {
-			if taken[j] || !planSame(old[j].Text, fresh[i].Text) {
+			if taken[j] || !planSame(old[j].Text, fresh[i].Text) ||
+				old[j].Stage != fresh[i].Stage || old[j].Trace != fresh[i].Trace ||
+				old[j].StageProof != fresh[i].StageProof {
 				continue
 			}
 			taken[j] = true

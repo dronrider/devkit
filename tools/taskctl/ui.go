@@ -14,6 +14,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/frame"
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/uigate"
 )
@@ -316,12 +317,9 @@ func moveUIAdmission(root, start, id, target string) (uigate.Admission, error) {
 }
 
 // saveMove writes the plan, UI receipt and status through one board transaction.
-func saveMove(root, id string, board *Board, plan *drafttx.Change, admission uigate.Admission, commit *CommitOpts, beforeWrite func() error) (string, error) {
+func saveMove(root, id string, board *Board, plan *plans.Snapshot, admission uigate.Admission, commit *CommitOpts, beforeWrite func() error) (string, error) {
 	var changes []drafttx.Change
 	var cardPath string
-	if plan != nil {
-		changes = append(changes, *plan)
-	}
 	if admission.Proof != nil && admission.Enforced {
 		cardPath = filepath.Join("docs", "tasks", id+".md")
 		before, err := drafttx.Read(filepath.Join(root, cardPath))
@@ -336,7 +334,7 @@ func saveMove(root, id string, board *Board, plan *drafttx.Change, admission uig
 		after.Data = []byte(next)
 		changes = append(changes, drafttx.Change{Path: cardPath, Before: before, After: after})
 	}
-	if board != nil && len(changes) != 0 {
+	if board != nil && (plan != nil || len(changes) != 0) {
 		before, err := drafttx.Read(board.Path)
 		if err != nil {
 			return "", err
@@ -344,6 +342,14 @@ func saveMove(root, id string, board *Board, plan *drafttx.Change, admission uig
 		after := before
 		after.Data = []byte(strings.Join(board.Lines, "\n"))
 		changes = append(changes, drafttx.Change{Path: filepath.Join("docs", "TASKS.md"), Before: before, After: after})
+	}
+	if plan != nil {
+		plan.Start = startCapture(changes)
+		change, err := snapshotChange(plan, drafttx.Image{})
+		if err != nil {
+			return "", err
+		}
+		changes = append([]drafttx.Change{change}, changes...)
 	}
 	if err := admission.Confirm(); err != nil {
 		return "", err

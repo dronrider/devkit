@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -87,9 +89,9 @@ func planTask(start, home string, a planAddr) string {
 	return ""
 }
 
-// planChoose решает, из какого шаблона собирать план, тремя путями, и первый
-// подходящий побеждает (решение 4): флаг --template, затем суффикс строки
-// задачи и её тип, затем «без шаблона». nil у шаблона значит «без шаблона».
+// planChoose uses the saved task plan first. Before capture, --template takes
+// precedence over the task's suffix and type. A session can also work without
+// a template.
 func planChoose(start, tplName, task string) (string, *plans.Template, error) {
 	if task != "" {
 		if root, err := findRoot(start); err == nil {
@@ -168,7 +170,7 @@ func planAssemble(t *plans.Template, own []planItem) []planItem {
 	}
 	var out []planItem
 	for _, s := range t.Stages {
-		item := planItem{Text: stageText(s), State: "pending", Stage: s.Key, Trace: s.Trace}
+		item := planItem{Text: stageText(s), State: "pending", Stage: s.Key, Trace: s.Trace, StageProof: stageProof(s)}
 		if !s.Slot {
 			out = append(out, item)
 			continue
@@ -179,13 +181,20 @@ func planAssemble(t *plans.Template, own []planItem) []planItem {
 				continue
 			}
 			placed = true
-			out = append(out, planItem{Text: own[i].Text, State: "pending", Stage: s.Key, Trace: s.Trace})
+			placedItem := item
+			placedItem.Text = own[i].Text
+			out = append(out, placedItem)
 		}
 		if !placed {
 			out = append(out, item)
 		}
 	}
 	return out
+}
+
+func stageProof(stage plans.Stage) string {
+	data, _ := json.Marshal(stage)
+	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 
 // planDoneTrace закрывает пункт плана по следу: этап со следом проходит done
@@ -196,15 +205,25 @@ func planAssemble(t *plans.Template, own []planItem) []planItem {
 // нечего, правки для этапа не случилось.
 func planDoneTrace(plan *planFile, idx int, start, home string, a planAddr) (string, error) {
 	it := plan.Items[idx]
-	if it.Trace == "" {
+	if it.Trace == "" && it.Stage == "" {
 		plan.Items[idx].State = "completed"
 		return "", nil
 	}
 	var c trace.Ctx
 	var paths []string
 	if err := planBoardRead(start, func() error {
-		c = planTraceCtx(start, home, a)
-		if it.Stage == "" {
+		var snapshot *plans.Snapshot
+		var err error
+		c, snapshot, err = planTraceCtx(start, home, a)
+		if err != nil || it.Stage == "" {
+			return err
+		}
+		if snapshot != nil {
+			st, ok := snapshot.Current().Template.Stage(it.Stage)
+			if !ok || it.Trace != st.Trace || it.StageProof != stageProof(st) {
+				return fmt.Errorf("%s: этап [%s] изменился; обновите план сессии командой agentctl plan set", c.ID, it.Stage)
+			}
+			paths = st.Paths
 			return nil
 		}
 		_, tpl, err := planChoose(start, "", c.ID)
@@ -256,11 +275,11 @@ func planBoardRead(start string, read func() error) error {
 // задача сессии, если она есть, и её строка доски. Ворота доски собирают тот
 // же контекст своим кодом (DK-1144), плану хватает лёгкой сборки: без дерева
 // и без git проверяющие читаются так же, как у ворот вне git, а не молчат.
-func planTraceCtx(start, home string, a planAddr) trace.Ctx {
+func planTraceCtx(start, home string, a planAddr) (trace.Ctx, *plans.Snapshot, error) {
 	c := trace.Ctx{Again: "этап"}
 	root, err := planTraceRoot(start)
 	if err != nil {
-		return c
+		return c, nil, nil
 	}
 	c.Root, c.LogRoot = root, root
 	c.Main = trace.GitMainBranch(root)
@@ -273,7 +292,7 @@ func planTraceCtx(start, home string, a planAddr) trace.Ctx {
 			c.Branch = br
 			c.DocsBranch = planDocsOnly(root, c.Main, c.Branch)
 		}
-		return c
+		return c, nil, nil
 	}
 	c.ID = id
 	if data, err := os.ReadFile(filepath.Join(root, "docs", "tasks", id+".md")); err == nil {
@@ -287,13 +306,17 @@ func planTraceCtx(start, home string, a planAddr) trace.Ctx {
 			c.Accept = accept.KindOf(r.Title)
 		}
 	}
-	if snapshot, err := plans.ReadTask(root, id); err == nil && snapshot != nil {
+	snapshot, err := plans.ReadTask(root, id)
+	if err != nil {
+		return c, nil, err
+	}
+	if snapshot != nil {
 		c.TaskType = snapshot.TaskType
 		if c.Accept == "" {
 			c.Accept = snapshot.Accept
 		}
 	}
-	return c
+	return c, snapshot, nil
 }
 
 // planTraceRoot называет дерево, по которому plan done спрашивает следы.

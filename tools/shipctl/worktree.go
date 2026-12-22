@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/uigate"
 )
@@ -317,6 +318,20 @@ func forkGate(root, id string) error {
 // cmdStart берёт задачу в работу в отдельном дереве: ветка по ID в worktree
 // рядом с проектом, задача из Backlog переводится в In progress. Основной
 // чекаут не трогается и остаётся на main.
+func startPlanUncommitted(root, id string) (bool, error) {
+	path, err := plans.TaskPath(id)
+	if err != nil {
+		return false, err
+	}
+	if _, err := os.Stat(filepath.Join(root, path)); os.IsNotExist(err) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	files, err := git(root, "ls-tree", "HEAD", "--", filepath.ToSlash(path))
+	return files == "", err
+}
+
 func cmdStart(root string, p StartParams) (string, error) {
 	if _, err := exec.LookPath("taskctl"); err != nil {
 		return "", fmt.Errorf("taskctl не найден в PATH, доску двигает он: поставить набор утилит devkit (python3 ~/projects/devkit/tools/devkitctl/devkitctl.py update)")
@@ -501,7 +516,14 @@ func cmdStart(root string, p StartParams) (string, error) {
 	// Перевод доски коммитится раньше создания worktree: ветка тогда ветвится
 	// от main уже с коммитом перевода, и правки доски в дереве задачи не
 	// конфликтуют при ребейзе на merge.
-	if sect == "backlog" {
+	needsCommit := sect == "backlog"
+	if !needsCommit {
+		needsCommit, err = startPlanUncommitted(root, p.ID)
+		if err != nil {
+			return "", err
+		}
+	}
+	if needsCommit {
 		plan, err := resolveDeploy(root, "")
 		if err != nil {
 			return "", err

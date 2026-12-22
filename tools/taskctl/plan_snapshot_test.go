@@ -154,7 +154,7 @@ func TestMoveRecordsPlanWithCyrillicID(t *testing.T) {
 func TestPlanKeepsLiveHumanAcceptanceAtGate(t *testing.T) {
 	root := setup(t)
 	writeMigrationPlan(t, root, strings.Replace(migrationPlan,
-		"trace = \"слово\"\naccept =", "trace = \"tests\"\ngate = [\"check\"]\naccept =", 1))
+		"trace = \"слово\"\naccept =", "trace = \"review\"\ngate = [\"check\"]\naccept =", 1))
 	const id = "XR-004"
 	if _, err := cmdMove(root, id, SectInProgress, "", CommitOpts{}); err != nil {
 		t.Fatal(err)
@@ -170,5 +170,46 @@ func TestPlanKeepsLiveHumanAcceptanceAtGate(t *testing.T) {
 	}
 	if snapshot, err := plans.ReadTask(root, id); snapshot == nil || err != nil || snapshot.Accept != "agent" {
 		t.Fatalf("original plan changed: %v, %v", snapshot, err)
+	}
+}
+
+func TestPlanRetriesStartCommitWithoutOtherBoardEdits(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	const id = "XR-004"
+	before := gitOut(t, root, "rev-parse", "HEAD")
+	writeHook(t, root, "pre-commit", "#!/bin/sh\nexit 1\n")
+	start := func() (string, error) {
+		return runCLI(t, "-C", root, "move", id, "in-progress", "-m", "docs(tasks): XR-004 в работу")
+	}
+	if out, err := start(); err == nil {
+		t.Fatalf("commit hook did not interrupt start: %s", out)
+	}
+	hook := filepath.Join(root, ".git", "hooks", "pre-commit")
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	board, err := os.ReadFile(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(board), "Задача в работе", "Чужая правка", 1)
+	if err := os.WriteFile(boardPath(root), []byte(edited), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := start(); err == nil || !strings.Contains(string(out), "автоматический коммит старта требует сверки") {
+		t.Fatalf("foreign board change was not refused: %v, %s", err, out)
+	}
+	if got := gitOut(t, root, "rev-parse", "HEAD"); got != before {
+		t.Fatalf("refusal moved HEAD: %s -> %s", before, got)
+	}
+	if err := os.WriteFile(boardPath(root), board, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := start(); err != nil {
+		t.Fatalf("retry failed: %v, %s", err, out)
+	}
+	if paths := gitOut(t, root, "show", "--pretty=", "--name-only", "HEAD"); paths != "docs/TASKS.md\ndocs/tasks/XR-004-plan.json" {
+		t.Fatalf("retry committed unexpected paths: %s", paths)
 	}
 }

@@ -30,12 +30,23 @@ type Revision struct {
 	Reason   string    `json:"reason,omitempty"`
 }
 
+type StartFile struct {
+	Before string `json:"before"`
+	After  string `json:"after"`
+}
+
+type StartCapture struct {
+	Board StartFile  `json:"board"`
+	Card  *StartFile `json:"card,omitempty"`
+}
+
 type Snapshot struct {
-	Version   int        `json:"version"`
-	Task      string     `json:"task"`
-	TaskType  string     `json:"task_type"`
-	Accept    string     `json:"accept"`
-	Revisions []Revision `json:"revisions"`
+	Version   int           `json:"version"`
+	Task      string        `json:"task"`
+	TaskType  string        `json:"task_type"`
+	Accept    string        `json:"accept"`
+	Revisions []Revision    `json:"revisions"`
+	Start     *StartCapture `json:"start,omitempty"`
 }
 
 // Current возвращает последнюю сохранённую редакцию.

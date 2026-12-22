@@ -14,8 +14,9 @@ import (
 )
 
 type uiCaptureCommit struct {
-	changes   []drafttx.Change
-	admission uigate.Admission
+	changes      []drafttx.Change
+	admission    uigate.Admission
+	expectedBase string
 }
 
 func (c uiCaptureCommit) commit(root, message string, paths []string) error {
@@ -24,6 +25,9 @@ func (c uiCaptureCommit) commit(root, message string, paths []string) error {
 		return err
 	}
 	base = strings.TrimSpace(base)
+	if c.expectedBase != "" && base != c.expectedBase {
+		return fmt.Errorf("вершина изменилась во время восстановления старта, повторите команду")
+	}
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return err
@@ -33,8 +37,10 @@ func (c uiCaptureCommit) commit(root, message string, paths []string) error {
 		return fmt.Errorf("снимок индекса для коммита захвата: %w", err)
 	}
 	reverse := make([]drafttx.Change, 0, len(c.changes))
-	for _, change := range c.changes {
-		reverse = append(reverse, drafttx.Change{Path: change.Path, Before: change.After, After: change.Before})
+	if c.expectedBase == "" {
+		for _, change := range c.changes {
+			reverse = append(reverse, drafttx.Change{Path: change.Path, Before: change.After, After: change.Before})
+		}
 	}
 	if err := confirmCaptureFiles(root, c.changes); err != nil {
 		return errors.Join(err, rollbackUICapture(root, reverse, "", base, index, paths))
@@ -80,7 +86,39 @@ func (c uiCaptureCommit) commit(root, message string, paths []string) error {
 	for _, check := range []func() error{
 		c.admission.ConfirmCode,
 		func() error { return confirmCaptureFiles(root, c.changes) },
-		func() error { return c.admission.ConfirmPublication(root, head) },
+		func() error {
+			if c.admission.Enforced {
+				return c.admission.ConfirmPublication(root, head)
+			}
+			return nil
+		},
+		func() error {
+			if c.expectedBase == "" {
+				return nil
+			}
+			allowed := make(map[string]bool, len(c.changes))
+			prefix, err := gitRun(root, "rev-parse", "--show-prefix")
+			if err != nil {
+				return err
+			}
+			for _, change := range c.changes {
+				allowed[prefix+filepath.ToSlash(change.Path)] = true
+				data, err := gitrun.RunRaw(root, []string{"show", head + ":./" + filepath.ToSlash(change.Path)}, limit)
+				if err != nil || !bytes.Equal([]byte(data), change.After.Data) {
+					return fmt.Errorf("%s изменился в коммите восстановления старта", change.Path)
+				}
+			}
+			files, err := gitrun.RunRaw(root, []string{"diff-tree", "--name-only", "-r", "-z", c.expectedBase, head}, limit)
+			if err != nil {
+				return err
+			}
+			for _, path := range strings.Split(strings.TrimSuffix(files, "\x00"), "\x00") {
+				if !allowed[path] {
+					return fmt.Errorf("%s не входит в коммит восстановления старта", path)
+				}
+			}
+			return nil
+		},
 	} {
 		if err := check(); err != nil {
 			return errors.Join(err, rollbackUICapture(root, reverse, head, base, index, paths))

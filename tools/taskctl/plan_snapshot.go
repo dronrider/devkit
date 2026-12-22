@@ -11,7 +11,7 @@ import (
 	"github.com/dronrider/devkit/internal/plans"
 )
 
-func startPlan(root string, row *Row, now time.Time) (*drafttx.Change, error) {
+func startPlan(root string, row *Row, now time.Time) (*plans.Snapshot, error) {
 	snapshot, err := plans.ReadTask(root, row.ID)
 	if err != nil || snapshot != nil {
 		return nil, err
@@ -20,8 +20,7 @@ func startPlan(root string, row *Row, now time.Time) (*drafttx.Change, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: не удалось сохранить план: %w", row.ID, err)
 	}
-	change, err := snapshotChange(plans.NewSnapshot(row.ID, row.Type, acceptOf(row.Title), tpl, now), drafttx.Image{})
-	return &change, err
+	return plans.NewSnapshot(row.ID, row.Type, acceptOf(row.Title), tpl, now), nil
 }
 
 func snapshotChange(snapshot *plans.Snapshot, before drafttx.Image) (drafttx.Change, error) {

@@ -39,4 +39,38 @@ func TestManagedRuntimeClientUsesOnlyProtectedProfile(t *testing.T) {
 	if err != nil || p.Mode != "local" || p.Socket != "/var/run/review.sock" || p.KnownHosts != "" {
 		t.Fatalf("локальный профиль: %+v, %v", p, err)
 	}
+	if err := os.Chmod(path+".json", 0664); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadRuntimeClient(system, owner, root); err == nil || !strings.Contains(err.Error(), "защищённый файл") {
+		t.Fatalf("профиль с записью для группы должен быть отклонён: %v", err)
+	}
+}
+
+func TestRuntimeClientNamesInvalidProfileField(t *testing.T) {
+	local := RuntimeClient{Mode: "local", Runner: "reviewer", Socket: "/var/run/review.sock"}
+	team := RuntimeClient{Mode: "team", Runner: "reviewer", Host: "example.invalid", User: "review", Port: 22}
+	for _, tc := range []struct {
+		name    string
+		profile RuntimeClient
+		change  func(*RuntimeClient)
+		wanted  string
+	}{
+		{"относительный сокет", local, func(p *RuntimeClient) { p.Socket = "relative.sock" }, "socket должен быть абсолютным"},
+		{"сетевое поле в local", local, func(p *RuntimeClient) { p.Host = "example.invalid" }, "удалите поля host, user и port"},
+		{"сокет в team", team, func(p *RuntimeClient) { p.Socket = local.Socket }, "удалите поле socket"},
+		{"неверный узел", team, func(p *RuntimeClient) { p.Host = "wrong host" }, "в host укажите имя или IP-адрес"},
+		{"неверный порт", team, func(p *RuntimeClient) { p.Port = 0 }, "в port укажите число от 1 до 65535"},
+		{"пустая учётная запись", team, func(p *RuntimeClient) { p.User = "" }, "в user укажите учётную запись"},
+		{"пустой подписант", local, func(p *RuntimeClient) { p.Runner = "" }, "в runner укажите имя подписанта"},
+		{"неизвестный режим", local, func(p *RuntimeClient) { p.Mode = "invalid" }, "в mode укажите local или team"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			profile := tc.profile
+			tc.change(&profile)
+			if err := profile.validate(); err == nil || !strings.Contains(err.Error(), tc.wanted) {
+				t.Fatalf("ожидалась диагностика %q, получена %v", tc.wanted, err)
+			}
+		})
+	}
 }

@@ -69,20 +69,30 @@ func loadRuntimeClient(system string, owner uint32, root string) (*RuntimeClient
 
 func (p RuntimeClient) validate() error {
 	if !runtimePrincipal.MatchString(p.Runner) {
-		return errors.New("в профиле проверки требуется имя подписанта")
+		return errors.New("в runner укажите имя подписанта из списка доверия без пробелов")
 	}
 	switch p.Mode {
 	case "local":
 		if !filepath.IsAbs(p.Socket) || filepath.Clean(p.Socket) != p.Socket ||
-			strings.ContainsAny(p.Socket, "\x00\r\n") || p.Host != "" || p.User != "" || p.Port != 0 {
-			return errors.New("в профиле local требуется абсолютный путь к сокету службы")
+			strings.ContainsAny(p.Socket, "\x00\r\n") {
+			return errors.New("socket должен быть абсолютным нормализованным путём к сокету службы")
+		}
+		if p.Host != "" || p.User != "" || p.Port != 0 {
+			return errors.New("в профиле local удалите поля host, user и port")
 		}
 	case "team":
-		if p.Socket != "" || !validRuntimeHost(p.Host) || !runtimePrincipal.MatchString(p.User) || p.Port < 1 || p.Port > 65535 {
-			return errors.New("в профиле team требуются узел, порт и учётная запись службы")
+		switch {
+		case p.Socket != "":
+			return errors.New("в профиле team удалите поле socket")
+		case !validRuntimeHost(p.Host):
+			return errors.New("в host укажите имя или IP-адрес службы")
+		case !runtimePrincipal.MatchString(p.User):
+			return errors.New("в user укажите учётную запись службы без пробелов")
+		case p.Port < 1 || p.Port > 65535:
+			return errors.New("в port укажите число от 1 до 65535")
 		}
 	default:
-		return errors.New("в профиле проверки задайте режим local или team")
+		return errors.New("в mode укажите local или team")
 	}
 	return nil
 }

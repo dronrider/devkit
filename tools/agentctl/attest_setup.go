@@ -54,15 +54,18 @@ func setupLocalRuntime(body []byte) error {
 	}
 	requester, err := user.Lookup(setup.User)
 	if err != nil || requester.Uid == "0" || !servicePrincipal.MatchString(setup.User) {
-		return errors.New("укажите существующую непривилегированную учётную запись разработчика")
+		return errors.New("user: укажите существующую непривилегированную учётную запись разработчика")
 	}
 	requesterUID, err := strconv.ParseUint(requester.Uid, 10, 32)
 	if err != nil || requesterUID == 0 {
-		return errors.New("учётной записи разработчика нужен непривилегированный UID")
+		return errors.New("user: учётной записи разработчика нужен непривилегированный UID")
 	}
 	allowedUID := uint32(requesterUID)
-	if !filepath.IsAbs(setup.Checkout) || !servicePrefix.MatchString(setup.Prefix) {
-		return errors.New("укажите абсолютный путь checkout и префикс задач task_prefix")
+	if !filepath.IsAbs(setup.Checkout) {
+		return errors.New("checkout: укажите абсолютный путь к рабочему клону")
+	}
+	if !servicePrefix.MatchString(setup.Prefix) {
+		return errors.New("task_prefix: начните префикс с заглавной латинской буквы, затем используйте до 15 таких букв или цифр")
 	}
 	binary, err := os.Executable()
 	if err != nil {
@@ -84,7 +87,7 @@ func setupLocalRuntime(body []byte) error {
 		return setupRuntimeAs(ctx, setup.User, binary, args...)
 	})
 	if err != nil || origin != setup.Origin {
-		return errors.New("origin в комплекте должен совпасть с единственным origin рабочего клона")
+		return errors.New("origin: укажите единственный origin рабочего клона")
 	}
 	project := reviewaudit.RuntimeProjectID(origin)
 	name := "devkit-rt-" + project[:16]

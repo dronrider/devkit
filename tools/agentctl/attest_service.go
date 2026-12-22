@@ -164,12 +164,17 @@ func readRuntimeService(path string) (runtimeService, error) {
 	if _, err := runtimeAssignmentLimit(s.MaxAssignments); err != nil {
 		return s, err
 	}
-	if !servicePrefix.MatchString(s.Prefix) || !servicePrincipal.MatchString(s.Runner) ||
-		s.Origin == "" || strings.TrimSpace(s.Origin) != s.Origin || strings.ContainsAny(s.Origin, "\x00\r\n") {
-		return s, errors.New("задайте origin проекта, task_prefix и имя runner")
+	if s.Origin == "" || strings.TrimSpace(s.Origin) != s.Origin || strings.ContainsAny(s.Origin, "\x00\r\n") {
+		return s, errors.New("origin: укажите точное значение origin проекта")
+	}
+	if !servicePrefix.MatchString(s.Prefix) {
+		return s, errors.New("task_prefix: начните префикс с заглавной латинской буквы, затем используйте до 15 таких букв или цифр")
+	}
+	if !servicePrincipal.MatchString(s.Runner) {
+		return s, errors.New("runner: укажите имя подписанта до 128 символов из латинских букв, цифр, _, . и -, начиная с буквы, цифры или _")
 	}
 	if !filepath.IsAbs(s.Socket) || filepath.Clean(s.Socket) != s.Socket {
-		return s, errors.New("задайте абсолютный путь socket")
+		return s, errors.New("socket: укажите нормализованный абсолютный путь к сокету")
 	}
 	for _, item := range []struct {
 		name, path string
@@ -338,6 +343,9 @@ func (s runtimeService) validate(req runtimeRequest) error {
 }
 
 func (s runtimeService) observe(ctx context.Context, req runtimeRequest, assignments *runtimeAssignments) (runtimeResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return runtimeResponse{}, err
+	}
 	if err := s.validate(req); err != nil {
 		return runtimeResponse{}, err
 	}
@@ -385,7 +393,7 @@ func (s runtimeService) observe(ctx context.Context, req runtimeRequest, assignm
 	if err != nil {
 		return runtimeResponse{}, err
 	}
-	packet, err := reviewaudit.ObserveManagedGo(tree, s.Standards, req.Task, req.Commit, req.Targets)
+	packet, err := reviewaudit.ObserveManagedGo(ctx, tree, s.Standards, req.Task, req.Commit, req.Targets)
 	if err != nil {
 		return runtimeResponse{}, err
 	}
@@ -835,6 +843,9 @@ func (s runtimeService) handle(ctx context.Context, conn *net.UnixConn, assignme
 	if err == nil {
 		ctx, cancel := context.WithTimeout(ctx, runtimeServiceTimeout)
 		reply, err = s.observe(ctx, req, assignments)
+		if expired := ctx.Err(); expired != nil {
+			err = expired
+		}
 		cancel()
 	}
 	if err != nil {

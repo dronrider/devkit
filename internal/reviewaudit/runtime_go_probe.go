@@ -2,6 +2,7 @@ package reviewaudit
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"go/ast"
@@ -20,7 +21,10 @@ import (
 // ObserveManagedGo evaluates straight-line string producers and guarded
 // string assignments in fresh in-memory state. The accepted expressions have
 // no host operations. Other targets remain open for an independent observer.
-func ObserveManagedGo(root, standards, task, commit string, targets []RuntimeTarget) ([]byte, error) {
+func ObserveManagedGo(ctx context.Context, root, standards, task, commit string, targets []RuntimeTarget) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	scope, err := readRuntimeScopeWithStandards(root, task, standards)
 	if err != nil {
 		return nil, err
@@ -36,6 +40,9 @@ func ObserveManagedGo(root, standards, task, commit string, targets []RuntimeTar
 	var packet []Evidence
 	programs := make(map[string]*runtimeGoSource)
 	for _, target := range targets {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		declaration := scope.declarations[target.Object]
 		file, line, base, err := evidenceLocation(declaration)
 		if err != nil || base || path.Ext(file) != ".go" {
@@ -64,6 +71,9 @@ func ObserveManagedGo(root, standards, task, commit string, targets []RuntimeTar
 			return nil, fmt.Errorf("%s / %s (%s): %w", target.Object, target.Check, declaration, err)
 		}
 		packet = append(packet, entry)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return json.Marshal(packet)
 }

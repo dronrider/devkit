@@ -1,6 +1,7 @@
 package reviewaudit
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -58,7 +59,7 @@ func TestObserveManagedGoRecordsWriteAndConsumedResultOnNewRevision(t *testing.T
 		if err != nil || len(targets) != 2 {
 			t.Fatalf("цели новой ревизии: %v, %v", targets, err)
 		}
-		unsigned, err := ObserveManagedGo(root, "", "XR-1", head, targets)
+		unsigned, err := ObserveManagedGo(t.Context(), root, "", "XR-1", head, targets)
 		if attempt.want == "" {
 			if len(unsigned) != 0 || err == nil || !strings.Contains(err.Error(), "контроль не изменил результат") {
 				t.Fatalf("неразличающий контроль: пакет %s, ошибка %v", unsigned, err)
@@ -104,7 +105,13 @@ func TestRuntimeReadinessReceiptCannotEnterProductAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	packet, err := ObserveManagedGo(directory, os.Getenv("DEVKIT_HOME"), RuntimeProbeTask, head, targets)
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	packet, err := ObserveManagedGo(cancelled, directory, os.Getenv("DEVKIT_HOME"), RuntimeProbeTask, head, targets)
+	if !errors.Is(err, context.Canceled) || len(packet) != 0 {
+		t.Fatalf("отменённое наблюдение: пакет %s, ошибка %v", packet, err)
+	}
+	packet, err = ObserveManagedGo(t.Context(), directory, os.Getenv("DEVKIT_HOME"), RuntimeProbeTask, head, targets)
 	if err != nil {
 		t.Fatal(err)
 	}

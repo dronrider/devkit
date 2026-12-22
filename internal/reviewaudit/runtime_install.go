@@ -41,14 +41,14 @@ func installRuntimeProfile(system string, owner uint32, data []byte) (string, er
 		return "", err
 	}
 	if bundle.Origin == "" || strings.TrimSpace(bundle.Origin) != bundle.Origin || strings.ContainsAny(bundle.Origin, "\x00\r\n") {
-		return "", errors.New("в комплекте укажите точное значение origin проекта")
+		return "", errors.New("origin: укажите точное значение origin проекта")
 	}
 	if err := bundle.Profile.validate(); err != nil {
 		return "", err
 	}
 	key := strings.Fields(bundle.PublicKey)
 	if len(key) != 2 || key[0] != "ssh-ed25519" || strings.ContainsAny(bundle.PublicKey, "\x00\r\n") {
-		return "", errors.New("комплект должен содержать один открытый ключ Ed25519")
+		return "", errors.New("public_key: укажите один открытый ключ Ed25519 без комментария")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -56,16 +56,16 @@ func installRuntimeProfile(system string, owner uint32, data []byte) (string, er
 	cmd.Stdin = strings.NewReader(bundle.PublicKey + "\n")
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
 	if err := cmd.Run(); err != nil {
-		return "", errors.New("не удалось прочитать открытый ключ подписанта")
+		return "", errors.New("public_key: укажите действительный открытый ключ Ed25519 подписанта")
 	}
 	if bundle.Profile.Mode == "team" && strings.TrimSpace(bundle.KnownHosts) == "" {
-		return "", errors.New("комплект team должен содержать закреплённый ключ узла")
+		return "", errors.New("known_hosts: в режиме team укажите закреплённый ключ узла")
 	}
 	if bundle.Profile.Mode == "local" && bundle.KnownHosts != "" {
-		return "", errors.New("ключ узла используется только в режиме team")
+		return "", errors.New("known_hosts: удалите ключ узла из комплекта local")
 	}
 	if len(bundle.KnownHosts) > 64<<10 || strings.ContainsRune(bundle.KnownHosts, '\x00') {
-		return "", errors.New("некорректный список known_hosts")
+		return "", errors.New("known_hosts: укажите список ключей до 65536 байт без нулевых байтов")
 	}
 	root := filepath.Join(system, managedTrustDir)
 	for _, dir := range []string{filepath.Dir(root), root} {

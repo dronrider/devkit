@@ -8,6 +8,40 @@ import (
 	"testing"
 )
 
+func TestInstallManagedRuntimeProfileNamesInvalidBundleFields(t *testing.T) {
+	pub, err := os.ReadFile(nameRuntimeTestKey(t) + ".pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := strings.Join(strings.Fields(string(pub))[:2], " ")
+	for _, tc := range []struct {
+		name, field, mode, publicKey, knownHosts string
+	}{
+		{"empty key", "public_key", "team", "", ""},
+		{"invalid key", "public_key", "team", "ssh-ed25519 invalid", ""},
+		{"missing host key", "known_hosts", "team", key, ""},
+		{"unexpected host key", "known_hosts", "local", key, "review.example.invalid " + key},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			profile := RuntimeClient{Mode: tc.mode, Runner: "reviewer"}
+			if tc.mode == "team" {
+				profile.User, profile.Host, profile.Port = "requests", "review.example.invalid", 22
+			} else {
+				profile.Socket = "/run/devkit/review.sock"
+			}
+			data, err := json.Marshal(runtimeProfileBundle{
+				Origin: "https://example.invalid/team", PublicKey: tc.publicKey, KnownHosts: tc.knownHosts, Profile: profile,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := installRuntimeProfile(t.TempDir(), uint32(os.Getuid()), data); err == nil || !strings.HasPrefix(err.Error(), tc.field+":") {
+				t.Fatalf("диагностика для %s: %v", tc.field, err)
+			}
+		})
+	}
+}
+
 func TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust(t *testing.T) {
 	root := t.TempDir()
 	system := t.TempDir()

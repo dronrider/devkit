@@ -316,6 +316,60 @@ func testRuntimeAssignments(t *testing.T, state string, limit int) *runtimeAssig
 	return assignments
 }
 
+func TestAttestServiceNamesInvalidConfigFields(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("служба загружает настройки только под непривилегированной учётной записью")
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := filepath.Join(dir, "service.json")
+	for _, tc := range []struct {
+		field, value string
+	}{
+		{"origin", " "},
+		{"task_prefix", "xr"},
+		{"runner", "invalid runner"},
+		{"socket", "relative.sock"},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			settings := map[string]string{
+				"origin": "https://example.invalid/review", "task_prefix": "XR",
+				"runner": "reviewer", "socket": filepath.Join(dir, "r.sock"),
+			}
+			settings[tc.field] = tc.value
+			body, err := json.Marshal(settings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(config, body, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := readRuntimeService(config); err == nil || !strings.HasPrefix(err.Error(), tc.field+":") {
+				t.Fatalf("диагностика для %s: %v", tc.field, err)
+			}
+		})
+	}
+}
+
+func TestAttestExpiredObservationLeavesAssignmentAvailable(t *testing.T) {
+	s := runtimeService{Origin: "https://example.invalid/review", State: t.TempDir()}
+	assignments := testRuntimeAssignments(t, s.State, 1)
+	req := runtimeRequest{
+		Project: s.project(), Assignment: "10000000-1111-4111-8111-111111111111", Role: roleReview, Probe: true,
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	reply, err := s.observe(ctx, req, assignments)
+	if !errors.Is(err, context.DeadlineExceeded) || len(reply.Evidence) != 0 {
+		t.Errorf("просроченное наблюдение: пакет %s, ошибка %v", reply.Evidence, err)
+	}
+	if err := assignments.claim(req.Assignment); err != nil {
+		t.Errorf("просроченное наблюдение заняло назначение: %v", err)
+	}
+}
+
 func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 	dir, err := os.MkdirTemp("/tmp", "dk-probe-")
 	if err != nil {

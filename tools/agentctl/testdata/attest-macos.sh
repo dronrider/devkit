@@ -146,15 +146,16 @@ python3 "$root/tools/devkitctl/devkitctl.py" runtime-setup \
 cmp "$signers" "$work/signers"
 
 doctor_checkout="$work/doctor-project"
-/usr/bin/git clone -q "$origin" "$doctor_checkout"
+/usr/bin/git clone -q "$checkout" "$doctor_checkout"
+/usr/bin/git -C "$doctor_checkout" remote set-url origin "$origin"
 repair_profile() {
     python3 "$root/tools/devkitctl/devkitctl.py" doctor --fix --runtime \
         --admin-agentctl "$protected/agentctl" -C "$doctor_checkout" > "$work/doctor.log" 2>&1 || true
+    grep -E 'независимая проверка|закреплённый ключ' "$work/doctor.log" || true
 }
 sudo -n mv "$profile" "$protected/client-profile.json"
 repair_profile
-cat "$work/doctor.log"
-grep -F 'восстановлен профиль' "$work/doctor.log"
+grep -qF 'восстановлен профиль' "$work/doctor.log"
 test -f "$profile"
 cmp "$signers" "$work/signers"
 ssh-keygen -q -t ed25519 -N '' -f "$work/other-signer"
@@ -163,8 +164,7 @@ awk 'NR == FNR {principal = $1 " " $2; next} {print principal, $1, $2}' \
 sudo -n install -o root -g wheel -m 0644 "$work/conflicting-signers" "$signers"
 sudo -n rm "$profile"
 repair_profile
-cat "$work/doctor.log"
-grep -F 'проба не подтвердила закреплённый ключ' "$work/doctor.log"
+grep -qF 'проба не подтвердила закреплённый ключ' "$work/doctor.log"
 test ! -e "$profile"
 cmp "$signers" "$work/conflicting-signers"
 sudo -n install -o root -g wheel -m 0644 "$work/signers" "$signers"

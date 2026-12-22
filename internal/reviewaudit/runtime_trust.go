@@ -49,7 +49,7 @@ func managedRuntimeTrust(system string, owner uint32, checkout string) (runtimeT
 	if err != nil {
 		return fail(err)
 	}
-	if !parent.IsDir() || !managedTrustOwner(parent, owner) {
+	if !parent.IsDir() || !hasProtectedRuntimeOwnership(parent, owner) {
 		return fail(fmt.Errorf("каталог devkit должен принадлежать администратору и быть закрыт для записи остальными"))
 	}
 	info, err := base.Lstat(managedTrustDir)
@@ -59,7 +59,7 @@ func managedRuntimeTrust(system string, owner uint32, checkout string) (runtimeT
 	if err != nil {
 		return fail(err)
 	}
-	if !info.IsDir() || !managedTrustOwner(info, owner) {
+	if !info.IsDir() || !hasProtectedRuntimeOwnership(info, owner) {
 		return fail(fmt.Errorf("каталог %s должен принадлежать администратору и быть закрыт для записи остальными", managedTrustDir))
 	}
 	origin, err := runtimeProjectOrigin(checkout)
@@ -89,13 +89,13 @@ func managedRuntimeTrust(system string, owner uint32, checkout string) (runtimeT
 	if err != nil {
 		return fail(err)
 	}
-	if !info.Mode().IsRegular() || !managedTrustOwner(info, owner) || info.Size() == 0 {
+	if !info.Mode().IsRegular() || !hasProtectedRuntimeOwnership(info, owner) || info.Size() == 0 {
 		return fail(fmt.Errorf("нужен непустой обычный файл %s, доступный для записи только администратору", name))
 	}
 	return runtimeTrust{allowed: filepath.Join(system, name), project: project, managed: true}, nil
 }
 
-func managedTrustOwner(info os.FileInfo, owner uint32) bool {
+func hasProtectedRuntimeOwnership(info os.FileInfo, owner uint32) bool {
 	st, ok := info.Sys().(*syscall.Stat_t)
 	return ok && st.Uid == owner && info.Mode().Perm()&0022 == 0
 }

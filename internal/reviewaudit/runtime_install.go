@@ -76,7 +76,7 @@ func installRuntimeProfile(system string, owner uint32, data []byte) (string, er
 		if err != nil {
 			return "", err
 		}
-		if !info.IsDir() || !managedTrustOwner(info, owner) {
+		if !info.IsDir() || !hasProtectedRuntimeOwnership(info, owner) {
 			return "", fmt.Errorf("каталог %s должен принадлежать администратору", dir)
 		}
 	}

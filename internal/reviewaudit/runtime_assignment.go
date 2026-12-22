@@ -109,8 +109,8 @@ func VerifyRuntimeProbeWithSigners(allowed, runner string, packet []byte, expect
 	return nil
 }
 
-// ManagedRuntimeScope checks the request against the independent checkout.
-func ManagedRuntimeScope(root, standards, id, commit string, targets []RuntimeTarget) error {
+// CheckManagedRuntimeScope checks the request against the independent checkout.
+func CheckManagedRuntimeScope(root, standards, id, commit string, targets []RuntimeTarget) error {
 	scope, err := readRuntimeScopeWithStandards(root, id, standards)
 	if err != nil {
 		return err

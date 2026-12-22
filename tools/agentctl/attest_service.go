@@ -365,7 +365,7 @@ func (s runtimeService) observe(ctx context.Context, req runtimeRequest) (runtim
 		if err := s.ensureAuditHistory(ctx, dir, tree, req); err != nil {
 			return runtimeResponse{}, err
 		}
-		if err := reviewaudit.ManagedRuntimeScope(tree, s.Standards, req.Task, req.Commit, req.Targets); err != nil {
+		if err := reviewaudit.CheckManagedRuntimeScope(tree, s.Standards, req.Task, req.Commit, req.Targets); err != nil {
 			return runtimeResponse{}, fmt.Errorf("цели не совпали с аудитом проверяемой ревизии: %w", err)
 		}
 	}

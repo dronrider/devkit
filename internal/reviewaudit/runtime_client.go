@@ -105,7 +105,7 @@ func readRuntimeClientFile(root *os.Root, name string, owner uint32) ([]byte, er
 		return nil, err
 	}
 	const limit = 64 << 10
-	if !info.Mode().IsRegular() || !managedTrustOwner(info, owner) || info.Size() == 0 || info.Size() > limit {
+	if !info.Mode().IsRegular() || !hasProtectedRuntimeOwnership(info, owner) || info.Size() == 0 || info.Size() > limit {
 		return nil, fmt.Errorf("нужен непустой защищённый файл %s размером до %d байт", name, limit)
 	}
 	file, err := root.Open(name)

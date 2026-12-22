@@ -252,7 +252,7 @@ func matchRuntimeAssignment(scope runtimeScope, commit string, assigned []Runtim
 }
 
 func prepareRuntimePacket(scope runtimeScope, id string, body []byte) ([]Evidence, error) {
-	if err := checkRuntimeJSON(body); err != nil {
+	if err := CheckRuntimeJSON(body); err != nil {
 		return nil, err
 	}
 	var rows []json.RawMessage
@@ -296,7 +296,7 @@ func checkUnsignedRuntimeEntry(entry Evidence, id, commit, declaration string) e
 	if proof.Runner != "" || proof.Signature != "" {
 		return fmt.Errorf("в исходном пакете runner и signature должны быть пустыми")
 	}
-	if err := checkRuntimeJSON([]byte(proof.Payload)); err != nil {
+	if err := CheckRuntimeJSON([]byte(proof.Payload)); err != nil {
 		return err
 	}
 	var task, revision, object, site, actual string
@@ -330,9 +330,9 @@ func checkUnsignedRuntimeEntry(entry Evidence, id, commit, declaration string) e
 	return nil
 }
 
-// Refuse ambiguous JSON in the new signing path before a key is used. External
+// CheckRuntimeJSON rejects ambiguous JSON in the new signing path before a key is used. External
 // receipts keep their existing decoding and signature rules.
-func checkRuntimeJSON(body []byte) error {
+func CheckRuntimeJSON(body []byte) error {
 	if !utf8.Valid(body) || !json.Valid(body) {
 		return errors.New("прогон требует один документ JSON в UTF-8")
 	}

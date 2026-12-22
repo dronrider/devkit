@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -121,15 +120,12 @@ func loadRuntimePolicy(home, root string) (runtimePolicy, error) {
 }
 
 func decodeRuntimeJSON(data []byte, target any) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(target); err != nil {
+	if err := reviewaudit.CheckRuntimeJSON(data); err != nil {
 		return err
 	}
-	if err := dec.Decode(new(any)); err != io.EOF {
-		return errors.New("ожидался один объект JSON")
-	}
-	return nil
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	return dec.Decode(target)
 }
 
 // Наблюдатель получает задание по закрытому каналу процесса. Ввод оператора,

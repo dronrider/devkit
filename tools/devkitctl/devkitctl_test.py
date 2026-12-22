@@ -95,18 +95,18 @@ class RuntimeProfileStatusTest(unittest.TestCase):
         root = Path("/project")
         run_profile.return_value = mock.Mock(
             returncode=0, stdout="профиль найден\n", stderr="")
-        self.assertEqual(devkitctl.runtime_profile_status(root, False), ([], "профиль найден"))
+        self.assertEqual(devkitctl.check_runtime_profile(root, probe=False), ([], "профиль найден"))
         run_profile.assert_called_once_with(
             ["/bin/agentctl", "-C", "/project", "attest-status", "--if-configured"],
             cwd=root, capture_output=True, text=True, timeout=8)
         run_profile.return_value = mock.Mock(
             returncode=1, stdout="", stderr="проект не подключён\n")
-        self.assertEqual(devkitctl.runtime_profile_status(root, True),
+        self.assertEqual(devkitctl.check_runtime_profile(root, probe=True),
                          (["проект не подключён"], ""))
         run_profile.assert_called_with(
             ["/bin/agentctl", "-C", "/project", "attest-status", "--probe"],
             cwd=root, capture_output=True, text=True, timeout=25)
-        self.assertEqual(devkitctl.runtime_profile_status(root, True, active_only=True),
+        self.assertEqual(devkitctl.check_runtime_profile(root, probe=True, active_only=True),
                          (["проект не подключён"], ""))
         run_profile.assert_called_with(
             ["/bin/agentctl", "-C", "/project", "attest-status", "--probe", "--active-only"],
@@ -116,7 +116,7 @@ class RuntimeProfileStatusTest(unittest.TestCase):
     @mock.patch.object(devkitctl.subprocess, "run")
     def test_profile_status_bounds_time(self, run_profile, _):
         run_profile.side_effect = devkitctl.subprocess.TimeoutExpired("agentctl", 8)
-        findings, status = devkitctl.runtime_profile_status(Path("/project"), True)
+        findings, status = devkitctl.check_runtime_profile(Path("/project"), probe=True)
         self.assertEqual(len(findings), 1)
         self.assertIn("не удалось выполнить", findings[0])
         self.assertEqual(status, "")
@@ -165,7 +165,7 @@ class RuntimeProfileStatusTest(unittest.TestCase):
                 admin.assert_not_called()
 
     @mock.patch.object(devkitctl, "repair_runtime_profile")
-    @mock.patch.object(devkitctl, "runtime_profile_status", return_value=([], "штатный осмотр"))
+    @mock.patch.object(devkitctl, "check_runtime_profile", return_value=([], "штатный осмотр"))
     @mock.patch.object(devkitctl, "check_machine", return_value=([], []))
     def test_doctor_calls_repair_only_with_fix(self, _, status, repair):
         lexists = os.path.lexists
@@ -179,10 +179,10 @@ class RuntimeProfileStatusTest(unittest.TestCase):
                 repair.return_value = [], ""
                 devkitctl.doctor(root)
                 repair.assert_not_called()
-                status.assert_called_once_with(root, False, active_only=False)
+                status.assert_called_once_with(root, probe=False, active_only=False)
                 status.reset_mock()
                 devkitctl.doctor(root, fix=True)
-                status.assert_called_once_with(root, False, active_only=True)
+                status.assert_called_once_with(root, probe=False, active_only=True)
                 repair.reset_mock()
                 status.reset_mock()
                 repair.return_value = [], "открытый профиль восстановлен"
@@ -196,7 +196,7 @@ class RuntimeProfileStatusTest(unittest.TestCase):
 
     @mock.patch.object(devkitctl.os, "geteuid", return_value=501)
     @mock.patch.object(devkitctl.sys.stdin, "isatty", return_value=False)
-    @mock.patch.object(devkitctl, "runtime_profile_status", return_value=([], "проба прошла"))
+    @mock.patch.object(devkitctl, "check_runtime_profile", return_value=([], "проба прошла"))
     @mock.patch.object(devkitctl.subprocess, "run")
     @mock.patch.object(devkitctl, "project_root")
     def test_team_setup_checks_signed_probe_as_developer(self, find_root, run, probe, *_):
@@ -211,7 +211,7 @@ class RuntimeProfileStatusTest(unittest.TestCase):
             run.assert_called_with(
                 ["/usr/bin/sudo", "-n", binary, "attest-install", str(bundle), hashlib.sha256(bundle.read_bytes()).hexdigest()],
                 cwd=root, timeout=180)
-            probe.assert_called_once_with(root, True, binary)
+            probe.assert_called_once_with(root, probe=True, agentctl=binary)
 
     @mock.patch.object(devkitctl.subprocess, "run")
     @mock.patch.object(devkitctl, "project_root")

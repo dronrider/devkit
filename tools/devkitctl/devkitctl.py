@@ -3086,12 +3086,12 @@ def check_map_freshness(root, fix=False):
     return findings, fixed
 
 
-def runtime_profile_status(root, required, agentctl=None, active_only=False):
+def check_runtime_profile(root, *, probe, agentctl=None, active_only=False):
     agentctl = agentctl or shutil.which("agentctl")
     if not agentctl:
         return ["независимая проверка: agentctl не в PATH, выполните devkitctl update"], ""
     args = [agentctl, "-C", str(root), "attest-status"]
-    if required:
+    if probe:
         args.append("--probe")
     else:
         args.append("--if-configured")
@@ -3100,7 +3100,7 @@ def runtime_profile_status(root, required, agentctl=None, active_only=False):
     try:
         proc = subprocess.run(args,
                               cwd=root, capture_output=True, text=True,
-                              timeout=25 if required else 8)
+                              timeout=25 if probe else 8)
     except (OSError, subprocess.TimeoutExpired):
         return ["независимая проверка: не удалось выполнить agentctl attest-status"], ""
     if proc.returncode:
@@ -3159,7 +3159,7 @@ def setup_runtime_project(start, mode, config, admin_agentctl):
     try:
         executable = protected_admin_agentctl(admin_agentctl)
         bundle = Path(config).expanduser().resolve(strict=True)
-        checksum = check_runtime_setup_bundle(root, mode, bundle)
+        checksum = runtime_setup_bundle_checksum(root, mode, bundle)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         print(f"независимая проверка: {e}", file=sys.stderr)
         return 1
@@ -3177,7 +3177,7 @@ def setup_runtime_project(start, mode, config, admin_agentctl):
         return 1
     if completed.returncode or mode == "local":
         return int(completed.returncode != 0)
-    findings, status = runtime_profile_status(root, True, str(executable))
+    findings, status = check_runtime_profile(root, probe=True, agentctl=str(executable))
     for finding in findings:
         print(finding, file=sys.stderr)
     if status:
@@ -3185,7 +3185,8 @@ def setup_runtime_project(start, mode, config, admin_agentctl):
     return int(bool(findings))
 
 
-def check_runtime_setup_bundle(root, mode, bundle):
+def runtime_setup_bundle_checksum(root, mode, bundle):
+    """Проверить комплект для клона и вернуть SHA-256 принятых байтов."""
     with bundle.open("rb") as source:
         body = source.read(128 * 1024 + 1)
     if len(body) > 128 * 1024:
@@ -3466,7 +3467,7 @@ def doctor(start, fix=False, runtime=False, admin_agentctl="/usr/local/bin/agent
             if repaired:
                 fixed.append(repaired)
         if not repair_findings and not repaired and (runtime or os.path.lexists("/etc/devkit/style-runtime")):
-            cf, status = runtime_profile_status(runtime_root, runtime, active_only=runtime_fix)
+            cf, status = check_runtime_profile(runtime_root, probe=runtime, active_only=runtime_fix)
             findings += cf
             if status:
                 print(status)

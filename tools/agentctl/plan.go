@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/trace"
 )
 
@@ -415,9 +416,14 @@ func planRun(home, op string, args []string, sid, label string, force bool, star
 		return out, nil
 	case "set":
 		own := planItems(args)
-		task := planTask(start, home, a)
-		name, tpl, err := planChoose(start, tplName, task)
-		if err != nil {
+		var name string
+		var tpl *plans.Template
+		if err := planBoardRead(start, func() error {
+			task := planTask(start, home, a)
+			var err error
+			name, tpl, err = planChoose(start, tplName, task)
+			return err
+		}); err != nil {
 			return "", err
 		}
 		if tpl == nil && len(own) == 0 {

@@ -240,7 +240,7 @@ func TestUIAdmissionMoveWritesBoardAndProofInOneCommit(t *testing.T) {
 		t.Fatalf("отказ оставил изменения: %s", got)
 	}
 	run("", "move", id, "in-progress", "-m", "docs(tasks): XR-004 в работе")
-	if got := gitOut(t, root, "show", "--name-only", "--pretty="); got != "docs/TASKS.md\ndocs/tasks/XR-004.md" {
+	if got := gitOut(t, root, "show", "--name-only", "--pretty="); got != "docs/TASKS.md\ndocs/tasks/XR-004-plan.json\ndocs/tasks/XR-004.md" {
 		t.Fatalf("коммит захвата содержит %s", got)
 	}
 	record, err := uigate.ReadRecord(gitOut(t, root, "show", "HEAD:docs/tasks/XR-004.md"))

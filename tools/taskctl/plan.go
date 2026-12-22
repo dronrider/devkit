@@ -18,6 +18,7 @@ import (
 type PlanParams struct {
 	Name   string
 	Off    bool
+	Revise string
 	Commit CommitOpts
 }
 
@@ -36,22 +37,41 @@ func planNameOf(planSuf string) string {
 	return strings.TrimSpace(m[1])
 }
 
-// templateOf называет шаблон плана строки: суффикс [план: имя], а без него
-// выбор по типу строки тем же порядком, что у сборки плана в agentctl
-// (LLD DK-972, решение 4): ForType сводит регистр и падает на task, поэтому
-// строка типа LLD находит lld-шаблон, а незнакомый тип держат этапы task.
-// Второй ответ ложный, когда набора не видно вовсе или шаблона для строки в
-// нём нет: перечень этапов читается из файла, и держать строку неоткуда.
-func templateOf(root string, row *Row) (*plans.Template, bool) {
+func selectTaskTemplate(root string, row *Row, name string) (*plans.Template, error) {
 	set, err := planSetLoad(root)
 	if err != nil {
-		return nil, false
+		return nil, err
 	}
+	tpl, err := set.Select(row.Type, name)
+	if err != nil {
+		return nil, err
+	}
+	if tpl == nil {
+		return nil, fmt.Errorf("%s: нет шаблона плана для типа %s; проверьте набор командой agentctl plan templates", row.ID, row.Type)
+	}
+	return tpl, nil
+}
+
+func taskPlanName(row *Row) string {
 	_, _, _, _, planSuf, _, _, _, _, _, _ := splitTitle(row.Title)
-	if name := planNameOf(planSuf); name != "" {
-		return set.Get(name)
+	return planNameOf(planSuf)
+}
+
+func templateOf(root string, row *Row) (*plans.Template, *plans.Snapshot, error) {
+	snapshot, err := plans.ReadTask(root, row.ID)
+	if err != nil {
+		return nil, nil, err
 	}
-	return set.ForType(row.Type)
+	if snapshot != nil {
+		tpl := snapshot.Current().Template
+		return &tpl, snapshot, nil
+	}
+	set, err := planSetLoad(root)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: шаблон плана не прочитан: %w", row.ID, err)
+	}
+	tpl, err := set.Select(row.Type, taskPlanName(row))
+	return tpl, nil, err
 }
 
 // cmdPlan ставит и снимает суффикс шаблона плана. Имя сверяется с набором тут
@@ -71,6 +91,16 @@ func cmdPlan(root, id string, p PlanParams) (string, error) {
 	row := b.find(id)
 	if row == nil {
 		return "", fmt.Errorf("%s нет на доске", id)
+	}
+	if p.Revise != "" {
+		return reviseTaskPlan(root, row, p)
+	}
+	snapshot, err := plans.ReadTask(root, id)
+	if err != nil {
+		return "", err
+	}
+	if snapshot != nil {
+		return "", fmt.Errorf("%s: план уже сохранён; поправка пишется командой taskctl plan %s [<имя>] --revise \"<причина>\"", id, id)
 	}
 	base, deps, debtSuf, armSuf, planSuf, assignSuf, dueSuf, controlSuf, acceptSuf, failSuf, blockSuf := splitTitle(row.Title)
 	if p.Off {
@@ -134,6 +164,14 @@ func lintPlanNames(root string, b *Board, bp string) []string {
 	}
 	var finds []string
 	for _, r := range withSuffix {
+		snapshot, err := plans.ReadTask(root, r.ID)
+		if err != nil {
+			finds = append(finds, err.Error())
+			continue
+		}
+		if snapshot != nil {
+			continue
+		}
 		_, _, _, _, planSuf, _, _, _, _, _, _ := splitTitle(r.Title)
 		name := planNameOf(planSuf)
 		if _, ok := set.Get(name); ok {

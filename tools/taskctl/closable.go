@@ -94,14 +94,20 @@ func closable(root string, b *Board) ([]closableRow, error) {
 // его непройденным тем же обходом, что у ручного close (DK-1144). Пустая
 // строка значит, держать нечего.
 func closeTemplateLack(root string, r *Row) string {
-	tpl, ok := templateOf(root, r)
-	if !ok {
+	tpl, snapshot, err := templateOf(root, r)
+	if err != nil {
+		return err.Error()
+	}
+	if tpl == nil {
 		return ""
 	}
 	lack := ""
 	if err := cliReadOutside(root, func() error {
 		c := gateCtx(root, r, taskDocOf(root, r.ID), trace.GateClose, "закрытие")
-		for _, st := range gateStages(tpl, trace.GateClose, r, c) {
+		if snapshot != nil {
+			c.TaskType = snapshot.TaskType
+		}
+		for _, st := range gateStages(tpl, trace.GateClose, c) {
 			switch st.Trace {
 			case "", trace.WordScenario, trace.WordRehearsal, trace.WordVerify:
 				continue

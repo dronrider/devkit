@@ -783,7 +783,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 		}
 	}
 	if row.Sect == target {
-		card, err := saveMoveWithUI(root, id, nil, admission, &c, context.beforeWrite)
+		card, err := saveMove(root, id, nil, nil, admission, &c, context.beforeWrite)
 		if err != nil {
 			return "", err
 		}
@@ -854,7 +854,15 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if err != nil {
 		return "", err
 	}
-	card, err := saveMoveWithUI(root, id, b2, admission, &c, context.beforeWrite)
+	now := time.Now()
+	var plan *drafttx.Change
+	if target == SectInProgress {
+		plan, err = startPlan(root, row, now)
+		if err != nil {
+			return "", err
+		}
+	}
+	card, err := saveMove(root, id, b2, plan, admission, &c, context.beforeWrite)
 	if err != nil {
 		return "", err
 	}
@@ -875,10 +883,12 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	// Пакет этапов уезжает в файл задачи до открытия нового: смена статуса
 	// закрывает всё, что накопил конвейер, и ожидание начинается уже
 	// новым пакетом.
-	now := time.Now()
 	doc, stages := flushStagesWithUI(root, id, now, c.uiCapture)
 	openWait(root, id, target, reason, now)
 	paths := []string{filepath.Join("docs", "TASKS.md")}
+	if plan != nil {
+		paths = append(paths, plan.Path)
+	}
 	if card != "" {
 		paths = append(paths, card)
 	}
@@ -907,7 +917,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	hint := ""
 	if target == SectCheck {
 		hintOf := func() string {
-			tpl, _ := templateOf(root, row)
+			tpl, _, _ := templateOf(root, row)
 			return promptHint(root, id, tpl)
 		}
 		if cliTx != nil {

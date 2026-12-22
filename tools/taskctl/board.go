@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/dronrider/devkit/internal/taskform"
 )
 
 // Ключи секций доски. Заголовок матчится по префиксу, его текст в файле
@@ -44,9 +46,9 @@ type Row struct {
 	Title   string
 	Type    string
 	P       string
-	RTotal  int    // итог R_eff, посчитанный по поправкам
-	ROwn    int    // сумма пяти слагаемых
-	RBase   int    // own плюс аддитивные поправки
+	RTotal  int // итог R_eff, посчитанный по поправкам
+	ROwn    int // сумма пяти слагаемых
+	RBase   int // own плюс аддитивные поправки
 	RParts  [5]int
 	RAdj    []Adjustment // поправки в порядке печати
 	RCell   string       // ячейка R, как она записана в файле
@@ -64,17 +66,17 @@ type Section struct {
 }
 
 type Board struct {
-	Path   string
-	Lines  []string
-	Sects  map[string]*Section
-	Rows   []*Row
-	Prefix string // из шапки «(префикс XX)», пустой если пометки нет
-	Legacy bool   // файл был в формате без колонки «Цена»
+	Path          string
+	Lines         []string
+	Sects         map[string]*Section
+	Rows          []*Row
+	Prefix        string // из шапки «(префикс XX)», пустой если пометки нет
+	Legacy        bool   // файл был в формате без колонки «Цена»
 	depSidesCache map[string]*struct{ after, blocks []string }
 }
 
 var (
-	idRe          = regexp.MustCompile(`^([A-ZА-Я]+)-([0-9]+)$`)
+	idRe          = regexp.MustCompile(taskform.TaskIDPattern)
 	dateRe        = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 	boardPrefixRe = regexp.MustCompile(`\(префикс ([A-ZА-Я]+)\)`)
 )

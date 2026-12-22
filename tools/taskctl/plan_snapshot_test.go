@@ -1,0 +1,174 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/dronrider/devkit/internal/plans"
+)
+
+const migrationPlan = `title = "План проекта"
+types = ["task"]
+
+[work]
+title = "разработка"
+by = "сам"
+trace = "слово"
+
+[migration]
+title = "проверка миграции"
+by = "субагент"
+trace = "tests"
+paths = ["migrations/**"]
+confirm = "auto"
+
+[accept]
+title = "приёмка"
+by = "человек"
+trace = "слово"
+accept = ["user", "mixed"]
+confirm = "manual"
+`
+
+func writeMigrationPlan(t *testing.T, root, text string) {
+	t.Helper()
+	dir := plans.ProjectDir(root)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "task.toml"), []byte(text), 0644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMoveKeepsPlanAcrossReturnAndExplicitRevision(t *testing.T) {
+	root := setup(t)
+	writeMigrationPlan(t, root, migrationPlan)
+	const id = "XR-004"
+	if _, err := cmdMove(root, id, SectInProgress, "", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	first, err := plans.ReadTask(root, id)
+	if err != nil || first == nil {
+		t.Fatalf("snapshot: %v, %v", first, err)
+	}
+	s := first.Current().Template.Stages
+	if len(s) != 3 || s[1].Key != "migration" || s[1].Confirm != "auto" ||
+		strings.Join(s[1].After, ",") != "work" || s[2].By != "человек" {
+		t.Fatalf("initial plan: %+v", s)
+	}
+
+	writeMigrationPlan(t, root, strings.Replace(migrationPlan, `confirm = "auto"`, `confirm = "manual"`, 1))
+	if _, err := cmdSet(root, SetParams{ID: id, Title: "Переименованная задача", Type: "bug"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdMove(root, id, SectBlocked, "Ждём проверку", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdMove(root, id, SectInProgress, "", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	again, err := plans.ReadTask(root, id)
+	if err != nil || again == nil || again.Current().Digest != first.Current().Digest ||
+		len(again.Revisions) != 1 || again.TaskType != "task" {
+		t.Fatalf("plan after returning: %v, %v", again, err)
+	}
+	if _, err := cmdPlan(root, id, PlanParams{Name: "poc"}); err == nil {
+		t.Fatal("snapshot replacement without a reason passed")
+	}
+	if _, err := cmdPlan(root, id, PlanParams{Revise: "Нужна ручная проверка миграции"}); err != nil {
+		t.Fatal(err)
+	}
+	revised, err := plans.ReadTask(root, id)
+	if err != nil || revised == nil || len(revised.Revisions) != 2 || revised.Revisions[0].Digest != first.Current().Digest {
+		t.Fatalf("revised plan: %v, %v", revised, err)
+	}
+	migration, _ := revised.Current().Template.Stage("migration")
+	if migration.Confirm != "manual" || revised.Current().Reason == "" {
+		t.Fatalf("missing revision: %+v", revised.Current())
+	}
+}
+
+func TestMoveRejectsInvalidConfirmBeforeSaving(t *testing.T) {
+	root := setup(t)
+	const id = "XR-004"
+	writeMigrationPlan(t, root, strings.Replace(migrationPlan, `confirm = "auto"`, `confirm = "atuo"`, 1))
+
+	for _, move := range []func() (string, error){
+		func() (string, error) { return cmdMoveDry(root, id, SectInProgress) },
+		func() (string, error) { return cmdMove(root, id, SectInProgress, "", CommitOpts{}) },
+	} {
+		if _, err := move(); err == nil || !strings.Contains(err.Error(), "[migration] confirm") {
+			t.Fatalf("wrong error: %v", err)
+		}
+	}
+	if got := sect(t, root, id); got != SectBacklog {
+		t.Fatalf("row moved to %s", got)
+	}
+	if snapshot, err := plans.ReadTask(root, id); snapshot != nil || err != nil {
+		t.Fatalf("snapshot after failed move: %v, %v", snapshot, err)
+	}
+	writeMigrationPlan(t, root, migrationPlan)
+	if _, err := cmdMove(root, id, SectInProgress, "", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot, err := plans.ReadTask(root, id); snapshot == nil || err != nil {
+		t.Fatalf("snapshot after retry: %v, %v", snapshot, err)
+	}
+}
+
+func TestLegacyMoveCheckRejectsInvalidConfirm(t *testing.T) {
+	root := setup(t)
+	writeMigrationPlan(t, root, strings.Replace(migrationPlan, `confirm = "auto"`, `confirm = "atuo"`, 1))
+	const id = "XR-005"
+	if _, err := cmdMoveDry(root, id, SectCheck); err == nil || !strings.Contains(err.Error(), "[migration] confirm") {
+		t.Fatalf("wrong error for a task without a snapshot: %v", err)
+	}
+	if got := sect(t, root, id); got != SectInProgress {
+		t.Fatalf("row moved to %s", got)
+	}
+}
+
+func TestMoveRecordsPlanWithCyrillicID(t *testing.T) {
+	root := setup(t)
+	data, err := os.ReadFile(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(boardPath(root), []byte(strings.ReplaceAll(string(data), "XR-004", "ИРК-004")), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(taskFileAbs(root, "XR-004"), taskFileAbs(root, "ИРК-004")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdMove(root, "ИРК-004", SectInProgress, "", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if plan, err := plans.ReadTask(root, "ИРК-004"); plan == nil || err != nil {
+		t.Fatalf("plan for a Cyrillic ID: %v, %v", plan, err)
+	}
+}
+
+func TestPlanKeepsLiveHumanAcceptanceAtGate(t *testing.T) {
+	root := setup(t)
+	writeMigrationPlan(t, root, strings.Replace(migrationPlan,
+		"trace = \"слово\"\naccept =", "trace = \"tests\"\ngate = [\"check\"]\naccept =", 1))
+	const id = "XR-004"
+	if _, err := cmdMove(root, id, SectInProgress, "", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdMoveDry(root, id, SectCheck); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdSet(root, SetParams{ID: id, Accept: "user"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdMoveDry(root, id, SectCheck); err == nil || !strings.Contains(err.Error(), "этап «приёмка»") {
+		t.Fatalf("gate ignored explicit human acceptance: %v", err)
+	}
+	if snapshot, err := plans.ReadTask(root, id); snapshot == nil || err != nil || snapshot.Accept != "agent" {
+		t.Fatalf("original plan changed: %v, %v", snapshot, err)
+	}
+}

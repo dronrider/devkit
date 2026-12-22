@@ -45,7 +45,7 @@ func TestCommitFlagLeavesIndexAlone(t *testing.T) {
 	if subj := gitOut(t, root, "log", "-1", "--pretty=%s"); subj != "docs(tasks): XR-004 в работу" {
 		t.Fatalf("тема коммита: %q", subj)
 	}
-	if files := gitOut(t, root, "show", "--name-only", "--pretty="); files != "docs/TASKS.md" {
+	if files := gitOut(t, root, "show", "--name-only", "--pretty="); files != "docs/TASKS.md\ndocs/tasks/XR-004-plan.json" {
 		t.Fatalf("в коммите не только доска: %q", files)
 	}
 	if cached := gitOut(t, root, "diff", "--cached", "--name-only"); cached != "stray.txt" {

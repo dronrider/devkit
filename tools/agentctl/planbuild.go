@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/accept"
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/trace"
@@ -62,7 +63,7 @@ func planSuffix(title string) string {
 func planTask(start, home string, a planAddr) string {
 	if a.label != "" {
 		if root, err := findRoot(start); err == nil {
-			if rows, err := loadRows(root); err == nil {
+			if rows, err := loadRows(plans.BoardRoot(root)); err == nil {
 				for _, r := range rows {
 					if a.label == r.ID || strings.HasPrefix(a.label, r.ID+"-") {
 						return r.ID
@@ -90,16 +91,28 @@ func planTask(start, home string, a planAddr) string {
 // подходящий побеждает (решение 4): флаг --template, затем суффикс строки
 // задачи и её тип, затем «без шаблона». nil у шаблона значит «без шаблона».
 func planChoose(start, tplName, task string) (string, *plans.Template, error) {
+	if task != "" {
+		if root, err := findRoot(start); err == nil {
+			snapshot, err := plans.ReadTask(root, task)
+			if err != nil {
+				return "", nil, err
+			}
+			if snapshot != nil {
+				tpl := snapshot.Current().Template
+				if tplName != "" && tplName != tpl.Name {
+					return "", nil, fmt.Errorf("%s: сохранён шаблон %q; поправка пишется командой taskctl plan %s %s --revise \"<причина>\"", task, tpl.Name, task, tplName)
+				}
+				return tpl.Name, &tpl, nil
+			}
+		}
+	}
 	if tplName != "" {
 		set, err := planLoadSet(start)
 		if err != nil {
 			return "", nil, err
 		}
-		t, ok := set.Get(tplName)
-		if !ok {
-			return "", nil, fmt.Errorf("шаблона %q в наборе нет, есть %s", tplName, strings.Join(set.Names, ", "))
-		}
-		return tplName, t, nil
+		tpl, err := set.Select("", tplName)
+		return tplName, tpl, err
 	}
 	if task == "" {
 		return planNoTemplate, nil, nil
@@ -120,17 +133,15 @@ func planChoose(start, tplName, task string) (string, *plans.Template, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	if name := planSuffix(row.Title); name != "" {
-		t, ok := set.Get(name)
-		if !ok {
-			return "", nil, fmt.Errorf("у %s стоит суффикс [план: %s], а шаблона с таким именем в наборе нет (есть %s): снять суффикс командой taskctl plan %s --off либо добавить шаблон в набор", task, name, strings.Join(set.Names, ", "), task)
-		}
-		return name, t, nil
+	name := planSuffix(row.Title)
+	tpl, err := set.Select(row.Type, name)
+	if err != nil {
+		return "", nil, fmt.Errorf("у %s стоит суффикс [план: %s]: %w; снять суффикс командой taskctl plan %s --off либо добавить шаблон в набор", task, name, err, task)
 	}
-	if t, ok := set.ForType(row.Type); ok {
-		return t.Name, t, nil
+	if tpl == nil {
+		return planNoTemplate, nil, nil
 	}
-	return planNoTemplate, nil, nil
+	return tpl.Name, tpl, nil
 }
 
 // planAssemble собирает план из шаблона (решение 5): этапы стоят порядком
@@ -189,16 +200,30 @@ func planDoneTrace(plan *planFile, idx int, start, home string, a planAddr) (str
 		plan.Items[idx].State = "completed"
 		return "", nil
 	}
-	c := planTraceCtx(start, home, a)
-	note := ""
-	if it.Stage != "" {
-		task := planTask(start, home, a)
-		if _, tpl, err := planChoose(start, "", task); err == nil && tpl != nil {
-			if st, ok := tpl.Stage(it.Stage); ok && len(st.Paths) > 0 {
-				if touched, known := trace.PathsTouched(c.Root, c.Main, c.Branch, st.Paths); known && !touched {
-					note = fmt.Sprintf("%s: не потребовался, дифф ветки маску %s не задел", it.Text, strings.Join(st.Paths, ", "))
-				}
+	var c trace.Ctx
+	var paths []string
+	if err := planBoardRead(start, func() error {
+		c = planTraceCtx(start, home, a)
+		if it.Stage == "" {
+			return nil
+		}
+		_, tpl, err := planChoose(start, "", c.ID)
+		if err != nil {
+			return err
+		}
+		if tpl != nil {
+			if st, ok := tpl.Stage(it.Stage); ok {
+				paths = st.Paths
 			}
+		}
+		return nil
+	}); err != nil {
+		return "", err
+	}
+	note := ""
+	if len(paths) > 0 {
+		if touched, known := trace.PathsTouched(c.Root, c.Main, c.Branch, paths); known && !touched {
+			note = fmt.Sprintf("%s: не потребовался, дифф ветки маску %s не задел", it.Text, strings.Join(paths, ", "))
 		}
 	}
 	if note == "" {
@@ -212,6 +237,19 @@ func planDoneTrace(plan *planFile, idx int, start, home string, a planAddr) (str
 	}
 	plan.Items[idx].State = "completed"
 	return note, nil
+}
+
+func planBoardRead(start string, read func() error) error {
+	root, err := findRoot(start)
+	if err != nil {
+		return read()
+	}
+	lock, err := drafttx.AcquireRead(plans.BoardRoot(root))
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	return read()
 }
 
 // planTraceCtx собирает контекст следов для done: дерево, где идёт работа,
@@ -243,10 +281,16 @@ func planTraceCtx(start, home string, a planAddr) trace.Ctx {
 	}
 	c.Branch, _ = trace.UnmergedTaskBranch(root, id)
 	c.DocsBranch = planDocsOnly(root, c.Main, c.Branch)
-	if rows, err := loadRows(root); err == nil {
+	if rows, err := loadRows(plans.BoardRoot(root)); err == nil {
 		if r := rowOf(rows, id); r != nil {
 			c.TaskType = r.Type
 			c.Accept = accept.KindOf(r.Title)
+		}
+	}
+	if snapshot, err := plans.ReadTask(root, id); err == nil && snapshot != nil {
+		c.TaskType = snapshot.TaskType
+		if c.Accept == "" {
+			c.Accept = snapshot.Accept
 		}
 	}
 	return c

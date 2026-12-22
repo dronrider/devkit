@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/dronrider/devkit/internal/obey"
 	"github.com/dronrider/devkit/internal/plans"
@@ -71,8 +72,11 @@ type stageVerdict struct {
 // следов) идут вне замка доски (DK-1469): вложенный taskctl из чужого хода
 // иначе мёртво блокируется на том же замке.
 func gatePass(root string, row *Row, gate, again string) ([]stageVerdict, error) {
-	tpl, ok := templateOf(root, row)
-	if !ok {
+	tpl, snapshot, err := templateOf(root, row)
+	if err != nil {
+		return nil, err
+	}
+	if tpl == nil {
 		// Шаблона у строки нет: перечень этапов читается из файла, и
 		// спрашивать нечего. Набор, которого не видно вовсе, линт прощает
 		// молча тем же порядком (lintPlanNames).
@@ -87,7 +91,10 @@ func gatePass(root string, row *Row, gate, again string) ([]stageVerdict, error)
 	var lacking []string
 	if err := cliReadOutside(root, func() error {
 		c = gateCtx(root, row, taskDocOf(root, row.ID), gate, again)
-		for _, st := range gateStages(tpl, gate, row, c) {
+		if snapshot != nil {
+			c.TaskType = snapshot.TaskType
+		}
+		for _, st := range gateStages(tpl, gate, c) {
 			v := stageVerdict{st: st, have: true}
 			if st.Trace != "" {
 				verdict, why := trace.Check(st.Trace, c)
@@ -112,8 +119,7 @@ func gatePass(root string, row *Row, gate, again string) ([]stageVerdict, error)
 // сошлось (LLD DK-972, решение 8). Маска путей считается по диффу ветки, и
 // там, где диффа уже нет (код слит), этап остаётся: незнание его не снимает,
 // гасят его след либо пометка-исключение.
-func gateStages(tpl *plans.Template, gate string, row *Row, c trace.Ctx) []plans.Stage {
-	kind := acceptOf(row.Title)
+func gateStages(tpl *plans.Template, gate string, c trace.Ctx) []plans.Stage {
 	var out []plans.Stage
 	for _, st := range tpl.Stages {
 		if !amongStr(st.Gate, gate) {
@@ -122,10 +128,10 @@ func gateStages(tpl *plans.Template, gate string, row *Row, c trace.Ctx) []plans
 		// Тип строки пишется на доске с большой буквы, а условие этапа
 		// называет его строчными: сравнение сводит регистр тем же порядком,
 		// что и выбор шаблона (Set.ForType).
-		if len(st.Types) > 0 && !amongStr(st.Types, row.Type) && !amongStr(st.Types, strings.ToLower(row.Type)) {
+		if len(st.Types) > 0 && !amongStr(st.Types, c.TaskType) && !amongStr(st.Types, strings.ToLower(c.TaskType)) {
 			continue
 		}
-		if len(st.Accept) > 0 && !amongStr(st.Accept, kind) {
+		if len(st.Accept) > 0 && !amongStr(st.Accept, c.Accept) {
 			continue
 		}
 		if len(st.Paths) > 0 {
@@ -208,6 +214,11 @@ func moveDry(root, start, id, target string) (string, error) {
 	}
 	if target == SectInProgress {
 		if err := taskReady(root, row); err != nil {
+			return "", err
+		}
+	}
+	if target == SectInProgress && row.Sect != target {
+		if _, err := startPlan(root, row, time.Now()); err != nil {
 			return "", err
 		}
 	}

@@ -47,7 +47,8 @@ func RuntimeAuditAnchors(root, id string) ([2]string, error) {
 		!fullNameRuntimeCommit.MatchString(report.HeadSHA) {
 		return anchors, errors.New("отчёт должен указывать задачу и полные SHA базы и проверенной вершины")
 	}
-	return [2]string{report.BaseSHA, report.HeadSHA}, nil
+	anchors = [2]string{report.BaseSHA, report.HeadSHA}
+	return anchors, nil
 }
 
 type runtimeScope struct {

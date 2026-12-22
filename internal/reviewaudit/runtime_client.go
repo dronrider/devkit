@@ -24,7 +24,7 @@ type RuntimeClient struct {
 	Port       int    `json:"port,omitempty"`
 }
 
-// ManagedRuntimeClient returns nil only when system profiles are disabled.
+// ManagedRuntimeClient returns nil without error if the project has no system profile.
 func ManagedRuntimeClient(root string) (*RuntimeClient, error) {
 	return loadRuntimeClient("/etc", 0, root)
 }

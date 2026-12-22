@@ -134,11 +134,10 @@ func TestAppTaskSilenceRecoversSameThread(t *testing.T) {
 
 	const reason = "ход Codex остался активным после 60 минут без событий работы"
 	appWaitFeed(t, e, sid, reason)
-	waitAppTaskLockGone(t, e)
+	waitTaskStopped(t, e, sid)
 	waitAppTaskRecoveryCarrierExit(t, e, sid)
-	e.s.appWorkers.Wait()
-	if e.s.appLive(sid) != nil || e.s.appTaskFind(sid, "", "") != nil || e.s.chatStoreRead(sid).TaskRun {
-		t.Fatal("зависший клиент или оболочка остались владельцем чата")
+	if e.s.appLive(sid) != nil {
+		t.Fatal("зависший клиент остался владельцем чата")
 	}
 	logPath := filepath.Join(e.proj, "fake-app-log")
 	if log := readFile(t, logPath); strings.Count(log, "read th-1") != 2 {

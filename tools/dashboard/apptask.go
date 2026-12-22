@@ -409,12 +409,16 @@ func (s *server) appTaskServe(a *appTask, p *Project) {
 		code, why := 0, ""
 		if err != nil {
 			code, why = 75, err.Error()
+			// Keep ownership until this run's client is retired. The exit
+			// watcher takes the same lock before removing a from appTasks.
+			a.lifecycle.Lock()
 			select {
 			case <-a.stop:
 			default:
-				// Record the reason before the reply lets task-run exit.
 				s.appTaskRecoveryFailure(a.sid, a.root, a.task, a.pid, err)
+				s.appDrop(a.sid, "проход задачи завершился отказом")
 			}
+			a.lifecycle.Unlock()
 		}
 		json.NewEncoder(conn).Encode(map[string]any{"code": code, "error": why})
 		conn.Close()
@@ -426,7 +430,6 @@ func (s *server) appTaskServe(a *appTask, p *Project) {
 			return
 		default:
 		}
-		s.appDrop(a.sid, "проход задачи завершился отказом")
 		select {
 		case a.ready <- err:
 		default:

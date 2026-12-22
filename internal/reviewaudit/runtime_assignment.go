@@ -97,10 +97,27 @@ func VerifyRuntimeProbeWithSigners(allowed, runner string, packet []byte, expect
 	if len(entries) != 2 || entries[0].Check == entries[1].Check {
 		return fmt.Errorf("проверка готовности должна подтвердить запись и результат")
 	}
+	var commit string
 	for _, e := range entries {
+		if e.Check != "writes" && e.Check != "result" {
+			return fmt.Errorf("проверка готовности должна подтвердить запись и результат")
+		}
+		if !isGoRef(e.Location) {
+			return fmt.Errorf("в проверке готовности требуется объявление Go")
+		}
 		proof := e.ObjectComparison.Proof.Runtime
-		if proof.Runner != runner {
-			return fmt.Errorf("служба использует ключ другого подписанта")
+		var receipt struct {
+			Commit string `json:"commit"`
+		}
+		if err := json.Unmarshal([]byte(proof.Payload), &receipt); err != nil {
+			return fmt.Errorf("квитанция проверки готовности: %w", err)
+		}
+		if !fullNameRuntimeCommit.MatchString(receipt.Commit) || (commit != "" && commit != receipt.Commit) {
+			return fmt.Errorf("квитанции проверки готовности должны относиться к одному полному SHA")
+		}
+		commit = receipt.Commit
+		if err := checkRuntimePacketEntry(e, RuntimeProbeTask, commit, e.Location, runner); err != nil {
+			return fmt.Errorf("проверка готовности %s: %w", e.Check, err)
 		}
 		if err := verifyRuntimeSignature(proof, &trust); err != nil {
 			return err

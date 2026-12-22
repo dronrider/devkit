@@ -118,16 +118,28 @@ func TestRuntimeReadinessReceiptCannotEnterProductAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	binding.Probe = false
-	if err := CheckRuntimeAttestation(signed, binding); err == nil {
-		t.Fatal("проверка задачи приняла пакет готовности")
-	}
 	var evidence []Evidence
 	if err := json.Unmarshal(signed, &evidence); err != nil {
 		t.Fatal(err)
 	}
 	list := filepath.Join(t.TempDir(), "allowed_signers")
 	writeNameRuntimeAllowed(t, list, key)
+	if err := VerifyRuntimeProbeWithSigners(list, runner, signed, binding); err != nil {
+		t.Fatalf("штатный пакет готовности отклонён: %v", err)
+	}
+	t.Run("виды наблюдений", func(t *testing.T) {
+		for _, checks := range [][2]string{{"writes", "meaning"}, {evidence[1].Check, evidence[0].Check}} {
+			changed := [2]Evidence{evidence[0], evidence[1]}
+			changed[0].Check, changed[1].Check = checks[0], checks[1]
+			if err := VerifyRuntimeProbeWithSigners(list, runner, encodeRuntimePacket(t, changed), binding); err == nil {
+				t.Errorf("приняты несовместимые виды наблюдений: %q", checks)
+			}
+		}
+	})
+	binding.Probe = false
+	if err := CheckRuntimeAttestation(signed, binding); err == nil {
+		t.Fatal("проверка задачи приняла пакет готовности")
+	}
 	source := evidenceSource{runtimeTrust: &runtimeTrust{managed: true, allowed: list, project: binding.Project}}
 	for _, e := range evidence {
 		proof := e.ObjectComparison.Proof.Runtime

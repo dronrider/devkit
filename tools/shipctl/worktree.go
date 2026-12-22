@@ -315,9 +315,9 @@ func forkGate(root, id string) error {
 	return fmt.Errorf("%s", taskform.ForkGateNote(id, "старт задачи", held))
 }
 
-// cmdStart берёт задачу в работу в отдельном дереве: ветка по ID в worktree
-// рядом с проектом, задача из Backlog переводится в In progress. Основной
-// чекаут не трогается и остаётся на main.
+// startPlanUncommitted отличает записанный снимок от снимка, который уже
+// вошёл в коммит доски. При первом исходе start завершает этот коммит
+// перед созданием рабочего дерева.
 func startPlanUncommitted(root, id string) (bool, error) {
 	path, err := plans.TaskPath(id)
 	if err != nil {

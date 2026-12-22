@@ -74,9 +74,9 @@ func templateOf(root string, row *Row) (*plans.Template, *plans.Snapshot, error)
 	return tpl, nil, err
 }
 
-// cmdPlan ставит и снимает суффикс шаблона плана. Имя сверяется с набором тут
-// же: суффикс с чужим именем собрал бы агентctl отказ на каждом plan set, и
-// находить это лучше в момент правки строки, а не в работе исполнителя.
+// cmdPlan меняет выбор шаблона до старта и записывает явные поправки к
+// сохранённому плану. Имя шаблона проверяется при записи, иначе исполнитель
+// обнаружит неверное имя уже при сборке плана сессии.
 func cmdPlan(root, id string, p PlanParams) (string, error) {
 	if err := p.Commit.validate(); err != nil {
 		return "", err

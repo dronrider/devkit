@@ -126,7 +126,7 @@ test "$uid" = "$(id -u "$account")"
 cmp "$signers" "$work/signers"
 test ! -r "$state/signing-key"
 socket=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["socket"])' "$profile")
-sudo -n -u nobody /usr/bin/python3 - "$socket" <<'PY'
+(cd / && sudo -n -u nobody /usr/bin/python3 - "$socket") <<'PY'
 import json
 import socket
 import sys

@@ -51,21 +51,27 @@
       "applicability": "applicable",
       "evidence": [
         {
+          "object": "Вызов диспетчера",
+          "location": "tools/agentctl/attest.go:215",
+          "observation": "Диспетчер получает назначение и момент его актуальности через ReviewAudit, а сохранение диагностики вызывает через RecordObservationFailure.",
+          "result": "checked"
+        },
+        {
           "object": "Конвейер",
           "location": "tools/taskctl/reviewresume.go:169",
-          "observation": "Читает состояние через ResumeCheck и сохраняет резервирование через taskstate.",
+          "observation": "Конвейер получает вычисленное состояние и причины через общий пакет, использует существующий контракт taskstate для сохранения.",
           "result": "checked"
         },
         {
           "object": "Дашборд",
-          "location": "tools/dashboard/task_audit_wait.go:12",
-          "observation": "Читает состояние через ReadSnapshot и сверяет актуальность через ObservationWaitCurrent.",
+          "location": "tools/dashboard/task_audit_wait.go:18",
+          "observation": "Дашборд получает актуальную проекцию через пакет аудита и не повторяет проверку поля TaskHash и отпечатков.",
           "result": "checked"
         }
       ],
       "id": "common-architecture:ARCH-002",
-      "reason": "Потребители читают через публичные операции пакетов. После интеграции изменилась строка основания части записей.",
-      "result": "pending",
+      "reason": "Реализация отказа не дублирует контракты хранения и проверки.",
+      "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился."
     },
@@ -107,18 +113,303 @@
       "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются."
     },
     {
-      "applicability": "pending",
+      "applicability": "applicable",
       "checks": [
         "schema",
         "output",
         "consumer"
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "object": "Деталь задачи / audit_wait",
+          "check": "schema",
+          "location": "tools/dashboard/tasks.go:125",
+          "result": "checked",
+          "observation": "Экран задачи выводит причину ожидания при актуальном объекте. При отсутствующем поле блок не монтируется.",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/tasks.go:125",
+                "quote": "json:\"audit_wait,omitempty\"",
+                "forms": [
+                  "object",
+                  "omitted"
+                ],
+                "case": "актуальный отчёт",
+                "text": "Объявленная форма поля audit_wait."
+              },
+              {
+                "location": "tools/dashboard/tasks.go:125",
+                "quote": "json:\"audit_wait,omitempty\"",
+                "forms": [
+                  "object",
+                  "omitted"
+                ],
+                "case": "устаревший отчёт",
+                "text": "Объявленная форма поля audit_wait."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Деталь задачи / audit_wait",
+          "check": "output",
+          "location": "tools/dashboard/tasks.go:125",
+          "result": "checked",
+          "observation": "Экран задачи выводит причину ожидания при актуальном объекте. При отсутствующем поле блок не монтируется.",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/task_audit_wait_test.go:92",
+                "case": "актуальный отчёт",
+                "text": "GET детали активной задачи после сохранения ожидания, Git HEAD и отчёт совпадают."
+              },
+              {
+                "location": "tools/dashboard/task_audit_wait_test.go:103",
+                "case": "устаревший отчёт",
+                "text": "GET прежней задачи после обновления отчёта в том же каталоге."
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/task_audit_wait.go:31",
+                "case": "актуальный отчёт",
+                "forms": [
+                  "object"
+                ],
+                "text": "Публичная часть AuditWaitStatus присутствует. Внутренний путь и штамп не выходят в ответ."
+              },
+              {
+                "location": "tools/dashboard/task_audit_wait.go:28",
+                "case": "устаревший отчёт",
+                "forms": [
+                  "omitted"
+                ],
+                "text": "Проверка актуальности возвращает nil, omitempty убирает поле."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Деталь задачи / audit_wait",
+          "check": "consumer",
+          "location": "tools/dashboard/tasks.go:125",
+          "result": "checked",
+          "observation": "Экран задачи выводит причину ожидания при актуальном объекте. При отсутствующем поле блок не монтируется.",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:31",
+                "quote": "причину с объектом и следующим действием",
+                "case": "актуальный отчёт",
+                "text": "Экран задачи выводит причину ожидания при актуальном объекте. При отсутствующем поле блок не монтируется."
+              },
+              {
+                "location": "task:31",
+                "quote": "причину с объектом и следующим действием",
+                "case": "устаревший отчёт",
+                "text": "Экран задачи выводит причину ожидания при актуальном объекте. При отсутствующем поле блок не монтируется."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Продолжение ревью / wait",
+          "check": "schema",
+          "location": "tools/taskctl/reviewresume.go:21",
+          "result": "checked",
+          "observation": "task-run.py читает result.get(\"wait\"). Истинный флаг завершает проход штатным ожиданием, отсутствие позволяет передать работу.",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/taskctl/reviewresume.go:21",
+                "quote": "json:\"wait,omitempty\"",
+                "forms": [
+                  "boolean",
+                  "omitted"
+                ],
+                "case": "первое назначение",
+                "text": "Объявленная форма поля wait."
+              },
+              {
+                "location": "tools/taskctl/reviewresume.go:21",
+                "quote": "json:\"wait,omitempty\"",
+                "forms": [
+                  "boolean",
+                  "omitted"
+                ],
+                "case": "повтор без изменений",
+                "text": "Объявленная форма поля wait."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Продолжение ревью / wait",
+          "check": "output",
+          "location": "tools/taskctl/reviewresume.go:21",
+          "result": "checked",
+          "observation": "task-run.py читает result.get(\"wait\"). Истинный флаг завершает проход штатным ожиданием, отсутствие позволяет передать работу.",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/taskctl/reviewaudit_test.go:432",
+                "case": "первое назначение",
+                "text": "Первое чтение отчёта с единственной целью наблюдения."
+              },
+              {
+                "location": "tools/taskctl/reviewaudit_test.go:445",
+                "case": "повтор без изменений",
+                "text": "Второе чтение на том же SHA с тем же сохранённым резервированием."
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/taskctl/reviewresume.go:208",
+                "case": "первое назначение",
+                "forms": [
+                  "omitted"
+                ],
+                "text": "Результат содержит поручение. Нулевой bool через omitempty не появляется в JSON."
+              },
+              {
+                "location": "tools/taskctl/reviewresume.go:217",
+                "case": "повтор без изменений",
+                "forms": [
+                  "boolean"
+                ],
+                "text": "Wait становится true, команда передаёт признаки штатной остановки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Продолжение ревью / wait",
+          "check": "consumer",
+          "location": "tools/taskctl/reviewresume.go:21",
+          "result": "checked",
+          "observation": "task-run.py читает result.get(\"wait\"). Истинный флаг завершает проход штатным ожиданием, отсутствие позволяет передать работу.",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:19",
+                "quote": "При повторе той же причины без новых фактов прекратить выдавать исполнителю одинаковое поручение.",
+                "case": "первое назначение",
+                "text": "task-run.py читает result.get(\"wait\"). Истинный флаг завершает проход штатным ожиданием, отсутствие позволяет передать работу."
+              },
+              {
+                "location": "task:19",
+                "quote": "При повторе той же причины без новых фактов прекратить выдавать исполнителю одинаковое поручение.",
+                "case": "повтор без изменений",
+                "text": "task-run.py читает result.get(\"wait\"). Истинный флаг завершает проход штатным ожиданием, отсутствие позволяет передать работу."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Прогресс аудита / refresh",
+          "check": "schema",
+          "location": "internal/reviewaudit/progress.go:78",
+          "result": "checked",
+          "observation": "audit-progress читает поле только при наличии сведений об обновлении. Старые отчёты и первичный снимок допустимы без refresh.",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/reviewaudit/progress.go:78",
+                "quote": "json:\"refresh,omitempty\"",
+                "forms": [
+                  "object",
+                  "omitted"
+                ],
+                "case": "обновление известного пакета",
+                "text": "Объявленная форма поля refresh."
+              },
+              {
+                "location": "internal/reviewaudit/progress.go:78",
+                "quote": "json:\"refresh,omitempty\"",
+                "forms": [
+                  "object",
+                  "omitted"
+                ],
+                "case": "снимок без прошлых проверок",
+                "text": "Объявленная форма поля refresh."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Прогресс аудита / refresh",
+          "check": "output",
+          "location": "internal/reviewaudit/progress.go:78",
+          "result": "checked",
+          "observation": "audit-progress читает поле только при наличии сведений об обновлении. Старые отчёты и первичный снимок допустимы без refresh.",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/reviewaudit/refresh_test.go:177",
+                "case": "обновление известного пакета",
+                "text": "Сохранено прежнее доказательство, сделан независимый коммит Go и выполнен audit --refresh."
+              },
+              {
+                "location": "internal/reviewaudit/refresh_static.go:160",
+                "case": "снимок без прошлых проверок",
+                "text": "Первичный отчёт или предыдущий отчёт без доказательств STYLE-001."
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/reviewaudit/refresh_static.go:163",
+                "case": "обновление известного пакета",
+                "forms": [
+                  "object"
+                ],
+                "text": "Статус включает previous_sha и решения по прежним проверкам."
+              },
+              {
+                "location": "internal/reviewaudit/refresh_static.go:161",
+                "case": "снимок без прошлых проверок",
+                "forms": [
+                  "omitted"
+                ],
+                "text": "Функция переноса не создаёт структуру refresh, поле отсутствует."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Прогресс аудита / refresh",
+          "check": "consumer",
+          "location": "internal/reviewaudit/progress.go:78",
+          "result": "checked",
+          "observation": "audit-progress читает поле только при наличии сведений об обновлении. Старые отчёты и первичный снимок допустимы без refresh.",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:23",
+                "quote": "Формировать актуальный снимок и объяснять, что перепроверено и почему.",
+                "case": "обновление известного пакета",
+                "text": "audit-progress читает поле только при наличии сведений об обновлении. Старые отчёты и первичный снимок допустимы без refresh."
+              },
+              {
+                "location": "task:23",
+                "quote": "Формировать актуальный снимок и объяснять, что перепроверено и почему.",
+                "case": "снимок без прошлых проверок",
+                "text": "audit-progress читает поле только при наличии сведений об обновлении. Старые отчёты и первичный снимок допустимы без refresh."
+              }
+            ]
+          }
+        }
+      ],
       "id": "common-architecture:ARCH-005",
-      "reason": "",
+      "reason": "Формы JSON ожидания, ожидания конвейера и итогов обновления сверены. Остальные варианты протокола и входов команд требуют проверки.",
       "result": "pending",
       "source": "common-architecture",
-      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа."
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
+      "objects": [
+        "Деталь задачи / audit_wait",
+        "Продолжение ревью / wait",
+        "Прогресс аудита / refresh"
+      ]
     },
     {
       "applicability": "applicable",
@@ -174,21 +465,27 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "Запись доказательств",
+          "object": "Результат проверки",
           "location": "internal/reviewaudit/record.go:115",
-          "observation": "База доказательств находится в отчёте определённого поточного снимка. Запись получает замок каталога и повторно загружает актуальный снимок.",
+          "observation": "Принятый пакет хранится в отчёте под файловым замком. Исход сбоя не закрывает подпроверку.",
           "result": "checked"
         },
         {
-          "object": "Ожидание конвейера",
-          "location": "tools/taskctl/reviewresume.go:112",
-          "observation": "Конвейер сохраняет ожидание в taskstate. Дашборд читает производную проекцию через запись того же отчёта и проверяет снимок.",
+          "object": "Кеш диагностики",
+          "location": "internal/reviewaudit/observation_failure.go:106",
+          "observation": "Локальный status привязан к дереву, SHA, версии отчёта и наблюдаемой настройке. Синхронизация идёт при обработке результата и продолжении ревью.",
+          "result": "checked"
+        },
+        {
+          "object": "Актуальность чтения",
+          "location": "internal/reviewaudit/observation_failure.go:185",
+          "observation": "Карточка отсеивает старый кэш при изменении постановки. Публикация и CLI пересчитывают основания актуального отчёта.",
           "result": "checked"
         }
       ],
       "id": "common-architecture:ARCH-008",
-      "reason": "Состояние привязано к отчёту аудита и состоянию конвейера. После интеграции изменилась строка основания части записей.",
-      "result": "pending",
+      "reason": "Отчёт остаётся источником доказательств. Причина отказа относится к снимку и живёт в локальном состоянии.",
+      "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание."
     },
@@ -252,21 +549,33 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "Ответ внешнего наблюдателя",
-          "location": "tools/agentctl/attest.go:157",
-          "observation": "Роль, назначение и отдельная сессия сверяются до передачи результата на подпись; известный автор исключён.",
+          "object": "Отдельный наблюдатель",
+          "location": "tools/agentctl/attest.go:161",
+          "observation": "До подписи проверяется идентификатор назначения, роль и независимая сессия. Ответ с устаревшей ревизией отклоняет валидатор пакета.",
           "result": "checked"
         },
         {
-          "object": "Квитанция публикации",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:125",
-          "observation": "Валидатор сопоставляет точный исходник с Git-коммитом и проверяет адресованные в квитанции объект, вызов и аргументы.",
+          "object": "Проверка исходника",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:145",
+          "observation": "Проверяющий сопоставляет рабочий файл с Git-объектом проверяемой ревизии и проверяет точные аргументы.",
+          "result": "checked"
+        },
+        {
+          "object": "Передача причины",
+          "location": "internal/reviewaudit/observation_failure.go:122",
+          "observation": "Передаётся ограниченный перечень известных диагностических кодов. Сырой ответ, stderr и байты контрольного входа не попадают в состояние.",
+          "result": "checked"
+        },
+        {
+          "object": "Принадлежность дерева",
+          "location": "tools/dashboard/task_audit_wait.go:45",
+          "observation": "Для отдельного рабочего дерева проверяется общий каталог Git. Читается и выдаётся только актуальная публичная проекция.",
           "result": "checked"
         }
       ],
       "id": "common-architecture:ARCH-011",
-      "reason": "Ответ наблюдателя и проекция карточки проверяются при входе. После интеграции изменилась строка основания части записей.",
-      "result": "pending",
+      "reason": "Доверенный вход квитанции сохраняет проверки, локальные причины не влияют на обязательность доказательства.",
+      "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе."
     },
@@ -970,10 +1279,10 @@
               "Wait",
               "Current"
             ],
-            "actual": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
+            "actual": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
             "actual_at": "internal/reviewaudit/resume.go:99",
             "proof": {
-              "expression": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
+              "expression": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
               "type": "bool",
               "words": [
                 {
@@ -1011,7 +1320,7 @@
           },
           "result_evidence": {
             "word": "Current",
-            "returned": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
+            "returned": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
             "return_at": "internal/reviewaudit/resume.go:99",
             "consumer": "taskAuditWait",
             "consumer_at": "tools/dashboard/task_audit_wait.go:27",
@@ -1171,11 +1480,50 @@
               "use_expression": "failures.Report == reportStamp"
             }
           }
+        },
+        {
+          "object": "tools/dashboard/static/style.css:895#audit-wait",
+          "check": "meaning",
+          "location": "tools/dashboard/static/style.css:895",
+          "symbol": "audit-wait",
+          "result": "checked",
+          "observation": "Имя audit-wait определяет правила оформления видимого статуса ожидания аудита в форме задачи. Использование класса ограничено новым блоком ожидания.",
+          "word_checks": [
+            {
+              "word": "audit",
+              "meaning": "Аудит",
+              "fact": "Класс присвоен только блоку, создаваемому из поля audit_wait отчёта по задаче.",
+              "location": "tools/dashboard/static/app.js:1300",
+              "result": "checked"
+            },
+            {
+              "word": "wait",
+              "meaning": "Ожидание",
+              "fact": "Условие создания блока зависит от наличия активной причины ожидания.",
+              "location": "tools/dashboard/static/app.js:1299",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/static/style.css:895#audit-wait",
+          "check": "result",
+          "location": "tools/dashboard/static/style.css:895",
+          "result": "not_applicable",
+          "observation": "CSS-селектор устанавливает стили элемента и не объявляет возвращаемый объект."
+        },
+        {
+          "object": "tools/dashboard/static/style.css:895#audit-wait",
+          "check": "writes",
+          "location": "tools/dashboard/static/style.css:895",
+          "result": "not_applicable",
+          "observation": "CSS задаёт перенос и межстрочный интервал, не записывает данные задачи."
         }
       ],
       "files": [
         {
-          "path": "RULES.style.md"
+          "path": "RULES.style.md",
+          "reason": "Изменён текст существующего STYLE-001, его ID и названия символов проекта не меняются. В Markdown нет реализаций и комментариев к коду."
         },
         {
           "path": "docs/tasks/DK-1839-accept.sh"
@@ -1584,10 +1932,12 @@
           "path": "kit/skills/review/audit_progress_test.py"
         },
         {
-          "path": "kit/skills/review/naming-audit.md"
+          "path": "kit/skills/review/naming-audit.md",
+          "reason": "Текст инструкции для ревьювера и примеры существующих структур; объявлений кода и комментариев в изменённом Markdown нет."
         },
         {
-          "path": "tools/agentctl/README.md"
+          "path": "tools/agentctl/README.md",
+          "reason": "Изменён публичный текст контракта attest, сами флаги и операции определены в Go-команде, в Markdown нет объектов кода."
         },
         {
           "path": "tools/agentctl/attest.go",
@@ -1619,7 +1969,10 @@
           "path": "tools/dashboard/static/app.js"
         },
         {
-          "path": "tools/dashboard/static/style.css"
+          "path": "tools/dashboard/static/style.css",
+          "objects": [
+            "tools/dashboard/static/style.css:895#audit-wait"
+          ]
         },
         {
           "path": "tools/dashboard/task_audit_wait.go",
@@ -1647,7 +2000,8 @@
           "path": "tools/dashboard/testdata/task_audit_wait_browser.mjs"
         },
         {
-          "path": "tools/taskctl/README.md"
+          "path": "tools/taskctl/README.md",
+          "reason": "Документация существующих входов review; изменённый текст не объявляет самостоятельных символов или комментариев к коду."
         },
         {
           "path": "tools/taskctl/reviewaudit.go",
@@ -1906,7 +2260,8 @@
         "tools/taskctl/reviewresume.go:270#observationWait",
         "tools/taskctl/reviewresume.go:288#reserveReviewObservations",
         "tools/taskctl/reviewresume.go:320#writeObservationOrder",
-        "tools/taskctl/reviewresume.go:335#writeObservationNeeds"
+        "tools/taskctl/reviewresume.go:335#writeObservationNeeds",
+        "tools/dashboard/static/style.css:895#audit-wait"
       ],
       "reason": "Проверено поведение валидатора для неприменимости. Сплошной пообъектный разбор имён и доказательств для ветки остаётся открытым.",
       "result": "pending",
@@ -3080,20 +3435,58 @@
       "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Предел анализатора и отказ наблюдения",
+          "location": "internal/reviewaudit/progress.go:77",
+          "observation": "Открытое ограничение сохраняет analyzer_limited_checks, отказ попытки получает отдельный счётчик observation_failed_checks.",
+          "result": "checked"
+        },
+        {
+          "object": "Причина ожидания",
+          "location": "internal/reviewaudit/observation_failure.go:197",
+          "observation": "Один код и сообщение из ObservationNeed передаются в JSON прогресса, частичный итог и статус.",
+          "result": "checked"
+        },
+        {
+          "object": "Набор проверок",
+          "location": "internal/reviewaudit/progress.go:63",
+          "observation": "Подпроверки отражаются в отдельных числах, закрытые цели соотносятся с количеством целей.",
+          "result": "checked"
+        }
+      ],
       "id": "common-style:STYLE-003",
-      "reason": "",
-      "result": "pending",
+      "reason": "Одинаковые понятия используются одинаково в состоянии и потребителях.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Дедлайн наблюдений",
+          "location": "tools/agentctl/attest.go:297",
+          "observation": "Лимит объявлен в единицах time.Minute и применяется через контекст с Deadline.",
+          "result": "checked"
+        },
+        {
+          "object": "Свежесть параметров",
+          "location": "internal/reviewaudit/resume.go:135",
+          "observation": "В штампе файловой политики время явно выражено в наносекундах UNIX.",
+          "result": "checked"
+        },
+        {
+          "object": "Привязка причины",
+          "location": "internal/reviewaudit/observation_failure.go:35",
+          "observation": "В идентичность наблюдения входят база и вершина снимка, хеш отчёта в отдельном поле не смешивается с commit SHA.",
+          "result": "checked"
+        }
+      ],
       "id": "common-style:STYLE-004",
-      "reason": "",
-      "result": "pending",
+      "reason": "Предел времени, снимки и коды причин выражены отдельными формами.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется."
     },
@@ -3143,11 +3536,30 @@
       "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Фильтр целей",
+          "location": "tools/agentctl/attest.go:293",
+          "observation": "Поле Observation отделяет цель независимой публикации, список объектов явно ограничивает запрошенный набор.",
+          "result": "checked"
+        },
+        {
+          "object": "Известные причины",
+          "location": "internal/reviewaudit/observation_failure.go:16",
+          "observation": "Неразличающий контроль, недоступность и другие отказы представлены постоянными именами в данных состояния.",
+          "result": "checked"
+        },
+        {
+          "object": "Шаги файловой записи",
+          "location": "internal/reviewaudit/naming_write_json_durable.go:16",
+          "observation": "Число шагов дано именованным пределом. Из разбора функции видно, почему фиксированный порядок операций необходим.",
+          "result": "checked"
+        }
+      ],
       "id": "common-style:STYLE-010",
-      "reason": "",
-      "result": "pending",
+      "reason": "Существенные доусловия именованы в командах, состоянии и доказательствах.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает."
     },
@@ -3202,7 +3614,7 @@
                 "location": "tools/dashboard/task_audit_wait.go:31",
                 "text": "Из служебной записи wait берётся только публичная часть Status.",
                 "quote": "AuditWaitStatus is the part of the wait state shown on the task screen.",
-                "value": "\u0026wait.Status",
+                "value": "&wait.Status",
                 "verdict": "checked"
               }
             ],
@@ -3257,7 +3669,7 @@
                 "location": "internal/reviewaudit/naming_runtime_publication.go:181",
                 "text": "Исходник из Git помещён в frozen.cache и разбирается как body; слова сверяются по этому же cache.",
                 "quote": "Parse and check the words against the same immutable blob.",
-                "value": "\u0026frozen",
+                "value": "&frozen",
                 "verdict": "checked"
               }
             ],
@@ -3389,7 +3801,8 @@
       ],
       "files": [
         {
-          "path": "RULES.style.md"
+          "path": "RULES.style.md",
+          "reason": "Изменён текст существующего STYLE-001, его ID и названия символов проекта не меняются. В Markdown нет реализаций и комментариев к коду."
         },
         {
           "path": "docs/tasks/DK-1839-accept.sh"
@@ -3614,10 +4027,12 @@
           "path": "kit/skills/review/audit_progress_test.py"
         },
         {
-          "path": "kit/skills/review/naming-audit.md"
+          "path": "kit/skills/review/naming-audit.md",
+          "reason": "Текст инструкции для ревьювера и примеры существующих структур; объявлений кода и комментариев в изменённом Markdown нет."
         },
         {
-          "path": "tools/agentctl/README.md"
+          "path": "tools/agentctl/README.md",
+          "reason": "Изменён публичный текст контракта attest, сами флаги и операции определены в Go-команде, в Markdown нет объектов кода."
         },
         {
           "path": "tools/agentctl/attest.go",
@@ -3650,7 +4065,8 @@
           "path": "tools/dashboard/static/app.js"
         },
         {
-          "path": "tools/dashboard/static/style.css"
+          "path": "tools/dashboard/static/style.css",
+          "reason": "Добавлено одно правило .audit-wait без комментария. Соседний сохранённый комментарий документирует отдельную коробку чипов."
         },
         {
           "path": "tools/dashboard/task_audit_wait.go"
@@ -3679,7 +4095,8 @@
           "path": "tools/dashboard/testdata/task_audit_wait_browser.mjs"
         },
         {
-          "path": "tools/taskctl/README.md"
+          "path": "tools/taskctl/README.md",
+          "reason": "Документация существующих входов review; изменённый текст не объявляет самостоятельных символов или комментариев к коду."
         },
         {
           "path": "tools/taskctl/reviewaudit.go"
@@ -4469,7 +4886,7 @@
       "reason": "",
       "result": "pending",
       "source": "common-tests",
-      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
     },
     {
       "applicability": "applicable",
@@ -4746,7 +5163,7 @@
       "reason": "Новая проекция включается в существующий ответ карточки.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -\u003e runProc (`tools/dashboard/tasks.go`)."
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
     },
     {
       "applicability": "not_applicable",
@@ -4895,7 +5312,7 @@
       "reason": "Перенос нового домена не требуется, расширен существующий статус задач.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
     },
     {
       "applicability": "not_applicable",
@@ -5029,7 +5446,7 @@
       "reason": "Тесты размещены у соответствующих модулей.",
       "result": "checked",
       "source": "project-style",
-      "text": "- Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
     },
     {
       "applicability": "applicable",
@@ -5060,11 +5477,30 @@
       "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Перенос заказа и записи в цикле",
+          "location": "internal/reviewaudit/refresh_test.go:15",
+          "observation": "regcheck на отдельных снимках подтвердил отказ на исходном коде и прохождение на исправлениях 1b4c14d29. Независимые пробы через overlay повторили красный и зелёный исходы.",
+          "result": "checked"
+        },
+        {
+          "object": "Общий срок",
+          "location": "tools/agentctl/attest_test.go:76",
+          "observation": "regcheck подтвердил расхождение дедлайнов на прежней реализации и совпадение после исправления.",
+          "result": "checked"
+        },
+        {
+          "object": "Восстановление диагностики",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:311",
+          "observation": "Тест отдельно подтверждает причины успешных и неуспешных наблюдений. Контроль с отключённым сохранением воспроизводит прежнее расхождение статусов.",
+          "result": "checked"
+        }
+      ],
       "id": "project-style:block-f4f0c16e8ec594dc",
-      "reason": "",
-      "result": "pending",
+      "reason": "Проверены красные и зелёные прогоны найденных регрессий.",
+      "result": "checked",
       "source": "project-style",
       "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`."
     },

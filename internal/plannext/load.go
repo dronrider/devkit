@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -217,7 +216,6 @@ func (s *task) readTree() error {
 		return nil
 	}
 	s.paths = strings.FieldsFunc(paths+dirty+untracked, func(r rune) bool { return r == 0 })
-	s.paths = slices.DeleteFunc(s.paths, trace.PlanMetadata)
 	s.diffKnown = len(s.paths) > 0
 	s.ctx.DocsBranch = s.diffKnown
 	for _, path := range s.paths {
@@ -247,7 +245,6 @@ func (s *task) readMergedTree() error {
 	raw, err := git(s.root, "diff", "--no-ext-diff", "--name-only", "-z", base, head, "--")
 	if err == nil {
 		s.paths = strings.FieldsFunc(raw, func(r rune) bool { return r == 0 })
-		s.paths = slices.DeleteFunc(s.paths, trace.PlanMetadata)
 		s.diffKnown = true
 		docs, err := merged.CommitsDocsOnly(s.root, shas)
 		s.ctx.DocsBranch = err == nil && docs

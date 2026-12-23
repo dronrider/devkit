@@ -80,6 +80,8 @@ func (s *task) evidence(step plans.Stage) outcome {
 		return transition(Stopped, "release_facts_missing", "Владелец операции ещё не подтвердил состояние выпуска.", "Сверить сохранённую операцию выпуска штатной командой.")
 	}
 	if reportable(step) {
+		resume = "После выполнения запишите итог: agentctl plan record " + s.id + " " + step.Key +
+			" --progress <отпечаток> --outcome passed --note <результат>."
 		r, ok := s.facts.Results[step.Key]
 		if ok && r.Track == s.track() && (r.Tree == "" || r.Tree == s.subject) {
 			switch r.Outcome {

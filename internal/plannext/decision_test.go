@@ -149,6 +149,14 @@ func TestWorktreeCardAndUnrelatedMain(t *testing.T) {
 	want(t, tree, Done, "")
 }
 
+func TestExplicitCardPathsAreApplicable(t *testing.T) {
+	stages := step("card", trace.WordWord, plans.ConfirmAuto) + "paths = [\"docs/tasks/**\"]\n"
+	root, tree := fixture(t, stages, true)
+	want(t, root, Waiting, "card")
+	put(t, tree, "docs/tasks/"+sampleID+".md", "# Карточка\n\nПравка постановки.\n")
+	want(t, root, Ready, "card")
+}
+
 func TestApprovalAndHoldRemainControls(t *testing.T) {
 	root, tree := fixture(t, step("approval", trace.WordWord, plans.ConfirmManual), true)
 	initial := want(t, root, Question, "approval")

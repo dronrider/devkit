@@ -17,6 +17,8 @@ import (
 // задачи и кому доверена кнопка слияния.
 type pipelineState struct {
 	inProgress []string
+	blocked    []string
+	backlog    int
 	check      []string
 	// Строки Check, разобранные по тому, кто их сдаёт: waiting это виды user
 	// и mixed вместе с видом в скобках, agentSmoked это агентские строки с
@@ -82,6 +84,9 @@ func nextStep(st pipelineState) string {
 		return "следующий шаг: выкатить поезд (shipctl ship), в нём " + strings.Join(st.train, ", ")
 	case len(st.inProgress) > 0:
 		return mergeFork(st.inProgress, st.autonomous)
+	case len(st.blocked) > 0 && st.backlog == 0:
+		return "следующий шаг: снять блокировку по " + strings.Join(st.blocked, ", ") +
+			". Причина доступна в agentctl plan next <ID>."
 	}
 	return "следующий шаг: взять задачу с доски (taskctl list, дальше taskctl move <ID> in-progress)"
 }
@@ -141,6 +146,13 @@ func mergeFork(ids []string, autonomous bool) string {
 	}
 	return head + ", а слияние за пользователем: в " + deployConfigPath +
 		" стоит autonomous = false, перед ожиданием прочитать решение по задаче командой agentctl plan next <ID>"
+}
+
+func nextAfterShipment(root string, b *board, ids []string) string {
+	if lines := taskDecisionLines(root, ids); len(lines) == len(ids) && len(lines) > 0 {
+		return strings.Join(lines, "\n")
+	}
+	return nextAfterMerge(b, ids)
 }
 
 // nextAfterMerge говорит, чем задача сдаётся после слияния и выката. Совет

@@ -554,17 +554,11 @@ func main() {
 		progress := fs.String("progress", "", "отпечаток решения для записи результата")
 		outcome := fs.String("outcome", "", "started, passed или failed")
 		note := fs.String("note", "", "конкретный результат этапа")
-		planArgs := args[1:]
-		var command []string
-		if len(planArgs) > 0 && planArgs[0] == "test" {
-			for i, arg := range planArgs {
-				if arg == "--" {
-					command, planArgs = planArgs[i+1:], planArgs[:i]
-					break
-				}
-			}
-		}
+		planArgs, command := splitPlanCommand(args[1:])
 		pos := frame.ParseArgs(fs, planArgs)
+		if len(pos) > 0 && pos[0] != "test" {
+			pos = append(pos, command...)
+		}
 		needArgs(pos, 1, -1, "plan set|step|done|show|templates [<пункт>...] [--sid <ID>] [--label <метка>] [--force] [--template <имя>] [--dump <имя>]")
 		switch pos[0] {
 		case "next":

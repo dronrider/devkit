@@ -8,6 +8,15 @@ import (
 	"github.com/dronrider/devkit/internal/plannext"
 )
 
+func splitPlanCommand(args []string) ([]string, []string) {
+	for i, arg := range args {
+		if arg == "--" {
+			return args[:i], args[i+1:]
+		}
+	}
+	return args, nil
+}
+
 func planNext(start, id string, asJSON bool) (string, error) {
 	root, err := findRoot(start)
 	if err != nil {

@@ -262,6 +262,7 @@ func TestNextStep(t *testing.T) {
 		want string
 	}{
 		{"пусто", pipelineState{}, "взять задачу с доски"},
+		{"только блокировка", pipelineState{blocked: []string{"XR-001"}}, "снять блокировку по XR-001"},
 		{"работа при autonomous", pipelineState{inProgress: []string{"XR-001"}, autonomous: true},
 			"слить самому (shipctl merge <ID>)"},
 		{"работа без autonomous", pipelineState{inProgress: []string{"XR-001"}},

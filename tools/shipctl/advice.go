@@ -77,7 +77,7 @@ func nextStep(st pipelineState) string {
 		return "следующий шаг: чинить прод по " + strings.Join(st.failed, ", ") +
 			" (shipctl revert <ID> либо форвард-фикс), зависимые задачи ждут починки, независимые можно сливать и выкатывать"
 	case len(st.decisions) > 0:
-		return strings.Join(st.decisions, "\n")
+		return joinDecisionLines(st.decisions)
 	case len(st.check) > 0:
 		return checkStep(st)
 	case len(st.train) > 0:
@@ -89,6 +89,14 @@ func nextStep(st pipelineState) string {
 			". Причина доступна в agentctl plan next <ID>."
 	}
 	return "следующий шаг: взять задачу с доски (taskctl list, дальше taskctl move <ID> in-progress)"
+}
+
+func joinDecisionLines(lines []string) string {
+	line := lines[0]
+	for _, decision := range lines[1:] {
+		line += " | " + strings.TrimPrefix(decision, "следующий шаг: ")
+	}
+	return line
 }
 
 func taskDecisionLines(root string, groups ...[]string) []string {
@@ -150,7 +158,7 @@ func mergeFork(ids []string, autonomous bool) string {
 
 func nextAfterShipment(root string, b *board, ids []string) string {
 	if lines := taskDecisionLines(root, ids); len(lines) == len(ids) && len(lines) > 0 {
-		return strings.Join(lines, "\n")
+		return joinDecisionLines(lines)
 	}
 	return nextAfterMerge(b, ids)
 }

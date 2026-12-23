@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dronrider/devkit/internal/plans"
 )
 
 // writeDeploy кладёт обвязку выката проекта с нужным значением флага
@@ -50,49 +52,36 @@ func TestAutonomousFlag(t *testing.T) {
 	}
 }
 
-// TestNextAfterMove: у каждого статуса своя подсказка, и подсказка взятия в
-// работу называет ветку autonomous вместе со значением флага.
+// TestNextAfterMove checks the advisory for older in-progress tasks without a snapshot.
 func TestNextAfterMove(t *testing.T) {
 	root := setup(t)
-	cases := []struct {
-		target string
-		want   string
-	}{
-		{SectInProgress, "shipctl start XR-005"},
-		{SectCheck, "docs/tasks/XR-005.md"},
-		{SectBlocked, "снять блокер"},
-		{SectBacklog, "ждёт очереди в Backlog"},
+	const id = "XR-005"
+	missing := nextAfterMove(root, id, SectInProgress)
+	if !strings.HasPrefix(missing, "следующий шаг: ") || strings.Contains(missing, "\n") ||
+		!strings.Contains(missing, "taskctl plan XR-005 --restore") {
+		t.Fatalf("подсказка восстановления: %q", missing)
 	}
-	for _, c := range cases {
-		got := nextAfterMove(root, "XR-005", c.target)
-		if !strings.HasPrefix(got, "следующий шаг") {
-			t.Errorf("%s: подсказка без общего зачина: %q", c.target, got)
-		}
-		if !strings.Contains(got, c.want) {
-			t.Errorf("%s: жду %q, получил %q", c.target, c.want, got)
-		}
+	board, err := os.ReadFile(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	// Сдача это Check, а не написанный код: на этом месте встал живой прогон
-	// DK-180, и слова про сдачу обязаны прозвучать при взятии в работу.
-	inProg := nextAfterMove(root, "XR-005", SectInProgress)
-	if !strings.Contains(inProg, "Check") {
-		t.Fatalf("подсказка взятия в работу не называет сдачу: %q", inProg)
+	if _, err := cmdPlan(root, id, PlanParams{Restore: "Задача начата до сохранения плана"}); err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(inProg, "autonomous = false") || !strings.Contains(inProg, deployConfigPath) {
-		t.Fatalf("без конфига развилка слияния не за пользователем: %q", inProg)
+	restored, err := plans.ReadTask(root, id)
+	if err != nil || restored == nil || restored.Current().Reason == "" {
+		t.Fatalf("восстановленный снимок: %+v, %v", restored, err)
 	}
-	writeDeploy(t, root, "deploy = echo катим\nautonomous = true\n")
-	inProg = nextAfterMove(root, "XR-005", SectInProgress)
-	if !strings.Contains(inProg, "autonomous = true") || !strings.Contains(inProg, "Слияние зовёт агент сам") {
-		t.Fatalf("при autonomous = true развилка не за агентом: %q", inProg)
+	after, err := os.ReadFile(boardPath(root))
+	if err != nil || string(board) != string(after) {
+		t.Fatalf("восстановление изменило строку доски: %v", err)
 	}
-
-	// Перевод в Check называет обе ветки сценария: пометка стоит прозой в
-	// файле задачи, и выбрать за автора утилита не может.
-	check := nextAfterMove(root, "XR-005", SectCheck)
-	if !strings.Contains(check, "агентский") || !strings.Contains(check, "пользовательский") {
-		t.Fatalf("перевод в Check не называет ветки сценария: %q", check)
+	if _, err := cmdPlan(root, id, PlanParams{Restore: "Повторный ввод"}); err == nil {
+		t.Fatal("восстановление перезаписало существующий план")
+	}
+	next := nextAfterMove(root, id, SectInProgress)
+	if !strings.Contains(next, "agentctl plan next "+id) || !strings.Contains(next, "[plan]") {
+		t.Fatalf("после восстановления не показан этап: %q", next)
 	}
 }
 
@@ -105,7 +94,7 @@ func TestMoveAndClosePrintNextStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := msg[strings.LastIndex(msg, "\n")+1:]
-	if !strings.HasPrefix(last, "следующий шаг: код в дереве задачи (shipctl start XR-002)") {
+	if !strings.HasPrefix(last, "следующий шаг: XR-002 [") || !strings.Contains(last, "agentctl plan next XR-002") {
 		t.Fatalf("move не печатает следующий шаг: %q", msg)
 	}
 
@@ -113,7 +102,8 @@ func TestMoveAndClosePrintNextStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "следующий шаг: прогнать сценарий проверки") {
+	last = msg[strings.LastIndex(msg, "\n")+1:]
+	if !strings.HasPrefix(last, "следующий шаг: XR-002 [") || !strings.Contains(last, "agentctl plan next XR-002") {
 		t.Fatalf("перевод в Check без подсказки: %q", msg)
 	}
 

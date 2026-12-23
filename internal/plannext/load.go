@@ -51,7 +51,7 @@ func Advice(root, id string) (string, bool) {
 	if err != nil || d.Reason.Code == "backlog" {
 		return "", false
 	}
-	return "следующий шаг: " + d.Text() + " Команда: agentctl plan next " + id, true
+	return "следующий шаг: " + strings.Join(strings.Fields(d.Text()), " ") + " Команда: agentctl plan next " + id, true
 }
 
 func load(root, id string) (*task, error) {
@@ -140,7 +140,9 @@ func (s *task) readBoard() error {
 		return nil
 	}
 	if s.snapshot == nil {
-		s.stop("snapshot_missing", fmt.Errorf("у %s нет сохранённого плана", s.id))
+		s.fatal = transition(Stopped, "snapshot_missing", "У задачи нет сохранённого плана.",
+			"Найдите снимок в истории Git. Если снимок не создавался, согласуйте шаблон и явно сохраните его: taskctl plan "+
+				s.id+" --restore <причина>.")
 		return nil
 	}
 	s.ctx.TaskType = s.snapshot.TaskType

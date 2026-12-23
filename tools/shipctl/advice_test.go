@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"github.com/dronrider/devkit/internal/plans"
 	"os"
 	"path/filepath"
 	"strings"
@@ -304,30 +306,37 @@ func TestStatusNextStep(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg, "")
 	write(t, root, ".devkit/deploy.local", "deploy = echo катим\nautonomous = true\n")
-	msg, err := cmdStatus(root)
+	lastLine := func() string {
+		t.Helper()
+		msg, err := cmdStatus(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := msg[strings.LastIndex(msg, "\n")+1:]
+		if !strings.HasPrefix(last, "следующий шаг") {
+			t.Fatalf("последняя строка status не про следующий шаг:\n%s", msg)
+		}
+		return last
+	}
+	if last := lastLine(); !strings.Contains(last, "taskctl plan XR-001 --restore") {
+		t.Fatalf("нет действия для восстановления снимка: %q", last)
+	}
+	tpl, err := plans.Parse("bug.toml", "title = \"Проба\"\n[unusual]\ntitle = \"Сверка\"\nby = \"сам\"\ntrace = \"слово\"\nconfirm = \"manual\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(msg, "\n")
-	last := lines[len(lines)-1]
-	if !strings.HasPrefix(last, "следующий шаг") {
-		t.Fatalf("последняя строка status не про следующий шаг:\n%s", msg)
+	data, err := json.Marshal(plans.NewSnapshot("XR-001", "bug", "agent", tpl, time.Now()))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(last, "shipctl merge <ID>") || !strings.Contains(last, "autonomous = true") {
-		t.Fatalf("при autonomous = true не назван merge своими силами: %q", last)
+	path, _ := plans.TaskPath("XR-001")
+	write(t, root, path, string(data))
+	if last := lastLine(); !strings.Contains(last, "XR-001 [unusual]") || !strings.Contains(last, "(ready)") {
+		t.Fatalf("доступный проектный этап не назван: %q", last)
 	}
-	if !strings.Contains(last, "XR-001") {
-		t.Fatalf("подсказка не называет задачу в работе: %q", last)
-	}
-
-	// Снятый флаг разворачивает развилку на пользователя.
 	write(t, root, ".devkit/deploy.local", "deploy = echo катим\nautonomous = false\n")
-	msg, err = cmdStatus(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(msg, "слияние за пользователем") || !strings.Contains(msg, "autonomous = false") {
-		t.Fatalf("при autonomous = false развилка не за пользователем:\n%s", msg)
+	if last := lastLine(); !strings.Contains(last, "XR-001 [unusual]") || !strings.Contains(last, "(question)") {
+		t.Fatalf("ожидание согласия не названо: %q", last)
 	}
 }
 

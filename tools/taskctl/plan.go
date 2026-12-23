@@ -16,10 +16,11 @@ import (
 
 // PlanParams это аргументы команды plan.
 type PlanParams struct {
-	Name   string
-	Off    bool
-	Revise string
-	Commit CommitOpts
+	Name    string
+	Off     bool
+	Revise  string
+	Restore string
+	Commit  CommitOpts
 }
 
 // planSetLoad читает набор шаблонов обоих слоёв от корня доски.
@@ -92,7 +93,10 @@ func cmdPlan(root, id string, p PlanParams) (string, error) {
 	if row == nil {
 		return "", fmt.Errorf("%s нет на доске", id)
 	}
-	if p.Revise != "" {
+	if p.Revise != "" && p.Restore != "" {
+		return "", fmt.Errorf("--restore нельзя сочетать с --revise")
+	}
+	if p.Revise != "" || p.Restore != "" {
 		return reviseTaskPlan(root, row, p)
 	}
 	snapshot, err := plans.ReadTask(root, id)

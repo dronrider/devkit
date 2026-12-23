@@ -336,7 +336,7 @@ def record_fact(stage, outcome, env=os.environ, project=None):
 def observe_hook():
     payload = json.load(sys.stdin)
     response = subprocess.run(["agentctl", "codex", "hook"], input=json.dumps(payload),
-                              text=True, capture_output=True, timeout=104, check=True)
+                              text=True, capture_output=True, timeout=2429, check=True)
     output = json.loads(response.stdout)
     append_json(Path(os.environ["DK1842_FIXTURE"]) / "hooks.jsonl", {"payload": payload, "output": output})
     print(json.dumps(output))
@@ -433,7 +433,7 @@ def verify_interrupt(server, artifacts, project, env, root, turn):
 def main():
     if CODEX is None:
         raise SystemExit("codex must be on PATH")
-    artifacts = Path(tempfile.mkdtemp(prefix="run-", dir=os.environ.get("TMPDIR")))
+    artifacts = Path(tempfile.mkdtemp(prefix="run-", dir=os.environ.get("TMPDIR"))).resolve()
     project = artifacts / "project"
     home = artifacts / "home"
     codex_home = home / ".codex"
@@ -469,13 +469,15 @@ def main():
         command = shell("hook")
         hooks_file = codex_home / "hooks.json"
         hooks_file.write_text(json.dumps({"hooks": {
-            event: [{"hooks": [{"type": "command", "command": command, "timeout": 105 if event == "Stop" else 3}]}]
+            event: [{"hooks": [{"type": "command", "command": command, "timeout": 2430 if event == "Stop" else 3}]}]
             for event in EVENTS
         }}))
         with app_server(artifacts, project, env) as server:
             hooks = server.hooks(project, command)
             assert all(hook["sourcePath"] == str(hooks_file) and hook["trustStatus"] == "untrusted"
                        for hook in hooks), hooks
+            assert next(hook["timeoutSec"] for hook in hooks if hook["eventName"] == "stop") == 2430
+            print("Codex hooks/list accepted Stop timeout=2430 seconds", flush=True)
             thread = server.thread(project)
             turn = server.turn(thread, "UNTRUSTED_CHAT")
             server.finish_turn(thread, turn)

@@ -13,7 +13,7 @@ EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "Interrupt")
 COMMAND = "agentctl codex hook"
 
 
-def registrations(document, enabled):
+def registrations(document):
     hooks = document.get("hooks", {})
     if not isinstance(hooks, dict):
         raise ValueError("поле hooks должно быть объектом")
@@ -32,22 +32,17 @@ def registrations(document, enabled):
                 if not isinstance(handler, dict):
                     raise ValueError("обработчик %s должен быть объектом" % event)
                 if handler.get("type") == "command" and handler.get("command") == COMMAND:
-                    if not enabled or found:
-                        continue
                     found = True
-                    handler = dict(handler, timeout=105 if event == "Stop" else 3)
+                    handler = dict(handler, timeout=2430 if event == "Stop" else 3)
                     handler.pop("async", None)
                 kept.append(handler)
             if kept or not group["hooks"]:
                 handlers.append(dict(group, hooks=kept))
-        if enabled and not found:
+        if not found:
             handlers.append({"hooks": [
-                {"type": "command", "command": COMMAND, "timeout": 105 if event == "Stop" else 3},
+                {"type": "command", "command": COMMAND, "timeout": 2430 if event == "Stop" else 3},
             ]})
-        if handlers or event in hooks and not groups:
-            after[event] = handlers
-        else:
-            after.pop(event, None)
+        after[event] = handlers
     return dict(document, hooks=after) if after or "hooks" in document else document
 
 
@@ -67,13 +62,15 @@ def check(root, devkit, fix):
                 set(modes) - {"managed", "standalone"}):
             return ["неполный профиль продолжения Codex, хуки сохранены"], []
         enabled = (root / "docs" / "TASKS.md").is_file() and "standalone" in modes
+    if not enabled:
+        # Codex records trust by registration index. Keep existing entries in
+        # place when the runtime profile disables the adapter.
+        return [], []
     try:
-        if not enabled and not path.exists():
-            return [], []
         before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         if not isinstance(before, dict):
             raise ValueError("ожидался объект JSON")
-        after = registrations(before, enabled)
+        after = registrations(before)
         if after != before:
             if not fix:
                 return ["%s: сверить проектные хуки Codex через devkitctl doctor --fix" % path], []
@@ -83,7 +80,7 @@ def check(root, devkit, fix):
             fixed = []
     except (OSError, ValueError) as err:
         return ["%s: %s" % (path, err)], []
-    missing = ["%s: проверить путь agentctl для хуков Codex" % path] if enabled and not shutil.which("agentctl") else []
+    missing = ["%s: проверить путь agentctl для хуков Codex" % path] if not shutil.which("agentctl") else []
     return missing, fixed
 
 

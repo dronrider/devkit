@@ -185,6 +185,12 @@ func codexHook(input codexInput) (codexOutput, error) {
 	if session.Client != 0 && codexClientPID() != session.Client {
 		return empty, nil
 	}
+	if input.Event != "Interrupt" {
+		ok, err := continuationEngine().Supported(root, codexRequest(input.Session, "status", nil).Source)
+		if err != nil || !ok {
+			return empty, err
+		}
+	}
 	if input.Event == "UserPromptSubmit" && input.Turn != "" && input.Turn != session.Turn {
 		session.Turn = input.Turn
 		if session.Binding != nil && session.Question != "" && strings.TrimSpace(input.Prompt) != "" {
@@ -251,19 +257,24 @@ func restoreCodexSession(root, path string, session codexSession, id string) err
 func codexStop(root, path string, session codexSession, input codexInput) (codexOutput, error) {
 	req := codexRequest(input.Session, "event", session.Binding)
 	req.Event = &continuation.Event{Kind: "codex_stop", ID: "codex-stop-" + input.Turn, TurnID: input.Turn}
-	deadline := time.Now().Add(90 * time.Second)
+	liveDeadline := time.Now().Add(40 * time.Minute)
+	unverifiedDeadline := time.Now().Add(90 * time.Second)
 	for {
 		res, err := continuationEngine().Handle(root, session.Task, req)
 		if err != nil {
 			return codexOutput{}, err
 		}
-		if res.Outcome == "wait" && res.WaitID != "" && res.ReasonCode == "step_running" {
+		if res.Outcome == "wait" && res.WaitID != "" && (res.ReasonCode == "worker_running" || res.ReasonCode == "step_running" || res.ReasonCode == "worker_unverified") {
+			deadline := unverifiedDeadline
+			if res.ReasonCode == "worker_running" {
+				deadline = liveDeadline
+			}
 			if time.Now().Before(deadline) {
 				current, err := readCodexSession(path)
 				if err != nil || current.Turn != input.Turn {
 					return codexOutput{}, err
 				}
-				time.Sleep(500 * time.Millisecond)
+				time.Sleep(2 * time.Second)
 				continue
 			}
 			end := codexRequest(input.Session, "event", session.Binding)

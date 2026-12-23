@@ -17,8 +17,8 @@ func (r *run) codexStop(d plannext.Decision) Response {
 	if d.State == plannext.Waiting {
 		return res
 	}
-	sameOperation := d.StepKey != nil && *d.StepKey == r.Stage && r.Delivery != nil && operation(d)
-	if d.State != plannext.Ready || d.Progress == r.Progress || sameOperation {
+	sameAssignment := d.StepKey != nil && *d.StepKey == r.Stage && r.Delivery != nil
+	if d.State != plannext.Ready || d.Progress == r.Progress || sameAssignment {
 		r.Active = false
 		if res.Outcome == "bound" || res.Outcome == "wait" && res.WaitID == "" {
 			res.Outcome, res.ReasonCode = "wait", "no_progress"

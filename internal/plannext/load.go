@@ -33,6 +33,7 @@ type task struct {
 	fatal                              outcome
 	hold                               *Hold
 	ask                                *Request
+	handoff                            *taskstate.Handoff
 	facts                              facts
 }
 
@@ -164,6 +165,7 @@ func (s *task) readControls() {
 			s.stop("run_unavailable", err)
 			return
 		}
+		s.handoff = state.Handoff
 		if state.Stopped {
 			s.hold = &Hold{State: Stopped, Code: "explicit_stop", Message: "Работа остановлена пользователем.", Resume: "Явно возобновить задачу."}
 			return

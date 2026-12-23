@@ -1,9 +1,15 @@
 package continuation
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/dronrider/devkit/internal/plannext"
+	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/taskstate"
 )
 
 func TestCodexStopUsesSavedProgressInSameTurn(t *testing.T) {
@@ -80,5 +86,41 @@ func TestCodexRestoreReleasesOnlyLostInitialTurn(t *testing.T) {
 	}
 	if again := call(t, engine, root, codex, "resume", nil, nil); again.Outcome != "wait" {
 		t.Fatal(again)
+	}
+}
+
+func TestCodexWaitsForLiveReviewWithoutCreditingIt(t *testing.T) {
+	plan := strings.Replace(step("review", "review", "auto"), "by = \"сам\"", "by = \"субагент\"", 1)
+	engine, root := fixture(t, plan)
+	binding := call(t, engine, root, codex, "bind", nil, nil).Binding
+	const work = "review-worker"
+	canonical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stage.OpenWork(engine.Home, canonical, taskID, stage.Review, "independent", work, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	stop := &Event{Kind: "codex_stop", ID: "review-stop", TurnID: "one-turn"}
+	if got := call(t, engine, root, codex, "event", binding, stop); got.ReasonCode != "worker_unverified" {
+		t.Fatal(got)
+	}
+	if err := taskstate.RegisterHandoff(engine.Home, root, taskID, taskstate.Handoff{
+		Work: work, Kind: stage.Review, Round: 1, Tree: root, Harness: "codex", WorkerPID: os.Getpid(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := call(t, engine, root, codex, "event", binding, stop); got.Outcome != "wait" || got.ReasonCode != "worker_running" || got.WaitID == "" {
+		t.Fatal(got)
+	}
+	if err := taskstate.ReturnHandoff(engine.Home, root, taskID, work, taskstate.HandoffReturn{}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := plannext.Decide(root, taskID)
+	if err != nil || d.State != plannext.Ready || d.Reason.Code != "review_required" {
+		t.Fatalf("review without a verdict must still be required: %+v %v", d, err)
+	}
+	if got := call(t, engine, root, codex, "event", binding, stop); got.Outcome == "dispatch" {
+		t.Fatal(got)
 	}
 }

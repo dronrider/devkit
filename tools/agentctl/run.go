@@ -523,10 +523,10 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 		}()
 	}
 	var started func(int)
-	if work != "" && kind == stage.Review {
+	if work != "" {
 		started = func(pid int) {
 			if err := taskstate.RecordHandoffWorker(home, main, id, work, pid); err != nil {
-				fmt.Fprintf(errw, "процесс ревью %s не записан: %v\n", work, err)
+				fmt.Fprintf(errw, "процесс исполнителя %s не записан: %v\n", work, err)
 			}
 		}
 	}

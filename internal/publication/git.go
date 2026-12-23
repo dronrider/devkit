@@ -98,10 +98,15 @@ func validSHA(sha string) bool {
 }
 
 func (e endpoint) tip(root, ref string) (string, error) {
-	result, err := e.run(root, "ls-remote", "--refs", "--exit-code", "--", e.name, ref)
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return "", fmt.Errorf("неверный срок сверки origin; проверьте DEVKIT_GIT_TIMEOUT")
+	}
+	result, err := gitrun.RunRawEnv(root,
+		[]string{"ls-remote", "--refs", "--exit-code", "--", e.name, ref}, e.env, limit)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
-			return "", fmt.Errorf("истёк срок чтения %s на origin; проверьте доступ или увеличьте DEVKIT_GIT_TIMEOUT", ref)
+			return "", fmt.Errorf("git ls-remote не кончился за %s при чтении %s на origin; проверьте учётку и доступ или увеличьте DEVKIT_GIT_TIMEOUT", limit, ref)
 		}
 		var status *exec.ExitError
 		if errors.As(err, &status) {

@@ -46,6 +46,8 @@ class TestJudged(unittest.TestCase):
 
     def test_permission_lifts(self):
         self.assertEqual(hook.judged("DEVKIT_PUSH_OK=1 git push"), "")
+        self.assertEqual(hook.judged("DEVKIT_PUSH_OK=1 gh pr create --title x"), "")
+        self.assertEqual(hook.judged("DEVKIT_PUSH_OK=1 glab mr create --title x"), "")
 
     def test_own_call_is_not_judged(self):
         self.assertEqual(hook.judged("shipctl push --check-only a1b2c3d e4f5a6b"), "")

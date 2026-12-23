@@ -75,8 +75,9 @@ PARK_WHY = "стенд: голова отработала свои проход�
 
 # Подставной выкат и тесты временного проекта: обе команды на самом python3,
 # метка выката ложится в каталог проекта.
-DEPLOY_CMD = "python3 -c \"open('.devkit/waitcheck-deployed','w').close()\""
-TEST_CMD = "python3 -I " + selfcheck.WAIT_TEST
+DEPLOY_MARKER = ".devkit/waitcheck-deployed"
+DEPLOY_CMD = "python3 -c \"open('%s','w').close()\"" % DEPLOY_MARKER
+TEST_CMD = "python3 -I " + selfcheck.fixture_work(DEP)[1]
 
 # Пары окружения стенда. Уведомления выключены: звать человека к синтетической
 # задаче незачем. Пауза между проходами снимается, а шаг ожидания оставляется
@@ -313,17 +314,18 @@ def board_sect(cmd_run, proj, task):
 def project(cmd_run, proj, log):
     """Временный проект: подключение, игноры, origin, подставной выкат.
 
-    Голый репозиторий под origin нужен тем же, чем в selfcheck. Autonomous
-    поднимает пуш при переводе доски и при слиянии, и без origin стенд умирал
-    бы на первом же движении строки.
+    Bare origin начинается с ветки временного проекта. Он принимает
+    синхронизацию доски и публикацию кода во время отдельного выпуска.
     """
     rc, out = cmd_run(["devkitctl", "new", "--prefix", PREFIX, "-C", str(proj)])
     if rc != 0:
         return rc, out
-    cmd_run(["git", "-C", str(proj), "add", "--", ".gitignore"])
-    cmd_run(["git", "-C", str(proj), "commit", "-q", "-m",
-             "chore: %s игноры машинных файлов devkit" % FUNNEL])
-    selfcheck.bare_origin(lambda args, cwd=None: cmd_run(args, cwd), proj)
+    rc, out = selfcheck.commit_ignores(cmd_run, proj, FUNNEL)
+    if rc != 0:
+        return rc, out
+    rc, out = selfcheck.bare_origin(cmd_run, proj)
+    if rc != 0:
+        return rc, out
     deploy_stub(proj)
     log("  проект: ок")
     return 0, out
@@ -435,16 +437,7 @@ def task_work(cmd_run, task, tree, devkit):
     иначе инвентарь правил у них разъедется.
     """
     runner = lambda args, cwd=None: cmd_run(args, cwd)
-    work = Path(tree) / "src" / (task.lower() + ".txt")
-    work.parent.mkdir(parents=True, exist_ok=True)
-    work.write_text("работа %s\n" % task, encoding="utf-8")
-    # Тест рядом с правкой: ворота слияния спрашивают его у всякой ветки с
-    # кодом, и синтетическая задача проходит их наравне с настоящей.
-    test = Path(tree) / "src" / (task.lower().replace("-", "_") + "_test.py")
-    test.write_text(selfcheck.WAIT_TEST_BODY, encoding="utf-8")
-    cmd_run(["git", "-C", str(tree), "add", "--", "src"])
-    rc, out = cmd_run(["git", "-C", str(tree), "commit", "-q", "-m",
-                       "feat: %s работа задачи" % task])
+    rc, out = selfcheck.commit_work(cmd_run, tree, task)
     if rc != 0:
         return rc, out
     rc, out = selfcheck.write_scenario(runner, tree, task)
@@ -517,17 +510,30 @@ def event_wait(cmd_run, proj, home, mode_file, heads_log, devkit):
     why = woke(cmd_run, proj, home, heads_log, ARMED)
     if why:
         return step("%s не стартовала по слиянию %s: %s" % (ARMED, DEP, why), 1, merge_out)
+    marker = proj / DEPLOY_MARKER
+    if marker.exists():
+        return step("слияние предпосылки запустило выкат до отдельного выпуска", 1, merge_out)
+    # Подъём ждущей строки меняет main после слияния. Обкатываем
+    # предпосылку на составе, который ship проверит перед переводом в Check.
+    rc, out = selfcheck.rehearse_scenario(cmd_run, proj, DEP)
+    if rc != 0:
+        return step("обкатка предпосылки перед выпуском не прошла", rc, out)
+    rc, ship_out = cmd_run(["shipctl", "-C", str(proj), "ship"])
+    if rc != 0:
+        return step("выпуск предпосылки не прошёл", rc, ship_out)
+    if not marker.is_file():
+        return step("выпуск предпосылки не оставил метку выката", 1, ship_out)
     rc, verified = selfcheck.verify_fixture(cmd_run, proj, DEP)
     if rc != 0:
         return step("проверка выкаченной предпосылки не прошла", rc, verified)
-    # Слияние оставило выкат непроверенным, и отметку smoke в конвейере ставит
+    # Выпуск оставил выкат непроверенным, и отметку smoke в конвейере ставит
     # прогон проверяющего после выката (checkrun). Стенд зовёт тот же шаг сам,
     # как зовёт разбор долга: без отметки close отобьётся на непроверенном
     # выкате (DK-1363).
     rc, smoke_out = cmd_run(["shipctl", "-C", str(proj), "smoke", DEP])
     if rc != 0:
         return step("smoke предпосылки не отмечен", rc, smoke_out)
-    # Перевод в Check, которым заканчивается merge, открывает отметку долга.
+    # Перевод в Check, которым заканчивается ship, открывает отметку долга.
     # В конвейере хвост закрывает проверяющий по заказу checkrun, стенд зовёт
     # тот же шаг сам, и без него close отобьётся на открытой отметке.
     rc, debt_out = cmd_run(["taskctl", "-C", str(proj), "debt-done", DEP,
@@ -543,7 +549,7 @@ def event_wait(cmd_run, proj, home, mode_file, heads_log, devkit):
     if why:
         return step("%s не разбужена закрытием %s: %s" % (PARKED, DEP, why), 1, close_out)
     return step("слияние %s подняло %s, закрытие подняло %s"
-                % (DEP, ARMED, PARKED), 0, merge_out + "\n" + close_out)
+                % (DEP, ARMED, PARKED), 0, "\n".join((merge_out, ship_out, close_out)))
 
 
 def hand_merge(cmd_run, proj, task):
@@ -568,15 +574,14 @@ def hand_merge(cmd_run, proj, task):
     work.write_text("работа %s руками\n" % task, encoding="utf-8")
     cmd_run(["git", "-C", str(proj), "add", "--", "src"])
     rc, out = cmd_run(["git", "-C", str(proj), "commit", "-q", "-m",
-                       "feat: %s работа слита руками" % task])
+                       "chore: %s работа слита руками" % task])
     if rc != 0:
         return rc, out
     rc, out = cmd_run(["git", "-C", str(proj), "checkout", "-q", trunk])
     if rc != 0:
         return rc, out
-    # В origin слияние не уезжает. Рубеж пуша спрашивает у кода след ревью, а
-    # ревью синтетической ветки тут не при чём. До origin работу сам довезёт
-    # обход тика, он пушит доску своим разрешением.
+    # Тик читает локальное слияние. Выкат и публикация этой предпосылки
+    # для проверки ожидания не нужны.
     return cmd_run(["git", "-C", str(proj), "merge", "-q", "--no-ff", "-m",
                     "chore: %s ветка слита руками" % task, branch])
 
@@ -592,8 +597,8 @@ def tick_wait(cmd_run, proj, home, mode_file, heads_log):
     тем же способом, каким его читает обход тика.
     """
     mode_file.write_text(MODE_RECORD, encoding="utf-8")
-    # Предпосылка берётся в работу: рубеж пуша пропускает код только со строкой
-    # вне Backlog, и синтетическая ветка проходит его тем же порядком.
+    # Предпосылку берём в работу перед ручным локальным слиянием.
+    # watch.waiters найдёт её коммит в основной ветке временного проекта.
     rc, out = add_row(cmd_run, proj, HAND, "предпосылка, слитая руками",
                       status="in-progress")
     if rc != 0:

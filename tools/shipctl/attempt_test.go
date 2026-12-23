@@ -82,6 +82,14 @@ func attemptTrain(t *testing.T) string {
 	return root
 }
 
+func attachAttemptOrigin(t *testing.T, root string) {
+	t.Helper()
+	bare := addRemote(t, root)
+	base := gitT(t, root, "rev-parse", "deployed^{commit}")
+	gitT(t, bare, "update-ref", "refs/heads/main", base)
+	write(t, root, ".devkit/deploy.local", "autonomous = true\n")
+}
+
 func TestShipDeployAttemptCrash(t *testing.T) {
 	root := attemptTrain(t)
 	base := gitT(t, root, "rev-parse", "deployed^{commit}")
@@ -126,7 +134,7 @@ func TestShipDeployAttemptCrash(t *testing.T) {
 func TestShipDeployAttemptWriteFailure(t *testing.T) {
 	root := attemptTrain(t)
 	path := testAttemptPath(root)
-	addRemote(t, root)
+	attachAttemptOrigin(t, root)
 	hook := filepath.Join(root, ".git", "hooks", "pre-push")
 	if err := os.WriteFile(hook, []byte("#!/bin/sh\nmkdir -p '"+path+"'\n"), 0755); err != nil {
 		t.Fatal(err)

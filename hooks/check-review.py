@@ -214,17 +214,33 @@ def judge(command, tree):
     """Чем команда выносит код наружу и какую ссылку она пушит. Разрешение
     пользователя и вызов самой проверки снимают суд."""
     for segment in segments(command):
-        if PERMIT in segment or SELF in segment:
+        if SELF in segment:
             continue
         tokens = words(segment)
         if git_subcommand(tokens) == "push":
-            return "git push", push_ref(tree, tokens)
+            ref = push_ref(tree, tokens)
+            if PERMIT in segment and not protected_push(tree, ref):
+                continue
+            return "git push", ref
         name = request_of(tokens)
-        if name:
+        if name and PERMIT not in segment:
             # MR уходит из текущей ветки: её пушит и команда, и её судит
             # калитка DK-1324.
             return name, branch_ref(tree)
     return "", ""
+
+
+def protected_push(tree, ref):
+    if not tree or ref not in ("", "refs/heads/main", "refs/heads/master"):
+        return False
+    common = git_out(tree, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if (os.path.isfile(os.path.join(tree, "docs", "TASKS.md")) or
+            bool(common) and os.path.isfile(os.path.join(common, "..", "docs", "TASKS.md"))):
+        return True
+    if git_out(tree, "rev-list", "-1", "HEAD", "--", "docs/TASKS.md"):
+        return True
+    target = ref.removeprefix("refs/heads/") if ref else ""
+    return bool(target and git_out(tree, "rev-list", "-1", "origin/" + target, "--", "docs/TASKS.md"))
 
 
 def judged(command):
@@ -266,7 +282,7 @@ def push_range(tree, target=""):
     return None
 
 
-def verdict(tree, shipctl, ref=""):
+def verdict(tree, shipctl, ref="", check_publication=False):
     """Приговор shipctl по диапазону: пустая строка значит «пропустить».
     Зовётся тем же способом, что из git-хука pre-push, и разбора диапазона тут
     своего нет. ref это пушимая ссылка (refs/heads/ветка): её shipctl судит в
@@ -275,8 +291,13 @@ def verdict(tree, shipctl, ref=""):
     target = ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else ""
     pair = push_range(tree, target)
     if not pair:
-        return ""
-    cmd = [shipctl, "push", "--check-only", pair[0], pair[1]]
+        return "Неизвестен диапазон. Сверьте публикацию через shipctl push." if check_publication else ""
+    if check_publication and not ref:
+        return "Для публикации ветки с доской используйте shipctl push."
+    cmd = [shipctl, "push", "--check-only"]
+    if check_publication:
+        cmd.extend(["--hook-remote", "origin"])
+    cmd.extend(pair)
     if ref:
         cmd.append(ref)
     try:
@@ -309,7 +330,7 @@ def run_hook(protocol):
         return 0
     command = hookio.text_of(ti.get("command"))
     # Дешёвая обрезка без дерева: судима ли команда вообще.
-    if not judged(command):
+    if not judged(command) and PERMIT not in command:
         return 0
     shipctl = shutil.which(SHIPCTL)
     if not shipctl:
@@ -320,7 +341,7 @@ def run_hook(protocol):
     what, ref = judge(command, tree)
     if not what:
         return 0
-    text = verdict(tree, shipctl, ref)
+    text = verdict(tree, shipctl, ref, what == "git push" and protected_push(tree, ref))
     if not text:
         return 0
     return hookio.reply(protocol).found(report(what, text))
@@ -342,7 +363,8 @@ def run_why(argv, out):
     if not pair:
         out.write("в %s не с чем сравнить HEAD (нет коммита ремоута): рубеж молчит\n" % tree)
         return 0
-    text = verdict(tree, shipctl, branch_ref(tree))
+    ref = branch_ref(tree)
+    text = verdict(tree, shipctl, ref, protected_push(tree, ref))
     if not text:
         out.write("диапазон %s..%s проходит: пуш и MR рубеж пропустит\n"
                   % (pair[0][:7], pair[1][:7]))

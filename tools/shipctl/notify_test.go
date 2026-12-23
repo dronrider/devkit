@@ -66,16 +66,18 @@ with open(%q, "a") as f:
 	return callLog
 }
 
-// TestMergeDeployFailureNotifies: выкат при одиночном merge упал, задача
-// остаётся в In progress, но человека об этом позвали громко (самый громкий
-// из трёх поводов DK-063, прод в этот момент может быть сломан).
-func TestMergeDeployFailureNotifies(t *testing.T) {
+// Провал отдельного выката не переводит задачу в Check и приходит
+// в уведомлении с выводом команды.
+func TestShipSingleTaskDeployFailureNotifies(t *testing.T) {
 	root, _ := setup(t, rowInProg, "")
 	t.Setenv("DEVKIT_NOTIFY_OFF", "")
 	calls := writeNotifyStub(t, root)
 	branchWithFix(t, root)
-	_, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Deploy: "echo прод сломан >&2; false"})
-	if err == nil || !strings.Contains(err.Error(), "выкат упал") {
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := cmdShip(root, ShipParams{Deploy: "echo прод сломан >&2; false"})
+	if err == nil || !strings.Contains(err.Error(), "выкат поезда упал") {
 		t.Fatalf("ждал отказ по выкату, получил: %v", err)
 	}
 	got, rerr := os.ReadFile(calls)
@@ -128,10 +130,10 @@ func TestShipDeployFailureNotifies(t *testing.T) {
 	}
 }
 
-// TestMergeDeployFailureFromSandboxRelaysSkip: репозиторий во временной
+// TestShipDeployFailureFromSandboxRelaysSkip: репозиторий во временной
 // директории это песочница, живой notify.py оттуда молчит сам (DK-069), а
 // причина пропуска доезжает до сообщения об упавшем выкате.
-func TestMergeDeployFailureFromSandboxRelaysSkip(t *testing.T) {
+func TestShipDeployFailureFromSandboxRelaysSkip(t *testing.T) {
 	root, _ := setup(t, rowInProg, "")
 	t.Setenv("DEVKIT_NOTIFY_OFF", "")
 	t.Setenv("HOME", t.TempDir())
@@ -153,8 +155,11 @@ func TestMergeDeployFailureFromSandboxRelaysSkip(t *testing.T) {
 	}
 	t.Setenv("DEVKIT_NOTIFY_BACKEND", stub)
 	branchWithFix(t, root)
-	_, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Deploy: "false"})
-	if err == nil || !strings.Contains(err.Error(), "выкат упал") {
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := cmdShip(root, ShipParams{Deploy: "false"})
+	if err == nil || !strings.Contains(err.Error(), "выкат поезда упал") {
 		t.Fatalf("ждал отказ по выкату, получил: %v", err)
 	}
 	if !strings.Contains(err.Error(), "уведомление пропущено") {
@@ -189,18 +194,21 @@ func TestRevertRedeployFailureNotifies(t *testing.T) {
 	}
 }
 
-// TestMergeSurvivesMissingNotifier: провал выката с ненайденным уведомителем
+// TestShipSurvivesMissingNotifier: провал выката с ненайденным уведомителем
 // не должен добавлять свою собственную панику к уже упавшему выкату, но и
 // молчать об этом нельзя (RULES.md: не падать из-за уведомления, не молчать
 // про непосланное).
-func TestMergeSurvivesMissingNotifier(t *testing.T) {
+func TestShipSurvivesMissingNotifier(t *testing.T) {
 	root, _ := setup(t, rowInProg, "")
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("DEVKIT_HOME", fakeDevkit(t, false))
 	t.Setenv("DEVKIT_NOTIFY_OFF", "")
 	branchWithFix(t, root)
-	_, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Deploy: "false"})
-	if err == nil || !strings.Contains(err.Error(), "выкат упал") {
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := cmdShip(root, ShipParams{Deploy: "false"})
+	if err == nil || !strings.Contains(err.Error(), "выкат поезда упал") {
 		t.Fatalf("ждал отказ по выкату, получил: %v", err)
 	}
 	if !strings.Contains(err.Error(), "уведомление не отправлено") {

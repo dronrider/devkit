@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import harness
 import plans
 from testenv import DEVKIT_SRC, write
 
@@ -28,9 +29,18 @@ class BuiltinTemplatesTest(unittest.TestCase):
         self.assertEqual(names, ["bug", "lld", "poc", "task"],
                          "набор встроенных шаблонов сменился: %s" % names)
         task = plans.read_template(str(KIT / "task.toml"))
-        self.assertEqual(len(task["stages"]), 13,
-                         "у task тринадцать этапов живого материала, вижу %d" % len(task["stages"]))
         self.assertEqual(task["stages"][0][0], "plan")
+        for name in names:
+            with self.subTest(template=name):
+                path = KIT / (name + ".toml")
+                keys = [key for key, _ in plans.read_template(str(path))["stages"]]
+                self.assertIn("ship", keys)
+                self.assertIn("push", keys)
+                self.assertLess(keys.index("ship"), keys.index("push"))
+                template = harness.parse(path.name, path.read_text(encoding="utf-8"))
+                self.assertEqual(template.str_of("ship", "confirm"), "auto")
+                self.assertEqual(template.str_of("push", "confirm"), "manual")
+                self.assertEqual(template.arr_of("push", "after"), ["ship"])
         poc = plans.read_template(str(KIT / "poc.toml"))
         for name in ("tests", "docs", "review"):
             self.assertIn(name, poc["dropped"],

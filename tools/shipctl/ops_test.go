@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/trace"
 )
@@ -377,89 +378,83 @@ func writeReviewAudit(t *testing.T, root, id string, board, commit bool) string 
 func TestMergeHappyPath(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg, "")
+	bare := addRemote(t, root)
+	base := gitT(t, bare, "rev-parse", "main")
 	branchWithFix(t, root)
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
+	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Push: true, Deploy: "touch unexpected.marker"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(msg, "предупреждение") {
-		t.Errorf("лишнее предупреждение: %q", msg)
+	if !strings.Contains(msg, "shipctl push") || gitT(t, root, "rev-parse", "--abbrev-ref", "HEAD") != "main" {
+		t.Fatalf("локальное слияние не завершилось на main: %q", msg)
 	}
-	if br := gitT(t, root, "rev-parse", "--abbrev-ref", "HEAD"); br != "main" {
-		t.Fatalf("после merge стоим на %q", br)
+	if gitT(t, bare, "rev-parse", "main") != base {
+		t.Fatal("merge отправил код в origin")
 	}
-	log := gitT(t, root, "log", "--format=%s")
-	if !strings.HasPrefix(log, "docs(tasks): XR-001 в Check") || !strings.Contains(log, "fix: XR-001 правка") {
-		t.Fatalf("история после merge:\n%s", log)
+	if _, err := os.Stat(filepath.Join(root, "unexpected.marker")); !os.IsNotExist(err) {
+		t.Fatal("merge запустил выкат")
+	}
+	if !strings.Contains(gitT(t, root, "log", "--format=%s"), "fix: XR-001 правка") {
+		t.Fatal("нет коммита задачи в локальной main")
 	}
 	if gitT(t, root, "branch", "--list", "xr-001-fix") != "" {
 		t.Error("фичеветка не удалена")
 	}
 	calls, _ := os.ReadFile(callLog)
-	if !strings.Contains(string(calls), "move XR-001 check") {
-		t.Errorf("taskctl move не вызван: %q", calls)
+	if strings.Contains(string(calls), "move XR-001 check") {
+		t.Fatalf("Check записан до публикации и выката: %q", calls)
 	}
 	if got, _ := os.ReadFile(filepath.Join(root, "code.txt")); string(got) != "new\n" {
 		t.Fatalf("правка не доехала до main: %q", got)
 	}
 }
 
-// TestMergeDeployFromConfig: без --deploy команда выката берётся из
-// .devkit/deploy.local (гитигнорнут, поэтому пишется после ветки, untracked
-// и preflight его не считает грязью), катится только при autonomous=true.
-func TestMergeDeployFromConfig(t *testing.T) {
+func TestShipDeployFromConfigAfterPublication(t *testing.T) {
 	t.Parallel()
 	deployed := func(root string) bool {
 		_, err := os.Stat(filepath.Join(root, "deployed.marker"))
 		return err == nil
 	}
-
-	// autonomous=true: shipctl выкатывает сам и пушит сам, без --push. Команда
-	// выката сверяет origin/main с main: маркер появится, только если код уже
-	// запушен на момент деплоя (пуш кода идёт до выката, сервер тянет из origin).
 	root, _ := setup(t, rowInProg, "")
 	bare := addRemote(t, root)
 	branchWithFix(t, root)
 	write(t, root, ".devkit/deploy.local",
 		"deploy = test \"$(git rev-parse origin/main)\" = \"$(git rev-parse main)\" && touch deployed.marker\nautonomous = true\n")
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
-	if err != nil {
-		t.Fatal(err)
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil || deployed(root) {
+		t.Fatalf("локальное слияние запустило выкат: %v", err)
 	}
-	if !deployed(root) || !strings.Contains(msg, "выкат прошёл") {
-		t.Fatalf("автономный выкат до пуша кода или не отработал: %q", msg)
+	msg, err := cmdShip(root, ShipParams{})
+	if err != nil || !deployed(root) || !strings.Contains(msg, "выкачен") {
+		t.Fatalf("выкат не увидел опубликованный код: %q, %v", msg, err)
 	}
-	if !strings.Contains(msg, "код запушен") || !strings.Contains(msg, "доска запушена") {
-		t.Fatalf("автономный merge должен пушить код и доску сам: %q", msg)
-	}
-	if rl := gitT(t, bare, "log", "main", "--format=%s"); !strings.Contains(rl, "fix: XR-001 правка") || !strings.Contains(rl, "docs(tasks): XR-001 в Check") {
-		t.Fatalf("автопуш не уехал в origin:\n%s", rl)
+	if rl := gitT(t, bare, "log", "main", "--format=%s"); !strings.Contains(rl, "fix: XR-001 правка") || !strings.Contains(rl, "XR-001 в Check") {
+		t.Fatalf("код и отметка после выката не попали в origin:\n%s", rl)
 	}
 
-	// autonomous=false: команда есть, но катит пользователь, не shipctl.
 	root, _ = setup(t, rowInProg, "")
-	branchWithFix(t, root)
-	write(t, root, ".devkit/deploy.local", "deploy = touch deployed.marker\nautonomous = false\n")
-	msg, err = cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if deployed(root) || !strings.Contains(msg, "за пользователем") {
-		t.Fatalf("при autonomous=false shipctl катить не должен: %q", msg)
-	}
-
-	// Явный --deploy сильнее конфига с autonomous=false.
-	root, _ = setup(t, rowInProg, "")
+	bare = addRemote(t, root)
+	base := gitT(t, bare, "rev-parse", "main")
 	branchWithFix(t, root)
 	write(t, root, ".devkit/deploy.local", "deploy = touch config.marker\nautonomous = false\n")
-	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Deploy: "touch deployed.marker"}); err != nil {
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
 		t.Fatal(err)
 	}
-	if !deployed(root) {
-		t.Fatal("явный --deploy не выполнен")
+	msg, err = cmdShip(root, ShipParams{Deploy: "touch deployed.marker"})
+	if err != nil || deployed(root) || gitT(t, bare, "rev-parse", "main") != base || !strings.Contains(msg, "Опубликовать") {
+		t.Fatalf("явный --deploy обошёл согласие: %q, %v", msg, err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "config.marker")); err == nil {
-		t.Fatal("при явном --deploy команда конфига не должна запускаться")
+	request, err := publication.CurrentRequest(root)
+	if err != nil || request == nil {
+		t.Fatalf("нет вопроса публикации: %+v, %v", request, err)
+	}
+	if err := publication.Reply(root, request.ID, "fixture", "да"); err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := cmdShip(root, ShipParams{Deploy: "touch deployed.marker"}); err != nil || !deployed(root) {
+		t.Fatalf("явная команда не выполнилась после согласия: %q, %v", msg, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "config.marker")); !os.IsNotExist(err) {
+		t.Fatal("при явном --deploy команда из конфига не должна запускаться")
 	}
 }
 
@@ -502,11 +497,8 @@ func codeCommit(t *testing.T, root, id, file string) {
 	gitT(t, root, "commit", "-qm", "feat: "+id+" фича")
 }
 
-// TestMergeQueueBusy: занятая очередь держит прод, а не main, поэтому
-// одиночный merge не отказывает, а переводит себя в поездной режим (DK-306,
-// решение 3): ветка льётся в main, задача остаётся в In progress и ждёт
-// свободной очереди в поезде. Сессии исполнителя к этому моменту обычно уже
-// нет, и получателя у события освобождения очереди не будет.
+// TestMergeQueueBusy проверяет локальное слияние и запрет выката при
+// занятой очереди.
 func TestMergeQueueBusy(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg, rowCheck)
@@ -517,7 +509,7 @@ func TestMergeQueueBusy(t *testing.T) {
 		t.Fatalf("занятая очередь держит выкат, а не слияние: %v", err)
 	}
 	if !strings.Contains(msg, "очередь занята: XR-009") ||
-		!strings.Contains(msg, "слияние поездное") {
+		!strings.Contains(msg, "удерживает публикацию и выкат") {
 		t.Fatalf("отчёт обязан объяснить отказ от выката: %q", msg)
 	}
 	if !strings.Contains(msg, "в поезде: XR-001") {
@@ -543,7 +535,7 @@ func TestMergeQueueBusy(t *testing.T) {
 		t.Fatalf("с тегом очередь тоже держит выкат, а не слияние: %v", err)
 	}
 	if !strings.Contains(msg, "очередь занята: XR-009") ||
-		!strings.Contains(msg, "слияние поездное") {
+		!strings.Contains(msg, "удерживает публикацию и выкат") {
 		t.Fatalf("с тегом отчёт тоже обязан объяснить отказ от выката: %q", msg)
 	}
 	if !strings.Contains(msg, "в поезде: XR-001") {
@@ -867,14 +859,13 @@ func TestStatus(t *testing.T) {
 	if !strings.Contains(msg, "очередь свободна") || !strings.Contains(msg, "без выкаченного кода") {
 		t.Fatalf("status с LLD в Check:\n%s", msg)
 	}
-	// Автономия без команды выката: merge всё равно будет пушить сам, и
-	// status обязан об этом предупредить, а не выглядеть чисто ручным.
+	// Status отличает автоматическую публикацию от настройки установки.
 	write(t, root, ".devkit/deploy.local", "autonomous = true\n")
 	msg, err = cmdStatus(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "пушит сам") {
+	if !strings.Contains(msg, "публикация автономная") {
 		t.Fatalf("status молчит про автопуш без команды выката:\n%s", msg)
 	}
 }
@@ -921,7 +912,7 @@ func TestRevert(t *testing.T) {
 	}
 }
 
-// TestRevertAutonomous: аварийный путь в автономном режиме симметричен merge.
+// Автономный откат публикуется перед повторным выкатом.
 // Revert пушит откат до повторного выката (команда выката сверяет origin/main
 // с main, маркер появится только на свежем origin) и пушит доску следом.
 func TestRevertAutonomous(t *testing.T) {
@@ -942,9 +933,11 @@ func TestRevertAutonomous(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "redeployed.marker")); err != nil {
 		t.Fatalf("повторный выкат до пуша отката или не отработал: %q", msg)
 	}
-	if !strings.Contains(msg, "откат запушен") || !strings.Contains(msg, "повторный выкат прошёл") ||
-		!strings.Contains(msg, "доска запушена") {
-		t.Fatalf("автономный revert должен пушить и катить сам: %q", msg)
+	if !strings.Contains(msg, "origin/main принял") || !strings.Contains(msg, "повторный выкат прошёл") {
+		t.Fatalf("автономный revert должен публиковать и выкатывать: %q", msg)
+	}
+	if remote, local := gitT(t, bare, "rev-parse", "main"), gitT(t, root, "rev-parse", "main"); remote != local {
+		t.Fatalf("правки доски после отката не синхронизированы: %s != %s", remote, local)
 	}
 	rl := gitT(t, bare, "log", "main", "--format=%s")
 	if !strings.Contains(rl, "revert: XR-001 откат") || !strings.Contains(rl, "обратно в In progress") {
@@ -979,9 +972,8 @@ func taskWithScenario(t *testing.T, root, id string) {
 	gitT(t, root, "commit", "-qm", "docs(tasks): "+id+" файл задачи")
 }
 
-// TestTrainMergeAndShip: два поездных слияния копятся без выката и без
-// перевода в Check, одиночный merge на непустом поезде отбивается, ship
-// катит один деплой, двигает тег и переводит обе задачи в Check разом.
+// Два независимых локальных слияния ждут общего выката. Ship двигает
+// тег и переводит обе задачи в Check за один выпуск.
 func TestTrainMergeAndShip(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg+rowInProg3, "")
@@ -1013,13 +1005,9 @@ func TestTrainMergeAndShip(t *testing.T) {
 		t.Fatalf("в поезде должна быть одна XR-001, без XR-003:\n%s", st)
 	}
 
-	// Одиночный merge при непустом поезде смешал бы выкаты.
+	// Следующее независимое слияние не ждёт публикации первой задачи.
 	branchFor(t, root, "XR-003", "xr-003-fix", "b.txt")
-	if _, err := cmdMerge(root, MergeParams{ID: "XR-003", Test: "true"}); err == nil ||
-		!strings.Contains(err.Error(), "в поезде XR-001") {
-		t.Fatalf("одиночный merge на поезде должен отбиваться: %v", err)
-	}
-	msg, err = cmdMerge(root, MergeParams{ID: "XR-003", Test: "true", Train: true})
+	msg, err = cmdMerge(root, MergeParams{ID: "XR-003", Test: "true"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1154,9 +1142,8 @@ func TestRevertFromTrain(t *testing.T) {
 	}
 }
 
-// TestTrainTagPushed: тег deployed уезжает в origin и при поездном слиянии
-// (иначе вторая машина не видит поезда и одиночный merge там увезёт чужие
-// правки), и при ship, уже сдвинутым на выкаченный main.
+// Тег после локального слияния остаётся локальным. Ship публикует
+// подтверждённую точку выката и доску.
 func TestTrainTagPushed(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg+rowInProg3, "")
@@ -1170,8 +1157,8 @@ func TestTrainTagPushed(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "shipped.marker")); err == nil {
 		t.Fatal("merge --train не должен катить выкат даже при autonomous=true")
 	}
-	if gitT(t, bare, "rev-parse", "deployed") != gitT(t, root, "rev-parse", "deployed") {
-		t.Fatal("тег после merge --train не уехал в origin")
+	if tags := gitT(t, bare, "tag", "--list", "deployed"); tags != "" {
+		t.Fatal("локальное слияние отправило тег")
 	}
 
 	msg, err := cmdShip(root, ShipParams{})
@@ -1184,14 +1171,13 @@ func TestTrainTagPushed(t *testing.T) {
 	if gitT(t, bare, "rev-parse", "deployed") != gitT(t, root, "rev-parse", "deployed") {
 		t.Fatal("сдвинутый тег после ship не уехал в origin")
 	}
-	if !strings.Contains(msg, "код запушен") || !strings.Contains(msg, "доска запушена") {
-		t.Fatalf("автономный ship должен пушить сам: %q", msg)
+	if remote, local := gitT(t, bare, "rev-parse", "main"), gitT(t, root, "rev-parse", "main"); remote != local {
+		t.Fatalf("после автономного ship не синхронизирована доска: %q", msg)
 	}
 }
 
-// TestTrainStray: задача с кодом в окне выката, выведенная руками из
-// In progress, останавливает и merge, и ship: иначе её непроверенный код
-// уехал бы на прод без Check.
+// Задача с кодом, выведенная из In progress, удерживает выкат поезда
+// до отката или возвращения в работу.
 func TestTrainStray(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg+rowInProg3, "")
@@ -1278,7 +1264,7 @@ func TestShipTagPushRejected(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "shipped.marker")); err != nil {
 		t.Fatalf("выкат не отработал: %q", msg)
 	}
-	if !strings.Contains(msg, "не запушен") || !strings.Contains(msg, "git push -f origin deployed") {
+	if !strings.Contains(msg, "не запушен") || !strings.Contains(msg, "shipctl status") {
 		t.Fatalf("нет напоминания про тег: %q", msg)
 	}
 	calls, _ := os.ReadFile(callLog)
@@ -1587,14 +1573,8 @@ func TestMergeSewnBranchKeepsHistory(t *testing.T) {
 	}
 }
 
-// TestDeployTagUnderGPGSign: DK-1060. При tag.gpgsign=true в конфиге репозитория
-// голый `git tag` становится аннотированным и без сообщения падает «no tag
-// message?»: до правки ни одно из четырёх мест простановки и сдвига тега
-// deployed в ops.go этого не переживало. Тест проходит все четыре подряд:
-// первый поездной merge заводит тег, ship его двигает, второй одиночный merge
-// двигает уже существующий тег, а revert не поездной и не docs-only задачи
-// двигает его в третий раз. gitT форсирует подпись в false своим -c, поэтому
-// tag.gpgsign включается здесь явной записью в локальный .git/config.
+// Слияние заводит начальный тег без подписи. Два отдельных выката
+// и откат двигают deployed даже при tag.gpgsign=true.
 func TestDeployTagUnderGPGSign(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg+rowInProg3, "")
@@ -1627,16 +1607,22 @@ func TestDeployTagUnderGPGSign(t *testing.T) {
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-003", Test: "true"}); err != nil {
 		t.Fatalf("одиночный merge на существующий тег с включённой подписью: %v", err)
 	}
-	afterMerge := gitT(t, root, "rev-parse", "deployed")
-	if afterMerge == afterShip {
-		t.Fatal("тег deployed не сдвинут одиночным merge при включённой подписи")
+	if got := gitT(t, root, "rev-parse", "deployed"); got != afterShip {
+		t.Fatal("локальное слияние сдвинуло точку выката")
+	}
+	if _, err := cmdShip(root, ShipParams{Deploy: "true"}); err != nil {
+		t.Fatalf("второй выкат при включённой подписи: %v", err)
+	}
+	afterSecondShip := gitT(t, root, "rev-parse", "deployed")
+	if afterSecondShip == afterShip {
+		t.Fatal("второй выкат не сдвинул тег deployed")
 	}
 
 	if _, err := cmdRevert(root, RevertParams{ID: "XR-003"}); err != nil {
 		t.Fatalf("revert с включённой подписью тегов: %v", err)
 	}
 	afterRevert := gitT(t, root, "rev-parse", "deployed")
-	if afterRevert == afterMerge {
+	if afterRevert == afterSecondShip {
 		t.Fatal("тег deployed не сдвинут откатом при включённой подписи")
 	}
 }

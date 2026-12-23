@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/freshtree"
@@ -56,6 +57,24 @@ func shipUIAdmissions(root, ref string, ids []string) ([]uigate.Admission, error
 			return nil, err
 		}
 		admissions = append(admissions, admission)
+	}
+	return admissions, nil
+}
+
+// releaseAdmissions checks the tasks a publication or installation can release.
+func releaseAdmissions(root, ref string, b *board, ids []string) ([]uigate.Admission, error) {
+	admissions, err := shipUIAdmissions(root, ref, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		if err := failureGate(b, id); err != nil {
+			return nil, fmt.Errorf("состав поезда (%s) заблокирован: %w", strings.Join(ids, ", "), err)
+		}
+		if err := taskMoveGate(root, id); err != nil {
+			return nil, fmt.Errorf("состав поезда (%s) не проходит ворота перевода в Check, выкат не запускался:\n%v",
+				strings.Join(ids, ", "), err)
+		}
 	}
 	return admissions, nil
 }

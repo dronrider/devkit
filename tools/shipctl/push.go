@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
+	"sort"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/reviewnote"
 	"github.com/dronrider/devkit/internal/trace"
@@ -24,25 +27,19 @@ type PushParams struct {
 	// не когда текущая ветка работы совпала с ней случайно (git push
 	// HEAD:main из-под ветки задачи обходом не идёт). Пустая строка
 	// обход не открывает: судить нечего.
-	PushedRef string
+	PushedRef        string
+	HookRemote       string
+	Question, Renew  bool
+	AnswerID, Answer string
 }
 
-// cmdPush пушит main калиткой DK-602: пропускает диапазон, где каждый
-// код-коммит (коммит, чей дифф выходит за пределы docs/TASKS.md,
-// docs/TASKS-archive.md и docs/tasks/) несёт в subject ID задачи не из
-// Backlog, а голый код без такого ID отбивает по-старому. До этой калитки
-// хук pre-push смотрел на диапазон целиком: один код-коммит без пуша (мелочь
-// в main по однокоммитному исключению) запирал пуш чистой доски всем
-// сессиям до следующего выката (DK-602).
-//
-// Проверка диапазона общая с хуком: pre-push зовёт `shipctl push
-// --check-only <remote_sha> <local_sha> [ref]` и решает по коду выхода, не
-// дублируя разбор коммитов в shell; ref там пушимая ссылка, по ней DK-1324
-// судит автономный обход. С CheckOnly команда только проверяет названную
-// пару sha и ничего не пушит; без него она сама находит текущий main и
-// origin/main и после успешной проверки пушет.
+// cmdPush is the publication entry point. Merely requesting or answering
+// a question never changes a Git ref.
 func cmdPush(root string, p PushParams) (string, error) {
 	if p.CheckOnly {
+		if p.HookRemote != "" {
+			return "", publication.CheckHook(root, p.HookRemote, p.PushedRef, p.RemoteSHA, p.LocalSHA)
+		}
 		return checkOnlyVerdict(root, p)
 	}
 	primary, _, err := primaryRoot(root)
@@ -53,6 +50,9 @@ func cmdPush(root string, p PushParams) (string, error) {
 	if corpActive(root) {
 		return "", corpRefused("push")
 	}
+	if p.Question || p.AnswerID != "" {
+		return pushRequest(root, p)
+	}
 	unlock, err := acquireLock(root, lockWho("push", ""))
 	if err != nil {
 		return "", err
@@ -62,27 +62,298 @@ func cmdPush(root string, p PushParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := freshMain(root, main); err != nil {
-		return "", err
-	}
-	localSHA, err := git(root, "rev-parse", main)
+	waiting, err := readVerifiedRevert(root)
 	if err != nil {
 		return "", err
 	}
-	remoteSHA, err := git(root, "rev-parse", "origin/"+main)
+	if waiting != nil {
+		request, err := publication.CurrentRequest(root)
+		if err != nil {
+			return "", err
+		}
+		if waiting.matches(request) {
+			head, err := git(root, "rev-parse", "--verify", "refs/heads/"+main+"^{commit}")
+			if err != nil {
+				return "", err
+			}
+			if head == waiting.Commit {
+				return request.Text + "\nЗапрос " + request.ID + "\n" + waiting.resumeHint(), nil
+			}
+		}
+	}
+	// The publication primitive checks the actual push URL and remote SHA.
+	// Keep the release queue and its pending attempt authoritative.
+	result, err := publishMain(root, main, mainPublicationOptions{
+		autonomous: autonomousOn(root), renew: p.Renew,
+	})
+	return result.Message, err
+}
+
+func pushRequest(root string, p PushParams) (string, error) {
+	if !p.Question {
+		if err := publication.Reply(root, p.AnswerID, "console:"+p.AnswerID, p.Answer); err != nil {
+			return "", err
+		}
+	}
+	request, err := publication.CurrentRequest(root)
 	if err != nil {
 		return "", err
 	}
-	if remoteSHA == localSHA {
-		return fmt.Sprintf("%s и origin/%s совпадают, пушить нечего", main, main), nil
-	}
-	if err := rangeVerdict(root, remoteSHA, localSHA); err != nil {
+	waiting, err := readVerifiedRevert(root)
+	if err != nil {
 		return "", err
 	}
-	if _, err := git(root, "push"); err != nil {
-		return "", err
+	if p.Question {
+		if request == nil {
+			return "запроса публикации нет", nil
+		}
+		text := request.Text + "\nЗапрос " + request.ID
+		if waiting != nil && waiting.matches(request) {
+			text += "\n" + waiting.resumeHint()
+		}
+		return text, nil
 	}
-	return fmt.Sprintf("%s запушен, %s..%s", main, short(remoteSHA), short(localSHA)), nil
+	if waiting != nil && waiting.matches(request) && request.ID == p.AnswerID {
+		return "ответ записан локально. " + waiting.resumeHint(), nil
+	}
+	return "ответ записан локально; состав перед отправкой сверит shipctl push", nil
+}
+
+type mainPublicationOptions struct {
+	expectedSHA    string
+	autonomous     bool
+	renew          bool
+	explicitDeploy bool
+	revert         *verifiedRevert
+}
+
+func publishMain(root, main string, options mainPublicationOptions) (publication.Result, error) {
+	resume := options.revert != nil && options.revert.RemoteKey != ""
+	validateQueue := func(s *publication.Snapshot, b *board, destination publication.Destination) error {
+		revert := options.revert
+		if err := publicationQueue(root, s, b, destination, revert); err != nil {
+			return err
+		}
+		if resume && !revert.compensated {
+			return fmt.Errorf("проверенная компенсация больше не совпадает с очередью на origin; сверить состояние выката")
+		}
+		if revert != nil && revert.compensated && !options.autonomous && !resume {
+			return saveVerifiedRevert(root, revert)
+		}
+		return nil
+	}
+	var validateCurrent func(*publication.Record, publication.Destination) error
+	if resume {
+		validateCurrent = func(rec *publication.Record, destination publication.Destination) error {
+			if options.renew {
+				return fmt.Errorf("откат уже на origin, новый запрос не нужен; сверить состояние через shipctl revert %s --resume", options.revert.ID)
+			}
+			r := options.revert
+			if rec == nil || rec.State != "confirmed" || rec.ObservedSHA != r.Commit || !r.matchesSnapshot(rec.Snapshot) {
+				return fmt.Errorf("нет подтверждённой публикации точного отката; сверить origin и состояние выката")
+			}
+			if err := guardAttempt(root); err != nil {
+				return err
+			}
+			b, err := loadBoardRef(root, r.Commit)
+			if err != nil {
+				return err
+			}
+			return validateQueue(&rec.Snapshot, b, destination)
+		}
+	}
+	return publication.Publish(root, "refs/heads/"+main, publication.Options{
+		Autonomous: options.autonomous, ExpectedSHA: options.expectedSHA, Renew: options.renew,
+		ValidateCurrent: validateCurrent,
+		Validate: func(s *publication.Snapshot, destination publication.Destination) error {
+			if err := rangeVerdict(root, s.BaseSHA, s.PublishedSHA); err != nil {
+				return err
+			}
+			b, err := loadBoardRef(root, s.PublishedSHA)
+			if err != nil {
+				return err
+			}
+			if err := guardAttempt(root); err != nil {
+				return err
+			}
+			if err := publicationTasks(root, s, b, options.explicitDeploy); err != nil {
+				return err
+			}
+			if len(s.Apps) == 0 {
+				return validateQueue(s, b, destination)
+			}
+			train, strays, err := trainTasksFrom(root, s.BaseSHA, s.PublishedSHA, b)
+			if err != nil {
+				return err
+			}
+			if len(strays) != 0 {
+				return fmt.Errorf("публикация остановлена: код к выпуску есть у задач вне In progress: %s", strayList(strays))
+			}
+			if err := releaseTreeAt(root, s.PublishedSHA, train); err != nil {
+				return err
+			}
+			admissions, err := releaseAdmissions(root, s.PublishedSHA, b, train)
+			if err != nil {
+				return err
+			}
+			if err := confirmUIAdmissions(root, admissions...); err != nil {
+				return err
+			}
+			if err := releaseTreeAt(root, s.PublishedSHA, train); err != nil {
+				return err
+			}
+			return validateQueue(s, b, destination)
+		},
+	})
+}
+
+func publicationQueue(root string, s *publication.Snapshot, b *board, destination publication.Destination, revert *verifiedRevert) error {
+	remote, err := destination.TagCommit(deployTag)
+	if err != nil {
+		return err
+	}
+	ref := remote
+	if ref == "" {
+		ref = s.PublishedSHA
+	} else if _, err := git(root, "merge-base", "--is-ancestor", remote, s.BaseSHA); err != nil {
+		return fmt.Errorf("тег %s не входит в историю ветки на origin; сверить точку выката и повторить публикацию", deployTag)
+	}
+	refs := []string{ref}
+	if destination.SharesFetch() {
+		local, err := git(root, "rev-parse", "--verify", "--quiet", "refs/tags/"+deployTag+"^{commit}")
+		if err == nil {
+			if _, err := git(root, "merge-base", "--is-ancestor", local, ref); err != nil {
+				// A local deployment may be ahead while its tag still awaits synchronization.
+				refs = append(refs, local)
+			}
+		}
+	}
+	for _, ref := range refs {
+		busy, _, err := checkQueueAt(root, ref, b)
+		if err != nil {
+			return err
+		}
+		if ref == remote && revert != nil && slices.Contains(busy, revert.ID) {
+			allowed, err := revert.covers(root, s, remote)
+			if err != nil {
+				return err
+			}
+			if allowed {
+				busy = slices.DeleteFunc(busy, func(id string) bool { return id == revert.ID })
+				revert.compensated = true
+			}
+		}
+		if len(busy) != 0 {
+			return fmt.Errorf("публикация ждёт проверки выката: %s", strings.Join(busy, ", "))
+		}
+	}
+	return nil
+}
+
+func releaseTreeAt(root, revision string, ids []string) error {
+	current, err := git(root, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return err
+	}
+	if current != revision {
+		return fmt.Errorf("основное дерево и состав публикации различаются; повторите shipctl push из основной ветки")
+	}
+	return requireCleanShip(root, ids)
+}
+
+func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDeploy bool) error {
+	subjects, err := git(root, "log", "--reverse", "--format=%H%x09%s", s.BaseSHA+".."+s.PublishedSHA)
+	if err != nil {
+		return err
+	}
+	outgoing := make(map[string]bool, len(s.Commits))
+	for _, sha := range s.Commits {
+		outgoing[sha] = true
+	}
+	subjectsByTask := make(map[string][]string)
+	recorded := make(map[string][]string)
+	for _, line := range strings.Split(subjects, "\n") {
+		sha, subject, _ := strings.Cut(line, "\t")
+		if id := firstID(subject, b.prefixOr("DK")); id != "" {
+			subjectsByTask[id] = append(subjectsByTask[id], sha)
+		}
+	}
+	for _, rows := range b.sects {
+		for _, row := range rows {
+			shas := subjectsByTask[row.ID]
+			var sha string
+			if len(shas) > 0 {
+				sha = shas[len(shas)-1]
+			}
+			// The merge record gives the actual tip even after a board commit.
+			merges, err := mergedShasAt(root, s.PublishedSHA, row.ID)
+			if err != nil {
+				return err
+			}
+			for _, merged := range merges {
+				full, err := git(root, "rev-parse", "--verify", merged+"^{commit}")
+				if err == nil && outgoing[full] {
+					recorded[row.ID] = append(recorded[row.ID], full)
+				}
+			}
+			if shas := recorded[row.ID]; len(shas) > 0 {
+				sha = shas[0]
+			}
+			if sha != "" {
+				s.Tasks = append(s.Tasks, publication.Task{ID: row.ID, MergeSHA: sha})
+			}
+		}
+	}
+	sort.Slice(s.Tasks, func(i, j int) bool { return s.Tasks[i].ID < s.Tasks[j].ID })
+	paths, err := mergeRangePaths(root, s.BaseSHA, s.PublishedSHA)
+	if err != nil {
+		return err
+	}
+	if len(nonDocsPaths(paths)) == 0 {
+		return nil
+	}
+	var comps []deployComponent
+	if !explicitDeploy {
+		comps, err = matchComponents(root, paths)
+		if err != nil {
+			return err
+		}
+	}
+	s.Apps = componentNames(comps)
+	if len(s.Apps) == 0 {
+		s.Apps = []string{"default"}
+	}
+	for i := range s.Tasks {
+		task := &s.Tasks[i]
+		var touched []string
+		for _, sha := range append(recorded[task.ID], subjectsByTask[task.ID]...) {
+			raw, err := git(root, "diff-tree", "-r", "-m", "--no-commit-id", "--no-renames", "--name-only", sha, "--")
+			if err != nil {
+				return err
+			}
+			touched = append(touched, pathLines(raw)...)
+		}
+		if len(touched) == 0 {
+			continue
+		}
+		if len(s.Apps) == 1 && s.Apps[0] == "default" && len(comps) == 0 {
+			if len(nonDocsPaths(touched)) > 0 {
+				task.Apps = s.Apps
+			}
+			continue
+		}
+		matches, err := matchComponents(root, touched)
+		if err != nil {
+			return err
+		}
+		task.Apps = componentNames(matches)
+	}
+	return nil
+}
+
+func syncBoardPush(root, main string) (string, error) {
+	result, err := publication.Publish(root, "refs/heads/"+main, publication.Options{BoardSync: true})
+	return result.Message, err
 }
 
 // checkOnlyVerdict судит пару sha вместо пуша: что пропустить, а что отбить,

@@ -46,6 +46,9 @@ func TestMergeRecordsCommits(t *testing.T) {
 		t.Fatalf("в записи ждал один коммит, получил %v", rec)
 	}
 	code := gitT(t, root, "log", "main", "--format=%h", "--grep", "правка без номера")
+	if _, err := cmdShip(root, ShipParams{Deploy: "true"}); err != nil {
+		t.Fatalf("запись слияния не позволила подготовить выкат: %v", err)
+	}
 	if !inRecord(rec, code) {
 		t.Fatalf("записан не тот коммит: %v против %s", rec, code)
 	}
@@ -55,8 +58,8 @@ func TestMergeRecordsCommits(t *testing.T) {
 		t.Fatalf("коммит записи трогает не только docs/: %s", files)
 	}
 
-	// Задача уехала в Check (стаб taskctl доску не двигает, ставим руками),
-	// следующее слияние обязано упереться в занятую очередь.
+	// Отражаем выполненный выкат в доске, которую стаб taskctl не двигает.
+	// Следующее локальное слияние проходит, очередь выпуска остаётся занятой.
 	board, err := os.ReadFile(filepath.Join(root, "docs", "TASKS.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -74,12 +77,11 @@ func TestMergeRecordsCommits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Очередь держится записью, а не ID в subject: без записи XR-001 не
-	// нашлась бы выкаченной, и слияние прошло бы обычным одиночным выкатом.
+	// Запись связывает коммит без ID с ожидающей проверки XR-001.
 	if !strings.Contains(msg, "очередь занята: XR-001") {
 		t.Fatalf("очередь должна держаться записью, а не ID в subject: %q", msg)
 	}
-	if !strings.Contains(msg, "слияние поездное") {
+	if !strings.Contains(msg, "удерживает публикацию и выкат") {
 		t.Fatalf("при занятой очереди слияние должно стать поездным: %q", msg)
 	}
 }

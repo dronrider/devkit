@@ -631,14 +631,16 @@ func BoardOnlyAt(root, files string) bool {
 		if f == "" {
 			continue
 		}
-		if isBoardRel(f) {
-			continue
-		}
-		if root == "" || !isCorpBoardRel(root, f) {
+		if !BoardPathAt(root, f) {
 			return false
 		}
 	}
 	return true
+}
+
+// BoardPathAt checks a single exact Git pathname, including leading and trailing spaces.
+func BoardPathAt(root, name string) bool {
+	return isBoardRel(name) || (root != "" && isCorpBoardRel(root, name))
 }
 
 // DocsOnly отвечает, не выходит ли список файлов коммита за пределы docs/.

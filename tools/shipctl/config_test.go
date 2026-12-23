@@ -63,10 +63,9 @@ func TestResolveDeploy(t *testing.T) {
 		}
 	}
 
-	// Явный флаг сильнее конфига и выполняется всегда; автопуш он не включает,
-	// пуш при явном --deploy остаётся за флагом --push.
+	// Явный флаг меняет команду, сохраняя автономию публикации.
 	writeCfg("deploy = from-config\nautonomous = true\n")
-	if p, _ := resolveDeploy(root, "from-flag"); p.run != "from-flag" || p.autonomous {
+	if p, _ := resolveDeploy(root, "from-flag"); p.run != "from-flag" || !p.autonomous {
 		t.Fatalf("флаг не перебил конфиг: %+v", p)
 	}
 	// autonomous=true: команду из конфига катим сами и пушим сами.

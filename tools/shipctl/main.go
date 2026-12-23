@@ -27,13 +27,10 @@ const usageText = `shipctl: слияние и откат задач по пра�
                                   --dry-run печатает окружение и не запускает
                                   редактор, --probe стучится в endpoint
                                   подписки и называет модель из ответа
-  merge <ID> [--test "cmd"]       предусловия (чистое дерево, задача в
-        [--deploy "cmd"] [--push] In progress, прод не сломан, Check пуст,
-        [--train] [--lock-wait 30m] ревью без открытых замечаний), ребейз ветки
-        [--no-wait]               на main, тесты,
-                                  fast-forward-слияние, выкат, перевод в Check;
-                                  --train копит задачу в поезд: сливает без
-                                  выката, задача остаётся в In progress.
+  merge <ID> [--test "cmd"]       проверки готовности, ребейз, тесты и
+        [--lock-wait 30m]          локальное fast-forward-слияние в main.
+        [--no-wait]               Независимые слияния не ждут очереди выката.
+                                  Следующий шаг публикации: shipctl push.
                                   Занятый замок конвейера ждётся: держатель
                                   печатается сразу, срок задаёт --lock-wait
                                   (умолчание 30m), --no-wait возвращает
@@ -89,6 +86,7 @@ const usageText = `shipctl: слияние и откат задач по пра�
                                   возврат задачи в In progress и снятие
                                   признака провала проверки; задачу из
                                   невыкаченного поезда снимает без деплоя
+  revert <ID> --resume [--renew]   продолжить проверенный откат после ответа
   foreign-fails --since срок    число слияний за срок, отбитых компонентом вне
                                   диффа задачи (24h, 30m, 7d, 2w): своя
                                   краснота в счёт не идёт, читает журнал
@@ -118,10 +116,11 @@ const usageText = `shipctl: слияние и откат задач по пра�
 это указание выкатить прямо сейчас, оно сильнее конфига. Шаг выката идёт под
 пределом времени: ключ deploy_timeout там же, умолчание 30m, вставшая команда
 убивается с потомками и валит выкат.
-Доску двигает taskctl (нужен в PATH), коммит доски делается сам; --push
-отправляет результат в origin, без него пуш остаётся за пользователем. При
-autonomous=true merge и revert пушат сами и без флага, иначе origin отстал
-бы от прода; revert тогда и повторный выкат катит сам.
+Доску двигает taskctl (нужен в PATH). Правки чистой доски синхронизируются
+отдельно. Для отправки диапазона с кодом действует shipctl push: при
+autonomous=false команда сохраняет вопрос с составом. Ответ принимает
+shipctl push --answer <ID запроса> yes|no без отправки. Повторный push
+сверяет состав и продолжает. При true открытый вопрос сохраняется.
 Каталог конфига второй подписки лежит в машинном слое, вне репозиториев
 (~/.devkit/claude-glm/settings.json): болванку раскладывает devkitctl doctor
 --fix, endpoint и токен пользователь вписывает туда один раз, а нехватку ключей
@@ -347,8 +346,10 @@ func main() {
 		fs.StringVar(&p.Test, "test", "", "команда тестов после отката (sh -c)")
 		fs.StringVar(&p.Msg, "m", "", "сообщение коммита-отката")
 		fs.BoolVar(&p.Push, "push", false, "запушить откат и доску")
+		fs.BoolVar(&p.Resume, "resume", false, "продолжить сохранённый проверенный откат")
+		fs.BoolVar(&p.Renew, "renew", false, "открыть новый вопрос после отказа")
 		pos := frame.ParseArgs(fs, args[1:])
-		needArgs(pos, 1, 1, "revert <ID> [--test \"cmd\"] [-m \"...\"] [--push]")
+		needArgs(pos, 1, 1, "revert <ID> [--test \"cmd\"] [-m \"...\"] [--push] | revert <ID> --resume [--renew]")
 		p.ID = pos[0]
 		msg, err = cmdRevert(root(*dir), p)
 	case "foreign-fails":
@@ -362,6 +363,11 @@ func main() {
 		dir := fs.String("C", gdir, "стартовая директория")
 		p := PushParams{}
 		fs.BoolVar(&p.CheckOnly, "check-only", false, "только проверить диапазон remote_sha local_sha, не пушить (для hooks/pre-push)")
+		fs.StringVar(&p.HookRemote, "hook-remote", "", "адрес назначения из pre-push")
+		fs.BoolVar(&p.Question, "question", false, "показать сохранённый вопрос о публикации")
+		fs.BoolVar(&p.Renew, "renew", false, "заново запросить подтверждение отклонённого состава")
+		fs.StringVar(&p.AnswerID, "answer", "", "записать ответ на вопрос с этим ID, без отправки")
+
 		pos := frame.ParseArgs(fs, args[1:])
 		if p.CheckOnly {
 			needArgs(pos, 2, 3, "push --check-only <remote_sha> <local_sha> [ref]")
@@ -378,7 +384,12 @@ func main() {
 			}
 			msg, err = cmdPush(checked, p)
 		} else {
-			needArgs(pos, 0, 0, "push")
+			if p.AnswerID != "" {
+				needArgs(pos, 1, 1, "push --answer <ID запроса> yes|no")
+				p.Answer = pos[0]
+			} else {
+				needArgs(pos, 0, 0, "push [--question|--renew]")
+			}
 			msg, err = cmdPush(root(*dir), p)
 		}
 	case "help":

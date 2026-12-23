@@ -180,8 +180,26 @@ class WaitcheckTest(SandboxCase):
         return rc, "\n".join(lines)
 
     def test_three_waits_pass(self):
-        rc, out = self.stand("stand-green")
+        observed = []
+
+        def observe_release(args, cwd):
+            proj = self.where / "proj"
+            marker = proj / waitcheck.DEPLOY_MARKER
+            if args == ["taskctl", "-C", str(proj), "rehearse", waitcheck.DEP]:
+                self.assertTrue(waitcheck.raised(self.where / "головы", waitcheck.ARMED))
+                observed.append("rehearse")
+            if args == ["shipctl", "-C", str(proj), "ship"]:
+                self.assertFalse(marker.exists())
+                self.assertTrue(waitcheck.raised(self.where / "головы", waitcheck.ARMED),
+                                "слияние должно разбудить строку до выпуска")
+                observed.append("ship")
+            if args[:4] == ["taskctl", "-C", str(proj), "close"]:
+                self.assertTrue(marker.is_file())
+                observed.append("close")
+
+        rc, out = self.stand("stand-green", sabotage=observe_release)
         self.assertEqual(rc, 0, "три ожидания не прошли:\n%s" % out)
+        self.assertEqual(observed, ["rehearse", "ship", "close"])
         for name in ("живое ожидание против воронки", "close и merge поднимают ждущих",
                      "тик добирает пропущенное"):
             self.assertIn("ожидание «%s»: ок" % name, out,
@@ -295,12 +313,21 @@ class WaitcheckTest(SandboxCase):
         rc, out = cmd_run(["git", "-C", str(proj), "commit", "-q", "-m",
                            "chore: старт"])
         self.assertEqual(rc, 0, "первый коммит не прошёл: %s" % out)
+        rc, out = waitcheck.selfcheck.bare_origin(cmd_run, proj)
+        self.assertEqual(rc, 0, "локальный origin не завёлся: %s" % out)
+        remote = ["git", "-C", str(proj.parent / "origin.git"), "rev-parse", "refs/heads/zz-trunk"]
+        rc, base = cmd_run(remote)
+        self.assertEqual(rc, 0, base)
         rc, out = waitcheck.hand_merge(cmd_run, proj, "WT-007")
         self.assertEqual(rc, 0, "ручное слияние не прошло:\n%s" % out)
         rc, out = cmd_run(["git", "-C", str(proj), "rev-parse",
                            "--abbrev-ref", "HEAD"])
         self.assertEqual(out.strip(), "zz-trunk",
                          "слияние не вернулось на ветку ствола: %s" % out)
+        self.assertTrue((proj / "src" / "wt-007.txt").is_file())
+        rc, tip = cmd_run(remote)
+        self.assertEqual(rc, 0, tip)
+        self.assertEqual(tip, base, "ручное слияние публикации не требует")
 
 
 if __name__ == "__main__":

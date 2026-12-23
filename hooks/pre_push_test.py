@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Рубеж пуша: ручной пуш пользователя рубеж не видит, пуш из сессии агента
-отбивается с разбором, разрешение от утилит devkit проходит, а пуш, где в
-диффе только доска, проходит и без разрешения (DK-119). Своего модуля у хука
-нет, проверяется он как процесс, которым его зовёт git; калитка доски
-проверяется на синтетическом репозитории, ссылки на который хук получает
-строками stdin, как при настоящем пуше.
-
-TestBoardGate гоняет калитку без shipctl в PATH: рубеж откатывается к
-цельнодиапазонному правилу «весь диапазон это доска». TestBoardGateWithShipctl
-(DK-602) собирает shipctl и кладёт его в PATH: калитка судит по коммитам,
-и код с легитимным ID задачи проходит вместе с доской в одном диапазоне.
-"""
+"""Проверки Git-рубежа основной ветки и отдельного рубежа веток задач."""
 import json
 import os
 import shutil
@@ -154,9 +143,21 @@ class TestBoardGate(unittest.TestCase):
         extra = "refs/heads/dev %s refs/heads/dev %s\n" % (code, board)
         self.assertEqual(self.push(board, self.base, extra, CLAUDECODE="1").returncode, 1)
 
-    def test_user_push_with_mixed_diff_is_not_seen(self):
+    def test_user_push_with_mixed_diff_requires_publication(self):
         head = self.commit("код", {"tools/app.txt": "код 2\n"})
-        self.assertEqual(self.push(head, self.base).returncode, 0)
+        result = self.push(head, self.base)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("shipctl push", result.stderr)
+
+    def test_removing_board_does_not_authorize_main(self):
+        self.git("rm", "docs/TASKS.md")
+        self.git("commit", "-qm", "удалить доску")
+        removed = self.git("rev-parse", "HEAD").stdout.strip()
+        head = self.commit("код после доски", {"tools/app.txt": "код 2\n"})
+        for base in (self.base, removed):
+            result = self.push(head, base, DEVKIT_PUSH_OK="1")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("shipctl push", result.stderr)
 
     def test_corp_nested_board_passes(self):
         """DK-796: боковая директория контура лежит подкаталогом репозитория,
@@ -288,8 +289,8 @@ class TestBoardGateWithShipctl(unittest.TestCase):
         self.git("commit", "-q", "-m", msg)
         return self.git("rev-parse", "HEAD").stdout.strip()
 
-    def push(self, local, remote, extra="", **env):
-        line = "refs/heads/main %s refs/heads/main %s\n" % (local, remote)
+    def push(self, local, remote, extra="", destination="refs/heads/main", **env):
+        line = "refs/heads/main %s %s %s\n" % (local, destination, remote)
         env["PATH"] = self.bindir + os.pathsep + os.environ.get("PATH", "")
         return run(stdin=line + extra, cwd=self.repo, **env)
 
@@ -354,13 +355,17 @@ class TestBoardGateWithShipctl(unittest.TestCase):
             json.dump(report, f, ensure_ascii=False, indent=2)
             f.write("\n")
 
-    def test_mixed_range_with_legit_id_passes(self):
+    def test_reviewed_range_passes_to_task_branch_and_waits_for_main(self):
         self.commit("feat: DK-001 правка", {"tools/app.txt": "правка\n"})
         head = self.commit("docs(tasks): DK-001 ход", {"docs/tasks/DK-001.md": "# DK-001\nход\n"})
         self.audit("external-review", self.base)
         self.note("Уровень 1 до %s: рутина\nЯрлык: external-review" % head[:7])
-        result = self.push(head, self.base, CLAUDECODE="1", DEVKIT_HOME=self.standards)
+        result = self.push(head, self.base, destination="refs/heads/dk-001",
+                           CLAUDECODE="1", DEVKIT_HOME=self.standards)
         self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.push(head, self.base, CLAUDECODE="1", DEVKIT_HOME=self.standards)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("shipctl push", result.stderr)
 
     def test_note_without_audit_label_is_refused(self):
         """DK-1675: строка уровня без ярлыка отчёта код не пускает, ворот
@@ -368,7 +373,7 @@ class TestBoardGateWithShipctl(unittest.TestCase):
         self.commit("feat: DK-001 правка", {"tools/app.txt": "правка\n"})
         head = self.commit("docs(tasks): DK-001 ход", {"docs/tasks/DK-001.md": "# DK-001\nход\n"})
         self.note("Уровень 1 до %s: рутина" % head[:7])
-        r = self.push(head, self.base, CLAUDECODE="1")
+        r = self.push(head, self.base, destination="refs/heads/dk-001", CLAUDECODE="1")
         self.assertEqual(r.returncode, 1)
         self.assertIn("taskctl", r.stderr)
 
@@ -380,7 +385,7 @@ class TestBoardGateWithShipctl(unittest.TestCase):
         self.audit("external-review", self.base)
         head = self.commit("feat: DK-001 ещё правка", {"tools/app.txt": "правка 2\n"})
         self.note("Уровень 1 до %s: рутина\nЯрлык: external-review" % head[:7])
-        r = self.push(head, self.base, CLAUDECODE="1", DEVKIT_HOME=self.standards)
+        r = self.push(head, self.base, destination="refs/heads/dk-001", CLAUDECODE="1", DEVKIT_HOME=self.standards)
         self.assertEqual(r.returncode, 1)
         self.assertIn("taskctl", r.stderr)
 
@@ -388,29 +393,29 @@ class TestBoardGateWithShipctl(unittest.TestCase):
         """Код с легитимным ID задачи, но без следа ревью, калитка не пускает:
         ID говорит, чья это правка, а не то, что её кто-то читал."""
         head = self.commit("feat: DK-001 правка", {"tools/app.txt": "правка\n"})
-        r = self.push(head, self.base, CLAUDECODE="1")
+        r = self.push(head, self.base, destination="refs/heads/dk-001", CLAUDECODE="1")
         self.assertEqual(r.returncode, 1)
         self.assertIn("taskctl", r.stderr)
         # DK-763: код без следа ревью тоже не подсказывает обход рубежа.
         self.assertNotIn("DEVKIT_PUSH_OK", r.stderr)
         self.assertNotIn("--no-verify", r.stderr)
 
-    def test_review_gate_lifted_by_permission(self):
-        """Прямая команда пользователя снимает ворот следа ревью вместе с
-        рубежом пуша: рубеж уходит нулём раньше, чем зовёт shipctl."""
+    def test_branch_permission_does_not_authorize_main(self):
+        """Прежнее разрешение действует для ветки задачи."""
         head = self.commit("feat: DK-001 правка", {"tools/app.txt": "правка\n"})
-        r = self.push(head, self.base, CLAUDECODE="1", DEVKIT_PUSH_OK="1")
+        r = self.push(head, self.base, destination="refs/heads/dk-001", CLAUDECODE="1", DEVKIT_PUSH_OK="1")
         self.assertEqual(r.returncode, 0)
+        self.assertEqual(self.push(head, self.base, DEVKIT_PUSH_OK="1").returncode, 1)
 
     def test_code_with_backlog_id_is_refused(self):
         head = self.commit("feat: DK-002 задел", {"tools/app.txt": "правка\n"})
-        r = self.push(head, self.base, CLAUDECODE="1")
+        r = self.push(head, self.base, destination="refs/heads/dk-001", CLAUDECODE="1")
         self.assertEqual(r.returncode, 1)
         self.assertIn("taskctl", r.stderr)
 
     def test_bare_code_without_id_is_still_refused(self):
         head = self.commit("код без задачи", {"tools/app.txt": "правка\n"})
-        r = self.push(head, self.base, CLAUDECODE="1")
+        r = self.push(head, self.base, destination="refs/heads/dk-001", CLAUDECODE="1")
         self.assertEqual(r.returncode, 1)
         self.assertIn("taskctl", r.stderr)
         # DK-763: код-коммит без ID тоже отбивается без подсказки обхода.
@@ -450,7 +455,7 @@ class TestBoardGateWithShipctl(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_autonomous_main_bare_push_still_refused(self):
-        """Main остаётся вопросом человеку даже при autonomous = true."""
+        """Прямая отправка main требует операции публикации при любом режиме."""
         self.autonomous()
         head = self.commit("feat: DK-001 правка", {"tools/app.txt": "правка\n"})
         r = self.push_ref("main", head, self.base, CLAUDECODE="1")

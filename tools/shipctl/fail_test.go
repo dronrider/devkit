@@ -33,12 +33,15 @@ func TestMergeFixesBrokenProd(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowSelfFailed, "")
 	branchWithFix(t, root)
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
-	if err != nil {
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
 		t.Fatalf("форвард-фикс проваленной задачи должен сливаться: %v", err)
 	}
-	if !strings.Contains(msg, "признак провала") {
-		t.Fatalf("merge молчит про снятый признак: %q", msg)
+	b, err := loadBoard(root)
+	if err != nil || failedOf(b, "XR-001") == "" {
+		t.Fatalf("слияние преждевременно сняло признак провала: %v", err)
+	}
+	if _, err := cmdShip(root, ShipParams{Deploy: "true"}); err != nil {
+		t.Fatalf("форвард-фикс проваленной задачи должен выкатываться: %v", err)
 	}
 	calls, _ := os.ReadFile(callLog)
 	if !strings.Contains(string(calls), "move XR-001 check") {

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/peers"
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/works"
 )
@@ -138,10 +139,8 @@ func procSilent(err error) bool {
 	return errors.As(err, &dl)
 }
 
-// commitDocs коммитит и пушит правку доски или файла задачи: доска это общий
-// источник правды, и отставший remote оборачивается конфликтами (ядро правил
-// доски). Провал возвращается словами, а не кодом ошибки: правка уже на
-// месте, и утилита с витком видят её и без коммита.
+// commitDocs сохраняет правку и синхронизирует диапазон чистой доски.
+// При ожидающем коде возвращает причину отсрочки.
 func commitDocs(dir, msg string, paths ...string) string {
 	// В add идут только те пути, что есть на диске: файл закрытой задачи уехал
 	// в архив руками git mv, переименование уже лежит в индексе, а pathspec по
@@ -155,16 +154,38 @@ func commitDocs(dir, msg string, paths ...string) string {
 	}
 	steps := [][]string{
 		append([]string{"commit", "-m", msg, "--"}, paths...),
-		{"push"},
 	}
 	if len(add) > 0 {
 		steps = append([][]string{append([]string{"add", "--"}, add...)}, steps...)
 	}
-	for _, args := range steps {
-		if _, err := runProc("git", append([]string{"-C", dir}, args...)...); err != nil {
-			return fmt.Sprintf("запись на месте, но git %s не прошёл: %s", args[0], procErr(err))
+	commitNote := func() string {
+		unlock, err := publication.LockLocal(dir)
+		if err != nil {
+			return fmt.Sprintf("правка на месте, но запись Git ждёт: %v", err)
 		}
+		defer unlock()
+		for _, args := range steps {
+			if _, err := runProc("git", append([]string{"-C", dir}, args...)...); err != nil {
+				return fmt.Sprintf("запись на месте, но git %s не прошёл: %s", args[0], procErr(err))
+			}
+		}
+		return ""
+	}()
+	if commitNote != "" {
+		return commitNote
 	}
+	branch, err := runProc("git", "-C", dir, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil {
+		return fmt.Sprintf("правка сохранена локально, ветка доски не определена: %s", procErr(err))
+	}
+	result, err := publication.Publish(dir, strings.TrimSpace(string(branch)), publication.Options{BoardSync: true})
+	if err != nil {
+		return fmt.Sprintf("правка сохранена локально, пуш доски не прошёл: %v", err)
+	}
+	if result.Request != nil || result.Deferred {
+		return "правка сохранена локально, публикация кода ждёт отдельного решения в shipctl push"
+	}
+
 	return ""
 }
 

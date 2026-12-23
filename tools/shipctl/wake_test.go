@@ -7,9 +7,7 @@ import (
 	"testing"
 )
 
-// DoD DK-932: merge в конце зовёт обход ждущих taskctl в корне слияния, и зовёт
-// после перевода в Check, когда работа задачи уже лежит в main. Без --push и без
-// автономного выката обход коммитит перевод строк, но не пушит.
+// Обход ждущих идёт после записи локального слияния и до выпуска.
 func TestMergeCallsWake(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg, "")
@@ -21,8 +19,8 @@ func TestMergeCallsWake(t *testing.T) {
 	got := string(calls)
 	move := strings.Index(got, "move XR-001 check")
 	wake := strings.Index(got, " wake --quiet")
-	if move < 0 || wake < move {
-		t.Fatalf("жду обход ждущих после перевода в Check:\n%s", got)
+	if move >= 0 || wake < 0 {
+		t.Fatalf("жду обход ждущих до перевода в Check:\n%s", got)
 	}
 	if strings.Contains(got, "wake --quiet --push") {
 		t.Fatalf("обход запушил доску без --push:\n%s", got)

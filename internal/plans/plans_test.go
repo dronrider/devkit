@@ -9,13 +9,11 @@ import (
 
 const kitRel = "../../kit/plans"
 
-// TestBuiltinTask: встроенный task повторяет живой материал LLD DK-972. Этапов
-// тринадцать, порядок тот же, ворота те же, и у вычитки ворот нет: сегодня её
-// не спрашивает никто.
+// TestBuiltinTask сверяет порядок этапов, включая отдельную публикацию.
 func TestBuiltinTask(t *testing.T) {
 	tpl := loadBuiltin(t, "task")
 	want := []string{"plan", "start", "work", "tests", "docs", "proofread", "stand",
-		"scenario", "rehearsal", "review", "ship", "verify", "accept"}
+		"scenario", "rehearsal", "review", "ship", "push", "verify", "accept"}
 	got := make([]string, 0, len(tpl.Stages))
 	for _, s := range tpl.Stages {
 		got = append(got, s.Key)

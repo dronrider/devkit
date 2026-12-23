@@ -14,7 +14,11 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/runsguard"
 )
+
+func TestMain(m *testing.M) { os.Exit(runsguard.Guard(m)) }
 
 // TestEnvClosesPrompt: окружение вызова закрывает все вопросы, на которые в
 // сессии агента некому ответить, и не теряет родительское.

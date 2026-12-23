@@ -18,6 +18,7 @@ tools/shipctl, boardOnlyFiles в tools/taskctl и этот файл.
 из корня рабочего дерева.
 """
 import os
+import subprocess
 import sys
 
 BOARD_FILES = ("docs/TASKS.md", "docs/TASKS-archive.md")
@@ -55,9 +56,27 @@ def is_board_file(root, f):
     return is_board_rel(f) or (bool(root) and is_corp_board_rel(root, f))
 
 
+def board_range(base, tip):
+    try:
+        commits = subprocess.check_output(
+            ["git", "rev-list", base + ".." + tip, "--"]).splitlines()
+        for commit in commits:
+            paths = subprocess.check_output(
+                ["git", "diff-tree", "-r", "-m", "--root", "--no-commit-id",
+                 "--no-ext-diff", "--no-renames", "--name-only", "-z", commit, "--"])
+            if any(not is_board_file(".", os.fsdecode(path))
+                   for path in paths.split(b"\x00") if path):
+                return 1
+    except (OSError, subprocess.SubprocessError):
+        return 1
+    return 0
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--range":
+        return board_range(sys.argv[2], sys.argv[3])
     for line in sys.stdin:
-        f = line.strip()
+        f = line.rstrip("\n")
         if f and not is_board_file(".", f):
             return 1
     return 0

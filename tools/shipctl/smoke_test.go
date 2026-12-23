@@ -70,12 +70,12 @@ func TestSmokeMarkFreesQueue(t *testing.T) {
 	deployedCheckTask(t, root, "XR-009", "2026-08-02")
 
 	branchWithFix(t, root)
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Deploy: "true"})
-	if err != nil {
-		t.Fatalf("выкат с отметкой smoke должен освобождать очередь: %v", err)
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(msg, "слияние поездное") || !strings.Contains(msg, "выкат прошёл") {
-		t.Fatalf("слияние должно пройти одиночным выкатом, а не поездом: %q", msg)
+	msg, err := cmdShip(root, ShipParams{Deploy: "true"})
+	if err != nil || !strings.Contains(msg, "поезд выкачен (XR-001)") {
+		t.Fatalf("отметка smoke не освободила выкат: %q, %v", msg, err)
 	}
 	st, err := cmdStatus(root)
 	if err != nil {
@@ -99,7 +99,7 @@ func TestQueueHeldByRecordWithoutSmoke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "очередь занята: XR-009") || !strings.Contains(msg, "слияние поездное") {
+	if !strings.Contains(msg, "очередь занята: XR-009") || !strings.Contains(msg, "удерживает публикацию и выкат") {
 		t.Fatalf("выкат без отметки smoke должен держать очередь: %q", msg)
 	}
 	st, err := cmdStatus(root)
@@ -129,7 +129,7 @@ func TestSmokeStaleAfterRework(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "очередь занята: XR-009") || !strings.Contains(msg, "слияние поездное") {
+	if !strings.Contains(msg, "очередь занята: XR-009") || !strings.Contains(msg, "удерживает публикацию и выкат") {
 		t.Fatalf("отметка прошлого круга не должна прикрывать новый выкат: %q", msg)
 	}
 }
@@ -166,14 +166,14 @@ func TestSmokeCommand(t *testing.T) {
 		t.Fatalf("повторная отметка должна отбиваться: %v", err)
 	}
 
-	// Освобождённая очередь пропускает следующее слияние с выкатом.
+	// После местного слияния освобождённая очередь пропускает отдельный выкат.
 	branchWithFix(t, root)
-	msg, err = cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Deploy: "true"})
-	if err != nil {
-		t.Fatalf("после отметки очередь должна быть свободна: %v", err)
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "выкат прошёл") {
-		t.Fatalf("слияние должно доехать до выката: %q", msg)
+	msg, err = cmdShip(root, ShipParams{Deploy: "true"})
+	if err != nil || !strings.Contains(msg, "поезд выкачен (XR-001)") {
+		t.Fatalf("после отметки очередь должна пропустить выкат: %q, %v", msg, err)
 	}
 }
 

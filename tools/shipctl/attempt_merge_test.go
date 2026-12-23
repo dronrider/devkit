@@ -29,7 +29,7 @@ func mergeAttemptFixture(t *testing.T, step string) (string, string, string) {
 	return root, sha, filepath.Join(root, ".git", "deploy-marker")
 }
 
-func TestMergeShipAttemptBlocksMachineDeploy(t *testing.T) {
+func TestShipAttemptBlocksMachineDeployAfterLocalMerge(t *testing.T) {
 	for _, step := range []string{"installing", "installed"} {
 		for _, mode := range []string{"explicit", "configured"} {
 			t.Run(step+"/"+mode, func(t *testing.T) {
@@ -41,15 +41,19 @@ func TestMergeShipAttemptBlocksMachineDeploy(t *testing.T) {
 					addRemote(t, root)
 					write(t, root, ".devkit/deploy.local", "deploy = touch "+marker+"\nautonomous = true\n")
 				}
-				_, err := cmdMerge(root, p)
+				if _, err := cmdMerge(root, p); err != nil {
+					t.Fatalf("попытка выката удержала локальное слияние: %v", err)
+				}
+				local := gitT(t, root, "rev-parse", "main^{commit}")
+				if local == sha {
+					t.Fatal("локальное слияние не продвинуло main")
+				}
+				_, err := cmdShip(root, ShipParams{Deploy: p.Deploy})
 				if err == nil || !strings.Contains(err.Error(), "previous-attempt") || !strings.Contains(err.Error(), step) {
-					t.Fatalf("незавершённая попытка не остановила merge: %v", err)
+					t.Fatalf("незавершённая попытка не остановила выкат: %v", err)
 				}
-				if got := gitT(t, root, "rev-parse", "main^{commit}"); got != sha {
-					t.Fatalf("main изменился: %s != %s", got, sha)
-				}
-				if got := gitT(t, root, "branch", "--show-current"); got != "xr-001-fix" {
-					t.Fatalf("ветка изменена: %s", got)
+				if got := gitT(t, root, "rev-parse", "main^{commit}"); got != local {
+					t.Fatalf("выкат изменил main: %s != %s", got, local)
 				}
 				if _, err := os.Stat(marker); !os.IsNotExist(err) {
 					t.Fatalf("установка запущена: %v", err)
@@ -77,6 +81,14 @@ func TestMergeShipAttemptAllowsTrainAndManual(t *testing.T) {
 			if _, err := cmdMerge(root, p); err != nil {
 				t.Fatal(err)
 			}
+			if _, err := os.Stat(marker); !os.IsNotExist(err) {
+				t.Fatalf("merge запустил установку: %v", err)
+			}
+			if mode == "completed" {
+				if _, err := cmdShip(root, ShipParams{Deploy: p.Deploy}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			_, err := os.Stat(marker)
 			if mode == "completed" && err != nil {
 				t.Fatalf("установка не выполнена: %v", err)
@@ -88,7 +100,7 @@ func TestMergeShipAttemptAllowsTrainAndManual(t *testing.T) {
 	}
 }
 
-func TestMergeShipAttemptBlocksComponents(t *testing.T) {
+func TestShipAttemptBlocksComponentsAfterLocalMerge(t *testing.T) {
 	root, _ := setup(t, rowInProg, "")
 	writeDeployCfg(t, root, webWorkerCfg(root, false))
 	addRemote(t, root)
@@ -106,11 +118,14 @@ func TestMergeShipAttemptBlocksComponents(t *testing.T) {
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err == nil || !strings.Contains(err.Error(), "previous-attempt") {
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatalf("локальное слияние не прошло: %v", err)
+	}
+	if _, err := cmdShip(root, ShipParams{}); err == nil || !strings.Contains(err.Error(), "previous-attempt") {
 		t.Fatalf("установка компонента не остановлена: %v", err)
 	}
-	if got := gitT(t, root, "rev-parse", "main^{commit}"); got != sha {
-		t.Fatalf("main изменился: %s", got)
+	if got := gitT(t, root, "rev-parse", "main^{commit}"); got == sha {
+		t.Fatal("локальное слияние не продвинуло main")
 	}
 	if _, err := os.Stat(filepath.Join(root, "web.marker")); !os.IsNotExist(err) {
 		t.Fatalf("компонент запущен: %v", err)

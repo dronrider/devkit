@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"go/ast"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,35 @@ import (
 
 	"github.com/dronrider/devkit/internal/taskstate"
 )
+
+func TestRuntimeObservationTargetsOnlyReadsAudit(t *testing.T) {
+	root := gitT(t, ".", "rev-parse", "--show-toplevel")
+	files, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer files.Close()
+	source := &evidenceSource{root: root, files: files, cache: make(map[string][]string)}
+	g := newQueryGoSource(source)
+	const file = "internal/reviewaudit/observation_failure.go"
+	const name = "RuntimeObservationTargets"
+	tree, err := g.parseFile(file, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, declaration := range tree.Decls {
+		fn, ok := declaration.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != name {
+			continue
+		}
+		at := fmt.Sprintf("%s:%d", file, g.fset.Position(fn.Pos()).Line)
+		entry := Evidence{Object: at + "#" + name, Check: "writes", Result: "not_applicable", Location: at,
+			Observation: "Выбор заявки читает отчёт и не выполняет команды проверки подписи."}
+		assertTargetCheck(t, checkNameEntry(entry, at, identifierWords(name), source), "")
+		return
+	}
+	t.Fatalf("в %s нет объявления %s", file, name)
+}
 
 func TestAttestRuntimeRecordsBothVersions(t *testing.T) {
 	root, path, key, commit, targets, packet := runtimeAttestationFixture(t)

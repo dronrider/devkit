@@ -220,6 +220,10 @@ func checkNameEntry(e Evidence, declaration string, words []string, source *evid
 		}
 		return checkNameRuntimeWrite(e, declaration, source)
 	}
+	return checkNameEntryFromSource(e, declaration, words, source)
+}
+
+func checkNameEntryFromSource(e Evidence, declaration string, words []string, source *evidenceSource) error {
 	if w := e.WriteEvidence; w != nil && w.Channel != nil {
 		return checkNameChannelWrite(e, declaration, words, source)
 	}

@@ -161,7 +161,10 @@ func runtimeAnalyzerIssue(entry Evidence, declaration, symbol string, source *ev
 	if entry.Result != "pending" && (entry.Result != "checked" || entry.WriteEvidence == nil || entry.WriteEvidence.File == nil) {
 		return nil
 	}
-	err := checkNameEntry(entry, declaration, identifierWords(symbol), source)
+	if pair := entry.ObjectComparison; pair != nil && pair.Proof != nil && pair.Proof.Runtime != nil {
+		return nil
+	}
+	err := checkNameEntryFromSource(entry, declaration, identifierWords(symbol), source)
 	var issue *nameAnalyzerIssue
 	if errors.As(err, &issue) && issue.at != "" && onlyNameAnalyzerBlockers(entry.Check, err) {
 		return issue

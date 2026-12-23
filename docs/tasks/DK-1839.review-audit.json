@@ -11,13 +11,128 @@
       "Общий срок партий и дочерние контексты задаются в tools/agentctl/attest.go:300.",
       "Локальный исход сохраняется отдельно от доказательства в internal/reviewaudit/observation_failure.go:107.",
       "Карточка проверяет актуальность результата по отчёту, постановке и настройке в tools/dashboard/task_audit_wait.go:18.",
-      "Открытое обязательство запрещает выпуск при принятой квитанции в internal/reviewaudit/naming_runtime_publication_test.go:308."
+      "Открытое обязательство запрещает выпуск при принятой квитанции в internal/reviewaudit/naming_runtime_publication_test.go:308.",
+      "Поиск в internal/reviewaudit/observation_failure.go:172 возвращает значение и признак актуальности. Обработчик передаёт необязательный указатель в JSON.",
+      "Скрипт docs/tasks/DK-1839-repro.sh:5 читает прежнюю фикстуру Go из testdata пакета."
     ]
   },
   "base_sha": "ce0d631d7c49c88c41535e15657b25ce09dd58f7",
-  "code_hash": "7d0b611cebbfc6bb5eae8558f3a0b072ed39d4be08411b514342a89161d2e3d6",
-  "head_sha": "d8082d6fba8b8794998067b013e3899abe2a61ca",
+  "code_hash": "f846251d08f9d22228cc8038b23f29c4bececa4d95b4870fdfe6f5d44853005f",
+  "head_sha": "535cd7e56e5779789c2414560e21cfe40770b94c",
   "id": "DK-1839",
+  "refresh": {
+    "previous_sha": "d8082d6fba8b8794998067b013e3899abe2a61ca",
+    "checks": [
+      {
+        "object": "internal/reviewaudit/attest.go:35#RuntimeBatches",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/attest.go:35#RuntimeBatches",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/record.go:99#recordNameEvidencePacket",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/resume.go:36#ResumeCheck",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/resume.go:83#auditReportDigest",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/resume.go:83#auditReportDigest",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/resume.go:93#ObservationWaitCurrent",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/taskstate/state.go:140#ReadSnapshot",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/taskstate/state.go:140#ReadSnapshot",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "tools/dashboard/task_audit_wait.go:11#server.taskAuditWait",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/taskstate/state.go:140#ReadSnapshot",
+        "check": "result",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/resume.go:93#ObservationWaitCurrent",
+        "check": "result",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/resume.go:93#ObservationWaitCurrent",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/attest.go:35#RuntimeBatches",
+        "check": "result",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "internal/reviewaudit/resume.go:83#auditReportDigest",
+        "check": "result",
+        "result": "recheck",
+        "reason": "В истории нет пригодного снимка исходников для переноса."
+      },
+      {
+        "object": "tools/dashboard/static/style.css:895#audit-wait",
+        "check": "meaning",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "tools/dashboard/static/style.css:895#audit-wait",
+        "check": "result",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "tools/dashboard/static/style.css:895#audit-wait",
+        "check": "writes",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      }
+    ]
+  },
   "rules": [
     {
       "applicability": "applicable",
@@ -65,7 +180,7 @@
         {
           "object": "Дашборд",
           "location": "tools/dashboard/task_audit_wait.go:18",
-          "observation": "Дашборд получает актуальную проекцию через пакет аудита и не повторяет проверку поля TaskHash и отпечатков.",
+          "observation": "Дашборд получает локальную проекцию через общий пакет по (Status, bool), без собственной сверки постановки и настроек.",
           "result": "checked"
         }
       ],
@@ -94,20 +209,20 @@
           "result": "checked"
         },
         {
-          "object": "Партии наблюдения",
-          "location": "internal/reviewaudit/attest.go:34",
-          "observation": "Файловая публикация имеет особый протокол и сохраняется отдельной партией при отказе соседних наблюдений.",
-          "result": "checked"
-        },
-        {
           "object": "Хранимое ожидание",
           "location": "internal/taskstate/state.go:76",
           "observation": "Отдельный тип хранит снимок, на котором UI может показать ожидание, и проекцию публичного статуса.",
           "result": "checked"
+        },
+        {
+          "object": "Партии наблюдения",
+          "location": "internal/reviewaudit/attest.go:42",
+          "observation": "Публикация получает отдельный набор целей. Общая партия сохраняется для открытых наблюдений прежнего протокола.",
+          "result": "checked"
         }
       ],
       "id": "common-architecture:ARCH-004",
-      "reason": "Дополнительные границы связаны с отдельными данными и сценариями задачи.",
+      "reason": "Разделение связано с самостоятельными формами проверки и сохранения результата, новый комментарий не обещает перезапуска после общего срока.",
       "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются."
@@ -401,15 +516,15 @@
         }
       ],
       "id": "common-architecture:ARCH-005",
-      "reason": "Формы JSON ожидания, ожидания конвейера и итогов обновления сверены. Остальные варианты протокола и входов команд требуют проверки.",
-      "result": "pending",
-      "source": "common-architecture",
-      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
       "objects": [
         "Деталь задачи / audit_wait",
         "Продолжение ревью / wait",
         "Прогресс аудита / refresh"
-      ]
+      ],
+      "reason": "Формы JSON ожидания, ожидания конвейера и итогов обновления сверены. Остальные варианты протокола и входов команд требуют проверки.",
+      "result": "pending",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа."
     },
     {
       "applicability": "applicable",
@@ -589,20 +704,20 @@
           "result": "checked"
         },
         {
-          "object": "Карточка после отказа",
-          "location": "tools/dashboard/task_audit_wait.go:18",
-          "observation": "Дашборд читает фиксированную причину из состояния после сверки HEAD, хеша отчёта и настроек, без запуска валидатора.",
-          "result": "checked"
-        },
-        {
           "object": "Причина в частичном итоге",
           "location": "kit/skills/review/audit_progress.py:47",
           "observation": "Итог печатает объект, причину и следующее действие из актуального прогресса. Тесты с собранным taskctl прошли.",
           "result": "checked"
+        },
+        {
+          "object": "Карточка после отказа",
+          "location": "tools/dashboard/task_audit_wait.go:18",
+          "observation": "Сервер читает статус после проверок снимка и передаёт указатель в JSON только при true. Неудачная партия сохраняется как причина, а не как подтверждение.",
+          "result": "checked"
         }
       ],
       "id": "common-architecture:ARCH-012",
-      "reason": "Исход партии разделён с успешной записью. Причина доходит до прогресса, частичного итога и карточки.",
+      "reason": "Отказы наблюдений отражаются в progress, частичном итоге и статусе. Принятое наблюдение снимает устаревшую причину.",
       "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её."
@@ -712,10 +827,6 @@
         {
           "path": "docs/tasks/DK-1839-repro.sh",
           "reason": "Сценарий приёмки запускает Go, Git и локальные временные файлы. Вызова драйвера БД нет."
-        },
-        {
-          "path": "docs/tasks/DK-1839-repro_test.go",
-          "reason": "Тест проверяет валидатор, файловую запись, протокол команды или Git-стенд. Подключённого драйвера и операции над набором строк БД нет."
         },
         {
           "path": "internal/reviewaudit/attest.go",
@@ -862,6 +973,10 @@
           "reason": "Путь выполняет разбор Go, чтение Git, отчёта или правил. Проверка SQL как формы доказательства не выполняет операции драйвера."
         },
         {
+          "path": "internal/reviewaudit/testdata/dk1839_repro_test.go",
+          "reason": "Изолированная Go-фикстура исторического выпуска, подключается через overlay. Операций СУБД нет."
+        },
+        {
           "path": "internal/taskstate/state.go",
           "reason": "Состояние читается и записывается одним JSON-файлом под файловым замком."
         },
@@ -974,24 +1089,146 @@
       "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "agentctl attest --required",
+          "location": "tools/agentctl/attest.go:220",
+          "observation": "Тест получает только цели с наблюдением. Обычные writes и result без Observation исключены.",
+          "result": "checked"
+        },
+        {
+          "object": "agentctl attest --object",
+          "location": "tools/agentctl/attest.go:291",
+          "observation": "Тест получает ровно выбранный объект. Незнакомый ключ оставляет список пустым, командный обработчик отказывает.",
+          "result": "checked"
+        }
+      ],
       "id": "common-architecture:ARCH-022",
-      "reason": "",
-      "result": "pending",
+      "objects": [
+        "agentctl attest --required",
+        "agentctl attest --object"
+      ],
+      "reason": "Проверены отбор по виду цели, точный ключ и их отсутствие при обычном вызове.",
+      "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной."
     },
     {
-      "applicability": "pending",
+      "applicability": "applicable",
       "checks": [
         "behavior",
         "basis"
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "object": "agentctl attest --required",
+          "check": "behavior",
+          "location": "tools/agentctl/attest.go:220",
+          "observation": "Тест получает только цели с наблюдением. Обычные writes и result без Observation исключены.",
+          "result": "checked",
+          "kind": "option",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/agentctl/attest_test.go:26",
+                "text": "После ограничения анализатора вызвать штатный независимый прогон на смешанном наборе. Нужны только цели с Observation."
+              }
+            ],
+            "before": [
+              {
+                "location": "base@tools/agentctl/attest.go:221",
+                "text": "Обычная команда без отбора передаёт все открытые проверки, как на базе."
+              }
+            ],
+            "after": [
+              {
+                "location": "tools/agentctl/attest.go:220",
+                "text": "Тест получает только цели с наблюдением. Обычные writes и result без Observation исключены."
+              }
+            ],
+            "activation": [
+              {
+                "location": "tools/agentctl/main.go:334",
+                "text": "Флаги применяются при текущем вызове. Выбор объекта без --required отклоняется до назначения."
+              }
+            ]
+          }
+        },
+        {
+          "object": "agentctl attest --required",
+          "check": "basis",
+          "location": "tools/agentctl/attest.go:220",
+          "observation": "Отбор нужен для автоматического поручения по обнаруженному ограничению. Ручной запуск обычного набора остаётся доступным.",
+          "result": "checked",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:15",
+                "text": "Отбор нужен для автоматического поручения по обнаруженному ограничению. Ручной запуск обычного набора остаётся доступным.",
+                "quote": "автоматически запросить независимое наблюдение через штатный механизм DK-1834"
+              }
+            ]
+          }
+        },
+        {
+          "object": "agentctl attest --object",
+          "check": "behavior",
+          "location": "tools/agentctl/attest.go:291",
+          "observation": "Тест получает ровно выбранный объект. Незнакомый ключ оставляет список пустым, командный обработчик отказывает.",
+          "result": "checked",
+          "kind": "option",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/agentctl/attest_test.go:27",
+                "text": "После назначения одной новой цели передать её точный ключ вместе с --required из смешанного набора."
+              }
+            ],
+            "before": [
+              {
+                "location": "base@tools/agentctl/attest.go:221",
+                "text": "База не принимала ключ отдельного объекта. Без нового флага команда обрабатывает полный набор."
+              }
+            ],
+            "after": [
+              {
+                "location": "tools/agentctl/attest.go:291",
+                "text": "Тест получает ровно выбранный объект. Незнакомый ключ оставляет список пустым, командный обработчик отказывает."
+              }
+            ],
+            "activation": [
+              {
+                "location": "tools/agentctl/main.go:334",
+                "text": "Флаги применяются при текущем вызове. Выбор объекта без --required отклоняется до назначения."
+              }
+            ]
+          }
+        },
+        {
+          "object": "agentctl attest --object",
+          "check": "basis",
+          "location": "tools/agentctl/attest.go:291",
+          "observation": "Точный ключ нужен, когда часть целей уже резервировалась и требуется только новая. Без --required флаг отклоняется.",
+          "result": "checked",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:19",
+                "text": "Точный ключ нужен, когда часть целей уже резервировалась и требуется только новая. Без --required флаг отклоняется.",
+                "quote": "При повторе той же причины без новых фактов прекратить выдавать исполнителю одинаковое поручение."
+              }
+            ]
+          }
+        }
+      ],
       "id": "common-architecture:ARCH-023",
-      "reason": "",
-      "result": "pending",
+      "objects": [
+        "agentctl attest --required",
+        "agentctl attest --object"
+      ],
+      "reason": "Флаги сохраняют штатное умолчание, меняя отбор только для конкретного запуска.",
+      "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным."
     },
@@ -1518,6 +1755,941 @@
           "location": "tools/dashboard/static/style.css:895",
           "result": "not_applicable",
           "observation": "CSS задаёт перенос и межстрочный интервал, не записывает данные задачи."
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:113#ObservationFailure",
+          "check": "meaning",
+          "location": "internal/reviewaudit/observation_failure.go:113",
+          "symbol": "ObservationFailure",
+          "observation": "Имя обещает описание отказа наблюдения. Известный код превращается в причину и подсказку для конкретной цели, неизвестный даёт пустое описание.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "Observation",
+              "meaning": "Наблюдение независимой проверки",
+              "fact": "В ответ возвращается переданная цель RuntimeTarget.",
+              "location": "internal/reviewaudit/observation_failure.go:134",
+              "result": "checked"
+            },
+            {
+              "word": "Failure",
+              "meaning": "Отказ наблюдения",
+              "fact": "Выбирает сообщение по коду недоступности, сроку, ответу или квитанции.",
+              "location": "internal/reviewaudit/observation_failure.go:115",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:113#ObservationFailure",
+          "check": "writes",
+          "location": "internal/reviewaudit/observation_failure.go:113",
+          "observation": "Меняются только локальные message и action. Функция возвращает новое значение ObservationNeed и не пишет статус.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:34#observationFailureScope",
+          "check": "meaning",
+          "location": "internal/reviewaudit/observation_failure.go:34",
+          "symbol": "observationFailureScope",
+          "observation": "Имя описывает границу применимости сохранённого исхода. Хеш зависит от постановки, правил, исходников, базы и полной вершины.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "observation",
+              "meaning": "Независимая проверка",
+              "fact": "Штамп участвует в назначении к конкретной вершине.",
+              "location": "internal/reviewaudit/observation_failure.go:31",
+              "result": "checked"
+            },
+            {
+              "word": "Failure",
+              "meaning": "Отказ наблюдения",
+              "fact": "Сохранённый отказ относится только к текущему штампу назначения.",
+              "location": "internal/reviewaudit/observation_failure.go:67",
+              "result": "checked"
+            },
+            {
+              "word": "Scope",
+              "meaning": "Область снимка",
+              "fact": "Хеш включает оба коммита и отпечаток снимка аудита.",
+              "location": "internal/reviewaudit/observation_failure.go:35",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:34#observationFailureScope",
+          "check": "writes",
+          "location": "internal/reviewaudit/observation_failure.go:34",
+          "observation": "Вычисляет строковый хеш из полей snapshot и возвращает её. Нет внешней записи.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:40#RecordObservationFailure",
+          "check": "meaning",
+          "location": "internal/reviewaudit/observation_failure.go:40",
+          "symbol": "RecordObservationFailure",
+          "observation": "Имя обещает записать локальную причину неуспеха независимого наблюдения. Функция обновляет состояние задачи и возвращает ошибку отказа операции.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "Record",
+              "meaning": "Записать",
+              "fact": "Причина и следующий шаг сохраняются через Guard.Save.",
+              "location": "internal/reviewaudit/observation_failure.go:108",
+              "result": "checked"
+            },
+            {
+              "word": "Observation",
+              "meaning": "Независимое наблюдение",
+              "fact": "Проверяется совпадение открытой цели, исходной конфигурации и снимка.",
+              "location": "internal/reviewaudit/observation_failure.go:61",
+              "result": "checked"
+            },
+            {
+              "word": "Failure",
+              "meaning": "Отказ",
+              "fact": "Сохраняется известный код для конкретного объекта без доказательства успеха.",
+              "location": "internal/reviewaudit/observation_failure.go:76",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:40#RecordObservationFailure",
+          "check": "result",
+          "location": "internal/reviewaudit/observation_failure.go:40",
+          "observation": "Единственный возвращаемый тип error сообщает исход сохранения и не является прикладным результатом.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:192#ObservationFailureStatus",
+          "check": "meaning",
+          "location": "internal/reviewaudit/observation_failure.go:192",
+          "symbol": "ObservationFailureStatus",
+          "observation": "Имя обозначает публичную проекцию отказа наблюдения. Она содержит поле цели, причину и счётчики прогресса.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "Observation",
+              "meaning": "Независимое наблюдение",
+              "fact": "Берёт первую ожидающую цель из списка причин наблюдения.",
+              "location": "internal/reviewaudit/observation_failure.go:194",
+              "result": "checked"
+            },
+            {
+              "word": "Failure",
+              "meaning": "Отказ",
+              "fact": "Код, описание и следующий шаг берутся из одного подтверждённого отказа.",
+              "location": "internal/reviewaudit/observation_failure.go:197",
+              "result": "checked"
+            },
+            {
+              "word": "Status",
+              "meaning": "Статус экрана",
+              "fact": "Тип возвращаемого значения содержит публичные счётчики и локализованную причину.",
+              "location": "internal/reviewaudit/observation_failure.go:195",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:192#ObservationFailureStatus",
+          "check": "writes",
+          "location": "internal/reviewaudit/observation_failure.go:192",
+          "observation": "Создаёт новое возвращаемое значение AuditWaitStatus из прочитанных полей progress, не изменяя переданный прогресс.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:34#observationFailureScope",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/observation_failure.go:35",
+          "observation": "Возвращает строковый хеш области задачи, снимка исходников, базы и вершины. Диспетчер включает хеш в отпечаток назначения.",
+          "object_comparison": {
+            "expected": [
+              "observation",
+              "Failure",
+              "Scope"
+            ],
+            "actual": "digest",
+            "actual_at": "internal/reviewaudit/observation_failure.go:35",
+            "proof": {
+              "expression": "digest(resumeScope(snapshot) + snapshot.BaseSHA + snapshot.HeadSHA)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "observation",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:35",
+                    "quote": "resumeScope(snapshot)",
+                    "value": "resumeScope(snapshot)",
+                    "text": "Область наблюдения определяется текущим снимком аудита."
+                  }
+                },
+                {
+                  "word": "Failure",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:35",
+                    "quote": "snapshot.HeadSHA",
+                    "value": "snapshot.HeadSHA",
+                    "text": "Причина неудачной попытки имеет смысл на той же вершине, на которой наблюдение запрашивалось."
+                  }
+                },
+                {
+                  "word": "Scope",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:35",
+                    "quote": "resumeScope(snapshot) + snapshot.BaseSHA + snapshot.HeadSHA",
+                    "value": "resumeScope(snapshot) + snapshot.BaseSHA + snapshot.HeadSHA",
+                    "text": "Сочетание полного снимка, базы и вершины задаёт область применимости."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Scope",
+            "returned": "digest(resumeScope(snapshot) + snapshot.BaseSHA + snapshot.HeadSHA)",
+            "return_at": "internal/reviewaudit/observation_failure.go:35",
+            "consumer": "Сочетает отпечаток области с состоянием политики в штампе назначения.",
+            "consumer_at": "internal/reviewaudit/observation_failure.go:31",
+            "flow": {
+              "caller": "internal/reviewaudit/observation_failure.go:30",
+              "call_at": "internal/reviewaudit/observation_failure.go:31",
+              "use_expression": "observerPolicyStamp(home) + observationFailureScope(snapshot)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:113#ObservationFailure",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/observation_failure.go:134",
+          "observation": "Возвращает причину, цель и способ восстановления для известного исхода. Клиент операции использует сообщение в ответе при отказе.",
+          "object_comparison": {
+            "expected": [
+              "Observation",
+              "Failure"
+            ],
+            "actual": "ObservationNeed",
+            "actual_at": "internal/reviewaudit/observation_failure.go:134",
+            "proof": {
+              "expression": "ObservationNeed{Rule: namingRule, Code: code, Message: message, Targets: []RuntimeTarget{target}, Next: fmt.Sprintf(\"%s и повторите agentctl attest %s --required.\", action, id)}",
+              "type": "ObservationNeed",
+              "words": [
+                {
+                  "word": "Observation",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:134",
+                    "quote": "Targets: []RuntimeTarget{target}",
+                    "value": "target",
+                    "text": "Описание привязано к выполнимой цели независимого наблюдения."
+                  }
+                },
+                {
+                  "word": "Failure",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:134",
+                    "quote": "Code: code, Message: message",
+                    "value": "message",
+                    "text": "Фиксированная причина отказа передаётся в возвращаемом объекте."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Failure",
+            "returned": "ObservationNeed{Rule: namingRule, Code: code, Message: message, Targets: []RuntimeTarget{target}, Next: fmt.Sprintf(\"%s и повторите agentctl attest %s --required.\", action, id)}",
+            "return_at": "internal/reviewaudit/observation_failure.go:134",
+            "consumer": "Команда публикует подготовленное сообщение об отказе.",
+            "consumer_at": "tools/agentctl/attest.go:288",
+            "flow": {
+              "caller": "tools/agentctl/attest.go:282",
+              "call_at": "tools/agentctl/attest.go:284",
+              "value": "reason",
+              "use_expression": "reason.Message"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:192#ObservationFailureStatus",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/observation_failure.go:195",
+          "observation": "Возвращает AuditWaitStatus из первой текущей причины и общих счётчиков прогресса.",
+          "object_comparison": {
+            "expected": [
+              "Observation",
+              "Failure",
+              "Status"
+            ],
+            "actual": "AuditWaitStatus",
+            "actual_at": "internal/reviewaudit/observation_failure.go:195",
+            "proof": {
+              "expression": "taskstate.AuditWaitStatus{ Rule: strings.TrimPrefix(failure.Rule, \"common-style:\"), Object: target.Object, Check: target.Check, Code: failure.Code, Reason: failure.Message, Next: failure.Next, Closed: progress.Closed, TargetsTotal: progress.TargetsTotal, AnalyzerLimitedChecks: progress.AnalyzerLimitedChecks, ObservationFailedChecks: progress.ObservationFailedChecks, }",
+              "type": "taskstate.AuditWaitStatus",
+              "words": [
+                {
+                  "word": "Observation",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:194",
+                    "quote": "target := failure.Targets[0]",
+                    "value": "failure.Targets[0]",
+                    "text": "Берётся цель наблюдения из первого текущего отказа."
+                  }
+                },
+                {
+                  "word": "Failure",
+                  "role": "source",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:197",
+                    "quote": "Code: failure.Code, Reason: failure.Message",
+                    "value": "failure.Code",
+                    "text": "Сообщение и код передаются из подтверждённого отказа."
+                  }
+                },
+                {
+                  "word": "Status",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:195",
+                    "quote": "taskstate.AuditWaitStatus",
+                    "value": "taskstate.AuditWaitStatus",
+                    "text": "Потребитель сохраняет публичную проекцию для карточки."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Status",
+            "returned": "taskstate.AuditWaitStatus{ Rule: strings.TrimPrefix(failure.Rule, \"common-style:\"), Object: target.Object, Check: target.Check, Code: failure.Code, Reason: failure.Message, Next: failure.Next, Closed: progress.Closed, TargetsTotal: progress.TargetsTotal, AnalyzerLimitedChecks: progress.AnalyzerLimitedChecks, ObservationFailedChecks: progress.ObservationFailedChecks, }",
+            "return_at": "internal/reviewaudit/observation_failure.go:195",
+            "consumer": "Конвейер прикладывает результат к сохраняемому состоянию ожидания.",
+            "consumer_at": "tools/taskctl/reviewresume.go:200",
+            "flow": {
+              "caller": "tools/taskctl/reviewresume.go:160",
+              "call_at": "tools/taskctl/reviewresume.go:201",
+              "use_expression": "&taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport, Status: reviewaudit.ObservationFailureStatus(*p),}"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:41",
+          "observation": "Сигнатура func TestDK1839Link(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:111",
+          "observation": "Сигнатура func TestDK1839Journal(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:214",
+          "observation": "Сигнатура func TestDK1839New(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:64#TestAgentctlAttestRecordsIndependentObservation",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/attest_test.go:64",
+          "observation": "Сигнатура func TestAgentctlAttestRecordsIndependentObservation(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/audit_test.go:230#TestReviewAuditIntegrationRefreshAndMissingInputs",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/audit_test.go:230",
+          "observation": "Сигнатура func TestReviewAuditIntegrationRefreshAndMissingInputs(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/inventory_repair_test.go:12#TestRepairTargetsPreservesEveryOtherField",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/inventory_repair_test.go:12",
+          "observation": "Сигнатура func TestRepairTargetsPreservesEveryOtherField(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_test.go:13#TestNameApplicabilityUsesGoContract",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_test.go:13",
+          "observation": "Сигнатура func TestNameApplicabilityUsesGoContract(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_test.go:197#TestNameApplicabilityRejectsFalseResultInRecordProgressAndGate",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_test.go:197",
+          "observation": "Сигнатура func TestNameApplicabilityRejectsFalseResultInRecordProgressAndGate(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_test.go:243#TestNameApplicabilityTemplateKeepsMeaningRequired",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_test.go:243",
+          "observation": "Сигнатура func TestNameApplicabilityTemplateKeepsMeaningRequired(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_handler_test.go:37#TestNameAssignmentHandlerReadsTheConstructedInstance",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_handler_test.go:37",
+          "observation": "Сигнатура func TestNameAssignmentHandlerReadsTheConstructedInstance(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_handler_test.go:105#TestNameAssignmentHandlerTemplateIncludesRegistration",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_handler_test.go:105",
+          "observation": "Сигнатура func TestNameAssignmentHandlerTemplateIncludesRegistration(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_new_test.go:44#TestNameNewAcceptsAssignmentWithEmptyExpected",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_new_test.go:44",
+          "observation": "Сигнатура func TestNameNewAcceptsAssignmentWithEmptyExpected(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_new_test.go:56#TestNameNewAssignmentRequiresEvidenceAndKeepsExpectedWords",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_new_test.go:56",
+          "observation": "Сигнатура func TestNameNewAssignmentRequiresEvidenceAndKeepsExpectedWords(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_new_test.go:89#TestNameNewAssignmentBindsReadToTheSelectedCall",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_new_test.go:89",
+          "observation": "Сигнатура func TestNameNewAssignmentBindsReadToTheSelectedCall(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_new_test.go:114#TestNameNewAssignmentRejectsAnUnreachableRead",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_new_test.go:114",
+          "observation": "Сигнатура func TestNameNewAssignmentRejectsAnUnreachableRead(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_new_test.go:123#TestNameNewAssignmentRejectsUnprovenReturnedInstances",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_new_test.go:123",
+          "observation": "Сигнатура func TestNameNewAssignmentRejectsUnprovenReturnedInstances(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_new_test.go:157#TestNameNewAssignmentTemplateContainsNoInventedWords",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_new_test.go:157",
+          "observation": "Сигнатура func TestNameNewAssignmentTemplateContainsNoInventedWords(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_new_test.go:171#TestNameNewAssignmentCanBeRecordedAndRechecked",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_new_test.go:171",
+          "observation": "Сигнатура func TestNameNewAssignmentCanBeRecordedAndRechecked(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect_test.go:239#TestNameBoundFieldUse",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_effect_test.go:239",
+          "observation": "Сигнатура func TestNameBoundFieldUse(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_hardlink_test.go:11#TestNameHardLinkKeepsAuditOpenAndContinuesToNextFile",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_hardlink_test.go:11",
+          "observation": "Сигнатура func TestNameHardLinkKeepsAuditOpenAndContinuesToNextFile(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_hardlink_test.go:160#TestNameHardLinkCannotBeMarkedNotApplicable",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_hardlink_test.go:160",
+          "observation": "Сигнатура func TestNameHardLinkCannotBeMarkedNotApplicable(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_hardlink_test.go:189#TestNameHardLinkBatchCannotReplaceRuntimeObservation",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_hardlink_test.go:189",
+          "observation": "Сигнатура func TestNameHardLinkBatchCannotReplaceRuntimeObservation(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:155#TestRuntimePublicationUsesObservedFileAndOccupiedControl",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:155",
+          "observation": "Сигнатура func TestRuntimePublicationUsesObservedFileAndOccupiedControl(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:235#TestRuntimePublicationUsesPendingCallAndOwnBatch",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:235",
+          "observation": "Сигнатура func TestRuntimePublicationUsesPendingCallAndOwnBatch(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:277#TestAgentctlAttestRecordsPublication",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:277",
+          "observation": "Сигнатура func TestAgentctlAttestRecordsPublication(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:311#TestAgentctlAttestRecordsPublicationFailures",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:311",
+          "observation": "Сигнатура func TestAgentctlAttestRecordsPublicationFailures(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_durable_test.go:10#TestNameDurableJSONFileContent",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_write_json_durable_test.go:10",
+          "observation": "Сигнатура func TestNameDurableJSONFileContent(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/refresh_test.go:15#TestRefreshRetainsAwaitingPublication",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/refresh_test.go:15",
+          "observation": "Сигнатура func TestRefreshRetainsAwaitingPublication(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/refresh_test.go:68#TestRefreshRequestsPublicationForCurrentSHAAndKey",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/refresh_test.go:68",
+          "observation": "Сигнатура func TestRefreshRequestsPublicationForCurrentSHAAndKey(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/refresh_test.go:173#TestRefreshKeepsVerifiedStaticEvidenceAcrossIndependentGoChange",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/refresh_test.go:173",
+          "observation": "Сигнатура func TestRefreshKeepsVerifiedStaticEvidenceAcrossIndependentGoChange(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/refresh_test.go:230#TestRefreshReopensEvidenceWhenItsInputsChange",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/refresh_test.go:230",
+          "observation": "Сигнатура func TestRefreshReopensEvidenceWhenItsInputsChange(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "tools/agentctl/attest_test.go:21#TestAttestRequiredTargetsExcludeLegacyAndUnrequestedObjects",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/agentctl/attest_test.go:21",
+          "observation": "Сигнатура func TestAttestRequiredTargetsExcludeLegacyAndUnrequestedObjects(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "tools/agentctl/attest_test.go:35#TestAttestBatchesContinueAfterFailure",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/agentctl/attest_test.go:35",
+          "observation": "Сигнатура func TestAttestBatchesContinueAfterFailure(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "tools/agentctl/attest_test.go:102#TestAttestBatchesPreserveLegacySuccessOutput",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/agentctl/attest_test.go:102",
+          "observation": "Сигнатура func TestAttestBatchesPreserveLegacySuccessOutput(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "tools/dashboard/task_audit_wait_test.go:81#TestTaskAuditWaitDetail",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/dashboard/task_audit_wait_test.go:81",
+          "observation": "Сигнатура func TestTaskAuditWaitDetail(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "tools/dashboard/task_audit_wait_test.go:128#TestTaskAuditWaitBrowser",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/dashboard/task_audit_wait_test.go:128",
+          "observation": "Сигнатура func TestTaskAuditWaitBrowser(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "tools/taskctl/reviewaudit_test.go:315#TestReviewResumeRoutesRequiredObservationOnce",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/taskctl/reviewaudit_test.go:315",
+          "observation": "Сигнатура func TestReviewResumeRoutesRequiredObservationOnce(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "tools/taskctl/reviewaudit_test.go:491#TestReviewResumeReservesNewTargetsWithTheSameCause",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/taskctl/reviewaudit_test.go:491",
+          "observation": "Сигнатура func TestReviewResumeReservesNewTargetsWithTheSameCause(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:11",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func runDK1839Fixture(t *testing.T, source, scenario string)"
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:27",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func expectDK1839Diagnostic(t *testing.T, err error, want string)"
+        },
+        {
+          "object": "internal/reviewaudit/attest.go:288#matchRuntimeAssignment",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/attest.go:288",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func matchRuntimeAssignment(scope runtimeScope, commit string, assigned []RuntimeTarget) error"
+        },
+        {
+          "object": "internal/reviewaudit/attest.go:352#checkRuntimePacketObservation",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/attest.go:352",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkRuntimePacketObservation(scope runtimeScope, id string, target RuntimeTarget, entry Evidence) error"
+        },
+        {
+          "object": "internal/reviewaudit/attest.go:387#checkUnsignedRuntimeEntry",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/attest.go:387",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkUnsignedRuntimeEntry(entry Evidence, id, commit, declaration string) error"
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:69#runRuntimeFixtureCLI",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/attest_test.go:69",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func runRuntimeFixtureCLI(t *testing.T, root, path, key, previous string, targets []RuntimeTarget, packet []Evidence, checkFailures bool, flags ...string)"
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:206#checkRuntimeFixtureRecovery",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/attest_test.go:206",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), home, root, path, dir string, target RuntimeTarget, packet []Evidence, key string)"
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:860#checkRuleVerdict",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/audit.go:860",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkRuleVerdict(rr Rule) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:129#checkNameEvidence",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming.go:129",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameEvidence(root, reportPath, output, base, id string, rule Rule) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:193#checkNameRuntimeWriteWire",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming.go:193",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameRuntimeWriteWire(e Evidence, words []string) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:213#checkNameEntry",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming.go:213",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameEntry(e Evidence, declaration string, words []string, source *evidenceSource) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:529#checkNameObject",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming.go:529",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameObject(e Evidence, word *string, words []string, observed, declaration string, source *evidenceSource) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:85#nameWriteBindings.restore",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_write.go:85",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func (b nameWriteBindings) restore(entry nameWriteBindings)"
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:96#checkNameExternalWrites",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_write.go:96",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameExternalWrites(fn queryFunc, source *nameStateSource) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:121#nameWriteScope.bindArguments",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_write.go:121",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func (s *nameWriteScope) bindArguments(bindings nameWriteBindings, fields *ast.FieldList, args []bool)"
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:139#nameWriteScope.check",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_write.go:139",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameWriteBindings, ancestors []ast.Node) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:302#nameWriteScope.bind",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_write.go:302",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func (s *nameWriteScope) bind(bindings nameWriteBindings, lhs, rhs []ast.Expr, parents []ast.Node, trackFresh bool)"
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:371#nameWriteScope.checkCall",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_write.go:371",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings nameWriteBindings, parents []ast.Node) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:429#nameWriteScope.checkNamedCall",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_write.go:429",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (s *nameWriteScope) checkNamedCall(callable nameWriteCallable, args []bool) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_handler.go:17#queryGoSource.checkNameAssignmentHandler",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_handler.go:17",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (g *queryGoSource) checkNameAssignmentHandler(fn, reader queryFunc, write *ast.AssignStmt, field *ast.SelectorExpr, proof *NameAssignmentWrite) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_handler.go:74#assignmentHandlerError",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_assignment_handler.go:74",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func assignmentHandlerError(message string) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_contract.go:15#checkNameObjectNoResult",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_contract.go:15",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameObjectNoResult(e Evidence, declaration string, source *evidenceSource) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_contract.go:37#checkNameObjectNoWrites",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_contract.go:37",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameObjectNoWrites(e Evidence, declaration string, words []string, source *evidenceSource) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:164#queryGoSource.checkNameAssignment",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_effect.go:164",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_proof.go:37#checkNameObjectProof",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_proof.go:37",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameObjectProof(e Evidence, declaration string, source *evidenceSource) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime.go:67#checkNameRuntimeWrite",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_runtime.go:67",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameRuntimeWrite(e Evidence, declaration string, source *evidenceSource) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication.go:77#nameRuntimePublicationRecord.checkEvidence",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:77",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (run nameRuntimePublicationRecord) checkEvidence(e Evidence, task, declaration string) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication.go:125#nameRuntimePublicationRecord.checkSource",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:125",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (run nameRuntimePublicationRecord) checkSource(e Evidence, source *evidenceSource) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:336#checkPublicationGate",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:336",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func checkPublicationGate(t *testing.T, bin, root, base, want string)"
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:384#setPublicationPayload",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:384",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func setPublicationPayload(t *testing.T, entry Evidence, run nameRuntimePublicationRecord)"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:35#checkNameFileWrite",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_write.go:35",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_durable.go:13#queryGoSource.checkNameDurableJSON",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_write_json_durable.go:13",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (g *queryGoSource) checkNameDurableJSON(e Evidence, entry queryFunc) error"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_durable_test.go:196#testNameDurableJSONForwarding",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_write_json_durable_test.go:196",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func testNameDurableJSONForwarding(t *testing.T, fixture, wire string)"
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:82#applyObservationFailures",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/progress.go:82",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func applyObservationFailures(progress *NameProgressState, failures []ObservationNeed)"
+        },
+        {
+          "object": "internal/reviewaudit/refresh_static.go:311#checkStaticRefreshEvidence",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/refresh_static.go:311",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func checkStaticRefreshEvidence(root, reportPath string, report *Report, rule *Rule)"
+        },
+        {
+          "object": "internal/reviewaudit/refresh_test.go:377#logRefreshComparison",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/refresh_test.go:377",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func logRefreshComparison(t *testing.T, refresh NameProgressState, clean *NameProgressState, refreshTime, cleanTime time.Duration, records int)"
+        },
+        {
+          "object": "internal/reviewaudit/template.go:99#fillNameExpectationTemplate",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/template.go:99",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func fillNameExpectationTemplate(entry *Evidence)"
+        },
+        {
+          "object": "internal/reviewaudit/template.go:229#fillEvidenceTemplate",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/template.go:229",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func fillEvidenceTemplate(id string, entry *Evidence, kind string)"
+        },
+        {
+          "object": "tools/agentctl/attest.go:282#recordObserverFailure",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/agentctl/attest.go:282",
+          "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func recordObserverFailure(home, root, stamp string, batch runtimeRequest, code string) error"
+        },
+        {
+          "object": "tools/agentctl/main.go:259#main",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/agentctl/main.go:259",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func main()"
+        },
+        {
+          "object": "tools/dashboard/tasks.go:821#server.handleTask",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/dashboard/tasks.go:821",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func (s *server) handleTask(w http.ResponseWriter, r *http.Request)"
+        },
+        {
+          "object": "tools/taskctl/reviewresume.go:320#writeObservationOrder",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/taskctl/reviewresume.go:320",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func writeObservationOrder(order *strings.Builder, id string, requests []reviewaudit.ObservationNeed)"
+        },
+        {
+          "object": "tools/taskctl/reviewresume.go:335#writeObservationNeeds",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "tools/taskctl/reviewresume.go:335",
+          "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func writeObservationNeeds(order *strings.Builder, needs []reviewaudit.ObservationNeed)"
+        },
+        {
+          "object": "docs/tasks/DK-1839-accept.sh:12#run",
+          "check": "meaning",
+          "symbol": "run",
+          "location": "docs/tasks/DK-1839-accept.sh:12",
+          "observation": "Общий помощник сценария запускает заданную команду, сохраняет журнал и передаёт отрицательный исход при отказе.",
+          "result": "checked",
+          "word_checks": [
+            {
+              "word": "run",
+              "meaning": "Запустить",
+              "fact": "После чтения имени проверки функция вызывает оставшиеся аргументы как команду.",
+              "location": "docs/tasks/DK-1839-accept.sh:15",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "docs/tasks/DK-1839-accept.sh:12#run",
+          "check": "result",
+          "location": "docs/tasks/DK-1839-accept.sh:12",
+          "observation": "Функция запуска сообщает успех или ошибку кодом возврата. Прикладное значение не выдаётся.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "docs/tasks/DK-1839-accept.sh:12#run",
+          "check": "writes",
+          "location": "docs/tasks/DK-1839-accept.sh:15",
+          "result": "pending",
+          "kind": "contract",
+          "observation": "Строка 15 перенаправляет вывод и ошибки в журнал проверки. В двух синтетических прогонах tail на строке 18 подтвердил запись кандидата и сохранение прежних байтов после отказа перенаправления. Нужна квитанция V1 доверенного независимого наблюдателя. Профиль штатного адаптера в текущей сессии отсутствует.",
+          "heading": "### Запись журнала shell",
+          "facts": {
+            "question": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:15",
+                "text": "Кто из доверенных независимых проверяющих может подтвердить перенаправление в журнал и контроль чтения прежнего значения квитанцией V1 на этом коммите?"
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -1526,20 +2698,13 @@
           "reason": "Изменён текст существующего STYLE-001, его ID и названия символов проекта не меняются. В Markdown нет реализаций и комментариев к коду."
         },
         {
-          "path": "docs/tasks/DK-1839-accept.sh"
+          "path": "docs/tasks/DK-1839-accept.sh",
+          "objects": [
+            "docs/tasks/DK-1839-accept.sh:12#run"
+          ]
         },
         {
           "path": "docs/tasks/DK-1839-repro.sh"
-        },
-        {
-          "path": "docs/tasks/DK-1839-repro_test.go",
-          "objects": [
-            "docs/tasks/DK-1839-repro_test.go:11#runDK1839Fixture",
-            "docs/tasks/DK-1839-repro_test.go:27#expectDK1839Diagnostic",
-            "docs/tasks/DK-1839-repro_test.go:41#TestDK1839Link",
-            "docs/tasks/DK-1839-repro_test.go:111#TestDK1839Journal",
-            "docs/tasks/DK-1839-repro_test.go:214#TestDK1839New"
-          ]
         },
         {
           "path": "internal/reviewaudit/attest.go",
@@ -1560,7 +2725,7 @@
             "internal/reviewaudit/attest_test.go:64#TestAgentctlAttestRecordsIndependentObservation",
             "internal/reviewaudit/attest_test.go:69#runRuntimeFixtureCLI",
             "internal/reviewaudit/attest_test.go:206#checkRuntimeFixtureRecovery",
-            "internal/reviewaudit/attest_test.go:413#runtimeAttestationFixture"
+            "internal/reviewaudit/attest_test.go:416#runtimeAttestationFixture"
           ]
         },
         {
@@ -1920,6 +3085,16 @@
           ]
         },
         {
+          "path": "internal/reviewaudit/testdata/dk1839_repro_test.go",
+          "objects": [
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New"
+          ]
+        },
+        {
           "path": "internal/taskstate/state.go",
           "objects": [
             "internal/taskstate/state.go:140#ReadSnapshot"
@@ -2030,11 +3205,6 @@
       ],
       "id": "common-style:STYLE-001",
       "objects": [
-        "docs/tasks/DK-1839-repro_test.go:11#runDK1839Fixture",
-        "docs/tasks/DK-1839-repro_test.go:27#expectDK1839Diagnostic",
-        "docs/tasks/DK-1839-repro_test.go:41#TestDK1839Link",
-        "docs/tasks/DK-1839-repro_test.go:111#TestDK1839Journal",
-        "docs/tasks/DK-1839-repro_test.go:214#TestDK1839New",
         "internal/reviewaudit/attest.go:35#RuntimeBatches",
         "internal/reviewaudit/attest.go:84#runtimeScopeForReport",
         "internal/reviewaudit/attest.go:157#runtimeAnalyzerIssue",
@@ -2046,7 +3216,7 @@
         "internal/reviewaudit/attest_test.go:64#TestAgentctlAttestRecordsIndependentObservation",
         "internal/reviewaudit/attest_test.go:69#runRuntimeFixtureCLI",
         "internal/reviewaudit/attest_test.go:206#checkRuntimeFixtureRecovery",
-        "internal/reviewaudit/attest_test.go:413#runtimeAttestationFixture",
+        "internal/reviewaudit/attest_test.go:416#runtimeAttestationFixture",
         "internal/reviewaudit/audit.go:161#CreateWithRequest",
         "internal/reviewaudit/audit.go:246#archiveAuditReport",
         "internal/reviewaudit/audit.go:860#checkRuleVerdict",
@@ -2233,6 +3403,11 @@
         "internal/reviewaudit/template.go:12#EvidenceTemplates",
         "internal/reviewaudit/template.go:99#fillNameExpectationTemplate",
         "internal/reviewaudit/template.go:229#fillEvidenceTemplate",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New",
         "internal/taskstate/state.go:140#ReadSnapshot",
         "tools/agentctl/attest.go:75#loadRuntimePolicy",
         "tools/agentctl/attest.go:143#observeRuntime",
@@ -2261,37 +3436,13 @@
         "tools/taskctl/reviewresume.go:288#reserveReviewObservations",
         "tools/taskctl/reviewresume.go:320#writeObservationOrder",
         "tools/taskctl/reviewresume.go:335#writeObservationNeeds",
+        "docs/tasks/DK-1839-accept.sh:12#run",
         "tools/dashboard/static/style.css:895#audit-wait"
       ],
-      "reason": "Проверено поведение валидатора для неприменимости. Сплошной пообъектный разбор имён и доказательств для ветки остаётся открытым.",
+      "reason": "Проверено поведение валидатора и перенесены отдельно подтверждённые записи имён. Остальные цели требуют пообъектного разбора. Для записи журнала shell ожидается доверенная независимая квитанция V1.",
       "result": "pending",
       "source": "common-style",
       "targets": [
-        {
-          "object": "docs/tasks/DK-1839-repro_test.go:11#runDK1839Fixture",
-          "symbol": "runDK1839Fixture",
-          "location": "docs/tasks/DK-1839-repro_test.go:11"
-        },
-        {
-          "object": "docs/tasks/DK-1839-repro_test.go:27#expectDK1839Diagnostic",
-          "symbol": "expectDK1839Diagnostic",
-          "location": "docs/tasks/DK-1839-repro_test.go:27"
-        },
-        {
-          "object": "docs/tasks/DK-1839-repro_test.go:41#TestDK1839Link",
-          "symbol": "TestDK1839Link",
-          "location": "docs/tasks/DK-1839-repro_test.go:41"
-        },
-        {
-          "object": "docs/tasks/DK-1839-repro_test.go:111#TestDK1839Journal",
-          "symbol": "TestDK1839Journal",
-          "location": "docs/tasks/DK-1839-repro_test.go:111"
-        },
-        {
-          "object": "docs/tasks/DK-1839-repro_test.go:214#TestDK1839New",
-          "symbol": "TestDK1839New",
-          "location": "docs/tasks/DK-1839-repro_test.go:214"
-        },
         {
           "object": "internal/reviewaudit/attest.go:35#RuntimeBatches",
           "symbol": "RuntimeBatches",
@@ -2348,9 +3499,9 @@
           "location": "internal/reviewaudit/attest_test.go:206"
         },
         {
-          "object": "internal/reviewaudit/attest_test.go:413#runtimeAttestationFixture",
+          "object": "internal/reviewaudit/attest_test.go:416#runtimeAttestationFixture",
           "symbol": "runtimeAttestationFixture",
-          "location": "internal/reviewaudit/attest_test.go:413"
+          "location": "internal/reviewaudit/attest_test.go:416"
         },
         {
           "object": "internal/reviewaudit/audit.go:161#CreateWithRequest",
@@ -3283,6 +4434,31 @@
           "location": "internal/reviewaudit/template.go:229"
         },
         {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
+          "symbol": "runDK1839Fixture",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:11"
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
+          "symbol": "expectDK1839Diagnostic",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:27"
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
+          "symbol": "TestDK1839Link",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:41"
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
+          "symbol": "TestDK1839Journal",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:111"
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New",
+          "symbol": "TestDK1839New",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:214"
+        },
+        {
           "object": "internal/taskstate/state.go:140#ReadSnapshot",
           "symbol": "ReadSnapshot",
           "location": "internal/taskstate/state.go:140"
@@ -3573,11 +4749,36 @@
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Дедлайн операции",
+          "location": "tools/agentctl/attest.go:300",
+          "observation": "Общий срок и раздельная отмена выражены контекстами, без фонового таймера и ручного прерывания процесса.",
+          "result": "checked"
+        },
+        {
+          "object": "Обновление отчёта",
+          "location": "internal/reviewaudit/refresh_static.go:109",
+          "observation": "Стабильный порядок входов хеша явно обеспечен стандартной сортировкой, чтение ведётся через os.Root.",
+          "result": "checked"
+        },
+        {
+          "object": "Подсказка аудита",
+          "location": "tools/dashboard/static/app.js:1301",
+          "observation": "Разметка использует обычные DOM-узлы, текст создаётся createTextNode и остаётся безопасным как текст.",
+          "result": "checked"
+        },
+        {
+          "object": "Частичный итог",
+          "location": "kit/skills/review/audit_progress.py:46",
+          "observation": "Используются существующие словари прогресса и сериализация JSON. Внешняя опция отсутствия поля обрабатывается стандартным fallback.",
+          "result": "checked"
+        }
+      ],
       "id": "common-style:STYLE-012",
-      "reason": "",
-      "result": "pending",
+      "reason": "Изменённые границы используют штатные формы языка и средства проекта.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления."
     },
@@ -3797,6 +4998,401 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/taskstate/state.go:58",
+          "location": "internal/reviewaudit/observation_failure.go:67",
+          "observation": "Обозначает границу применимости локальной причины отказа.",
+          "result": "checked",
+          "comment_quote": "ReviewObservationFailures contains the last unsuccessful attempts in one audit scope.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:67",
+                "text": "Когда снимок или профиль наблюдателя меняются, прежние причины не переиспользуются для нового снимка.",
+                "quote": "ReviewObservationFailures contains the last unsuccessful attempts in one audit scope.",
+                "value": "failures.Scope != snapshot",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:67",
+                "text": "Обозначает границу применимости локальной причины отказа."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:111",
+          "location": "internal/reviewaudit/observation_failure.go:115",
+          "observation": "Требует короткую подготовленную причину без пересказа ответа или квитанции.",
+          "result": "checked",
+          "comment_quote": "ObservationFailure exposes a fixed, operator-facing diagnosis.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:115",
+                "text": "Описание и следующее действие выбираются из закрытого набора известных исходов.",
+                "quote": "ObservationFailure exposes a fixed, operator-facing diagnosis.",
+                "value": "switch code",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/observation_failure.go:134",
+                "text": "В ответ попадают статическое сообщение по коду и адрес проверяемой цели. Непосредственно данные вывода процесса и содержимое квитанции сюда не передаются.",
+                "quote": "Neither the observer's output nor the contents of a receipt are used in it.",
+                "value": "Message: message",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:115",
+                "text": "Требует короткую подготовленную причину без пересказа ответа или квитанции."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:170",
+          "location": "internal/reviewaudit/observation_failure.go:181",
+          "observation": "Объясняет разделение быстрого чтения статуса и построения новой проекции.",
+          "result": "checked",
+          "comment_quote": "ObservationFailureWait checks the cached card projection against lightweight stamps.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:181",
+                "text": "Сохранённый status принимается только для того же отчёта; отдельно проверены SHA, политика и постановка.",
+                "quote": "ObservationFailureWait checks the cached card projection against lightweight stamps.",
+                "value": "auditReportDigest(report) != saved.Report",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/observation_failure.go:96",
+                "text": "При новом исходе наблюдения счётчики и открытые цели получаются из той же операции, которую вызывает audit-progress.",
+                "quote": "Forming a fresh projection requires the same analysis as audit-progress.",
+                "value": "nameProgressForSnapshot",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:181",
+                "text": "Объясняет разделение быстрого чтения статуса и построения новой проекции."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:191",
+          "location": "internal/reviewaudit/observation_failure.go:193",
+          "observation": "Объясняет выбор первой актуальной причины для экрана и единый источник счётчиков.",
+          "result": "checked",
+          "comment_quote": "ObservationFailureStatus projects the first current failure and shared counters.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:193",
+                "text": "При наличии причин карточка показывает первую цель, счётчики доходят через отдельные поля из общего состояния прогресса.",
+                "quote": "ObservationFailureStatus projects the first current failure and shared counters.",
+                "value": "progress.ObservationFailures[0]",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:193",
+                "text": "Объясняет выбор первой актуальной причины для экрана и единый источник счётчиков."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/attest.go:24",
+          "location": "internal/reviewaudit/attest.go:91",
+          "observation": "Указывает ограничение назначения текущей чистой вершиной.",
+          "result": "checked",
+          "comment_quote": "RuntimeTargets selects open runtime checks for assignment at the current HEAD.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/attest.go:91",
+                "text": "Прочитанный отчёт должен соответствовать текущей вершине прежде чем из него извлекаются открытые цели наблюдений.",
+                "quote": "RuntimeTargets selects open runtime checks for assignment at the current HEAD.",
+                "value": "checkRuntimeReportHead",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/attest.go:91",
+                "text": "Указывает ограничение назначения текущей чистой вершиной."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/attest.go:230",
+          "location": "internal/reviewaudit/attest.go:284",
+          "observation": "Разделяет подпись назначенной партии и общую проверку доказательств.",
+          "result": "checked",
+          "comment_quote": "AttestRuntime signs the independent observer's complete unsigned packet and submits it to the same evidence checks as an external signed packet.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/attest.go:284",
+                "text": "После формирования подписанного пакета по полному назначению запись проходит обычный валидатор аудита под замком.",
+                "quote": "AttestRuntime signs the independent observer's complete unsigned packet and submits it to the same evidence checks as an external signed packet.",
+                "value": "recordNameEvidencePacket",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/attest.go:284",
+                "text": "Разделяет подпись назначенной партии и общую проверку доказательств."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/attest.go:268",
+          "location": "internal/reviewaudit/attest.go:274",
+          "observation": "Поясняет, почему перепроверка идентичности выполняется в том же критическом участке, что сохранение результата.",
+          "result": "checked",
+          "comment_quote": "Recheck the assignment under the same directory lock as the batch write.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/attest.go:274",
+                "text": "Перед записью под замком guard сравнивает назначение с заново прочитанным снимком и списком целей.",
+                "quote": "Recheck the assignment under the same directory lock as the batch write.",
+                "value": "matchRuntimeAssignment",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/attest.go:274",
+                "text": "Поясняет, почему перепроверка идентичности выполняется в том же критическом участке, что сохранение результата."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:155",
+          "location": "internal/reviewaudit/audit.go:226",
+          "observation": "Закрепляет явность замены и сохранение истории при обновлении.",
+          "result": "checked",
+          "comment_quote": "Create never silently replaces evidence.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/audit.go:226",
+                "text": "Прежний отчёт архивируется до атомарной замены, при отказе архивирования новая версия не записывается.",
+                "quote": "Create never silently replaces evidence.",
+                "value": "archiveAuditReport",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:210",
+                "text": "Для обновления сначала пересматриваются входы прежних доказательств и добавляются только переносимые записи, затем сохраняется архив отчёта.",
+                "quote": "Refresh archives it and checks whether any static evidence still applies to the new snapshot.",
+                "value": "reuseStaticReview",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/audit.go:226",
+                "text": "Закрепляет явность замены и сохранение истории при обновлении."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:256",
+          "location": "internal/reviewaudit/audit.go:258",
+          "observation": "Обосновывает служебное расположение архива для последующих наблюдений снимка.",
+          "result": "checked",
+          "comment_quote": "Archived evidence must not join the working tree observed and signed for the next revision.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/audit.go:258",
+                "text": "Архив отчёта задачи хранится в каталоге Git, поэтому не попадает в чистое содержимое рабочего дерева для следующего назначения.",
+                "quote": "Archived evidence must not join the working tree observed and signed for the next revision.",
+                "value": "devkit/review-audit-archives",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/audit.go:258",
+                "text": "Обосновывает служебное расположение архива для последующих наблюдений снимка."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/inventory_repair.go:64",
+          "location": "internal/reviewaudit/inventory_repair.go:106",
+          "observation": "Разграничивает восстановление производного перечня и новый раунд ревью.",
+          "result": "checked",
+          "comment_quote": "RepairTargets restores derived lists without refreshing or rewriting conclusions.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/inventory_repair.go:106",
+                "text": "Изменяются только канонические списки targets, HEAD должен совпасть, выводы в остальных полях оставляются прежними.",
+                "quote": "RepairTargets restores derived lists without refreshing or rewriting conclusions.",
+                "value": "rules[i][\"targets\"] = data",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/inventory_repair.go:106",
+                "text": "Разграничивает восстановление производного перечня и новый раунд ревью."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/inventory_repair.go:89",
+          "location": "internal/reviewaudit/inventory_repair.go:94",
+          "observation": "Объясняет сохранение точной формы сырых полей при ремонте перечня.",
+          "result": "checked",
+          "comment_quote": "Raw fields preserve explicit empty arrays and all evidence fields.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/inventory_repair.go:94",
+                "text": "При ремонте весь исходный объект, включая пустые массивы и свойства evidence, остаётся сырой структурой; заменяется только targets.",
+                "quote": "Raw fields preserve explicit empty arrays and all evidence fields.",
+                "value": "[]map[string]json.RawMessage",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/inventory_repair.go:94",
+                "text": "Объясняет сохранение точной формы сырых полей при ремонте перечня."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:54",
+          "location": "internal/reviewaudit/naming_applicability_write.go:172",
+          "observation": "Поясняет присоединение состояния обратного ребра, необходимое для валидатора побочных эффектов.",
+          "result": "checked",
+          "comment_quote": "A loop can be skipped or entered again.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/naming_applicability_write.go:172",
+                "text": "Повторный вход в цикл объединяется с исходным состоянием, учитывая путь без очередной итерации.",
+                "quote": "A loop can be skipped or entered again.",
+                "value": "entry.join(bindings)",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/naming_applicability_write.go:64",
+                "text": "Свежесть остаётся только при той же привязке на двух входящих путях. Признаки внешнего источника и вызываемые значения объединяются.",
+                "quote": "Keep an external source or callable from either path and require freshness on both paths.",
+                "value": "block != other.fresh[variable]",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/naming_applicability_write.go:172",
+                "text": "Поясняет присоединение состояния обратного ребра, необходимое для валидатора побочных эффектов."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:20",
+          "location": "internal/reviewaudit/observation_failure.go:27",
+          "observation": "Поясняет связь возвращаемого задания с условиями, которые должны совпасть при записи исхода.",
+          "result": "checked",
+          "comment_quote": "RuntimeObservationTargets captures both the assignment and the conditions that must still apply when its outcome is reported.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:27",
+                "text": "Команда получает точный SHA, открытые цели и отпечаток политики со снимком, который повторно проверяется при обновлении причины.",
+                "quote": "RuntimeObservationTargets captures both the assignment and the conditions that must still apply when its outcome is reported.",
+                "value": "observationAssignmentStamp(home, scope.snapshot)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:27",
+                "text": "Поясняет связь возвращаемого задания с условиями, которые должны совпасть при записи исхода."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:38",
+          "location": "internal/reviewaudit/observation_failure.go:61",
+          "observation": "Поясняет жизненный цикл локальной причины и смысл пустого кода.",
+          "result": "checked",
+          "comment_quote": "RecordObservationFailure updates local diagnostics for an open assignment.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:61",
+                "text": "Новый отказ записывается только для открытого назначения с тем же снимком и политикой.",
+                "quote": "RecordObservationFailure updates local diagnostics for an open assignment.",
+                "value": "code != \"\" && !current",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/observation_failure.go:84",
+                "text": "Пустой код удаляет сохранённую причину после успешного наблюдения, когда сама цель вышла из списка открытых.",
+                "quote": "Passing an empty code removes the last failure after accepting a receipt.",
+                "value": "slices.Delete(failures.Items, index, index+1)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:61",
+                "text": "Поясняет жизненный цикл локальной причины и смысл пустого кода."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/attest.go:33",
+          "location": "internal/reviewaudit/attest.go:45",
+          "observation": "Публичный комментарий ограничен границей партии. Он сохраняет правило для обычных целей и описывает, что публикация получает самостоятельное назначение.",
+          "result": "checked",
+          "comment_quote": "RuntimeBatches keeps legacy checks together and places each publication in its own batch.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/attest.go:46",
+                "text": "Обычные проверки группируются в первый общий пакет. Каждая публикация добавляется в publications отдельным срезом в строке 42.",
+                "quote": "RuntimeBatches keeps legacy checks together and places each publication in its own batch.",
+                "value": "append([][]RuntimeTarget{legacy}, publications...)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/attest.go:46",
+                "text": "Документирует гранулярность пакетного контракта для диспетчера."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -3805,13 +5401,12 @@
           "reason": "Изменён текст существующего STYLE-001, его ID и названия символов проекта не меняются. В Markdown нет реализаций и комментариев к коду."
         },
         {
-          "path": "docs/tasks/DK-1839-accept.sh"
+          "path": "docs/tasks/DK-1839-accept.sh",
+          "reason": "Исполняемый сценарий содержит только директиву shebang и команды. Служебных комментариев к проверяемому поведению нет."
         },
         {
-          "path": "docs/tasks/DK-1839-repro.sh"
-        },
-        {
-          "path": "docs/tasks/DK-1839-repro_test.go"
+          "path": "docs/tasks/DK-1839-repro.sh",
+          "reason": "В сценарии исторического воспроизведения нет комментариев кроме директивы shebang."
         },
         {
           "path": "internal/reviewaudit/attest.go",
@@ -4012,6 +5607,10 @@
           ]
         },
         {
+          "path": "internal/reviewaudit/testdata/dk1839_repro_test.go",
+          "reason": "Чистый перенос исторической фикстуры без изменений: git показывает 100% совпадение, новых или исправленных блоков комментариев нет."
+        },
+        {
           "path": "internal/taskstate/state.go",
           "objects": [
             "internal/taskstate/state.go:58",
@@ -4021,10 +5620,12 @@
           ]
         },
         {
-          "path": "kit/skills/review/audit_progress.py"
+          "path": "kit/skills/review/audit_progress.py",
+          "reason": "В изменённых ветках чтения прогресса и записи частичного итога нет комментариев. Единственная строка с # это директива запуска Python."
         },
         {
-          "path": "kit/skills/review/audit_progress_test.py"
+          "path": "kit/skills/review/audit_progress_test.py",
+          "reason": "Изменения затронули тест частичного итога. Исполняемая фикстура и утверждения не содержат изменённых комментариев; заголовок модуля по-прежнему описывает назначение теста."
         },
         {
           "path": "kit/skills/review/naming-audit.md",
@@ -4069,7 +5670,8 @@
           "reason": "Добавлено одно правило .audit-wait без комментария. Соседний сохранённый комментарий документирует отдельную коробку чипов."
         },
         {
-          "path": "tools/dashboard/task_audit_wait.go"
+          "path": "tools/dashboard/task_audit_wait.go",
+          "reason": "В новом Go-файле выбора статуса нет блоков комментариев к реализации."
         },
         {
           "path": "tools/dashboard/task_audit_wait_test.go"
@@ -4092,20 +5694,23 @@
           ]
         },
         {
-          "path": "tools/dashboard/testdata/task_audit_wait_browser.mjs"
+          "path": "tools/dashboard/testdata/task_audit_wait_browser.mjs",
+          "reason": "Действия и утверждения браузерного сценария не содержат комментариев."
         },
         {
           "path": "tools/taskctl/README.md",
           "reason": "Документация существующих входов review; изменённый текст не объявляет самостоятельных символов или комментариев к коду."
         },
         {
-          "path": "tools/taskctl/reviewaudit.go"
+          "path": "tools/taskctl/reviewaudit.go",
+          "reason": "Изменён вызов формирования примера. Функции файла не содержат относящихся к нему блоков комментариев."
         },
         {
           "path": "tools/taskctl/reviewaudit_test.go"
         },
         {
-          "path": "tools/taskctl/reviewresume.go"
+          "path": "tools/taskctl/reviewresume.go",
+          "reason": "В реализации возобновления изменены запись и чтение состояния. В файле нет блоков комментариев."
         }
       ],
       "id": "common-style:STYLE-015",
@@ -4187,7 +5792,7 @@
         "tools/dashboard/tasks.go:927",
         "tools/dashboard/tasks.go:932"
       ],
-      "reason": "Восемь блоков проверены по исходникам и потребителям. Оставшиеся комментарии и дополнительные объекты пока требуют сверки.",
+      "reason": "Уточнённый комментарий RuntimeBatches проверен: в нём нет обещания нового дедлайна для каждой публикации. Остальные блоки требуют пообъектной сверки.",
       "result": "pending",
       "source": "common-style",
       "targets": [
@@ -4204,8 +5809,7 @@
           "symbol": "RuntimeBatches",
           "location": "internal/reviewaudit/attest.go:33",
           "comment_fragments": [
-            "RuntimeBatches preserves the complete legacy package.",
-            "Each publication is an independent assignment so its availability cannot block other checks."
+            "RuntimeBatches keeps legacy checks together and places each publication in its own batch."
           ]
         },
         {
@@ -4880,11 +6484,42 @@
       "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Изначальные три отказа",
+          "location": "docs/tasks/DK-1839-accept.sh:23",
+          "observation": "Обкатка начинает с воспроизведения на прежней ревизии. Временные проекты дают исходную ошибку валидатора; положительные проверки новой ветки выполняются отдельными командами в том же сценарии.",
+          "result": "checked"
+        },
+        {
+          "object": "Обновление запроса",
+          "location": "internal/reviewaudit/refresh_test.go:15",
+          "observation": "Старый снимок терял запрос после обновления до квитанции, новый сохраняет его. Помимо regcheck, независимо проверены вставка отдельного файла и сдвиг объявления.",
+          "result": "checked"
+        },
+        {
+          "object": "Применимость записи",
+          "location": "internal/reviewaudit/naming_applicability_test.go:166",
+          "observation": "На старой версии ошибочная отметка сохранялась. Новая отклоняет её после записи через переменную с предыдущей итерации, элемент range и сохранённое значение метода.",
+          "result": "checked"
+        },
+        {
+          "object": "Диагностика наблюдения",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:311",
+          "observation": "При отключении записи состояния через Go overlay прежнее несоответствие воспроизводится. Фактическое состояние на новой версии проверено через реальную CLI-команду на стенде.",
+          "result": "checked"
+        },
+        {
+          "object": "Срок команды",
+          "location": "tools/agentctl/attest_test.go:76",
+          "observation": "Регрессия по невозобновляемому дедлайну отличает прежние отдельные сроки партий от общего срока.",
+          "result": "checked"
+        }
+      ],
       "id": "common-tests:TEST-002",
-      "reason": "",
-      "result": "pending",
+      "reason": "Исправления подтверждены красными и зелёными прогонами на различающих входах.",
+      "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
     },
@@ -4917,10 +6552,112 @@
       "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "TestAttestBatchesContinueAfterFailure",
+          "location": "tools/agentctl/attest_test.go:35",
+          "observation": "Тест юнит: диспетчер пакетов вызывает переданный тестовый callback; внешнего процесса наблюдения, сетевых запросов и SSH-агента здесь нет.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/agentctl/attest_test.go:35",
+                "text": "Точка входа тестового сценария."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/agentctl/attest_test.go:55",
+                "text": "Тест юнит: диспетчер пакетов вызывает переданный тестовый callback; внешнего процесса наблюдения, сетевых запросов и SSH-агента здесь нет."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:25",
+                "text": "Выбирается явным фильтром ^TestAttestBatches. Изолированный повтор через go test . -run ^TestAttestBatches также прошёл."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:24",
+                "text": "Интеграционные прогоны с внешним адаптером находятся в другом Go-модуле internal. Вход тестов адаптера не включает этот юнит."
+              }
+            ]
+          }
+        },
+        {
+          "object": "TestAgentctlAttestRecordsPublication",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:277",
+          "observation": "Тест интеграционный: запускает собранный agentctl и адаптер, внешние процессы Git и тестового ssh-agent. Затем отдельно проверяются ворота собранного shipctl.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:277",
+                "text": "Точка входа тестового сценария."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:286",
+                "text": "Тест интеграционный: запускает собранный agentctl и адаптер, внешние процессы Git и тестового ssh-agent. Затем отдельно проверяются ворота собранного shipctl."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:25",
+                "text": "Фильтр изолированных тестов разбиения партий работает в tools/agentctl и не включает интеграционный TestAgentctlAttestRecordsPublication. Общий devkitctl test internal является смешанным прогоном."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:24",
+                "text": "Проверка входит в явный отбор по AgentctlAttestRecordsPublication. Runtime CLI и выпуск запускались в изолированном дереве на выделенном тестовом агенте."
+              }
+            ]
+          }
+        },
+        {
+          "object": "TestTaskAuditWaitBrowser",
+          "location": "tools/dashboard/task_audit_wait_test.go:123",
+          "observation": "Интеграционный тест поднимает сервер и запускает Node.js с Playwright в локальном Chrome. Данные и авторизация синтетические.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/dashboard/task_audit_wait_test.go:123",
+                "text": "Точка входа тестового сценария."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/task_audit_wait_test.go:132",
+                "text": "Интеграционный тест поднимает сервер и запускает Node.js с Playwright в локальном Chrome. Данные и авторизация синтетические."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/dashboard/task_audit_wait_test.go:123",
+                "text": "Условия сборки Go теста общие, узкий юнит-фильтр для этого UI не найден. Обычный пакетный запуск является смешанным и может пропустить браузер по зависимостям."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:29",
+                "text": "Выбирается запуском TestTaskAuditWait в модуле dashboard. Обкатка требует отдельное подтверждение PASS браузерного теста, поэтому skip не выдаётся за успех."
+              }
+            ]
+          }
+        }
+      ],
       "id": "common-tests:TEST-004",
-      "reason": "",
+      "objects": [
+        "TestAttestBatchesContinueAfterFailure",
+        "TestAgentctlAttestRecordsPublication",
+        "TestTaskAuditWaitBrowser"
+      ],
+      "reason": "Отбор и зависимости маршрута наблюдения, карты Go-имён и браузера проверены. Остальные изменённые тесты и общие фикстуры требуют классификации.",
       "result": "pending",
       "source": "common-tests",
       "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск."
@@ -5050,8 +6787,8 @@
         },
         {
           "object": "Сценарии приёмки",
-          "location": "README.md:412",
-          "observation": "Два sh-сценария и вспомогательные Go-фикстуры лежат при карточке задачи.",
+          "location": "docs/tasks/DK-1839-repro.sh:5",
+          "observation": "Два sh-сценария живут при карточке. Исходник Go-фикстуры перенесён в internal/reviewaudit/testdata без изменений, обе версии подключают один файл через overlay.",
           "result": "checked"
         },
         {
@@ -5062,7 +6799,7 @@
         }
       ],
       "id": "project-architecture:block-bd4bce11068e7b08",
-      "reason": "Расположение новых файлов соответствует читающему их инструменту.",
+      "reason": "Каталоги и язык выбраны по README. После переноса историческая фикстура находится в testdata проверяемого пакета.",
       "result": "checked",
       "source": "project-architecture",
       "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется."
@@ -5568,11 +7305,18 @@
       "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Выбор актуального статуса",
+          "location": "internal/reviewaudit/observation_failure.go:172",
+          "result": "checked",
+          "observation": "ObservationFailureWait возвращает (AuditWaitStatus, bool). Запись старого снимка даёт false. Дашборд создаёт указатель только при заполнении поля ответа."
+        }
+      ],
       "id": "project-style:block-b3298c360a523f07",
-      "reason": "",
-      "result": "pending",
+      "reason": "Форма необязательной проекции приведена к локальному правилу поиска, проверенные строки и описания относятся к текущей версии.",
+      "result": "checked",
       "source": "project-style",
       "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется."
     }
@@ -5609,6 +7353,20 @@
       "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
     }
   ],
-  "task_hash": "c0dd81b79cf83c4c0caeb497fae4c575136917545213353941154b1bb14b012d",
+  "static_review": {
+    "checker": "13a6a94b32eed8b7cab65e1ddd0bfe331ba85af4781ab29f3091c81c97404a68",
+    "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
+    "head": "535cd7e56e5779789c2414560e21cfe40770b94c",
+    "code": "f846251d08f9d22228cc8038b23f29c4bececa4d95b4870fdfe6f5d44853005f",
+    "packages": {
+      "internal/reviewaudit": "",
+      "internal/reviewaudit/testdata": "",
+      "internal/taskstate": "",
+      "tools/agentctl": "",
+      "tools/dashboard": "",
+      "tools/taskctl": ""
+    }
+  },
+  "task_hash": "ec8859acdc5554b4720c584717b4e202472235d20f2038f868b78c1226bb023f",
   "version": 1
 }

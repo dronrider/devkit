@@ -51,6 +51,27 @@ type ReviewRecovery struct {
 	OpenFindings int                        `json:"openFindings"`
 	Scope        string                     `json:"scope,omitempty"`
 	Observations *ReviewObservationRecovery `json:"observations,omitempty"`
+	AuditWait    *AuditWait                 `json:"auditWait,omitempty"`
+}
+
+// AuditWait ties the display to the snapshot that reached observer wait.
+type AuditWait struct {
+	Tree   string          `json:"tree"`
+	Head   string          `json:"head"`
+	Report string          `json:"report"`
+	Status AuditWaitStatus `json:"status"`
+}
+
+// AuditWaitStatus is the part of the wait state shown on the task screen.
+type AuditWaitStatus struct {
+	Rule                  string `json:"rule"`
+	Object                string `json:"object"`
+	Check                 string `json:"check"`
+	Reason                string `json:"reason"`
+	Next                  string `json:"next"`
+	Closed                int    `json:"closed"`
+	TargetsTotal          int    `json:"targets_total"`
+	AnalyzerLimitedChecks int    `json:"analyzer_limited_checks"`
 }
 
 type ReviewObservationRecovery struct {
@@ -92,6 +113,23 @@ func Path(home, root, task string) (string, string, error) {
 // Acquire держит общий для остановки и нового запуска замок вне task-*.lock.
 func Acquire(home, root, task string) (*Guard, error) {
 	return acquire(home, root, task, 30*time.Second)
+}
+
+// ReadSnapshot reads the atomically published state without creating a lock
+// or task record. It is intended for read-only status displays.
+func ReadSnapshot(home, root, task string) (State, error) {
+	path, canonical, err := Path(home, root, task)
+	if err != nil {
+		return State{}, err
+	}
+	state, err := read(path)
+	if err != nil {
+		return State{}, err
+	}
+	if state.Root != canonical || state.Task != strings.ToUpper(strings.TrimSpace(task)) {
+		return State{}, fmt.Errorf("чужое состояние задачи")
+	}
+	return state, nil
 }
 
 func acquire(home, root, task string, wait time.Duration) (*Guard, error) {

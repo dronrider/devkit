@@ -161,6 +161,7 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 		return reviewResume{}, err
 	}
 	audit, auditErr := reviewaudit.ResumeCheck(code, path, id, levelSHA)
+	attempts.AuditWait = nil
 	if levelSHA != "" && audit.Scope == "" {
 		return reviewResume{}, nil
 	}
@@ -183,6 +184,7 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 			fmt.Fprintf(&order, " Аудит ждёт независимого наблюдения. После восстановления службы запусти agentctl attest %s --required.", id)
 			writeObservationNeeds(&order, audit.Observations)
 			result.Wait = true
+			attempts.AuditWait = observationWait(tree, id, audit)
 		}
 		result.Order = order.String()
 		return result, nil
@@ -227,6 +229,24 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 	}
 	result.Order, result.Stop = order.String(), stop
 	return result, nil
+}
+
+func observationWait(tree, id string, audit reviewaudit.ResumeAuditState) *taskstate.AuditWait {
+	p := audit.WaitProgress
+	if p == nil || len(p.ObservationNeeds) == 0 || audit.WaitReport == "" {
+		return nil
+	}
+	need := p.ObservationNeeds[0]
+	target := need.Targets[0]
+	return &taskstate.AuditWait{
+		Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport,
+		Status: taskstate.AuditWaitStatus{
+			Rule:   strings.TrimPrefix(need.Rule, "common-style:"),
+			Object: target.Object, Check: target.Check, Reason: need.Message,
+			Next:   fmt.Sprintf("После восстановления наблюдателя выполните agentctl attest %s --required.", id),
+			Closed: p.Closed, TargetsTotal: p.TargetsTotal, AnalyzerLimitedChecks: p.AnalyzerLimitedChecks,
+		},
+	}
 }
 
 func reserveReviewObservations(scope string, needs []reviewaudit.ObservationNeed, attempts *taskstate.ReviewRecovery) []reviewaudit.ObservationNeed {

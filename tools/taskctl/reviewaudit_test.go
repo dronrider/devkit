@@ -395,7 +395,7 @@ func writePath(temp, path string) {
 		}
 		return out
 	}
-	assertReserved := func() {
+	assertReserved := func(waiting bool) {
 		t.Helper()
 		state, err := taskstate.Acquire(home, main, id)
 		if err != nil {
@@ -407,19 +407,40 @@ func writePath(temp, path string) {
 			len(recovery.Observations.Causes) != 1 {
 			t.Fatalf("изменился счётчик ревью или потеряно назначение наблюдателю: %+v", recovery)
 		}
+		wait := recovery.AuditWait
+		if !waiting {
+			if wait != nil {
+				t.Fatalf("причина ожидания осталась после нового поручения: %+v", wait.Status)
+			}
+			return
+		}
+		progress, err := reviewaudit.NameProgress(root, path, id, "", "")
+		if err != nil || len(progress.ObservationNeeds) != 1 {
+			t.Fatalf("audit-progress: %+v, %v", progress, err)
+		}
+		want := taskstate.AuditWaitStatus{
+			Rule: "STYLE-001", Object: object, Check: "writes",
+			Reason: progress.ObservationNeeds[0].Message,
+			Next:   "После восстановления наблюдателя выполните agentctl attest XR-005 --required.",
+			Closed: progress.Closed, TargetsTotal: progress.TargetsTotal, AnalyzerLimitedChecks: progress.AnalyzerLimitedChecks,
+		}
+		if wait == nil || wait.Status != want || wait.Head != progress.HeadSHA ||
+			!reviewaudit.ObservationWaitCurrent(root, id, wait.Report) {
+			t.Fatalf("состояние карточки = %+v, ожидалось %+v", wait, want)
+		}
 	}
 	first := resume()
 	if first.Wait || first.Stop || !strings.Contains(first.Order, "agentctl attest XR-005 --required") ||
 		!strings.Contains(first.Order, object) {
 		t.Fatalf("нужно одно назначение наблюдателю: %+v", first)
 	}
-	assertReserved()
+	assertReserved(false)
 	for range 2 {
 		again := resume()
 		if !again.Wait || again.Stop || !strings.Contains(again.Order, object) {
 			t.Fatalf("повтор без новых условий назначил работу: %+v", again)
 		}
-		assertReserved()
+		assertReserved(true)
 	}
 	observerPolicy := filepath.Join(home, ".devkit", "style-runtime.json")
 	if err := os.WriteFile(observerPolicy, []byte("{}"), 0600); err != nil {
@@ -429,7 +450,7 @@ func writePath(temp, path string) {
 	if configured.Wait || configured.Stop || !strings.Contains(configured.Order, "agentctl attest XR-005 --required") {
 		t.Fatalf("изменение настроек не обновило назначение: %+v", configured)
 	}
-	assertReserved()
+	assertReserved(false)
 	report.Architecture.Result = "pending"
 	save()
 	other := resume()

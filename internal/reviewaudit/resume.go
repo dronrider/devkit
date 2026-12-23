@@ -1,6 +1,7 @@
 package reviewaudit
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +17,8 @@ type ResumeAuditState struct {
 	ObservationScope string
 	Observations     []ObservationNeed
 	OnlyObserver     bool
+	WaitProgress     *NameProgressState
+	WaitReport       string
 }
 
 type ObservationNeed struct {
@@ -63,7 +66,33 @@ func ResumeCheck(root, path, id, levelSHA string) (ResumeAuditState, error) {
 	state.ObservationScope = observationScope(root, state.Scope, snapshot.HeadSHA)
 	state.Observations = needs
 	state.OnlyObserver = onlyObservationsRemain(report, diagnostic)
+	if state.OnlyObserver {
+		checked, err := nameProgressForSnapshot(root, path, id, "", report, snapshot)
+		if err == nil && len(checked.state.ObservationNeeds) != 0 {
+			state.WaitProgress = &checked.state
+			state.WaitReport = auditReportDigest(report)
+		}
+	}
 	return state, diagnostic
+}
+
+func auditReportDigest(report Report) string {
+	body, err := json.Marshal(report)
+	if err != nil {
+		return ""
+	}
+	return digest(string(body))
+}
+
+// ObservationWaitCurrent checks the small stamp saved when review handed
+// off the remaining work. A receipt or a new snapshot changes the report.
+func ObservationWaitCurrent(root, id, reportDigest string) bool {
+	path, err := Path(canonicalPath(root), id, true)
+	if err != nil || reportDigest == "" || checkRuntimeReportPath(path) != nil {
+		return false
+	}
+	report, err := readReport(path)
+	return err == nil && report.ID == id && reportDigest == auditReportDigest(report)
 }
 
 func observationScope(root, scope, head string) string {

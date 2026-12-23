@@ -1294,7 +1294,17 @@ function stageColumn(row, narrow) {
 // за этапом не входят в поля row.stage* (stage, stage_since, stage_round,
 // stage_session, stage_at), заводить его значило бы выдумывать знание.
 function stageFormBlocks(row) {
-  if (!row.stage) return [];
+  const auditWait = row.audit_wait;
+  let audit = null;
+  if (auditWait) {
+    audit = el("div", "hint audit-wait");
+    audit.setAttribute("role", "status");
+    audit.append(el("b", "", "Аудит ждёт независимого наблюдения"), document.createTextNode(
+      ". " + auditWait.rule + " / " + auditWait.object + " / " + auditWait.check +
+      ". " + auditWait.reason + " Закрыто целей " + auditWait.closed + " из " + auditWait.targets_total +
+      ". Подпроверок с ограничением " + auditWait.analyzer_limited_checks + ". " + auditWait.next));
+  }
+  if (!row.stage) return audit ? [audit] : [];
   const cls = stageKindClass(row);
   const live = row.stage_session === "сессия жива";
   const header = el("div", "now2 " + cls + (live ? " live" : ""));
@@ -1325,7 +1335,9 @@ function stageFormBlocks(row) {
   // Брошенная сессия и закрытый этап без головы это один и тот же обрыв
   // конвейера с двух сторон: там сессия умерла посреди этапа, тут этап сдан,
   // а следующий открывать некому. Подсказка под степпером у обоих одна.
-  if (cls === "k-gone") {
+  if (audit) {
+    blocks.push(audit);
+  } else if (cls === "k-gone") {
     const hintLine = el("div", "hint");
     hintLine.append(document.createTextNode("Сессии нет " + workAge(row.stage_since, Date.now()) + ". "),
       el("b", "", "Взять в работу"),

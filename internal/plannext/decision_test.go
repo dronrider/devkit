@@ -14,8 +14,13 @@ import (
 
 	"github.com/dronrider/devkit/internal/chat"
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/runsguard"
 	"github.com/dronrider/devkit/internal/trace"
 )
+
+func TestMain(m *testing.M) {
+	os.Exit(runsguard.Guard(m))
+}
 
 const sampleID = "XR-005"
 

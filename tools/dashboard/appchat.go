@@ -211,8 +211,8 @@ func (c *appChat) effortNow() string {
 	return c.effort
 }
 
-// appBusyCap это потолок одного хода без новостей: дольше он не «идёт», а
-// висит, и состояние чата обязано это назвать, а не молчать часами.
+// appBusyCap это срок без событий работы, после которого статус хода
+// вызывает подозрение и рабочий конвейер сверяется с Codex.
 const appBusyCap = 30 * time.Minute
 
 func (s *server) appAutomaticReview(sid string, st chatStore) bool {

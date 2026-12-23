@@ -167,7 +167,7 @@ for raw in sys.stdin:
         thread["id"] = params.get("threadId")
         thread["turns"] = history()
         if mode() == "steer-idle": thread["status"] = {"type": "idle"}
-        if mode() == "ordinary-history-active": thread["status"] = {"type": "active", "activeFlags": []}
+        if mode() in ("ordinary-history-active", "task-silent-active"): thread["status"] = {"type": "active", "activeFlags": []}
         log("read " + params.get("threadId", ""))
         emit({"id": mid, "result": {"thread": thread}})
     elif m == "turn/start":
@@ -266,6 +266,9 @@ for raw in sys.stdin:
         if current_mode == "die":
             sys.stderr.write("токен кончился\n")
             sys.exit(3)
+        if current_mode == "task-silent-active":
+            note("item/started", {"threadId": "th-1", "turnId": turn, "item": {"type": "mcpToolCall", "id": "silent-tool"}})
+            continue
         if current_mode in ("mute", "deaf", "ack-only", "steer-start-barrier"):
             continue
         if current_mode == "steer-idle":

@@ -75,7 +75,8 @@ type NameEvidenceBatchIssue struct {
 
 // RecordNameEvidenceBatch checks evidence for multiple objects against one snapshot.
 // Invalid submitted rows leave the audit unchanged and are returned in Issues.
-// Missing or rejected evidence outside the submission is reported in Progress.
+// Rows requiring independent observation remain open in Progress alongside
+// missing or rejected evidence outside the submission.
 func RecordNameEvidenceBatch(root, path, id, input, request, summary string) (NameEvidenceBatchResult, error) {
 	if input == "" {
 		return NameEvidenceBatchResult{}, fmt.Errorf("укажите --batch --input <файл JSON>")
@@ -160,6 +161,15 @@ func recordNameEvidencePacket(root, path, id, object, input string, body []byte,
 	if err := json.Unmarshal(doc["rules"], &rules); err != nil {
 		return result, nil, err
 	}
+	var previousRuntime map[evidenceKey]bool
+	if batch && guard == nil {
+		previousRuntime = make(map[evidenceKey]bool)
+		for _, entry := range rule.Evidence {
+			if pair := entry.ObjectComparison; pair != nil && pair.Proof != nil && pair.Proof.Runtime != nil {
+				previousRuntime[evidenceKey{entry.Object, entry.Check}] = true
+			}
+		}
+	}
 	rules[i]["evidence"], err = mergeNameEvidence(rule, rules[i]["evidence"], entries)
 	if err != nil {
 		return result, nil, err
@@ -170,7 +180,7 @@ func recordNameEvidencePacket(root, path, id, object, input string, body []byte,
 	}
 	result.Progress = &checked.state
 	if batch {
-		result.Issues = append(result.Issues, rejectedNameEvidenceIssues(entries, checked.issues)...)
+		result.Issues = append(result.Issues, rejectedNameEvidenceIssues(entries, checked.issues, previousRuntime)...)
 		slices.SortStableFunc(result.Issues, func(a, b NameEvidenceBatchIssue) int { return a.Row - b.Row })
 		if len(result.Issues) != 0 {
 			return result, nil, nil
@@ -274,7 +284,7 @@ func mergeNameEvidence(rule *Rule, original json.RawMessage, entries []nameEvide
 	return json.Marshal(evidence)
 }
 
-func rejectedNameEvidenceIssues(entries []nameEvidenceRow, checks error) []NameEvidenceBatchIssue {
+func rejectedNameEvidenceIssues(entries []nameEvidenceRow, checks error, previousRuntime map[evidenceKey]bool) []NameEvidenceBatchIssue {
 	submitted := make(map[evidenceKey]int, len(entries))
 	for _, row := range entries {
 		submitted[evidenceKey{row.entry.Object, row.entry.Check}] = row.number
@@ -283,8 +293,15 @@ func rejectedNameEvidenceIssues(entries []nameEvidenceRow, checks error) []NameE
 	eachAuditIssue(checks, func(err error) {
 		if issue, ok := err.(*objectIssue); ok && !issue.missing {
 			if row, found := submitted[issue.key]; found {
+				message := issue.err.Error()
+				if previousRuntime != nil && onlyNameAnalyzerBlockers(issue.key.check, issue.err) {
+					if !previousRuntime[issue.key] {
+						return
+					}
+					message = "пакет не может заменить подписанное наблюдение неподтверждённым доказательством"
+				}
 				issues = append(issues, NameEvidenceBatchIssue{Row: row, Object: issue.key.object,
-					Check: issue.key.check, Message: issue.err.Error()})
+					Check: issue.key.check, Message: message})
 			}
 		}
 	})
@@ -311,7 +328,7 @@ func recordFeedback(path, object string, evidence []Evidence, progress NameProgr
 	}
 	lines = append(lines, goal.Issues...)
 	for _, blocker := range goal.Blockers {
-		if blocker.Stage == "conclusion" || blocker.Code == "missing_consumer" {
+		if blocker.hasSpecificNext() {
 			lines = append(lines, blocker.Next)
 		}
 	}

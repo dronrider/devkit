@@ -29,6 +29,14 @@ func nameConclusionError(code, format string, args ...any) error {
 	return &nameConclusionIssue{code: code, err: fmt.Errorf(format, args...)}
 }
 
+type nameAnalyzerIssue struct {
+	code    string
+	message string
+	next    string
+}
+
+func (i *nameAnalyzerIssue) Error() string { return i.message }
+
 type WordCheck struct {
 	Word     string `json:"word"`
 	Meaning  string `json:"meaning"`
@@ -170,7 +178,12 @@ func checkNameEvidence(root, reportPath, output, base, id string, rule Rule) err
 			exactWords, declaration = identifierWords(target.Symbol), target.Location
 		}
 		if err := checkNameEntry(e, declaration, exactWords, &source); err != nil {
-			issues = append(issues, newObjectIssue(namingRule, key, "%w", err))
+			issue := newObjectIssue(namingRule, key, "%w", err)
+			var limitation *nameAnalyzerIssue
+			if errors.As(err, &limitation) {
+				issue.withNext(limitation.next)
+			}
+			issues = append(issues, issue)
 		}
 	}
 	return errors.Join(issues...)
@@ -554,6 +567,11 @@ func checkNameObject(e Evidence, word *string, words []string, observed, declara
 		namesResultOrWrite(e.Check, nameBeforeSource(words)) && isGoRef(declaration)
 	if e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.Callback != nil {
 		return checkNameCallbackWrite(e, declaration, source)
+	}
+	if e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File == nil && isGoRef(declaration) {
+		if newQueryGoSource(source).nameHardLinkAt(declaration, nameObjectSymbol(e.Object), e.WriteEvidence) {
+			return fmt.Errorf("для os.Link предъявите вызов и путь назначения в write_evidence.file")
+		}
 	}
 	if e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File != nil {
 		if p := pair.Proof; p != nil && (p.Assignment != nil || p.API != nil || p.CLI != nil || p.Reference != nil || p.SQL != nil || p.Setting != nil || p.Effect != nil) {

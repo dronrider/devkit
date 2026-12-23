@@ -66,6 +66,15 @@ if phase == "file":
                         result_evidence=dict(word="Invoice", returned="archives", return_at="alpha.go:5", consumer="caller", consumer_at=loc))
                 else:
                     entry.update(result="not_applicable", observation="Изменений внешних данных нет.")
+            elif symbol == "writePath" and check == "writes":
+                entry.update(result="checked", location="alpha.go:4",
+                    object_comparison=dict(expected=["Path"], actual="path", actual_at="alpha.go:4"),
+                    write_evidence=dict(word="Path", target="path", value="os.Link(temp, path)", write_at="alpha.go:4",
+                        file=dict(path="path", role="destination")))
+            elif check == "meaning" and symbol == "writePath":
+                entry.update(result="checked", symbol=symbol, word_checks=[
+                    dict(word=w, meaning="назначение пути", fact="публикуется файл по пути", location=loc, result="checked")
+                    for w in ("write", "Path")])
             elif check == "meaning":
                 entry.update(result="checked", symbol=symbol, word_checks=[
                     dict(word=symbol, meaning="имя операции", fact="объявление операции", location=loc, result="checked")])
@@ -119,6 +128,18 @@ class RepairQueueTest(unittest.TestCase):
     def goal(self, obj="createInvoice", stage="evidence", check="result"):
         return {"object": obj, "rejected_checks": [check], "blockers": [
             {"check": check, "stage": stage, "code": "result_object", "message": "diagnostic"}]}
+
+    def test_analyzer_limit_does_not_take_a_repair_turn(self):
+        limited = self.goal("writePath", stage="analyzer", check="writes")
+        other = self.goal("createInvoice")
+        files = [{"path": "a.go", "goals": [limited]}, {"path": "z.go", "goals": [other]}]
+        attempts = {}
+        self.assertEqual(LOOP.next_repair(files, attempts)["goals"], [other])
+        self.assertIsNone(LOOP.next_repair(files, attempts))
+        self.assertIsNone(LOOP.next_repair([files[0]], {}))
+
+        limited["blockers"].append({"check": "writes", "stage": "evidence"})
+        self.assertEqual(LOOP.next_repair(files, attempts)["goals"], [limited])
 
     def test_new_contradiction_gets_a_turn_after_other_goals(self):
         first = self.goal()
@@ -244,6 +265,25 @@ class AuditProgressTest(unittest.TestCase):
         self.assertIn("пропущены слова alpha", jobs[3]["file"]["goals"][0]["issues"][0])
         self.assertEqual(jobs[4]["phase"], "summary")
         self.assertIn("ссылки на итог сверены", result.stdout)
+
+    def test_analyzer_limit_is_saved_without_repeating_the_job(self):
+        (self.project / "alpha.go").write_text(
+            'package review\nimport "os"\nfunc writePath(temp, path string) {\n'
+            ' if err := os.Link(temp, path); err != nil { panic(err) }\n}\n', encoding="utf-8")
+        self.run_cmd(self.taskctl, "review", "audit", "XR-1", "--base", "HEAD", "--refresh",
+                     "--request", self.request)
+        result, jobs = self.run_loop("success")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual([job["file"]["path"] for job in jobs], ["alpha.go", "beta.go", "gamma.go"])
+        self.assertFalse(any(job["repair"] for job in jobs))
+        self.assertIn("hard_link_publication", (self.project / "review.md").read_text())
+
+        result, repeated = self.run_loop("success")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(repeated, jobs)
+        partial = (self.project / "review.partial.md").read_text()
+        self.assertIn("hard_link_publication", partial)
+        self.assertIn("Подпроверки с ограничением анализатора: 1", partial)
 
     def test_targets_damage_defers_inventory_until_other_files(self):
         result, jobs = self.run_loop("damage_then_repair")

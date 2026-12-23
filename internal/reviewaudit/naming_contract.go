@@ -85,6 +85,7 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 			sel, selected := call.Fun.(*ast.SelectorExpr)
 			if selected && (g.importPath(current, nameIdentifier(sel.X)) == "os" &&
 				slices.Contains([]string{"WriteFile", "Create", "CreateTemp", "Mkdir", "MkdirAll", "Remove", "RemoveAll", "Rename"}, sel.Sel.Name) ||
+				g.namePackageSelector(current, call.Fun, "os", "Link") ||
 				g.namePossibleFileWrite(current, call, sel)) {
 				operation := "достижимая запись"
 				if sel.Sel.Name == "WriteString" {

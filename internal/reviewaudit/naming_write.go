@@ -9,6 +9,28 @@ import (
 	"strings"
 )
 
+func (g *queryGoSource) nameHardLinkAt(declaration, symbol string, write *WriteEvidence) bool {
+	fn, err := g.nameProofFunction(declaration, symbol)
+	if err != nil {
+		return false
+	}
+	fn, err = g.nameWriteFunction(fn, write.Calls)
+	if err != nil {
+		return false
+	}
+	line, err := g.nameProofLine(fn, write.WriteAt)
+	if err != nil {
+		return false
+	}
+	for node := range ast.Preorder(fn.node.Body) {
+		if call, ok := node.(*ast.CallExpr); ok && g.fset.Position(call.Pos()).Line == line &&
+			g.namePackageSelector(fn, call.Fun, "os", "Link") {
+			return true
+		}
+	}
+	return false
+}
+
 // checkNameFileWrite verifies the destination and the payload independently.
 func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) error {
 	w, pair := e.WriteEvidence, e.ObjectComparison
@@ -64,7 +86,7 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 			return false
 		}
 		switch call.Sel.Name {
-		case "Remove", "RemoveAll", "Rename":
+		case "Remove", "RemoveAll", "Rename", "Link":
 			return g.namePackageSelector(fn, call, "os", call.Sel.Name)
 		case "Write", "WriteString":
 			return true
@@ -81,7 +103,7 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 	var path, payload ast.Expr
 	var open *ast.CallExpr
 	switch operation := calledName(write.Fun); operation {
-	case "Remove", "RemoveAll", "Rename":
+	case "Remove", "RemoveAll", "Rename", "Link":
 		for _, parent := range parents {
 			if _, closure := parent.(*ast.FuncLit); closure {
 				return fmt.Errorf("write_evidence.file: вызов внутри неподтверждённого замыкания")
@@ -91,7 +113,7 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 			return fmt.Errorf("write_evidence.file: укажите полный вызов как value и роль destination")
 		}
 		arity := 1
-		if operation == "Rename" {
+		if operation == "Rename" || operation == "Link" {
 			arity = 2
 		}
 		if len(write.Args) == arity {
@@ -169,7 +191,17 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 			return err
 		}
 	}
-	return checkNamePromisedWrite(e, original)
+	if err := checkNamePromisedWrite(e, original); err != nil {
+		return err
+	}
+	if calledName(write.Fun) == "Link" {
+		return &nameAnalyzerIssue{
+			code:    "hard_link_publication",
+			message: "Статическая проверка назначения os.Link не устанавливает эффект публикации.",
+			next:    "Нужно независимое наблюдение: прочитать конечный файл после удаления временного имени и проверить отказ на занятом пути с сохранением прежних байтов.",
+		}
+	}
+	return nil
 }
 
 func (g *queryGoSource) nameFileDestinationMatches(fn queryFunc, pair *NameObjectComparison, open *ast.CallExpr) bool {

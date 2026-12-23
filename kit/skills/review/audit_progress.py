@@ -40,6 +40,8 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
                  f"цели: {latest.get('closed', '?')}/{latest.get('targets_total', '?')}; "
                  f"не заполнены: {latest.get('missing', '?')}; "
                  f"отклонены: {latest.get('rejected', '?')}; pending: {latest.get('pending', '?')}.", ""]
+        if latest.get("analyzer_limited_checks"):
+            text += [f"Подпроверки с ограничением анализатора: {latest['analyzer_limited_checks']}.", ""]
     audit = {}
     try:
         audit = json.loads(Path(latest['audit_path']).read_text(encoding="utf-8"))
@@ -92,7 +94,14 @@ def run_queue(taskctl, executor, cwd, audit_id, request, summary, latest):
         latest.clear()
         latest.update(progress)
         files = progress.pop("open_files")
-        next_file = next((file for file in files if file["path"] not in visited), None)
+        next_file = None
+        for file in files:
+            if file["path"] in visited:
+                continue
+            goals = [goal for goal in file.get("goals", ()) if repair_state(goal)]
+            if goals or file.get("issues"):
+                next_file = {**file, "goals": goals} if "goals" in file else file
+                break
         repair = False
         accepted = []
         inventory_issues = progress.get("inventory_issues", [])
@@ -171,9 +180,13 @@ def repair_state(goal):
     state = {check: 1 for check in goal.get("rejected_checks", ())}
     for check in goal.get("missing_checks", ()):
         state[check] = 0
-    for check in state:
-        blockers = [b for b in goal.get("blockers", ()) if b.get("check") == check]
-        if state[check] == 1 and any(b.get("stage") == "conclusion" for b in blockers):
+    for check in goal.get("rejected_checks", ()):
+        if state[check] == 0:
+            continue
+        stages = {b.get("stage") for b in goal.get("blockers", ()) if b.get("check") == check}
+        if stages == {"analyzer"}:
+            del state[check]
+        elif "conclusion" in stages:
             state[check] = 2
     return state
 
@@ -201,8 +214,10 @@ def accepted_evidence(audit_path, file):
 def stalled_files(progress, files):
     diagnostic = {"open_files": files, "issues": progress.get("issues", []),
                   "unassigned": progress.get("unassigned", [])}
-    return RuntimeError("нет прогресса по незакрытым файлам\n" +
-                        json.dumps(diagnostic, ensure_ascii=False, indent=2))
+    reason = "нет прогресса по незакрытым файлам"
+    if progress.get("analyzer_limited_checks"):
+        reason += ". Для части подпроверок требуется независимое наблюдение"
+    return RuntimeError(reason + "\n" + json.dumps(diagnostic, ensure_ascii=False, indent=2))
 
 
 def main(argv=None):

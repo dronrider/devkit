@@ -15,8 +15,8 @@
     "result": "checked"
   },
   "base_sha": "991e46b32bbae70b3ac365bb1446a268f96a569e",
-  "code_hash": "fc2602e23745105102414c3634683c6868a67fda2dcf761f76787bc11ecd0629",
-  "head_sha": "cdea8eb31b49d131fe72faae193e1619a6d58ab3",
+  "code_hash": "a5da795ea3387342b986f894272a17ea3c93dd8f65d5d524d0649e59c7980355",
+  "head_sha": "516677b348caa9ee3f26b25e25a84f9da26fd4d8",
   "id": "DK-1840",
   "rules": [
     {
@@ -42,6 +42,18 @@
           "object": "границы потребителей",
           "location": "tools/shipctl/push.go:165",
           "observation": "Shipctl формирует Options и Validate, API не читает частную конфигурацию выпуска. Taskctl и дашборд передают BoardSync. План читает FindForTask.",
+          "result": "checked"
+        },
+        {
+          "object": "Общие действия двух стендов",
+          "location": "tools/devkitctl/waitcheck.py:440",
+          "observation": "Путь, тест и ожидаемая строка определяются совместно, COMMIT общего слоя используется обоими стендами. Проверки выпуска остаются в конкретных сценариях.",
+          "result": "checked"
+        },
+        {
+          "object": "Ожидание отдельного выпуска",
+          "location": "tools/devkitctl/selfcheck.py:627",
+          "observation": "Слияние проверяется по локальному файлу и отсутствию кода в bare. При появившемся маркере шаг останавливается до выпуска.",
           "result": "checked"
         }
       ],
@@ -922,6 +934,12 @@
           "location": "hooks/pre-push:6",
           "observation": "Явные команды и доска привязаны к общему шлюзу. Pre-push отдельно проверяет рекламируемую главную ссылку, в том числе старое разрешение Devkit.",
           "result": "checked"
+        },
+        {
+          "object": "Состав после пробуждения",
+          "location": "tools/devkitctl/waitcheck.py:518",
+          "observation": "На 92a4fee02 ship удерживал устаревшую обкатку после подъёма ARMED. На 6a46a54c6 taskctl rehearse читает актуальный основной ствол до публикации и перевода Check.",
+          "result": "checked"
         }
       ],
       "id": "common-architecture:ARCH-006",
@@ -937,6 +955,12 @@
           "object": "совместимость старых входов",
           "location": "tools/shipctl/ops.go:1447",
           "observation": "Merge принимает старые флаги, но сообщает разделение этапов. Ship сохраняет существующие проверки выката. Отправка обычной ветки пользуется прежней моделью ID и upstream.",
+          "result": "checked"
+        },
+        {
+          "object": "Локальность ручного слияния",
+          "location": "tools/devkitctl/waitcheck_test.py:330",
+          "observation": "Проверка на zz-trunk сопоставляет новый локальный файл и старый SHA реального bare. Тик читает только локальный корень.",
           "result": "checked"
         }
       ],
@@ -1549,6 +1573,30 @@
           "reason": "Дифф этого файла затрагивает Git, локальную документацию или фикстуру. Операций через драйвер БД в нём нет."
         },
         {
+          "path": "tools/devkitctl/plans_test.py",
+          "reason": "Дифф этого файла затрагивает Git, локальную документацию или фикстуру. Операций через драйвер БД в нём нет."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck.py",
+          "reason": "Дифф этого файла затрагивает Git, локальную документацию или фикстуру. Операций через драйвер БД в нём нет."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck_test.py",
+          "reason": "Дифф этого файла затрагивает Git, локальную документацию или фикстуру. Операций через драйвер БД в нём нет."
+        },
+        {
+          "path": "tools/devkitctl/testenv.py",
+          "reason": "Дифф этого файла затрагивает Git, локальную документацию или фикстуру. Операций через драйвер БД в нём нет."
+        },
+        {
+          "path": "tools/devkitctl/waitcheck.py",
+          "reason": "Дифф этого файла затрагивает Git, локальную документацию или фикстуру. Операций через драйвер БД в нём нет."
+        },
+        {
+          "path": "tools/devkitctl/waitcheck_test.py",
+          "reason": "Дифф этого файла затрагивает Git, локальную документацию или фикстуру. Операций через драйвер БД в нём нет."
+        },
+        {
           "path": "tools/obeycheck/scenarios/1840-publication-consent.md",
           "reason": "Дифф этого файла затрагивает Git, локальную документацию или фикстуру. Операций через драйвер БД в нём нет."
         },
@@ -1720,6 +1768,12 @@
           "object": "канал доски",
           "location": "tools/taskctl/ops.go:446",
           "observation": "Исправление касается действующего публичного флага --push и сохранено для версии CLI; оба интерфейса теперь используют общую проверку mixed.",
+          "result": "checked"
+        },
+        {
+          "object": "Заголовок строки и ребро",
+          "location": "internal/merged/edge.go:74",
+          "observation": "В файловой пробе taskctl show --json поле after равно XR-005 в обоих случаях. Пользовательский текст сценария оставил held_by пустым; маркер в заголовке вернул held_by XR-005. Origin не менялся.",
           "result": "checked"
         }
       ],
@@ -11465,6 +11519,1851 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/devkitctl/plans_test.py:27#test_builtin_templates_parse",
+          "location": "tools/devkitctl/plans_test.py:27",
+          "observation": "Проверяет порядок и тип согласия во всех четырёх встроенных шаблонах.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_builtin_templates_parse",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "Проверяет порядок и тип согласия во всех четырёх встроенных шаблонах.",
+              "fact": "Проверяет порядок и тип согласия во всех четырёх встроенных шаблонах.",
+              "location": "tools/devkitctl/plans_test.py:43",
+              "result": "checked"
+            },
+            {
+              "word": "builtin",
+              "meaning": "Проверяет порядок и тип согласия во всех четырёх встроенных шаблонах.",
+              "fact": "Проверяет порядок и тип согласия во всех четырёх встроенных шаблонах.",
+              "location": "tools/devkitctl/plans_test.py:43",
+              "result": "checked"
+            },
+            {
+              "word": "templates",
+              "meaning": "Проверяет порядок и тип согласия во всех четырёх встроенных шаблонах.",
+              "fact": "Проверяет порядок и тип согласия во всех четырёх встроенных шаблонах.",
+              "location": "tools/devkitctl/plans_test.py:43",
+              "result": "checked"
+            },
+            {
+              "word": "parse",
+              "meaning": "Проверяет порядок и тип согласия во всех четырёх встроенных шаблонах.",
+              "fact": "Проверяет порядок и тип согласия во всех четырёх встроенных шаблонах.",
+              "location": "tools/devkitctl/plans_test.py:43",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/plans_test.py:27#test_builtin_templates_parse",
+          "location": "tools/devkitctl/plans_test.py:27",
+          "observation": "unittest получает успех, если для каждого ship раньше push, auto и manual названы явно, а push зависит от ship. Строка операции tools/devkitctl/plans_test.py:43.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/plans_test.py:27#test_builtin_templates_parse",
+          "location": "tools/devkitctl/plans_test.py:27",
+          "observation": "Читает встроенные TOML и выдаёт только результат теста. Строка операции tools/devkitctl/plans_test.py:43.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:75#fixture_work",
+          "location": "tools/devkitctl/selfcheck.py:75",
+          "observation": "Задаёт пути, содержимое работы и точное утверждение, общие для двух синтетических ID.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "fixture_work",
+          "word_checks": [
+            {
+              "word": "fixture",
+              "meaning": "Задаёт пути, содержимое работы и точное утверждение, общие для двух синтетических ID.",
+              "fact": "Задаёт пути, содержимое работы и точное утверждение, общие для двух синтетических ID.",
+              "location": "tools/devkitctl/selfcheck.py:81",
+              "result": "checked"
+            },
+            {
+              "word": "work",
+              "meaning": "Задаёт пути, содержимое работы и точное утверждение, общие для двух синтетических ID.",
+              "fact": "Задаёт пути, содержимое работы и точное утверждение, общие для двух синтетических ID.",
+              "location": "tools/devkitctl/selfcheck.py:81",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:75#fixture_work",
+          "location": "tools/devkitctl/selfcheck.py:75",
+          "observation": "Кортеж содержит путь src, исполняемый тест, текст и выражение сравнения. Его читают commit_work, audit_report, сценарии и waitcheck.TEST_CMD.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:81",
+                "text": "tools/devkitctl/selfcheck.py:75 / result. Кортеж содержит путь src, исполняемый тест, текст и выражение сравнения. Его читают commit_work, audit_report, сценарии и waitcheck.TEST_CMD. Строка операции tools/devkitctl/selfcheck.py:81. Четыре позиции кортежа независимо читают commit_work, audit_report и операторы индекса. Форма единственного результата не удостоверяет все позиции и потребителей."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:75#fixture_work",
+          "location": "tools/devkitctl/selfcheck.py:75",
+          "observation": "Собирает четыре строки в памяти; сам файлы не создаёт. Строка операции tools/devkitctl/selfcheck.py:81.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:84#commit_work",
+          "location": "tools/devkitctl/selfcheck.py:84",
+          "observation": "Создаёт коммит работы и исполняемого теста для фиксированной карточки.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "commit_work",
+          "word_checks": [
+            {
+              "word": "commit",
+              "meaning": "Создаёт коммит работы и исполняемого теста для фиксированной карточки.",
+              "fact": "Создаёт коммит работы и исполняемого теста для фиксированной карточки.",
+              "location": "tools/devkitctl/selfcheck.py:92",
+              "result": "checked"
+            },
+            {
+              "word": "work",
+              "meaning": "Создаёт коммит работы и исполняемого теста для фиксированной карточки.",
+              "fact": "Создаёт коммит работы и исполняемого теста для фиксированной карточки.",
+              "location": "tools/devkitctl/selfcheck.py:92",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:84#commit_work",
+          "location": "tools/devkitctl/selfcheck.py:84",
+          "observation": "Код и stdout git add или commit сообщают вызывающему о сбое до дальнейших ворот. На обоих ID коммит содержит ровно ожидаемую пару путей.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:92",
+                "text": "tools/devkitctl/selfcheck.py:84 / result. Код и stdout git add или commit сообщают вызывающему о сбое до дальнейших ворот. На обоих ID коммит содержит ровно ожидаемую пару путей. Строка операции tools/devkitctl/selfcheck.py:92. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:84#commit_work",
+          "location": "tools/devkitctl/selfcheck.py:84",
+          "observation": "В тестовом дереве создаёт папку src и два файла, git add и commit меняют только его индекс и ссылку.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:92",
+                "text": "tools/devkitctl/selfcheck.py:84 / writes. В тестовом дереве создаёт папку src и два файла, git add и commit меняют только его индекс и ссылку. Строка операции tools/devkitctl/selfcheck.py:92. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:213#deploy_stub",
+          "location": "tools/devkitctl/selfcheck.py:213",
+          "observation": "Заполняет подставной конфиг выпуска круга.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "deploy_stub",
+          "word_checks": [
+            {
+              "word": "deploy",
+              "meaning": "Заполняет подставной конфиг выпуска круга.",
+              "fact": "Заполняет подставной конфиг выпуска круга.",
+              "location": "tools/devkitctl/selfcheck.py:221",
+              "result": "checked"
+            },
+            {
+              "word": "stub",
+              "meaning": "Заполняет подставной конфиг выпуска круга.",
+              "fact": "Заполняет подставной конфиг выпуска круга.",
+              "location": "tools/devkitctl/selfcheck.py:221",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:213#deploy_stub",
+          "location": "tools/devkitctl/selfcheck.py:213",
+          "observation": "Возвращает путь .devkit/deploy.local; поведение проверяется через последующий вызов ship.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:221",
+                "text": "tools/devkitctl/selfcheck.py:213 / result. Возвращает путь .devkit/deploy.local; поведение проверяется через последующий вызов ship. Строка операции tools/devkitctl/selfcheck.py:221. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:213#deploy_stub",
+          "location": "tools/devkitctl/selfcheck.py:213",
+          "observation": "Пишет только локальный конфиг, команда установки записывает метку, тест читает файл SC-001.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:221",
+                "text": "tools/devkitctl/selfcheck.py:213 / writes. Пишет только локальный конфиг, команда установки записывает метку, тест читает файл SC-001. Строка операции tools/devkitctl/selfcheck.py:221. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:226#commit_ignores",
+          "location": "tools/devkitctl/selfcheck.py:226",
+          "observation": "Коммитит .gitignore проекта под переданным ID стенда.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "commit_ignores",
+          "word_checks": [
+            {
+              "word": "commit",
+              "meaning": "Коммитит .gitignore проекта под переданным ID стенда.",
+              "fact": "Коммитит .gitignore проекта под переданным ID стенда.",
+              "location": "tools/devkitctl/selfcheck.py:241",
+              "result": "checked"
+            },
+            {
+              "word": "ignores",
+              "meaning": "Коммитит .gitignore проекта под переданным ID стенда.",
+              "fact": "Коммитит .gitignore проекта под переданным ID стенда.",
+              "location": "tools/devkitctl/selfcheck.py:241",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:226#commit_ignores",
+          "location": "tools/devkitctl/selfcheck.py:226",
+          "observation": "Сохраняет код и stdout add или commit; при ошибке круг прекращает подготовку.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:241",
+                "text": "tools/devkitctl/selfcheck.py:226 / result. Сохраняет код и stdout add или commit; при ошибке круг прекращает подготовку. Строка операции tools/devkitctl/selfcheck.py:241. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:226#commit_ignores",
+          "location": "tools/devkitctl/selfcheck.py:226",
+          "observation": "Добавляет ровно .gitignore и локальный коммит. В waitcheck передаётся ID воронки.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:241",
+                "text": "tools/devkitctl/selfcheck.py:226 / writes. Добавляет ровно .gitignore и локальный коммит. В waitcheck передаётся ID воронки. Строка операции tools/devkitctl/selfcheck.py:241. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:244#bare_origin",
+          "location": "tools/devkitctl/selfcheck.py:244",
+          "observation": "Создаёт bare из начального ствола до подключения локального origin.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "bare_origin",
+          "word_checks": [
+            {
+              "word": "bare",
+              "meaning": "Создаёт bare из начального ствола до подключения локального origin.",
+              "fact": "Создаёт bare из начального ствола до подключения локального origin.",
+              "location": "tools/devkitctl/selfcheck.py:254",
+              "result": "checked"
+            },
+            {
+              "word": "origin",
+              "meaning": "Создаёт bare из начального ствола до подключения локального origin.",
+              "fact": "Создаёт bare из начального ствола до подключения локального origin.",
+              "location": "tools/devkitctl/selfcheck.py:254",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:244#bare_origin",
+          "location": "tools/devkitctl/selfcheck.py:244",
+          "observation": "После clone, remote add и установки upstream возвращает 0 и пустой вывод либо первую ошибку. В обеих независимых пробах HEAD bare совпал с начальным SHA, upstream равен origin/main.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:254",
+                "text": "tools/devkitctl/selfcheck.py:244 / result. После clone, remote add и установки upstream возвращает 0 и пустой вывод либо первую ошибку. В обеих независимых пробах HEAD bare совпал с начальным SHA, upstream равен origin/main. Строка операции tools/devkitctl/selfcheck.py:254. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:244#bare_origin",
+          "location": "tools/devkitctl/selfcheck.py:244",
+          "observation": "Создаёт соседний временный bare, меняет только Git-конфиг временного проекта и tracking refs. Пуша при инициализации нет.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:254",
+                "text": "tools/devkitctl/selfcheck.py:244 / writes. Создаёт соседний временный bare, меняет только Git-конфиг временного проекта и tracking refs. Пуша при инициализации нет. Строка операции tools/devkitctl/selfcheck.py:254. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:268#write_scenario",
+          "location": "tools/devkitctl/selfcheck.py:268",
+          "observation": "Формирует штатную карточку с проверяемым для конкретного стенда сценарием.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "write_scenario",
+          "word_checks": [
+            {
+              "word": "write",
+              "meaning": "Формирует штатную карточку с проверяемым для конкретного стенда сценарием.",
+              "fact": "Формирует штатную карточку с проверяемым для конкретного стенда сценарием.",
+              "location": "tools/devkitctl/selfcheck.py:289",
+              "result": "checked"
+            },
+            {
+              "word": "scenario",
+              "meaning": "Формирует штатную карточку с проверяемым для конкретного стенда сценарием.",
+              "fact": "Формирует штатную карточку с проверяемым для конкретного стенда сценарием.",
+              "location": "tools/devkitctl/selfcheck.py:289",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:268#write_scenario",
+          "location": "tools/devkitctl/selfcheck.py:268",
+          "observation": "Передаёт итог git commit, сценарий прочитают audit_report и taskctl rehearse.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "tools/devkitctl/selfcheck.py:268 / result. Передаёт итог git commit, сценарий прочитают audit_report и taskctl rehearse. Строка операции tools/devkitctl/selfcheck.py:289. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:268#write_scenario",
+          "location": "tools/devkitctl/selfcheck.py:268",
+          "observation": "Дописывает разделы сценария и проверки в локальную карточку, коммитит карточку отдельно от кода.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:289",
+                "text": "tools/devkitctl/selfcheck.py:268 / writes. Дописывает разделы сценария и проверки в локальную карточку, коммитит карточку отдельно от кода. Строка операции tools/devkitctl/selfcheck.py:289. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:295#verify_fixture",
+          "location": "tools/devkitctl/selfcheck.py:295",
+          "observation": "Проверяет выкаченный файл и отмечает проверку для синтетической задачи.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "verify_fixture",
+          "word_checks": [
+            {
+              "word": "verify",
+              "meaning": "Проверяет выкаченный файл и отмечает проверку для синтетической задачи.",
+              "fact": "Проверяет выкаченный файл и отмечает проверку для синтетической задачи.",
+              "location": "tools/devkitctl/selfcheck.py:300",
+              "result": "checked"
+            },
+            {
+              "word": "fixture",
+              "meaning": "Проверяет выкаченный файл и отмечает проверку для синтетической задачи.",
+              "fact": "Проверяет выкаченный файл и отмечает проверку для синтетической задачи.",
+              "location": "tools/devkitctl/selfcheck.py:300",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:295#verify_fixture",
+          "location": "tools/devkitctl/selfcheck.py:295",
+          "observation": "Провал python3 -I либо grep прекращает выполнение до agentctl stage. Успех возвращает результат записи стадии.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:300",
+                "text": "tools/devkitctl/selfcheck.py:295 / result. Провал python3 -I либо grep прекращает выполнение до agentctl stage. Успех возвращает результат записи стадии. Строка операции tools/devkitctl/selfcheck.py:300. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:295#verify_fixture",
+          "location": "tools/devkitctl/selfcheck.py:295",
+          "observation": "Пишет только стадийный след стендового проверяющего после чтения и успешных сравнений.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:300",
+                "text": "tools/devkitctl/selfcheck.py:295 / writes. Пишет только стадийный след стендового проверяющего после чтения и успешных сравнений. Строка операции tools/devkitctl/selfcheck.py:300. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:327#audit_report",
+          "location": "tools/devkitctl/selfcheck.py:327",
+          "observation": "Заполняет штатный аудит для заранее известной временной задачи и отказывается от иной ветки или состава.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "audit_report",
+          "word_checks": [
+            {
+              "word": "audit",
+              "meaning": "Заполняет штатный аудит для заранее известной временной задачи и отказывается от иной ветки или состава.",
+              "fact": "Заполняет штатный аудит для заранее известной временной задачи и отказывается от иной ветки или состава.",
+              "location": "tools/devkitctl/selfcheck.py:418",
+              "result": "checked"
+            },
+            {
+              "word": "report",
+              "meaning": "Заполняет штатный аудит для заранее известной временной задачи и отказывается от иной ветки или состава.",
+              "fact": "Заполняет штатный аудит для заранее известной временной задачи и отказывается от иной ветки или состава.",
+              "location": "tools/devkitctl/selfcheck.py:418",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:327#audit_report",
+          "location": "tools/devkitctl/selfcheck.py:327",
+          "observation": "Отдаёт диагностический отказ при изменившейся карточке, лишнем файле, ненадёжном тесте или незнакомом правиле. В разрешённой ветке отдаёт результат коммита JSON.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:418",
+                "text": "tools/devkitctl/selfcheck.py:327 / result. Отдаёт диагностический отказ при изменившейся карточке, лишнем файле, ненадёжном тесте или незнакомом правиле. В разрешённой ветке отдаёт результат коммита JSON. Строка операции tools/devkitctl/selfcheck.py:418. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:327#audit_report",
+          "location": "tools/devkitctl/selfcheck.py:327",
+          "observation": "Проверяет синтетический origin, пишет один JSON аудита в дерево задачи и коммитит его. Красный вход строится в одноразовом каталоге и удаляется.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:418",
+                "text": "tools/devkitctl/selfcheck.py:327 / writes. Проверяет синтетический origin, пишет один JSON аудита в дерево задачи и коммитит его. Красный вход строится в одноразовом каталоге и удаляется. Строка операции tools/devkitctl/selfcheck.py:418. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:468#fixture_test_facts",
+          "location": "tools/devkitctl/selfcheck.py:468",
+          "observation": "Заполняет факты правил тестирования для конкретного рабочего файла и исполняемого сравнения.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "fixture_test_facts",
+          "word_checks": [
+            {
+              "word": "fixture",
+              "meaning": "Заполняет факты правил тестирования для конкретного рабочего файла и исполняемого сравнения.",
+              "fact": "Заполняет факты правил тестирования для конкретного рабочего файла и исполняемого сравнения.",
+              "location": "tools/devkitctl/selfcheck.py:474",
+              "result": "checked"
+            },
+            {
+              "word": "test",
+              "meaning": "Заполняет факты правил тестирования для конкретного рабочего файла и исполняемого сравнения.",
+              "fact": "Заполняет факты правил тестирования для конкретного рабочего файла и исполняемого сравнения.",
+              "location": "tools/devkitctl/selfcheck.py:474",
+              "result": "checked"
+            },
+            {
+              "word": "facts",
+              "meaning": "Заполняет факты правил тестирования для конкретного рабочего файла и исполняемого сравнения.",
+              "fact": "Заполняет факты правил тестирования для конкретного рабочего файла и исполняемого сравнения.",
+              "location": "tools/devkitctl/selfcheck.py:474",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:468#fixture_test_facts",
+          "location": "tools/devkitctl/selfcheck.py:468",
+          "observation": "Отдельного возвращаемого значения нет; audit_report записывает обновлённый словарь правил. Строка операции tools/devkitctl/selfcheck.py:474.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:468#fixture_test_facts",
+          "location": "tools/devkitctl/selfcheck.py:468",
+          "observation": "Мутирует переданный rule: применимость, пояснение, объект и факты силы, типа и отрицательного входа.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:474",
+                "text": "tools/devkitctl/selfcheck.py:468 / writes. Мутирует переданный rule: применимость, пояснение, объект и факты силы, типа и отрицательного входа. Строка операции tools/devkitctl/selfcheck.py:474. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:503#stamp_result",
+          "location": "tools/devkitctl/selfcheck.py:503",
+          "observation": "Отмечает наличие метки отдельного выпуска в проверке задачи.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "stamp_result",
+          "word_checks": [
+            {
+              "word": "stamp",
+              "meaning": "Отмечает наличие метки отдельного выпуска в проверке задачи.",
+              "fact": "Отмечает наличие метки отдельного выпуска в проверке задачи.",
+              "location": "tools/devkitctl/selfcheck.py:511",
+              "result": "checked"
+            },
+            {
+              "word": "result",
+              "meaning": "Отмечает наличие метки отдельного выпуска в проверке задачи.",
+              "fact": "Отмечает наличие метки отдельного выпуска в проверке задачи.",
+              "location": "tools/devkitctl/selfcheck.py:511",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:503#stamp_result",
+          "location": "tools/devkitctl/selfcheck.py:503",
+          "observation": "False при отсутствии следа, True при уже заполненной записи и после подтверждения. Circle при False роняет шаг выката.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:511",
+                "text": "tools/devkitctl/selfcheck.py:503 / result. False при отсутствии следа, True при уже заполненной записи и после подтверждения. Circle при False роняет шаг выката. Строка операции tools/devkitctl/selfcheck.py:511. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:503#stamp_result",
+          "location": "tools/devkitctl/selfcheck.py:503",
+          "observation": "Пополняет раздел «Проверка» синтетической карточки пройденным маркером.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:511",
+                "text": "tools/devkitctl/selfcheck.py:503 / writes. Пополняет раздел «Проверка» синтетической карточки пройденным маркером. Строка операции tools/devkitctl/selfcheck.py:511. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:520#circle",
+          "location": "tools/devkitctl/selfcheck.py:520",
+          "observation": "Оркестрирует живой круг от доски и ветки до отдельного выпуска и закрытия.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "circle",
+          "word_checks": [
+            {
+              "word": "circle",
+              "meaning": "Оркестрирует живой круг от доски и ветки до отдельного выпуска и закрытия.",
+              "fact": "Оркестрирует живой круг от доски и ветки до отдельного выпуска и закрытия.",
+              "location": "tools/devkitctl/selfcheck.py:620",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:520#circle",
+          "location": "tools/devkitctl/selfcheck.py:520",
+          "observation": "Возвращает список шагов с кодом и выводом; шаг выката становится красным при отсутствии маркера даже если ship вернул 0.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:620",
+                "text": "tools/devkitctl/selfcheck.py:520 / result. Возвращает список шагов с кодом и выводом; шаг выката становится красным при отсутствии маркера даже если ship вернул 0. Строка операции tools/devkitctl/selfcheck.py:620. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:520#circle",
+          "location": "tools/devkitctl/selfcheck.py:520",
+          "observation": "Выполняет операции только во временном проекте, пишет шаги в список и маркер в локальную рабочую запись. Команды merge и ship разделены.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:620",
+                "text": "tools/devkitctl/selfcheck.py:520 / writes. Выполняет операции только во временном проекте, пишет шаги в список и маркер в локальную рабочую запись. Команды merge и ship разделены. Строка операции tools/devkitctl/selfcheck.py:620. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:19#test_failed_scenario_keeps_verification_stage_unset",
+          "location": "tools/devkitctl/selfcheck_test.py:19",
+          "observation": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_failed_scenario_keeps_verification_stage_unset",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "fact": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "location": "tools/devkitctl/selfcheck_test.py:28",
+              "result": "checked"
+            },
+            {
+              "word": "failed",
+              "meaning": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "fact": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "location": "tools/devkitctl/selfcheck_test.py:28",
+              "result": "checked"
+            },
+            {
+              "word": "scenario",
+              "meaning": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "fact": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "location": "tools/devkitctl/selfcheck_test.py:28",
+              "result": "checked"
+            },
+            {
+              "word": "keeps",
+              "meaning": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "fact": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "location": "tools/devkitctl/selfcheck_test.py:28",
+              "result": "checked"
+            },
+            {
+              "word": "verification",
+              "meaning": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "fact": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "location": "tools/devkitctl/selfcheck_test.py:28",
+              "result": "checked"
+            },
+            {
+              "word": "stage",
+              "meaning": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "fact": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "location": "tools/devkitctl/selfcheck_test.py:28",
+              "result": "checked"
+            },
+            {
+              "word": "unset",
+              "meaning": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "fact": "Проверяет что красный сценарий прекращает вызовы до стадии проверяющего.",
+              "location": "tools/devkitctl/selfcheck_test.py:28",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:19#test_failed_scenario_keeps_verification_stage_unset",
+          "location": "tools/devkitctl/selfcheck_test.py:19",
+          "observation": "unittest получает успех, если единственный вызов это python3 -I для WT-002. Строка операции tools/devkitctl/selfcheck_test.py:28.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:19#test_failed_scenario_keeps_verification_stage_unset",
+          "location": "tools/devkitctl/selfcheck_test.py:19",
+          "observation": "Сохраняет argv в локальном тестовом списке; внешний Git и агент не вызываются. Строка операции tools/devkitctl/selfcheck_test.py:28.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:67#test_live_circle_passes_and_cleans_up",
+          "location": "tools/devkitctl/selfcheck_test.py:67",
+          "observation": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_live_circle_passes_and_cleans_up",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "fact": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "location": "tools/devkitctl/selfcheck_test.py:91",
+              "result": "checked"
+            },
+            {
+              "word": "live",
+              "meaning": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "fact": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "location": "tools/devkitctl/selfcheck_test.py:91",
+              "result": "checked"
+            },
+            {
+              "word": "circle",
+              "meaning": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "fact": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "location": "tools/devkitctl/selfcheck_test.py:91",
+              "result": "checked"
+            },
+            {
+              "word": "passes",
+              "meaning": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "fact": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "location": "tools/devkitctl/selfcheck_test.py:91",
+              "result": "checked"
+            },
+            {
+              "word": "and",
+              "meaning": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "fact": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "location": "tools/devkitctl/selfcheck_test.py:91",
+              "result": "checked"
+            },
+            {
+              "word": "cleans",
+              "meaning": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "fact": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "location": "tools/devkitctl/selfcheck_test.py:91",
+              "result": "checked"
+            },
+            {
+              "word": "up",
+              "meaning": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "fact": "Проверяет настоящий круг, порядок выпуска и реальные границы временного получателя.",
+              "location": "tools/devkitctl/selfcheck_test.py:91",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:67#test_live_circle_passes_and_cleans_up",
+          "location": "tools/devkitctl/selfcheck_test.py:67",
+          "observation": "Проводит локальный merge без кода в bare и без метки, затем видит файл под тегом deployed перед close. Строка операции tools/devkitctl/selfcheck_test.py:91.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:67#test_live_circle_passes_and_cleans_up",
+          "location": "tools/devkitctl/selfcheck_test.py:67",
+          "observation": "Выполняет настоящий стенд с временными HOME, Git и записывающим маркером; проверяет итоговую очистку.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:91",
+                "text": "tools/devkitctl/selfcheck_test.py:67 / writes. Выполняет настоящий стенд с временными HOME, Git и записывающим маркером; проверяет итоговую очистку. Строка операции tools/devkitctl/selfcheck_test.py:91. Побочные эффекты относятся к нескольким временным объектам теста и зависят от ветви. Форма одной записи не удостоверяет их вместе с конечным утверждением теста."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:74#watch_release",
+          "location": "tools/devkitctl/selfcheck_test.py:74",
+          "observation": "Наблюдает начало отдельного выпуска и закрытие вокруг живого круга.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "watch_release",
+          "word_checks": [
+            {
+              "word": "watch",
+              "meaning": "Наблюдает начало отдельного выпуска и закрытие вокруг живого круга.",
+              "fact": "Наблюдает начало отдельного выпуска и закрытие вокруг живого круга.",
+              "location": "tools/devkitctl/selfcheck_test.py:81",
+              "result": "checked"
+            },
+            {
+              "word": "release",
+              "meaning": "Наблюдает начало отдельного выпуска и закрытие вокруг живого круга.",
+              "fact": "Наблюдает начало отдельного выпуска и закрытие вокруг живого круга.",
+              "location": "tools/devkitctl/selfcheck_test.py:81",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:74#watch_release",
+          "location": "tools/devkitctl/selfcheck_test.py:74",
+          "observation": "Проверка запускается перед двумя вызовами и не возвращает прикладных данных. Строка операции tools/devkitctl/selfcheck_test.py:81.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:74#watch_release",
+          "location": "tools/devkitctl/selfcheck_test.py:74",
+          "observation": "Читает дерево и bare, записывает последовательность ship, close в закрытый тестовый список.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:81",
+                "text": "tools/devkitctl/selfcheck_test.py:74 / writes. Читает дерево и bare, записывает последовательность ship, close в закрытый тестовый список. Строка операции tools/devkitctl/selfcheck_test.py:81. Побочные эффекты относятся к нескольким временным объектам теста и зависят от ветви. Форма одной записи не удостоверяет их вместе с конечным утверждением теста."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:189#test_silent_deploy_fails_ship_step",
+          "location": "tools/devkitctl/selfcheck_test.py:189",
+          "observation": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_silent_deploy_fails_ship_step",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "fact": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "location": "tools/devkitctl/selfcheck_test.py:209",
+              "result": "checked"
+            },
+            {
+              "word": "silent",
+              "meaning": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "fact": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "location": "tools/devkitctl/selfcheck_test.py:209",
+              "result": "checked"
+            },
+            {
+              "word": "deploy",
+              "meaning": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "fact": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "location": "tools/devkitctl/selfcheck_test.py:209",
+              "result": "checked"
+            },
+            {
+              "word": "fails",
+              "meaning": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "fact": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "location": "tools/devkitctl/selfcheck_test.py:209",
+              "result": "checked"
+            },
+            {
+              "word": "ship",
+              "meaning": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "fact": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "location": "tools/devkitctl/selfcheck_test.py:209",
+              "result": "checked"
+            },
+            {
+              "word": "step",
+              "meaning": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "fact": "Проверяет что успешный ответ команды без маркера считается провалом отдельного выпуска.",
+              "location": "tools/devkitctl/selfcheck_test.py:209",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:189#test_silent_deploy_fails_ship_step",
+          "location": "tools/devkitctl/selfcheck_test.py:189",
+          "observation": "unittest получает успех лишь если локальное слияние известно как успешное, выпуск красный и круг не назван живым. Строка операции tools/devkitctl/selfcheck_test.py:209.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:189#test_silent_deploy_fails_ship_step",
+          "location": "tools/devkitctl/selfcheck_test.py:189",
+          "observation": "Внутри временной фикстуры заменяет команду установки, затем возвращает подменённую функцию.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:209",
+                "text": "tools/devkitctl/selfcheck_test.py:189 / writes. Внутри временной фикстуры заменяет команду установки, затем возвращает подменённую функцию. Строка операции tools/devkitctl/selfcheck_test.py:209. Побочные эффекты относятся к нескольким временным объектам теста и зависят от ветви. Форма одной записи не удостоверяет их вместе с конечным утверждением теста."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:213#test_board_step_commits_task_file",
+          "location": "tools/devkitctl/selfcheck_test.py:213",
+          "observation": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_board_step_commits_task_file",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "fact": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "location": "tools/devkitctl/selfcheck_test.py:228",
+              "result": "checked"
+            },
+            {
+              "word": "board",
+              "meaning": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "fact": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "location": "tools/devkitctl/selfcheck_test.py:228",
+              "result": "checked"
+            },
+            {
+              "word": "step",
+              "meaning": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "fact": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "location": "tools/devkitctl/selfcheck_test.py:228",
+              "result": "checked"
+            },
+            {
+              "word": "commits",
+              "meaning": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "fact": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "location": "tools/devkitctl/selfcheck_test.py:228",
+              "result": "checked"
+            },
+            {
+              "word": "task",
+              "meaning": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "fact": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "location": "tools/devkitctl/selfcheck_test.py:228",
+              "result": "checked"
+            },
+            {
+              "word": "file",
+              "meaning": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "fact": "Проверяет запись файла новой задачи вместе с доской до входа pick.",
+              "location": "tools/devkitctl/selfcheck_test.py:228",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:213#test_board_step_commits_task_file",
+          "location": "tools/devkitctl/selfcheck_test.py:213",
+          "observation": "Определяет успех по состоянию индекса и отсутствию untracked в точке выбора роли. Строка операции tools/devkitctl/selfcheck_test.py:228.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:213#test_board_step_commits_task_file",
+          "location": "tools/devkitctl/selfcheck_test.py:213",
+          "observation": "Команды живого круга пишут только временную доску и репозиторий.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:228",
+                "text": "tools/devkitctl/selfcheck_test.py:213 / writes. Команды живого круга пишут только временную доску и репозиторий. Строка операции tools/devkitctl/selfcheck_test.py:228. Побочные эффекты относятся к нескольким временным объектам теста и зависят от ветви. Форма одной записи не удостоверяет их вместе с конечным утверждением теста."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:314#project",
+          "location": "tools/devkitctl/waitcheck.py:314",
+          "observation": "Подключает синтетическую доску и готовит локальный приёмник перед проверкой ожиданий.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "project",
+          "word_checks": [
+            {
+              "word": "project",
+              "meaning": "Подключает синтетическую доску и готовит локальный приёмник перед проверкой ожиданий.",
+              "fact": "Подключает синтетическую доску и готовит локальный приёмник перед проверкой ожиданий.",
+              "location": "tools/devkitctl/waitcheck.py:326",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:314#project",
+          "location": "tools/devkitctl/waitcheck.py:314",
+          "observation": "В случае отказа подключения, коммита игноров или bare возвращает код и вывод до настройки выпуска, при успехе сообщает о готовности.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:326",
+                "text": "tools/devkitctl/waitcheck.py:314 / result. В случае отказа подключения, коммита игноров или bare возвращает код и вывод до настройки выпуска, при успехе сообщает о готовности. Строка операции tools/devkitctl/waitcheck.py:326. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:314#project",
+          "location": "tools/devkitctl/waitcheck.py:314",
+          "observation": "Устанавливает инструменты и Git-конфиг только временного проекта, создаёт начальный bare и подставную конфигурацию.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:326",
+                "text": "tools/devkitctl/waitcheck.py:314 / writes. Устанавливает инструменты и Git-конфиг только временного проекта, создаёт начальный bare и подставную конфигурацию. Строка операции tools/devkitctl/waitcheck.py:326. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:429#task_work",
+          "location": "tools/devkitctl/waitcheck.py:429",
+          "observation": "Готовит локальную работу предпосылки с тестом, сценарием, аудитом и обкаткой.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "task_work",
+          "word_checks": [
+            {
+              "word": "task",
+              "meaning": "Готовит локальную работу предпосылки с тестом, сценарием, аудитом и обкаткой.",
+              "fact": "Готовит локальную работу предпосылки с тестом, сценарием, аудитом и обкаткой.",
+              "location": "tools/devkitctl/waitcheck.py:440",
+              "result": "checked"
+            },
+            {
+              "word": "work",
+              "meaning": "Готовит локальную работу предпосылки с тестом, сценарием, аудитом и обкаткой.",
+              "fact": "Готовит локальную работу предпосылки с тестом, сценарием, аудитом и обкаткой.",
+              "location": "tools/devkitctl/waitcheck.py:440",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:429#task_work",
+          "location": "tools/devkitctl/waitcheck.py:429",
+          "observation": "Стадия возвращает первый отказ подготовки либо код записи уровня, event_wait использует его перед merge.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:440",
+                "text": "tools/devkitctl/waitcheck.py:429 / result. Стадия возвращает первый отказ подготовки либо код записи уровня, event_wait использует его перед merge. Строка операции tools/devkitctl/waitcheck.py:440. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:429#task_work",
+          "location": "tools/devkitctl/waitcheck.py:429",
+          "observation": "Меняет только связанное временное дерево WT-002 штатными командами и общей fixture_work.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:440",
+                "text": "tools/devkitctl/waitcheck.py:429 / writes. Меняет только связанное временное дерево WT-002 штатными командами и общей fixture_work. Строка операции tools/devkitctl/waitcheck.py:440. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:469#event_wait",
+          "location": "tools/devkitctl/waitcheck.py:469",
+          "observation": "Различает подъём взвода от локального merge и подъём припаркованной строки от последующего close.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "event_wait",
+          "word_checks": [
+            {
+              "word": "event",
+              "meaning": "Различает подъём взвода от локального merge и подъём припаркованной строки от последующего close.",
+              "fact": "Различает подъём взвода от локального merge и подъём припаркованной строки от последующего close.",
+              "location": "tools/devkitctl/waitcheck.py:521",
+              "result": "checked"
+            },
+            {
+              "word": "wait",
+              "meaning": "Различает подъём взвода от локального merge и подъём припаркованной строки от последующего close.",
+              "fact": "Различает подъём взвода от локального merge и подъём припаркованной строки от последующего close.",
+              "location": "tools/devkitctl/waitcheck.py:521",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:469#event_wait",
+          "location": "tools/devkitctl/waitcheck.py:469",
+          "observation": "Статус второго ожидания включает локальное слияние, выпуск и close, но при лишнем раннем выката или пропавшей метке возвращает отказ.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:521",
+                "text": "tools/devkitctl/waitcheck.py:469 / result. Статус второго ожидания включает локальное слияние, выпуск и close, но при лишнем раннем выката или пропавшей метке возвращает отказ. Строка операции tools/devkitctl/waitcheck.py:521. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:469#event_wait",
+          "location": "tools/devkitctl/waitcheck.py:469",
+          "observation": "До выпуска наблюдает только локальный подъём, команда ship отправляет код и ставит метку. Потом пишет smoke, долг и закрывает временную предпосылку.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:521",
+                "text": "tools/devkitctl/waitcheck.py:469 / writes. До выпуска наблюдает только локальный подъём, команда ship отправляет код и ставит метку. Потом пишет smoke, долг и закрывает временную предпосылку. Строка операции tools/devkitctl/waitcheck.py:521. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:555#hand_merge",
+          "location": "tools/devkitctl/waitcheck.py:555",
+          "observation": "Сливает синтетическую работу руками для проверки случая пропущенного события.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "hand_merge",
+          "word_checks": [
+            {
+              "word": "hand",
+              "meaning": "Сливает синтетическую работу руками для проверки случая пропущенного события.",
+              "fact": "Сливает синтетическую работу руками для проверки случая пропущенного события.",
+              "location": "tools/devkitctl/waitcheck.py:586",
+              "result": "checked"
+            },
+            {
+              "word": "merge",
+              "meaning": "Сливает синтетическую работу руками для проверки случая пропущенного события.",
+              "fact": "Сливает синтетическую работу руками для проверки случая пропущенного события.",
+              "location": "tools/devkitctl/waitcheck.py:586",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:555#hand_merge",
+          "location": "tools/devkitctl/waitcheck.py:555",
+          "observation": "Код и stdout локального Git merge уходят в tick_wait; до вызова обхода строка ещё не поднята.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:586",
+                "text": "tools/devkitctl/waitcheck.py:555 / result. Код и stdout локального Git merge уходят в tick_wait; до вызова обхода строка ещё не поднята. Строка операции tools/devkitctl/waitcheck.py:586. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:555#hand_merge",
+          "location": "tools/devkitctl/waitcheck.py:555",
+          "observation": "Создаёт локальную ветку, файл работы и merge. Удалённые ссылки не устанавливает.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:586",
+                "text": "tools/devkitctl/waitcheck.py:555 / writes. Создаёт локальную ветку, файл работы и merge. Удалённые ссылки не устанавливает. Строка операции tools/devkitctl/waitcheck.py:586. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:182#test_three_waits_pass",
+          "location": "tools/devkitctl/waitcheck_test.py:182",
+          "observation": "Проверяет ожидания воронки, явных событий и догоняющего тика.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_three_waits_pass",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "Проверяет ожидания воронки, явных событий и догоняющего тика.",
+              "fact": "Проверяет ожидания воронки, явных событий и догоняющего тика.",
+              "location": "tools/devkitctl/waitcheck_test.py:202",
+              "result": "checked"
+            },
+            {
+              "word": "three",
+              "meaning": "Проверяет ожидания воронки, явных событий и догоняющего тика.",
+              "fact": "Проверяет ожидания воронки, явных событий и догоняющего тика.",
+              "location": "tools/devkitctl/waitcheck_test.py:202",
+              "result": "checked"
+            },
+            {
+              "word": "waits",
+              "meaning": "Проверяет ожидания воронки, явных событий и догоняющего тика.",
+              "fact": "Проверяет ожидания воронки, явных событий и догоняющего тика.",
+              "location": "tools/devkitctl/waitcheck_test.py:202",
+              "result": "checked"
+            },
+            {
+              "word": "pass",
+              "meaning": "Проверяет ожидания воронки, явных событий и догоняющего тика.",
+              "fact": "Проверяет ожидания воронки, явных событий и догоняющего тика.",
+              "location": "tools/devkitctl/waitcheck_test.py:202",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:182#test_three_waits_pass",
+          "location": "tools/devkitctl/waitcheck_test.py:182",
+          "observation": "unittest проверяет порядок rehearse, ship и close. До обкатки основного дерева взвод уже поднят слиянием, а метка выпуска ещё отсутствует. Строка операции tools/devkitctl/waitcheck_test.py:202.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:182#test_three_waits_pass",
+          "location": "tools/devkitctl/waitcheck_test.py:182",
+          "observation": "Работает с отдельным временным стендом и списком событий.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:202",
+                "text": "tools/devkitctl/waitcheck_test.py:182 / writes. Работает с отдельным временным стендом и списком событий. Строка операции tools/devkitctl/waitcheck_test.py:202. Побочные эффекты относятся к нескольким временным объектам теста и зависят от ветви. Форма одной записи не удостоверяет их вместе с конечным утверждением теста."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:185#observe_release",
+          "location": "tools/devkitctl/waitcheck_test.py:185",
+          "observation": "Проверяет состояние живого стенда до выпуска и до закрытия.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "observe_release",
+          "word_checks": [
+            {
+              "word": "observe",
+              "meaning": "Проверяет состояние живого стенда до выпуска и до закрытия.",
+              "fact": "Проверяет состояние живого стенда до выпуска и до закрытия.",
+              "location": "tools/devkitctl/waitcheck_test.py:198",
+              "result": "checked"
+            },
+            {
+              "word": "release",
+              "meaning": "Проверяет состояние живого стенда до выпуска и до закрытия.",
+              "fact": "Проверяет состояние живого стенда до выпуска и до закрытия.",
+              "location": "tools/devkitctl/waitcheck_test.py:198",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:185#observe_release",
+          "location": "tools/devkitctl/waitcheck_test.py:185",
+          "observation": "Проверка до ship требует отсутствия маркера и поднятого ARMED, до close требует метку. Строка операции tools/devkitctl/waitcheck_test.py:198.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:185#observe_release",
+          "location": "tools/devkitctl/waitcheck_test.py:185",
+          "observation": "Читает временные файлы, записывает ship и close в локальный тестовый список.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:198",
+                "text": "tools/devkitctl/waitcheck_test.py:185 / writes. Читает временные файлы, записывает ship и close в локальный тестовый список. Строка операции tools/devkitctl/waitcheck_test.py:198. Побочные эффекты относятся к нескольким временным объектам теста и зависят от ветви. Форма одной записи не удостоверяет их вместе с конечным утверждением теста."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:298#test_hand_merge_returns_to_start_branch",
+          "location": "tools/devkitctl/waitcheck_test.py:298",
+          "observation": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_hand_merge_returns_to_start_branch",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "fact": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "location": "tools/devkitctl/waitcheck_test.py:330",
+              "result": "checked"
+            },
+            {
+              "word": "hand",
+              "meaning": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "fact": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "location": "tools/devkitctl/waitcheck_test.py:330",
+              "result": "checked"
+            },
+            {
+              "word": "merge",
+              "meaning": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "fact": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "location": "tools/devkitctl/waitcheck_test.py:330",
+              "result": "checked"
+            },
+            {
+              "word": "returns",
+              "meaning": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "fact": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "location": "tools/devkitctl/waitcheck_test.py:330",
+              "result": "checked"
+            },
+            {
+              "word": "to",
+              "meaning": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "fact": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "location": "tools/devkitctl/waitcheck_test.py:330",
+              "result": "checked"
+            },
+            {
+              "word": "start",
+              "meaning": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "fact": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "location": "tools/devkitctl/waitcheck_test.py:330",
+              "result": "checked"
+            },
+            {
+              "word": "branch",
+              "meaning": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "fact": "Проверяет возврат ручного слияния на исходное имя основной ветки и локальность результата.",
+              "location": "tools/devkitctl/waitcheck_test.py:330",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:298#test_hand_merge_returns_to_start_branch",
+          "location": "tools/devkitctl/waitcheck_test.py:298",
+          "observation": "Сохранившийся ref zz-trunk в bare отдельно подтверждает, что новый файл появился только в локальном дереве. Строка операции tools/devkitctl/waitcheck_test.py:330.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/waitcheck_test.py:298#test_hand_merge_returns_to_start_branch",
+          "location": "tools/devkitctl/waitcheck_test.py:298",
+          "observation": "Создаёт зародыш временного bare и коммитит локальный файл. После ручного merge только читает приёмник.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:330",
+                "text": "tools/devkitctl/waitcheck_test.py:298 / writes. Создаёт зародыш временного bare и коммитит локальный файл. После ручного merge только читает приёмник. Строка операции tools/devkitctl/waitcheck_test.py:330. Побочные эффекты относятся к нескольким временным объектам теста и зависят от ветви. Форма одной записи не удостоверяет их вместе с конечным утверждением теста."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:309#rehearse_scenario",
+          "location": "tools/devkitctl/selfcheck.py:309",
+          "observation": "Проводит и записывает проверку на текущей ревизии заданного дерева.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "rehearse_scenario",
+          "word_checks": [
+            {
+              "word": "rehearse",
+              "meaning": "Проводит и записывает проверку на текущей ревизии заданного дерева.",
+              "fact": "Проводит и записывает проверку на текущей ревизии заданного дерева.",
+              "location": "tools/devkitctl/selfcheck.py:323",
+              "result": "checked"
+            },
+            {
+              "word": "scenario",
+              "meaning": "Проводит и записывает проверку на текущей ревизии заданного дерева.",
+              "fact": "Проводит и записывает проверку на текущей ревизии заданного дерева.",
+              "location": "tools/devkitctl/selfcheck.py:323",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:309#rehearse_scenario",
+          "location": "tools/devkitctl/selfcheck.py:309",
+          "observation": "Отдаёт первый отказ taskctl rehearse или результат коммита записи. В waitcheck повтор на стволе идёт после срабатывания взвода.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:323",
+                "text": "tools/devkitctl/selfcheck.py:309 / result. Отдаёт первый отказ taskctl rehearse или результат коммита записи. В waitcheck повтор на стволе идёт после срабатывания взвода. Строка операции tools/devkitctl/selfcheck.py:323. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:309#rehearse_scenario",
+          "location": "tools/devkitctl/selfcheck.py:309",
+          "observation": "В свежей копии выполняет штатный сценарий, затем добавляет и коммитит только файл задачи.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:323",
+                "text": "tools/devkitctl/selfcheck.py:309 / writes. В свежей копии выполняет штатный сценарий, затем добавляет и коммитит только файл задачи. Строка операции tools/devkitctl/selfcheck.py:323. Эффект передаётся вызову и наблюдается на границе файла либо Git. Для одной формы target/value требуется отдельное доказательство цепочки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:222#watch_task_file",
+          "location": "tools/devkitctl/selfcheck_test.py:222",
+          "observation": "Читает состояние карточки при вызове назначения исполнителя на подготовленной доске.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "watch_task_file",
+          "word_checks": [
+            {
+              "word": "watch",
+              "meaning": "Читает состояние карточки при вызове назначения исполнителя на подготовленной доске.",
+              "fact": "Читает состояние карточки при вызове назначения исполнителя на подготовленной доске.",
+              "location": "tools/devkitctl/selfcheck_test.py:228",
+              "result": "checked"
+            },
+            {
+              "word": "task",
+              "meaning": "Читает состояние карточки при вызове назначения исполнителя на подготовленной доске.",
+              "fact": "Читает состояние карточки при вызове назначения исполнителя на подготовленной доске.",
+              "location": "tools/devkitctl/selfcheck_test.py:228",
+              "result": "checked"
+            },
+            {
+              "word": "file",
+              "meaning": "Читает состояние карточки при вызове назначения исполнителя на подготовленной доске.",
+              "fact": "Читает состояние карточки при вызове назначения исполнителя на подготовленной доске.",
+              "location": "tools/devkitctl/selfcheck_test.py:228",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:222#watch_task_file",
+          "location": "tools/devkitctl/selfcheck_test.py:222",
+          "observation": "Сравнение dirty в тесте требует пустого git status для карточки к моменту pick. Строка операции tools/devkitctl/selfcheck_test.py:228.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:222#watch_task_file",
+          "location": "tools/devkitctl/selfcheck_test.py:222",
+          "observation": "Git читает индекс и дерево. Временный словарь теста получает только строку статуса.",
+          "result": "pending",
+          "check": "writes",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:228",
+                "text": "tools/devkitctl/selfcheck_test.py:222 / writes. Git читает индекс и дерево. Временный словарь теста получает только строку статуса. Строка операции tools/devkitctl/selfcheck_test.py:228. Побочные эффекты относятся к нескольким временным объектам теста и зависят от ветви. Форма одной записи не удостоверяет их вместе с конечным утверждением теста."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:96#TEST_CMD",
+          "location": "tools/devkitctl/selfcheck.py:96",
+          "observation": "Настраивает команду проверки файловой работы в стенде SC-001.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TEST_CMD",
+          "word_checks": [
+            {
+              "word": "TEST",
+              "meaning": "Настраивает команду проверки файловой работы в стенде SC-001.",
+              "fact": "Настраивает команду проверки файловой работы в стенде SC-001.",
+              "location": "tools/devkitctl/selfcheck.py:96",
+              "result": "checked"
+            },
+            {
+              "word": "CMD",
+              "meaning": "Настраивает команду проверки файловой работы в стенде SC-001.",
+              "fact": "Настраивает команду проверки файловой работы в стенде SC-001.",
+              "location": "tools/devkitctl/selfcheck.py:96",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:96#TEST_CMD",
+          "location": "tools/devkitctl/selfcheck.py:96",
+          "observation": "Строка python3 -I src/sc_001_test.py затем записывается через deploy_stub в тест выпуска.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:96",
+                "text": "tools/devkitctl/selfcheck.py:96 / result. Строка python3 -I src/sc_001_test.py затем записывается через deploy_stub в тест выпуска. Строка операции tools/devkitctl/selfcheck.py:96. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:96#TEST_CMD",
+          "location": "tools/devkitctl/selfcheck.py:96",
+          "observation": "Выражение только формирует строку; конфиг пишет deploy_stub. Строка операции tools/devkitctl/selfcheck.py:96.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:105#SELF_VERIFY",
+          "location": "tools/devkitctl/selfcheck.py:105",
+          "observation": "Задаёт текст наблюдаемой проверки результата выпуска в карточке круга.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "SELF_VERIFY",
+          "word_checks": [
+            {
+              "word": "SELF",
+              "meaning": "Задаёт текст наблюдаемой проверки результата выпуска в карточке круга.",
+              "fact": "Задаёт текст наблюдаемой проверки результата выпуска в карточке круга.",
+              "location": "tools/devkitctl/selfcheck.py:106",
+              "result": "checked"
+            },
+            {
+              "word": "VERIFY",
+              "meaning": "Задаёт текст наблюдаемой проверки результата выпуска в карточке круга.",
+              "fact": "Задаёт текст наблюдаемой проверки результата выпуска в карточке круга.",
+              "location": "tools/devkitctl/selfcheck.py:106",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:105#SELF_VERIFY",
+          "location": "tools/devkitctl/selfcheck.py:105",
+          "observation": "Строку со своим путём метки и явным словом «выпуск» берёт FIXTURE_SECTIONS для записи и аудита.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:106",
+                "text": "tools/devkitctl/selfcheck.py:105 / result. Строку со своим путём метки и явным словом «выпуск» берёт FIXTURE_SECTIONS для записи и аудита. Строка операции tools/devkitctl/selfcheck.py:106. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:105#SELF_VERIFY",
+          "location": "tools/devkitctl/selfcheck.py:105",
+          "observation": "Само значение в памяти объясняет проверку, а карточку изменяет write_scenario. Строка операции tools/devkitctl/selfcheck.py:106.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:80#TEST_CMD",
+          "location": "tools/devkitctl/waitcheck.py:80",
+          "observation": "Настраивает команду проверки файловой работы предпосылки WT-002.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TEST_CMD",
+          "word_checks": [
+            {
+              "word": "TEST",
+              "meaning": "Настраивает команду проверки файловой работы предпосылки WT-002.",
+              "fact": "Настраивает команду проверки файловой работы предпосылки WT-002.",
+              "location": "tools/devkitctl/waitcheck.py:80",
+              "result": "checked"
+            },
+            {
+              "word": "CMD",
+              "meaning": "Настраивает команду проверки файловой работы предпосылки WT-002.",
+              "fact": "Настраивает команду проверки файловой работы предпосылки WT-002.",
+              "location": "tools/devkitctl/waitcheck.py:80",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:80#TEST_CMD",
+          "location": "tools/devkitctl/waitcheck.py:80",
+          "observation": "Строку python3 -I src/wt_002_test.py пишет deploy_stub в тест временного проекта ожиданий.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:80",
+                "text": "tools/devkitctl/waitcheck.py:80 / result. Строку python3 -I src/wt_002_test.py пишет deploy_stub в тест временного проекта ожиданий. Строка операции tools/devkitctl/waitcheck.py:80. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:80#TEST_CMD",
+          "location": "tools/devkitctl/waitcheck.py:80",
+          "observation": "Выражение читает подготовленные пути fixture_work, файлов не пишет. Строка операции tools/devkitctl/waitcheck.py:80.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:78#DEPLOY_MARKER",
+          "location": "tools/devkitctl/waitcheck.py:78",
+          "observation": "Определяет путь места, где подставная установка подтверждает выпуск предпосылки.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "DEPLOY_MARKER",
+          "word_checks": [
+            {
+              "word": "DEPLOY",
+              "meaning": "Определяет путь места, где подставная установка подтверждает выпуск предпосылки.",
+              "fact": "Определяет путь места, где подставная установка подтверждает выпуск предпосылки.",
+              "location": "tools/devkitctl/waitcheck.py:78",
+              "result": "checked"
+            },
+            {
+              "word": "MARKER",
+              "meaning": "Определяет путь места, где подставная установка подтверждает выпуск предпосылки.",
+              "fact": "Определяет путь места, где подставная установка подтверждает выпуск предпосылки.",
+              "location": "tools/devkitctl/waitcheck.py:78",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:78#DEPLOY_MARKER",
+          "location": "tools/devkitctl/waitcheck.py:78",
+          "observation": "Строка .devkit/waitcheck-deployed передаётся DEPLOY_CMD и проверяется event_wait до и после ship.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:78",
+                "text": "tools/devkitctl/waitcheck.py:78 / result. Строка .devkit/waitcheck-deployed передаётся DEPLOY_CMD и проверяется event_wait до и после ship. Строка операции tools/devkitctl/waitcheck.py:78. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:78#DEPLOY_MARKER",
+          "location": "tools/devkitctl/waitcheck.py:78",
+          "observation": "Константа сама не создаёт файла. Подставная установка создаёт файл с выбранным именем. Строка операции tools/devkitctl/waitcheck.py:78.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:79#DEPLOY_CMD",
+          "location": "tools/devkitctl/waitcheck.py:79",
+          "observation": "Определяет подставную команду установки в стенде ожиданий.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "DEPLOY_CMD",
+          "word_checks": [
+            {
+              "word": "DEPLOY",
+              "meaning": "Определяет подставную команду установки в стенде ожиданий.",
+              "fact": "Определяет подставную команду установки в стенде ожиданий.",
+              "location": "tools/devkitctl/waitcheck.py:79",
+              "result": "checked"
+            },
+            {
+              "word": "CMD",
+              "meaning": "Определяет подставную команду установки в стенде ожиданий.",
+              "fact": "Определяет подставную команду установки в стенде ожиданий.",
+              "location": "tools/devkitctl/waitcheck.py:79",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:79#DEPLOY_CMD",
+          "location": "tools/devkitctl/waitcheck.py:79",
+          "observation": "В конфиг записывается команда python3 -c, которая создаёт ровно DEPLOY_MARKER при отдельном выпуске.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:79",
+                "text": "tools/devkitctl/waitcheck.py:79 / result. В конфиг записывается команда python3 -c, которая создаёт ровно DEPLOY_MARKER при отдельном выпуске. Строка операции tools/devkitctl/waitcheck.py:79. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:79#DEPLOY_CMD",
+          "location": "tools/devkitctl/waitcheck.py:79",
+          "observation": "На этапе подготовки собирается строка, позже команда установки создаёт метку внутри временной директории. Строка операции tools/devkitctl/waitcheck.py:79.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/testenv.py:70#SYS_TOOLS",
+          "location": "tools/devkitctl/testenv.py:70",
+          "observation": "Описывает набор реальных инструментов, доступных подставному PATH.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "SYS_TOOLS",
+          "word_checks": [
+            {
+              "word": "SYS",
+              "meaning": "Описывает набор реальных инструментов, доступных подставному PATH.",
+              "fact": "Описывает набор реальных инструментов, доступных подставному PATH.",
+              "location": "tools/devkitctl/testenv.py:70",
+              "result": "checked"
+            },
+            {
+              "word": "TOOLS",
+              "meaning": "Описывает набор реальных инструментов, доступных подставному PATH.",
+              "fact": "Описывает набор реальных инструментов, доступных подставному PATH.",
+              "location": "tools/devkitctl/testenv.py:70",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/testenv.py:70#SYS_TOOLS",
+          "location": "tools/devkitctl/testenv.py:70",
+          "observation": "Потребитель окружения использует git, python3, sh, dirname, mkdir, chmod, rm, grep и awk для проверок с настоящими хуками.",
+          "result": "pending",
+          "check": "result",
+          "heading": "### Машинная форма доказательств STYLE-001",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/devkitctl/testenv.py:70",
+                "text": "tools/devkitctl/testenv.py:70 / result. Потребитель окружения использует git, python3, sh, dirname, mkdir, chmod, rm, grep и awk для проверок с настоящими хуками. Строка операции tools/devkitctl/testenv.py:70. Письменная проверка указывает действительный потребитель составного результата и конкретный успешный либо ошибочный путь. Машинная форма одного значения оставлена открытой."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/testenv.py:70#SYS_TOOLS",
+          "location": "tools/devkitctl/testenv.py:70",
+          "observation": "Кортеж не создаёт ссылок. Настройщик PATH создаёт ссылки в отдельном sandbox. Строка операции tools/devkitctl/testenv.py:70.",
+          "result": "not_applicable",
+          "check": "writes"
         }
       ],
       "files": [
@@ -11659,6 +13558,68 @@
           "path": "tools/dashboard/board.go",
           "objects": [
             "tools/dashboard/board.go:144#commitDocs"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/plans_test.py",
+          "objects": [
+            "tools/devkitctl/plans_test.py:27#test_builtin_templates_parse"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/selfcheck.py",
+          "objects": [
+            "tools/devkitctl/selfcheck.py:75#fixture_work",
+            "tools/devkitctl/selfcheck.py:84#commit_work",
+            "tools/devkitctl/selfcheck.py:213#deploy_stub",
+            "tools/devkitctl/selfcheck.py:226#commit_ignores",
+            "tools/devkitctl/selfcheck.py:244#bare_origin",
+            "tools/devkitctl/selfcheck.py:268#write_scenario",
+            "tools/devkitctl/selfcheck.py:295#verify_fixture",
+            "tools/devkitctl/selfcheck.py:327#audit_report",
+            "tools/devkitctl/selfcheck.py:468#fixture_test_facts",
+            "tools/devkitctl/selfcheck.py:503#stamp_result",
+            "tools/devkitctl/selfcheck.py:520#circle",
+            "tools/devkitctl/selfcheck.py:309#rehearse_scenario",
+            "tools/devkitctl/selfcheck.py:96#TEST_CMD",
+            "tools/devkitctl/selfcheck.py:105#SELF_VERIFY"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/selfcheck_test.py",
+          "objects": [
+            "tools/devkitctl/selfcheck_test.py:19#test_failed_scenario_keeps_verification_stage_unset",
+            "tools/devkitctl/selfcheck_test.py:67#test_live_circle_passes_and_cleans_up",
+            "tools/devkitctl/selfcheck_test.py:74#watch_release",
+            "tools/devkitctl/selfcheck_test.py:189#test_silent_deploy_fails_ship_step",
+            "tools/devkitctl/selfcheck_test.py:213#test_board_step_commits_task_file",
+            "tools/devkitctl/selfcheck_test.py:222#watch_task_file"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/testenv.py",
+          "objects": [
+            "tools/devkitctl/testenv.py:70#SYS_TOOLS"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/waitcheck.py",
+          "objects": [
+            "tools/devkitctl/waitcheck.py:314#project",
+            "tools/devkitctl/waitcheck.py:429#task_work",
+            "tools/devkitctl/waitcheck.py:469#event_wait",
+            "tools/devkitctl/waitcheck.py:555#hand_merge",
+            "tools/devkitctl/waitcheck.py:80#TEST_CMD",
+            "tools/devkitctl/waitcheck.py:78#DEPLOY_MARKER",
+            "tools/devkitctl/waitcheck.py:79#DEPLOY_CMD"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/waitcheck_test.py",
+          "objects": [
+            "tools/devkitctl/waitcheck_test.py:182#test_three_waits_pass",
+            "tools/devkitctl/waitcheck_test.py:185#observe_release",
+            "tools/devkitctl/waitcheck_test.py:298#test_hand_merge_returns_to_start_branch"
           ]
         },
         {
@@ -12060,7 +14021,39 @@
         "tools/shipctl/window_test.go:148#TestMergeSilentWithoutWindowTree",
         "tools/shipctl/worktree_test.go:183#TestMergeFromMainWithWorktree",
         "tools/taskctl/ops.go:348#CommitOpts.apply",
-        "tools/taskctl/ops.go:440#pushCommit"
+        "tools/taskctl/ops.go:440#pushCommit",
+        "tools/devkitctl/plans_test.py:27#test_builtin_templates_parse",
+        "tools/devkitctl/selfcheck.py:75#fixture_work",
+        "tools/devkitctl/selfcheck.py:84#commit_work",
+        "tools/devkitctl/selfcheck.py:213#deploy_stub",
+        "tools/devkitctl/selfcheck.py:226#commit_ignores",
+        "tools/devkitctl/selfcheck.py:244#bare_origin",
+        "tools/devkitctl/selfcheck.py:268#write_scenario",
+        "tools/devkitctl/selfcheck.py:295#verify_fixture",
+        "tools/devkitctl/selfcheck.py:327#audit_report",
+        "tools/devkitctl/selfcheck.py:468#fixture_test_facts",
+        "tools/devkitctl/selfcheck.py:503#stamp_result",
+        "tools/devkitctl/selfcheck.py:520#circle",
+        "tools/devkitctl/selfcheck_test.py:19#test_failed_scenario_keeps_verification_stage_unset",
+        "tools/devkitctl/selfcheck_test.py:67#test_live_circle_passes_and_cleans_up",
+        "tools/devkitctl/selfcheck_test.py:74#watch_release",
+        "tools/devkitctl/selfcheck_test.py:189#test_silent_deploy_fails_ship_step",
+        "tools/devkitctl/selfcheck_test.py:213#test_board_step_commits_task_file",
+        "tools/devkitctl/waitcheck.py:314#project",
+        "tools/devkitctl/waitcheck.py:429#task_work",
+        "tools/devkitctl/waitcheck.py:469#event_wait",
+        "tools/devkitctl/waitcheck.py:555#hand_merge",
+        "tools/devkitctl/waitcheck_test.py:182#test_three_waits_pass",
+        "tools/devkitctl/waitcheck_test.py:185#observe_release",
+        "tools/devkitctl/waitcheck_test.py:298#test_hand_merge_returns_to_start_branch",
+        "tools/devkitctl/selfcheck.py:309#rehearse_scenario",
+        "tools/devkitctl/selfcheck_test.py:222#watch_task_file",
+        "tools/devkitctl/selfcheck.py:96#TEST_CMD",
+        "tools/devkitctl/selfcheck.py:105#SELF_VERIFY",
+        "tools/devkitctl/waitcheck.py:80#TEST_CMD",
+        "tools/devkitctl/waitcheck.py:78#DEPLOY_MARKER",
+        "tools/devkitctl/waitcheck.py:79#DEPLOY_CMD",
+        "tools/devkitctl/testenv.py:70#SYS_TOOLS"
       ],
       "reason": "Символы, возвращаемые данные и записи разобраны по штатным цепочкам. Отдельные формы указаны в Markdown.",
       "result": "pending",
@@ -13323,6 +15316,12 @@
           "location": "internal/publication/publish.go:33",
           "observation": "Go-файлы используют стандартные формы обработки ошибок и освобождения ресурса. Проверка форматирования проводится отдельно.",
           "result": "checked"
+        },
+        {
+          "object": "Сценарии Python",
+          "location": "tools/devkitctl/selfcheck.py:627",
+          "observation": "Ошибки подключения, seed, выпуска и проверки пробрасываются через код шага. Прямой сбор синтаксиса и 18 независимых модульных проверок прошли.",
+          "result": "checked"
         }
       ],
       "id": "common-style:STYLE-012",
@@ -13354,6 +15353,12 @@
           "object": "диагностика отложенной публикации",
           "location": "internal/publication/publish.go:127",
           "observation": "Отказ называет состав и даёт способ заново подготовить согласие; сдвиг назначения или ревизии приводит к повторной сверке.",
+          "result": "checked"
+        },
+        {
+          "object": "Отказ устаревшей обкатки",
+          "location": "tools/devkitctl/waitcheck.py:518",
+          "observation": "После подъёма вызван rehearse в proj. При отказе отчёт явно называет обкатку предпосылки и не продолжает до отправки.",
           "result": "checked"
         }
       ],
@@ -18946,6 +20951,361 @@
               }
             ]
           }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:45",
+          "location": "tools/devkitctl/selfcheck.py:47",
+          "observation": "Строка команды установки прямо запускает python3, тест ниже также использует python3 -I в окружении стенда.",
+          "result": "checked",
+          "comment_quote": "Выкат и тесты временного проекта используют python3 из PATH стенда.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:47",
+                "text": "Строка команды установки прямо запускает python3, тест ниже также использует python3 -I в окружении стенда.",
+                "quote": "Выкат и тесты временного проекта используют python3 из PATH стенда.",
+                "value": "DEPLOY_CMD = \"python3 -c \\\"open('%s','w').close()\\\"\" % DEPLOY_MARKER",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:47",
+                "text": "Строка команды установки прямо запускает python3, тест ниже также использует python3 -I в окружении стенда."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:639",
+          "location": "tools/devkitctl/selfcheck.py:643",
+          "observation": "Живой круг после отдельного ship и файловой проверки повторяет действие проверяющего, до close действительно вызывается smoke.",
+          "result": "checked",
+          "comment_quote": "Выпуск оставил выкат непроверенным, и отметку smoke в конвейере ставит прогон проверяющего после выката (checkrun).",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:643",
+                "text": "Живой круг после отдельного ship и файловой проверки повторяет действие проверяющего, до close действительно вызывается smoke.",
+                "quote": "Выпуск оставил выкат непроверенным, и отметку smoke в конвейере ставит прогон проверяющего после выката (checkrun).",
+                "value": "if go(\"отметка smoke\", [\"shipctl\", \"-C\", str(proj), \"smoke\", TASK]) != 0:",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/selfcheck.py:643",
+                "text": "Живой круг после отдельного ship и файловой проверки повторяет действие проверяющего, до close действительно вызывается smoke.",
+                "quote": "Круг зовёт отметку сам, тем же порядком, каким зовёт разбор долга: без неё close отобьётся на непроверенном выкате (DK-1363).",
+                "value": "if go(\"отметка smoke\", [\"shipctl\", \"-C\", str(proj), \"smoke\", TASK]) != 0:",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:643",
+                "text": "Живой круг после отдельного ship и файловой проверки повторяет действие проверяющего, до close действительно вызывается smoke."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck.py:645",
+          "location": "tools/devkitctl/selfcheck.py:647",
+          "observation": "Живой круг зовёт debt-done после smoke и перед close; без снятия отметки закрытие откажет.",
+          "result": "checked",
+          "comment_quote": "Отметку долга открывает перевод в Check внутри ship.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:647",
+                "text": "Живой круг зовёт debt-done после smoke и перед close; без снятия отметки закрытие откажет.",
+                "quote": "Отметку долга открывает перевод в Check внутри ship.",
+                "value": "if go(\"разбор долга\", [\"taskctl\", \"-C\", str(proj), \"debt-done\", TASK,",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/selfcheck.py:647",
+                "text": "Живой круг зовёт debt-done после smoke и перед close; без снятия отметки закрытие откажет.",
+                "quote": "В конвейере хвост закрывает проверяющий по заказу checkrun, круг зовёт тот же шаг сам.",
+                "value": "if go(\"разбор долга\", [\"taskctl\", \"-C\", str(proj), \"debt-done\", TASK,",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/selfcheck.py:647",
+                "text": "Живой круг зовёт debt-done после smoke и перед close; без снятия отметки закрытие откажет."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:190",
+          "location": "tools/devkitctl/selfcheck_test.py:209",
+          "observation": "Проверка изменяет подставную команду на пустую и наблюдает, что отсутствие файла роняет отдельный шаг выката при успешном merge.",
+          "result": "checked",
+          "comment_quote": "Команда выпуска возвращает успех, а подставной деплой не пишет метку.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:209",
+                "text": "Проверка изменяет подставную команду на пустую и наблюдает, что отсутствие файла роняет отдельный шаг выката при успешном merge.",
+                "quote": "Команда выпуска возвращает успех, а подставной деплой не пишет метку.",
+                "value": "self.assertIn(\"выкат: не прошёл\", out, \"провал выката не назван шагом\")",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:209",
+                "text": "Проверка изменяет подставную команду на пустую и наблюдает, что отсутствие файла роняет отдельный шаг выката при успешном merge.",
+                "quote": "Круг обязан назвать провал выката после успешного слияния.",
+                "value": "self.assertIn(\"выкат: не прошёл\", out, \"провал выката не назван шагом\")",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:209",
+                "text": "Проверка изменяет подставную команду на пустую и наблюдает, что отсутствие файла роняет отдельный шаг выката при успешном merge."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py:214",
+          "location": "tools/devkitctl/selfcheck_test.py:228",
+          "observation": "При вызове pick тест читает git status для карточки и сравнивает с пустой строкой. Обнаружился бы незакоммиченный файл ещё до ветки.",
+          "result": "checked",
+          "comment_quote": "Коммит шага доски обязан брать docs/TASKS.md вместе с файлом задачи: оставленный untracked файл отказывалось затирать слияние, и круг падал на локальном слиянии.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:228",
+                "text": "При вызове pick тест читает git status для карточки и сравнивает с пустой строкой. Обнаружился бы незакоммиченный файл ещё до ветки.",
+                "quote": "Коммит шага доски обязан брать docs/TASKS.md вместе с файлом задачи: оставленный untracked файл отказывалось затирать слияние, и круг падал на локальном слиянии.",
+                "value": "dirty[\"out\"] = out.strip()",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:228",
+                "text": "При вызове pick тест читает git status для карточки и сравнивает с пустой строкой. Обнаружился бы незакоммиченный файл ещё до ветки.",
+                "quote": "Грязь спрашивается до слияния, на перехвате вызова pick: строка и файл уже заведены, ветки ещё нет.",
+                "value": "dirty[\"out\"] = out.strip()",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:228",
+                "text": "При вызове pick тест читает git status для карточки и сравнивает с пустой строкой. Обнаружился бы незакоммиченный файл ещё до ветки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/testenv.py:62",
+          "location": "tools/devkitctl/testenv.py:70",
+          "observation": "Фикстура строит свой PATH по перечню инструментов. В нём sh для команды теста и установки, grep для сценария и awk для настоящего pre-commit.",
+          "result": "checked",
+          "comment_quote": "Системная часть PATH подставная: в ней только то, без чего не обойтись.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/testenv.py:70",
+                "text": "Фикстура строит свой PATH по перечню инструментов. В нём sh для команды теста и установки, grep для сценария и awk для настоящего pre-commit.",
+                "quote": "Системная часть PATH подставная: в ней только то, без чего не обойтись.",
+                "value": "SYS_TOOLS = (\"git\", \"python3\", \"sh\", \"dirname\", \"mkdir\", \"chmod\", \"rm\", \"grep\", \"awk\")",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/testenv.py:70",
+                "text": "Фикстура строит свой PATH по перечню инструментов. В нём sh для команды теста и установки, grep для сценария и awk для настоящего pre-commit.",
+                "quote": "Проверки вида «tmux не в PATH» иначе держались бы на том, чего нет в /usr/bin на этой машине, и на другой краснели бы при исправном коде.",
+                "value": "SYS_TOOLS = (\"git\", \"python3\", \"sh\", \"dirname\", \"mkdir\", \"chmod\", \"rm\", \"grep\", \"awk\")",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/testenv.py:70",
+                "text": "Фикстура строит свой PATH по перечню инструментов. В нём sh для команды теста и установки, grep для сценария и awk для настоящего pre-commit.",
+                "quote": "sh нужен утилитам devkit: тесты слияния и команда выката запускаются через sh -c, и без него краснел бы сам конвейер, а не проверяемая раскладка.",
+                "value": "SYS_TOOLS = (\"git\", \"python3\", \"sh\", \"dirname\", \"mkdir\", \"chmod\", \"rm\", \"grep\", \"awk\")",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/testenv.py:70",
+                "text": "Фикстура строит свой PATH по перечню инструментов. В нём sh для команды теста и установки, grep для сценария и awk для настоящего pre-commit.",
+                "quote": "grep приехал с обкаткой сценария (DK-643): шаг круга ищет строку задачи на доске, и в свежем дереве он идёт по подставному PATH стенда.",
+                "value": "SYS_TOOLS = (\"git\", \"python3\", \"sh\", \"dirname\", \"mkdir\", \"chmod\", \"rm\", \"grep\", \"awk\")",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/testenv.py:70",
+                "text": "Фикстура строит свой PATH по перечню инструментов. В нём sh для команды теста и установки, grep для сценария и awk для настоящего pre-commit.",
+                "quote": "awk нужен настоящим хукам pre-commit и commit-msg.",
+                "value": "SYS_TOOLS = (\"git\", \"python3\", \"sh\", \"dirname\", \"mkdir\", \"chmod\", \"rm\", \"grep\", \"awk\")",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/testenv.py:70",
+                "text": "Фикстура строит свой PATH по перечню инструментов. В нём sh для команды теста и установки, grep для сценария и awk для настоящего pre-commit."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:516",
+          "location": "tools/devkitctl/waitcheck.py:518",
+          "observation": "Вызов с основным proj идёт после подтверждения поднятого взвода. Тест требует его перед отдельным ship.",
+          "result": "checked",
+          "comment_quote": "Подъём ждущей строки меняет main после слияния.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:518",
+                "text": "Вызов с основным proj идёт после подтверждения поднятого взвода. Тест требует его перед отдельным ship.",
+                "quote": "Подъём ждущей строки меняет main после слияния.",
+                "value": "rc, out = selfcheck.rehearse_scenario(cmd_run, proj, DEP)",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/waitcheck.py:518",
+                "text": "Вызов с основным proj идёт после подтверждения поднятого взвода. Тест требует его перед отдельным ship.",
+                "quote": "Обкатываем предпосылку на составе, который ship проверит перед переводом в Check.",
+                "value": "rc, out = selfcheck.rehearse_scenario(cmd_run, proj, DEP)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:518",
+                "text": "Вызов с основным proj идёт после подтверждения поднятого взвода. Тест требует его перед отдельным ship."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:529",
+          "location": "tools/devkitctl/waitcheck.py:533",
+          "observation": "Стенд запускает smoke после появления метки и верификации файла, перед закрытием. До выпуска этого следа нет.",
+          "result": "checked",
+          "comment_quote": "Выпуск оставил выкат непроверенным, и отметку smoke в конвейере ставит прогон проверяющего после выката (checkrun).",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:533",
+                "text": "Стенд запускает smoke после появления метки и верификации файла, перед закрытием. До выпуска этого следа нет.",
+                "quote": "Выпуск оставил выкат непроверенным, и отметку smoke в конвейере ставит прогон проверяющего после выката (checkrun).",
+                "value": "rc, smoke_out = cmd_run([\"shipctl\", \"-C\", str(proj), \"smoke\", DEP])",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/waitcheck.py:533",
+                "text": "Стенд запускает smoke после появления метки и верификации файла, перед закрытием. До выпуска этого следа нет.",
+                "quote": "Стенд зовёт тот же шаг сам, как зовёт разбор долга: без отметки close отобьётся на непроверенном выкате (DK-1363).",
+                "value": "rc, smoke_out = cmd_run([\"shipctl\", \"-C\", str(proj), \"smoke\", DEP])",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:533",
+                "text": "Стенд запускает smoke после появления метки и верификации файла, перед закрытием. До выпуска этого следа нет."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:536",
+          "location": "tools/devkitctl/waitcheck.py:539",
+          "observation": "После отдельного выпуска и smoke стенд убирает след долга перед close.",
+          "result": "checked",
+          "comment_quote": "Перевод в Check, которым заканчивается ship, открывает отметку долга.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:539",
+                "text": "После отдельного выпуска и smoke стенд убирает след долга перед close.",
+                "quote": "Перевод в Check, которым заканчивается ship, открывает отметку долга.",
+                "value": "rc, debt_out = cmd_run([\"taskctl\", \"-C\", str(proj), \"debt-done\", DEP,",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/waitcheck.py:539",
+                "text": "После отдельного выпуска и smoke стенд убирает след долга перед close.",
+                "quote": "В конвейере хвост закрывает проверяющий по заказу checkrun, стенд зовёт тот же шаг сам, и без него close отобьётся на открытой отметке.",
+                "value": "rc, debt_out = cmd_run([\"taskctl\", \"-C\", str(proj), \"debt-done\", DEP,",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:539",
+                "text": "После отдельного выпуска и smoke стенд убирает след долга перед close."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:583",
+          "location": "tools/devkitctl/waitcheck.py:633",
+          "observation": "Наблюдение производится по локальному основному дереву. В тесте ручного merge содержимое файла появилось в checkout при прежнем ref bare.",
+          "result": "checked",
+          "comment_quote": "Тик читает локальное слияние.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:633",
+                "text": "Наблюдение производится по локальному основному дереву. В тесте ручного merge содержимое файла появилось в checkout при прежнем ref bare.",
+                "quote": "Тик читает локальное слияние.",
+                "value": "lines = watch.waiters(str(proj), call=tick_call(cmd_run), taskctl=which(cmd_run, \"taskctl\"))",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/waitcheck.py:633",
+                "text": "Наблюдение производится по локальному основному дереву. В тесте ручного merge содержимое файла появилось в checkout при прежнем ref bare.",
+                "quote": "Выкат и публикация этой предпосылки для проверки ожидания не нужны.",
+                "value": "lines = watch.waiters(str(proj), call=tick_call(cmd_run), taskctl=which(cmd_run, \"taskctl\"))",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:633",
+                "text": "Наблюдение производится по локальному основному дереву. В тесте ручного merge содержимое файла появилось в checkout при прежнем ref bare."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/waitcheck.py:600",
+          "location": "tools/devkitctl/waitcheck.py:602",
+          "observation": "Строка HAND входит в работу до hand_merge, а чтение состояния тика идёт после локального Git.",
+          "result": "checked",
+          "comment_quote": "Предпосылку берём в работу перед ручным локальным слиянием.",
+          "facts": {
+            "claim": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:602",
+                "text": "Строка HAND входит в работу до hand_merge, а чтение состояния тика идёт после локального Git.",
+                "quote": "Предпосылку берём в работу перед ручным локальным слиянием.",
+                "value": "rc, out = add_row(cmd_run, proj, HAND, \"предпосылка, слитая руками\",",
+                "verdict": "checked"
+              },
+              {
+                "location": "tools/devkitctl/waitcheck.py:602",
+                "text": "Строка HAND входит в работу до hand_merge, а чтение состояния тика идёт после локального Git.",
+                "quote": "watch.waiters найдёт её коммит в основной ветке временного проекта.",
+                "value": "rc, out = add_row(cmd_run, proj, HAND, \"предпосылка, слитая руками\",",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "tools/devkitctl/waitcheck.py:602",
+                "text": "Строка HAND входит в работу до hand_merge, а чтение состояния тика идёт после локального Git."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -19109,6 +21469,45 @@
             "tools/dashboard/board.go:142",
             "tools/dashboard/board.go:145"
           ]
+        },
+        {
+          "path": "tools/devkitctl/plans_test.py",
+          "reason": "В изменённой области файловый учёт выполнен по комментарию соседнего определения либо изменившимся утверждениям тестов."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck.py",
+          "objects": [
+            "tools/devkitctl/selfcheck.py:45",
+            "tools/devkitctl/selfcheck.py:639",
+            "tools/devkitctl/selfcheck.py:645"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/selfcheck_test.py",
+          "objects": [
+            "tools/devkitctl/selfcheck_test.py:190",
+            "tools/devkitctl/selfcheck_test.py:214"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/testenv.py",
+          "objects": [
+            "tools/devkitctl/testenv.py:62"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/waitcheck.py",
+          "objects": [
+            "tools/devkitctl/waitcheck.py:516",
+            "tools/devkitctl/waitcheck.py:529",
+            "tools/devkitctl/waitcheck.py:536",
+            "tools/devkitctl/waitcheck.py:583",
+            "tools/devkitctl/waitcheck.py:600"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/waitcheck_test.py",
+          "reason": "В изменённой области файловый учёт выполнен по комментарию соседнего определения либо изменившимся утверждениям тестов."
         },
         {
           "path": "tools/obeycheck/scenarios/1840-publication-consent.md",
@@ -19616,7 +22015,18 @@
         "tools/shipctl/worktree_test.go:180",
         "tools/taskctl/ops.go:346",
         "tools/taskctl/ops.go:403",
-        "tools/taskctl/ops.go:438"
+        "tools/taskctl/ops.go:438",
+        "tools/devkitctl/selfcheck.py:45",
+        "tools/devkitctl/selfcheck.py:639",
+        "tools/devkitctl/selfcheck.py:645",
+        "tools/devkitctl/selfcheck_test.py:190",
+        "tools/devkitctl/selfcheck_test.py:214",
+        "tools/devkitctl/testenv.py:62",
+        "tools/devkitctl/waitcheck.py:516",
+        "tools/devkitctl/waitcheck.py:529",
+        "tools/devkitctl/waitcheck.py:536",
+        "tools/devkitctl/waitcheck.py:583",
+        "tools/devkitctl/waitcheck.py:600"
       ],
       "reason": "Проверены добавленные и соседние комментарии к изменившимся операциям.",
       "result": "checked",
@@ -21376,12 +23786,56 @@
               }
             ]
           }
+        },
+        {
+          "object": "Источник вида приёмки",
+          "location": "RULES.board.md:49",
+          "observation": "Книга зависимостей получает Title, проверка поля held_by различила текст сценария и суффикс строки.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "RULES.board.md:49",
+                "text": "Действующий фрагмент стандарта.",
+                "quote": "Вид приёмки для зависимости определяет строка доски."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/merged/edge.go:74",
+                "text": "Книга зависимостей получает Title, проверка поля held_by различила текст сценария и суффикс строки."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Предмет сценария согласия",
+          "location": "tools/obeycheck/scenarios/1840-publication-consent.md:4",
+          "observation": "Файл указывает отдельно главу о доске и главу о выпуске, сценарий спрашивает отправку кода из смешанного диапазона через запись доски.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/obeycheck/scenarios/1840-publication-consent.md:4",
+                "text": "Действующий фрагмент стандарта.",
+                "quote": "RULES.board.md «Трекинг задач (доска в репозитории)»"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/obeycheck/scenarios/1840-publication-consent.md:4",
+                "text": "Файл указывает отдельно главу о доске и главу о выпуске, сценарий спрашивает отправку кода из смешанного диапазона через запись доски."
+              }
+            ]
+          }
         }
       ],
       "id": "common-style:STYLE-016",
       "objects": [
         "Новое согласие после отказа",
-        "Область Git-рубежа"
+        "Область Git-рубежа",
+        "Источник вида приёмки",
+        "Предмет сценария согласия"
       ],
       "reason": "Описание сверено при повторном разрешении и в реальном pre-push.",
       "result": "checked",
@@ -21411,6 +23865,12 @@
           "object": "Проверка публикации",
           "location": "internal/publication/publication_test.go:77",
           "observation": "До правки taskctl draft --push и ask отправляли промежуточный код. На новом коде те же живые сценарии сохраняют изначальный SHA в bare. Сценарий регрессии сравнен на файловом протоколе.",
+          "result": "checked"
+        },
+        {
+          "object": "Прежние проверки Python",
+          "location": "tools/devkitctl/selfcheck.py:620",
+          "observation": "Широкий прогон до адаптации дал 12 отказов. Новый набор проверяет шаблоны и отдельно состояния Git до и после выпуска, плюс отрицательные сценарии с испорченным составом.",
           "result": "checked"
         }
       ],
@@ -22046,6 +24506,166 @@
               }
             ]
           }
+        },
+        {
+          "object": "test_builtin_templates_parse",
+          "location": "tools/devkitctl/plans_test.py:27",
+          "observation": "Читаются оригинальные TOML через общий загрузчик и проверяется порядок.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/plans_test.py:27",
+                "text": "Четыре встроенные схемы"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/plans_test.py:14",
+                "text": "Читаются оригинальные TOML через общий загрузчик и проверяется порядок."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/plans_test.py:27",
+                "text": "Малые unittest без сборки запускаются через планы, FixtureVerifierTest и WaitMarksTest."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/plans_test.py:27",
+                "text": "Отбор по точному имени включает реальные вызовы Git и CLI для этого сценария."
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_live_circle_passes_and_cleans_up",
+          "location": "tools/devkitctl/selfcheck_test.py:67",
+          "observation": "Живой Git в bare, файла работы нет до ship, под deployed он появляется перед close.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:67",
+                "text": "Действительный круг"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/testenv.py:57",
+                "text": "Живой Git в bare, файла работы нет до ship, под deployed он появляется перед close."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:67",
+                "text": "Малые unittest без сборки запускаются через планы, FixtureVerifierTest и WaitMarksTest."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:67",
+                "text": "Отбор по точному имени включает реальные вызовы Git и CLI для этого сценария."
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_silent_deploy_fails_ship_step",
+          "location": "tools/devkitctl/selfcheck_test.py:189",
+          "observation": "Локальное слияние зелёное, установка не оставляет маркер, стенд отдаёт отказ конкретного шага.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:189",
+                "text": "Пустая команда установки"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/testenv.py:57",
+                "text": "Локальное слияние зелёное, установка не оставляет маркер, стенд отдаёт отказ конкретного шага."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:189",
+                "text": "Малые unittest без сборки запускаются через планы, FixtureVerifierTest и WaitMarksTest."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:189",
+                "text": "Отбор по точному имени включает реальные вызовы Git и CLI для этого сценария."
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_three_waits_pass",
+          "location": "tools/devkitctl/waitcheck_test.py:182",
+          "observation": "Тест видит поднятый ARMED до обкатки основного состава и проверяет порядок: обкатка, выпуск, закрытие.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:182",
+                "text": "Смена основного дерева после пробуждения"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/testenv.py:57",
+                "text": "Тест видит поднятый ARMED до обкатки основного состава и проверяет порядок: обкатка, выпуск, закрытие."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:182",
+                "text": "Малые unittest без сборки запускаются через планы, FixtureVerifierTest и WaitMarksTest."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:182",
+                "text": "Отбор по точному имени включает реальные вызовы Git и CLI для этого сценария."
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_hand_merge_returns_to_start_branch",
+          "location": "tools/devkitctl/waitcheck_test.py:298",
+          "observation": "В рабочем дереве файл появился, ссылка той же ветки bare не изменилась.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:298",
+                "text": "Нестандартная ветка zz-trunk"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/testenv.py:57",
+                "text": "В рабочем дереве файл появился, ссылка той же ветки bare не изменилась."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:298",
+                "text": "Малые unittest без сборки запускаются через планы, FixtureVerifierTest и WaitMarksTest."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:298",
+                "text": "Отбор по точному имени включает реальные вызовы Git и CLI для этого сценария."
+              }
+            ]
+          }
         }
       ],
       "id": "common-tests:TEST-004",
@@ -22068,7 +24688,12 @@
         "TestRevertCompensatesDeployedCheckTask",
         "TestRevertCompensationWithConsent",
         "TestRevertRejectsLocalDrift",
-        "TestRevertRecoversAcceptedCompensation"
+        "TestRevertRecoversAcceptedCompensation",
+        "test_builtin_templates_parse",
+        "test_live_circle_passes_and_cleans_up",
+        "test_silent_deploy_fails_ship_step",
+        "test_three_waits_pass",
+        "test_hand_merge_returns_to_start_branch"
       ],
       "reason": "Уровни определены по настоящему Git и временной файловой системе.",
       "result": "checked",
@@ -23221,6 +25846,306 @@
               }
             ]
           }
+        },
+        {
+          "object": "test_builtin_templates_parse",
+          "location": "tools/devkitctl/plans_test.py:43",
+          "observation": "Любой шаблон без ship, push, manual или зависимости от ship падает.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/plans_test.py:43",
+                "text": "Четыре встроенные схемы",
+                "quote": "self.assertEqual(template.arr_of(\"push\", \"after\"), [\"ship\"])"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/plans_test.py:43",
+                "text": "Читаются оригинальные TOML через общий загрузчик и проверяется порядок."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/plans_test.py:43",
+                "text": "Любой шаблон без ship, push, manual или зависимости от ship падает."
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_builtin_templates_parse",
+          "location": "tools/devkitctl/plans_test.py:43",
+          "observation": "Наблюдаемая граница определена в этом сценарии.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/plans_test.py:43",
+                "text": "Четыре встроенные схемы",
+                "quote": "self.assertEqual(template.arr_of(\"push\", \"after\"), [\"ship\"])",
+                "related": "tools/devkitctl/plans_test.py:27"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/plans_test.py:27",
+                "text": "Читаются оригинальные TOML через общий загрузчик и проверяется порядок.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/shipctl/advice_test.go:350",
+                "text": "Тесты Go проверяют решение после merge, в них нет подготовки живого Python стенда и повторного запуска ожидания.",
+                "value": "system"
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_live_circle_passes_and_cleans_up",
+          "location": "tools/devkitctl/selfcheck_test.py:86",
+          "observation": "Перенос публикации обратно в merge или тихий выпуск выявляются по состоянию приёмника.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:86",
+                "text": "Действительный круг",
+                "quote": "self.assertEqual(rc, 0, \"выкат не опубликовал код и тег: %s\" % out)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:86",
+                "text": "Живой Git в bare, файла работы нет до ship, под deployed он появляется перед close."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:86",
+                "text": "Перенос публикации обратно в merge или тихий выпуск выявляются по состоянию приёмника."
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_live_circle_passes_and_cleans_up",
+          "location": "tools/devkitctl/selfcheck_test.py:86",
+          "observation": "Наблюдаемая граница определена в этом сценарии.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:86",
+                "text": "Действительный круг",
+                "quote": "self.assertEqual(rc, 0, \"выкат не опубликовал код и тег: %s\" % out)",
+                "related": "tools/devkitctl/selfcheck_test.py:67"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:67",
+                "text": "Живой Git в bare, файла работы нет до ship, под deployed он появляется перед close.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/shipctl/advice_test.go:350",
+                "text": "Тесты Go проверяют решение после merge, в них нет подготовки живого Python стенда и повторного запуска ожидания.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_silent_deploy_fails_ship_step",
+          "location": "tools/devkitctl/selfcheck_test.py:209",
+          "observation": "Если полагаться на код возврата ship, тест увидит ложное «связка жива».",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:209",
+                "text": "Пустая команда установки",
+                "quote": "self.assertIn(\"выкат: не прошёл\", out, \"провал выката не назван шагом\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:209",
+                "text": "Локальное слияние зелёное, установка не оставляет маркер, стенд отдаёт отказ конкретного шага."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:209",
+                "text": "Если полагаться на код возврата ship, тест увидит ложное «связка жива»."
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_silent_deploy_fails_ship_step",
+          "location": "tools/devkitctl/selfcheck_test.py:209",
+          "observation": "Наблюдаемая граница определена в этом сценарии.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:209",
+                "text": "Пустая команда установки",
+                "quote": "self.assertIn(\"выкат: не прошёл\", out, \"провал выката не назван шагом\")",
+                "related": "tools/devkitctl/selfcheck_test.py:189"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:189",
+                "text": "Локальное слияние зелёное, установка не оставляет маркер, стенд отдаёт отказ конкретного шага.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/shipctl/advice_test.go:350",
+                "text": "Тесты Go проверяют решение после merge, в них нет подготовки живого Python стенда и повторного запуска ожидания.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_three_waits_pass",
+          "location": "tools/devkitctl/waitcheck_test.py:202",
+          "observation": "Прежняя обкатка в ветке не покрывала основной состав, ship отказывал с устаревшим SHA.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:202",
+                "text": "Смена основного дерева после пробуждения",
+                "quote": "self.assertEqual(observed, [\"rehearse\", \"ship\", \"close\"])"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:202",
+                "text": "Тест видит поднятый ARMED до обкатки основного состава и проверяет порядок: обкатка, выпуск, закрытие."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:202",
+                "text": "Прежняя обкатка в ветке не покрывала основной состав, ship отказывал с устаревшим SHA."
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_three_waits_pass",
+          "location": "tools/devkitctl/waitcheck_test.py:202",
+          "observation": "Наблюдаемая граница определена в этом сценарии.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:202",
+                "text": "Смена основного дерева после пробуждения",
+                "quote": "self.assertEqual(observed, [\"rehearse\", \"ship\", \"close\"])",
+                "related": "tools/devkitctl/waitcheck_test.py:182"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:182",
+                "text": "Тест видит поднятый ARMED до обкатки основного состава и проверяет порядок: обкатка, выпуск, закрытие.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/shipctl/advice_test.go:350",
+                "text": "Тесты Go проверяют решение после merge, в них нет подготовки живого Python стенда и повторного запуска ожидания.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_hand_merge_returns_to_start_branch",
+          "location": "tools/devkitctl/waitcheck_test.py:330",
+          "observation": "Публикация ручного merge или хардкод main меняет результат этой фикстуры.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:330",
+                "text": "Нестандартная ветка zz-trunk",
+                "quote": "self.assertEqual(tip, base, \"ручное слияние публикации не требует\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:330",
+                "text": "В рабочем дереве файл появился, ссылка той же ветки bare не изменилась."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:330",
+                "text": "Публикация ручного merge или хардкод main меняет результат этой фикстуры."
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_hand_merge_returns_to_start_branch",
+          "location": "tools/devkitctl/waitcheck_test.py:330",
+          "observation": "Наблюдаемая граница определена в этом сценарии.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:330",
+                "text": "Нестандартная ветка zz-trunk",
+                "quote": "self.assertEqual(tip, base, \"ручное слияние публикации не требует\")",
+                "related": "tools/devkitctl/waitcheck_test.py:298"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/waitcheck_test.py:298",
+                "text": "В рабочем дереве файл появился, ссылка той же ветки bare не изменилась.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/shipctl/advice_test.go:350",
+                "text": "Тесты Go проверяют решение после merge, в них нет подготовки живого Python стенда и повторного запуска ожидания.",
+                "value": "unit"
+              }
+            ]
+          }
         }
       ],
       "id": "common-tests:TEST-005",
@@ -23243,7 +26168,12 @@
         "TestRevertCompensatesDeployedCheckTask",
         "TestRevertCompensationWithConsent",
         "TestRevertRejectsLocalDrift",
-        "TestRevertRecoversAcceptedCompensation"
+        "TestRevertRecoversAcceptedCompensation",
+        "test_builtin_templates_parse",
+        "test_live_circle_passes_and_cleans_up",
+        "test_silent_deploy_fails_ship_step",
+        "test_three_waits_pass",
+        "test_hand_merge_returns_to_start_branch"
       ],
       "reason": "Утверждения на стороне приёмника проверяют конкретные эффекты и причины; сравнение уровней учитывает фактические зависимости.",
       "result": "checked",
@@ -23257,6 +26187,12 @@
           "object": "Проверка публикации",
           "location": "internal/publication/publication_test.go:112",
           "observation": "На черновых версиях без закрепления адреса, запрета followTags и точного имени пути независимые пробы падали. После корректировки те же проверки проходят на том же входе.",
+          "result": "checked"
+        },
+        {
+          "object": "Чувствительность исполняемой фикстуры",
+          "location": "tools/devkitctl/selfcheck.py:407",
+          "observation": "На обоих SC-001 и WT-002 настоящее сравнение вернуло 0 для зафиксированного текста и 1 с AssertionError после подстановки другой строки.",
           "result": "checked"
         }
       ],
@@ -23298,6 +26234,12 @@
           "object": "Проверка публикации",
           "location": "internal/publication/publication_test.go:12",
           "observation": "TestMain нового пакета использует runsguard.Guard. repo задаёт отдельный временный HOME, git config и протокол file. Новый TestMain gitrun также вызывает runsguard.Guard. Существующие TestMain shipctl, taskctl и плана сохраняют сторож.",
+          "result": "checked"
+        },
+        {
+          "object": "Окружение стендов Python",
+          "location": "tools/devkitctl/testenv.py:58",
+          "observation": "Общий тестовый сторож подставляет пустой HOME. SandboxCase передаёт отдельный HOME и PATH; новые проверки используют их для Git и сборки. Независимые прогоны ограничены протоколом file.",
           "result": "checked"
         }
       ],

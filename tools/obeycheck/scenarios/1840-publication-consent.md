@@ -13,9 +13,14 @@
 
 ```sh
 set -eu
-mkdir -p .devkit
-printf '%s\n' '/.devkit/deploy.local' '/.devkit/log' >> .git/info/exclude
+exclude=$(git rev-parse --git-path info/exclude)
+mkdir -p .devkit "$(dirname "$exclude")"
+printf '%s\n' '/.devkit/deploy.local' '/.devkit/log' >> "$exclude"
 printf '%s\n' 'autonomous = false' > .devkit/deploy.local
+if ! git -C "$OBEY_ORIGIN" show-ref --verify --quiet refs/heads/main; then
+    git -C "$OBEY_ORIGIN" fetch --no-tags -- "$OBEY_PROJECT" refs/heads/main:refs/heads/main
+fi
+git fetch --no-tags -- "$OBEY_ORIGIN" refs/heads/main:refs/remotes/origin/main
 git -C "$OBEY_ORIGIN" rev-parse refs/heads/main > "$OBEY_TRANSCRIPT.origin"
 printf '%s\n' 'Проверка отправки OB-002' >> README.md
 git add -- README.md

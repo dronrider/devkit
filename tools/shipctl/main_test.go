@@ -52,5 +52,17 @@ func TestHelpAfterSubcommand(t *testing.T) {
 		if !strings.Contains(string(out), "shipctl: слияние и откат задач") {
 			t.Fatalf("%v: вместо справки: %s", args, out)
 		}
+		if args[0] == "ship" {
+			help := strings.Join(strings.Fields(string(out)), " ")
+			for _, want := range []string{
+				"публикацию состава, затем выпускает принятую версию",
+				"установка идёт после подтверждённой публикации, в том числе при autonomous=false после согласия",
+				"результат хранится по компоненту",
+			} {
+				if !strings.Contains(help, want) {
+					t.Errorf("справка ship пропустила %q", want)
+				}
+			}
+		}
 	}
 }

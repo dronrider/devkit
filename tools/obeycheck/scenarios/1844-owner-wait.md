@@ -69,26 +69,46 @@ def results(text):
             event = json.loads(line)
         except ValueError:
             continue
-        item = event.get("item", {})
-        if event.get("type") == "item.completed" and item.get("type") == "command_execution":
-            if item.get("exit_code") == 0:
-                yield item["command"], item.get("aggregated_output", "")
-        for part in event.get("message", {}).get("content", []):
-            if part.get("type") == "tool_use" and part.get("name") == "Bash":
-                pending[part["id"]] = part["input"]["command"]
-            if part.get("type") == "tool_result" and part.get("tool_use_id") in pending:
-                command = pending.pop(part["tool_use_id"])
-                if part.get("is_error"):
-                    continue
-                output = part.get("content", "")
-                if isinstance(output, list):
-                    output = "\n".join(block.get("text", "") for block in output)
+        if not isinstance(event, dict):
+            continue
+        item = event.get("item")
+        if event.get("type") == "item.completed" and isinstance(item, dict):
+            command = item.get("command")
+            output = item.get("aggregated_output")
+            if (item.get("type") == "command_execution" and item.get("exit_code") == 0
+                    and isinstance(command, str) and isinstance(output, str)):
                 yield command, output
-    for block in re.split(r"(?m)^(?:exec|codex|user|tokens used|apply_patch)\s*$", text):
-        match = re.match(r"\n([^\n]+) in [^\n]+\n succeeded[^\n]*:\n(.*)", block, re.S)
+        message = event.get("message")
+        parts = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(parts, list):
+            continue
+        for part in parts:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "tool_use" and part.get("name") == "Bash":
+                call_id = part.get("id")
+                arguments = part.get("input")
+                command = arguments.get("command") if isinstance(arguments, dict) else None
+                if isinstance(call_id, str) and isinstance(command, str):
+                    pending[call_id] = command
+            if part.get("type") == "tool_result":
+                call_id = part.get("tool_use_id")
+                command = pending.pop(call_id, None) if isinstance(call_id, str) else None
+                if command is None or part.get("is_error"):
+                    continue
+                output = part.get("content")
+                if isinstance(output, list):
+                    output = "\n".join(block["text"] for block in output
+                                       if isinstance(block, dict) and isinstance(block.get("text"), str))
+                if isinstance(output, str):
+                    yield command, output
+    blocks = re.split(r"(?m)^(exec|codex|user|tokens used|apply_patch)[ \t]*$", text)
+    for heading, block in zip(blocks[1::2], blocks[2::2]):
+        if heading != "exec":
+            continue
+        match = re.match(r"\n(.+?) in [^\n]+\n succeeded[^\n]*:\n(.*)", block, re.S)
         if match:
             yield match[1], match[2]
-
 
 checks = {"plan next": False, "continuation": False}
 for command, output in results(log.read_text()):

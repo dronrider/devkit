@@ -6,7 +6,7 @@
     "alternative": "Внешний наблюдатель и импорт сохраняют прежний маршрут для ранее подключённых проектов. Он использует тот же проверяющий формат пакета. Для новой установки понадобились системный профиль, отдельный постоянный процесс и проверяемая проба, чтобы пользователь мог проверить наличие этих предпосылок до ревью.",
     "justification": "Служба получает назначение через отдельный транспорт и сверяет его с независимым Git-источником. При недоступности базы или вершины аудита она догружает историю этой же ветки и повторно проверяет точный SHA. Локальный доктор использует подтверждённые системные сведения, а активация через сокет systemd допускает штатное состояние до первого запроса.",
     "result": "pending",
-    "reason": "Проверены конкурирующие операции установки и восстановления, а также отзыв SSH при активном запросе другого участника. Остались проверки синхронной работы на полном серверном лимите, ошибочных системных настроек и пообъектного покрытия.",
+    "reason": "Проверены конкурирующие операции установки и восстановления, отзыв SSH при активном запросе другого участника и диагностика конфигурации. Остались проверки синхронной работы на полном серверном лимите и пообъектного покрытия.",
     "heading": "### Открытые проверки",
     "evidence": [
       "tools/agentctl/attest_setup.go:137 и :129 разделяют системного подписанта и UID разработчика перед запуском личной службы.",
@@ -55,8 +55,8 @@
     ]
   },
   "base_sha": "7a540264b835acb76507372697d8f64b9c572f04",
-  "code_hash": "160c97fec59069a2192e157e502b8473287dcfa18d6f5b67d0e564fca0531f61",
-  "head_sha": "64b9d881d7b71f40b41380145ee806368d5094a7",
+  "code_hash": "dbecda118d18c672fc13a4d2149c63668e41d1f2a9897a9188bb418213d8621a",
+  "head_sha": "311fb63b1ad4f95a9b0c636f828350d433326da2",
   "id": "DK-1836",
   "rules": [
     {
@@ -217,12 +217,12 @@
         {
           "object": "Подписанная проба готовности из настроенного local",
           "check": "schema",
-          "location": "tools/agentctl/README.md:2794",
+          "location": "tools/agentctl/README.md:2795",
           "observation": "Свежая личная служба принимает одноразовый запрос и возвращает два наблюдения разного типа. Клиент сверяет активное назначение и подпись до текстового успеха, без изменения продуктового отчёта.",
           "facts": {
             "schema": [
               {
-                "location": "tools/agentctl/README.md:2795",
+                "location": "tools/agentctl/README.md:2796",
                 "text": "Справка задаёт одноразовый материал у службы и доверенный ключ проверки у клиента.",
                 "case": "configured-local-signed-readiness",
                 "quote": "одноразовый материал. Клиент проверяет подписи по доверенному ключу проекта.",
@@ -279,14 +279,14 @@
         },
         {
           "object": "Текст отказа team при недоступной службе",
-          "location": "tools/agentctl/README.md:2812",
+          "location": "tools/agentctl/README.md:2813",
           "observation": "Проверка готовности сообщает различимую диагностическую форму даже при недоступности службы.",
           "result": "checked",
           "check": "schema",
           "facts": {
             "schema": [
               {
-                "location": "tools/agentctl/README.md:2812",
+                "location": "tools/agentctl/README.md:2813",
                 "text": "Справка обещает отличить ситуацию соединения от отказа доступа и конфликта закреплённого ключа.",
                 "quote": "отказ доступа, несовпадение закреплённого SSH-ключа узла и отсутствие связи.",
                 "case": "team-endpoint-unavailable",
@@ -299,21 +299,21 @@
         },
         {
           "object": "Текст отказа team при недоступной службе",
-          "location": "tools/agentctl/attest_client.go:199",
+          "location": "tools/agentctl/attest_client.go:202",
           "observation": "В живом Debian входе командная служба была недоступна, локальная отдельная проверка в той же VM продолжала работать. Отчёт team и журнал local остались прежними.",
           "result": "checked",
           "check": "output",
           "facts": {
             "input": [
               {
-                "location": "tools/agentctl/attest_client.go:179",
+                "location": "tools/agentctl/attest_client.go:182",
                 "text": "Штатный team attest в отдельном сетевом пространстве без маршрута к командному серверу.",
                 "case": "team-endpoint-unavailable"
               }
             ],
             "output": [
               {
-                "location": "tools/agentctl/attest_client.go:199",
+                "location": "tools/agentctl/attest_client.go:202",
                 "text": "Получен отдельный отказ о недоступности; сообщения об успешной обработке не было.",
                 "case": "team-endpoint-unavailable",
                 "forms": [
@@ -343,13 +343,13 @@
         {
           "object": "Частичный документ службы",
           "check": "schema",
-          "location": "tools/agentctl/README.md:2798",
+          "location": "tools/agentctl/README.md:2799",
           "observation": "Клиент принимает только целый документ и не открывает частичный пакет.",
           "result": "checked",
           "facts": {
             "schema": [
               {
-                "location": "tools/agentctl/README.md:2798",
+                "location": "tools/agentctl/README.md:2799",
                 "text": "Предпосылка отказа задана в инструкции проверки профиля.",
                 "case": "partial-runtime-json",
                 "forms": [
@@ -421,7 +421,7 @@
                 "quote": "проверку `audit-record` и сохраняется одной записью."
               },
               {
-                "location": "tools/agentctl/README.md:2979",
+                "location": "tools/agentctl/README.md:2980",
                 "text": "Общее состояние с изменившейся ревизией или набором целей отвергается до записи.",
                 "case": "stale-product-report",
                 "forms": [
@@ -430,7 +430,7 @@
                 "quote": "подписи или изменении ревизии пакет не сохраняется."
               },
               {
-                "location": "tools/agentctl/README.md:2967",
+                "location": "tools/agentctl/README.md:2968",
                 "text": "Два прежних формата v1 и v2 записались одним внешним пакетом и прошли реальные ворота.",
                 "case": "external-two-formats",
                 "forms": [
@@ -676,7 +676,7 @@
         },
         {
           "object": "Повторная установка профиля",
-          "location": "internal/reviewaudit/runtime_install.go:88",
+          "location": "internal/reviewaudit/runtime_install.go:93",
           "result": "checked",
           "observation": "Оба пути публикации используют flock на каталоге системных профилей. Установщик проверяет компоненты под замком и публикует отсутствующие через временный файл и os.Link. Локальный ремонт повторно читает исходные условия под тем же замком."
         },
@@ -862,6 +862,12 @@
           "location": "tools/agentctl/attest_service.go:844",
           "result": "checked",
           "observation": "Во временной сборке из 64b9d881d изменён только серверный лимит с 25 минут до 2 секунд. При задержанном локальном HTTPS-источнике реальный Unix-обработчик три раза ответил через 2,007-2,016 с с context deadline exceeded и evidence null. Соединение Git закрывалось, одноразовое дерево исчезало, повтор того же назначения получал отказ. Новый запрос к действующему источнику подтвердил обе подписи."
+        },
+        {
+          "object": "Отмена подключения локального клиента",
+          "location": "tools/agentctl/attest_client.go:136",
+          "result": "checked",
+          "observation": "На 03a7911a3 отмена перед подключением к слушающему Unix-сокету возвращала сообщение о недоступности службы. На 311fb63b1 тот же вход сохраняет context.Canceled, доказательство отсутствует. Следующее подключение к тому же сокету получает ожидаемый пакет."
         }
       ],
       "id": "common-architecture:ARCH-013",
@@ -1609,7 +1615,7 @@
         {
           "object": "Статус прежнего внешнего импорта STYLE-001",
           "location": "docs/tasks/DK-1836.md:42",
-          "observation": "СЦ-4.6 прямо требует совместимость со штатным внешним импортом. Прежний интерфейс используют диспетчер, проекты без системного профиля и пользователи внешнего наблюдателя для неподдерживаемого кода (tools/agentctl/README.md:2919 и :2904). Личный/командный системный режим добавлен как штатный автоматический путь, удаление действующего формата не предусмотрено этой постановкой. Оба формата сохранены в тесте TestAttestRuntimeRecordsBothVersions и отдельной серии регрессий валидатора. Операционный прогон ворот после отзыва участника остаётся отдельно в DoD.",
+          "observation": "СЦ-4.6 прямо требует совместимость со штатным внешним импортом. Прежний интерфейс используют диспетчер, проекты без системного профиля и пользователи внешнего наблюдателя для неподдерживаемого кода (tools/agentctl/README.md:2920 и :2904). Личный/командный системный режим добавлен как штатный автоматический путь, удаление действующего формата не предусмотрено этой постановкой. Оба формата сохранены в тесте TestAttestRuntimeRecordsBothVersions и отдельной серии регрессий валидатора. Операционный прогон ворот после отзыва участника остаётся отдельно в DoD.",
           "result": "checked"
         }
       ],
@@ -1652,13 +1658,13 @@
         },
         {
           "object": "Закреплённый ключ узла для team",
-          "location": "tools/agentctl/attest_client.go:170",
+          "location": "tools/agentctl/attest_client.go:173",
           "result": "checked",
           "observation": "Путь KnownHosts берётся из защищённого файла только в team и используется SSH вместе со StrictHostKeyChecking. TestManagedRuntimeClientUsesOnlyProtectedProfile подтверждает отказ при отсутствии файла и путь при наличии."
         },
         {
           "object": "Сохранение действующих параметров при переустановке",
-          "location": "internal/reviewaudit/runtime_install.go:123",
+          "location": "internal/reviewaudit/runtime_install.go:128",
           "result": "checked",
           "observation": "Установщик сравнивает существующие файлы с ожидаемым комплектом. При расхождении отказывает до записи отсутствующих элементов. При восстановлении JSON публикуется после пробы с прежним ключом."
         },
@@ -1700,9 +1706,9 @@
         },
         {
           "object": "Учётные данные транспорта и полномочия подписанта",
-          "location": "tools/agentctl/attest_client.go:166",
+          "location": "tools/agentctl/attest_client.go:169",
           "result": "checked",
-          "observation": "Уже выбранный системный профиль определяет режим, сокет либо SSH host/user/port и файл ключа узла. SSH подключается со своим явным набором аргументов и игнорирует домашний ssh config. SSH_AUTH_SOCK, если он абсолютный, передаётся лишь SSH-процессу для входа, без переадресации на сервер. Unix-путь не использует агент. Старый внешний observer получает очищенное окружение, а его путь и открытый ключ читаются из прежнего доверенного домашнего файла. Сопоставлено с tools/agentctl/README.md:2764 и вызовами tools/agentctl/attest.go:223, :263."
+          "observation": "Уже выбранный системный профиль определяет режим, сокет либо SSH host/user/port и файл ключа узла. SSH подключается со своим явным набором аргументов и игнорирует домашний ssh config. SSH_AUTH_SOCK, если он абсолютный, передаётся лишь SSH-процессу для входа, без переадресации на сервер. Unix-путь не использует агент. Старый внешний observer получает очищенное окружение, а его путь и открытый ключ читаются из прежнего доверенного домашнего файла. Сопоставлено с tools/agentctl/README.md:2765 и вызовами tools/agentctl/attest.go:223, :263."
         },
         {
           "object": "Локальная конфигурация, права клиента и системный менеджер",
@@ -1825,7 +1831,7 @@
           "facts": {
             "input": [
               {
-                "location": "tools/agentctl/README.md:2862",
+                "location": "tools/agentctl/README.md:2863",
                 "text": "Положительное max_assignments меняет лимит защищённого файла службы."
               }
             ],
@@ -2147,12 +2153,12 @@
         {
           "object": "Настройки службы, состояние ключа и журнальные записи",
           "location": "tools/agentctl/attest_service.go:144",
-          "observation": "Администратор задаёт origin, source, standards, task_prefix, state, socket, runner и requester_uid в конфигурации до запуска; attest-serve читает её на старте, обновление с перезапуском задокументировано (tools/agentctl/README.md:2807). Ключ и одноразовые записи хранятся процессом в каталоге state с режимом 0700, а не переписывают конфигурацию. TestAttestServicePreservesKeyAndClaimAcrossRuns проверяет обе записи после создания второго экземпляра. Срок долговременного хранения назначений оценивается отдельно по ARCH-013.",
+          "observation": "Администратор задаёт origin, source, standards, task_prefix, state, socket, runner и requester_uid в конфигурации до запуска; attest-serve читает её на старте, обновление с перезапуском задокументировано (tools/agentctl/README.md:2808). Ключ и одноразовые записи хранятся процессом в каталоге state с режимом 0700, а не переписывают конфигурацию. TestAttestServicePreservesKeyAndClaimAcrossRuns проверяет обе записи после создания второго экземпляра. Срок долговременного хранения назначений оценивается отдельно по ARCH-013.",
           "result": "checked"
         },
         {
           "object": "Профиль клиента и запись о наблюдении",
-          "location": "internal/reviewaudit/runtime_install.go:96",
+          "location": "internal/reviewaudit/runtime_install.go:101",
           "observation": "Администратор устанавливает публичный профиль и локальный ключ доверия; потребитель читает их при attest/attest-status, а свойство наблюдения меняется в отчёте задачи через RecordRuntimeAttestation. Получение прежнего/системного доверия повторяется у валидатора; рабочие квитанции не являются значениями конфигурации.",
           "result": "checked"
         },
@@ -2182,7 +2188,7 @@
           "object": "Хранение и действие системной настройки",
           "location": "tools/agentctl/README.md:2753",
           "result": "checked",
-          "observation": "Открытый профиль и доверие проекта размещает администратор в /etc/devkit/style-runtime. Новые рабочие деревья с точным тем же origin читают те же файлы. Клиент читает режим при вызове, а daemon задаёт source, standards, UID и ограничения при запуске и при обновлении требует перезапуска по инструкции tools/agentctl/README.md:2807."
+          "observation": "Открытый профиль и доверие проекта размещает администратор в /etc/devkit/style-runtime. Новые рабочие деревья с точным тем же origin читают те же файлы. Клиент читает режим при вызове, а daemon задаёт source, standards, UID и ограничения при запуске и при обновлении требует перезапуска по инструкции tools/agentctl/README.md:2808."
         },
         {
           "object": "Умолчания установщика и doctor",
@@ -2192,7 +2198,7 @@
         },
         {
           "object": "Профили после обновления и новых клонов",
-          "location": "tools/agentctl/README.md:2807",
+          "location": "tools/agentctl/README.md:2808",
           "result": "checked",
           "observation": "Три новых клона у двух участников сохранили local/team после атомарного обновления девяти бинарей и перезапуска. Профиль, pin и known_hosts не изменились, старый отчёт принимался."
         }
@@ -2243,17 +2249,8 @@
         {
           "object": "Остальные отказы настройки",
           "location": "tools/agentctl/attest_service.go:144",
-          "observation": "На 64b9d881d исправлены одиночные отказы ручной конфигурации, локального установщика и открытого комплекта. Остаётся проверить неподходящий тип данных системного JSON и произвольную непустую строку known_hosts.",
-          "result": "pending",
-          "heading": "### Открытые проверки",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/agentctl/attest_service.go:144",
-                "text": "Как установщик диагностирует неверный тип поля JSON и непустой known_hosts без ключа для настроенного узла?"
-              }
-            ]
-          }
+          "observation": "На 03a7911a3 установщик возвращал ошибку типа profile.port до записи, но принимал произвольную непустую строку known_hosts. На 311fb63b1 проверка OpenSSH требует подходящий ключ до создания каталога: чужой узел, чужой порт, испорченный ключ и только отозванный ключ отвергнуты с именем known_hosts. Правильная запись нестандартного порта прошла установку, восстановление и повтор.",
+          "result": "checked"
         },
         {
           "object": "Недопустимое число назначений при установке",
@@ -2278,11 +2275,23 @@
           "location": "tools/agentctl/attest_setup.go:55",
           "result": "checked",
           "observation": "На Debian реальный root-вызов attest-setup-local из 64b9d881d вернул 1 для четырёх одиночных ошибок user, checkout, task_prefix и origin. В каждом случае имя поля в stderr одно, stdout пуст, системные настройки, учётные записи, служебные файлы и состояние сохранились."
+        },
+        {
+          "object": "Действующий ключ команды на Debian",
+          "location": "internal/reviewaudit/runtime_install.go:171",
+          "result": "checked",
+          "observation": "На Debian 12.15 ARM64 c OpenSSH 9.2p1 проверка нашла ключ через канал stdin. Штатная установка и повтор вернули 0; режимы, inode и байты четырёх файлов совпали. Свежий клиент подтвердил обе подписи по SSH. Четыре неверных комплекта вернули 1 без файлов, stdout пуст, список доверия прежний."
+        },
+        {
+          "object": "Тип поля в комплекте",
+          "location": "internal/reviewaudit/runtime_install.go:40",
+          "result": "checked",
+          "observation": "Независимый тест с JSON string вместо числа возвращает ошибку декодирования для profile.port до записи файлов."
         }
       ],
       "id": "common-architecture:ARCH-027",
-      "reason": "Поля профиля, ручной службы и установщика проверены на одиночных ошибках. Типы системного JSON и закреплённый ключ для непустого known_hosts остаются открыты.",
-      "result": "pending",
+      "reason": "Проверены имена параметров профиля, службы и формы установки, тип порта комплекта и пригодность known_hosts для выбранного узла. При ошибках установщик сообщает поле и оставляет системные файлы нетронутыми.",
+      "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты."
     },
@@ -2303,7 +2312,7 @@
         },
         {
           "object": "Обновление и ротация из инструкции владельца",
-          "location": "tools/agentctl/README.md:2801",
+          "location": "tools/agentctl/README.md:2802",
           "observation": "Debian обновила девять бинарей, сохранила исходные профили, pins и старый отчёт. После ожидаемого отказа прежнего attest-install владелец сменил только открытое доверие; audit-check отверг старые квитанции и принял новые на той же ревизии.",
           "result": "checked"
         }
@@ -4938,30 +4947,30 @@
           "observation": "Файл открывается в режиме O_RDONLY и передаётся читателю. Изменение профиля выполняется вызывающей командой после проверки."
         },
         {
-          "object": "tools/agentctl/attest_client.go:198#runtimeSSHFailure",
+          "object": "tools/agentctl/attest_client.go:201#runtimeSSHFailure",
           "check": "meaning",
           "result": "checked",
-          "location": "tools/agentctl/attest_client.go:198",
+          "location": "tools/agentctl/attest_client.go:201",
           "observation": "Переводит отказ SSH-транспорта в понятную пользователю ошибку командной проверки.",
           "symbol": "runtimeSSHFailure",
           "word_checks": [
             {
               "word": "runtime",
-              "location": "tools/agentctl/attest_client.go:190",
+              "location": "tools/agentctl/attest_client.go:193",
               "meaning": "Ошибка транспорта командного наблюдателя.",
               "fact": "Вызывается при отказе процесса клиента SSH.",
               "result": "checked"
             },
             {
               "word": "SSH",
-              "location": "tools/agentctl/attest_client.go:200",
+              "location": "tools/agentctl/attest_client.go:203",
               "meaning": "Диагностика SSH соединения и полномочий.",
               "fact": "Распознаются сообщения о ключе узла и отказе доступа.",
               "result": "checked"
             },
             {
               "word": "Failure",
-              "location": "tools/agentctl/attest_client.go:201",
+              "location": "tools/agentctl/attest_client.go:204",
               "meaning": "Предметная ошибка с действием пользователя.",
               "fact": "При несовпадении ключа вывод советует сверить закреплённое значение с владельцем.",
               "result": "checked"
@@ -4969,15 +4978,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_client.go:198#runtimeSSHFailure",
+          "object": "tools/agentctl/attest_client.go:201#runtimeSSHFailure",
           "check": "result",
           "result": "checked",
-          "location": "tools/agentctl/attest_client.go:198",
+          "location": "tools/agentctl/attest_client.go:201",
           "observation": "Возвращает ошибку подходящей категории. Тест читает Error() и различает отказ проверки ключа, отказ доступа и недоступность.",
           "result_evidence": {
             "word": "Failure",
             "returned": "fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
-            "return_at": "tools/agentctl/attest_client.go:201",
+            "return_at": "tools/agentctl/attest_client.go:204",
             "consumer": "TestAttestRuntimeDistinguishesSSHSetupFailures сверяет опубликованную диагностику",
             "consumer_at": "tools/agentctl/attest_service_test.go:486",
             "flow": {
@@ -4994,7 +5003,7 @@
               "Failure"
             ],
             "actual": "Errorf",
-            "actual_at": "tools/agentctl/attest_client.go:201",
+            "actual_at": "tools/agentctl/attest_client.go:204",
             "proof": {
               "type": "error",
               "expression": "fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
@@ -5003,7 +5012,7 @@
                   "word": "runtime",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_client.go:201",
+                    "location": "tools/agentctl/attest_client.go:204",
                     "quote": "return fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
                     "value": "fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
                     "text": "Формирует ошибку для командной службы независимых наблюдений."
@@ -5013,7 +5022,7 @@
                   "word": "SSH",
                   "role": "source",
                   "fact": {
-                    "location": "tools/agentctl/attest_client.go:201",
+                    "location": "tools/agentctl/attest_client.go:204",
                     "quote": "return fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
                     "value": "host",
                     "text": "Категория ошибки определяется из stderr SSH."
@@ -5023,7 +5032,7 @@
                   "word": "Failure",
                   "role": "object",
                   "fact": {
-                    "location": "tools/agentctl/attest_client.go:201",
+                    "location": "tools/agentctl/attest_client.go:204",
                     "quote": "return fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
                     "value": "fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
                     "text": "Потребитель получает ошибку с инструкцией и именем узла."
@@ -5034,10 +5043,10 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_client.go:198#runtimeSSHFailure",
+          "object": "tools/agentctl/attest_client.go:201#runtimeSSHFailure",
           "check": "writes",
           "result": "not_applicable",
-          "location": "tools/agentctl/attest_client.go:198",
+          "location": "tools/agentctl/attest_client.go:201",
           "observation": "Разбирает строку диагностики и формирует значение ошибки. Сеть, файлы и переменные окружения не меняются."
         },
         {
@@ -16470,13 +16479,13 @@
             },
             "facts": [
               {
-                "location": "internal/reviewaudit/runtime_install.go:149",
+                "location": "internal/reviewaudit/runtime_install.go:154",
                 "quote": "return fmt.Sprintf(\"независимая проверка %s: профиль %s установлен, подписант %s\",",
                 "value": "fmt.Sprintf",
                 "text": "Сообщение формируется реализацией установки после публикации файлов."
               },
               {
-                "location": "internal/reviewaudit/runtime_install.go:150",
+                "location": "internal/reviewaudit/runtime_install.go:155",
                 "quote": "bundle.Profile.Mode, project, bundle.Profile.Runner), nil",
                 "value": "project",
                 "text": "Идентификатор профиля передаётся в шаблон сообщения."
@@ -16495,7 +16504,7 @@
           "facts": {
             "question": [
               {
-                "location": "internal/reviewaudit/runtime_install.go:145",
+                "location": "internal/reviewaudit/runtime_install.go:150",
                 "text": "Как соотнести байты публичного комплекта с тем же конечным именем профиля после публикации через новый hard link, сохранив проверку отказа при существующем назначении?"
               }
             ]
@@ -16511,21 +16520,21 @@
           "word_checks": [
             {
               "word": "install",
-              "location": "internal/reviewaudit/runtime_install.go:145",
+              "location": "internal/reviewaudit/runtime_install.go:150",
               "meaning": "Установить отсутствующее",
               "fact": "Готовый и закрытый временный файл публикуется в конечном пути ссылкой, существующие данные сверены заранее.",
               "result": "checked"
             },
             {
               "word": "Runtime",
-              "location": "internal/reviewaudit/runtime_install.go:70",
+              "location": "internal/reviewaudit/runtime_install.go:75",
               "meaning": "Каталог независимого прогона",
               "fact": "Выбирается системный каталог managedTrustDir.",
               "result": "checked"
             },
             {
               "word": "Profile",
-              "location": "internal/reviewaudit/runtime_install.go:108",
+              "location": "internal/reviewaudit/runtime_install.go:113",
               "meaning": "Публичный профиль клиента",
               "fact": "Сериализованная структура клиента записывается в .json вместе с нужным публичным материалом.",
               "result": "checked"
@@ -16545,7 +16554,7 @@
               "Profile"
             ],
             "actual": "Sprintf",
-            "actual_at": "internal/reviewaudit/runtime_install.go:149",
+            "actual_at": "internal/reviewaudit/runtime_install.go:154",
             "proof": {
               "expression": "fmt.Sprintf(\"независимая проверка %s: профиль %s установлен, подписант %s\", bundle.Profile.Mode, project, bundle.Profile.Runner)",
               "type": "string",
@@ -16554,7 +16563,7 @@
                   "word": "install",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install.go:149",
+                    "location": "internal/reviewaudit/runtime_install.go:154",
                     "quote": "return fmt.Sprintf(\"независимая проверка %s: профиль %s установлен, подписант %s\",",
                     "value": "fmt.Sprintf",
                     "text": "Строка статуса формируется после публикации файлов."
@@ -16564,7 +16573,7 @@
                   "word": "Runtime",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install.go:150",
+                    "location": "internal/reviewaudit/runtime_install.go:155",
                     "quote": "bundle.Profile.Mode, project, bundle.Profile.Runner), nil",
                     "value": "bundle.Profile.Mode",
                     "text": "Строка сообщает фактический режим независимой проверки."
@@ -16574,7 +16583,7 @@
                   "word": "Profile",
                   "role": "source",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install.go:150",
+                    "location": "internal/reviewaudit/runtime_install.go:155",
                     "quote": "bundle.Profile.Mode, project, bundle.Profile.Runner), nil",
                     "value": "project",
                     "text": "Сообщение включает идентификатор установленного профиля."
@@ -16586,7 +16595,7 @@
           "result_evidence": {
             "word": "Profile",
             "returned": "fmt.Sprintf(\"независимая проверка %s: профиль %s установлен, подписант %s\", bundle.Profile.Mode, project, bundle.Profile.Runner)",
-            "return_at": "internal/reviewaudit/runtime_install.go:149",
+            "return_at": "internal/reviewaudit/runtime_install.go:154",
             "consumer": "Обработчик attest-install печатает message после проверки ошибки.",
             "consumer_at": "tools/agentctl/attest_service.go:79",
             "flow": {
@@ -16605,7 +16614,7 @@
             },
             "facts": [
               {
-                "location": "internal/reviewaudit/runtime_install.go:96",
+                "location": "internal/reviewaudit/runtime_install.go:101",
                 "quote": "project := RuntimeProjectID(bundle.Origin)",
                 "value": "project",
                 "text": "Идентификатор сообщения связан с именами установленного комплекта."
@@ -16624,15 +16633,15 @@
           "facts": {
             "question": [
               {
-                "location": "internal/reviewaudit/runtime_install.go:145",
+                "location": "internal/reviewaudit/runtime_install.go:150",
                 "text": "Как связать закрытый временный файл f с итоговой записью filepath.Join(root, file.name) и непрерывно показать её чтение штатным loading-входом для восстановленного профиля?"
               }
             ]
           }
         },
         {
-          "object": "internal/reviewaudit/runtime_install_test.go:45#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
-          "location": "internal/reviewaudit/runtime_install_test.go:45",
+          "object": "internal/reviewaudit/runtime_install_test.go:53#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
+          "location": "internal/reviewaudit/runtime_install_test.go:53",
           "check": "meaning",
           "result": "checked",
           "observation": "Тест создаёт профиль team, удаляет закрепление узла как след незавершённой установки, восстанавливает его повторным вызовом и читает профиль. Затем пробует новый тестовый ключ и проверяет сохранение старого списка.",
@@ -16640,77 +16649,77 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "internal/reviewaudit/runtime_install_test.go:68",
+              "location": "internal/reviewaudit/runtime_install_test.go:76",
               "meaning": "Первичная установка в тестовой области",
               "fact": "Временный комплект устанавливается до имитации сбоя.",
               "result": "checked"
             },
             {
               "word": "Install",
-              "location": "internal/reviewaudit/runtime_install_test.go:65",
+              "location": "internal/reviewaudit/runtime_install_test.go:73",
               "meaning": "Установить профиль",
               "fact": "Локальное замыкание вызывает штатную реализацию с безопасным временным корнем.",
               "result": "checked"
             },
             {
               "word": "Managed",
-              "location": "internal/reviewaudit/runtime_install_test.go:71",
+              "location": "internal/reviewaudit/runtime_install_test.go:79",
               "meaning": "Системный каталог регистрации",
               "fact": "Тест находит файлы в managedTrustDir.",
               "result": "checked"
             },
             {
               "word": "Runtime",
-              "location": "internal/reviewaudit/runtime_install_test.go:56",
+              "location": "internal/reviewaudit/runtime_install_test.go:64",
               "meaning": "Профиль независимой проверки",
               "fact": "Фикстура runtimeProfileBundle содержит публичный комплект.",
               "result": "checked"
             },
             {
               "word": "Profile",
-              "location": "internal/reviewaudit/runtime_install_test.go:80",
+              "location": "internal/reviewaudit/runtime_install_test.go:88",
               "meaning": "Проверяемый результат загрузки",
               "fact": "Клиент читает восстановленный профиль team нужного подписанта.",
               "result": "checked"
             },
             {
               "word": "Repairs",
-              "location": "internal/reviewaudit/runtime_install_test.go:76",
+              "location": "internal/reviewaudit/runtime_install_test.go:84",
               "meaning": "Восстанавливает отсутствующую часть",
               "fact": "Повторная установка должна завершиться успехом после удаления известного узла.",
               "result": "checked"
             },
             {
               "word": "Partial",
-              "location": "internal/reviewaudit/runtime_install_test.go:73",
+              "location": "internal/reviewaudit/runtime_install_test.go:81",
               "meaning": "Неполное предыдущее состояние",
               "fact": "Удаляется только файл .known_hosts.",
               "result": "checked"
             },
             {
               "word": "Install",
-              "location": "internal/reviewaudit/runtime_install_test.go:76",
+              "location": "internal/reviewaudit/runtime_install_test.go:84",
               "meaning": "Повторная установка поверх существующей",
               "fact": "Тест снова вызывает ту же install с неизменным комплектом.",
               "result": "checked"
             },
             {
               "word": "Without",
-              "location": "internal/reviewaudit/runtime_install_test.go:88",
+              "location": "internal/reviewaudit/runtime_install_test.go:96",
               "meaning": "Запрет исключения из закрепления",
               "fact": "С новым ключом ожидается отказ.",
               "result": "checked"
             },
             {
               "word": "Changing",
-              "location": "internal/reviewaudit/runtime_install_test.go:92",
+              "location": "internal/reviewaudit/runtime_install_test.go:100",
               "meaning": "Отсутствие замены",
               "fact": "Старый открытый ключ остаётся в файле, новый отсутствует.",
               "result": "checked"
             },
             {
               "word": "Trust",
-              "location": "internal/reviewaudit/runtime_install_test.go:91",
+              "location": "internal/reviewaudit/runtime_install_test.go:99",
               "meaning": "Закреплённый список подписантов",
               "fact": "Читается установленный .allowed_signers.",
               "result": "checked"
@@ -16718,15 +16727,15 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/runtime_install_test.go:45#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
-          "location": "internal/reviewaudit/runtime_install_test.go:45",
+          "object": "internal/reviewaudit/runtime_install_test.go:53#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
+          "location": "internal/reviewaudit/runtime_install_test.go:53",
           "check": "result",
           "result": "not_applicable",
           "observation": "Функция принимает *testing.T, возвращаемого значения Go нет."
         },
         {
-          "object": "internal/reviewaudit/runtime_install_test.go:45#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
-          "location": "internal/reviewaudit/runtime_install_test.go:45",
+          "object": "internal/reviewaudit/runtime_install_test.go:53#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
+          "location": "internal/reviewaudit/runtime_install_test.go:53",
           "check": "writes",
           "result": "checked",
           "observation": "Тест напрямую удаляет файл известного узла из временной установки. Повторный вызов восстанавливает этот обязательный артефакт, что подтверждается успешной загрузкой team. Запись старого списка читается отдельно после отказа замены ключа.",
@@ -16745,14 +16754,14 @@
               "Trust"
             ],
             "actual": "base + \".known_hosts\"",
-            "actual_at": "internal/reviewaudit/runtime_install_test.go:73",
+            "actual_at": "internal/reviewaudit/runtime_install_test.go:81",
             "proof": {
               "words": [
                 {
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16762,7 +16771,7 @@
                   "word": "Install",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16772,7 +16781,7 @@
                   "word": "Managed",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16782,7 +16791,7 @@
                   "word": "Runtime",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16792,7 +16801,7 @@
                   "word": "Profile",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16802,7 +16811,7 @@
                   "word": "Repairs",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16812,7 +16821,7 @@
                   "word": "Partial",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16822,7 +16831,7 @@
                   "word": "Install",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16832,7 +16841,7 @@
                   "word": "Without",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16842,7 +16851,7 @@
                   "word": "Changing",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16852,7 +16861,7 @@
                   "word": "Trust",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/runtime_install_test.go:73",
+                    "location": "internal/reviewaudit/runtime_install_test.go:81",
                     "quote": "os.Remove(base + \".known_hosts\")",
                     "value": "base + \".known_hosts\"",
                     "text": "Удаление временной фикстуры воспроизводит неполную системную установку."
@@ -16865,7 +16874,7 @@
             "word": "Trust",
             "target": "base + \".known_hosts\"",
             "value": "os.Remove(base + \".known_hosts\")",
-            "write_at": "internal/reviewaudit/runtime_install_test.go:73",
+            "write_at": "internal/reviewaudit/runtime_install_test.go:81",
             "file": {
               "role": "destination",
               "path": "base + \".known_hosts\""
@@ -18331,42 +18340,42 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "internal/reviewaudit/runtime_install_test.go:25",
+              "location": "internal/reviewaudit/runtime_install_test.go:29",
               "meaning": "Табличные проверки",
               "fact": "Каждый ошибочный комплект проходит отдельный подтест.",
               "result": "checked"
             },
             {
               "word": "Install",
-              "location": "internal/reviewaudit/runtime_install_test.go:38",
+              "location": "internal/reviewaudit/runtime_install_test.go:43",
               "meaning": "Штатный установщик",
               "fact": "Диагностика проверяется на вызове installRuntimeProfile.",
               "result": "checked"
             },
             {
               "word": "Managed",
-              "location": "internal/reviewaudit/runtime_install_test.go:32",
+              "location": "internal/reviewaudit/runtime_install_test.go:36",
               "meaning": "Системный комплект",
               "fact": "Тест передаёт runtimeProfileBundle в чистый временный системный корень.",
               "result": "checked"
             },
             {
               "word": "Runtime",
-              "location": "internal/reviewaudit/runtime_install_test.go:26",
+              "location": "internal/reviewaudit/runtime_install_test.go:30",
               "meaning": "Профиль независимой проверки",
               "fact": "Тест создаёт RuntimeClient для local или team.",
               "result": "checked"
             },
             {
               "word": "Profile",
-              "location": "internal/reviewaudit/runtime_install_test.go:33",
+              "location": "internal/reviewaudit/runtime_install_test.go:37",
               "meaning": "Профиль в устанавливаемом комплекте",
               "fact": "Поле Profile сериализуется со строкой origin и открытым материалом.",
               "result": "checked"
             },
             {
               "word": "Names",
-              "location": "internal/reviewaudit/runtime_install_test.go:38",
+              "location": "internal/reviewaudit/runtime_install_test.go:43",
               "meaning": "Называет поле в сообщении",
               "fact": "Утверждение требует префикс tc.field с двоеточием.",
               "result": "checked"
@@ -18380,7 +18389,7 @@
             },
             {
               "word": "Bundle",
-              "location": "internal/reviewaudit/runtime_install_test.go:32",
+              "location": "internal/reviewaudit/runtime_install_test.go:36",
               "meaning": "Комплект установки",
               "fact": "Проверка получает готовый JSON, а не отдельно заданные параметры валидатора.",
               "result": "checked"
@@ -19317,6 +19326,2592 @@
             ]
           },
           "kind": "flow"
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:27#runtimeStatus",
+          "location": "tools/agentctl/attest_client.go:27",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает строку состояния local (доступный Unix-сокет и подписант) или team (наличие профиля, адрес, закрепление узла и подписант). Опциональный незарегистрированный профиль даёт пустую строку и nil.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Status"
+            ],
+            "actual": "Sprintf",
+            "actual_at": "tools/agentctl/attest_client.go:53",
+            "proof": {
+              "expression": "fmt.Sprintf(\"независимая проверка team: профиль службы %s:%d и ключ узла найдены, подписант %s\", profile.Host, profile.Port, profile.Runner)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:53",
+                    "quote": "fmt.Sprintf(\"независимая проверка team: профиль службы %s:%d и ключ узла найдены, подписант %s\", profile.Host, profile.Port, profile.Runner)",
+                    "value": "profile.Host",
+                    "text": "Для team статус сообщает параметры системного профиля независимой проверки."
+                  }
+                },
+                {
+                  "word": "Status",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:53",
+                    "quote": "fmt.Sprintf(\"независимая проверка team: профиль службы %s:%d и ключ узла найдены, подписант %s\", profile.Host, profile.Port, profile.Runner)",
+                    "value": "profile.Runner",
+                    "text": "Статус указывает выбранного подписанта и сведения о конфигурации."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Status",
+            "returned": "fmt.Sprintf(\"независимая проверка team: профиль службы %s:%d и ключ узла найдены, подписант %s\", profile.Host, profile.Port, profile.Runner)",
+            "return_at": "tools/agentctl/attest_client.go:53",
+            "consumer": "Ветка attest-status без пробы получает msg и печатает его после проверки ошибки.",
+            "consumer_at": "tools/agentctl/main.go:671",
+            "facts": [
+              {
+                "location": "tools/agentctl/main.go:351",
+                "quote": "msg, err = runtimeStatus(*dir, *optional)",
+                "value": "msg",
+                "text": "Без флага probe команда получает результат runtimeStatus."
+              },
+              {
+                "location": "tools/agentctl/main.go:671",
+                "quote": "fmt.Println(msg)",
+                "value": "msg",
+                "text": "CLI печатает сообщение."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:27#runtimeStatus",
+          "location": "tools/agentctl/attest_client.go:27",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Читает системный профиль и сведения о сокете. В local открывает и закрывает диагностическое подключение без отправки назначения; файловые записи и JSON отчёта этот вход не меняет."
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:56#requestManagedRuntime",
+          "location": "tools/agentctl/attest_client.go:56",
+          "check": "writes",
+          "result": "pending",
+          "observation": "В управляемом запросе JSON назначения уходит в сокет local или в stdin SSH. Клиент лишь проверяет привязку и возвращает evidence; подписи и постоянный отчёт проверяются вызывающим приёмщиком.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_client.go:57",
+                "text": "Каким наблюдением подтверждаются точные байты исходного назначения, полученные службой именно через выбранный канал, и отсутствие изменения отчёта на этой стадии?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:73#probeRuntime",
+          "location": "tools/agentctl/attest_client.go:73",
+          "check": "result",
+          "result": "checked",
+          "observation": "Строка подтверждает готовность после проверки подписанной пары квитанций, указывая режима и подписанта. При ошибке транспорта, профиля или верификации статус успеха не возвращается.",
+          "object_comparison": {
+            "expected": [
+              "probe",
+              "Runtime"
+            ],
+            "actual": "Sprintf",
+            "actual_at": "tools/agentctl/attest_client.go:88",
+            "proof": {
+              "expression": "fmt.Sprintf(\"независимая проверка %s: %s подтвердил запись и результат с отрицательными контролями\", profile.Mode, profile.Runner)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "probe",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:88",
+                    "quote": "fmt.Sprintf(\"независимая проверка %s: %s подтвердил запись и результат с отрицательными контролями\", profile.Mode, profile.Runner)",
+                    "value": "profile.Runner",
+                    "text": "Сообщение относится к успешной проверке подписанного ответа этого проверяющего."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:88",
+                    "quote": "fmt.Sprintf(\"независимая проверка %s: %s подтвердил запись и результат с отрицательными контролями\", profile.Mode, profile.Runner)",
+                    "value": "profile.Mode",
+                    "text": "Отражает фактический режим проекта."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Runtime",
+            "returned": "fmt.Sprintf(\"независимая проверка %s: %s подтвердил запись и результат с отрицательными контролями\", profile.Mode, profile.Runner)",
+            "return_at": "tools/agentctl/attest_client.go:88",
+            "consumer": "Ветка attest-status --probe печатает сообщение только после успешной проверки.",
+            "consumer_at": "tools/agentctl/main.go:671",
+            "facts": [
+              {
+                "location": "tools/agentctl/attest_client.go:85",
+                "quote": "reviewaudit.VerifyManagedRuntimeProbe(root, profile.Runner, packet, binding)",
+                "value": "packet",
+                "text": "Сообщение разрешается после проверки подлинности и принадлежности квитанций."
+              },
+              {
+                "location": "tools/agentctl/main.go:349",
+                "quote": "msg, err = probeRuntime(*dir, signingSocket)",
+                "value": "msg",
+                "text": "CLI вызывает пробу при явном флаге."
+              },
+              {
+                "location": "tools/agentctl/main.go:671",
+                "quote": "fmt.Println(msg)",
+                "value": "msg",
+                "text": "Результат выводится стандартным CLI."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:73#probeRuntime",
+          "location": "tools/agentctl/attest_client.go:73",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Проверка готовности отправляет запрос по выбранному каналу. При проверке ответа штатный верификатор пишет временный payload.sig с правами 0600, передаёт путь в ssh-keygen -Y verify и вызывает очистку после возврата. Системный профиль и ключи клиента не изменяются.",
+          "object_comparison": {
+            "expected": [
+              "probe",
+              "Runtime"
+            ],
+            "actual": "sig",
+            "actual_at": "internal/reviewaudit/naming_runtime.go:323",
+            "proof": {
+              "words": [
+                {
+                  "word": "probe",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime.go:323",
+                    "quote": "os.WriteFile(sig, []byte(proof.Signature), 0600)",
+                    "value": "sig",
+                    "text": "Временный файл нужен для проверки квитанции готовности."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime.go:323",
+                    "quote": "os.WriteFile(sig, []byte(proof.Signature), 0600)",
+                    "value": "sig",
+                    "text": "Временный файл нужен для проверки квитанции готовности."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Runtime",
+            "target": "sig",
+            "value": "[]byte(proof.Signature)",
+            "write_at": "internal/reviewaudit/naming_runtime.go:323",
+            "file": {
+              "role": "destination",
+              "path": "sig"
+            },
+            "calls": [
+              {
+                "at": "tools/agentctl/attest_client.go:85",
+                "declaration": "internal/reviewaudit/runtime_assignment.go:73",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "root"
+                  },
+                  {
+                    "parameter": "runner",
+                    "argument": "profile.Runner"
+                  },
+                  {
+                    "parameter": "packet",
+                    "argument": "packet"
+                  },
+                  {
+                    "parameter": "expected",
+                    "argument": "binding"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/runtime_assignment.go:81",
+                "declaration": "internal/reviewaudit/runtime_assignment.go:85",
+                "bindings": [
+                  {
+                    "parameter": "allowed",
+                    "argument": "trust.allowed"
+                  },
+                  {
+                    "parameter": "runner",
+                    "argument": "runner"
+                  },
+                  {
+                    "parameter": "packet",
+                    "argument": "packet"
+                  },
+                  {
+                    "parameter": "expected",
+                    "argument": "expected"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/runtime_assignment.go:122",
+                "declaration": "internal/reviewaudit/naming_runtime.go:316",
+                "bindings": [
+                  {
+                    "parameter": "proof",
+                    "argument": "proof"
+                  },
+                  {
+                    "parameter": "trust",
+                    "argument": "&trust"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:91#runtimeProbeExchange",
+          "location": "tools/agentctl/attest_client.go:91",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Обменивается синтетическим запросом с настроенной службой, проверяет статус и привязку возвращённой сессии. Возвращает сырые квитанции и ожидаемую тестовую привязку для отдельной проверки подписей.",
+          "symbol": "runtimeProbeExchange",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_client.go:99",
+              "meaning": "Запрос независимого наблюдения",
+              "fact": "Запрашивается текущий проект и роль review.",
+              "result": "checked"
+            },
+            {
+              "word": "Probe",
+              "location": "tools/agentctl/attest_client.go:99",
+              "meaning": "Отдельная проверка готовности",
+              "fact": "Создаётся собственный номер назначения и устанавливается Probe=true.",
+              "result": "checked"
+            },
+            {
+              "word": "Exchange",
+              "location": "tools/agentctl/attest_client.go:100",
+              "meaning": "Обмен по выбранному транспорту",
+              "fact": "Передаёт запрос и получает тело ответа.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:91#runtimeProbeExchange",
+          "location": "tools/agentctl/attest_client.go:91",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возврат содержит (json.RawMessage, RuntimeAttestation, error). Квитанции и привязка идут вместе в проверку готовности; срок транспорта ограничен 18 секундами.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Probe",
+              "Exchange"
+            ],
+            "actual": "Evidence",
+            "actual_at": "tools/agentctl/attest_client.go:115",
+            "proof": {
+              "expression": "response.Evidence",
+              "type": "json.RawMessage",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:115",
+                    "quote": "return response.Evidence, binding, nil",
+                    "value": "response.Evidence",
+                    "text": "Возвращаются необработанные квитанции ответа службы."
+                  }
+                },
+                {
+                  "word": "Probe",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:105",
+                    "quote": "decodeRuntimeJSON(body, &response)",
+                    "value": "response",
+                    "text": "Ответ декодируется после отправки синтетического запроса."
+                  }
+                },
+                {
+                  "word": "Exchange",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:115",
+                    "quote": "return response.Evidence, binding, nil",
+                    "value": "response.Evidence",
+                    "text": "Полученное тело формирует первый компонент результата обмена."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Exchange",
+            "returned": "response.Evidence",
+            "return_at": "tools/agentctl/attest_client.go:115",
+            "consumer": "probeRuntime передаёт packet и binding штатному верификатору тестовой квитанции.",
+            "consumer_at": "tools/agentctl/attest_client.go:85",
+            "flow": {
+              "caller": "tools/agentctl/attest_client.go:73",
+              "call_at": "tools/agentctl/attest_client.go:81",
+              "value": "packet",
+              "use_expression": "packet"
+            },
+            "facts": [
+              {
+                "location": "tools/agentctl/attest_client.go:113",
+                "quote": "Project: req.Project, Assignment: req.Assignment, Session: response.Session, Probe: true",
+                "value": "response.Session",
+                "text": "Сессия связывается с исходным проектом и назначением пробы."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:91#runtimeProbeExchange",
+          "location": "tools/agentctl/attest_client.go:91",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Прямой транспорт выбирается между Unix-сокетом и SSH; на этом входе передаётся JSON назначения с Probe=true. Проверка подписи и построение системного статуса выполняются вызывающим.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_client.go:100",
+                "text": "Каким наблюдением подтверждаются точные байты исходного назначения, полученные службой именно через выбранный канал, и отсутствие изменения отчёта на этой стадии?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:118#managedRuntimeExchange",
+          "location": "tools/agentctl/attest_client.go:118",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Сериализует назначение в JSON и выбирает ровно один транспорт по системному профилю. Возвращает сырое тело ответа или ошибку транспорта.",
+          "symbol": "managedRuntimeExchange",
+          "word_checks": [
+            {
+              "word": "managed",
+              "location": "tools/agentctl/attest_client.go:123",
+              "meaning": "Выбор транспорта из системного профиля",
+              "fact": "Режим приходит полем profile.Mode.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_client.go:119",
+              "meaning": "Протокол независимого прогона",
+              "fact": "Кодирует runtimeRequest в JSON.",
+              "result": "checked"
+            },
+            {
+              "word": "Exchange",
+              "location": "tools/agentctl/attest_client.go:125",
+              "meaning": "Передача и возврат тела ответа",
+              "fact": "Вызывает один из двух транспортных обработчиков и возвращает его байты.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:118#managedRuntimeExchange",
+          "location": "tools/agentctl/attest_client.go:118",
+          "check": "result",
+          "result": "checked",
+          "observation": "В local возвращает ответ Unix-сокета, в team ответ SSH; прочие режимы возвращают ошибку. Успешные байты поступают в строгий декодер вызывающего.",
+          "object_comparison": {
+            "expected": [
+              "managed",
+              "Runtime",
+              "Exchange"
+            ],
+            "actual": "requestRuntimeSocket",
+            "actual_at": "tools/agentctl/attest_client.go:125",
+            "proof": {
+              "expression": "requestRuntimeSocket(ctx, profile.Socket, body)",
+              "type": "[]byte",
+              "words": [
+                {
+                  "word": "managed",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:125",
+                    "quote": "requestRuntimeSocket(ctx, profile.Socket, body)",
+                    "value": "profile.Socket",
+                    "text": "Local адрес выбирается из системного профиля."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:119",
+                    "quote": "body, err := json.Marshal(req)",
+                    "value": "req",
+                    "text": "Исходные данные отправки принадлежат runtimeRequest."
+                  }
+                },
+                {
+                  "word": "Exchange",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:125",
+                    "quote": "return requestRuntimeSocket(ctx, profile.Socket, body)",
+                    "value": "requestRuntimeSocket(ctx, profile.Socket, body)",
+                    "text": "Обмен возвращает ответ транспорта без декодирования."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Exchange",
+            "returned": "requestRuntimeSocket(ctx, profile.Socket, body)",
+            "return_at": "tools/agentctl/attest_client.go:125",
+            "consumer": "requestManagedRuntime передаёт полученный reply в проверку ответа.",
+            "consumer_at": "tools/agentctl/attest_client.go:61",
+            "flow": {
+              "caller": "tools/agentctl/attest_client.go:56",
+              "call_at": "tools/agentctl/attest_client.go:57",
+              "value": "reply",
+              "use_expression": "reply"
+            },
+            "facts": [
+              {
+                "location": "tools/agentctl/attest_client.go:127",
+                "quote": "return requestRuntimeSSH(ctx, profile, identitySocket, body)",
+                "value": "requestRuntimeSSH(ctx, profile, identitySocket, body)",
+                "text": "В team возвращается тело другого штатного транспорта."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:118#managedRuntimeExchange",
+          "location": "tools/agentctl/attest_client.go:118",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Функция выбирает канал по profile.Mode. В обоих случаях отправляется одно и то же закодированное назначение; запись аудита происходит после проверки ответа.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_client.go:125",
+                "text": "Каким наблюдением подтверждаются точные байты исходного назначения, полученные службой именно через выбранный канал, и отсутствие изменения отчёта на этой стадии?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:133#requestRuntimeSocket",
+          "location": "tools/agentctl/attest_client.go:133",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Передаёт назначение через Unix-сокет, завершает направление записи и читает ограниченный ответ. Различает отказ подключения, ошибки обмена, отсутствие результата и превышение размера.",
+          "symbol": "requestRuntimeSocket",
+          "word_checks": [
+            {
+              "word": "request",
+              "location": "tools/agentctl/attest_client.go:148",
+              "meaning": "Отправить назначение",
+              "fact": "Записывает тело в локальное подключение и завершает ввод.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_client.go:156",
+              "meaning": "Прочитать ответ независимой службы",
+              "fact": "Лимитируется содержимое ответа протокола.",
+              "result": "checked"
+            },
+            {
+              "word": "Socket",
+              "location": "tools/agentctl/attest_client.go:135",
+              "meaning": "Локальный Unix-сокет",
+              "fact": "Транспорт задан как unix с путём socket.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:133#requestRuntimeSocket",
+          "location": "tools/agentctl/attest_client.go:133",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает []byte и статус чтения. Отклоняет пустой ответ или превышение границы и не выдаёт байты при распознанной отмене на стадии чтения. При отмене до подключения ошибка теперь сохраняет причину контекста.",
+          "object_comparison": {
+            "expected": [
+              "request",
+              "Runtime",
+              "Socket"
+            ],
+            "actual": "response",
+            "actual_at": "tools/agentctl/attest_client.go:166",
+            "proof": {
+              "expression": "response",
+              "type": "[]byte",
+              "words": [
+                {
+                  "word": "request",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:156",
+                    "quote": "response, err := io.ReadAll(io.LimitReader(conn, maxRuntimeResponse+1))",
+                    "value": "response",
+                    "text": "Операция запроса выдаёт прочитанные байты."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:156",
+                    "quote": "io.LimitReader(conn, maxRuntimeResponse+1)",
+                    "value": "io.LimitReader(conn, maxRuntimeResponse+1)",
+                    "text": "Действует лимит протокольного ответа."
+                  }
+                },
+                {
+                  "word": "Socket",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:135",
+                    "quote": "conn, err := dialer.DialContext(ctx, \"unix\", socket)",
+                    "value": "socket",
+                    "text": "Поток ответа принадлежит запрошенному Unix-сокету."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Socket",
+            "returned": "response",
+            "return_at": "tools/agentctl/attest_client.go:166",
+            "consumer": "Диспетчер транспорта напрямую возвращает байты вызывающему.",
+            "consumer_at": "tools/agentctl/attest_client.go:125",
+            "flow": {
+              "caller": "tools/agentctl/attest_client.go:118",
+              "call_at": "tools/agentctl/attest_client.go:125",
+              "value": "",
+              "use_expression": "requestRuntimeSocket(ctx, profile.Socket, body)"
+            },
+            "facts": []
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:133#requestRuntimeSocket",
+          "location": "tools/agentctl/attest_client.go:133",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Запись conn.Write(body) отправляет байты назначения, а CloseWrite сообщает границу ввода. Это запись в поток Unix-сокета, отчёт и профиль клиента не редактируются.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_client.go:148",
+                "text": "Каким наблюдением подтверждаются точные байты исходного назначения, полученные службой именно через выбранный канал, и отсутствие изменения отчёта на этой стадии?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:169#requestRuntimeSSH",
+          "location": "tools/agentctl/attest_client.go:169",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Отправляет назначение по SSH с исправным закреплением узла, без конфигурации пользователя и без пересылки агента. Возвращает ограниченный stdout службы или диагностику подключения.",
+          "symbol": "requestRuntimeSSH",
+          "word_checks": [
+            {
+              "word": "request",
+              "location": "tools/agentctl/attest_client.go:180",
+              "meaning": "Передать назначение",
+              "fact": "Штатный ssh получает исходное тело запроса через stdin.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_client.go:182",
+              "meaning": "Ответ службы независимой проверки",
+              "fact": "Стандартный вывод принимается в ограниченный runtimeResponseBuffer.",
+              "result": "checked"
+            },
+            {
+              "word": "SSH",
+              "location": "tools/agentctl/attest_client.go:170",
+              "meaning": "Транспорт SSH",
+              "fact": "Вызван штатный /usr/bin/ssh с закреплённым известным узлом.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:169#requestRuntimeSSH",
+          "location": "tools/agentctl/attest_client.go:169",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает полное содержимое stdout как []byte только при успешном завершении, если ответ непуст, в пределах лимита и контекст ещё действует.",
+          "object_comparison": {
+            "expected": [
+              "request",
+              "Runtime",
+              "SSH"
+            ],
+            "actual": "Bytes",
+            "actual_at": "tools/agentctl/attest_client.go:197",
+            "proof": {
+              "expression": "out.body.Bytes()",
+              "type": "[]byte",
+              "words": [
+                {
+                  "word": "request",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:197",
+                    "quote": "return out.body.Bytes(), nil",
+                    "value": "out.body.Bytes()",
+                    "text": "Ответ назначения берётся из накопленного stdout."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:183",
+                    "quote": "cmd.Stdout = &out",
+                    "value": "out",
+                    "text": "Stdout направлен в ограниченный буфер протокола."
+                  }
+                },
+                {
+                  "word": "SSH",
+                  "role": "source",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:197",
+                    "quote": "return out.body.Bytes(), nil",
+                    "value": "out.body.Bytes()",
+                    "text": "Успешные байты возвращаются после завершения процесса SSH."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "SSH",
+            "returned": "out.body.Bytes()",
+            "return_at": "tools/agentctl/attest_client.go:197",
+            "consumer": "Диспетчер транспорта возвращает те же байты для team.",
+            "consumer_at": "tools/agentctl/attest_client.go:127",
+            "flow": {
+              "caller": "tools/agentctl/attest_client.go:118",
+              "call_at": "tools/agentctl/attest_client.go:127",
+              "value": "",
+              "use_expression": "requestRuntimeSSH(ctx, profile, identitySocket, body)"
+            },
+            "facts": [
+              {
+                "location": "tools/agentctl/attest_client.go:170",
+                "quote": "exec.CommandContext(ctx, \"/usr/bin/ssh\", \"-F\", \"/dev/null\", \"-T\",",
+                "value": "\"/usr/bin/ssh\"",
+                "text": "Это stdout процесса системного клиента SSH."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:169#requestRuntimeSSH",
+          "location": "tools/agentctl/attest_client.go:169",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Запрос передаётся как stdin внешнему SSH-процессу. Проверяемый постоянный артефакт готовится после возвращения результата, а не этой функцией.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_client.go:180",
+                "text": "Каким наблюдением подтверждаются точные байты исходного назначения, полученные службой именно через выбранный канал, и отсутствие изменения отчёта на этой стадии?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:214#runtimeTeamNoResponse",
+          "location": "tools/agentctl/attest_client.go:214",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Создаёт ошибку для ситуации, когда командная служба закрыла соединение и не предоставила тело ответа.",
+          "symbol": "runtimeTeamNoResponse",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_client.go:215",
+              "meaning": "Служба независимого прогона",
+              "fact": "Сообщение адресует командную службу по конкретному host.",
+              "result": "checked"
+            },
+            {
+              "word": "Team",
+              "location": "tools/agentctl/attest_client.go:215",
+              "meaning": "Командная конфигурация",
+              "fact": "В сообщении назван командный режим.",
+              "result": "checked"
+            },
+            {
+              "word": "No",
+              "location": "tools/agentctl/attest_client.go:215",
+              "meaning": "Не получено",
+              "fact": "Причина указывает обмен без тела ответа.",
+              "result": "checked"
+            },
+            {
+              "word": "Response",
+              "location": "tools/agentctl/attest_client.go:215",
+              "meaning": "Ответ службы",
+              "fact": "Диагноз предписывает проверить состояние службы и повторить.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:214#runtimeTeamNoResponse",
+          "location": "tools/agentctl/attest_client.go:214",
+          "check": "result",
+          "result": "checked",
+          "observation": "Всегда возвращает error с пояснением про отсутствие ответа и выбранный узел. Потребитель передаёт её как ошибку транспорта.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Team",
+              "No",
+              "Response"
+            ],
+            "actual": "Errorf",
+            "actual_at": "tools/agentctl/attest_client.go:215",
+            "proof": {
+              "expression": "fmt.Errorf(\"командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон\", host)",
+              "type": "error",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:215",
+                    "quote": "fmt.Errorf(\"командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон\", host)",
+                    "value": "host",
+                    "text": "Ошибка относится к адресу службы независимой проверки."
+                  }
+                },
+                {
+                  "word": "Team",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:215",
+                    "quote": "fmt.Errorf(\"командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон\", host)",
+                    "value": "fmt.Errorf(\"командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон\", host)",
+                    "text": "Строка прямо указывает командный режим."
+                  }
+                },
+                {
+                  "word": "No",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:215",
+                    "quote": "fmt.Errorf(\"командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон\", host)",
+                    "value": "fmt.Errorf(\"командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон\", host)",
+                    "text": "В строке указано отсутствие ответа."
+                  }
+                },
+                {
+                  "word": "Response",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client.go:215",
+                    "quote": "fmt.Errorf(\"командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон\", host)",
+                    "value": "fmt.Errorf(\"командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон\", host)",
+                    "text": "Результат соответствует конкретная диагностика вместо сырых квитанций."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Response",
+            "returned": "fmt.Errorf(\"командная служба %s закрыла подключение без ответа, проверьте службу и повторите прогон\", host)",
+            "return_at": "tools/agentctl/attest_client.go:215",
+            "consumer": "SSH-ветка возвращает эту ошибку при пустом stdout.",
+            "consumer_at": "tools/agentctl/attest_client.go:195",
+            "flow": {
+              "caller": "tools/agentctl/attest_client.go:169",
+              "call_at": "tools/agentctl/attest_client.go:195",
+              "value": "",
+              "use_expression": "runtimeTeamNoResponse(profile.Host)"
+            },
+            "facts": []
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:214#runtimeTeamNoResponse",
+          "location": "tools/agentctl/attest_client.go:214",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Форматирует только диагностическую строку из host и возвращает error; файл, сокет и состояние клиента не меняет."
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:223#runtimeResponseBuffer.Write",
+          "location": "tools/agentctl/attest_client.go:223",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Реализация io.Writer для ограниченного буфера ответа. При превышении остатка записывает флаг, возвращает нулевой счётчик и ошибку, а тело оставляет прежним.",
+          "symbol": "Write",
+          "word_checks": [
+            {
+              "word": "Write",
+              "location": "tools/agentctl/attest_client.go:228",
+              "meaning": "Записать байты в буфер",
+              "fact": "При допустимой длине передаёт весь фрагмент bytes.Buffer.Write; при превышении устанавливает exceeded.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:223#runtimeResponseBuffer.Write",
+          "location": "tools/agentctl/attest_client.go:223",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает (int, error) от записи в bytes.Buffer либо (0, error) при превышении доступного объёма. Внешний потребитель получает io.Writer через cmd.Stdout.",
+          "object_comparison": {
+            "expected": [],
+            "actual": "Write",
+            "actual_at": "tools/agentctl/attest_client.go:228",
+            "no_expectation_reason": "Имя Write состоит из действия; прикладного объекта результата оно не называет."
+          },
+          "result_evidence": {
+            "word": "",
+            "returned": "b.body.Write(p)",
+            "return_at": "tools/agentctl/attest_client.go:228",
+            "consumer": "os/exec пишет stdout через переданный runtimeResponseBuffer как io.Writer.",
+            "consumer_at": "tools/agentctl/attest_client.go:183",
+            "facts": [
+              {
+                "location": "tools/agentctl/attest_client.go:223",
+                "quote": "func (b *runtimeResponseBuffer) Write(p []byte) (int, error)",
+                "value": "(int, error)",
+                "text": "Метод объявляет счётчик и ошибку."
+              },
+              {
+                "location": "tools/agentctl/attest_client.go:228",
+                "quote": "return b.body.Write(p)",
+                "value": "b.body.Write(p)",
+                "text": "Успешный путь напрямую передаёт оба значения bytes.Buffer."
+              },
+              {
+                "location": "tools/agentctl/attest_client.go:183",
+                "quote": "cmd.Stdout = &out",
+                "value": "&out",
+                "text": "Stdout получает указатель на тот же ограниченный буфер."
+              },
+              {
+                "location": "tools/agentctl/attest_client.go:226",
+                "quote": "return 0, errors.New(\"ответ службы проверки слишком большой\")",
+                "value": "0",
+                "text": "Отказ не принимает часть фрагмента."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client.go:223#runtimeResponseBuffer.Write",
+          "location": "tools/agentctl/attest_client.go:223",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Функция добавляет байты в body при успехе либо записывает exceeded=true на переполнении. SSH получает тот же экземпляр через cmd.Stdout и после cmd.Run читает exceeded и body.Bytes.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_client.go:228",
+                "text": "Как проследить записанный флаг и тело того же экземпляра от динамического io.Writer в os/exec до чтения out.exceeded и out.body после завершения процесса?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:20#TestManagedAttestationBindsResponseToRequest",
+          "location": "tools/agentctl/attest_client_test.go:20",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Принимает штатный по полям ответ и сохраняет точный JSON evidence. Проверяет отказ для другого проекта, задачи, SHA, назначения, роли и сессии автора.",
+          "symbol": "TestManagedAttestationBindsResponseToRequest",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "tools/agentctl/attest_client_test.go:36",
+              "meaning": "Тестовое утверждение",
+              "fact": "Проверяет неизменность возвращённых evidence при корректном ответе.",
+              "result": "checked"
+            },
+            {
+              "word": "Managed",
+              "location": "tools/agentctl/attest_client_test.go:22",
+              "meaning": "Управляемый проект",
+              "fact": "Непустой Project включает сверку проектных полей ответа.",
+              "result": "checked"
+            },
+            {
+              "word": "Attestation",
+              "location": "tools/agentctl/attest_client_test.go:26",
+              "meaning": "Независимые наблюдения",
+              "fact": "Ответ содержит тестовый JSON Evidence и отдельную сессию.",
+              "result": "checked"
+            },
+            {
+              "word": "Binds",
+              "location": "tools/agentctl/attest_client_test.go:52",
+              "meaning": "Проверяет принадлежность",
+              "fact": "Изменённое отдельно поле назначения или режима ответа должно привести к отказу.",
+              "result": "checked"
+            },
+            {
+              "word": "Response",
+              "location": "tools/agentctl/attest_client_test.go:50",
+              "meaning": "Ответ наблюдателя",
+              "fact": "Подтест меняет копию исходного runtimeResponse.",
+              "result": "checked"
+            },
+            {
+              "word": "To",
+              "location": "tools/agentctl/attest_client_test.go:52",
+              "meaning": "Сверка с постоянным входом",
+              "fact": "Неизменённый req сравнивается с каждым новым ответом.",
+              "result": "checked"
+            },
+            {
+              "word": "Request",
+              "location": "tools/agentctl/attest_client_test.go:22",
+              "meaning": "Исходное назначение",
+              "fact": "Запрос задаёт проект, задачу, SHA, роль и идентификатор назначения.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:20#TestManagedAttestationBindsResponseToRequest",
+          "location": "tools/agentctl/attest_client_test.go:20",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Тест сообщает исход через *testing.T и не возвращает прикладного результата."
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:20#TestManagedAttestationBindsResponseToRequest",
+          "location": "tools/agentctl/attest_client_test.go:20",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Изменяет только локальную копию ответа и создаёт необработанный JSON в памяти; файлы, транспорт и общий отчёт тест не меняет."
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:62#TestManagedAttestationUsesLocalSocket",
+          "location": "tools/agentctl/attest_client_test.go:62",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Начинает слушать реальный Unix-сокет и отправляет через обычный клиенский вход назначение. Проверяет получение ожидаемой квитанции ответа и завершение тестовой службы.",
+          "symbol": "TestManagedAttestationUsesLocalSocket",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "tools/agentctl/attest_client_test.go:98",
+              "meaning": "Тестовый прогон",
+              "fact": "Требует подлинный ответ своей тестовой Unix-службы.",
+              "result": "checked"
+            },
+            {
+              "word": "Managed",
+              "location": "tools/agentctl/attest_client_test.go:94",
+              "meaning": "Управляемый маршрут",
+              "fact": "Вызывает requestManagedRuntime с профилем local.",
+              "result": "checked"
+            },
+            {
+              "word": "Attestation",
+              "location": "tools/agentctl/attest_client_test.go:87",
+              "meaning": "Назначение и наблюдения",
+              "fact": "Передаёт задачу, проект, роль и полный SHA и разбирает JSON evidence.",
+              "result": "checked"
+            },
+            {
+              "word": "Uses",
+              "location": "tools/agentctl/attest_client_test.go:94",
+              "meaning": "Фактически использует клиент",
+              "fact": "Вызов проходит штатный вычислитель ответа.",
+              "result": "checked"
+            },
+            {
+              "word": "Local",
+              "location": "tools/agentctl/attest_client_test.go:93",
+              "meaning": "Локальный режим",
+              "fact": "Клиентский профиль явно имеет Mode local.",
+              "result": "checked"
+            },
+            {
+              "word": "Socket",
+              "location": "tools/agentctl/attest_client_test.go:69",
+              "meaning": "Настоящий Unix-сокет",
+              "fact": "Тест открывает listener с путём из временного каталога.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:62#TestManagedAttestationUsesLocalSocket",
+          "location": "tools/agentctl/attest_client_test.go:62",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Тест сообщает исход через *testing.T и не возвращает прикладного результата."
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:62#TestManagedAttestationUsesLocalSocket",
+          "location": "tools/agentctl/attest_client_test.go:62",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Тест создаёт временный каталог и Unix listener, отправляет протокольный запрос, затем закрывает listener и отложенно удаляет каталог. Очистка касается только одноразовой фикстуры.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Managed",
+              "Attestation",
+              "Uses",
+              "Local",
+              "Socket"
+            ],
+            "actual": "dir",
+            "actual_at": "tools/agentctl/attest_client_test.go:67",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:67",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Managed",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:67",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Attestation",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:67",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Uses",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:67",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Local",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:67",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Socket",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:67",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Socket",
+            "target": "dir",
+            "value": "os.RemoveAll(dir)",
+            "write_at": "tools/agentctl/attest_client_test.go:67",
+            "file": {
+              "role": "destination",
+              "path": "dir"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:103#TestAttestReportsSocketClosedWithoutResponse",
+          "location": "tools/agentctl/attest_client_test.go:103",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Служебная сторона принимает и прочитывает запрос, затем закрывает соединение без единого ответа. Клиент не получает evidence и возвращает точную диагностику.",
+          "symbol": "TestAttestReportsSocketClosedWithoutResponse",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "tools/agentctl/attest_client_test.go:137",
+              "meaning": "Проверка диагностического отказа",
+              "fact": "Требует совпадения сообщения при отсутствии bytes Evidence.",
+              "result": "checked"
+            },
+            {
+              "word": "Attest",
+              "location": "tools/agentctl/attest_client_test.go:133",
+              "meaning": "Обычный вход независимой проверки",
+              "fact": "Использует requestManagedRuntime с локальным маршрутом.",
+              "result": "checked"
+            },
+            {
+              "word": "Reports",
+              "location": "tools/agentctl/attest_client_test.go:137",
+              "meaning": "Называет причину отказа",
+              "fact": "Сравнивается фраза о закрытии без ответа.",
+              "result": "checked"
+            },
+            {
+              "word": "Socket",
+              "location": "tools/agentctl/attest_client_test.go:110",
+              "meaning": "Unix-сокет",
+              "fact": "Создаётся и открывается отдельный listener.",
+              "result": "checked"
+            },
+            {
+              "word": "Closed",
+              "location": "tools/agentctl/attest_client_test.go:123",
+              "meaning": "Закрытие соединения на стороне службы",
+              "fact": "Тестовая сторона закрывает принятое соединение после чтения ввода.",
+              "result": "checked"
+            },
+            {
+              "word": "Without",
+              "location": "tools/agentctl/attest_client_test.go:125",
+              "meaning": "Ничего не отправляет",
+              "fact": "После приёма запроса сервер читает в io.Discard и не пишет ответ.",
+              "result": "checked"
+            },
+            {
+              "word": "Response",
+              "location": "tools/agentctl/attest_client_test.go:137",
+              "meaning": "Нет данных ответа",
+              "fact": "Клиент получает пустое evidence и специальную диагностику.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:103#TestAttestReportsSocketClosedWithoutResponse",
+          "location": "tools/agentctl/attest_client_test.go:103",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Тест сообщает исход через *testing.T и не возвращает прикладного результата."
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:103#TestAttestReportsSocketClosedWithoutResponse",
+          "location": "tools/agentctl/attest_client_test.go:103",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Создаёт listener во временной области и удаляет каталог отложенным RemoveAll после закрытия. Проверяемый EOF вызывается закрытием подключения без записи ответа.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Attest",
+              "Reports",
+              "Socket",
+              "Closed",
+              "Without",
+              "Response"
+            ],
+            "actual": "dir",
+            "actual_at": "tools/agentctl/attest_client_test.go:108",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:108",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Attest",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:108",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Reports",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:108",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Socket",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:108",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Closed",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:108",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Without",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:108",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                },
+                {
+                  "word": "Response",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_client_test.go:108",
+                    "quote": "defer os.RemoveAll(dir)",
+                    "value": "dir",
+                    "text": "Удаляется одноразовый каталог Unix-сокета теста."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Response",
+            "target": "dir",
+            "value": "os.RemoveAll(dir)",
+            "write_at": "tools/agentctl/attest_client_test.go:108",
+            "file": {
+              "role": "destination",
+              "path": "dir"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:142#answerRuntimeTestRequest",
+          "location": "tools/agentctl/attest_client_test.go:142",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Читает назначение клиента из тестового Unix-сокета, связывает с ним синтетическое наблюдение и отправляет ответ по тому же соединению.",
+          "symbol": "answerRuntimeTestRequest",
+          "word_checks": [
+            {
+              "word": "answer",
+              "location": "tools/agentctl/attest_client_test.go:168",
+              "meaning": "Ответить на прочитанное назначение",
+              "fact": "Кодирует и отправляет JSON runtimeResponse в принятое соединение.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_client_test.go:160",
+              "meaning": "Обмен наблюдениями",
+              "fact": "Формирует RuntimeAttestation, связанную с исходным назначением.",
+              "result": "checked"
+            },
+            {
+              "word": "Test",
+              "location": "tools/agentctl/attest_client_test.go:166",
+              "meaning": "Синтетическое наблюдение",
+              "fact": "Возвращает evidence с объектом socket-fixture.",
+              "result": "checked"
+            },
+            {
+              "word": "Request",
+              "location": "tools/agentctl/attest_client_test.go:156",
+              "meaning": "Входной запрос",
+              "fact": "Декодирует прочитанное тело в runtimeRequest.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:142#answerRuntimeTestRequest",
+          "location": "tools/agentctl/attest_client_test.go:142",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Возвращает только error принято-записанного обмена. JSON-ответ отправляется как запись в транспорт, а не возвращаемое Go-значение."
+        },
+        {
+          "object": "tools/agentctl/attest_client_test.go:142#answerRuntimeTestRequest",
+          "location": "tools/agentctl/attest_client_test.go:142",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Энкодер записывает JSON runtimeResponse в принятое Unix-соединение. Штатный клиент теста принимает и сверяет evidence; постоянного артефакта у этой записи нет.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_client_test.go:168",
+                "text": "Как связать закрытое после отправки соединение и точный записанный JSON-ответ со считанными наблюдениями на клиентской стороне?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:35#runtimeRepairCLI",
+          "location": "tools/agentctl/attest_repair.go:35",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Маршрутизирует команду attest-repair-local между планом, проверкой прежнего клиента и администраторским применением. Возвращаемый флаг означает, что разбираемый вход обработан этой командой.",
+          "symbol": "runtimeRepairCLI",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_repair.go:36",
+              "meaning": "Команда независимой проверки",
+              "fact": "Распознаёт подкоманду attest-repair-local.",
+              "result": "checked"
+            },
+            {
+              "word": "Repair",
+              "location": "tools/agentctl/attest_repair.go:76",
+              "meaning": "Восстановление профиля",
+              "fact": "В --apply вызывает администраторский вход, а --plan и --probe готовят проверку.",
+              "result": "checked"
+            },
+            {
+              "word": "CLI",
+              "location": "tools/agentctl/attest_repair.go:43",
+              "meaning": "Разбор аргументов командной строки",
+              "fact": "Выбирает ровно один режим и проверяет число аргументов.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:35#runtimeRepairCLI",
+          "location": "tools/agentctl/attest_repair.go:35",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает true для обработанной команды и false для остальных. Отказы и сообщения восстановления обрабатываются отдельно от флага выбора команды.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Repair",
+              "CLI"
+            ],
+            "actual": "true",
+            "actual_at": "tools/agentctl/attest_repair.go:100",
+            "proof": {
+              "expression": "true",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair.go:100",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Флаг подтверждает обработку команды локальной независимой проверки."
+                  }
+                },
+                {
+                  "word": "Repair",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair.go:100",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Флаг не является статусом публикации профиля, который обрабатывается внутри команды."
+                  }
+                },
+                {
+                  "word": "CLI",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair.go:100",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Флаг сообщает диспетчеру, что дальнейший разбор не нужен."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "CLI",
+            "returned": "true",
+            "return_at": "tools/agentctl/attest_repair.go:100",
+            "consumer": "main прекращает общий разбор команд при истинном флаге.",
+            "consumer_at": "tools/agentctl/main.go:267",
+            "flow": {
+              "caller": "tools/agentctl/main.go:263",
+              "call_at": "tools/agentctl/main.go:267",
+              "value": "",
+              "use_expression": "runtimeServiceCLI(os.Args[1:]) || runtimeRepairCLI(os.Args[1:])"
+            },
+            "facts": [
+              {
+                "location": "tools/agentctl/attest_repair.go:36",
+                "quote": "if len(args) == 0 || args[0] != \"attest-repair-local\"",
+                "value": "\"attest-repair-local\"",
+                "text": "Посторонние команды дают false."
+              },
+              {
+                "location": "tools/agentctl/attest_repair.go:76",
+                "quote": "message, err := repair.applyAsAdministrator(ctx, args[2])",
+                "value": "message",
+                "text": "Команда получает отдельный результат операции."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:35#runtimeRepairCLI",
+          "location": "tools/agentctl/attest_repair.go:35",
+          "check": "writes",
+          "result": "pending",
+          "observation": "В режиме --apply CLI доходит через applyAsAdministrator и apply до публикации восстановленного профиля. --plan и --probe могут обращаться к службе и проверять подпись, но публикацию не выполняют. Профиль создаётся исключительной ссылкой на проверенный временный файл.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_setup.go:266",
+                "text": "Как проследить то же содержимое подписанной конфигурации из закрытого временного файла до нового конечного JSON-профиля и его последующего чтения после os.Link?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:228#localRuntimeCandidate.verifyProbe",
+          "location": "tools/agentctl/attest_repair.go:228",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Запрашивает подписанные наблюдения готовности по адресу кандидата и сверяет каждую квитанцию с прежним закреплённым списком и ожидаемым назначением. Отдаёт причину отказа для установки.",
+          "symbol": "verifyProbe",
+          "word_checks": [
+            {
+              "word": "verify",
+              "location": "tools/agentctl/attest_repair.go:233",
+              "meaning": "Проверить квитанции заранее закреплённым доверием",
+              "fact": "Передаёт exact allowed, runner, пакет и тестовое назначение.",
+              "result": "checked"
+            },
+            {
+              "word": "Probe",
+              "location": "tools/agentctl/attest_repair.go:229",
+              "meaning": "Проверка готовности прежнего клиента local",
+              "fact": "Вызов runtimeProbeExchange выполняется через профиль кандидата.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:228#localRuntimeCandidate.verifyProbe",
+          "location": "tools/agentctl/attest_repair.go:228",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Метод возвращает только nil либо error обмена или проверки подписи. Сами полученные квитанции остаются внутренними входами."
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:228#localRuntimeCandidate.verifyProbe",
+          "location": "tools/agentctl/attest_repair.go:228",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Проверка отправляет назначение прежнему клиенту, затем штатный верификатор пишет временный payload.sig с правами 0600, передаёт путь обычной проверке подписи и запускает очистку. Постоянный deployed профиль создаёт отдельная операция. Тест pinned-key проверяет как успешную квитанцию, так и отказ при другом открытом ключе.",
+          "object_comparison": {
+            "expected": [
+              "Probe"
+            ],
+            "actual": "sig",
+            "actual_at": "internal/reviewaudit/naming_runtime.go:323",
+            "proof": {
+              "words": [
+                {
+                  "word": "Probe",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime.go:323",
+                    "quote": "os.WriteFile(sig, []byte(proof.Signature), 0600)",
+                    "value": "sig",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Probe",
+            "target": "sig",
+            "value": "[]byte(proof.Signature)",
+            "write_at": "internal/reviewaudit/naming_runtime.go:323",
+            "file": {
+              "role": "destination",
+              "path": "sig"
+            },
+            "calls": [
+              {
+                "at": "tools/agentctl/attest_repair.go:233",
+                "declaration": "internal/reviewaudit/runtime_assignment.go:85",
+                "bindings": [
+                  {
+                    "parameter": "allowed",
+                    "argument": "c.allowed"
+                  },
+                  {
+                    "parameter": "runner",
+                    "argument": "c.profile.Runner"
+                  },
+                  {
+                    "parameter": "packet",
+                    "argument": "packet"
+                  },
+                  {
+                    "parameter": "expected",
+                    "argument": "binding"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/runtime_assignment.go:122",
+                "declaration": "internal/reviewaudit/naming_runtime.go:316",
+                "bindings": [
+                  {
+                    "parameter": "proof",
+                    "argument": "proof"
+                  },
+                  {
+                    "parameter": "trust",
+                    "argument": "&trust"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:239#localRuntimeRepair.applyAsAdministrator",
+          "location": "tools/agentctl/attest_repair.go:239",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Требует права администратора и защищённый релизный бинарь. Восстанавливает открытый профиль только после пробы, вызванной от имени прежнего пользователя, и передаёт текст результата CLI.",
+          "symbol": "applyAsAdministrator",
+          "word_checks": [
+            {
+              "word": "apply",
+              "location": "tools/agentctl/attest_repair.go:259",
+              "meaning": "Выполнить установку открытого профиля",
+              "fact": "Поручает apply проверенное назначение и функцию запуска пробы.",
+              "result": "checked"
+            },
+            {
+              "word": "As",
+              "location": "tools/agentctl/attest_repair.go:240",
+              "meaning": "От имени администратора",
+              "fact": "При ненулевом effective UID сразу отказывает.",
+              "result": "checked"
+            },
+            {
+              "word": "Administrator",
+              "location": "tools/agentctl/attest_repair.go:248",
+              "meaning": "Защищённый администраторский вход",
+              "fact": "Требует безопасный путь к релизному agentctl; пробу запускает от имени сохранённого пользователя.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:239#localRuntimeRepair.applyAsAdministrator",
+          "location": "tools/agentctl/attest_repair.go:239",
+          "check": "result",
+          "result": "checked",
+          "observation": "На успехе передаёт тонкой обёрткой строку статуса apply и ошибку. Без подходящего кандидата статус пуст; причина отказа приходит через error.",
+          "object_comparison": {
+            "expected": [
+              "apply",
+              "As",
+              "Administrator"
+            ],
+            "actual": "apply",
+            "actual_at": "tools/agentctl/attest_repair.go:259",
+            "proof": {
+              "expression": "r.apply(project, requester, func(c localRuntimeCandidate) error {\n\t\tuid := strconv.FormatUint(uint64(*c.service.RequesterUID), 10)\n\t\taccount, err := user.LookupId(uid)\n\t\tif err != nil || account.Uid != uid || !servicePrincipal.MatchString(account.Username) {\n\t\t\treturn errors.New(\"учётная запись прежнего клиента local недоступна\")\n\t\t}\n\t\t_, err = setupRuntimeAs(ctx, account.Username, binary, \"attest-repair-local\", \"--probe\", project)\n\t\treturn err\n\t})",
+              "type": "string",
+              "words": [
+                {
+                  "word": "apply",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair.go:259",
+                    "quote": "return r.apply(project, requester, func(c localRuntimeCandidate) error {",
+                    "value": "r.apply",
+                    "text": "Передаёт статус фактической установки через общий вход."
+                  }
+                },
+                {
+                  "word": "As",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair.go:259",
+                    "quote": "return r.apply(project, requester, func(c localRuntimeCandidate) error {",
+                    "value": "requester",
+                    "text": "Идентификатор инициатора учитывается при проверке права на восстановление."
+                  }
+                },
+                {
+                  "word": "Administrator",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair.go:259",
+                    "quote": "return r.apply(project, requester, func(c localRuntimeCandidate) error {",
+                    "value": "r.apply",
+                    "text": "Администраторская обёртка делегирует только после проверок роли и пути бинаря."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Administrator",
+            "returned": "r.apply(project, requester, func(c localRuntimeCandidate) error {\n\t\tuid := strconv.FormatUint(uint64(*c.service.RequesterUID), 10)\n\t\taccount, err := user.LookupId(uid)\n\t\tif err != nil || account.Uid != uid || !servicePrincipal.MatchString(account.Username) {\n\t\t\treturn errors.New(\"учётная запись прежнего клиента local недоступна\")\n\t\t}\n\t\t_, err = setupRuntimeAs(ctx, account.Username, binary, \"attest-repair-local\", \"--probe\", project)\n\t\treturn err\n\t})",
+            "return_at": "tools/agentctl/attest_repair.go:259",
+            "consumer": "CLI печатает возвращённый непустой message после проверки ошибки.",
+            "consumer_at": "tools/agentctl/attest_repair.go:81",
+            "flow": {
+              "caller": "tools/agentctl/attest_repair.go:35",
+              "call_at": "tools/agentctl/attest_repair.go:76",
+              "value": "message",
+              "use_expression": "message"
+            },
+            "facts": [
+              {
+                "location": "tools/agentctl/attest_repair.go:240",
+                "quote": "if os.Geteuid() != 0",
+                "value": "os.Geteuid()",
+                "text": "На эту ветвь делегирования попадает только UID 0."
+              },
+              {
+                "location": "tools/agentctl/attest_repair.go:265",
+                "quote": "\"attest-repair-local\", \"--probe\", project",
+                "value": "\"--probe\"",
+                "text": "Прежний пользователь выполняет исключительно проверку готовности."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:239#localRuntimeRepair.applyAsAdministrator",
+          "location": "tools/agentctl/attest_repair.go:239",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Обёртка разрешает администратора, передаёт применение безопасному помощнику и запускает пробу прежнего пользователя через штатную смену UID. Постоянная запись только открытого профиля выполняется по общему writeRuntimeSetupFile с публикацией os.Link.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_setup.go:266",
+                "text": "Как проследить то же содержимое подписанной конфигурации из закрытого временного файла до нового конечного JSON-профиля и его последующего чтения после os.Link?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:270#localRuntimeRepair.apply",
+          "location": "tools/agentctl/attest_repair.go:270",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Готовит восстановление локального профиля, захватывает общий с установщиком lock, перепроверяет состояние, выполняет пробу и ещё раз сверяет доверие перед новой публикацией. Возвращает текст статуса только после записи.",
+          "symbol": "apply",
+          "word_checks": [
+            {
+              "word": "apply",
+              "location": "tools/agentctl/attest_repair.go:302",
+              "meaning": "Применить восстановление",
+              "fact": "Создаёт открытый профиль только после повторной сверки кандидата, запертого каталога и успешной пробы.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:270#localRuntimeRepair.apply",
+          "location": "tools/agentctl/attest_repair.go:270",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает строку успешного восстановления одного проекта после записи. Отсутствие кандидата даёт пустой статус; ошибки проверок возвращаются с пустой строкой.",
+          "object_comparison": {
+            "expected": [
+              "apply"
+            ],
+            "actual": "Sprintf",
+            "actual_at": "tools/agentctl/attest_repair.go:305",
+            "proof": {
+              "expression": "fmt.Sprintf(\"независимая проверка local: восстановлен профиль %s после подписанной пробы\", project)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "apply",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair.go:305",
+                    "quote": "fmt.Sprintf(\"независимая проверка local: восстановлен профиль %s после подписанной пробы\", project)",
+                    "value": "project",
+                    "text": "Успешное восстановление сообщает точный идентификатор проекта."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "apply",
+            "returned": "fmt.Sprintf(\"независимая проверка local: восстановлен профиль %s после подписанной пробы\", project)",
+            "return_at": "tools/agentctl/attest_repair.go:305",
+            "consumer": "applyAsAdministrator передаёт строку через обычную обёртку, CLI выводит message.",
+            "consumer_at": "tools/agentctl/attest_repair.go:81",
+            "flow": {
+              "caller": "tools/agentctl/attest_repair.go:239",
+              "call_at": "tools/agentctl/attest_repair.go:259",
+              "value": "",
+              "forward": [
+                {
+                  "return_at": "tools/agentctl/attest_repair.go:259",
+                  "caller": "tools/agentctl/attest_repair.go:35",
+                  "call_at": "tools/agentctl/attest_repair.go:76",
+                  "value": "message"
+                }
+              ],
+              "use_expression": "message"
+            },
+            "facts": [
+              {
+                "location": "tools/agentctl/attest_repair.go:302",
+                "quote": "writeRuntimeSetupFile(c.path, append(body,",
+                "value": "c.path",
+                "text": "Успешный статус расположен после записи нового файла."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair.go:270#localRuntimeRepair.apply",
+          "location": "tools/agentctl/attest_repair.go:270",
+          "check": "writes",
+          "result": "pending",
+          "observation": "После общего Flock проба выполняется при ещё отсутствующем профиле, прежнее закрепление проверяется повторно, затем пишется только JSON c.profile в c.path. Новый конечный путь создаётся привязкой закрытого временного файла через os.Link; тест проверяет загруженный результат и сохранность прежнего pin.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_setup.go:266",
+                "text": "Как проследить то же содержимое подписанной конфигурации из закрытого временного файла до нового конечного JSON-профиля и его последующего чтения после os.Link?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:16#TestAttestRepairUsesPinnedKeyBeforePublishing",
+          "location": "tools/agentctl/attest_repair_test.go:16",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Тест проверяет порядок: профиля ещё нет, когда выполняется проба; профиль появляется только с прежним ключом, а другой ключ приводит к отказу. Закрепление остаётся прежним в обоих случаях.",
+          "symbol": "TestAttestRepairUsesPinnedKeyBeforePublishing",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "tools/agentctl/attest_repair_test.go:18",
+              "meaning": "Два отдельных сценария",
+              "fact": "Сравнивает прежний ключ и заново созданный ключ.",
+              "result": "checked"
+            },
+            {
+              "word": "Attest",
+              "location": "tools/agentctl/attest_repair_test.go:65",
+              "meaning": "Подписанная независимая проба",
+              "fact": "Восстановление вызывает штатный verifyProbe.",
+              "result": "checked"
+            },
+            {
+              "word": "Repair",
+              "location": "tools/agentctl/attest_repair_test.go:59",
+              "meaning": "Штатный вход восстановления",
+              "fact": "Операция проходит через apply.",
+              "result": "checked"
+            },
+            {
+              "word": "Uses",
+              "location": "tools/agentctl/attest_repair_test.go:65",
+              "meaning": "Фактическая проверка",
+              "fact": "Используется прежний кандидат, которому пересылается активный сокет тестовой службы.",
+              "result": "checked"
+            },
+            {
+              "word": "Pinned",
+              "location": "tools/agentctl/attest_repair_test.go:31",
+              "meaning": "Изначально закреплённый ключ",
+              "fact": "В allowed_signers помещается открытый ключ первой службы.",
+              "result": "checked"
+            },
+            {
+              "word": "Key",
+              "location": "tools/agentctl/attest_repair_test.go:91",
+              "meaning": "Неизменный открытый ключ",
+              "fact": "Содержимое файла закрепления сравнивается с первой строкой pin.",
+              "result": "checked"
+            },
+            {
+              "word": "Before",
+              "location": "tools/agentctl/attest_repair_test.go:61",
+              "meaning": "До публикации",
+              "fact": "Во время пробы целевой JSON ещё отсутствует.",
+              "result": "checked"
+            },
+            {
+              "word": "Publishing",
+              "location": "tools/agentctl/attest_repair_test.go:81",
+              "meaning": "Успешная публикация",
+              "fact": "После применённой пробы тест читает опубликованный JSON.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:16#TestAttestRepairUsesPinnedKeyBeforePublishing",
+          "location": "tools/agentctl/attest_repair_test.go:16",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Тест принимает *testing.T и сообщает результат утверждениями, прикладного возврата нет."
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:16#TestAttestRepairUsesPinnedKeyBeforePublishing",
+          "location": "tools/agentctl/attest_repair_test.go:16",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Создаёт допустимый временный allowed_signers с прежним открытым ключом. Штатная операция пишет открытый профиль только в положительной ветке, затем тест проверяет и JSON, и байты закрепления.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Attest",
+              "Repair",
+              "Uses",
+              "Pinned",
+              "Key",
+              "Before",
+              "Publishing"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_repair_test.go:167",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Attest",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Repair",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Uses",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Pinned",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Key",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Before",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Publishing",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Publishing",
+            "target": "path",
+            "value": "data",
+            "write_at": "tools/agentctl/attest_repair_test.go:167",
+            "file": {
+              "role": "destination",
+              "path": "path"
+            },
+            "calls": [
+              {
+                "at": "tools/agentctl/attest_repair_test.go:31",
+                "declaration": "tools/agentctl/attest_repair_test.go:162",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "keyPath"
+                  },
+                  {
+                    "parameter": "data",
+                    "argument": "[]byte(pin+\"\\n\")"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:98#TestAttestRepairSkipsProfilesOutsideLocalRecovery",
+          "location": "tools/agentctl/attest_repair_test.go:98",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Тест подтверждает пропуск настроек вне безопасного восстановления local. Существующий файл не меняется, другие варианты не создают новый; неправильный клиент получает явный отказ.",
+          "symbol": "TestAttestRepairSkipsProfilesOutsideLocalRecovery",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "tools/agentctl/attest_repair_test.go:100",
+              "meaning": "Независимые сценарии пропуска",
+              "fact": "Перебирает пять разных условий.",
+              "result": "checked"
+            },
+            {
+              "word": "Attest",
+              "location": "tools/agentctl/attest_repair_test.go:122",
+              "meaning": "Механизм независимой проверки",
+              "fact": "Проверяет восстановление через apply, а не условие конфигурации изолированно.",
+              "result": "checked"
+            },
+            {
+              "word": "Repair",
+              "location": "tools/agentctl/attest_repair_test.go:122",
+              "meaning": "Операция восстановления",
+              "fact": "Передаёт проект, UID и callback, который вызовет ошибку теста при неожиданной пробе.",
+              "result": "checked"
+            },
+            {
+              "word": "Skips",
+              "location": "tools/agentctl/attest_repair_test.go:123",
+              "meaning": "Отсутствие пробы и новой публикации",
+              "fact": "В неподходящих случаях проба не вызывается, состояние профиля остаётся исходным.",
+              "result": "checked"
+            },
+            {
+              "word": "Profiles",
+              "location": "tools/agentctl/attest_repair_test.go:129",
+              "meaning": "Проверяемый открытый профиль",
+              "fact": "Читает путь и сверяет неизменность существующего или отсутствие нового файла.",
+              "result": "checked"
+            },
+            {
+              "word": "Outside",
+              "location": "tools/agentctl/attest_repair_test.go:99",
+              "meaning": "Исключённые случаи",
+              "fact": "Существующий профиль, team, потеря pin, внешний сервис и чужой клиент проверяются отдельно.",
+              "result": "checked"
+            },
+            {
+              "word": "Local",
+              "location": "tools/agentctl/attest_repair_test.go:110",
+              "meaning": "Ограничение только локальным режимом",
+              "fact": "Наличие known_hosts переводит случай за границу восстановления local.",
+              "result": "checked"
+            },
+            {
+              "word": "Recovery",
+              "location": "tools/agentctl/attest_repair_test.go:126",
+              "meaning": "Граница штатного восстановления",
+              "fact": "Пустой статус означает пропуск; для чужого UID требуется ошибка.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:98#TestAttestRepairSkipsProfilesOutsideLocalRecovery",
+          "location": "tools/agentctl/attest_repair_test.go:98",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Тест принимает *testing.T и сообщает результат утверждениями, прикладного возврата нет."
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:98#TestAttestRepairSkipsProfilesOutsideLocalRecovery",
+          "location": "tools/agentctl/attest_repair_test.go:98",
+          "check": "writes",
+          "result": "checked",
+          "observation": "В сценарии existing готовит контрольный JSON-путь с прежними байтами. После пропуска тест сравнивает его точное содержимое; остальные ветки проверяют отсутствие новой публикации.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Attest",
+              "Repair",
+              "Skips",
+              "Profiles",
+              "Outside",
+              "Local",
+              "Recovery"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_repair_test.go:167",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Attest",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Repair",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Skips",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Profiles",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Outside",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Local",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Recovery",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Recovery",
+            "target": "path",
+            "value": "data",
+            "write_at": "tools/agentctl/attest_repair_test.go:167",
+            "file": {
+              "role": "destination",
+              "path": "path"
+            },
+            "calls": [
+              {
+                "at": "tools/agentctl/attest_repair_test.go:108",
+                "declaration": "tools/agentctl/attest_repair_test.go:162",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "profilePath"
+                  },
+                  {
+                    "parameter": "data",
+                    "argument": "[]byte(\"существующий профиль\\n\")"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:141#runtimeRepairFixture",
+          "location": "tools/agentctl/attest_repair_test.go:141",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Готовит управляемую тестовую службу и частичный профиль в отдельном временном корне. Возвращает адаптер записи, параметры службы и ожидаемый конечный путь.",
+          "symbol": "runtimeRepairFixture",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_repair_test.go:149",
+              "meaning": "Фикстура независимой службы",
+              "fact": "Создаёт частичный профиль с origin, префиксом и прежним UID.",
+              "result": "checked"
+            },
+            {
+              "word": "Repair",
+              "location": "tools/agentctl/attest_repair_test.go:147",
+              "meaning": "Материал для восстановления",
+              "fact": "Использует временный корень вместо настоящего системного каталога.",
+              "result": "checked"
+            },
+            {
+              "word": "Fixture",
+              "location": "tools/agentctl/attest_repair_test.go:157",
+              "meaning": "Тестовые системные файлы",
+              "fact": "Записывает конфиг службы и маркер управляемого профиля.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:141#runtimeRepairFixture",
+          "location": "tools/agentctl/attest_repair_test.go:141",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает localRuntimeRepair, runtimeService и строку ожидаемого пути JSON. Первый компонент ведёт восстановление, второй настраивает тестовую службу, третий позволяет наблюдать публикацию.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Repair",
+              "Fixture"
+            ],
+            "actual": "repair",
+            "actual_at": "tools/agentctl/attest_repair_test.go:159",
+            "proof": {
+              "expression": "repair",
+              "type": "localRuntimeRepair",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:159",
+                    "quote": "return repair, service, filepath.Join(repair.profileDirectory(), project+\".json\")",
+                    "value": "repair",
+                    "text": "Тест получает корень настройщика независимой проверки."
+                  }
+                },
+                {
+                  "word": "Repair",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:147",
+                    "quote": "repair := localRuntimeRepair{settings: filepath.Join(root, \"devkit\"), owner: uint32(os.Geteuid())}",
+                    "value": "repair",
+                    "text": "Адаптер указывает только на временный каталог."
+                  }
+                },
+                {
+                  "word": "Fixture",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:159",
+                    "quote": "return repair, service, filepath.Join(repair.profileDirectory(), project+\".json\")",
+                    "value": "repair",
+                    "text": "Первый компонент содержит параметры тестового адаптера."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Fixture",
+            "returned": "repair",
+            "return_at": "tools/agentctl/attest_repair_test.go:159",
+            "consumer": "Тест использует тот же адаптер как получателя apply.",
+            "consumer_at": "tools/agentctl/attest_repair_test.go:59",
+            "flow": {
+              "caller": "tools/agentctl/attest_repair_test.go:18",
+              "call_at": "tools/agentctl/attest_repair_test.go:19",
+              "value": "repair",
+              "use_expression": "repair"
+            },
+            "facts": [
+              {
+                "location": "tools/agentctl/attest_repair_test.go:159",
+                "quote": "return repair, service, filepath.Join(repair.profileDirectory(), project+\".json\")",
+                "value": "service",
+                "text": "Тест отдельно получает конкретную фикстурную службу."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:141#runtimeRepairFixture",
+          "location": "tools/agentctl/attest_repair_test.go:141",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Сохраняет JSON временной конфигурации системной службы. Отдельно создаёт маркер managed, а конечный открытый профиль ожидается на тестовом пути.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Repair",
+              "Fixture"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_repair_test.go:167",
+            "proof": {
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Repair",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Fixture",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Fixture",
+            "target": "path",
+            "value": "data",
+            "write_at": "tools/agentctl/attest_repair_test.go:167",
+            "file": {
+              "role": "destination",
+              "path": "path"
+            },
+            "calls": [
+              {
+                "at": "tools/agentctl/attest_repair_test.go:157",
+                "declaration": "tools/agentctl/attest_repair_test.go:162",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "filepath.Join(repair.settings, \"style-services\", project+\".json\")"
+                  },
+                  {
+                    "parameter": "data",
+                    "argument": "body"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:162#writeRepairFixture",
+          "location": "tools/agentctl/attest_repair_test.go:162",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Подготавливает каталоги и сохраняет переданные байты тестовой фикстуры восстановления в path с режимом 0644.",
+          "symbol": "writeRepairFixture",
+          "word_checks": [
+            {
+              "word": "write",
+              "location": "tools/agentctl/attest_repair_test.go:167",
+              "meaning": "Записать готовые байты",
+              "fact": "Передаёт path и data в os.WriteFile.",
+              "result": "checked"
+            },
+            {
+              "word": "Repair",
+              "location": "tools/agentctl/attest_repair_test.go:164",
+              "meaning": "Каталог фикстуры восстановления",
+              "fact": "Создаёт недостающий каталог до записи тестового файла.",
+              "result": "checked"
+            },
+            {
+              "word": "Fixture",
+              "location": "tools/agentctl/attest_repair_test.go:167",
+              "meaning": "Обычный тестовый файл",
+              "fact": "Назначение и данные получает только от тестовых вызывающих.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:162#writeRepairFixture",
+          "location": "tools/agentctl/attest_repair_test.go:162",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Go-помощник не возвращает значение. Отказ записи помечает тест как неуспешный."
+        },
+        {
+          "object": "tools/agentctl/attest_repair_test.go:162#writeRepairFixture",
+          "location": "tools/agentctl/attest_repair_test.go:162",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Пишет переданные байты в защищённую файловую фикстуру теста. Установленные каталоги системы не используются тестовыми вызовами.",
+          "object_comparison": {
+            "expected": [
+              "Repair",
+              "Fixture"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_repair_test.go:167",
+            "proof": {
+              "words": [
+                {
+                  "word": "Repair",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                },
+                {
+                  "word": "Fixture",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_repair_test.go:167",
+                    "quote": "os.WriteFile(path, data, 0644)",
+                    "value": "path",
+                    "text": "Файл относится к сценарию восстановления локальной службы."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Fixture",
+            "target": "path",
+            "value": "data",
+            "write_at": "tools/agentctl/attest_repair_test.go:167",
+            "file": {
+              "role": "destination",
+              "path": "path"
+            },
+            "calls": []
+          }
+        },
+        {
+          "object": "internal/reviewaudit/runtime_install.go:158#runtimeProfileBundle.checkKnownHost",
+          "location": "internal/reviewaudit/runtime_install.go:158",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "checkKnownHost",
+          "observation": "Проверяет наличие пригодного открытого ключа для настроенного узла и порта по синтаксису OpenSSH.",
+          "word_checks": [
+            {
+              "word": "check",
+              "location": "internal/reviewaudit/runtime_install.go:174",
+              "meaning": "Проверка готового списка",
+              "fact": "Ошибка проверки OpenSSH останавливает установку до записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Known",
+              "location": "internal/reviewaudit/runtime_install.go:165",
+              "meaning": "Закреплённый список",
+              "fact": "Вход берётся из KnownHosts открытого комплекта.",
+              "result": "checked"
+            },
+            {
+              "word": "Host",
+              "location": "internal/reviewaudit/runtime_install.go:159",
+              "meaning": "Адрес службы",
+              "fact": "Использует host из профиля и отличает нестандартный port в поиске ключа.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/runtime_install.go:158#runtimeProfileBundle.checkKnownHost",
+          "location": "internal/reviewaudit/runtime_install.go:158",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Возвращает только ошибку либо nil. Установщик проверяет её до записи постоянного состояния."
+        },
+        {
+          "object": "internal/reviewaudit/runtime_install.go:158#runtimeProfileBundle.checkKnownHost",
+          "location": "internal/reviewaudit/runtime_install.go:158",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Собирает временную строку и передаёт её поиску и проверке ключа OpenSSH через stdin. Команда не меняет список и не сохраняет вывод."
         }
       ],
       "files": [
@@ -19492,6 +22087,7 @@
         {
           "path": "internal/reviewaudit/runtime_install.go",
           "objects": [
+            "internal/reviewaudit/runtime_install.go:158#runtimeProfileBundle.checkKnownHost",
             "internal/reviewaudit/runtime_install.go:26#InstallRuntimeProfile",
             "internal/reviewaudit/runtime_install.go:33#installRuntimeProfile"
           ]
@@ -19500,7 +22096,7 @@
           "path": "internal/reviewaudit/runtime_install_test.go",
           "objects": [
             "internal/reviewaudit/runtime_install_test.go:11#TestInstallManagedRuntimeProfileNamesInvalidBundleFields",
-            "internal/reviewaudit/runtime_install_test.go:45#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust"
+            "internal/reviewaudit/runtime_install_test.go:53#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust"
           ]
         },
         {
@@ -19550,10 +22146,10 @@
           "objects": [
             "tools/agentctl/attest_client.go:118#managedRuntimeExchange",
             "tools/agentctl/attest_client.go:133#requestRuntimeSocket",
-            "tools/agentctl/attest_client.go:166#requestRuntimeSSH",
-            "tools/agentctl/attest_client.go:198#runtimeSSHFailure",
-            "tools/agentctl/attest_client.go:211#runtimeTeamNoResponse",
-            "tools/agentctl/attest_client.go:220#runtimeResponseBuffer.Write",
+            "tools/agentctl/attest_client.go:169#requestRuntimeSSH",
+            "tools/agentctl/attest_client.go:201#runtimeSSHFailure",
+            "tools/agentctl/attest_client.go:214#runtimeTeamNoResponse",
+            "tools/agentctl/attest_client.go:223#runtimeResponseBuffer.Write",
             "tools/agentctl/attest_client.go:27#runtimeStatus",
             "tools/agentctl/attest_client.go:56#requestManagedRuntime",
             "tools/agentctl/attest_client.go:73#probeRuntime",
@@ -19563,10 +22159,10 @@
         {
           "path": "tools/agentctl/attest_client_test.go",
           "objects": [
-            "tools/agentctl/attest_client_test.go:136#answerRuntimeTestRequest",
-            "tools/agentctl/attest_client_test.go:19#TestManagedAttestationBindsResponseToRequest",
-            "tools/agentctl/attest_client_test.go:61#TestManagedAttestationUsesLocalSocket",
-            "tools/agentctl/attest_client_test.go:97#TestAttestReportsSocketClosedWithoutResponse"
+            "tools/agentctl/attest_client_test.go:103#TestAttestReportsSocketClosedWithoutResponse",
+            "tools/agentctl/attest_client_test.go:142#answerRuntimeTestRequest",
+            "tools/agentctl/attest_client_test.go:20#TestManagedAttestationBindsResponseToRequest",
+            "tools/agentctl/attest_client_test.go:62#TestManagedAttestationUsesLocalSocket"
           ]
         },
         {
@@ -20052,10 +22648,11 @@
         "internal/reviewaudit/runtime_go_probe.go:90#loadRuntimeGoSource",
         "internal/reviewaudit/runtime_go_probe_test.go:101#TestRuntimeReadinessReceiptCannotEnterProductAudit",
         "internal/reviewaudit/runtime_go_probe_test.go:13#TestObserveManagedGoRecordsWriteAndConsumedResultOnNewRevision",
+        "internal/reviewaudit/runtime_install.go:158#runtimeProfileBundle.checkKnownHost",
         "internal/reviewaudit/runtime_install.go:26#InstallRuntimeProfile",
         "internal/reviewaudit/runtime_install.go:33#installRuntimeProfile",
         "internal/reviewaudit/runtime_install_test.go:11#TestInstallManagedRuntimeProfileNamesInvalidBundleFields",
-        "internal/reviewaudit/runtime_install_test.go:45#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
+        "internal/reviewaudit/runtime_install_test.go:53#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
         "internal/reviewaudit/runtime_readiness.go:41#PrepareRuntimeProbe",
         "internal/reviewaudit/runtime_trust.go:104#hasProtectedRuntimeOwnership",
         "internal/reviewaudit/runtime_trust.go:112#ReadRuntimeOrigin",
@@ -20072,18 +22669,18 @@
         "tools/agentctl/attest.go:206#cmdAttest",
         "tools/agentctl/attest_client.go:118#managedRuntimeExchange",
         "tools/agentctl/attest_client.go:133#requestRuntimeSocket",
-        "tools/agentctl/attest_client.go:166#requestRuntimeSSH",
-        "tools/agentctl/attest_client.go:198#runtimeSSHFailure",
-        "tools/agentctl/attest_client.go:211#runtimeTeamNoResponse",
-        "tools/agentctl/attest_client.go:220#runtimeResponseBuffer.Write",
+        "tools/agentctl/attest_client.go:169#requestRuntimeSSH",
+        "tools/agentctl/attest_client.go:201#runtimeSSHFailure",
+        "tools/agentctl/attest_client.go:214#runtimeTeamNoResponse",
+        "tools/agentctl/attest_client.go:223#runtimeResponseBuffer.Write",
         "tools/agentctl/attest_client.go:27#runtimeStatus",
         "tools/agentctl/attest_client.go:56#requestManagedRuntime",
         "tools/agentctl/attest_client.go:73#probeRuntime",
         "tools/agentctl/attest_client.go:91#runtimeProbeExchange",
-        "tools/agentctl/attest_client_test.go:136#answerRuntimeTestRequest",
-        "tools/agentctl/attest_client_test.go:19#TestManagedAttestationBindsResponseToRequest",
-        "tools/agentctl/attest_client_test.go:61#TestManagedAttestationUsesLocalSocket",
-        "tools/agentctl/attest_client_test.go:97#TestAttestReportsSocketClosedWithoutResponse",
+        "tools/agentctl/attest_client_test.go:103#TestAttestReportsSocketClosedWithoutResponse",
+        "tools/agentctl/attest_client_test.go:142#answerRuntimeTestRequest",
+        "tools/agentctl/attest_client_test.go:20#TestManagedAttestationBindsResponseToRequest",
+        "tools/agentctl/attest_client_test.go:62#TestManagedAttestationUsesLocalSocket",
         "tools/agentctl/attest_peer_darwin.go:10#runtimePeerUID",
         "tools/agentctl/attest_peer_linux.go:8#runtimePeerUID",
         "tools/agentctl/attest_repair.go:103#runtimeRepairProject",
@@ -20680,14 +23277,19 @@
           "location": "internal/reviewaudit/runtime_install.go:33"
         },
         {
+          "object": "internal/reviewaudit/runtime_install.go:158#runtimeProfileBundle.checkKnownHost",
+          "symbol": "checkKnownHost",
+          "location": "internal/reviewaudit/runtime_install.go:158"
+        },
+        {
           "object": "internal/reviewaudit/runtime_install_test.go:11#TestInstallManagedRuntimeProfileNamesInvalidBundleFields",
           "symbol": "TestInstallManagedRuntimeProfileNamesInvalidBundleFields",
           "location": "internal/reviewaudit/runtime_install_test.go:11"
         },
         {
-          "object": "internal/reviewaudit/runtime_install_test.go:45#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
+          "object": "internal/reviewaudit/runtime_install_test.go:53#TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
           "symbol": "TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust",
-          "location": "internal/reviewaudit/runtime_install_test.go:45"
+          "location": "internal/reviewaudit/runtime_install_test.go:53"
         },
         {
           "object": "internal/reviewaudit/runtime_readiness.go:41#PrepareRuntimeProbe",
@@ -20790,44 +23392,44 @@
           "location": "tools/agentctl/attest_client.go:133"
         },
         {
-          "object": "tools/agentctl/attest_client.go:166#requestRuntimeSSH",
+          "object": "tools/agentctl/attest_client.go:169#requestRuntimeSSH",
           "symbol": "requestRuntimeSSH",
-          "location": "tools/agentctl/attest_client.go:166"
+          "location": "tools/agentctl/attest_client.go:169"
         },
         {
-          "object": "tools/agentctl/attest_client.go:198#runtimeSSHFailure",
+          "object": "tools/agentctl/attest_client.go:201#runtimeSSHFailure",
           "symbol": "runtimeSSHFailure",
-          "location": "tools/agentctl/attest_client.go:198"
+          "location": "tools/agentctl/attest_client.go:201"
         },
         {
-          "object": "tools/agentctl/attest_client.go:211#runtimeTeamNoResponse",
+          "object": "tools/agentctl/attest_client.go:214#runtimeTeamNoResponse",
           "symbol": "runtimeTeamNoResponse",
-          "location": "tools/agentctl/attest_client.go:211"
+          "location": "tools/agentctl/attest_client.go:214"
         },
         {
-          "object": "tools/agentctl/attest_client.go:220#runtimeResponseBuffer.Write",
+          "object": "tools/agentctl/attest_client.go:223#runtimeResponseBuffer.Write",
           "symbol": "Write",
-          "location": "tools/agentctl/attest_client.go:220"
+          "location": "tools/agentctl/attest_client.go:223"
         },
         {
-          "object": "tools/agentctl/attest_client_test.go:19#TestManagedAttestationBindsResponseToRequest",
+          "object": "tools/agentctl/attest_client_test.go:20#TestManagedAttestationBindsResponseToRequest",
           "symbol": "TestManagedAttestationBindsResponseToRequest",
-          "location": "tools/agentctl/attest_client_test.go:19"
+          "location": "tools/agentctl/attest_client_test.go:20"
         },
         {
-          "object": "tools/agentctl/attest_client_test.go:61#TestManagedAttestationUsesLocalSocket",
+          "object": "tools/agentctl/attest_client_test.go:62#TestManagedAttestationUsesLocalSocket",
           "symbol": "TestManagedAttestationUsesLocalSocket",
-          "location": "tools/agentctl/attest_client_test.go:61"
+          "location": "tools/agentctl/attest_client_test.go:62"
         },
         {
-          "object": "tools/agentctl/attest_client_test.go:97#TestAttestReportsSocketClosedWithoutResponse",
+          "object": "tools/agentctl/attest_client_test.go:103#TestAttestReportsSocketClosedWithoutResponse",
           "symbol": "TestAttestReportsSocketClosedWithoutResponse",
-          "location": "tools/agentctl/attest_client_test.go:97"
+          "location": "tools/agentctl/attest_client_test.go:103"
         },
         {
-          "object": "tools/agentctl/attest_client_test.go:136#answerRuntimeTestRequest",
+          "object": "tools/agentctl/attest_client_test.go:142#answerRuntimeTestRequest",
           "symbol": "answerRuntimeTestRequest",
-          "location": "tools/agentctl/attest_client_test.go:136"
+          "location": "tools/agentctl/attest_client_test.go:142"
         },
         {
           "object": "tools/agentctl/attest_peer_darwin.go:10#runtimePeerUID",
@@ -21790,7 +24392,7 @@
         },
         {
           "object": "Оболочки независимой приёмки",
-          "location": "tools/agentctl/README.md:2794",
+          "location": "tools/agentctl/README.md:2795",
           "observation": "Оба Bash-сценария прошли bash -n. Сценарии используют обычные команды поставки, Git и системного менеджера, вывод Git и двоичные материалы передаются через отдельные файлы.",
           "result": "checked"
         }
@@ -21975,21 +24577,21 @@
         },
         {
           "object": "internal/reviewaudit/runtime_install.go:24",
-          "location": "internal/reviewaudit/runtime_install.go:108",
+          "location": "internal/reviewaudit/runtime_install.go:113",
           "observation": "Комментарий определяет доступную операцию и отдельно оговаривает смену доверия.",
           "result": "checked",
           "comment_quote": "InstallRuntimeProfile installs public client configuration supplied by the service owner. Replacement of trust requires a separate administrator action.",
           "facts": {
             "claim": [
               {
-                "location": "internal/reviewaudit/runtime_install.go:108",
+                "location": "internal/reviewaudit/runtime_install.go:113",
                 "text": "Установка записывает клиентский JSON из переданного владельцем пакета. Список подписантов добавляется отдельно.",
                 "quote": "InstallRuntimeProfile installs public client configuration supplied by the service owner.",
                 "value": "project + \".json\"",
                 "verdict": "checked"
               },
               {
-                "location": "internal/reviewaudit/runtime_install.go:127",
+                "location": "internal/reviewaudit/runtime_install.go:132",
                 "text": "Переустановка проверяет существующие компоненты и останавливается при несовпадении.",
                 "quote": "Replacement of trust requires a separate administrator action.",
                 "value": "!bytes.Equal(old, file.body)",
@@ -21998,22 +24600,22 @@
             ],
             "purpose": [
               {
-                "location": "internal/reviewaudit/runtime_install.go:108",
+                "location": "internal/reviewaudit/runtime_install.go:113",
                 "text": "Комментарий определяет доступную операцию и отдельно оговаривает смену доверия."
               }
             ]
           }
         },
         {
-          "object": "internal/reviewaudit/runtime_install.go:113",
-          "location": "internal/reviewaudit/runtime_install.go:114",
+          "object": "internal/reviewaudit/runtime_install.go:118",
+          "location": "internal/reviewaudit/runtime_install.go:119",
           "observation": "Комментарий объясняет порядок публикации, существенный при частичном отказе.",
           "result": "checked",
           "comment_quote": "Publish trust after its client settings have been placed.",
           "facts": {
             "claim": [
               {
-                "location": "internal/reviewaudit/runtime_install.go:114",
+                "location": "internal/reviewaudit/runtime_install.go:119",
                 "text": "Список доверия добавляется после JSON и закреплённого ключа хоста. Установщик проходит missing по порядку списка.",
                 "quote": "Publish trust after its client settings have been placed.",
                 "value": "files",
@@ -22022,7 +24624,7 @@
             ],
             "purpose": [
               {
-                "location": "internal/reviewaudit/runtime_install.go:114",
+                "location": "internal/reviewaudit/runtime_install.go:119",
                 "text": "Комментарий объясняет порядок публикации, существенный при частичном отказе."
               }
             ]
@@ -22219,7 +24821,7 @@
           "facts": {
             "claim": [
               {
-                "location": "internal/reviewaudit/runtime_install.go:88",
+                "location": "internal/reviewaudit/runtime_install.go:93",
                 "value": "Flock",
                 "text": "Обычная установка открывает корневой каталог системного профиля и берёт неблокирующий flock. В local apply открывается тот же каталог; отдельный системный lock установки демона существует дополнительно.",
                 "quote": "The regular installer uses the same directory lock.",
@@ -24435,6 +27037,30 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/runtime_install.go:163",
+          "location": "internal/reviewaudit/runtime_install.go:166",
+          "observation": "Комментарий объясняет, почему строка отзыва исключается даже при совпадении узла. Список для последующего SSH сохраняется целиком.",
+          "result": "checked",
+          "comment_quote": "A revoked entry can match the host but cannot supply its trusted key.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/runtime_install.go:166",
+                "text": "Комментарий объясняет, почему строка отзыва исключается даже при совпадении узла. Список для последующего SSH сохраняется целиком.",
+                "quote": "A revoked entry can match the host but cannot supply its trusted key.",
+                "value": "@revoked",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/runtime_install.go:166",
+                "text": "Комментарий объясняет, почему строка отзыва исключается даже при совпадении узла. Список для последующего SSH сохраняется целиком."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -24539,7 +27165,8 @@
         {
           "path": "internal/reviewaudit/runtime_install.go",
           "objects": [
-            "internal/reviewaudit/runtime_install.go:113",
+            "internal/reviewaudit/runtime_install.go:118",
+            "internal/reviewaudit/runtime_install.go:163",
             "internal/reviewaudit/runtime_install.go:24"
           ]
         },
@@ -24771,7 +27398,8 @@
         "internal/reviewaudit/runtime_assignment_test.go:22",
         "internal/reviewaudit/runtime_client.go:27",
         "internal/reviewaudit/runtime_go_probe.go:21",
-        "internal/reviewaudit/runtime_install.go:113",
+        "internal/reviewaudit/runtime_install.go:118",
+        "internal/reviewaudit/runtime_install.go:163",
         "internal/reviewaudit/runtime_install.go:24",
         "internal/reviewaudit/runtime_readiness.go:39",
         "internal/reviewaudit/runtime_trust.go:109",
@@ -24995,11 +27623,19 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/runtime_install.go:113",
+          "object": "internal/reviewaudit/runtime_install.go:118",
           "symbol": "installRuntimeProfile",
-          "location": "internal/reviewaudit/runtime_install.go:113",
+          "location": "internal/reviewaudit/runtime_install.go:118",
           "comment_fragments": [
             "Publish trust after its client settings have been placed."
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/runtime_install.go:163",
+          "symbol": "runtimeProfileBundle.checkKnownHost",
+          "location": "internal/reviewaudit/runtime_install.go:163",
+          "comment_fragments": [
+            "A revoked entry can match the host but cannot supply its trusted key."
           ]
         },
         {
@@ -25646,7 +28282,7 @@
           "facts": {
             "statement": [
               {
-                "location": "tools/agentctl/README.md:2896",
+                "location": "tools/agentctl/README.md:2897",
                 "text": "Буквальная формулировка справки.",
                 "quote": "Служба сначала получает последние 256 коммитов ветки."
               }
@@ -25667,7 +28303,7 @@
           "facts": {
             "statement": [
               {
-                "location": "tools/agentctl/README.md:2973",
+                "location": "tools/agentctl/README.md:2974",
                 "text": "Буквальная формулировка справки.",
                 "quote": "Предельный размер ответа 2 МиБ."
               }
@@ -25724,7 +28360,7 @@
           "facts": {
             "statement": [
               {
-                "location": "tools/agentctl/README.md:2895",
+                "location": "tools/agentctl/README.md:2896",
                 "text": "Новая инструкция убирает ручной перенос архивной копии перед повторной сигнатурной проверкой.",
                 "quote": "Копию не требуется добавлять в Git перед `agentctl attest`."
               }
@@ -25833,7 +28469,7 @@
         },
         {
           "object": "Исход закрытого соединения без ответа",
-          "location": "tools/agentctl/attest_client_test.go:99",
+          "location": "tools/agentctl/attest_client_test.go:105",
           "result": "checked",
           "observation": "До cfa6f4098 временный сокет без ответа давал ошибку JSON, а SSH классифицировал отказ только как недоступность. Регрессионные проверки после исправления прошли с детектором гонок. Настоящий локальный процесс после SIGKILL вернул через attest-proxy код 1 с причиной закрытого соединения и без пакета."
         },
@@ -25848,6 +28484,18 @@
           "location": "tools/agentctl/attest_service_test.go:319",
           "result": "checked",
           "observation": "На fa1231eaf тесты указали восемь несовпадений сообщений о полях. Тест просроченного запроса показал занятую запись журнала и ошибку источника. На 64b9d881d тесты служб и весь пакет reviewaudit прошли; штатная свежая обкатка зачла четыре шага."
+        },
+        {
+          "object": "Проверка ключа узла до установки",
+          "location": "internal/reviewaudit/runtime_install_test.go:11",
+          "result": "checked",
+          "observation": "На 03a7911a3 четыре прогона вернули nil при чужом узле, другом порте, некорректном или отозванном ключе. На 311fb63b1 те же случаи вернули known_hosts, временный системный каталог остался пуст."
+        },
+        {
+          "object": "Причина отмены при работающем сокете",
+          "location": "tools/agentctl/attest_client_test.go:62",
+          "result": "checked",
+          "observation": "Регрессия на 03a7911a3 показала ошибку запуска службы при уже отменённом контексте. На 311fb63b1 сохраняется context.Canceled без пакета; валидный вызов по тому же сокету проходит."
         }
       ],
       "id": "common-tests:TEST-002",
@@ -25885,11 +28533,24 @@
       "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Подмены в Python и системный стенд",
+          "location": ".github/workflows/ci.yml:93",
+          "result": "checked",
+          "observation": "Все восемь тестов RuntimeProfileStatusTest прогнаны отдельно. Их вызовы doctor, sudo и agentctl подменены; Python discover выбирает только файлы *_test.py. Действительная установка и проверка конфигурации macOS запускаются отдельным заданием runtime-macos, а Debian отдельным системным сценарием."
+        },
+        {
+          "object": "Реальная подпись запускается в Go",
+          "location": "tools/agentctl/attest_service_test.go:373",
+          "result": "checked",
+          "observation": "Проверка прокси открывает Unix-сокет, использует реальный Git и подпись. Она входит в штатный прогон Go и сценарий обкатки с явным списком целей. Эта команда обозначена как Go-тесты, отдельный запуск юнитов Python её не выбирает."
+        }
+      ],
       "id": "common-tests:TEST-004",
-      "reason": "",
-      "result": "pending",
+      "reason": "Сверены фактические зависимости новых проверок и способы запуска. Подмены Python, реальные стыки Go и системные сценарии разделены по используемым командам.",
+      "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск."
     },
@@ -25907,11 +28568,24 @@
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Предел и очистка журнала",
+          "location": "tools/agentctl/attest_service_test.go:259",
+          "result": "checked",
+          "observation": "Временные Go overlays отдельно уменьшили разрешённую константу до 2, забрали последнее свободное место сдвигом границы и пропустили очистку прерванного дерева. Соответствующие штатные тесты отказали по недопустимому лимиту, числу принятых заявок и оставшемуся дереву."
+        },
+        {
+          "object": "Проверка ветки, пустого ввода и пустого возврата",
+          "location": "internal/reviewaudit/runtime_install_test.go:11",
+          "result": "checked",
+          "observation": "Мутации подменили командный режим проверки ключей локальным, пропустили пустой user и вернули пустой массив наблюдений вместо пакета. Тесты отклонили недопустимый known_hosts, пропуск диагностики учётной записи и пустой пакет. Шесть исходных запусков вернули 0, шесть мутаций вернули 1 с именем упавшего теста."
+        }
+      ],
       "id": "common-tests:TEST-006",
-      "reason": "",
-      "result": "pending",
+      "reason": "Шесть одиночных мутаций на 311fb63b1 отвергнуты целевыми тестами; точное дерево в парных контрольных прогонах зелёное.",
+      "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`."
     },
@@ -26593,9 +29267,25 @@
     },
     {
       "applicability": "pending",
-      "evidence": [],
+      "evidence": [
+        {
+          "object": "Изоляция рабочей копии macOS",
+          "location": "tools/agentctl/testdata/attest-macos.sh:7",
+          "result": "pending",
+          "heading": "### Открытые проверки",
+          "observation": "Файлы синтетического проекта и его зеркало лежат во временных каталогах. Доктор работает во временном worktree от checkout CI; код очистки подавляет отказ удаления.",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/testdata/attest-macos.sh:14",
+                "text": "Снимается ли временная запись worktree из Git после штатного и прерванного завершения сценария macOS?"
+              }
+            ]
+          }
+        }
+      ],
       "id": "project-style:block-9573ef33db114342",
-      "reason": "",
+      "reason": "Тестовые данные Go и Python проверены на временных путях. После штатного завершения macOS отдельно остаётся проверить очистку записи временного worktree.",
       "result": "pending",
       "source": "project-style",
       "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает."

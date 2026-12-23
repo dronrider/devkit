@@ -13,105 +13,106 @@
       "Карточка проверяет актуальность результата по отчёту, постановке и настройке в tools/dashboard/task_audit_wait.go:18.",
       "Открытое обязательство запрещает выпуск при принятой квитанции в internal/reviewaudit/naming_runtime_publication_test.go:308.",
       "Поиск в internal/reviewaudit/observation_failure.go:172 возвращает значение и признак актуальности. Обработчик передаёт необязательный указатель в JSON.",
-      "Скрипт docs/tasks/DK-1839-repro.sh:5 читает прежнюю фикстуру Go из testdata пакета."
+      "Скрипт docs/tasks/DK-1839-repro.sh:5 читает прежнюю фикстуру Go из testdata пакета.",
+      "Тест tools/taskctl/sql_returning_test.go:206 проверяет возврат попытки. Независимый прогон подтвердил положительный сценарий и 12 отрицательных SQL-контролей."
     ]
   },
   "base_sha": "ce0d631d7c49c88c41535e15657b25ce09dd58f7",
-  "code_hash": "f846251d08f9d22228cc8038b23f29c4bececa4d95b4870fdfe6f5d44853005f",
-  "head_sha": "535cd7e56e5779789c2414560e21cfe40770b94c",
+  "code_hash": "39831f977813ec243020ac138f38139eb93e9589bc828e8e71e64a9d20c34842",
+  "head_sha": "bfe7eb1642ac7b4479b5e158174a8e1030550064",
   "id": "DK-1839",
   "refresh": {
-    "previous_sha": "d8082d6fba8b8794998067b013e3899abe2a61ca",
+    "previous_sha": "535cd7e56e5779789c2414560e21cfe40770b94c",
     "checks": [
       {
         "object": "internal/reviewaudit/attest.go:35#RuntimeBatches",
         "check": "meaning",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/attest.go:35#RuntimeBatches",
         "check": "writes",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/record.go:99#recordNameEvidencePacket",
         "check": "meaning",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/resume.go:36#ResumeCheck",
         "check": "meaning",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/resume.go:83#auditReportDigest",
         "check": "meaning",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/resume.go:83#auditReportDigest",
         "check": "writes",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/resume.go:93#ObservationWaitCurrent",
         "check": "writes",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/taskstate/state.go:140#ReadSnapshot",
         "check": "meaning",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/taskstate/state.go:140#ReadSnapshot",
         "check": "writes",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "tools/dashboard/task_audit_wait.go:11#server.taskAuditWait",
         "check": "writes",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/taskstate/state.go:140#ReadSnapshot",
         "check": "result",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/resume.go:93#ObservationWaitCurrent",
         "check": "result",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/resume.go:93#ObservationWaitCurrent",
         "check": "meaning",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/attest.go:35#RuntimeBatches",
         "check": "result",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "internal/reviewaudit/resume.go:83#auditReportDigest",
         "check": "result",
         "result": "recheck",
-        "reason": "В истории нет пригодного снимка исходников для переноса."
+        "reason": "Изменился валидатор или его конфигурация."
       },
       {
         "object": "tools/dashboard/static/style.css:895#audit-wait",
@@ -127,6 +128,576 @@
       },
       {
         "object": "tools/dashboard/static/style.css:895#audit-wait",
+        "check": "writes",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:113#ObservationFailure",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:113#ObservationFailure",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:34#observationFailureScope",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:34#observationFailureScope",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:40#RecordObservationFailure",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:40#RecordObservationFailure",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:192#ObservationFailureStatus",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:192#ObservationFailureStatus",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:34#observationFailureScope",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:113#ObservationFailure",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:192#ObservationFailureStatus",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/attest_test.go:64#TestAgentctlAttestRecordsIndependentObservation",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/audit_test.go:230#TestReviewAuditIntegrationRefreshAndMissingInputs",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/inventory_repair_test.go:12#TestRepairTargetsPreservesEveryOtherField",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_test.go:13#TestNameApplicabilityUsesGoContract",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_test.go:197#TestNameApplicabilityRejectsFalseResultInRecordProgressAndGate",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_test.go:243#TestNameApplicabilityTemplateKeepsMeaningRequired",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_handler_test.go:37#TestNameAssignmentHandlerReadsTheConstructedInstance",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_handler_test.go:105#TestNameAssignmentHandlerTemplateIncludesRegistration",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_new_test.go:44#TestNameNewAcceptsAssignmentWithEmptyExpected",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_new_test.go:56#TestNameNewAssignmentRequiresEvidenceAndKeepsExpectedWords",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_new_test.go:89#TestNameNewAssignmentBindsReadToTheSelectedCall",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_new_test.go:114#TestNameNewAssignmentRejectsAnUnreachableRead",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_new_test.go:123#TestNameNewAssignmentRejectsUnprovenReturnedInstances",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_new_test.go:157#TestNameNewAssignmentTemplateContainsNoInventedWords",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_new_test.go:171#TestNameNewAssignmentCanBeRecordedAndRechecked",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_effect_test.go:239#TestNameBoundFieldUse",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_hardlink_test.go:11#TestNameHardLinkKeepsAuditOpenAndContinuesToNextFile",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_hardlink_test.go:160#TestNameHardLinkCannotBeMarkedNotApplicable",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_hardlink_test.go:189#TestNameHardLinkBatchCannotReplaceRuntimeObservation",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_runtime_publication_test.go:155#TestRuntimePublicationUsesObservedFileAndOccupiedControl",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_runtime_publication_test.go:235#TestRuntimePublicationUsesPendingCallAndOwnBatch",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_runtime_publication_test.go:277#TestAgentctlAttestRecordsPublication",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_runtime_publication_test.go:311#TestAgentctlAttestRecordsPublicationFailures",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_write_json_durable_test.go:10#TestNameDurableJSONFileContent",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/refresh_test.go:15#TestRefreshRetainsAwaitingPublication",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/refresh_test.go:68#TestRefreshRequestsPublicationForCurrentSHAAndKey",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/refresh_test.go:173#TestRefreshKeepsVerifiedStaticEvidenceAcrossIndependentGoChange",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/refresh_test.go:230#TestRefreshReopensEvidenceWhenItsInputsChange",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/agentctl/attest_test.go:21#TestAttestRequiredTargetsExcludeLegacyAndUnrequestedObjects",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/agentctl/attest_test.go:35#TestAttestBatchesContinueAfterFailure",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/agentctl/attest_test.go:102#TestAttestBatchesPreserveLegacySuccessOutput",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/dashboard/task_audit_wait_test.go:81#TestTaskAuditWaitDetail",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/dashboard/task_audit_wait_test.go:128#TestTaskAuditWaitBrowser",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/taskctl/reviewaudit_test.go:315#TestReviewResumeRoutesRequiredObservationOnce",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/taskctl/reviewaudit_test.go:491#TestReviewResumeReservesNewTargetsWithTheSameCause",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/attest.go:288#matchRuntimeAssignment",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/attest.go:352#checkRuntimePacketObservation",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/attest.go:387#checkUnsignedRuntimeEntry",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/attest_test.go:69#runRuntimeFixtureCLI",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/attest_test.go:206#checkRuntimeFixtureRecovery",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/audit.go:860#checkRuleVerdict",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming.go:129#checkNameEvidence",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming.go:193#checkNameRuntimeWriteWire",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming.go:213#checkNameEntry",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming.go:529#checkNameObject",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_write.go:85#nameWriteBindings.restore",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_write.go:96#checkNameExternalWrites",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_write.go:121#nameWriteScope.bindArguments",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_write.go:139#nameWriteScope.check",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_write.go:302#nameWriteScope.bind",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_write.go:371#nameWriteScope.checkCall",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_write.go:429#nameWriteScope.checkNamedCall",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_handler.go:17#queryGoSource.checkNameAssignmentHandler",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_handler.go:74#assignmentHandlerError",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_contract.go:15#checkNameObjectNoResult",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_contract.go:37#checkNameObjectNoWrites",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_effect.go:164#queryGoSource.checkNameAssignment",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_proof.go:37#checkNameObjectProof",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_runtime.go:67#checkNameRuntimeWrite",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_runtime_publication.go:77#nameRuntimePublicationRecord.checkEvidence",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_runtime_publication.go:125#nameRuntimePublicationRecord.checkSource",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_runtime_publication_test.go:336#checkPublicationGate",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_runtime_publication_test.go:384#setPublicationPayload",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_write.go:35#checkNameFileWrite",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_write_json_durable.go:13#queryGoSource.checkNameDurableJSON",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_write_json_durable_test.go:196#testNameDurableJSONForwarding",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:82#applyObservationFailures",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/refresh_static.go:311#checkStaticRefreshEvidence",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/refresh_test.go:377#logRefreshComparison",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/template.go:99#fillNameExpectationTemplate",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/template.go:229#fillEvidenceTemplate",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/agentctl/attest.go:282#recordObserverFailure",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/agentctl/main.go:259#main",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:821#server.handleTask",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/taskctl/reviewresume.go:320#writeObservationOrder",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/taskctl/reviewresume.go:335#writeObservationNeeds",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "docs/tasks/DK-1839-accept.sh:12#run",
+        "check": "meaning",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "docs/tasks/DK-1839-accept.sh:12#run",
+        "check": "result",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "docs/tasks/DK-1839-accept.sh:12#run",
         "check": "writes",
         "result": "removed",
         "reason": "Цель отсутствует в новом перечне."
@@ -191,10 +762,342 @@
       "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "internal/taskstate/state.go:140#ReadSnapshot",
+          "symbol": "ReadSnapshot",
+          "location": "internal/taskstate/state.go:140",
+          "result": "checked",
+          "observation": "Операция принадлежит пакету, который определяет формат, идентичность и правила записи State.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/taskstate/state.go:140",
+                "text": "Объявление проверяемой операции.",
+                "quote": "func ReadSnapshot(home, root, task string) (State, error) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/dashboard/task_audit_wait.go:12",
+                "text": "Вызывающий код использует эту реализацию."
+              },
+              {
+                "location": "internal/reviewaudit/observation_failure.go:163",
+                "text": "Вызывающий код использует эту реализацию."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/taskstate/state.go:145",
+                "text": "Чтение атомарного файла State используется в разных инструментах и не использует исходники программы.",
+                "verdict": "shared"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/taskstate/state.go:140",
+                "text": "Добавлен общий путь чтения без записи. У потребителей нет копии декодирования и проверки ключа задачи."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/taskstate/state.go:140",
+                "text": "Операция принадлежит пакету, который определяет формат, идентичность и правила записи State.",
+                "value": "internal/taskstate"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/attest.go:35#RuntimeBatches",
+          "symbol": "RuntimeBatches",
+          "location": "internal/reviewaudit/attest.go:35",
+          "result": "checked",
+          "observation": "Общая группировка для назначения и обратной валидации остаётся у владельца цели.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/attest.go:35",
+                "text": "Объявление проверяемой операции.",
+                "quote": "func RuntimeBatches(targets []RuntimeTarget) [][]RuntimeTarget {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/agentctl/attest.go:302",
+                "text": "Вызывающий код использует эту реализацию."
+              },
+              {
+                "location": "internal/reviewaudit/attest.go:292",
+                "text": "Вызывающий код использует эту реализацию."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/attest.go:39",
+                "text": "Состав партии зависит от RuntimeTarget.Observation, это контракт проверяемого аудита.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/attest.go:35",
+                "text": "Добавлено выделение каждой поддерживаемой публикации в отдельную партию."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/attest.go:35",
+                "text": "Общая группировка для назначения и обратной валидации остаётся у владельца цели.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/refresh_runtime.go:12#reopenPublicationChecks",
+          "symbol": "reopenPublicationChecks",
+          "location": "internal/reviewaudit/refresh_runtime.go:12",
+          "result": "checked",
+          "observation": "Механизм не переиспользуется с другим форматом, хранится рядом с созданием отчёта.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/refresh_runtime.go:12",
+                "text": "Объявление проверяемой операции.",
+                "quote": "func reopenPublicationChecks(root, reportPath string, old Report, current *Report) []string {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/audit.go:211",
+                "text": "Вызывающий код использует эту реализацию."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/refresh_runtime.go:51",
+                "text": "Перенос кандидата зависит от координат целевой части прежнего и текущего снимков ревью.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/refresh_runtime.go:12",
+                "text": "Создаёт незакрытый запрос на актуальное наблюдение вместо переноса подписи и подбирает тот же символ при сдвиге объявления."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/refresh_runtime.go:12",
+                "text": "Механизм не переиспользуется с другим форматом, хранится рядом с созданием отчёта.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:82#applyObservationFailures",
+          "symbol": "applyObservationFailures",
+          "location": "internal/reviewaudit/progress.go:82",
+          "result": "checked",
+          "observation": "Число отказов вычисляется в одном месте для отчёта, статуса и возобновления.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/progress.go:82",
+                "text": "Объявление проверяемой операции.",
+                "quote": "func applyObservationFailures(progress *NameProgressState, failures []ObservationNeed) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/progress.go:21",
+                "text": "Вызывающий код использует эту реализацию."
+              },
+              {
+                "location": "internal/reviewaudit/resume.go:75",
+                "text": "Вызывающий код использует эту реализацию."
+              },
+              {
+                "location": "internal/reviewaudit/observation_failure.go:101",
+                "text": "Вызывающий код использует эту реализацию."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/progress.go:83",
+                "text": "Заполняет конкретную проекцию NameProgressState из наблюдений данного отчёта.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/progress.go:82",
+                "text": "Связывает список наблюдений и их счётчик во всех трёх местах."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/progress.go:82",
+                "text": "Число отказов вычисляется в одном месте для отчёта, статуса и возобновления.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:192#ObservationFailureStatus",
+          "symbol": "ObservationFailureStatus",
+          "location": "internal/reviewaudit/observation_failure.go:192",
+          "result": "checked",
+          "observation": "Пакет аудита владеет преобразованием внутренней причины и общих счётчиков в проекцию. taskstate хранит её, дашборд отображает.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:192",
+                "text": "Объявление проверяемой операции.",
+                "quote": "func ObservationFailureStatus(progress NameProgressState) taskstate.AuditWaitStatus {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:107",
+                "text": "Вызывающий код использует эту реализацию."
+              },
+              {
+                "location": "tools/taskctl/reviewresume.go:201",
+                "text": "Вызывающий код использует эту реализацию."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:193",
+                "text": "Читает модель прогресса аудита, выбирает первую конкретную причину для существующего статуса.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:192",
+                "text": "Формирует единый статус для первичной записи причины и актуализации при возобновлении."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/observation_failure.go:192",
+                "text": "Пакет аудита владеет преобразованием внутренней причины и общих счётчиков в проекцию. taskstate хранит её, дашборд отображает.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/resume.go:119#observerPolicyStamp",
+          "symbol": "observerPolicyStamp",
+          "location": "internal/reviewaudit/resume.go:119",
+          "result": "checked",
+          "observation": "Сравнение общих условий для назначения и дисплея находится рядом с возобновлением.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/resume.go:119",
+                "text": "Объявление проверяемой операции.",
+                "quote": "func observerPolicyStamp(home string) string {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/resume.go:104",
+                "text": "Вызывающий код использует эту реализацию."
+              },
+              {
+                "location": "internal/reviewaudit/observation_failure.go:31",
+                "text": "Вызывающий код использует эту реализацию."
+              },
+              {
+                "location": "internal/reviewaudit/observation_failure.go:173",
+                "text": "Вызывающий код использует эту реализацию."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/resume.go:120",
+                "text": "Штамп фиксирует машинную настройку наблюдателя этой схемы аудита и состояние указанных файлов.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/resume.go:119",
+                "text": "Штамп используется и для повторов, и для инвалидации локально сохранённой причины."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/resume.go:119",
+                "text": "Сравнение общих условий для назначения и дисплея находится рядом с возобновлением.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_payload.go:149#durableRecord",
+          "symbol": "durableRecord",
+          "location": "internal/reviewaudit/naming_write_json_payload.go:149",
+          "result": "checked",
+          "observation": "Проверка имеет смысл только в структурированном доказательстве аудита, а не как общий Go JSON сериализатор.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_payload.go:149",
+                "text": "Объявление проверяемой операции.",
+                "quote": "func durableRecord(typ types.Type, timePackage *types.Package, words []string, checkName bool) bool {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_payload.go:30",
+                "text": "Вызывающий код использует эту реализацию."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_payload.go:154",
+                "text": "Проверяемое допущение относится к представлению конкретного типа сериализуемой записи для доказательства durable_json.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_payload.go:149",
+                "text": "Поддержаны локальные импортируемые типы и вложенные записи без подмены стандартного кодирования."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_payload.go:149",
+                "text": "Проверка имеет смысл только в структурированном доказательстве аудита, а не как общий Go JSON сериализатор.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        }
+      ],
       "id": "common-architecture:ARCH-003",
-      "reason": "",
+      "objects": [
+        "internal/taskstate/state.go:140#ReadSnapshot",
+        "internal/reviewaudit/attest.go:35#RuntimeBatches",
+        "internal/reviewaudit/refresh_runtime.go:12#reopenPublicationChecks",
+        "internal/reviewaudit/progress.go:82#applyObservationFailures",
+        "internal/reviewaudit/observation_failure.go:192#ObservationFailureStatus",
+        "internal/reviewaudit/resume.go:119#observerPolicyStamp",
+        "internal/reviewaudit/naming_write_json_payload.go:149#durableRecord"
+      ],
+      "reason": "Проверено размещение семи операций на границах хранения, наблюдателя и проекции. Остальные изменённые операции по модулям пока требуют отдельной сверки.",
       "result": "pending",
       "source": "common-architecture",
       "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией."
@@ -275,12 +1178,12 @@
           "facts": {
             "input": [
               {
-                "location": "tools/dashboard/task_audit_wait_test.go:92",
+                "location": "tools/dashboard/task_audit_wait_test.go:97",
                 "case": "актуальный отчёт",
                 "text": "GET детали активной задачи после сохранения ожидания, Git HEAD и отчёт совпадают."
               },
               {
-                "location": "tools/dashboard/task_audit_wait_test.go:103",
+                "location": "tools/dashboard/task_audit_wait_test.go:108",
                 "case": "устаревший отчёт",
                 "text": "GET прежней задачи после обновления отчёта в том же каталоге."
               }
@@ -1047,10 +1950,14 @@
         {
           "path": "tools/taskctl/reviewresume.go",
           "reason": "Изменение обслуживает диспетчеризацию наблюдателя или команду аудита через отчёт и состояние конвейера. Вызова драйвера БД нет."
+        },
+        {
+          "path": "tools/taskctl/sql_returning_test.go",
+          "reason": "Пакет теста запускает CLI над заготовкой исходника. Строковые примеры SQL проверяются по тексту, драйвер БД не вызывается."
         }
       ],
       "id": "common-architecture:ARCH-018",
-      "reason": "В изменённых Go-файлах нет импортов database/sql, sqlx, pgx, gorm и вызовов QueryContext, QueryRowContext или ExecContext. Пройдены файловые и Git-маршруты, пофайловые основания в files.",
+      "reason": "Исполняемые пути используют файлы, Git и CLI. SQL в тестах представлен синтетическими исходниками для проверки доказательств, драйвер не запускается.",
       "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике."
@@ -1516,10 +2423,10 @@
               "Wait",
               "Current"
             ],
-            "actual": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
+            "actual": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
             "actual_at": "internal/reviewaudit/resume.go:99",
             "proof": {
-              "expression": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
+              "expression": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
               "type": "bool",
               "words": [
                 {
@@ -1557,7 +2464,7 @@
           },
           "result_evidence": {
             "word": "Current",
-            "returned": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
+            "returned": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
             "return_at": "internal/reviewaudit/resume.go:99",
             "consumer": "taskAuditWait",
             "consumer_at": "tools/dashboard/task_audit_wait.go:27",
@@ -2079,7 +2986,7 @@
             "flow": {
               "caller": "tools/taskctl/reviewresume.go:160",
               "call_at": "tools/taskctl/reviewresume.go:201",
-              "use_expression": "&taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport, Status: reviewaudit.ObservationFailureStatus(*p),}"
+              "use_expression": "\u0026taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport, Status: reviewaudit.ObservationFailureStatus(*p),}"
             }
           }
         },
@@ -2690,6 +3597,573 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:39#nameAnalyzerIssue.Error",
+          "check": "meaning",
+          "symbol": "Error",
+          "location": "internal/reviewaudit/naming.go:39",
+          "result": "checked",
+          "observation": "Метод Error реализует текст ошибки анализатора, возвращая подготовленное сообщение.",
+          "word_checks": [
+            {
+              "word": "Error",
+              "meaning": "Ошибка",
+              "fact": "Из поля ошибки возвращается текст сообщения.",
+              "location": "internal/reviewaudit/naming.go:39",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:39#nameAnalyzerIssue.Error",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:39",
+          "result": "not_applicable",
+          "observation": "Тело читает значения и возвращает результат или создаёт новый локальный объект. Присваиваний во входные данные, файловых и внешних операций нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:459#nameDelayedCall",
+          "check": "meaning",
+          "symbol": "nameDelayedCall",
+          "location": "internal/reviewaudit/naming_applicability_write.go:459",
+          "result": "checked",
+          "observation": "Предикат делит вызовы на отложенные или запускаемые отдельно и обычные. В этом анализе обе особые формы не устанавливают актуальную привязку сразу.",
+          "word_checks": [
+            {
+              "word": "name",
+              "meaning": "Проверка имени",
+              "fact": "Разбор служит проверке применимости именованного эффекта записи.",
+              "location": "internal/reviewaudit/naming_applicability_write.go:373",
+              "result": "checked"
+            },
+            {
+              "word": "Delayed",
+              "meaning": "Отложенное выполнение",
+              "fact": "Общий случай охватывает defer и запуск отдельной горутины.",
+              "location": "internal/reviewaudit/naming_applicability_write.go:461",
+              "result": "checked"
+            },
+            {
+              "word": "Call",
+              "meaning": "Вызов",
+              "fact": "Вызывающий передаёт родительский узел вызова, поскольку defer и go окружают его.",
+              "location": "internal/reviewaudit/naming_applicability_write.go:373",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:459#nameDelayedCall",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_applicability_write.go:459",
+          "result": "not_applicable",
+          "observation": "Тело читает значения и возвращает результат или создаёт новый локальный объект. Присваиваний во входные данные, файловых и внешних операций нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_handler.go:340#memberIndex",
+          "check": "meaning",
+          "symbol": "memberIndex",
+          "location": "internal/reviewaudit/naming_assignment_handler.go:340",
+          "result": "checked",
+          "observation": "Из выбранного поля возвращает расположенный непосредственно перед ним индекс и признак наличия.",
+          "word_checks": [
+            {
+              "word": "member",
+              "meaning": "Селектор поля",
+              "fact": "Функция получает селектор поля и берёт его левую часть.",
+              "location": "internal/reviewaudit/naming_assignment_handler.go:340",
+              "result": "checked"
+            },
+            {
+              "word": "Index",
+              "meaning": "Индекс",
+              "fact": "На успехе возвращается указатель на ast.IndexExpr, обнаруженный в селекторе.",
+              "location": "internal/reviewaudit/naming_assignment_handler.go:344",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_handler.go:340#memberIndex",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_assignment_handler.go:340",
+          "result": "not_applicable",
+          "observation": "Тело читает значения и возвращает результат или создаёт новый локальный объект. Присваиваний во входные данные, файловых и внешних операций нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:203#namePublicationAnalyzerIssue",
+          "check": "meaning",
+          "symbol": "namePublicationAnalyzerIssue",
+          "location": "internal/reviewaudit/naming_write.go:203",
+          "result": "checked",
+          "observation": "Формирует диагностику границы анализа имён для записи через os.Link. Возвращает новую запись причины и следующего шага.",
+          "word_checks": [
+            {
+              "word": "name",
+              "meaning": "Проверка имени",
+              "fact": "Подпроверка записи передаёт найденный вызов в диагностику имени.",
+              "location": "internal/reviewaudit/naming_write.go:198",
+              "result": "checked"
+            },
+            {
+              "word": "Publication",
+              "meaning": "Публикация",
+              "fact": "Код привязан к наблюдению публикации через жёсткую ссылку.",
+              "location": "internal/reviewaudit/naming_write.go:205",
+              "result": "checked"
+            },
+            {
+              "word": "Analyzer",
+              "meaning": "Анализатор",
+              "fact": "Сообщение называет свойство, которое не удалось установить статически.",
+              "location": "internal/reviewaudit/naming_write.go:207",
+              "result": "checked"
+            },
+            {
+              "word": "Issue",
+              "meaning": "Проблема",
+              "fact": "Новый объект сообщает препятствие и следующее действие.",
+              "location": "internal/reviewaudit/naming_write.go:208",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:203#namePublicationAnalyzerIssue",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_write.go:203",
+          "result": "not_applicable",
+          "observation": "Тело читает значения и возвращает результат или создаёт новый локальный объект. Присваиваний во входные данные, файловых и внешних операций нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_payload.go:79#durableTypeImports.config",
+          "check": "meaning",
+          "symbol": "config",
+          "location": "internal/reviewaudit/naming_write_json_payload.go:79",
+          "result": "checked",
+          "observation": "Создаёт конфигурацию проверяющего типы записи, привязывая его к используемому загрузчику импортов.",
+          "word_checks": [
+            {
+              "word": "config",
+              "meaning": "Конфигурация",
+              "fact": "Фабрика возвращает заполненный types.Config для проверки типов.",
+              "location": "internal/reviewaudit/naming_write_json_payload.go:80",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_payload.go:79#durableTypeImports.config",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_write_json_payload.go:79",
+          "result": "not_applicable",
+          "observation": "Тело читает значения и возвращает результат или создаёт новый локальный объект. Присваиваний во входные данные, файловых и внешних операций нет."
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:111#NameProgressBlocker.hasSpecificNext",
+          "check": "meaning",
+          "symbol": "hasSpecificNext",
+          "location": "internal/reviewaudit/progress.go:111",
+          "result": "checked",
+          "observation": "Проверяет, предусмотрено ли для диагностической записи конкретное следующее действие.",
+          "word_checks": [
+            {
+              "word": "has",
+              "meaning": "Наличие",
+              "fact": "Возвращает bool по существующим полям причины.",
+              "location": "internal/reviewaudit/progress.go:112",
+              "result": "checked"
+            },
+            {
+              "word": "Specific",
+              "meaning": "Конкретное",
+              "fact": "Классификация учитывает этап вывода, ограничение анализатора и отсутствие потребителя.",
+              "location": "internal/reviewaudit/progress.go:112",
+              "result": "checked"
+            },
+            {
+              "word": "Next",
+              "meaning": "Следующее действие",
+              "fact": "Текст прогресса использует предикат для выбора относящейся к причине подсказки.",
+              "location": "internal/reviewaudit/progress.go:173",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:111#NameProgressBlocker.hasSpecificNext",
+          "check": "writes",
+          "location": "internal/reviewaudit/progress.go:111",
+          "result": "not_applicable",
+          "observation": "Тело читает значения и возвращает результат или создаёт новый локальный объект. Присваиваний во входные данные, файловых и внешних операций нет."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_payload.go:79#durableTypeImports.config",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_write_json_payload.go:80",
+          "observation": "Возвращается конфигурация types.Config с данным загрузчиком и проверкой только объявлений. Вызывающая функция применяет её к файловому пакету.",
+          "object_comparison": {
+            "expected": [
+              "config"
+            ],
+            "actual": "Config",
+            "actual_at": "internal/reviewaudit/naming_write_json_payload.go:80"
+          },
+          "result_evidence": {
+            "word": "config",
+            "returned": "types.Config{Importer: l, IgnoreFuncBodies: true, DisableUnusedImportCheck: true, Error: func(error) {}}",
+            "return_at": "internal/reviewaudit/naming_write_json_payload.go:80",
+            "consumer": "Конфигурация используется непосредственно для проверки пакета Go.",
+            "consumer_at": "internal/reviewaudit/naming_write_json_payload.go:29",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_json_payload.go:16",
+              "call_at": "internal/reviewaudit/naming_write_json_payload.go:28",
+              "value": "config",
+              "use_expression": "config.Check(loader.rootModule.name, s.fset, files, \u0026info)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:111#NameProgressBlocker.hasSpecificNext",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/progress.go:112",
+          "observation": "Возвращает булев результат по виду открытой проблемы. Потребитель использует его условием при выводе конкретного следующего действия.",
+          "object_comparison": {
+            "expected": [
+              "has",
+              "Specific",
+              "Next"
+            ],
+            "actual": "b.Stage == \"conclusion\" || b.Stage == nameAnalyzerStage || b.Code == \"missing_consumer\"",
+            "actual_at": "internal/reviewaudit/progress.go:112",
+            "proof": {
+              "expression": "b.Stage == \"conclusion\" || b.Stage == nameAnalyzerStage || b.Code == \"missing_consumer\"",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "has",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/progress.go:112",
+                    "quote": "b.Stage == \"conclusion\"",
+                    "value": "b.Stage",
+                    "text": "Наличие определяется значением этапа проблемы."
+                  }
+                },
+                {
+                  "word": "Specific",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/progress.go:112",
+                    "quote": "b.Stage == nameAnalyzerStage",
+                    "value": "nameAnalyzerStage",
+                    "text": "Подсказка привязана к конкретному ограничению анализатора."
+                  }
+                },
+                {
+                  "word": "Next",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/progress.go:112",
+                    "quote": "b.Code == \"missing_consumer\"",
+                    "value": "b.Code",
+                    "text": "Отсутствующий потребитель также определяет следующий шаг проверки."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Next",
+            "returned": "b.Stage == \"conclusion\" || b.Stage == nameAnalyzerStage || b.Code == \"missing_consumer\"",
+            "return_at": "internal/reviewaudit/progress.go:112",
+            "consumer": "String",
+            "consumer_at": "internal/reviewaudit/progress.go:173",
+            "flow": {
+              "caller": "internal/reviewaudit/progress.go:160",
+              "call_at": "internal/reviewaudit/progress.go:173",
+              "use_expression": "blocker.hasSpecificNext()"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:172#ObservationFailureWait",
+          "check": "meaning",
+          "location": "internal/reviewaudit/observation_failure.go:172",
+          "symbol": "ObservationFailureWait",
+          "result": "checked",
+          "observation": "Имя обозначает выбор актуального ожидания после отказа наблюдения. Успех возвращает публичный статус и true. Для устаревшего состояния возвращается false.",
+          "word_checks": [
+            {
+              "word": "Observation",
+              "meaning": "Наблюдение",
+              "fact": "Выбирается статус попытки независимого наблюдения под тем же снимком и настройками.",
+              "location": "internal/reviewaudit/observation_failure.go:173",
+              "result": "checked"
+            },
+            {
+              "word": "Failure",
+              "meaning": "Отказ",
+              "fact": "Вход saved содержит только сохранённые неудачные попытки наблюдения.",
+              "location": "internal/reviewaudit/observation_failure.go:172",
+              "result": "checked"
+            },
+            {
+              "word": "Wait",
+              "meaning": "Ожидание",
+              "fact": "Проекция возвращается только при совпадении отчёта, актуальная причина передаётся в карточку.",
+              "location": "internal/reviewaudit/observation_failure.go:188",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:172#ObservationFailureWait",
+          "check": "writes",
+          "location": "internal/reviewaudit/observation_failure.go:172",
+          "result": "not_applicable",
+          "observation": "В рабочем пути читаются конфигурация, отчёт и постановка задачи. При проверке taskHash изменяется только локальный временный Report. Возвращается копия status, внешней записи нет."
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:172#ObservationFailureWait",
+          "check": "result",
+          "location": "internal/reviewaudit/observation_failure.go:188",
+          "result": "checked",
+          "observation": "По совпадению условий возвращает копию текущего AuditWaitStatus и признак true. Сервер передаёт копию указателем в JSON. При несовпадении признак false, статус не включается.",
+          "object_comparison": {
+            "expected": [
+              "Observation",
+              "Failure",
+              "Wait"
+            ],
+            "actual": "Status",
+            "actual_at": "internal/reviewaudit/observation_failure.go:188",
+            "proof": {
+              "expression": "saved.Status",
+              "type": "taskstate.AuditWaitStatus",
+              "words": [
+                {
+                  "word": "Observation",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:188",
+                    "quote": "saved.Status",
+                    "value": "saved",
+                    "text": "Сохранённая запись относится к независимому наблюдению."
+                  }
+                },
+                {
+                  "word": "Failure",
+                  "role": "source",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:188",
+                    "quote": "saved.Status",
+                    "value": "saved.Status",
+                    "text": "Публичная причина берётся из ранее сохранённого исхода отказа."
+                  }
+                },
+                {
+                  "word": "Wait",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:188",
+                    "quote": "saved.Status",
+                    "value": "saved.Status",
+                    "text": "Возвращается часть состояния, предназначенная для экрана ожидания."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Wait",
+            "returned": "saved.Status",
+            "return_at": "internal/reviewaudit/observation_failure.go:188",
+            "consumer": "Дашборд использует возвращённый статус при признаке current.",
+            "consumer_at": "tools/dashboard/task_audit_wait.go:19",
+            "flow": {
+              "caller": "tools/dashboard/task_audit_wait.go:11",
+              "call_at": "tools/dashboard/task_audit_wait.go:18",
+              "value": "status",
+              "use_expression": "\u0026status"
+            }
+          }
+        },
+        {
+          "object": "tools/dashboard/tasks.go:125#AuditWait",
+          "check": "meaning",
+          "symbol": "AuditWait",
+          "location": "tools/dashboard/tasks.go:125",
+          "result": "checked",
+          "observation": "Поле строки детали задачи содержит состояние ожидания аудита, когда оно действительно для текущей версии.",
+          "word_checks": [
+            {
+              "word": "Audit",
+              "meaning": "Аудит",
+              "fact": "Поле заполняется из общего taskAuditWait на экране задачи.",
+              "location": "tools/dashboard/tasks.go:895",
+              "result": "checked"
+            },
+            {
+              "word": "Wait",
+              "meaning": "Ожидание",
+              "fact": "JS использует поле для блока видимой причины ожидающего аудита.",
+              "location": "tools/dashboard/static/app.js:1297",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/tasks.go:125#AuditWait",
+          "check": "result",
+          "location": "tools/dashboard/tasks.go:125",
+          "result": "not_applicable",
+          "observation": "Объявление поля описывает сохраняемое значение и не возвращает отдельного результата."
+        },
+        {
+          "object": "tools/dashboard/tasks.go:125#AuditWait",
+          "check": "writes",
+          "location": "tools/dashboard/tasks.go:125",
+          "result": "not_applicable",
+          "observation": "Объявление поля не изменяет данные. Запись значения выполняет и проверяется в заполняющей операции."
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:76#ObservationFailures",
+          "check": "meaning",
+          "symbol": "ObservationFailures",
+          "location": "internal/reviewaudit/progress.go:76",
+          "result": "checked",
+          "observation": "Поле показывает подтверждённые причины недавних отказов независимой проверки.",
+          "word_checks": [
+            {
+              "word": "Observation",
+              "meaning": "Наблюдение",
+              "fact": "Тип среза содержит описание нужной подпроверки наблюдения.",
+              "location": "internal/reviewaudit/progress.go:76",
+              "result": "checked"
+            },
+            {
+              "word": "Failures",
+              "meaning": "Отказы",
+              "fact": "Код и причина передаются в частичный итог для неуспешных наблюдений.",
+              "location": "kit/skills/review/audit_progress.py:48",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:76#ObservationFailures",
+          "check": "result",
+          "location": "internal/reviewaudit/progress.go:76",
+          "result": "not_applicable",
+          "observation": "Объявление поля описывает сохраняемое значение и не возвращает отдельного результата."
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:76#ObservationFailures",
+          "check": "writes",
+          "location": "internal/reviewaudit/progress.go:76",
+          "result": "not_applicable",
+          "observation": "Объявление поля не изменяет данные. Запись значения выполняет и проверяется в заполняющей операции."
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:77#ObservationFailedChecks",
+          "check": "meaning",
+          "symbol": "ObservationFailedChecks",
+          "location": "internal/reviewaudit/progress.go:77",
+          "result": "checked",
+          "observation": "Имя различает число подпроверок с неудавшимся наблюдением и число незакрытых целей.",
+          "word_checks": [
+            {
+              "word": "Observation",
+              "meaning": "Независимая проверка",
+              "fact": "Счётчик выводится рядом с причинами независимой проверки.",
+              "location": "internal/reviewaudit/progress.go:77",
+              "result": "checked"
+            },
+            {
+              "word": "Failed",
+              "meaning": "Неудавшиеся",
+              "fact": "Проекция берёт длину набора отказов, а не набора всех запросов.",
+              "location": "internal/reviewaudit/progress.go:84",
+              "result": "checked"
+            },
+            {
+              "word": "Checks",
+              "meaning": "Подпроверки",
+              "fact": "Вывод описывает количество именно подпроверок с отказом.",
+              "location": "kit/skills/review/audit_progress.py:47",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:77#ObservationFailedChecks",
+          "check": "result",
+          "location": "internal/reviewaudit/progress.go:77",
+          "result": "not_applicable",
+          "observation": "Объявление поля описывает сохраняемое значение и не возвращает отдельного результата."
+        },
+        {
+          "object": "internal/reviewaudit/progress.go:77#ObservationFailedChecks",
+          "check": "writes",
+          "location": "internal/reviewaudit/progress.go:77",
+          "result": "not_applicable",
+          "observation": "Объявление поля не изменяет данные. Запись значения выполняет и проверяется в заполняющей операции."
+        },
+        {
+          "object": "tools/taskctl/sql_returning_test.go:14#TestCLIIRC126InsertReturningID",
+          "check": "meaning",
+          "symbol": "TestCLIIRC126InsertReturningID",
+          "location": "tools/taskctl/sql_returning_test.go:14",
+          "result": "checked",
+          "observation": "Тест CLI подтверждает доказательство INSERT RETURNING id в фикстуре IRC-126 и отказы для подмен запроса, результата и границы транзакции.",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Тест",
+              "fact": "Проверяется штатная запись через CLI и выход audit-check.",
+              "location": "tools/taskctl/sql_returning_test.go:195",
+              "result": "checked"
+            },
+            {
+              "word": "CLIIRC126",
+              "meaning": "CLI на сценарии IRC-126",
+              "fact": "Тест регистрирует фикстуру задачи IRC-126 и запускает команду аудита.",
+              "location": "tools/taskctl/sql_returning_test.go:17",
+              "result": "checked"
+            },
+            {
+              "word": "Insert",
+              "meaning": "Вставка",
+              "fact": "Фикстура задаёт SQL INSERT для новой попытки.",
+              "location": "tools/taskctl/sql_returning_test.go:23",
+              "result": "checked"
+            },
+            {
+              "word": "Returning",
+              "meaning": "Возвращение SQL-значения",
+              "fact": "Строка INSERT явно содержит RETURNING id.",
+              "location": "tools/taskctl/sql_returning_test.go:23",
+              "result": "checked"
+            },
+            {
+              "word": "ID",
+              "meaning": "Идентификатор попытки",
+              "fact": "Добавленный потребитель читает attempt.ID, отдельный контроль отвергает подмену возвращаемого ID.",
+              "location": "tools/taskctl/sql_returning_test.go:78",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/taskctl/sql_returning_test.go:14#TestCLIIRC126InsertReturningID",
+          "check": "result",
+          "location": "tools/taskctl/sql_returning_test.go:14",
+          "result": "not_applicable",
+          "observation": "Сигнатура func TestCLIIRC126InsertReturningID(t *testing.T) не возвращает значения. Исход сообщает тестовый раннер."
         }
       ],
       "files": [
@@ -3014,7 +4488,9 @@
             "internal/reviewaudit/progress.go:160#NameProgressState.String",
             "internal/reviewaudit/progress.go:210#NameProgressState.firstDeferredCheck",
             "internal/reviewaudit/progress.go:226#actionableNameFile",
-            "internal/reviewaudit/progress.go:241#describeNameProgress"
+            "internal/reviewaudit/progress.go:241#describeNameProgress",
+            "internal/reviewaudit/progress.go:76#ObservationFailures",
+            "internal/reviewaudit/progress.go:77#ObservationFailedChecks"
           ]
         },
         {
@@ -3168,7 +4644,8 @@
         {
           "path": "tools/dashboard/tasks.go",
           "objects": [
-            "tools/dashboard/tasks.go:821#server.handleTask"
+            "tools/dashboard/tasks.go:821#server.handleTask",
+            "tools/dashboard/tasks.go:125#AuditWait"
           ]
         },
         {
@@ -3200,6 +4677,12 @@
             "tools/taskctl/reviewresume.go:288#reserveReviewObservations",
             "tools/taskctl/reviewresume.go:320#writeObservationOrder",
             "tools/taskctl/reviewresume.go:335#writeObservationNeeds"
+          ]
+        },
+        {
+          "path": "tools/taskctl/sql_returning_test.go",
+          "objects": [
+            "tools/taskctl/sql_returning_test.go:14#TestCLIIRC126InsertReturningID"
           ]
         }
       ],
@@ -3436,8 +4919,12 @@
         "tools/taskctl/reviewresume.go:288#reserveReviewObservations",
         "tools/taskctl/reviewresume.go:320#writeObservationOrder",
         "tools/taskctl/reviewresume.go:335#writeObservationNeeds",
+        "tools/taskctl/sql_returning_test.go:14#TestCLIIRC126InsertReturningID",
         "docs/tasks/DK-1839-accept.sh:12#run",
-        "tools/dashboard/static/style.css:895#audit-wait"
+        "internal/reviewaudit/progress.go:76#ObservationFailures",
+        "internal/reviewaudit/progress.go:77#ObservationFailedChecks",
+        "tools/dashboard/static/style.css:895#audit-wait",
+        "tools/dashboard/tasks.go:125#AuditWait"
       ],
       "reason": "Проверено поведение валидатора и перенесены отдельно подтверждённые записи имён. Остальные цели требуют пообъектного разбора. Для записи журнала shell ожидается доверенная независимая квитанция V1.",
       "result": "pending",
@@ -4597,6 +6084,11 @@
           "object": "tools/taskctl/reviewresume.go:335#writeObservationNeeds",
           "symbol": "writeObservationNeeds",
           "location": "tools/taskctl/reviewresume.go:335"
+        },
+        {
+          "object": "tools/taskctl/sql_returning_test.go:14#TestCLIIRC126InsertReturningID",
+          "symbol": "TestCLIIRC126InsertReturningID",
+          "location": "tools/taskctl/sql_returning_test.go:14"
         }
       ],
       "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.\n  Для каждого имени проверь смысл. Сопоставь с кодом результат и изменение\n  данных, которые обещаны именем или контрактом. Для неприменимой\n  подпроверки укажи основание в коде. Неожиданные побочные эффекты\n  проверь по STYLE-002."
@@ -4685,20 +6177,76 @@
       "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "RuntimeObservationTargets",
+          "location": "tools/agentctl/attest.go:215",
+          "observation": "Командный вход использует SHA и цели в назначении, stamp передаёт при сохранении исхода. Ошибка останавливает вызов.",
+          "result": "checked"
+        },
+        {
+          "object": "ObservationFailure",
+          "location": "tools/agentctl/attest.go:288",
+          "observation": "Код отказа превращается в сообщение и шаг для оператора. Поля проекции дополнительно нужны CLI-прогрессу, дашборду и возобновлению.",
+          "result": "checked"
+        },
+        {
+          "object": "ObservationFailureWait",
+          "location": "tools/dashboard/task_audit_wait.go:18",
+          "observation": "Значение AuditWaitStatus передаётся в ответ только при признаке current. Внутреннее состояние по ссылке наружу не уходит.",
+          "result": "checked"
+        },
+        {
+          "object": "NameProgress",
+          "location": "kit/skills/review/audit_progress.py:46",
+          "observation": "Счётчик и причины читаются частичным итогом и машинным потребителем. Прежние поля остаются определёнными для старых отчётов.",
+          "result": "checked"
+        }
+      ],
       "id": "common-style:STYLE-007",
-      "reason": "",
+      "reason": "Результаты четырёх основных операций сопоставлены с фактическими потребителями. Остальные изменённые цепочки результата ещё нужно проверить.",
       "result": "pending",
       "source": "common-style",
       "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "JSON отчёта и состояния",
+          "location": "internal/reviewaudit/audit.go:85",
+          "observation": "Сопоставлено множество тегов JSON в diff исходных и выпускаемых API: ни одного старого имени с уменьшившимся количеством объявлений. Новые возможности переданы необязательными полями.",
+          "result": "checked"
+        },
+        {
+          "object": "Доказательство обычной партии",
+          "location": "internal/reviewaudit/attest.go:288",
+          "observation": "Вместо одной всеобъемлющей партии проверяется точное совпадение назначенной партии. Для старых writes/result по-прежнему требуется одна полная обычная партия.",
+          "result": "checked"
+        },
+        {
+          "object": "Архив при ремонте targets",
+          "location": "internal/reviewaudit/inventory_repair.go:136",
+          "observation": "Прежняя резервная копия вынесена в общий служебный архив, ошибка сохранения по-прежнему останавливает замену. Тест проверяет сохранение остальных полей.",
+          "result": "checked"
+        },
+        {
+          "object": "Форма записи журнала",
+          "location": "internal/reviewaudit/naming_write_json_durable.go:13",
+          "observation": "Внутренний валидатор дополнен формой помощника, прежняя прямая форма продолжает проходить. Подмены пути, байтов и синхронизации отдельно проверены.",
+          "result": "checked"
+        },
+        {
+          "object": "Потребление значения конструктора",
+          "location": "internal/reviewaudit/naming_effect.go:373",
+          "observation": "Внутренний поиск потребителя уточняет результат вызова конструктора. Публичная структура отчёта сохраняет старые поля, добавляя независимую явную ссылку.",
+          "result": "checked"
+        }
+      ],
       "id": "common-style:STYLE-008",
-      "reason": "",
-      "result": "pending",
+      "reason": "В сравнении с базой не удалены ключи JSON. Заменённые частные вызовы сохраняют нужные потребителям результаты и наблюдаемые ошибки.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение."
     },
@@ -4815,7 +6363,7 @@
                 "location": "tools/dashboard/task_audit_wait.go:31",
                 "text": "Из служебной записи wait берётся только публичная часть Status.",
                 "quote": "AuditWaitStatus is the part of the wait state shown on the task screen.",
-                "value": "&wait.Status",
+                "value": "\u0026wait.Status",
                 "verdict": "checked"
               }
             ],
@@ -4870,7 +6418,7 @@
                 "location": "internal/reviewaudit/naming_runtime_publication.go:181",
                 "text": "Исходник из Git помещён в frozen.cache и разбирается как body; слова сверяются по этому же cache.",
                 "quote": "Parse and check the words against the same immutable blob.",
-                "value": "&frozen",
+                "value": "\u0026frozen",
                 "verdict": "checked"
               }
             ],
@@ -5351,7 +6899,7 @@
                 "location": "internal/reviewaudit/observation_failure.go:61",
                 "text": "Новый отказ записывается только для открытого назначения с тем же снимком и политикой.",
                 "quote": "RecordObservationFailure updates local diagnostics for an open assignment.",
-                "value": "code != \"\" && !current",
+                "value": "code != \"\" \u0026\u0026 !current",
                 "verdict": "checked"
               },
               {
@@ -5711,6 +7259,10 @@
         {
           "path": "tools/taskctl/reviewresume.go",
           "reason": "В реализации возобновления изменены запись и чтение состояния. В файле нет блоков комментариев."
+        },
+        {
+          "path": "tools/taskctl/sql_returning_test.go",
+          "reason": "Добавлена реализация потребителя и структурированные утверждения теста. Новых и затронутых блоков комментариев нет."
         }
       ],
       "id": "common-style:STYLE-015",
@@ -6441,10 +7993,79 @@
       "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Срок независимого наблюдения",
+          "location": "tools/agentctl/README.md:2792",
+          "result": "checked",
+          "observation": "Родительский контекст задаётся один раз при входе runAttestBatches, дочерние не продлевают срок.",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/agentctl/README.md:2792",
+                "text": "Один общий срок для всех партий вызова.",
+                "quote": "общий предел 30 минут. После его истечения команда оставляет незавершённые"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/agentctl/attest.go:300",
+                "text": "Родительский контекст задаётся один раз при входе runAttestBatches, дочерние не продлевают срок."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Неизменность при ремонте инвентаря",
+          "location": "internal/reviewaudit/inventory_repair.go:64",
+          "result": "checked",
+          "observation": "После сверки текущего SHA команда заменяет только поле targets, остальные поля сохранены как сырой JSON.",
+          "facts": {
+            "statement": [
+              {
+                "location": "internal/reviewaudit/inventory_repair.go:64",
+                "text": "Ремонт восстанавливает служебный перечень, не обновляя снимок и не переписывая выводы.",
+                "quote": "// RepairTargets restores derived lists without refreshing or rewriting conclusions."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/inventory_repair.go:106",
+                "text": "После сверки текущего SHA команда заменяет только поле targets, остальные поля сохранены как сырой JSON."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Чтение атомарного снимка",
+          "location": "internal/taskstate/state.go:138",
+          "result": "checked",
+          "observation": "ReadSnapshot читает файл через read, проверяет корень и ID. Код не вызывает Acquire или Save.",
+          "facts": {
+            "statement": [
+              {
+                "location": "internal/taskstate/state.go:138",
+                "text": "Чтение не создаёт запись задачи или замок.",
+                "quote": "// ReadSnapshot reads the atomically published state without creating a lock"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/taskstate/state.go:145",
+                "text": "ReadSnapshot читает файл через read, проверяет корень и ID. Код не вызывает Acquire или Save."
+              }
+            ]
+          }
+        }
+      ],
       "id": "common-style:STYLE-016",
-      "reason": "",
+      "objects": [
+        "Срок независимого наблюдения",
+        "Неизменность при ремонте инвентаря",
+        "Чтение атомарного снимка"
+      ],
+      "reason": "Три публичных описания сопоставлены с реальным поведением. Остальные изменённые инструкции и примеры требуют проверки.",
       "result": "pending",
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях."
@@ -6515,13 +8136,19 @@
           "location": "tools/agentctl/attest_test.go:76",
           "observation": "Регрессия по невозобновляемому дедлайну отличает прежние отдельные сроки партий от общего срока.",
           "result": "checked"
+        },
+        {
+          "object": "SQL-фикстура возврата",
+          "location": "tools/taskctl/sql_returning_test.go:206",
+          "result": "checked",
+          "observation": "Исходный тест отклонял противоречивое result:not_applicable. В исправленной фикстуре при записи обоих доказательств проверяются result и writes. Все отрицательные подстановки остаются красными внутри теста."
         }
       ],
       "id": "common-tests:TEST-002",
       "reason": "Исправления подтверждены красными и зелёными прогонами на различающих входах.",
       "result": "checked",
       "source": "common-tests",
-      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
     },
     {
       "applicability": "applicable",
@@ -6620,25 +8247,25 @@
         },
         {
           "object": "TestTaskAuditWaitBrowser",
-          "location": "tools/dashboard/task_audit_wait_test.go:123",
+          "location": "tools/dashboard/task_audit_wait_test.go:128",
           "observation": "Интеграционный тест поднимает сервер и запускает Node.js с Playwright в локальном Chrome. Данные и авторизация синтетические.",
           "result": "checked",
           "facts": {
             "test": [
               {
-                "location": "tools/dashboard/task_audit_wait_test.go:123",
+                "location": "tools/dashboard/task_audit_wait_test.go:128",
                 "text": "Точка входа тестового сценария."
               }
             ],
             "dependency": [
               {
-                "location": "tools/dashboard/task_audit_wait_test.go:132",
+                "location": "tools/dashboard/task_audit_wait_test.go:137",
                 "text": "Интеграционный тест поднимает сервер и запускает Node.js с Playwright в локальном Chrome. Данные и авторизация синтетические."
               }
             ],
             "unit_selection": [
               {
-                "location": "tools/dashboard/task_audit_wait_test.go:123",
+                "location": "tools/dashboard/task_audit_wait_test.go:128",
                 "text": "Условия сборки Go теста общие, узкий юнит-фильтр для этого UI не найден. Обычный пакетный запуск является смешанным и может пропустить браузер по зависимостям."
               }
             ],
@@ -6649,13 +8276,46 @@
               }
             ]
           }
+        },
+        {
+          "object": "TestCLIIRC126InsertReturningID",
+          "location": "tools/taskctl/sql_returning_test.go:14",
+          "result": "checked",
+          "observation": "Интеграция реального CLI с файловой фикстурой валидатора SQL. База данных не запускается.",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/taskctl/sql_returning_test.go:14",
+                "text": "Отдельный интеграционный тест CLI."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/taskctl/sql_returning_test.go:86",
+                "text": "Исполняемый taskctl поступает из артефакта или компилируется, затем работает над синтетическим Git-репозиторием."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:26",
+                "text": "Набор ReviewResume/ReviewClean обходит эту отдельную CLI-регрессию. Полная Go-сюита tools/taskctl смешанная."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/taskctl/sql_returning_test.go:14",
+                "text": "Явный -run ^TestCLIIRC126InsertReturningID$ на модуле tools/taskctl выполнен на актуальном SHA."
+              }
+            ]
+          }
         }
       ],
       "id": "common-tests:TEST-004",
       "objects": [
         "TestAttestBatchesContinueAfterFailure",
         "TestAgentctlAttestRecordsPublication",
-        "TestTaskAuditWaitBrowser"
+        "TestTaskAuditWaitBrowser",
+        "TestCLIIRC126InsertReturningID"
       ],
       "reason": "Отбор и зависимости маршрута наблюдения, карты Go-имён и браузера проверены. Остальные изменённые тесты и общие фикстуры требуют классификации.",
       "result": "pending",
@@ -6663,14 +8323,212 @@
       "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск."
     },
     {
-      "applicability": "pending",
+      "applicability": "applicable",
       "checks": [
         "strength",
         "overlap"
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "object": "Общий срок партий",
+          "location": "tools/agentctl/attest_test.go:76",
+          "check": "strength",
+          "result": "checked",
+          "observation": "При выдаче более позднего срока следующей партии тест немедленно падает, без ожидания таймера.",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/agentctl/attest_test.go:76",
+                "text": "У последующих контекстов срок тот же, что зарегистрирован у первой партии.",
+                "quote": "} else if !deadline.Equal(sharedDeadline) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/agentctl/attest_test.go:70",
+                "text": "Внедрённый callback наблюдает deadline реального контекста обработки партии."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/agentctl/attest_test.go:77",
+                "text": "Возврат к отдельному WithTimeout на каждой партии приводит к дедлайну позднее первого. Красный исход получен regcheck."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Общий срок партий",
+          "location": "tools/agentctl/attest_test.go:76",
+          "check": "overlap",
+          "result": "checked",
+          "observation": "Единственная целевая проверка равенства срока находится на уровне юнита.",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/agentctl/attest_test.go:76",
+                "text": "Равенство deadline всех партий одного запуска.",
+                "quote": "} else if !deadline.Equal(sharedDeadline) {",
+                "related": "tools/agentctl/attest_test.go:35"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/agentctl/attest_test.go:55",
+                "text": "Внедрённый callback без внешнего адаптера и SSH.",
+                "value": "unit"
+              }
+            ],
+            "search": [
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:286",
+                "text": "Просмотрены TestAgentctlAttestRecordsPublication и TestAgentctlAttestRecordsPublicationFailures. Они запускают CLI и проверяют квитанции и ошибки, без сравнения дедлайнов партий.",
+                "value": "integration"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Исчезновение статуса наблюдения",
+          "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:36",
+          "check": "strength",
+          "result": "checked",
+          "observation": "Браузер требует исчезновения статуса, когда сохранённый отчёт изменяется.",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:36",
+                "text": "После смены отчёта и события focus соответствующий видимый статус скрыт.",
+                "quote": "await waiting.waitFor({ state: \"hidden\" });"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:14",
+                "text": "Видимая роль status проверяется через Playwright по фактическому тексту карточки."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:34",
+                "text": "Если новый отчёт не инвалидирует прежний статус, браузер продолжает видеть старую причину и тест не доходит до проверки заголовка."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Исчезновение статуса наблюдения",
+          "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:36",
+          "check": "overlap",
+          "result": "checked",
+          "observation": "Оба сценария проверяют скрытие прошлой записи. HTTP проверяет серверный фильтр, браузер проверяет обновление, визуальное представление и ширину.",
+          "kind": "cross_level",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/dashboard/task_audit_wait_test.go:116",
+                "text": "API после записи нового отчёта отдаёт отсутствующий статус.",
+                "quote": "if got := get(); got != nil {",
+                "related": "tools/dashboard/task_audit_wait_test.go:81"
+              }
+            ],
+            "second": [
+              {
+                "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:36",
+                "text": "Предыдущий статус исчезает после события focus.",
+                "quote": "await waiting.waitFor({ state: \"hidden\" });",
+                "related": "tools/dashboard/testdata/task_audit_wait_browser.mjs:8"
+              }
+            ],
+            "first_input": [
+              {
+                "location": "tools/dashboard/task_audit_wait_test.go:108",
+                "text": "Подменён отчёт под тем же SHA, HTTP GET вызывает обработчик карточки."
+              }
+            ],
+            "second_input": [
+              {
+                "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:34",
+                "text": "Подменён отчёт, запущено обновление карточки событием focus."
+              }
+            ],
+            "first_command": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:28",
+                "text": "devkitctl test tools/dashboard -run ^TestTaskAuditWaitDetail$"
+              }
+            ],
+            "second_command": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:28",
+                "text": "devkitctl test tools/dashboard -v -run ^TestTaskAuditWaitBrowser$"
+              }
+            ],
+            "common_failure": [
+              {
+                "location": "tools/dashboard/task_audit_wait.go:28",
+                "text": "Несверенный хеш отчёта даёт причину от прошлой версии после обновления."
+              }
+            ],
+            "guarantees": [
+              {
+                "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:30",
+                "text": "API отдельно проверяет проекцию и отсутствие служебных полей; браузер проверяет роли, читаемый текст, ширину и обработчик обновления."
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/dashboard/task_audit_wait_test.go:86",
+                "text": "Обработчик проверяется через локальный HTTP сервер и временное Git-дерево.",
+                "value": "integration"
+              }
+            ],
+            "second_level": [
+              {
+                "location": "tools/dashboard/task_audit_wait_test.go:137",
+                "text": "Полноценный сценарий карточки выполняется Chrome через Node.js и локальный сервер.",
+                "value": "system"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Связь результата операции SQL с потребителем",
+          "check": "strength",
+          "location": "tools/taskctl/sql_returning_test.go:206",
+          "result": "checked",
+          "observation": "Тест одновременно требует положительные статусы результата и записи. Прежняя ложная неприменимость теперь вызывает отказ.",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/taskctl/sql_returning_test.go:206",
+                "quote": "!strings.Contains(out, \"result: checked\")",
+                "text": "Сохранённая запись результата должна быть подтверждена валидатором после связывания с потребителем."
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/taskctl/sql_returning_test.go:185",
+                "text": "Проверяется ответ реально запущенного taskctl audit-record."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/taskctl/sql_returning_test.go:177",
+                "text": "Подмена чтения идентификатора или отказ связи результата с потребителем останавливает принятие доказательства."
+              }
+            ]
+          }
+        }
+      ],
       "id": "common-tests:TEST-005",
-      "reason": "",
+      "objects": [
+        "Общий срок партий",
+        "Исчезновение статуса наблюдения",
+        "Связь результата операции SQL с потребителем"
+      ],
+      "reason": "Сопоставлены две конкретные гарантии для общего срока и статуса карточки; остальная матрица тестов ещё требует сверки.",
       "result": "pending",
       "source": "common-tests",
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию."
@@ -6900,7 +8758,7 @@
       "reason": "Новая проекция включается в существующий ответ карточки.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -\u003e runProc (`tools/dashboard/tasks.go`)."
     },
     {
       "applicability": "not_applicable",
@@ -7049,7 +8907,7 @@
       "reason": "Перенос нового домена не требуется, расширен существующий статус задач.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
     },
     {
       "applicability": "not_applicable",
@@ -7183,7 +9041,7 @@
       "reason": "Тесты размещены у соответствующих модулей.",
       "result": "checked",
       "source": "project-style",
-      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+      "text": "- Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
     },
     {
       "applicability": "applicable",
@@ -7354,10 +9212,10 @@
     }
   ],
   "static_review": {
-    "checker": "13a6a94b32eed8b7cab65e1ddd0bfe331ba85af4781ab29f3091c81c97404a68",
+    "checker": "ef0dfb80add146ef190ca31e35b3af2ec03cba2ca95b6cb54bd50132271053fc",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "535cd7e56e5779789c2414560e21cfe40770b94c",
-    "code": "f846251d08f9d22228cc8038b23f29c4bececa4d95b4870fdfe6f5d44853005f",
+    "head": "bfe7eb1642ac7b4479b5e158174a8e1030550064",
+    "code": "39831f977813ec243020ac138f38139eb93e9589bc828e8e71e64a9d20c34842",
     "packages": {
       "internal/reviewaudit": "",
       "internal/reviewaudit/testdata": "",

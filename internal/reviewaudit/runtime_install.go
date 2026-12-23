@@ -67,6 +67,11 @@ func installRuntimeProfile(system string, owner uint32, data []byte) (string, er
 	if len(bundle.KnownHosts) > 64<<10 || strings.ContainsRune(bundle.KnownHosts, '\x00') {
 		return "", errors.New("known_hosts: укажите список ключей до 65536 байт без нулевых байтов")
 	}
+	if bundle.Profile.Mode == "team" {
+		if err := bundle.checkKnownHost(ctx); err != nil {
+			return "", err
+		}
+	}
 	root := filepath.Join(system, managedTrustDir)
 	for _, dir := range []string{filepath.Dir(root), root} {
 		if err := os.Mkdir(dir, 0755); err != nil && !errors.Is(err, os.ErrExist) {
@@ -148,4 +153,26 @@ func installRuntimeProfile(system string, owner uint32, data []byte) (string, er
 	}
 	return fmt.Sprintf("независимая проверка %s: профиль %s установлен, подписант %s",
 		bundle.Profile.Mode, project, bundle.Profile.Runner), nil
+}
+
+func (bundle runtimeProfileBundle) checkKnownHost(ctx context.Context) error {
+	host := strings.ToLower(bundle.Profile.Host)
+	if bundle.Profile.Port != 22 {
+		host = fmt.Sprintf("[%s]:%d", host, bundle.Profile.Port)
+	}
+	// A revoked entry can match the host but cannot supply its trusted key.
+	var pinned strings.Builder
+	for line := range strings.SplitSeq(bundle.KnownHosts, "\n") {
+		if fields := strings.Fields(line); len(fields) != 0 && fields[0] != "@revoked" {
+			pinned.WriteString(line)
+			pinned.WriteByte('\n')
+		}
+	}
+	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-F", host, "-l", "-f", "/dev/stdin")
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
+	cmd.Stdin = strings.NewReader(pinned.String())
+	if err := cmd.Run(); err != nil {
+		return errors.New("known_hosts: укажите подтверждённый ключ для host и port профиля team")
+	}
+	return nil
 }

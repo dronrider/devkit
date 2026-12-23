@@ -20,6 +20,10 @@ func TestInstallManagedRuntimeProfileNamesInvalidBundleFields(t *testing.T) {
 		{"empty key", "public_key", "team", "", ""},
 		{"invalid key", "public_key", "team", "ssh-ed25519 invalid", ""},
 		{"missing host key", "known_hosts", "team", key, ""},
+		{"different host", "known_hosts", "team", key, "other.example.invalid " + key},
+		{"different port", "known_hosts", "team", key, "[review.example.invalid]:2222 " + key},
+		{"invalid host key", "known_hosts", "team", key, "review.example.invalid ssh-ed25519 invalid"},
+		{"revoked host key", "known_hosts", "team", key, "@revoked review.example.invalid " + key},
 		{"unexpected host key", "known_hosts", "local", key, "review.example.invalid " + key},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -35,8 +39,12 @@ func TestInstallManagedRuntimeProfileNamesInvalidBundleFields(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := installRuntimeProfile(t.TempDir(), uint32(os.Getuid()), data); err == nil || !strings.HasPrefix(err.Error(), tc.field+":") {
+			system := t.TempDir()
+			if _, err := installRuntimeProfile(system, uint32(os.Getuid()), data); err == nil || !strings.HasPrefix(err.Error(), tc.field+":") {
 				t.Fatalf("диагностика для %s: %v", tc.field, err)
+			}
+			if entries, err := os.ReadDir(system); err != nil || len(entries) != 0 {
+				t.Fatalf("отказ изменил системный каталог: %v, %v", entries, err)
 			}
 		})
 	}
@@ -54,8 +62,8 @@ func TestInstallManagedRuntimeProfileRepairsPartialInstallWithoutChangingTrust(t
 	}
 	key := strings.Join(strings.Fields(string(pub))[:2], " ")
 	b := runtimeProfileBundle{
-		Origin: origin, PublicKey: key, KnownHosts: "review.example.invalid " + key,
-		Profile: RuntimeClient{Mode: "team", Runner: "reviewer", User: "requests", Host: "review.example.invalid", Port: 22},
+		Origin: origin, PublicKey: key, KnownHosts: "[review.example.invalid]:2222 " + key,
+		Profile: RuntimeClient{Mode: "team", Runner: "reviewer", User: "requests", Host: "Review.Example.Invalid", Port: 2222},
 	}
 	install := func() error {
 		data, err := json.Marshal(b)

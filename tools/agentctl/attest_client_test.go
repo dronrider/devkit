@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -70,6 +71,11 @@ func TestManagedAttestationUsesLocalSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
+	cancelled, stop := context.WithCancel(t.Context())
+	stop()
+	if response, err := requestRuntimeSocket(cancelled, path, []byte("{}")); !errors.Is(err, context.Canceled) || len(response) != 0 {
+		t.Fatalf("отменённое подключение к действующему сокету: %s, %v", response, err)
+	}
 	deadline := time.Now().Add(5 * time.Second)
 	if err := listener.SetDeadline(deadline); err != nil {
 		t.Fatal(err)

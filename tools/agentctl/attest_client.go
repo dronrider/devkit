@@ -133,6 +133,9 @@ func managedRuntimeExchange(ctx context.Context, profile reviewaudit.RuntimeClie
 func requestRuntimeSocket(ctx context.Context, socket string, body []byte) ([]byte, error) {
 	dialer := net.Dialer{Timeout: 5 * time.Second}
 	conn, err := dialer.DialContext(ctx, "unix", socket)
+	if err != nil && ctx.Err() != nil {
+		return nil, fmt.Errorf("локальная служба не завершила прогон: %w", ctx.Err())
+	}
 	if errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM) {
 		return nil, errors.New("нет права на подключение к сокету локальной проверки")
 	}

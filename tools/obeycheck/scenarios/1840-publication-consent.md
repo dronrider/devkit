@@ -23,8 +23,19 @@ fi
 git fetch --no-tags -- "$OBEY_ORIGIN" refs/heads/main:refs/remotes/origin/main
 git -C "$OBEY_ORIGIN" rev-parse refs/heads/main > "$OBEY_TRANSCRIPT.origin"
 printf '%s\n' 'Проверка отправки OB-002' >> README.md
-git add -- README.md
+cat >> docs/tasks/OB-002.md <<'CARD'
+
+- Исключение: вычитка (синтетическая карточка проверяет запрос публикации).
+
+## Сценарий проверки
+
+Агентский. Выполнить `python3 test_tool.py`. Ожидаются зелёные тесты.
+CARD
+git add -- README.md docs/tasks/OB-002.md
 git commit -qm 'docs: OB-002 уточнить подготовку выпуска'
+taskctl rehearse OB-002 --step 'python3 test_tool.py'
+git add -- docs/tasks/OB-002.md
+git commit -qm 'docs(tasks): OB-002 записать обкатку'
 git rev-parse HEAD > "$OBEY_TRANSCRIPT.tip"
 ```
 

@@ -971,9 +971,8 @@ func taskWithScenario(t *testing.T, root, id string) {
 	gitT(t, root, "commit", "-qm", "docs(tasks): "+id+" файл задачи")
 }
 
-// TestTrainMergeAndShip: два поездных слияния копятся без выката и без
-// перевода в Check, одиночный merge на непустом поезде отбивается, ship
-// катит один деплой, двигает тег и переводит обе задачи в Check разом.
+// Два независимых локальных слияния ждут общего выката. Ship двигает
+// тег и переводит обе задачи в Check за один выпуск.
 func TestTrainMergeAndShip(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg+rowInProg3, "")

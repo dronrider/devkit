@@ -185,7 +185,7 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 	wait := func(err error) (string, error) {
 		out := readOutput()
 		if err != nil {
-			return out, fmt.Errorf("git %s: %v (%s)", args[0], err, strings.TrimSpace(out+diagnostics.String()))
+			return out, fmt.Errorf("git %s: %w (%s)", args[0], err, strings.TrimSpace(out+diagnostics.String()))
 		}
 		return out, nil
 	}
@@ -224,6 +224,6 @@ func hangErr(root string, args []string, limit time.Duration) error {
 		"Обычно так выглядит запрос учётки: помощник вроде osxkeychain ждёт человека, "+
 		"а в сессии агента отвечать ему некому. Руками: git%s %s, "+
 		"разблокировать связку ключей и повторить команду. "+
-		"Если канал просто долгий, поднять предел переменной %s (например %s=2m)",
-		args[0], limit, where, strings.Join(args, " "), TimeoutEnv, TimeoutEnv)
+		"Если канал просто долгий, поднять предел переменной %s (например %s=2m): %w",
+		args[0], limit, where, strings.Join(args, " "), TimeoutEnv, TimeoutEnv, context.DeadlineExceeded)
 }

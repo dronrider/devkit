@@ -1,10 +1,13 @@
 package publication
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -96,9 +99,22 @@ func validSHA(sha string) bool {
 
 func (e endpoint) tip(root, ref string) (string, error) {
 	result, err := e.run(root, "ls-remote", "--refs", "--exit-code", "--", e.name, ref)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return "", fmt.Errorf("истёк срок чтения %s на origin; проверьте доступ или увеличьте DEVKIT_GIT_TIMEOUT", ref)
+		}
+		var status *exec.ExitError
+		if errors.As(err, &status) {
+			if status.ExitCode() == 2 {
+				return "", fmt.Errorf("на origin нет %s; проверьте назначение и наличие основной ветки", ref)
+			}
+			return "", fmt.Errorf("Git завершил чтение %s на origin с кодом %d; проверьте доступ и настройки транспорта", ref, status.ExitCode())
+		}
+		return "", fmt.Errorf("Git не запустил сверку %s на origin; проверьте настройки Git и DEVKIT_GIT_TIMEOUT", ref)
+	}
 	sha, gotRef, _ := strings.Cut(strings.TrimSuffix(result, "\n"), "\t")
-	if err != nil || gotRef != ref || !validSHA(sha) {
-		return "", fmt.Errorf("не удалось сверить %s на origin", ref)
+	if gotRef != ref || !validSHA(sha) {
+		return "", fmt.Errorf("origin вернул неожиданный ответ для %s; проверьте назначение и повторите сверку", ref)
 	}
 	return sha, nil
 }

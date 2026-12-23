@@ -256,3 +256,22 @@ func TestHookNeedsLiveSenderForExactAttempt(t *testing.T) {
 		t.Fatal("closed sender authorized a push")
 	}
 }
+
+func TestRemoteTipFailureDoesNotExposeAddress(t *testing.T) {
+	root, origin, _ := repo(t)
+	empty := filepath.Join(filepath.Dir(origin), "private-empty.git")
+	testGit(t, root, "init", "--template=", "--bare", "-b", "main", empty)
+	for _, test := range []struct{ target, want string }{
+		{empty, "на origin нет refs/heads/main"},
+		{filepath.Join(filepath.Dir(origin), "private-absent.git"), "проверьте доступ и настройки транспорта"},
+	} {
+		conn, err := makeEndpoint(root, test.target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = conn.tip(root, mainRef)
+		if err == nil || !strings.Contains(err.Error(), test.want) || strings.Contains(err.Error(), test.target) {
+			t.Fatalf("ожидалась безопасная причина %q, получено %v", test.want, err)
+		}
+	}
+}

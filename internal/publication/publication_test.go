@@ -202,6 +202,41 @@ func TestRenewDeniedCompositionAndScopeReceipt(t *testing.T) {
 	}
 }
 
+func TestPublishedReceiptRequiresExactTaskForRelease(t *testing.T) {
+	for _, tc := range []struct {
+		name, path, mode string
+		findOther        bool
+	}{
+		{name: "release", path: "app.py", mode: "command"},
+		{name: "legacy", path: "app.py", findOther: true},
+		{name: "board only", path: "docs/tasks/XR-005.md", findOther: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, _, _ := repo(t)
+			tip := commit(t, root, tc.path, "next\n", "XR-005 merged")
+			result := publish(t, root, Options{
+				Autonomous: true,
+				Validate: func(s *Snapshot, _ Destination) error {
+					s.ReleaseMode = tc.mode
+					s.Tasks = []Task{{ID: "XR-005", MergeSHA: tip}}
+					return nil
+				},
+			})
+			if result.Record == nil {
+				t.Fatal("публикация не сохранила квитанцию")
+			}
+			got, err := FindForTask(root, "XR-005", tip)
+			if err != nil || got == nil || got.ID != result.Record.ID {
+				t.Fatalf("публикация не найдена для своей задачи: %+v, %v", got, err)
+			}
+			got, err = FindForTask(root, "XR-006", tip)
+			if err != nil || (got != nil) != tc.findOther {
+				t.Fatalf("поиск по SHA без точной задачи: %+v, %v", got, err)
+			}
+		})
+	}
+}
+
 func TestRestoreShallowHistoryBeforeBoardPush(t *testing.T) {
 	root, origin, _ := repo(t)
 	past := commit(t, root, "docs/tasks/XR-005.md", "Board baseline\n", "board baseline")

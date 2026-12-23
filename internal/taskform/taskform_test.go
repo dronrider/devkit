@@ -222,3 +222,14 @@ func TestMergedShas(t *testing.T) {
 		t.Fatal("у файла без раздела нашлись коммиты")
 	}
 }
+
+func TestLatestMergedShasKeepsNewestEntryOrder(t *testing.T) {
+	doc := "## Выкат\n\n- 2026-12-22 слито: 0123456\n- smoke прогнан\n" +
+		"- 2026-12-23 слито: 89abcd0, abcdef1\n- переведено в Check\n"
+	if got := strings.Join(LatestMergedShas(doc), " "); got != "89abcd0 abcdef1" {
+		t.Fatalf("последняя запись слияния разобрана как %q", got)
+	}
+	if got := strings.Join(MergedShas(doc), " "); got != "0123456 89abcd0 abcdef1" {
+		t.Fatalf("история слияний разобрана как %q", got)
+	}
+}

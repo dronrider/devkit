@@ -50,7 +50,7 @@ func closable(root string, b *Board) ([]closableRow, error) {
 			continue
 		}
 		var unchecked bool
-		if err := cliReadOutside(root, func() error { unchecked = uncheckedDeploy(root, data); return nil }); err != nil {
+		if err := cliReadOutside(root, func() error { unchecked = uncheckedDeploy(root, r.ID, data); return nil }); err != nil {
 			return nil, err
 		}
 		if unchecked {

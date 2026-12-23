@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/publication"
+	"github.com/dronrider/devkit/internal/release"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/reviewnote"
 	"github.com/dronrider/devkit/internal/trace"
@@ -86,6 +88,9 @@ func cmdPush(root string, p PushParams) (string, error) {
 	result, err := publishMain(root, main, mainPublicationOptions{
 		autonomous: autonomousOn(root), renew: p.Renew,
 	})
+	if err == nil && result.Record != nil && result.Record.Kind == publication.Mixed && !release.IsRevertMode(result.Record.ReleaseMode) {
+		result.Message += "\nПродолжить выпуск опубликованного состава: shipctl deploy <ID> или shipctl ship."
+	}
 	return result.Message, err
 }
 
@@ -125,9 +130,20 @@ type mainPublicationOptions struct {
 	renew          bool
 	explicitDeploy bool
 	revert         *verifiedRevert
+	rollback       bool
+	localRollback  bool
 }
 
+var errRollbackJoinsTrain = errors.New("откат сохранён локально. Оставшийся поезд публикуется через shipctl ship")
+
 func publishMain(root, main string, options mainPublicationOptions) (publication.Result, error) {
+	cfg, err := loadDeployConfig(root)
+	if err != nil {
+		return publication.Result{}, err
+	}
+	if releaseByPush(cfg) && options.explicitDeploy {
+		return publication.Result{}, fmt.Errorf("на проекте с выпуском по пушу команда проверки берётся из deploy_check")
+	}
 	resume := options.revert != nil && options.revert.RemoteKey != ""
 	validateQueue := func(s *publication.Snapshot, b *board, destination publication.Destination) error {
 		revert := options.revert
@@ -137,7 +153,7 @@ func publishMain(root, main string, options mainPublicationOptions) (publication
 		if resume && !revert.compensated {
 			return fmt.Errorf("проверенная компенсация больше не совпадает с очередью на origin; сверить состояние выката")
 		}
-		if revert != nil && revert.compensated && !options.autonomous && !resume {
+		if revert != nil && revert.compensated && !resume && (!options.autonomous || releaseByPush(cfg)) {
 			return saveVerifiedRevert(root, revert)
 		}
 		return nil
@@ -176,11 +192,41 @@ func publishMain(root, main string, options mainPublicationOptions) (publication
 			if err := guardAttempt(root); err != nil {
 				return err
 			}
+			switch {
+			case options.rollback && releaseByPush(cfg):
+				s.ReleaseMode = release.ByRevertPush
+			case options.rollback:
+				s.ReleaseMode = release.ByRevert
+			case releaseByPush(cfg):
+				s.ReleaseMode = release.ByPush
+			default:
+				s.ReleaseMode = release.ByCommand
+			}
+			if !options.rollback {
+				pending, err := pendingPublication(root, main)
+				if err != nil {
+					return err
+				}
+				if pending != nil {
+					return fmt.Errorf("публикация ждёт завершения выпуска %s (%s): shipctl ship", pending.ID, pending.PublishedSHA)
+				}
+			}
+
 			if err := publicationTasks(root, s, b, options.explicitDeploy); err != nil {
 				return err
 			}
 			if len(s.Apps) == 0 {
 				return validateQueue(s, b, destination)
+			}
+			if options.localRollback {
+				// The remote tag can prove a real compensation even when the
+				// local tag still places the task in the unpublished train.
+				if err := publicationQueue(root, s, b, destination, options.revert); err != nil {
+					return err
+				}
+				if options.revert == nil || !options.revert.compensated {
+					return errRollbackJoinsTrain
+				}
 			}
 			train, strays, err := trainTasksFrom(root, s.BaseSHA, s.PublishedSHA, b)
 			if err != nil {
@@ -261,8 +307,22 @@ func releaseTreeAt(root, revision string, ids []string) error {
 	return requireCleanShip(root, ids)
 }
 
+// taskRolledBack checks the published range from its tip back to this merge.
+func taskRolledBack(lines []string, task publication.Task) bool {
+	for _, line := range lines {
+		sha, subject, _ := strings.Cut(line, "\t")
+		if isRevertSubject(subject) && ownsSubject(subject, task.ID) {
+			return true
+		}
+		if sha == task.MergeSHA {
+			break
+		}
+	}
+	return false
+}
+
 func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDeploy bool) error {
-	subjects, err := git(root, "log", "--reverse", "--format=%H%x09%s", s.BaseSHA+".."+s.PublishedSHA)
+	subjects, err := git(root, "log", "--topo-order", "--format=%H%x09%s", s.BaseSHA+".."+s.PublishedSHA)
 	if err != nil {
 		return err
 	}
@@ -272,7 +332,8 @@ func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDe
 	}
 	subjectsByTask := make(map[string][]string)
 	recorded := make(map[string][]string)
-	for _, line := range strings.Split(subjects, "\n") {
+	lines := strings.Split(subjects, "\n")
+	for _, line := range slices.Backward(lines) {
 		sha, subject, _ := strings.Cut(line, "\t")
 		if id := firstID(subject, b.prefixOr("DK")); id != "" {
 			subjectsByTask[id] = append(subjectsByTask[id], sha)
@@ -286,7 +347,7 @@ func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDe
 				sha = shas[len(shas)-1]
 			}
 			// The merge record gives the actual tip even after a board commit.
-			merges, err := mergedShasAt(root, s.PublishedSHA, row.ID)
+			merges, err := latestMergedShasAt(root, s.PublishedSHA, row.ID)
 			if err != nil {
 				return err
 			}
@@ -299,8 +360,9 @@ func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDe
 			if shas := recorded[row.ID]; len(shas) > 0 {
 				sha = shas[0]
 			}
-			if sha != "" {
-				s.Tasks = append(s.Tasks, publication.Task{ID: row.ID, MergeSHA: sha})
+			task := publication.Task{ID: row.ID, MergeSHA: sha}
+			if sha != "" && (release.IsRevertMode(s.ReleaseMode) || !taskRolledBack(lines, task)) {
+				s.Tasks = append(s.Tasks, task)
 			}
 		}
 	}

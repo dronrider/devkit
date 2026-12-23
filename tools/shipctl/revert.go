@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/dronrider/devkit/internal/publication"
+	"github.com/dronrider/devkit/internal/release"
 )
 
 // verifiedRevert binds a passed rollback test to one Git commit. When the
@@ -119,4 +120,26 @@ func verifyRevertRecipient(root, id string, receipt *publication.Record) error {
 		return fmt.Errorf("назначение origin изменилось после публикации отката; сверить состояние выката")
 	}
 	return nil
+}
+
+func observeRevertRelease(root string, p publication.Record, cfg deployConfig) (*release.Attempt, error) {
+	a, err := release.Read(root, p)
+	if err != nil {
+		return nil, err
+	}
+	if a == nil {
+		initial := release.New(p)
+		for _, app := range p.Apps {
+			initial.Apps = append(initial.Apps, release.App{Name: app, Mode: release.ByPush, State: release.Ready})
+		}
+		a = &initial
+	}
+	for i := range a.Apps {
+		if a.Apps[i].State != release.Confirmed {
+			if err := advancePublishedApp(root, p, a, i, cfg, ""); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return a, nil
 }

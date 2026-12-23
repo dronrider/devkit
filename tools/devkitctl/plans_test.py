@@ -34,13 +34,15 @@ class BuiltinTemplatesTest(unittest.TestCase):
             with self.subTest(template=name):
                 path = KIT / (name + ".toml")
                 keys = [key for key, _ in plans.read_template(str(path))["stages"]]
-                self.assertIn("ship", keys)
-                self.assertIn("push", keys)
-                self.assertLess(keys.index("ship"), keys.index("push"))
+                self.assertEqual([key for key in keys if key in ("ship", "push", "deploy", "verify")],
+                                 ["ship", "push", "deploy", "verify"])
                 template = harness.parse(path.name, path.read_text(encoding="utf-8"))
                 self.assertEqual(template.str_of("ship", "confirm"), "auto")
                 self.assertEqual(template.str_of("push", "confirm"), "manual")
                 self.assertEqual(template.arr_of("push", "after"), ["ship"])
+                self.assertEqual(template.str_of("deploy", "confirm"), "auto")
+                self.assertEqual(template.arr_of("deploy", "after"), ["push"])
+                self.assertEqual(template.arr_of("verify", "after"), ["deploy"])
         poc = plans.read_template(str(KIT / "poc.toml"))
         for name in ("tests", "docs", "review"):
             self.assertIn(name, poc["dropped"],

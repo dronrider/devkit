@@ -245,7 +245,7 @@ func (s *task) readTree() error {
 }
 
 func (s *task) readMergedTree() error {
-	shas := taskform.MergedShas(s.boardDoc)
+	shas := taskform.LatestMergedShas(s.boardDoc)
 	if len(shas) == 0 || !s.merged() {
 		return nil
 	}

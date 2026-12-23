@@ -116,7 +116,7 @@ func cmdReopen(root string, p ReopenParams) (string, error) {
 		return "", err
 	}
 	unchecked := false
-	if err = cliReadOutside(root, func() error { unchecked = uncheckedDeploy(root, data); return nil }); err != nil {
+	if err = cliReadOutside(root, func() error { unchecked = uncheckedDeploy(root, p.ID, data); return nil }); err != nil {
 		return "", err
 	}
 	if unchecked {

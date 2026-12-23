@@ -30,7 +30,12 @@ func (s *task) step(step plans.Stage) outcome {
 	if step.Trace == trace.WordPush {
 		return s.publication()
 	}
-	if op, ok := s.operation(step); ok && operationTrace(step.Trace) {
+	if step.Trace == trace.WordVerify {
+		if result, found := s.publishedRelease(false); found && !result.passed {
+			return result
+		}
+	}
+	if op, ok := s.operation(step); ok && operationTrace(step.Trace) && step.Trace != trace.WordDeploy {
 		return op
 	}
 	proof := s.evidence(step)
@@ -50,7 +55,7 @@ func (s *task) step(step plans.Stage) outcome {
 			return transition(Question, "manual_confirmation", "Для этапа «"+step.Title+"» нужно подтверждение запуска.", "Получить и записать ответ человека.")
 		}
 	}
-	if s.subject != "" {
+	if s.subject != "" && proof.subject == nil {
 		proof.subject = &Subject{Kind: "tree", Ref: s.subject}
 	}
 	return proof
@@ -118,7 +123,8 @@ func (s *task) evidence(step plans.Stage) outcome {
 		return pass("skip_exception", "В карточке записано исключение с причиной.")
 	}
 	if step.Trace == trace.WordDeploy {
-		return transition(Stopped, "release_facts_missing", "Владелец операции ещё не подтвердил состояние выпуска.", "Сверить сохранённую операцию выпуска штатной командой.")
+		result, _ := s.publishedRelease(true)
+		return result
 	}
 	if reportable(step) {
 		resume = "После выполнения запишите итог: agentctl plan record " + s.id + " " + step.Key +
@@ -323,12 +329,12 @@ func (s *task) merged() bool {
 	if branch, _ := trace.UnmergedTaskBranch(s.root, s.id); branch != "" {
 		return false
 	}
-	for _, sha := range taskform.MergedShas(s.boardDoc) {
-		if _, err := git(s.root, "merge-base", "--is-ancestor", sha, s.ctx.Main); err == nil {
-			return true
-		}
+	shas := taskform.LatestMergedShas(s.boardDoc)
+	if len(shas) == 0 {
+		return false
 	}
-	return false
+	_, err := git(s.root, "merge-base", "--is-ancestor", shas[0], s.ctx.Main)
+	return err == nil
 }
 
 func (s *task) verify() error {

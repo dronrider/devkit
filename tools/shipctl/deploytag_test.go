@@ -589,6 +589,10 @@ exec %q "$@"
 	if got := gitT(t, bare, "rev-parse", "main"); got != rollback {
 		t.Fatalf("первый запрос не принят: %s", got)
 	}
+	if _, err := cmdShip(root, ShipParams{}); err == nil || !strings.Contains(err.Error(), "shipctl revert XR-009 --resume") {
+		t.Fatalf("обычный выпуск обошёл защищённый путь компенсации: %v", err)
+	}
+
 	if msg, err := cmdRevert(root, resume); err != nil || !strings.Contains(msg, "плейбуку проекта") {
 		t.Fatalf("подтверждённый по origin откат не завершился: %s, %v", msg, err)
 	}
@@ -596,5 +600,75 @@ exec %q "$@"
 	if err != nil || strings.Count(string(updates), " "+rollback+" refs/heads/main\n") != 1 ||
 		gitT(t, bare, "rev-parse", deployTag) != rollback {
 		t.Fatalf("возобновление повторило публикацию или поставило другой тег: %s, %v", updates, err)
+	}
+}
+
+func TestRevertWaitsForPublishedActionsVersion(t *testing.T) {
+	for _, autonomous := range []bool{false, true} {
+		t.Run(fmt.Sprint(autonomous), func(t *testing.T) {
+			revertWaitsForPublishedActionsVersion(t, autonomous)
+		})
+	}
+}
+
+func revertWaitsForPublishedActionsVersion(t *testing.T, autonomous bool) {
+	t.Helper()
+	root, _ := setup(t, rowInProg, rowCheck)
+	bare := addRemote(t, root)
+	deployedCheckTask(t, root, "XR-009", "")
+	base := gitT(t, root, "rev-parse", "main")
+	gitT(t, root, "tag", deployTag, base)
+	gitT(t, root, "push", "-q", "origin", "main", deployTag)
+	hook := filepath.Join(bare, "hooks", "post-receive")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\ncat >> accepted\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	const check = "deploy_check = test \"$(git rev-parse HEAD)\" = \"$DEVKIT_PUBLISHED_SHA\" && test \"$(cat \"$DEVKIT_PROJECT_ROOT/provider\")\" = \"$DEVKIT_PUBLISHED_SHA\"\n"
+	writeDeployCfg(t, root, fmt.Sprintf("autonomous = %t\ndeploy_on_push = true\n", autonomous)+check)
+	write(t, root, "provider", base+"\n")
+	resume := RevertParams{ID: "XR-009", Resume: true}
+	_, releaseErr := cmdRevert(root, RevertParams{ID: "XR-009", Test: "true", Push: true})
+	if !autonomous {
+		if releaseErr != nil {
+			t.Fatal(releaseErr)
+		}
+		q, err := publication.CurrentRequest(root)
+		if err != nil || q == nil {
+			t.Fatalf("запрос компенсации: %+v %v", q, err)
+		}
+		if _, err := cmdPush(root, PushParams{AnswerID: q.ID, Answer: "yes"}); err != nil {
+			t.Fatal(err)
+		}
+		_, releaseErr = cmdRevert(root, resume)
+	}
+	if releaseErr == nil || !strings.Contains(releaseErr.Error(), "сверка выпуска опубликованного отката") {
+		t.Fatalf("откат принят до подтверждения на стенде: %v", releaseErr)
+	}
+
+	published := gitT(t, bare, "rev-parse", "main")
+	if published == base || gitT(t, root, "rev-parse", deployTag) != base ||
+		gitT(t, bare, "rev-parse", deployTag) != base {
+		t.Fatal("теги изменились до подтверждения выпуска")
+	}
+	b, err := loadBoard(root)
+	if err != nil || b.sectOf("XR-009") != "check" {
+		t.Fatalf("задача вышла из Check до подтверждения отката: %v", err)
+	}
+	write(t, root, "provider", published+"\n")
+	writeDeployCfg(t, root, "autonomous = false\ndeploy_on_push = false\n"+
+		"deploy = touch \"$DEVKIT_PROJECT_ROOT/launched-twice\"\n"+check)
+	if _, err := cmdRevert(root, resume); err != nil {
+		t.Fatal(err)
+	}
+	if gitT(t, root, "rev-parse", deployTag) != published ||
+		gitT(t, bare, "rev-parse", deployTag) != published {
+		t.Fatal("тег не привязан к подтверждённому откату")
+	}
+	if _, err := os.Stat(filepath.Join(root, "launched-twice")); !os.IsNotExist(err) {
+		t.Fatal("возобновление запустило отдельный выпуск")
+	}
+	updates, err := os.ReadFile(filepath.Join(bare, "accepted"))
+	if err != nil || strings.Count(string(updates), " "+published+" refs/heads/main\n") != 1 {
+		t.Fatalf("публикация отката повторилась: %q %v", updates, err)
 	}
 }

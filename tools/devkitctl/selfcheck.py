@@ -17,10 +17,10 @@ selfcheck зовётся после неё, поверх установленн�
 GIT_AUTHOR_* и GIT_COMMITTER_*, а не записью в ~/.gitconfig.
 
 Рядом с временным проектом создаётся bare origin с начальной веткой.
-Автономный запуск синхронизирует доску, а отдельный выпуск публикует код.
-В карточку задачи записывается сценарий проверки для ворот слияния. Выкат
-подставной: команда пишет метку в свой каталог, сработает и в CI, и на
-ноутбуке, и не тронет ничего снаружи.
+Автономный запуск синхронизирует доску. Круг публикует код после слияния,
+затем отдельно запускает выпуск. В карточку задачи записывается сценарий
+проверки для ворот слияния. Подставной выкат пишет метку в каталог
+временного проекта.
 
 Находки доктора по машине не провалят круг: доктор здесь отдельный шаг, его
 отчёт печатается, а судится сам шаг (код 2 это ошибка запуска, дальше круг не
@@ -31,6 +31,7 @@ import contextlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -44,7 +45,6 @@ PREFIX = "SC"
 TASK = "SC-001"
 # Выкат и тесты временного проекта используют python3 из PATH стенда.
 DEPLOY_MARKER = ".devkit/selfcheck-deployed"
-DEPLOY_CMD = "python3 -c \"open('%s','w').close()\"" % DEPLOY_MARKER
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "selfcheck",
     "GIT_AUTHOR_EMAIL": "selfcheck@devkit.local",
@@ -210,6 +210,12 @@ def leftover_branches(proj, cmd_run=None):
     return [b for b in branches if b != trunk]
 
 
+def deploy_marker_command(root, marker):
+    path = shlex.quote(str((Path(root) / marker).resolve()))
+    return ('test "$DEVKIT_PUBLISHED_SHA" = "$(git rev-parse HEAD)" && '
+            'python3 -c "import pathlib, sys; pathlib.Path(sys.argv[1]).touch()" ' + path)
+
+
 def deploy_stub(root):
     """deploy.local временного проекта: подставные test и deploy.
 
@@ -219,7 +225,7 @@ def deploy_stub(root):
     dep = Path(root) / ".devkit" / "deploy.local"
     dep.parent.mkdir(parents=True, exist_ok=True)
     dep.write_text("deploy = %s\ntest = %s\nautonomous = true\n"
-                   % (DEPLOY_CMD, TEST_CMD), encoding="utf-8")
+                   % (deploy_marker_command(root, DEPLOY_MARKER), TEST_CMD), encoding="utf-8")
     return dep
 
 
@@ -624,7 +630,9 @@ def circle(cmd_run, proj, log, standards=None):
         steps[-1].update(rc=1, out="слияние запустило выкат до отдельного выпуска")
         log("  локальное слияние: не прошёл")
         return steps
-    if go("выкат", ["shipctl", "-C", str(proj), "ship"], env=rules_env) != 0:
+    if go("публикация", ["shipctl", "-C", str(proj), "push"], env=rules_env) != 0:
+        return steps
+    if go("выкат", ["shipctl", "-C", str(proj), "deploy", TASK], env=rules_env) != 0:
         return steps
     if not stamp_result(proj, TASK):
         steps[-1]["rc"] = 1

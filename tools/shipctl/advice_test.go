@@ -271,9 +271,9 @@ func TestNextStep(t *testing.T) {
 		{"пусто", pipelineState{}, "взять задачу с доски"},
 		{"только блокировка", pipelineState{blocked: []string{"XR-001"}}, "снять блокировку по XR-001"},
 		{"работа при autonomous", pipelineState{inProgress: []string{"XR-001"}, autonomous: true},
-			"слить самому (shipctl merge <ID>)"},
+			"публикация через shipctl push, выпуск через shipctl ship"},
 		{"работа без autonomous", pipelineState{inProgress: []string{"XR-001"}},
-			"слияние за пользователем"},
+			"проверить согласие на состав через shipctl push"},
 		{"поезд важнее работы", pipelineState{inProgress: []string{"XR-001"}, train: []string{"XR-002"}},
 			"выкатить поезд (shipctl ship)"},
 		{"Check важнее поезда", pipelineState{train: []string{"XR-002"}, check: []string{"XR-003"}},
@@ -292,15 +292,16 @@ func TestNextStep(t *testing.T) {
 		}
 	}
 
-	// Ветка autonomous называется вместе со значением флага: без него
-	// подсказка не отличает «сливаю сам» от «жду команды».
+	// Настройка определяет порядок публикации после локального слияния.
 	on := nextStep(pipelineState{inProgress: []string{"XR-001"}, autonomous: true})
 	off := nextStep(pipelineState{inProgress: []string{"XR-001"}})
 	if !strings.Contains(on, "autonomous = true") || !strings.Contains(off, "autonomous = false") {
 		t.Fatalf("развилка не называет флаг:\n%s\n%s", on, off)
 	}
-	if !strings.Contains(on, deployConfigPath) || !strings.Contains(off, deployConfigPath) {
-		t.Fatalf("развилка не называет файл флага:\n%s\n%s", on, off)
+	for _, hint := range []string{on, off} {
+		if !strings.Contains(hint, deployConfigPath) || !strings.Contains(hint, "слить локально (shipctl merge <ID>)") {
+			t.Fatalf("подсказка не называет файл настройки и команду локального слияния: %s", hint)
+		}
 	}
 }
 

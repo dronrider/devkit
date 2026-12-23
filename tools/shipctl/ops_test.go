@@ -6,10 +6,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/dronrider/devkit/internal/plannext"
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/trace"
@@ -419,7 +423,7 @@ func TestShipDeployFromConfigAfterPublication(t *testing.T) {
 	bare := addRemote(t, root)
 	branchWithFix(t, root)
 	write(t, root, ".devkit/deploy.local",
-		"deploy = test \"$(git rev-parse origin/main)\" = \"$(git rev-parse main)\" && touch deployed.marker\nautonomous = true\n")
+		"deploy = test \"$(git rev-parse HEAD)\" = \"$(printf %s \"$DEVKIT_PUBLISHED_SHA\")\" && touch \"$DEVKIT_PROJECT_ROOT/deployed.marker\"\nautonomous = true\n")
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil || deployed(root) {
 		t.Fatalf("локальное слияние запустило выкат: %v", err)
 	}
@@ -439,7 +443,7 @@ func TestShipDeployFromConfigAfterPublication(t *testing.T) {
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
 		t.Fatal(err)
 	}
-	msg, err = cmdShip(root, ShipParams{Deploy: "touch deployed.marker"})
+	msg, err = cmdShip(root, ShipParams{Deploy: "touch \"$DEVKIT_PROJECT_ROOT/deployed.marker\""})
 	if err != nil || deployed(root) || gitT(t, bare, "rev-parse", "main") != base || !strings.Contains(msg, "Опубликовать") {
 		t.Fatalf("явный --deploy обошёл согласие: %q, %v", msg, err)
 	}
@@ -450,7 +454,7 @@ func TestShipDeployFromConfigAfterPublication(t *testing.T) {
 	if err := publication.Reply(root, request.ID, "fixture", "да"); err != nil {
 		t.Fatal(err)
 	}
-	if msg, err := cmdShip(root, ShipParams{Deploy: "touch deployed.marker"}); err != nil || !deployed(root) {
+	if msg, err := cmdShip(root, ShipParams{Deploy: "touch \"$DEVKIT_PROJECT_ROOT/deployed.marker\""}); err != nil || !deployed(root) {
 		t.Fatalf("явная команда не выполнилась после согласия: %q, %v", msg, err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "config.marker")); !os.IsNotExist(err) {
@@ -865,8 +869,16 @@ func TestStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "публикация автономная") {
-		t.Fatalf("status молчит про автопуш без команды выката:\n%s", msg)
+	if !strings.Contains(msg, "по плейбуку проекта") || strings.Contains(msg, "Выпуск кода ждёт настройки") {
+		t.Fatalf("status проекта без origin не отражает ручной выкат:\n%s", msg)
+	}
+	addRemote(t, root)
+	msg, err = cmdStatus(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(msg, "публикация автономная") || !strings.Contains(msg, "Выпуск кода ждёт настройки") {
+		t.Fatalf("status не разделяет автономную публикацию и отсутствие команды выпуска:\n%s", msg)
 	}
 }
 
@@ -1148,7 +1160,7 @@ func TestTrainTagPushed(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg+rowInProg3, "")
 	bare := addRemote(t, root)
-	write(t, root, ".devkit/deploy.local", "deploy = touch shipped.marker\nautonomous = true\n")
+	write(t, root, ".devkit/deploy.local", "deploy = printf \"%s\\n\" \"$DEVKIT_PUBLISHED_SHA\" >> \"$DEVKIT_PROJECT_ROOT/shipped.marker\"\nautonomous = true\n")
 
 	branchFor(t, root, "XR-001", "xr-001-fix", "a.txt")
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Train: true}); err != nil {
@@ -1161,15 +1173,16 @@ func TestTrainTagPushed(t *testing.T) {
 		t.Fatal("локальное слияние отправило тег")
 	}
 
+	published := gitT(t, root, "rev-parse", "main")
 	msg, err := cmdShip(root, ShipParams{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "shipped.marker")); err != nil {
-		t.Fatalf("автономный ship не выкатил: %q", msg)
+	if got, err := os.ReadFile(filepath.Join(root, "shipped.marker")); err != nil || strings.TrimSpace(string(got)) != published {
+		t.Fatalf("автономный ship не выкатил опубликованную версию %s: %q, %v, %s", published, got, err, msg)
 	}
-	if gitT(t, bare, "rev-parse", "deployed") != gitT(t, root, "rev-parse", "deployed") {
-		t.Fatal("сдвинутый тег после ship не уехал в origin")
+	if gitT(t, bare, "rev-parse", "deployed") != published || gitT(t, root, "rev-parse", "deployed") != published {
+		t.Fatal("deployed после ship не указывает на опубликованную версию")
 	}
 	if remote, local := gitT(t, bare, "rev-parse", "main"), gitT(t, root, "rev-parse", "main"); remote != local {
 		t.Fatalf("после автономного ship не синхронизирована доска: %q", msg)
@@ -1180,8 +1193,9 @@ func TestTrainTagPushed(t *testing.T) {
 // до отката или возвращения в работу.
 func TestTrainStray(t *testing.T) {
 	t.Parallel()
-	root, _ := setup(t, rowInProg+rowInProg3, "")
-	addRemote(t, root)
+	root, callLog := setup(t, rowInProg+rowInProg3, "")
+	bare := addRemote(t, root)
+	before := gitT(t, bare, "rev-parse", "main")
 	taskWithScenario(t, root, "XR-003")
 	branchFor(t, root, "XR-001", "xr-001-fix", "a.txt")
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Train: true}); err != nil {
@@ -1217,7 +1231,7 @@ func TestTrainStray(t *testing.T) {
 
 	// Откат осиротевшей не должен катить повторный выкат: он увёз бы на прод
 	// невыкаченную XR-003. После отката аномалия снята и поезд едет.
-	write(t, root, ".devkit/deploy.local", "deploy = touch shipped.marker\nautonomous = true\n")
+	write(t, root, ".devkit/deploy.local", "deploy = printf \"%s\\n\" \"$DEVKIT_PUBLISHED_SHA\" >> \"$DEVKIT_PROJECT_ROOT/shipped.marker\"\nautonomous = true\n")
 	msg, err := cmdRevert(root, RevertParams{ID: "XR-001", Test: "true"})
 	if err != nil {
 		t.Fatal(err)
@@ -1228,48 +1242,123 @@ func TestTrainStray(t *testing.T) {
 	if !strings.Contains(msg, "повторный выкат не нужен") {
 		t.Fatalf("сообщение отката осиротевшей: %q", msg)
 	}
+	if got := gitT(t, bare, "rev-parse", "main"); got != before {
+		t.Fatalf("локальный откат преждевременно опубликовал состав: %s", got)
+	}
+	// The taskctl stub records the return to In progress. Restore the actual
+	// row as well so the following release could move it if scope leaks.
+	write(t, root, "docs/TASKS.md", string(data))
+	tpl, err := plans.Parse("bug.toml", `title = "Проба"
+[push]
+title = "Публикация"
+by = "сам"
+confirm = "manual"
+trace = "pushed"
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := json.Marshal(plans.NewSnapshot("XR-001", "bug", "agent", tpl, time.Now()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := plans.TaskPath("XR-001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, root, path, string(snapshot))
+	gitT(t, root, "add", "docs")
+	gitT(t, root, "commit", "-qm", "docs(tasks): XR-001 снова в работе")
+	published := gitT(t, root, "rev-parse", "main")
 	msg, err = cmdShip(root, ShipParams{})
 	if err != nil {
 		t.Fatalf("после отката осиротевшей поезд должен ехать: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "shipped.marker")); err != nil {
-		t.Fatalf("выкат поезда после снятия аномалии не отработал: %q", msg)
+	if got, err := os.ReadFile(filepath.Join(root, "shipped.marker")); err != nil || strings.TrimSpace(string(got)) != published {
+		t.Fatalf("оставшийся поезд должен выкатить %s ровно один раз: %q, %v, %s", published, got, err, msg)
 	}
-	if !strings.Contains(msg, "поезд выкачен (XR-003)") {
-		t.Fatalf("в поезде должна остаться одна XR-003: %q", msg)
+	if published == before || gitT(t, bare, "rev-parse", "deployed") != published ||
+		gitT(t, bare, "show", "main:b.txt") != "XR-003" || gitT(t, bare, "ls-tree", "main", "a.txt") != "" {
+		t.Fatalf("опубликован или выкачен чужой состав: %s", msg)
+	}
+	calls, err := os.ReadFile(callLog)
+	if err != nil || !strings.Contains(string(calls), "move XR-003 check\n") || strings.Contains(string(calls), "move XR-001 check\n") {
+		t.Fatalf("после выпуска в Check должна уйти только XR-003: %q, %v", calls, err)
+	}
+	merges, err := latestMergedShasAt(root, published, "XR-003")
+	if err != nil || len(merges) == 0 {
+		t.Fatalf("нет слияния XR-003: %v, %v", merges, err)
+	}
+	receipt, err := publication.FindForTask(root, "XR-003", gitT(t, root, "rev-parse", merges[0]))
+	if err != nil || receipt == nil || receipt.PublishedSHA != published ||
+		slices.ContainsFunc(receipt.Tasks, func(task publication.Task) bool { return task.ID == "XR-001" }) {
+		t.Fatalf("квитанция должна привязать выпуск к XR-003 без откаченной XR-001: %+v, %v", receipt, err)
+	}
+	merges, err = latestMergedShasAt(root, published, "XR-001")
+	if err != nil || len(merges) == 0 || !slices.Contains(receipt.Commits, gitT(t, root, "rev-parse", merges[0])) {
+		t.Fatalf("исходное слияние XR-001 должно остаться в истории публикации: %v, %v", merges, err)
+	}
+	decision, err := plannext.Decide(root, "XR-001")
+	if err != nil || decision.Reason.Code != "publication_required" {
+		t.Fatalf("решение плана присвоило откаченной задаче чужую публикацию: %+v, %v", decision, err)
 	}
 }
 
-// TestShipTagPushRejected: провал пуша тега (например, хук origin запрещает
-// форс-пуш тегов) не роняет ship: доска доводится до Check и прикрывает
-// вторую машину занятой очередью, напоминание про тег уходит в отчёт.
+// TestShipTagPushRejected сохраняет подтверждённый результат, пока origin
+// отвергает тег. Повтор доводит тег и Check без нового запуска установки.
 func TestShipTagPushRejected(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg, "")
 	bare := addRemote(t, root)
-	write(t, root, ".devkit/deploy.local", "deploy = touch shipped.marker\nautonomous = true\n")
+	base := gitT(t, root, "rev-parse", "main")
+	gitT(t, root, "tag", "deployed", base)
+	gitT(t, root, "push", "origin", "refs/tags/deployed")
+	write(t, root, ".devkit/deploy.local",
+		"deploy = printf \"%s\\n\" \"$DEVKIT_PUBLISHED_SHA\" >> \"$DEVKIT_PROJECT_ROOT/shipped.marker\"\nautonomous = true\n")
 	branchFor(t, root, "XR-001", "xr-001-fix", "a.txt")
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Train: true}); err != nil {
 		t.Fatal(err)
 	}
+	hook := filepath.Join(bare, "hooks", "pre-receive")
 	write(t, bare, "hooks/pre-receive",
 		"#!/bin/sh\nwhile read old new ref; do case \"$ref\" in refs/tags/*) exit 1;; esac; done\nexit 0\n")
-	if err := os.Chmod(filepath.Join(bare, "hooks", "pre-receive"), 0o755); err != nil {
+	if err := os.Chmod(hook, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	msg, err := cmdShip(root, ShipParams{})
-	if err != nil {
-		t.Fatalf("ship должен пережить провал пуша тега: %v", err)
+	if _, err := cmdShip(root, ShipParams{}); err == nil ||
+		!strings.Contains(err.Error(), "тег deployed не принят") || !strings.Contains(err.Error(), "повторить shipctl ship") {
+		t.Fatalf("ship должен назвать отказ тега и подсказать восстановление: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "shipped.marker")); err != nil {
-		t.Fatalf("выкат не отработал: %q", msg)
+	published := gitT(t, bare, "rev-parse", "main")
+	if published == base || gitT(t, root, "rev-parse", "deployed") != base || gitT(t, bare, "rev-parse", "deployed") != base {
+		t.Fatal("при отказе тега публикация должна сохраниться, оба тега остаться на старой версии")
 	}
-	if !strings.Contains(msg, "не запушен") || !strings.Contains(msg, "shipctl status") {
-		t.Fatalf("нет напоминания про тег: %q", msg)
+	assertOneDeploy := func() {
+		t.Helper()
+		got, err := os.ReadFile(filepath.Join(root, "shipped.marker"))
+		if err != nil || strings.TrimSpace(string(got)) != published {
+			t.Fatalf("установка должна выполниться один раз для %s: %q, %v", published, got, err)
+		}
 	}
-	calls, _ := os.ReadFile(callLog)
-	if !strings.Contains(string(calls), "move XR-001 check") {
-		t.Fatalf("доска не доведена до Check: %q", calls)
+	assertOneDeploy()
+	calls, err := os.ReadFile(callLog)
+	if err != nil || strings.Contains(string(calls), "move XR-001 check\n") {
+		t.Fatalf("до отправки тега доску нельзя переводить в Check: %q, %v", calls, err)
+	}
+
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdShip(root, ShipParams{}); err != nil {
+		t.Fatalf("повтор должен завершить выпуск после снятия запрета: %v", err)
+	}
+	assertOneDeploy()
+	if gitT(t, root, "rev-parse", "deployed") != published || gitT(t, bare, "rev-parse", "deployed") != published {
+		t.Fatal("повтор не записал опубликованную версию в оба тега")
+	}
+	calls, err = os.ReadFile(callLog)
+	if err != nil || strings.Count(string(calls), "move XR-001 check\n") != 1 {
+		t.Fatalf("после отправки тега нужен один перевод в Check: %q, %v", calls, err)
 	}
 }
 

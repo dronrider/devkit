@@ -76,7 +76,6 @@ PARK_WHY = "стенд: голова отработала свои проход�
 # Подставной выкат и тесты временного проекта: обе команды на самом python3,
 # метка выката ложится в каталог проекта.
 DEPLOY_MARKER = ".devkit/waitcheck-deployed"
-DEPLOY_CMD = "python3 -c \"open('%s','w').close()\"" % DEPLOY_MARKER
 TEST_CMD = "python3 -I " + selfcheck.fixture_work(DEP)[1]
 
 # Пары окружения стенда. Уведомления выключены: звать человека к синтетической
@@ -145,9 +144,9 @@ def main():
     # Проходы ожидания кончились, и голова паркует свою строку. Оболочка встаёт
     # на запаркованной задаче штатным нулём, и стенду видно, что воронка её не
     # сняла.
-    subprocess.run(["taskctl", "-C", PROJ, "move", TASK, "blocked",
-                    "--reason", WHY])
-    return 0
+    return subprocess.run(["taskctl", "-C", PROJ, "move", TASK, "blocked",
+                           "--reason", WHY, "-m",
+                           "docs(tasks): " + TASK + " record fixture wait"]).returncode
 
 
 sys.exit(main())
@@ -220,13 +219,13 @@ def stubs(bin_dir, log, mode_file, proj, heads_log):
 def deploy_stub(root):
     """deploy.local временного проекта: подставные тесты и выкат, autonomous.
 
-    Без autonomous слияние не довело бы строку до Check, а обход ждущих стоит
-    в конце слияния, и проверять было бы нечего.
+    Публикация проходит автоматически, а выкат следует отдельной командой.
+    Обход ждущих проходит сразу после локального слияния.
     """
     dep = Path(root) / ".devkit" / "deploy.local"
     dep.parent.mkdir(parents=True, exist_ok=True)
     dep.write_text("deploy = %s\ntest = %s\nautonomous = true\n"
-                   % (DEPLOY_CMD, TEST_CMD), encoding="utf-8")
+                   % (selfcheck.deploy_marker_command(root, DEPLOY_MARKER), TEST_CMD), encoding="utf-8")
     return dep
 
 
@@ -518,7 +517,10 @@ def event_wait(cmd_run, proj, home, mode_file, heads_log, devkit):
     rc, out = selfcheck.rehearse_scenario(cmd_run, proj, DEP)
     if rc != 0:
         return step("обкатка предпосылки перед выпуском не прошла", rc, out)
-    rc, ship_out = cmd_run(["shipctl", "-C", str(proj), "ship"])
+    rc, push_out = cmd_run(["shipctl", "-C", str(proj), "push"])
+    if rc != 0:
+        return step("публикация предпосылки не прошла", rc, push_out)
+    rc, ship_out = cmd_run(["shipctl", "-C", str(proj), "deploy", DEP])
     if rc != 0:
         return step("выпуск предпосылки не прошёл", rc, ship_out)
     if not marker.is_file():
@@ -549,7 +551,7 @@ def event_wait(cmd_run, proj, home, mode_file, heads_log, devkit):
     if why:
         return step("%s не разбужена закрытием %s: %s" % (PARKED, DEP, why), 1, close_out)
     return step("слияние %s подняло %s, закрытие подняло %s"
-                % (DEP, ARMED, PARKED), 0, "\n".join((merge_out, ship_out, close_out)))
+                % (DEP, ARMED, PARKED), 0, "\n".join((merge_out, push_out, ship_out, close_out)))
 
 
 def hand_merge(cmd_run, proj, task):

@@ -933,9 +933,11 @@ func TestRevertAutonomous(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "redeployed.marker")); err != nil {
 		t.Fatalf("повторный выкат до пуша отката или не отработал: %q", msg)
 	}
-	if !strings.Contains(msg, "origin/main принял") || !strings.Contains(msg, "повторный выкат прошёл") ||
-		!strings.Contains(msg, "доска запушена") {
-		t.Fatalf("автономный revert должен пушить и катить сам: %q", msg)
+	if !strings.Contains(msg, "origin/main принял") || !strings.Contains(msg, "повторный выкат прошёл") {
+		t.Fatalf("автономный revert должен публиковать и выкатывать: %q", msg)
+	}
+	if remote, local := gitT(t, bare, "rev-parse", "main"), gitT(t, root, "rev-parse", "main"); remote != local {
+		t.Fatalf("правки доски после отката не синхронизированы: %s != %s", remote, local)
 	}
 	rl := gitT(t, bare, "log", "main", "--format=%s")
 	if !strings.Contains(rl, "revert: XR-001 откат") || !strings.Contains(rl, "обратно в In progress") {

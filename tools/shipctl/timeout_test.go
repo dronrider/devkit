@@ -93,7 +93,7 @@ func TestShipDeployWithinTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, root, ".devkit/deploy.local",
-		"deploy = touch deployed.marker\nautonomous = true\ndeploy_timeout = 30s\n")
+		"deploy = test \"$DEVKIT_PUBLISHED_SHA\" = \"$(git rev-parse HEAD)\" && touch \"$DEVKIT_PROJECT_ROOT/deployed.marker\"\nautonomous = true\ndeploy_timeout = 30s\n")
 	msg, err := cmdShip(root, ShipParams{})
 	if err != nil {
 		t.Fatal(err)

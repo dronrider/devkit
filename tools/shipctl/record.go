@@ -61,6 +61,11 @@ func mergedShasAt(root, ref, id string) ([]string, error) {
 	return taskform.MergedShas(doc), err
 }
 
+func latestMergedShasAt(root, ref, id string) ([]string, error) {
+	doc, err := readTaskDocAt(root, ref, id)
+	return taskform.LatestMergedShas(doc), err
+}
+
 func readTaskDocAt(root, ref, id string) (string, error) {
 	if ref != "" {
 		rel := "docs/tasks/" + id + ".md"

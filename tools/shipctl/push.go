@@ -87,7 +87,7 @@ func cmdPush(root string, p PushParams) (string, error) {
 	result, err := publishMain(root, main, mainPublicationOptions{
 		autonomous: autonomousOn(root), renew: p.Renew,
 	})
-	if err == nil && result.Record != nil && result.Record.Kind == publication.Mixed && result.Record.ReleaseMode != release.ByRevert {
+	if err == nil && result.Record != nil && result.Record.Kind == publication.Mixed && !release.IsRevertMode(result.Record.ReleaseMode) {
 		result.Message += "\nПродолжить выпуск опубликованного состава: shipctl deploy <ID> или shipctl ship."
 	}
 	return result.Message, err
@@ -149,7 +149,7 @@ func publishMain(root, main string, options mainPublicationOptions) (publication
 		if resume && !revert.compensated {
 			return fmt.Errorf("проверенная компенсация больше не совпадает с очередью на origin; сверить состояние выката")
 		}
-		if revert != nil && revert.compensated && !options.autonomous && !resume {
+		if revert != nil && revert.compensated && !resume && (!options.autonomous || releaseByPush(cfg)) {
 			return saveVerifiedRevert(root, revert)
 		}
 		return nil
@@ -189,6 +189,8 @@ func publishMain(root, main string, options mainPublicationOptions) (publication
 				return err
 			}
 			switch {
+			case options.rollback && releaseByPush(cfg):
+				s.ReleaseMode = release.ByRevertPush
 			case options.rollback:
 				s.ReleaseMode = release.ByRevert
 			case releaseByPush(cfg):
@@ -316,7 +318,7 @@ func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDe
 				sha = shas[len(shas)-1]
 			}
 			// The merge record gives the actual tip even after a board commit.
-			merges, err := mergedShasAt(root, s.PublishedSHA, row.ID)
+			merges, err := latestMergedShasAt(root, s.PublishedSHA, row.ID)
 			if err != nil {
 				return err
 			}

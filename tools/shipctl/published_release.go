@@ -44,7 +44,7 @@ func pendingPublication(root, main string) (*publication.Record, error) {
 		if revert != nil && revert.matchesSnapshot(p.Snapshot) {
 			return nil, fmt.Errorf("публикация проверенной компенсации %s. %s", p.PublishedSHA, revert.resumeHint())
 		}
-		if p.ReleaseMode == release.ByRevert {
+		if release.IsRevertMode(p.ReleaseMode) {
 			continue
 		}
 
@@ -91,7 +91,7 @@ func cmdDeploy(root, id string) (string, error) {
 	if err := publication.Recover(root, "refs/heads/"+main); err != nil {
 		return "", err
 	}
-	shas := taskform.MergedShas(readTaskDoc(root, id))
+	shas := taskform.LatestMergedShas(readTaskDoc(root, id))
 	if len(shas) == 0 {
 		return "", fmt.Errorf("%s: нет зафиксированного слияния задачи", id)
 	}
@@ -109,7 +109,7 @@ func cmdDeploy(root, id string) (string, error) {
 	if p.Kind != publication.BoardOnly && !slices.ContainsFunc(p.Tasks, func(t publication.Task) bool { return t.ID == id }) {
 		return "", fmt.Errorf("%s не входит в сохранённый состав публикации %s", id, p.ID)
 	}
-	if p.ReleaseMode == release.ByRevert {
+	if release.IsRevertMode(p.ReleaseMode) {
 		return "", fmt.Errorf("публикация относится к откату %s. Проверенная компенсация продолжается через shipctl revert %s --resume", p.PublishedSHA, id)
 	}
 
@@ -168,7 +168,7 @@ func publishedTaskScope(root string, p publication.Record) ([]publication.Task, 
 			continue
 		}
 		// A board commit in the same push can mention a task that never merged.
-		shas, err := mergedShasAt(root, p.PublishedSHA, task.ID)
+		shas, err := latestMergedShasAt(root, p.PublishedSHA, task.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -236,7 +236,7 @@ func releasePublication(root, main string, p publication.Record, params ShipPara
 		ids = append(ids, task.ID)
 	}
 	if previous == nil || slices.ContainsFunc(a.Apps, func(app release.App) bool { return app.State != release.Confirmed }) {
-		if err := publishedPreflight(root, main, ids); err != nil {
+		if err := publishedPreflight(root, main, p.ID, tasks, ids); err != nil {
 			return "", err
 		}
 	}
@@ -276,7 +276,7 @@ func releasePublication(root, main string, p publication.Record, params ShipPara
 	return msg, nil
 }
 
-func publishedPreflight(root, main string, ids []string) error {
+func publishedPreflight(root, main, publicationID string, tasks []publication.Task, ids []string) error {
 	branch, err := git(root, "symbolic-ref", "--short", "HEAD")
 	if err != nil || branch != main {
 		return fmt.Errorf("для завершения выпуска основной чекаут должен быть на %s", main)
@@ -295,10 +295,11 @@ func publishedPreflight(root, main string, ids []string) error {
 	if len(busy) > 0 {
 		return fmt.Errorf("выпуск ждёт проверки %s", strings.Join(busy, ", "))
 	}
-	for _, id := range ids {
-		if b.sectOf(id) != "in-progress" {
-			continue
-		}
+	moving, err := tasksToCheck(root, b, publicationID, tasks)
+	if err != nil {
+		return err
+	}
+	for _, id := range moving {
 		if err := failureGate(b, id); err != nil {
 			return err
 		}
@@ -332,6 +333,46 @@ func releaseCommand(cfg deployConfig, name, override string) string {
 	return cfg.Deploy
 }
 
+func pinnedDeployCommand(checkout, command string) (string, error) {
+	if strings.TrimSpace(command) != "devkitctl build" {
+		return command, nil
+	}
+	tree, err := filepath.EvalSymlinks(checkout)
+	if err != nil {
+		return "", err
+	}
+	marker := filepath.Join(tree, "tools", "shipctl", "go.mod")
+	resolved, err := filepath.EvalSymlinks(marker)
+	if os.IsNotExist(err) {
+		return command, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if resolved != marker {
+		return command, nil
+	}
+	module, err := os.ReadFile(marker)
+	if err != nil {
+		return "", err
+	}
+	header, _, _ := strings.Cut(string(module), "\n")
+	if strings.TrimSpace(header) != "module github.com/dronrider/devkit/tools/shipctl" {
+		return command, nil
+	}
+	const entry = "tools/devkitctl/devkitctl.py"
+	path := filepath.Join(tree, entry)
+	actual, err := filepath.EvalSymlinks(path)
+	if err != nil || actual != path {
+		return "", fmt.Errorf("для сборки devkit нужен %s из опубликованного дерева", entry)
+	}
+	st, err := os.Stat(path)
+	if err != nil || !st.Mode().IsRegular() {
+		return "", fmt.Errorf("для сборки devkit в опубликованном дереве нужен обычный файл %s", entry)
+	}
+	return "python3 ./" + entry + " build", nil
+}
+
 const releaseAbsentExit = 3
 
 func releaseAbsent(err error) bool {
@@ -353,11 +394,19 @@ func advancePublishedApp(root string, p publication.Record, a *release.Attempt, 
 		if err := release.Save(root, p, *a); err != nil {
 			return fmt.Errorf("выпуск %s (%s): %s; сохранить результат: %w", app.Name, p.PublishedSHA, reason, err)
 		}
-		return fmt.Errorf("выпуск %s (%s): %s; повторить проверку: shipctl ship", app.Name, p.PublishedSHA, reason)
+		hint := "повторить проверку: shipctl ship"
+		if release.IsRevertMode(p.ReleaseMode) {
+			hint = "сверить выпуск отката"
+			if r, err := readVerifiedRevert(root); err == nil && r != nil && r.matchesSnapshot(p.Snapshot) {
+				hint = "повторить проверку: shipctl revert " + r.ID + " --resume"
+			}
+		}
+		return fmt.Errorf("выпуск %s (%s): %s; %s", app.Name, p.PublishedSHA, reason, hint)
 	}
-	fail := func(reason, out string, timedOut bool, err error) error {
+	fail := func(reason, command, out string, timedOut bool, err error) error {
 		if timedOut {
-			reason = fmt.Sprintf("таймаут (%s), итог на стенде неизвестен", cfg.Timeout)
+			_, full := deployProblem(command, true, cfg.Timeout)
+			reason = "таймаут: " + full + ". Итог на стенде неизвестен"
 		}
 		if message := releaseOutput(root, out); message != "" {
 			reason += ": " + message
@@ -406,7 +455,7 @@ func advancePublishedApp(root string, p publication.Record, a *release.Attempt, 
 			app.State = release.Confirmed
 			return release.Save(root, p, *a)
 		case app.Mode != release.ByCommand || timedOut || !releaseAbsent(err):
-			return fail("команда сверки завершилась ошибкой, итог выпуска не подтверждён", out, timedOut, err)
+			return fail("команда сверки завершилась ошибкой, итог выпуска не подтверждён", check, out, timedOut, err)
 		}
 	}
 	command := releaseCommand(cfg, app.Name, flag)
@@ -416,14 +465,21 @@ func advancePublishedApp(root string, p publication.Record, a *release.Attempt, 
 		}
 		return saveFailure("команда deploy не задана")
 	}
+	command, err = pinnedDeployCommand(checkout, command)
+	if err != nil {
+		if start {
+			app.State = release.Ready
+		}
+		return saveFailure(err.Error())
+	}
 	out, timedOut, err := runShellLimit(checkout, command, cfg.Timeout, env, files...)
 	if err != nil {
-		return fail("команда выпуска завершилась ошибкой, итог на стенде неизвестен", out, timedOut, err)
+		return fail("команда выпуска завершилась ошибкой, итог на стенде неизвестен", command, out, timedOut, err)
 	}
 	if check != "" {
 		out, timedOut, err = runShellLimit(checkout, check, cfg.Timeout, env, files...)
 		if err != nil {
-			return fail("проверка после команды выпуска завершилась ошибкой", out, timedOut, err)
+			return fail("проверка после команды выпуска завершилась ошибкой", check, out, timedOut, err)
 		}
 	}
 	app.State = release.Confirmed
@@ -437,6 +493,24 @@ func releaseOutput(root, out string) string {
 	return strings.Join(strings.Fields(cmdoutFrame(root, "publication-release", out)), " ")
 }
 
+func tasksToCheck(root string, b *board, publicationID string, tasks []publication.Task) ([]string, error) {
+	var moving []string
+	for _, task := range tasks {
+		if b.sectOf(task.ID) != "in-progress" {
+			continue
+		}
+		shas := taskform.LatestMergedShas(readTaskDoc(root, task.ID))
+		if len(shas) != 0 {
+			sha, err := git(root, "rev-parse", "--verify", shas[0]+"^{commit}")
+			if err != nil || sha != task.MergeSHA {
+				return nil, fmt.Errorf("%s: слитая ревизия не совпадает с составом публикации %s", task.ID, publicationID)
+			}
+		}
+		moving = append(moving, task.ID)
+	}
+	return moving, nil
+}
+
 func finishPublishedRelease(root, main string, p publication.Record, tasks []publication.Task, ids []string, installed, push bool) ([]string, error) {
 	branch, err := git(root, "symbolic-ref", "--short", "HEAD")
 	if err != nil || branch != main {
@@ -446,6 +520,11 @@ func finishPublishedRelease(root, main string, p publication.Record, tasks []pub
 	if err != nil {
 		return nil, err
 	}
+	moving, err := tasksToCheck(root, b, p.ID, tasks)
+	if err != nil {
+		return nil, err
+	}
+
 	if installed {
 		current, _ := git(root, "rev-parse", "--verify", deployTag+"^{commit}")
 		if current != p.PublishedSHA {
@@ -467,22 +546,13 @@ func finishPublishedRelease(root, main string, p publication.Record, tasks []pub
 		}
 	}
 	var moved []string
-	for _, task := range tasks {
-		if b.sectOf(task.ID) != "in-progress" {
-			continue
+	for _, id := range moving {
+		if _, err := taskMove(root, id, "check"); err != nil {
+			return nil, fmt.Errorf("выпуск подтверждён, перевод %s в Check: %w", id, err)
 		}
-		shas := taskform.MergedShas(readTaskDoc(root, task.ID))
-		if len(shas) != 0 {
-			sha, err := git(root, "rev-parse", "--verify", shas[0]+"^{commit}")
-			if err != nil || sha != task.MergeSHA {
-				return nil, fmt.Errorf("%s: слитая ревизия не совпадает с составом публикации %s", task.ID, p.ID)
-			}
-		}
-		if _, err := taskMove(root, task.ID, "check"); err != nil {
-			return nil, fmt.Errorf("выпуск подтверждён, перевод %s в Check: %w", task.ID, err)
-		}
-		moved = append(moved, task.ID)
+		moved = append(moved, id)
 	}
+
 	if len(ids) != 0 {
 		pathArgs := []string{"diff", "--quiet", "HEAD", "--", "docs/TASKS.md"}
 		for _, id := range ids {

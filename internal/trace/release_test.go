@@ -1,9 +1,14 @@
 package trace
 
 import (
+	"os"
 	"strings"
 	"testing"
+
+	"github.com/dronrider/devkit/internal/runsguard"
 )
+
+func TestMain(m *testing.M) { os.Exit(runsguard.Guard(m)) }
 
 func TestVerifySmokeFollowsReleaseApplicability(t *testing.T) {
 	root := gitRepo(t)

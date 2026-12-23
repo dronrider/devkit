@@ -329,12 +329,12 @@ func (s *task) merged() bool {
 	if branch, _ := trace.UnmergedTaskBranch(s.root, s.id); branch != "" {
 		return false
 	}
-	for _, sha := range taskform.MergedShas(s.boardDoc) {
-		if _, err := git(s.root, "merge-base", "--is-ancestor", sha, s.ctx.Main); err == nil {
-			return true
-		}
+	shas := taskform.LatestMergedShas(s.boardDoc)
+	if len(shas) == 0 {
+		return false
 	}
-	return false
+	_, err := git(s.root, "merge-base", "--is-ancestor", shas[0], s.ctx.Main)
+	return err == nil
 }
 
 func (s *task) verify() error {

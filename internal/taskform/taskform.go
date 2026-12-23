@@ -237,19 +237,36 @@ func SmokeCovers(doc string) bool {
 // отката и поезда, а признак «слита» (internal/merged) для ожидания и рёбер.
 func MergedShas(doc string) []string {
 	var shas []string
-	for _, ln := range sectionLines(doc, Merged) {
-		t := strings.TrimSpace(ln)
-		if !strings.HasPrefix(t, "- ") {
-			continue
+	for _, line := range sectionLines(doc, Merged) {
+		shas = append(shas, mergeLineShas(line)...)
+	}
+	return shas
+}
+
+// LatestMergedShas returns the commits of the last merge entry, newest first.
+func LatestMergedShas(doc string) []string {
+	lines := sectionLines(doc, Merged)
+	for i := len(lines) - 1; i >= 0; i-- {
+		if shas := mergeLineShas(lines[i]); len(shas) != 0 {
+			return shas
 		}
-		_, list, ok := strings.Cut(t, ":")
-		if !ok {
-			continue
-		}
-		for _, part := range strings.Split(list, ",") {
-			if s := strings.TrimSpace(part); IsSha(s) {
-				shas = append(shas, s)
-			}
+	}
+	return nil
+}
+
+func mergeLineShas(line string) []string {
+	t := strings.TrimSpace(line)
+	if !strings.HasPrefix(t, "- ") {
+		return nil
+	}
+	_, list, ok := strings.Cut(t, ":")
+	if !ok {
+		return nil
+	}
+	var shas []string
+	for _, part := range strings.Split(list, ",") {
+		if sha := strings.TrimSpace(part); IsSha(sha) {
+			shas = append(shas, sha)
 		}
 	}
 	return shas

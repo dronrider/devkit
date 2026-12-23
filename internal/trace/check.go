@@ -349,7 +349,7 @@ func DeployUnchecked(root, doc string) bool {
 	if taskform.SmokeCovers(doc) {
 		return false
 	}
-	shas := taskform.MergedShas(doc)
+	shas := taskform.LatestMergedShas(doc)
 	if len(shas) == 0 {
 		return false
 	}
@@ -362,7 +362,7 @@ func DeployUncheckedForTask(root, id, doc string) bool {
 	if !DeployUnchecked(root, doc) {
 		return false
 	}
-	shas := taskform.MergedShas(doc)
+	shas := taskform.LatestMergedShas(doc)
 	if id == "" || len(shas) == 0 {
 		return true
 	}

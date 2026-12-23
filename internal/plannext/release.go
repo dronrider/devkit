@@ -20,7 +20,7 @@ func (s *task) publishedRelease(required bool) (outcome, bool) {
 	if p.Kind == publication.BoardOnly {
 		return pass("skip_board_only_release", "Публикация содержит только правки доски."), true
 	}
-	if p.ReleaseMode == release.ByRevert {
+	if release.IsRevertMode(p.ReleaseMode) {
 		return transition(Stopped, "revert_release", "Публикация относится к отдельному пути отката.", "Сверить состояние через shipctl status."), true
 	}
 

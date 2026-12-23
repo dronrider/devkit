@@ -1473,21 +1473,10 @@ type ShipParams struct {
 	Drain  bool // разлив: чистые отказы молчат нулём вместо ошибки (LLD DK-306)
 }
 
-// cmdShip выкатывает задачи, слитые после предыдущего deployed, либо
-// передаёт выкат человеку. Автоматический выкат может идти по компонентам.
-// После этого команда сдвигает тег и переводит строки в Check по одной.
-// Отказ перевода сохраняется в карточке для следующего вызова.
-//
-// Drain это разлив (LLD DK-306, решение 2): close и watch зовут задачу без
-// сессии, получателя у ошибки «разливать нечего» нет, и четыре чистых отказа
-// (пустой поезд, занятая очередь, сломанный прод, занятый чужим заходом
-// конвейер) под --drain выходят нулём с сообщением вместо error. Провал
-// деплоя в их число не входит: это не «нечего разливать», а поломка, и
-// --drain сам ставит признак провала на первую задачу состава тем же
-// суффиксом, что taskctl fail. Повтор того же груза сдерживает отдельная
-// запись неудачного выката. Собственный notify() тут не зовётся:
-// его шлёт taskFailSet через taskctl fail, и звать оба значило бы дублировать
-// уведомление на одно и то же событие.
+// cmdShip продолжает выпуск опубликованного состава либо готовит следующий
+// поезд. Для проекта без origin сохранён локальный выпуск.
+// Под --drain отсутствие работы и занятость очереди выходят без ошибки.
+// Неудача опубликованного выпуска сохраняется в попытке для повторной сверки.
 func cmdShip(root string, p ShipParams) (string, error) {
 	// Запуск из worktree допустим, но выкат и доска живут в основном дереве.
 	root, _, err := primaryRoot(root)
@@ -1715,7 +1704,6 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		msg = append(msg, fmt.Sprintf("предупреждение: в поезде %d задач(и), больше 3-5 не копят, регресс без сценария ищется перебором состава", len(train)))
 	}
 	_, originErr := git(root, "config", "--get", "remote.origin.url")
-	doPush := p.Push || (originErr == nil && deploy.autonomous)
 	if originErr == nil || p.Push {
 		result, err := publishMain(root, main, mainPublicationOptions{
 			expectedSHA: shipSHA, autonomous: deploy.autonomous, explicitDeploy: p.Deploy != "",
@@ -1739,8 +1727,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		}
 		return withTail(result.Message+"\n"+note, nil)
 	}
-	// Пуш может вызвать внешние хуки. До установки сверяем все ссылки,
-	// по которым был выбран состав, и рабочие файлы ворот.
+	// Перед локальной установкой сверяем ссылки и файлы состава.
 	for ref, expected := range map[string]string{"HEAD^{commit}": shipSHA, "refs/heads/" + main + "^{commit}": shipSHA, deployTag + "^{commit}": baseSHA} {
 		actual, e := git(root, "rev-parse", "--verify", ref)
 		if e != nil || actual != expected {
@@ -1775,7 +1762,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 				doneNote = "; уже выкачены: " + strings.Join(done, ", ")
 			}
 			if p.Drain {
-				note := failNote(root, train[0], fmt.Sprintf("компонент %s %s", failedComp.Name, short), doPush)
+				note := failNote(root, train[0], fmt.Sprintf("компонент %s %s", failedComp.Name, short), false)
 				return "", fmt.Errorf("выкат поезда, компонент %s %s, задачи остаются в In progress%s: %w\n%s%s", failedComp.Name, full, doneNote, rerr, outSummary, note+guardNote)
 			}
 			note := notify(root, train[0], fmt.Sprintf("%s: выкат поезда, компонент %s %s (%s)", filepath.Base(root), failedComp.Name, short, list), full+"\n"+outSummary)
@@ -1788,7 +1775,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 			guardNote := rememberFailure(short)
 			outSummary := cmdoutFrame(root, "deploy", out)
 			if p.Drain {
-				note := failNote(root, train[0], short, doPush)
+				note := failNote(root, train[0], short, false)
 				return "", fmt.Errorf("выкат поезда %s, задачи остаются в In progress: %w\n%s%s", full, err, outSummary, note+guardNote)
 			}
 			note := notify(root, train[0], fmt.Sprintf("%s: выкат поезда %s (%s)", filepath.Base(root), short, list), full+"\n"+outSummary)
@@ -1806,10 +1793,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 			return "", fmt.Errorf("установка прошла, результат попытки не записан: %w", err)
 		}
 	}
-	// Тег двигается после успешных команд выката или передачи работы
-	// человеку. Поезд с этой точки копится заново. Если включён пуш,
-	// тег публикуется до правок статуса, чтобы общая точка выката
-	// была видна другому чекауту.
+	// Тег отмечает локальную точку успешной установки или передачи выката человеку.
 	tagRef := main
 	if machineDeploy {
 		tagRef = attempt.SHA
@@ -1820,21 +1804,8 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err := clearDrainFailure(root); err != nil {
 		msg = append(msg, "запись неудачного выката не удалена: "+err.Error())
 	}
-	publicationOK := true
-	if doPush {
-		// При отказе пуша тега продолжаем перевод статусов и добавляем
-		// ошибку в отчёт. Другой чекаут со старым тегом может обнаружить
-		// уже переведённые строки вне состава поезда.
-		if err := pushTag(root); err != nil {
-			publicationOK = false
-			msg = append(msg, err.Error())
-			if machineDeploy {
-				msg = append(msg, "попытка остаётся на шаге installed; перед следующим выкатом нужна сверка")
-			}
-		}
-	} else {
-		msg = append(msg, "тег "+deployTag+" сдвинут локально, при пуше руками добавить: git push -f origin "+deployTag)
-	}
+	msg = append(msg, "тег "+deployTag+" сдвинут локально")
+
 	// Перевод идёт построчно после машинного выката или передачи его человеку.
 	// Если одна строка осталась в In progress, остальные всё равно переводятся.
 	// Отказ сохраняется в разделе «Выкат». Следующий ship доведёт переход
@@ -1866,14 +1837,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if len(stuck) > 0 {
 		msg = append(msg, fmt.Sprintf("выкачено, но в In progress осталось: %s (пометка в «Выкате» файла задачи); починить причину отказа и повторить shipctl ship, он доведёт перевод", strings.Join(stuck, ", ")))
 	}
-	if doPush {
-		note, err := syncBoardPush(root, main)
-		if err != nil {
-			return "", fmt.Errorf("выкат и перевод в Check прошли, а синхронизация доски ждёт: %w", err)
-		}
-		msg = append(msg, note)
-	}
-	if machineDeploy && publicationOK {
+	if machineDeploy {
 		attempt.Step = "complete"
 		if err = saveAttempt(root, attempt); err != nil {
 			return "", fmt.Errorf("завершение попытки не записано: %w", err)
@@ -2342,6 +2306,11 @@ func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, sc
 	if err != nil {
 		return "", err
 	}
+	cfg, err := loadDeployConfig(root)
+	if err != nil {
+		return "", err
+	}
+
 	if plan.warn != "" {
 		out = append(out, "предупреждение: "+plan.warn)
 	}
@@ -2397,9 +2366,26 @@ func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, sc
 		scope.inTrain = false
 	}
 	var attempt deployAttempt
+	var observed *release.Attempt
+	pushedRelease := releaseByPush(cfg) || (receipt != nil && receipt.ReleaseMode == release.ByRevertPush)
 	switch {
 	case scope.docsOnly:
 		out = append(out, "откачены только правки под docs/, прод не менялся, повторный выкат не нужен")
+	case pushedRelease:
+		if receipt == nil {
+			return "", fmt.Errorf("сверка выката отката ждёт подтверждённой публикации %s", rollback)
+		}
+		if len(receipt.Apps) == 0 {
+			scope.docsOnly = true
+			out = append(out, "опубликованный откат не меняет приложение")
+			break
+		}
+		observed, err = observeRevertRelease(root, *receipt, cfg)
+		if err != nil {
+			return "", fmt.Errorf("сверка выпуска опубликованного отката %s: %w", rollback, err)
+		}
+		out = append(out, "выпуск опубликованного отката подтверждён")
+
 	case scope.inTrain:
 		out = append(out, "задача была в поезде и до прода не доехала, повторный выкат не нужен")
 	case plan.run != "":
@@ -2438,7 +2424,7 @@ func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, sc
 	if err := verifyRevertRecipient(root, p.ID, receipt); err != nil {
 		return "", fmt.Errorf("результат повторного выката не записан: %w", err)
 	}
-	moveTag := !scope.inTrain && !scope.docsOnly && (compensated || hasTag(root))
+	moveTag := observed != nil || (!scope.inTrain && !scope.docsOnly && (compensated || hasTag(root)))
 	if moveTag {
 		if _, err := git(root, "tag", "--no-sign", "-f", deployTag, rollback); err != nil {
 			return "", err
@@ -2505,6 +2491,13 @@ func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, sc
 		}
 		out = append(out, note)
 	}
+	if observed != nil {
+		observed.Complete = true
+		if err := release.Save(root, *receipt, *observed); err != nil {
+			return "", fmt.Errorf("завершение повторного выката не записано: %w", err)
+		}
+	}
+
 	if attempt.ID != "" {
 		attempt.Step = "complete"
 		if err := saveAttempt(root, attempt); err != nil {

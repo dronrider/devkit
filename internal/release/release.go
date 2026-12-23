@@ -16,13 +16,18 @@ import (
 )
 
 const (
-	Ready     = "ready"
-	Starting  = "starting"
-	Confirmed = "confirmed"
-	ByPush    = "push"
-	ByCommand = "command"
-	ByRevert  = "revert"
+	Ready        = "ready"
+	Starting     = "starting"
+	Confirmed    = "confirmed"
+	ByPush       = "push"
+	ByCommand    = "command"
+	ByRevert     = "revert"
+	ByRevertPush = "revert_push"
 )
+
+func IsRevertMode(mode string) bool {
+	return mode == ByRevert || mode == ByRevertPush
+}
 
 type App struct {
 	Name   string `json:"app"`

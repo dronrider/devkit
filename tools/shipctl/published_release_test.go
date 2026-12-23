@@ -265,3 +265,99 @@ func TestPublishedTaskScopeExcludesBoardMentions(t *testing.T) {
 		t.Fatalf("выпуск захватил только упомянутую карточку: %+v %v", tasks, err)
 	}
 }
+
+func TestPublishedDevkitBuildUsesPinnedScript(t *testing.T) {
+	root, bare, _, _ := localPublication(t, true)
+	shim := t.TempDir()
+	write(t, shim, "devkitctl", "#!/bin/sh\ntouch \"$DEVKIT_PROJECT_ROOT/wrong-builder\"\nexit 87\n")
+	if err := os.Chmod(filepath.Join(shim, "devkitctl"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
+	const entry = "tools/devkitctl/devkitctl.py"
+	write(t, root, "tools/shipctl/go.mod", "module github.com/dronrider/devkit/tools/shipctl\n")
+	write(t, root, entry, "import os, pathlib, subprocess, sys\n"+
+		"assert sys.argv[1:] == ['build']\n"+
+		"assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == os.environ['DEVKIT_PUBLISHED_SHA']\n"+
+		"(pathlib.Path(os.environ['DEVKIT_PROJECT_ROOT']) / 'builder').write_text('published')\n")
+	gitT(t, root, "add", "tools")
+	gitT(t, root, "commit", "-m", "fix: XR-001 синтетическая сборка")
+	writeDeployCfg(t, root, "autonomous = true\ndeploy = devkitctl build\n")
+	if _, err := cmdPush(root, PushParams{}); err != nil {
+		t.Fatal(err)
+	}
+	published := gitT(t, bare, "rev-parse", "main")
+	write(t, root, entry, "raise SystemExit('mutable main')\n")
+	gitT(t, root, "add", entry)
+	gitT(t, root, "commit", "-m", "chore: более поздняя сборка")
+	if _, err := cmdDeploy(root, "XR-001"); err != nil {
+		t.Fatal(err)
+	}
+	marker, err := os.ReadFile(filepath.Join(root, "builder"))
+	if err != nil || string(marker) != "published" || gitT(t, root, "rev-parse", "deployed") != published {
+		t.Fatalf("сборка ушла мимо опубликованного дерева: %q %v", marker, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "wrong-builder")); !os.IsNotExist(err) {
+		t.Fatal("вызвана установленная обёртка вместо скрипта из опубликованного дерева")
+	}
+}
+
+func TestPinnedDevkitBuildLeavesOtherCommandsIntact(t *testing.T) {
+	checkout := t.TempDir()
+	for _, command := range []string{"devkitctl build", "devkitctl build --release", "my-build", "devkitctl build && touch fixture", "devkitctl\nbuild"} {
+		got, err := pinnedDeployCommand(checkout, command)
+		if err != nil || command != got {
+			t.Fatalf("чужая команда изменена: %q %v", got, err)
+		}
+	}
+}
+
+func TestPinnedDevkitBuildRejectsExternalScript(t *testing.T) {
+	checkout := t.TempDir()
+	another := t.TempDir()
+	write(t, checkout, "tools/shipctl/go.mod", "module github.com/dronrider/devkit/tools/shipctl\n")
+	write(t, another, "devkitctl.py", "raise SystemExit('another checkout')\n")
+	if err := os.Symlink(another, filepath.Join(checkout, "tools", "devkitctl")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pinnedDeployCommand(checkout, "devkitctl build"); err == nil {
+		t.Fatal("скрипт сборки оказался за пределами закреплённого дерева")
+	}
+}
+
+func TestPublishedReleaseUsesLatestMergeEntry(t *testing.T) {
+	root, bare, _, _ := localPublication(t, true)
+	writeDeployCfg(t, root, "autonomous = true\ndeploy = echo \"$DEVKIT_PUBLISHED_SHA\" >> \"$DEVKIT_PROJECT_ROOT/releases\"\n")
+	if _, err := cmdPush(root, PushParams{}); err != nil {
+		t.Fatal(err)
+	}
+	first := gitT(t, bare, "rev-parse", "main")
+	if _, err := cmdDeploy(root, "XR-001"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, root, "code.txt", "second round\n")
+	gitT(t, root, "add", "code.txt")
+	gitT(t, root, "commit", "-m", "fix: XR-001 второй круг")
+	base := gitT(t, root, "rev-parse", "HEAD")
+	write(t, root, "code.txt", "second round final\n")
+	gitT(t, root, "add", "code.txt")
+	gitT(t, root, "commit", "-m", "fix: XR-001 завершить второй круг")
+	current := gitT(t, root, "rev-parse", "HEAD")
+	if _, err := recordMerge(root, "XR-001", []string{current, base}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdPush(root, PushParams{}); err != nil {
+		t.Fatal(err)
+	}
+	second := gitT(t, bare, "rev-parse", "main")
+	for i := 0; i < 2; i++ {
+		if _, err := cmdDeploy(root, "XR-001"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(root, "releases"))
+	if err != nil || string(got) != first+"\n"+second+"\n" ||
+		gitT(t, root, "rev-parse", "deployed") != second {
+		t.Fatalf("выпуск второго круга не подтверждён: %q %v", got, err)
+	}
+}

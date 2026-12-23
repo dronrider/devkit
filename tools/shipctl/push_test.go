@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dronrider/devkit/internal/publication"
 )
 
 // boardCommit кладёт коммит, трогающий только файл задачи: то, что рубеж
@@ -16,27 +18,44 @@ func boardCommit(t *testing.T, root, id, note string) {
 	gitT(t, root, "commit", "-qm", "docs(tasks): "+id+" "+note)
 }
 
-// TestPushMixedRangePasses: диапазон с кодом, у которого легитимный ID (XR-001
-// в In progress), и с чистой доской рядом проходит целиком. Это и есть исход
-// DK-602: мелочь, слитая в main мимо ship/merge, больше не запирает пуш
-// доски.
+// Разрешённый ID позволяет подготовить вопрос про весь смешанный состав.
 func TestPushMixedRangePasses(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg, "")
 	bare := addRemote(t, root)
 	codeCommit(t, root, "XR-001", "feature.txt")
 	boardCommit(t, root, "XR-001", "ход")
+	acceptFixturePublication(t, root, bare, "XR-001", 2)
+}
 
-	msg, err := cmdPush(root, PushParams{})
-	if err != nil {
-		t.Fatalf("смешанный диапазон с легитимным ID должен пройти: %v", err)
-	}
-	if !strings.Contains(msg, "запушен") {
-		t.Fatalf("сообщение не называет пуш: %q", msg)
-	}
+func acceptFixturePublication(t *testing.T, root, bare, taskID string, count int) {
+	t.Helper()
+	before := gitT(t, bare, "rev-parse", "main")
 	local := gitT(t, root, "rev-parse", "main")
-	if remote := gitT(t, bare, "rev-parse", "main"); remote != local {
-		t.Fatalf("origin не сдвинулся: origin=%s local=%s", remote, local)
+	msg, err := cmdPush(root, PushParams{})
+	if err != nil || !strings.Contains(msg, "Опубликовать") ||
+		!strings.Contains(msg, taskID) || !strings.Contains(msg, local) {
+		t.Fatalf("вопрос не назвал задачу и состав: %q, %v", msg, err)
+	}
+	request, err := publication.CurrentRequest(root)
+	if err != nil || request == nil || request.BaseSHA != before ||
+		request.PublishedSHA != local || len(request.Commits) != count {
+		t.Fatalf("запрос не сохраняет весь диапазон: %+v, %v", request, err)
+	}
+	if _, err := cmdPush(root, PushParams{}); err != nil || gitT(t, bare, "rev-parse", "main") != before {
+		t.Fatalf("публикация началась до ответа: %v", err)
+	}
+	if _, err := cmdPush(root, PushParams{AnswerID: request.ID, Answer: "yes"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitT(t, bare, "rev-parse", "main"); got != before {
+		t.Fatalf("запись ответа сдвинула origin: %s", got)
+	}
+	if msg, err := cmdPush(root, PushParams{}); err != nil || !strings.Contains(msg, local) {
+		t.Fatalf("согласованная отправка не завершилась: %q, %v", msg, err)
+	}
+	if got := gitT(t, bare, "rev-parse", "main"); got != local {
+		t.Fatalf("согласованный состав не принят: origin=%s local=%s", got, local)
 	}
 }
 
@@ -137,27 +156,14 @@ func TestPushCodeWithUnknownIDRefused(t *testing.T) {
 	}
 }
 
-// TestPushCodeWithArchivedIDPasses: ID задачи, закрытой и заархивированной
-// (есть в docs/TASKS-archive.md, но не в живом docs/TASKS.md), рубеж
-// пускает: это обычный фикс уже слитой задачи, а не дыра.
+// ID из архива тоже допустим в запросе на публикацию.
 func TestPushCodeWithArchivedIDPasses(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg, "")
 	archiveCommit(t, root, "XR-050")
 	bare := addRemote(t, root)
 	codeCommit(t, root, "XR-050", "fix-after-close.txt")
-
-	msg, err := cmdPush(root, PushParams{})
-	if err != nil {
-		t.Fatalf("код с ID закрытой и заархивированной задачи должен пройти: %v", err)
-	}
-	if !strings.Contains(msg, "запушен") {
-		t.Fatalf("сообщение не называет пуш: %q", msg)
-	}
-	local := gitT(t, root, "rev-parse", "main")
-	if remote := gitT(t, bare, "rev-parse", "main"); remote != local {
-		t.Fatalf("origin не сдвинулся: origin=%s local=%s", remote, local)
-	}
+	acceptFixturePublication(t, root, bare, "XR-050", 1)
 }
 
 // TestPushCheckOnlyDoesNotPush: --check-only только отвечает вердиктом по
@@ -687,13 +693,11 @@ func TestPushRuleCarriesAutonomyException(t *testing.T) {
 		gitSec = gitSec[:idx]
 	}
 	gitSec = strings.Join(strings.Fields(gitSec), " ")
-	if !strings.Contains(gitSec, "автономный режим shipctl") {
-		t.Fatal("раздел Git не несёт исключения про автономный режим shipctl")
+	if !strings.Contains(gitSec, "shipctl push") ||
+		!strings.Contains(gitSec, "Согласие на весь исходящий диапазон") {
+		t.Fatal("раздел Git не объясняет границу публикации main")
 	}
 	if !strings.Contains(gitSec, "В автономном режиме пуш ветки задач идёт без него") {
 		t.Fatal("раздел Git не несёт исключения ревью для автономного режима")
-	}
-	if !strings.Contains(gitSec, "Коммит доски пушится сразу") {
-		t.Fatal("в разделе Git нет правила немедленного пуша коммита доски")
 	}
 }

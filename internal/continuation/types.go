@@ -60,6 +60,7 @@ type Delivery struct {
 }
 
 type Question struct {
+	Kind string `json:"kind,omitempty"`
 	ID   string `json:"id"`
 	Text string `json:"text"`
 }

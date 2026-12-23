@@ -114,7 +114,7 @@ func (r *run) view(d plannext.Decision) Response {
 	case plannext.Question:
 		res.Outcome = "question"
 		if d.Request != nil {
-			res.Question = &Question{ID: d.Request.Ref, Text: d.Reason.Message}
+			res.Question = &Question{Kind: d.Request.Kind, ID: d.Request.Ref, Text: d.Reason.Message}
 		}
 	case plannext.Stopped, plannext.Done:
 		res.Outcome = d.State

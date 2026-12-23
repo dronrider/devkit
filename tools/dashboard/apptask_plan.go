@@ -55,7 +55,7 @@ func (s *server) appTaskPlanOrder(a *appTask, c *appChat, order string, queued a
 	}
 	if res.Outcome == "ignored" {
 		res, err = a.continuation("bind", nil, nil)
-		if err == nil && res.Outcome == "ignored" && !a.recover && !a.replyOnce && a.lastTurn == "" {
+		if err == nil && res.Outcome == "ignored" && a.explicitPlan && a.lastTurn == "" {
 			res, err = a.continuation("resume", nil, nil)
 		}
 		if err != nil {
@@ -84,7 +84,7 @@ func (s *server) appTaskPlanOrder(a *appTask, c *appChat, order string, queued a
 	}
 	a.planBinding = res.Binding
 	if res.Outcome == "dispatch" {
-		return res.Assignment.Instruction, res.Assignment, nil
+		return res.Assignment.Instruction + "\n\n" + order, res.Assignment, nil
 	}
 	if res.Binding == nil {
 		s.appTaskPlanNote(a, res)
@@ -129,7 +129,8 @@ func (s *server) appTaskPlanOrder(a *appTask, c *appChat, order string, queued a
 		}
 		return order, nil, nil
 	}
-	if a.resumePlan {
+	resuming := a.resumePlan
+	if resuming {
 		a.resumePlan = false
 		if turn != nil && turn.Completed && res.Turn != nil && !res.Turn.Completed {
 			if err := a.checkpoint(turn.ID, true, &continuation.Assignment{ID: turn.AssignmentID, Attempt: turn.Attempt}); err != nil {
@@ -159,6 +160,9 @@ func (s *server) appTaskPlanOrder(a *appTask, c *appChat, order string, queued a
 		}
 	}
 	if res.Outcome == "dispatch" {
+		if resuming {
+			return res.Assignment.Instruction + "\n\n" + order, res.Assignment, nil
+		}
 		return res.Assignment.Instruction, res.Assignment, nil
 	}
 	a.planWaiting = res.Outcome == "wait" && res.WaitID != "" && res.Delivery == nil
@@ -205,11 +209,14 @@ func (a *appTask) reconcilePlanTurn(c *appChat, res continuation.Response) (*con
 }
 
 func (s *server) appTaskPlanNote(a *appTask, res continuation.Response) {
-	if res.Outcome == "question" && res.Question != nil {
-		// The question owner already put the request in the task conversation.
+	if res.Question != nil && res.Question.Kind == "question" {
+		// The existing ask marker is already rendered in the conversation.
 		return
 	}
 	text := res.Reason
+	if res.Question != nil {
+		text = res.Question.Text
+	}
 	if res.Stage != "" {
 		text = "[" + res.Stage + "] " + text
 	}

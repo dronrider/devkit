@@ -157,7 +157,7 @@ func TestHandoffKeepsQuestionAndStopFencesResult(t *testing.T) {
 	old := call(t, engine, root, codex, "bind", nil, nil).Binding
 	before := call(t, engine, root, codex, "status", nil, nil)
 	after := call(t, engine, root, opencode, "resume", nil, nil)
-	if before.Question == nil || after.Question == nil || *before.Question != *after.Question || after.Binding == nil || after.Binding.RunID == old.RunID {
+	if before.Question == nil || before.Question.Kind != "publication" || after.Question == nil || *before.Question != *after.Question || after.Binding == nil || after.Binding.RunID == old.RunID {
 		t.Fatalf("question or run lost: %+v -> %+v", before, after)
 	}
 	reply := &Event{Kind: "reply", ID: "reply", QuestionID: before.Question.ID, MessageID: "user-1", Text: "Да."}

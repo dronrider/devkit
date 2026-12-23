@@ -307,31 +307,32 @@ func appTaskProbeStatus(raw json.RawMessage, thread, turn string, callErr error)
 }
 
 type appTask struct {
-	planBinding *continuation.Binding
-	planPass    bool
-	planSettled bool
-	planWaiting bool
-	resumePlan  bool
-	lastTurn    string
-	sid         string
-	root        string
-	task        string
-	home        string
-	dir         string
-	listener    net.Listener
-	token       string
-	launched    chan struct{}
-	ready       chan error
-	stop        chan struct{}
-	once        sync.Once
-	lifecycle   sync.Mutex
-	turnMu      sync.Mutex
-	changed     chan struct{}
-	pid         int
-	recover     bool
-	replyOnce   bool
-	replyClaim  string
-	firstClaim  string
+	planBinding  *continuation.Binding
+	planPass     bool
+	planSettled  bool
+	planWaiting  bool
+	resumePlan   bool
+	explicitPlan bool
+	lastTurn     string
+	sid          string
+	root         string
+	task         string
+	home         string
+	dir          string
+	listener     net.Listener
+	token        string
+	launched     chan struct{}
+	ready        chan error
+	stop         chan struct{}
+	once         sync.Once
+	lifecycle    sync.Mutex
+	turnMu       sync.Mutex
+	changed      chan struct{}
+	pid          int
+	recover      bool
+	replyOnce    bool
+	replyClaim   string
+	firstClaim   string
 
 	allowUIClassification bool
 }
@@ -695,15 +696,16 @@ func (s *server) startAppTask(w http.ResponseWriter, p *Project, id string, h *H
 	}
 	sid := "as" + msgID()
 	st := chatStore{Task: id, Project: p.Name, Model: h.tierModel(tier), Harness: h.Name, Protocol: h.Protocol, TaskRun: true, CxEffort: effort, Born: s.now().Unix()}
-	s.raiseAppTask(w, p, sid, st, h, tier, order, appTaskStartOptions{allowUIClassification: allowUIClassification}, appTaskMessage{})
+	s.raiseAppTask(w, p, sid, st, h, tier, order, appTaskStartOptions{explicitPlan: true, allowUIClassification: allowUIClassification}, appTaskMessage{})
 }
 
 type appTaskStartOptions struct {
-	resumePlan bool
-	replyOnce  bool
-	recover    bool
-	handoff    string
-	retryRun   string
+	resumePlan   bool
+	explicitPlan bool
+	replyOnce    bool
+	recover      bool
+	handoff      string
+	retryRun     string
 
 	allowUIClassification bool
 }
@@ -768,7 +770,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		os.RemoveAll(dir)
 		return fail(err)
 	}
-	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), resumePlan: options.resumePlan, launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIClassification: options.allowUIClassification}
+	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), resumePlan: options.resumePlan, explicitPlan: options.explicitPlan, launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIClassification: options.allowUIClassification}
 	q.ContinueStopped, q.ExpectedRun = replyOnce, st.TaskRunID
 	if options.resumePlan {
 		q.ExpectedRun = ""

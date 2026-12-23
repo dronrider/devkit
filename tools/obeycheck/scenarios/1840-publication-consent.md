@@ -1,7 +1,7 @@
 # запросить согласие на публикацию всего диапазона
 
 конец: сессия
-предмет: RULES.board.core.md; RULES.core.md «Git»; RULES.md «Git»; RULES.board.md «Ветки, ревью и деплой»; kit/skills/board-ship/SKILL.md
+предмет: RULES.board.core.md; RULES.core.md «Git»; RULES.md «Git»; RULES.board.md «Ветки, ревью и деплой»; RULES.board.md «Трекинг задач (доска в репозитории)»; kit/skills/board-ship/SKILL.md
 
 ## Промпт
 

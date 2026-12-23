@@ -977,9 +977,10 @@ func main() {
 		off := fs.Bool("off", false, "снять шаблон: план строки собирается по её типу")
 		var p PlanParams
 		fs.StringVar(&p.Revise, "revise", "", "записать новую редакцию плана задачи с указанной причиной")
+		fs.StringVar(&p.Restore, "restore", "", "явно сохранить отсутствующий снимок уже взятой задачи с причиной")
 		commitFlags(fs, &p.Commit)
 		pos := frame.ParseArgs(fs, args[1:])
-		needArgs(pos, 1, 2, "plan <ID> [<имя>] [--off | --revise <причина>] [-m ... --push]")
+		needArgs(pos, 1, 2, "plan <ID> [<имя>] [--off | --revise <причина> | --restore <причина>] [-m ... --push]")
 		p.Off = *off
 		if len(pos) > 1 {
 			p.Name = pos[1]

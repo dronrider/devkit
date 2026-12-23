@@ -1,0 +1,272 @@
+package plannext
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/reviewaudit"
+	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/trace"
+)
+
+func (s *task) step(step plans.Stage) outcome {
+	if !trace.Known(step.Trace) {
+		return transition(Stopped, "unknown_trace", "Нет проверяющего следа "+step.Trace+".", "Исправить trace в плане задачи.")
+	}
+	if step.By == "субагент" && step.Trace == trace.WordWord {
+		return transition(Stopped, "proof_unavailable", "Для субагента нужен проверяемый след.", "Указать способ проверки этапа в сохранённом плане.")
+	}
+	if step.By == "человек" {
+		return transition(Question, "human_acceptance", "Этап «"+step.Title+"» ждёт человека.", "Получить решение в разговоре задачи.")
+	}
+	if op, ok := s.operation(step); ok && operationTrace(step.Trace) {
+		return op
+	}
+	proof := s.evidence(step)
+	if proof.passed || proof.state != Ready {
+		return proof
+	}
+	if step.Confirm != plans.ConfirmAuto && step.Confirm != plans.ConfirmManual {
+		return transition(Stopped, "invalid_confirm", "Неизвестное правило подтверждения этапа.", "Уточнить confirm в плане задачи.")
+	}
+	if step.Confirm == plans.ConfirmManual && !s.autonomous {
+		if op, ok := s.operation(step); !ok || op.state != Ready {
+			return transition(Question, "manual_confirmation", "Для этапа «"+step.Title+"» нужно подтверждение запуска.", "Получить и записать ответ человека.")
+		}
+	}
+	// Слияние пока может включать выпуск. Его полномочия определяет
+	// действующая команда shipctl до подключения отдельной защиты push.
+	if step.Trace == trace.WordMerged && !s.autonomous {
+		return transition(Question, "merge_confirmation", "Штатное слияние ждёт человека.", "Согласовать слияние по действующим правилам shipctl.")
+	}
+	if s.subject != "" {
+		proof.subject = &Subject{Kind: "tree", Ref: s.subject}
+	}
+	return proof
+}
+
+func (s *task) operation(step plans.Stage) (outcome, bool) {
+	op, ok := s.facts.Operations[step.Key]
+	if !ok || op.Track != s.track() {
+		return outcome{}, false
+	}
+	if !operationTrace(step.Trace) && op.Tree != s.subject {
+		return outcome{}, false
+	}
+	if op.State == Done || op.State == "skipped" {
+		code := op.Code
+		if op.State == "skipped" {
+			code = "skip_" + code
+		}
+		return pass(code, op.Message), true
+	}
+	r := transition(op.State, op.Code, op.Message, op.Resume)
+	r.request, r.subject = op.Request, op.Subject
+	return r, true
+}
+
+func (s *task) evidence(step plans.Stage) outcome {
+	resume := "Выполнить этап «" + step.Title + "» и подтвердить результат."
+	ready := func(code, why string) outcome { return transition(Ready, code, why, resume) }
+	if !operationTrace(step.Trace) && (trace.PlanException(s.ctx.Doc, step.Title, step.Key, step.Trace) ||
+		trace.PlanException(s.boardDoc, step.Title, step.Key, step.Trace)) {
+		return pass("skip_exception", "В карточке записано исключение с причиной.")
+	}
+	if step.Trace == trace.WordPush || step.Trace == trace.WordDeploy {
+		return transition(Stopped, "release_facts_missing", "Владелец операции ещё не подтвердил состояние выпуска.", "Сверить сохранённую операцию выпуска штатной командой.")
+	}
+	if reportable(step) {
+		resume = "После выполнения запишите итог: agentctl plan record " + s.id + " " + step.Key +
+			" --progress <отпечаток> --outcome passed --note <результат>."
+		r, ok := s.facts.Results[step.Key]
+		if ok && r.Track == s.track() && (r.Tree == "" || r.Tree == s.subject) {
+			switch r.Outcome {
+			case "passed":
+				return pass("reported_result", "Исполнитель явно подтвердил результат.")
+			case "started":
+				return transition(Waiting, "step_running", "Начата работа над этапом «"+step.Title+"».", "Дождаться результата исполнителя и записать его.")
+			case "failed":
+				return ready("reported_failure", "Исполнитель сообщил о неудаче: "+r.Note)
+			}
+		}
+		return ready("result_required", "Нужен явный результат этапа «"+step.Title+"».")
+	}
+	switch step.Trace {
+	case trace.WordTests, trace.WordRegcheck:
+		return s.testEvidence(step)
+	case trace.WordReview:
+		if err := s.review(); err != nil {
+			return ready("review_required", err.Error())
+		}
+	case trace.WordMerged:
+		if !s.merged() {
+			return transition(Ready, "merge_required", "Слияние ветки не подтверждено.", "Сверить ворота и продолжить через shipctl merge "+s.id+".")
+		}
+	case trace.WordVerify:
+		if s.section != "check" {
+			return transition(Waiting, "check_pending", "Проверка ждёт перевода задачи в Check.", "Сверить выпуск и состояние доски.")
+		}
+		if err := s.verify(); err != nil {
+			return ready("verification_required", err.Error())
+		}
+		if s.accept == "agent" {
+			return transition(Ready, "close_required", "Независимая проверка подтверждена.", "Закрыть задачу командой taskctl close "+s.id+".")
+		}
+	default:
+		if verdict, why := trace.Check(step.Trace, s.ctx); verdict != trace.Have {
+			return ready("trace_required", why)
+		}
+	}
+	return pass("confirmed", "Результат этапа подтверждён.")
+}
+
+func (s *task) testEvidence(step plans.Stage) outcome {
+	if s.ctx.DocsBranch {
+		return pass("skip_docs_only", "Изменения затрагивают только тексты.")
+	}
+	if s.subject == "" {
+		return transition(Waiting, "task_tree_required", "Нет рабочего дерева проверяемой задачи.", "Подключить дерево задачи и прогнать проверки там.")
+	}
+	scope := s.testScope(step)
+	run, err := trace.ReadScopedRunResult(s.ctx.LogRoot, step.Trace, scope, s.subject)
+	if err != nil {
+		return transition(Stopped, "run_result_invalid", err.Error(), "Повторить прогон и сверить запись результата.")
+	}
+	if run == trace.RunPassed {
+		if step.Trace == trace.WordTests && s.hasTaskTree {
+			if verdict, why := trace.Check(step.Trace, s.ctx); verdict != trace.Have {
+				return transition(Ready, "test_files_required", why, "Подготовить тест для правки.")
+			}
+		}
+		return pass("test_passed", "Прогон на текущей версии зелёный.")
+	}
+	if !s.hasTaskTree {
+		return transition(Stopped, "merged_evidence_missing", "Нет доказанного прогона для зафиксированной версии слияния.", "Сверить сохранённые результаты и состав слияния.")
+	}
+	if run == trace.RunFailed {
+		return transition(Ready, "test_failed", "Прогон на текущей версии завершился ошибкой.", "Исправить результат и повторить прогон.")
+	}
+	resume := "Запустить тесты командой agentctl plan test " + s.id + " " + step.Key + " -- <команда теста>."
+	if step.Trace == trace.WordRegcheck {
+		if scope == "" {
+			resume = "Прогнать regcheck в рабочем дереве этой задачи."
+		} else {
+			resume = "Прогнать agentctl plan test " + s.id + " " + step.Key + " -- regcheck -- <команда теста>."
+		}
+	}
+	return transition(Ready, "test_result_missing", "Нет успешного прогона на текущей версии.", resume)
+}
+
+func completedStage(s *task, kind string) bool {
+	lines, pending := s.stageSources()
+	for i := len(pending) - 1; i >= 0; i-- {
+		item := pending[i]
+		if item.Kind == kind {
+			return item.Ended() && item.Work != ""
+		}
+	}
+	for i := len(lines) - 1; i >= 0; i-- {
+		item, _, ok := stage.ParseLine(lines[i])
+		if ok && item.Kind == kind {
+			return item.Ended() && item.Work != ""
+		}
+	}
+	return false
+}
+
+func (s *task) stageSources() ([]string, []stage.Stage) {
+	lines, pending := trace.StageSources(s.root, s.id)
+	if s.ctx.Doc != s.boardDoc {
+		lines = append(lines, taskform.SectionLines(s.ctx.Doc, taskform.Stages)...)
+	}
+	return lines, pending
+}
+
+func (s *task) docFor(heading string) string {
+	local := taskform.SectionLines(s.ctx.Doc, heading)
+	base := taskform.SectionLines(s.workBaseDoc, heading)
+	if s.ctx.Doc != s.boardDoc && !slices.Equal(local, base) {
+		return s.ctx.Doc
+	}
+	return s.boardDoc
+}
+
+func (s *task) review() error {
+	if s.head == "" {
+		return fmt.Errorf("нужно рабочее дерево для независимого ревью")
+	}
+	doc := s.docFor(taskform.Review)
+	if len(trace.ReviewNotesOpen(doc)) > 0 {
+		return fmt.Errorf("в ревью остались замечания без исхода")
+	}
+	if !trace.HasReviewLevel(doc) {
+		return fmt.Errorf("нужно записать уровень ревью")
+	}
+	if !s.reviewCurrent(doc) {
+		return fmt.Errorf("нет чистого вердикта независимого ревью на текущей версии")
+	}
+	if !completedStage(s, stage.Review) {
+		return fmt.Errorf("нет завершённого независимого этапа ревью")
+	}
+	audit, err := reviewaudit.Path(s.root, s.id, true)
+	if err != nil {
+		return err
+	}
+	if !s.hasTaskTree {
+		current, err := trace.TreeSubject(s.root)
+		if err != nil {
+			return err
+		}
+		if current == s.subject {
+			return reviewaudit.Validate(s.root, audit, s.id)
+		}
+		return reviewaudit.ValidateAt(s.root, audit, s.id, s.head)
+	}
+	local := filepath.Join(s.ctx.LogRoot, "docs", "tasks", filepath.Base(audit))
+	if _, err := os.Stat(local); err == nil {
+		if err := reviewaudit.Validate(s.ctx.LogRoot, local, s.id); err == nil {
+			return nil
+		}
+	}
+	return reviewaudit.Validate(s.ctx.LogRoot, audit, s.id)
+}
+
+func (s *task) reviewCurrent(doc string) bool {
+	sha := trace.CleanReviewSHA(doc)
+	if sha == "" {
+		return false
+	}
+	same, err := trace.SameCodeBetween(s.ctx.LogRoot, s.id, sha, s.head)
+	return err == nil && same
+}
+
+func (s *task) merged() bool {
+	if branch, _ := trace.UnmergedTaskBranch(s.root, s.id); branch != "" {
+		return false
+	}
+	for _, sha := range taskform.MergedShas(s.boardDoc) {
+		if _, err := git(s.root, "merge-base", "--is-ancestor", sha, s.ctx.Main); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *task) verify() error {
+	c := s.ctx
+	if !trace.HasHeading(c.Doc, "Проверка") {
+		c.Doc = s.boardDoc
+	}
+	lines, pending := s.stageSources()
+	if err := trace.VerifyWithSources(c, lines, pending); err != nil {
+		return err
+	}
+	if s.accept == "user" {
+		return nil
+	}
+	return stage.VerifyCurrentRound(s.id, lines, pending)
+}

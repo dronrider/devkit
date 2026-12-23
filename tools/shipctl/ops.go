@@ -709,7 +709,7 @@ func cmdStatus(root string) (string, error) {
 	// Последней строкой идёт следующий шаг конвейера: status гоняют ровно
 	// перед решением «сливать или ждать», и ответ на этот вопрос должен лежать
 	// в выводе, а не собираться в голове из веток и очереди.
-	st := pipelineState{train: train, autonomous: plan.autonomous}
+	st := pipelineState{train: train, autonomous: plan.autonomous, backlog: len(b.sects["backlog"])}
 	for _, r := range b.sects["in-progress"] {
 		st.inProgress = append(st.inProgress, r.ID)
 	}
@@ -719,6 +719,16 @@ func cmdStatus(root string) (string, error) {
 	st.waiting, st.agentSmoked, st.agentStuck, st.agentRest = waiting, agentSmoked, agentStuck, agentRest
 	for _, f := range fails {
 		st.failed = append(st.failed, f.ID)
+	}
+	for _, r := range b.sects["blocked"] {
+		st.blocked = append(st.blocked, r.ID)
+	}
+	st.decisions = taskDecisionLines(root, st.check, st.inProgress)
+	if st.backlog == 0 && len(st.check) == 0 && len(st.inProgress) == 0 && len(st.train) == 0 {
+		st.decisions = taskDecisionLines(root, st.blocked)
+	}
+	if len(st.decisions) > 0 && len(agentStuck) > 0 {
+		out = append(out, "проверка в Check: "+verificationOutputHint(agentStuck))
 	}
 	out = append(out, nextStep(st))
 	return strings.Join(out, "\n"), nil
@@ -1518,7 +1528,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			if note := syncWindowTree(root, main); note != "" {
 				msg = append(msg, note)
 			}
-			msg = append(msg, nextAfterMerge(b, []string{p.ID}))
+			msg = append(msg, nextAfterShipment(root, b, []string{p.ID}))
 			return strings.Join(msg, "\n"), nil
 		}
 		if now, _, err := trainTasks(root, main, b); err == nil {
@@ -1613,7 +1623,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if note := syncWindowTree(root, main); note != "" {
 		msg = append(msg, note)
 	}
-	msg = append(msg, nextAfterMerge(b, []string{p.ID}))
+	msg = append(msg, nextAfterShipment(root, b, []string{p.ID}))
 	return strings.Join(msg, "\n"), nil
 }
 
@@ -2034,7 +2044,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		msg = append(msg, note)
 	}
 	if len(moved) > 0 {
-		msg = append(msg, nextAfterMerge(b, moved))
+		msg = append(msg, nextAfterShipment(root, b, moved))
 	}
 	return strings.Join(msg, "\n"), nil
 }

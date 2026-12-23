@@ -1,12 +1,16 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/plannext"
+	"github.com/dronrider/devkit/internal/plans"
 )
 
 // TestMergeRegcheckGate: слияние bug-задачи отбивается воротом regcheck, если
@@ -262,6 +266,7 @@ func TestNextStep(t *testing.T) {
 		want string
 	}{
 		{"пусто", pipelineState{}, "взять задачу с доски"},
+		{"только блокировка", pipelineState{blocked: []string{"XR-001"}}, "снять блокировку по XR-001"},
 		{"работа при autonomous", pipelineState{inProgress: []string{"XR-001"}, autonomous: true},
 			"слить самому (shipctl merge <ID>)"},
 		{"работа без autonomous", pipelineState{inProgress: []string{"XR-001"}},
@@ -303,55 +308,96 @@ func TestStatusNextStep(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg, "")
 	write(t, root, ".devkit/deploy.local", "deploy = echo катим\nautonomous = true\n")
-	msg, err := cmdStatus(root)
+	lastLine := func() string {
+		t.Helper()
+		msg, err := cmdStatus(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := msg[strings.LastIndex(msg, "\n")+1:]
+		if !strings.HasPrefix(last, "следующий шаг") {
+			t.Fatalf("последняя строка status не про следующий шаг:\n%s", msg)
+		}
+		return last
+	}
+	if last := lastLine(); !strings.Contains(last, "taskctl plan XR-001 --restore") {
+		t.Fatalf("нет действия для восстановления снимка: %q", last)
+	}
+	tpl, err := plans.Parse("bug.toml", "title = \"Проба\"\n[unusual]\ntitle = \"Сверка\"\nby = \"сам\"\ntrace = \"слово\"\nconfirm = \"manual\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(msg, "\n")
-	last := lines[len(lines)-1]
-	if !strings.HasPrefix(last, "следующий шаг") {
-		t.Fatalf("последняя строка status не про следующий шаг:\n%s", msg)
+	data, err := json.Marshal(plans.NewSnapshot("XR-001", "bug", "agent", tpl, time.Now()))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(last, "shipctl merge <ID>") || !strings.Contains(last, "autonomous = true") {
-		t.Fatalf("при autonomous = true не назван merge своими силами: %q", last)
+	path, _ := plans.TaskPath("XR-001")
+	write(t, root, path, string(data))
+	if last := lastLine(); !strings.Contains(last, "XR-001 [unusual]") || !strings.Contains(last, "(ready)") {
+		t.Fatalf("доступный проектный этап не назван: %q", last)
 	}
-	if !strings.Contains(last, "XR-001") {
-		t.Fatalf("подсказка не называет задачу в работе: %q", last)
-	}
-
-	// Снятый флаг разворачивает развилку на пользователя.
 	write(t, root, ".devkit/deploy.local", "deploy = echo катим\nautonomous = false\n")
-	msg, err = cmdStatus(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(msg, "слияние за пользователем") || !strings.Contains(msg, "autonomous = false") {
-		t.Fatalf("при autonomous = false развилка не за пользователем:\n%s", msg)
+	if last := lastLine(); !strings.Contains(last, "XR-001 [unusual]") || !strings.Contains(last, "(question)") {
+		t.Fatalf("ожидание согласия не названо: %q", last)
 	}
 }
 
-// TestMergeNextStep: после слияния и выката отчёт называет один следующий
-// шаг по виду приёмки, а не обе ветки сразу. XR-001 без суффикса вида это
-// агентская задача, и совет просит прогнать сценарий и закрыть, не называя
-// пользовательскую ветку. На старом коде (обе ветки сразу) совет содержал
-// слово «пользовательский», и проверка его отсутствия падает.
+// TestMergeNextStep сверяет заключительную строку с решением общего плана
+// после реального слияния в локальном проекте.
 func TestMergeNextStep(t *testing.T) {
 	t.Parallel()
-	root, _ := setup(t, rowInProg, "")
-	branchWithFix(t, root)
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	last := msg[strings.LastIndex(msg, "\n")+1:]
-	if !strings.HasPrefix(last, "следующий шаг: прогнать сценарий проверки XR-001") {
-		t.Fatalf("после merge не назван сценарий проверки: %q", last)
-	}
-	if !strings.Contains(last, "закрыть задачу") {
-		t.Fatalf("после merge агентской задачи не названо закрытие: %q", last)
-	}
-	if strings.Contains(last, "пользовательск") {
-		t.Fatalf("агентский совет не должен называть пользовательскую ветку: %q", last)
+	for _, tc := range []struct {
+		name, template, want, state string
+	}{
+		{
+			name:  "без снимка",
+			want:  "taskctl plan XR-001 --restore",
+			state: "(stopped)",
+		},
+		{
+			name: "с сохранённым планом",
+			template: `title = "План после слияния"
+[ship]
+title = "Слияние"
+by = "сам"
+trace = "merged"
+confirm = "manual"
+[verify]
+title = "Проверка"
+by = "субагент"
+trace = "verify"
+confirm = "auto"
+`,
+			want:  "XR-001 [verify]",
+			state: "(waiting)",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, _ := setup(t, rowInProg, "")
+			if tc.template != "" {
+				tpl, err := plans.Parse("bug.toml", tc.template)
+				if err != nil {
+					t.Fatal(err)
+				}
+				data, err := json.Marshal(plans.NewSnapshot("XR-001", "bug", "agent", tpl, time.Now()))
+				if err != nil {
+					t.Fatal(err)
+				}
+				path, _ := plans.TaskPath("XR-001")
+				write(t, root, path, string(data))
+			}
+			branchWithFix(t, root)
+			msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			last := msg[strings.LastIndex(msg, "\n")+1:]
+			decision, ok := plannext.Advice(root, "XR-001")
+			if !ok || last != decision || !strings.HasPrefix(last, "следующий шаг: ") ||
+				!strings.Contains(last, tc.want) || !strings.Contains(last, tc.state) {
+				t.Fatalf("вывод merge %q, общее решение %q, жду %q и %q", last, decision, tc.want, tc.state)
+			}
+		})
 	}
 }
 

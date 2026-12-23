@@ -475,10 +475,8 @@ func planRun(home, op string, args []string, sid, label string, force bool, star
 	return "", fmt.Errorf("неизвестное действие %q, жду set, step, done или show", op)
 }
 
-// planStep выбирает пункт хода и отвечает его номером. Начатый пункт закрывает
-// прежний идущий: план ведётся по одному шагу, и два идущих пункта в кольце
-// неотличимы от плана, который забыли закрыть. Состояния двигает вызывающий:
-// у done между выбором пункта и закрытием спрашивается след.
+// planStep выбирает один пункт сессии. При смене текущего этап шаблона
+// остаётся открытым, а свободный пункт сохраняет прежний порядок закрытия.
 func planStep(plan []planItem, op string, args []string) (int, error) {
 	idx := -1
 	switch {
@@ -513,7 +511,11 @@ func planStep(plan []planItem, op string, args []string) (int, error) {
 	}
 	for i := range plan {
 		if plan[i].State == "in_progress" {
-			plan[i].State = "completed"
+			if plan[i].Trace != "" || plan[i].Stage != "" {
+				plan[i].State = "pending"
+			} else {
+				plan[i].State = "completed"
+			}
 		}
 	}
 	return idx, nil

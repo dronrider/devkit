@@ -58,7 +58,7 @@ type Guard struct {
 	lock  *os.File
 }
 
-var taskID = regexp.MustCompile(`^[A-Z][A-Z0-9]*-[0-9]+$`)
+var taskID = regexp.MustCompile(`^[A-ZА-Я][A-ZА-Я0-9]*-[0-9]+$`)
 
 func Path(home, root, task string) (string, string, error) {
 	task = strings.ToUpper(strings.TrimSpace(task))
@@ -75,6 +75,22 @@ func Path(home, root, task string) (string, string, error) {
 	}
 	sum := sha256.Sum256([]byte(canonical))
 	return filepath.Join(home, ".devkit", "task-state", hex.EncodeToString(sum[:]), task+".json"), canonical, nil
+}
+
+// Read читает состояние запуска без создания каталога или замка.
+func Read(home, root, task string) (State, error) {
+	path, canonical, err := Path(home, root, task)
+	if err != nil {
+		return State{}, err
+	}
+	state, err := read(path)
+	if os.IsNotExist(err) {
+		return State{}, nil
+	}
+	if err == nil && (state.Root != canonical || state.Task != task) {
+		return State{}, fmt.Errorf("состояние относится к другой задаче")
+	}
+	return state, err
 }
 
 // Acquire держит общий для остановки и нового запуска замок вне task-*.lock.

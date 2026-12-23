@@ -76,7 +76,11 @@ func Load(root string) (Config, error) {
 		case "test":
 			c.Test = p.Value
 		case "autonomous":
-			c.Autonomous, _ = strconv.ParseBool(p.Value)
+			on, err := strconv.ParseBool(p.Value)
+			if err != nil {
+				return c, fmt.Errorf("%s: autonomous должен быть true или false", Rel)
+			}
+			c.Autonomous = on
 		case "deploy_timeout":
 			// Молча вернуться к умолчанию нельзя: опечатка в пределе оставила бы
 			// выкат с чужим временем ожидания, а заметить это можно только на

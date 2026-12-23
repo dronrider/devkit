@@ -42,7 +42,7 @@ func snapshotChange(snapshot *plans.Snapshot, before drafttx.Image) (drafttx.Cha
 
 func reviseTaskPlan(root string, row *Row, p PlanParams) (string, error) {
 	if p.Off {
-		return "", fmt.Errorf("--off нельзя сочетать с --revise")
+		return "", fmt.Errorf("--off нельзя сочетать с --revise или --restore")
 	}
 	lock := cliTx
 	if lock == nil {
@@ -78,6 +78,9 @@ func revisePlanLocked(root string, row *Row, p PlanParams, lock *drafttx.Lock) (
 	if err != nil {
 		return "", err
 	}
+	if p.Restore != "" {
+		return restorePlanLocked(root, row, p, path, before, lock)
+	}
 	if !before.Exists {
 		return "", fmt.Errorf("%s: сохранённого плана ещё нет", row.ID)
 	}
@@ -100,6 +103,44 @@ func revisePlanLocked(root string, row *Row, p PlanParams, lock *drafttx.Lock) (
 	if err != nil || !changed {
 		return "", err
 	}
+	change, err := snapshotChange(snapshot, before)
+	if err != nil {
+		return "", err
+	}
+	if err := lock.Apply(root, []drafttx.Change{change}); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func restorePlanLocked(root string, row *Row, p PlanParams, path string, before drafttx.Image, lock *drafttx.Lock) (string, error) {
+	reason := strings.TrimSpace(p.Restore)
+	if reason == "" || row.Sect == SectBacklog {
+		return "", fmt.Errorf("--restore требует причину и ранее взятую в работу задачу")
+	}
+	if before.Exists {
+		return "", fmt.Errorf("%s: снимок уже существует, восстановление его не заменяет", row.ID)
+	}
+	saved, err := plans.ReadTask(root, row.ID)
+	if err != nil {
+		return "", err
+	}
+	if saved != nil {
+		return "", fmt.Errorf("%s: снимок найден в архиве, восстановите его из архива", row.ID)
+	}
+	if err := needTaskFile(root, row.ID); err != nil {
+		return "", err
+	}
+	name := strings.TrimSpace(p.Name)
+	if name == "" {
+		name = taskPlanName(row)
+	}
+	tpl, err := selectTaskTemplate(root, row, name)
+	if err != nil {
+		return "", err
+	}
+	snapshot := plans.NewSnapshot(row.ID, row.Type, acceptOf(row.Title), tpl, time.Now())
+	snapshot.Revisions[0].Reason = reason
 	change, err := snapshotChange(snapshot, before)
 	if err != nil {
 		return "", err

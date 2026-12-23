@@ -75,16 +75,21 @@ func ServiceDir(root string) (string, error) {
 // AcquireRead holds the shared transaction lock without writing to Git.
 // Recoveries and initial setup use the existing exclusive path.
 func AcquireRead(root string) (*Lock, error) {
-	return lockPrepared(root, syscall.LOCK_SH)
+	return lockPrepared(root, syscall.LOCK_SH, false)
 }
 
 // AcquireWorktree serializes edits to task-local review files. The lock file
 // itself carries no data; taking its exclusive flock does not mutate Git.
 func AcquireWorktree(root string) (*Lock, error) {
-	return lockPrepared(root, syscall.LOCK_EX)
+	return lockPrepared(root, syscall.LOCK_EX, false)
 }
 
-func lockPrepared(root string, mode int) (*Lock, error) {
+// AcquireSnapshot reads an existing transaction boundary without recovery.
+func AcquireSnapshot(root string) (*Lock, error) {
+	return lockPrepared(root, syscall.LOCK_SH, true)
+}
+
+func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return nil, err
@@ -98,6 +103,9 @@ func lockPrepared(root string, mode int) (*Lock, error) {
 	dir := filepath.Join(common, fmt.Sprintf("%x", digest))
 	f, err := os.Open(filepath.Join(common, "lock"))
 	if os.IsNotExist(err) {
+		if readonly {
+			return nil, nil
+		}
 		return Acquire(canonical)
 	}
 	if err != nil {
@@ -115,6 +123,9 @@ func lockPrepared(root string, mode int) (*Lock, error) {
 			}
 			if err != nil {
 				return nil, serviceAccessError(common, err)
+			}
+			if readonly {
+				return nil, fmt.Errorf("есть незавершённое изменение доски, повторите после восстановления")
 			}
 			return Acquire(canonical)
 		}
@@ -383,6 +394,12 @@ func syncDir(dir string) error {
 	defer f.Close()
 	return f.Sync()
 }
+
+// WriteLocal durably replaces one local service file.
+func WriteLocal(path string, data []byte) error {
+	return atomic(path, Image{Exists: true, Data: data, Mode: 0o600})
+}
+
 func atomic(path string, image Image) error {
 	dir := filepath.Dir(path)
 	if !image.Exists {

@@ -1,0 +1,317 @@
+package plannext
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/dronrider/devkit/internal/accept"
+	"github.com/dronrider/devkit/internal/chat"
+	"github.com/dronrider/devkit/internal/deployconf"
+	"github.com/dronrider/devkit/internal/drafttx"
+	"github.com/dronrider/devkit/internal/merged"
+	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/taskstate"
+	"github.com/dronrider/devkit/internal/trace"
+	"github.com/dronrider/devkit/internal/uigate"
+)
+
+type task struct {
+	root, project, id, section, accept string
+	ctx                                trace.Ctx
+	snapshot                           *plans.Snapshot
+	autonomous, diffKnown              bool
+	paths                              []string
+	boardDoc, workBaseDoc              string
+	hasTaskTree                        bool
+	subject, head                      string
+	fatal                              outcome
+	hold                               *Hold
+	ask                                *Request
+	facts                              facts
+}
+
+// Decide returns a read-only decision for the saved plan of a board task.
+func Decide(root, id string) (Decision, error) {
+	s, err := load(root, id)
+	if err != nil {
+		return Decision{}, err
+	}
+	return s.evaluate(), nil
+}
+
+// Advice formats the same decision for tools that already have a task ID.
+func Advice(root, id string) (string, bool) {
+	d, err := Decide(root, id)
+	if err != nil || d.Reason.Code == "backlog" {
+		return "", false
+	}
+	return "следующий шаг: " + strings.Join(strings.Fields(d.Text()), " ") + " Команда: agentctl plan next " + id, true
+}
+
+func load(root, id string) (*task, error) {
+	id = strings.ToUpper(strings.TrimSpace(id))
+	if _, err := plans.TaskPath(id); err != nil {
+		return nil, err
+	}
+	root, err := filepath.EvalSymlinks(plans.BoardRoot(root))
+	if err != nil {
+		return nil, err
+	}
+	root, err = filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	s := &task{root: root, id: id, project: digest(root)}
+	if err := s.readBoard(); err != nil {
+		return nil, err
+	}
+	if s.section == "archive" || s.fatal.state != "" {
+		return s, nil
+	}
+	if err := s.readFacts(); err != nil {
+		s.stop("facts_invalid", err)
+		return s, nil
+	}
+	s.readControls()
+	if s.snapshot == nil || s.fatal.state != "" {
+		return s, nil
+	}
+	config, err := deployconf.Load(root)
+	if err != nil {
+		s.stop("config_invalid", err)
+		return s, nil
+	}
+	s.autonomous = config.Autonomous
+	if err := s.readTree(); err != nil {
+		s.stop("tree_unavailable", err)
+	}
+	return s, nil
+}
+
+func (s *task) stop(code string, err error) {
+	s.fatal = transition(Stopped, code, err.Error(), "Устранить указанную причину и повторить agentctl plan next "+s.id+".")
+}
+
+func (s *task) readBoard() error {
+	lock, err := drafttx.AcquireSnapshot(s.root)
+	if err != nil {
+		s.stop("board_unavailable", err)
+		return nil
+	}
+	if lock != nil {
+		defer lock.Close()
+	}
+	board, err := os.ReadFile(filepath.Join(s.root, "docs", "TASKS.md"))
+	if err != nil {
+		return err
+	}
+	section, title, link, err := uigate.TaskRow(string(board), s.id, false)
+	if err != nil {
+		return err
+	}
+	if section == "" {
+		archive, err := os.ReadFile(filepath.Join(s.root, "docs", "TASKS-archive.md"))
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		section, _, _, err = uigate.TaskRow(string(archive), s.id, true)
+		if err != nil {
+			return err
+		}
+		if section == "" {
+			return fmt.Errorf("%s нет на доске и в архиве", s.id)
+		}
+	}
+	s.section = section
+	s.accept = accept.KindOf(title)
+	s.ctx = trace.Ctx{ID: s.id, Root: s.root, Link: link, Accept: s.accept, Again: "этап"}
+	s.snapshot, err = plans.ReadTask(s.root, s.id)
+	if section == "archive" || section == "backlog" {
+		return nil
+	}
+	if err != nil {
+		s.stop("snapshot_invalid", err)
+		return nil
+	}
+	if s.snapshot == nil {
+		s.fatal = transition(Stopped, "snapshot_missing", "У задачи нет сохранённого плана.",
+			"Найдите снимок в истории Git. Если снимок не создавался, согласуйте шаблон и явно сохраните его: taskctl plan "+
+				s.id+" --restore <причина>.")
+		return nil
+	}
+	s.ctx.TaskType = s.snapshot.TaskType
+	card := filepath.Join(s.root, "docs", "tasks", s.id+".md")
+	data, err := os.ReadFile(card)
+	if err != nil && !os.IsNotExist(err) {
+		s.stop("card_unavailable", err)
+	}
+	s.boardDoc = string(data)
+	s.ctx.Doc = s.boardDoc
+	return nil
+}
+
+func (s *task) readControls() {
+	home := stage.Home()
+	if home != "" {
+		state, err := taskstate.Read(home, s.root, s.id)
+		if err != nil {
+			s.stop("run_unavailable", err)
+			return
+		}
+		if state.Stopped {
+			s.hold = &Hold{State: Stopped, Code: "explicit_stop", Message: "Работа остановлена пользователем.", Resume: "Явно возобновить задачу."}
+			return
+		}
+	}
+	s.hold = s.facts.Hold
+	path := chat.AskPath(s.root, chat.TaskName(s.id))
+	if ask, ok := chat.ReadAsk(path); ok {
+		if ask.Live(time.Now()) {
+			s.ask = &Request{Kind: "question", Ref: digest(s.project, s.id, ask.Questions)}
+		}
+	} else if _, err := os.Stat(path); !os.IsNotExist(err) {
+		s.stop("question_unavailable", fmt.Errorf("запись вопроса %s не прочитана", s.id))
+	}
+}
+
+func (s *task) readTree() error {
+	s.ctx.Main = trace.GitMainBranch(s.root)
+	tree, branch, err := taskTree(s.root, s.id)
+	if err != nil {
+		return err
+	}
+	s.ctx.LogRoot, s.ctx.Branch = tree, branch
+	s.hasTaskTree = branch != ""
+	if !s.hasTaskTree {
+		return s.readMergedTree()
+	}
+	if err := s.readWorkCard(tree, branch); err != nil {
+		return err
+	}
+	if s.ctx.Main == "" {
+		return nil
+	}
+	s.head, err = git(tree, "rev-parse", "--verify", "HEAD")
+	if err != nil {
+		return err
+	}
+	s.subject, err = trace.TreeSubject(tree)
+	if err != nil {
+		return err
+	}
+	paths, err := git(tree, "diff", "--no-ext-diff", "--name-only", "-z", s.ctx.Main+"..."+s.ctx.Branch, "--")
+	if err != nil {
+		return nil
+	}
+	dirty, err := git(tree, "diff", "--no-ext-diff", "--name-only", "-z", "HEAD", "--")
+	if err != nil {
+		return nil
+	}
+	untracked, err := git(tree, "ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil
+	}
+	s.paths = strings.FieldsFunc(paths+dirty+untracked, func(r rune) bool { return r == 0 })
+	s.diffKnown = len(s.paths) > 0
+	s.ctx.DocsBranch = s.diffKnown
+	for _, path := range s.paths {
+		if !strings.HasPrefix(path, "docs/") {
+			s.ctx.DocsBranch = false
+			break
+		}
+	}
+	return nil
+}
+
+func (s *task) readMergedTree() error {
+	shas := taskform.MergedShas(s.boardDoc)
+	if len(shas) == 0 || !s.merged() {
+		return nil
+	}
+	head, err := git(s.root, "rev-parse", "--verify", shas[0]+"^{commit}")
+	if err != nil {
+		return err
+	}
+	s.head = head
+	s.subject, err = trace.CommittedSubject(s.root, head)
+	if err != nil {
+		return err
+	}
+	base := shas[len(shas)-1] + "^"
+	raw, err := git(s.root, "diff", "--no-ext-diff", "--name-only", "-z", base, head, "--")
+	if err == nil {
+		s.paths = strings.FieldsFunc(raw, func(r rune) bool { return r == 0 })
+		s.diffKnown = true
+		docs, err := merged.CommitsDocsOnly(s.root, shas)
+		s.ctx.DocsBranch = err == nil && docs
+	}
+	return nil
+}
+
+func (s *task) readWorkCard(tree, branch string) error {
+	rel := "docs/tasks/" + s.id + ".md"
+	data, err := os.ReadFile(filepath.Join(tree, rel))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// A stale copy from the branch point does not hide current board edits.
+	base, err := git(tree, "merge-base", s.ctx.Main, branch)
+	if err != nil {
+		return nil
+	}
+	before, _ := git(tree, "show", base+":"+rel)
+	s.workBaseDoc = before
+	if strings.TrimSpace(string(data)) != strings.TrimSpace(before) {
+		s.ctx.Doc = string(data)
+	}
+	return nil
+}
+
+func taskTree(root, id string) (string, string, error) {
+	out, err := git(root, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return root, "", nil
+	}
+	prefix := "refs/heads/" + strings.ToLower(id)
+	var path, found, branch string
+	for field := range strings.SplitSeq(out, "\x00") {
+		if value, ok := strings.CutPrefix(field, "worktree "); ok {
+			path = value
+		}
+		ref, ok := strings.CutPrefix(field, "branch ")
+		if !ok || (ref != prefix && !strings.HasPrefix(ref, prefix+"-")) {
+			continue
+		}
+		if found != "" {
+			return "", "", fmt.Errorf("у %s несколько рабочих деревьев", id)
+		}
+		found, branch = path, strings.TrimPrefix(ref, "refs/heads/")
+	}
+	if found == "" {
+		// Ветка может остаться без worktree. Не применять HEAD основного
+		// дерева к проверкам чужой несмещённой ветки.
+		if branch, _ := trace.UnmergedTaskBranch(root, id); branch != "" {
+			return "", "", fmt.Errorf("у ветки %s нет рабочего дерева", branch)
+		}
+		return root, "", nil
+	}
+	return found, branch, nil
+}
+
+func git(root string, args ...string) (string, error) {
+	cmd := exec.Command("git", append([]string{"--no-optional-locks", "-C", root}, args...)...)
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("git %s: %w", args[0], err)
+	}
+	return strings.TrimSuffix(string(out), "\n"), nil
+}

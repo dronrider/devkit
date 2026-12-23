@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/dronrider/devkit/internal/plannext"
 	"os"
 	"slices"
 	"strings"
@@ -16,6 +17,8 @@ import (
 // задачи и кому доверена кнопка слияния.
 type pipelineState struct {
 	inProgress []string
+	blocked    []string
+	backlog    int
 	check      []string
 	// Строки Check, разобранные по тому, кто их сдаёт: waiting это виды user
 	// и mixed вместе с видом в скобках, agentSmoked это агентские строки с
@@ -30,6 +33,7 @@ type pipelineState struct {
 	train       []string
 	failed      []string
 	autonomous  bool
+	decisions   []string
 }
 
 // checkParts делит строки Check по виду приёмки и отметке smoke. Строка с
@@ -72,14 +76,44 @@ func nextStep(st pipelineState) string {
 	case len(st.failed) > 0:
 		return "следующий шаг: чинить прод по " + strings.Join(st.failed, ", ") +
 			" (shipctl revert <ID> либо форвард-фикс), зависимые задачи ждут починки, независимые можно сливать и выкатывать"
+	case len(st.decisions) > 0:
+		return joinDecisionLines(st.decisions)
 	case len(st.check) > 0:
 		return checkStep(st)
 	case len(st.train) > 0:
 		return "следующий шаг: выкатить поезд (shipctl ship), в нём " + strings.Join(st.train, ", ")
 	case len(st.inProgress) > 0:
 		return mergeFork(st.inProgress, st.autonomous)
+	case len(st.blocked) > 0 && st.backlog == 0:
+		return "следующий шаг: снять блокировку по " + strings.Join(st.blocked, ", ") +
+			". Причина доступна в agentctl plan next <ID>."
 	}
 	return "следующий шаг: взять задачу с доски (taskctl list, дальше taskctl move <ID> in-progress)"
+}
+
+func joinDecisionLines(lines []string) string {
+	line := lines[0]
+	for _, decision := range lines[1:] {
+		line += " | " + strings.TrimPrefix(decision, "следующий шаг: ")
+	}
+	return line
+}
+
+func taskDecisionLines(root string, groups ...[]string) []string {
+	var lines []string
+	for _, ids := range groups {
+		for _, id := range ids {
+			if advice, ok := plannext.Advice(root, id); ok {
+				lines = append(lines, advice)
+			}
+		}
+	}
+	return lines
+}
+
+func verificationOutputHint(ids []string) string {
+	return "вложить вывод прогона в раздел «Проверка» файла задачи " +
+		strings.Join(ids, ", ") + ": без вывода такую строку не закроет ни тик, ни taskctl close"
 }
 
 // checkStep называет, что делать с Check, помечая каждую строку по её виду
@@ -98,8 +132,7 @@ func checkStep(st pipelineState) string {
 			" доведёт до Done тик devkitctl watch, руками их закрывать не нужно")
 	}
 	if len(st.agentStuck) > 0 {
-		parts = append(parts, "вложить вывод прогона в раздел «Проверка» файла задачи "+
-			strings.Join(st.agentStuck, ", ")+": без вывода такую строку не закроет ни тик, ни taskctl close")
+		parts = append(parts, verificationOutputHint(st.agentStuck))
 	}
 	if len(st.waiting) > 0 {
 		parts = append(parts, "приёмка за человеком по "+strings.Join(st.waiting, ", ")+
@@ -124,7 +157,14 @@ func mergeFork(ids []string, autonomous bool) string {
 			" стоит autonomous = true, merge пушит и катит выкат сам, отдельного слова пользователя тут не ждут"
 	}
 	return head + ", а слияние за пользователем: в " + deployConfigPath +
-		" стоит autonomous = false, агент останавливается на локальном коммите и ждёт команды"
+		" стоит autonomous = false, перед ожиданием прочитать решение по задаче командой agentctl plan next <ID>"
+}
+
+func nextAfterShipment(root string, b *board, ids []string) string {
+	if lines := taskDecisionLines(root, ids); len(lines) == len(ids) && len(lines) > 0 {
+		return joinDecisionLines(lines)
+	}
+	return nextAfterMerge(b, ids)
 }
 
 // nextAfterMerge говорит, чем задача сдаётся после слияния и выката. Совет

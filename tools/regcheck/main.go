@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/dronrider/devkit/internal/trace"
 	"os"
 	"strings"
 )
@@ -73,7 +74,21 @@ func main() {
 			}
 		}
 	}
+	root, _ := gitOut(*dir, "rev-parse", "--show-toplevel")
+	subject := ""
+	if root != "" {
+		subject, _ = trace.TreeSubject(root)
+	}
 	msg, err := Run(p)
+	if subject != "" {
+		result := trace.RunPassed
+		if err != nil {
+			result = trace.RunFailed
+		}
+		if saveErr := trace.StoreRunResult(root, trace.WordRegcheck, subject, result); saveErr != nil {
+			fmt.Fprintln(os.Stderr, "след плана regcheck:", saveErr)
+		}
+	}
 	if err != nil {
 		logRun(*dir, 1)
 		fmt.Fprintln(os.Stderr, "ошибка:", err)

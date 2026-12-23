@@ -696,19 +696,24 @@ func cmdStatus(root string) (string, error) {
 		out = append(out, "человека в Check никто не ждёт: агентские "+strings.Join(agentSmoked, ", ")+" закроет тик devkitctl watch")
 	}
 
-	// Status и ship читают настройки выката одной процедурой.
-	plan, err := resolveDeploy(root, "")
-	if err != nil {
-		return "", err
-	}
-	if plan.warn != "" {
-		out = append(out, "предупреждение: "+plan.warn)
-	}
 	cfg, err := loadDeployConfig(root)
 	if err != nil {
 		return "", err
 	}
+	_, originErr := git(root, "config", "--get", "remote.origin.url")
+	if originErr == nil && cfg.Autonomous {
+		out = append(out, "публикация автономная (autonomous = true в "+deployConfigPath+")")
+	}
 	switch {
+	case originErr != nil:
+		switch {
+		case !cfg.Autonomous || (cfg.Deploy == "" && len(cfg.Components) == 0):
+			out = append(out, "выкат: за пользователем, по плейбуку проекта")
+		case len(cfg.Components) > 0:
+			out = append(out, "выкат: компоненты по порядку из "+deployConfigPath)
+		default:
+			out = append(out, "выкат: команда из "+deployConfigPath)
+		}
 	case releaseByPush(cfg):
 		if cfg.Check == "" && !legacyActionsObserver(cfg) {
 			out = append(out, "выкат по пушу: для сверки опубликованной версии задать deploy_check в "+deployConfigPath)
@@ -721,13 +726,13 @@ func cmdStatus(root string) (string, error) {
 	case cfg.Deploy != "":
 		out = append(out, "выкат: команда из "+deployConfigPath+" выполняется после подтверждения публикации")
 	default:
-		out = append(out, "выкат: команды нет в "+deployConfigPath+", проверка выпуска по плейбуку проекта")
+		out = append(out, "выкат: задать deploy или deploy_on_push в "+deployConfigPath+". Выпуск кода ждёт настройки")
 	}
 
 	// Последней строкой идёт следующий шаг конвейера: status гоняют ровно
 	// перед решением «сливать или ждать», и ответ на этот вопрос должен лежать
 	// в выводе, а не собираться в голове из веток и очереди.
-	st := pipelineState{train: train, autonomous: plan.autonomous, backlog: len(b.sects["backlog"])}
+	st := pipelineState{train: train, autonomous: cfg.Autonomous, backlog: len(b.sects["backlog"])}
 	for _, r := range b.sects["in-progress"] {
 		st.inProgress = append(st.inProgress, r.ID)
 	}
@@ -2325,15 +2330,21 @@ func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, sc
 	}
 	options := mainPublicationOptions{
 		autonomous: plan.autonomous && !p.Resume, expectedSHA: rollback, renew: p.Renew, revert: revert, rollback: true,
+		localRollback: scope.inTrain || scope.docsOnly,
 	}
 	doPush := p.Push || plan.autonomous || p.Resume
 	var receipt *publication.Record
 	if _, err := git(root, "config", "--get", "remote.origin.url"); err == nil || doPush {
 		result, err := publishMain(root, main, options)
-		if err != nil {
+		switch {
+		case errors.Is(err, errRollbackJoinsTrain):
+			doPush = false
+			out = append(out, err.Error())
+		case err != nil:
 			return "", fmt.Errorf("откат сохранён локально, повторный выкат ждёт публикации: %w", err)
+		default:
+			out = append(out, result.Message)
 		}
-		out = append(out, result.Message)
 		if result.Request != nil {
 			if revert != nil && revert.matches(result.Request) {
 				out = append(out, revert.resumeHint())
@@ -2371,6 +2382,8 @@ func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, sc
 	switch {
 	case scope.docsOnly:
 		out = append(out, "откачены только правки под docs/, прод не менялся, повторный выкат не нужен")
+	case scope.inTrain:
+		out = append(out, "задача была в поезде и до прода не доехала, повторный выкат не нужен")
 	case pushedRelease:
 		if receipt == nil {
 			return "", fmt.Errorf("сверка выката отката ждёт подтверждённой публикации %s", rollback)
@@ -2386,8 +2399,6 @@ func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, sc
 		}
 		out = append(out, "выпуск опубликованного отката подтверждён")
 
-	case scope.inTrain:
-		out = append(out, "задача была в поезде и до прода не доехала, повторный выкат не нужен")
 	case plan.run != "":
 		if compensated {
 			attempt, err = newAttempt(revert.Deployed, rollback, []string{p.ID})

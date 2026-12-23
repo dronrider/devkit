@@ -260,7 +260,7 @@ func TestShipRunsComponentsForTrain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "поезд выкачен по компонентам") || !strings.Contains(msg, "web") || !strings.Contains(msg, "worker") {
+	if !strings.Contains(msg, "выкачен, результат подтверждён. Компоненты: web, worker") {
 		t.Fatalf("нет отчёта о прогоне компонентов поезда: %q", msg)
 	}
 	for _, marker := range []string{"web.marker", "worker.marker"} {

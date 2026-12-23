@@ -164,18 +164,15 @@ func queueCheckHint(b *board, busy []string) string {
 	return "очередь занята: " + strings.Join(busy, ", ") + ". " + strings.Join(next, ". ")
 }
 
-// mergeFork это развилка «кто нажимает кнопку» перед слиянием. Ветка
-// autonomous называется явно и вместе со значением флага: в ядре правил
-// автономный режим сказан исключением в хвосте, и на нём агент сходит с
-// конвейера ровно на готовой задаче (DK-205, диспетчер остановился со словами
-// «пуш за тобой» при autonomous = true).
+// mergeFork советует локальное слияние в обоих режимах. Настройка
+// autonomous определяет, требуется ли согласие на публикацию состава.
 func mergeFork(ids []string, autonomous bool) string {
 	head := "следующий шаг по " + strings.Join(ids, ", ") +
 		": довести код с тестами, позвать ревью и слить локально (shipctl merge <ID>). "
 	if autonomous {
-		return head + "Публикация: shipctl push. Очередь выпуска: shipctl ship."
+		return head + "При autonomous = true в " + deployConfigPath + " публикация через shipctl push, выпуск через shipctl ship."
 	}
-	return head + "Проверить согласие на состав через shipctl push или agentctl plan next <ID>."
+	return head + "При autonomous = false в " + deployConfigPath + " проверить согласие на состав через shipctl push или agentctl plan next <ID>."
 }
 
 func nextAfterShipment(root string, b *board, ids []string) string {

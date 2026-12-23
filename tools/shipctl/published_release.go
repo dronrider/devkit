@@ -240,13 +240,17 @@ func releasePublication(root, main string, p publication.Record, params ShipPara
 			return "", err
 		}
 	}
+	var confirmed []string
 	for i := range a.Apps {
-		if a.Apps[i].State == release.Confirmed {
-			continue
+		if a.Apps[i].State != release.Confirmed {
+			if err := advancePublishedApp(root, p, &a, i, cfg, params.Deploy); err != nil {
+				if len(confirmed) > 0 {
+					return "", fmt.Errorf("%w\nуже выкачены: %s", err, strings.Join(confirmed, ", "))
+				}
+				return "", err
+			}
 		}
-		if err := advancePublishedApp(root, p, &a, i, cfg, params.Deploy); err != nil {
-			return "", err
-		}
+		confirmed = append(confirmed, a.Apps[i].Name)
 	}
 	if err := release.Save(root, p, a); err != nil {
 		return "", err
@@ -536,7 +540,7 @@ func finishPublishedRelease(root, main string, p publication.Record, tasks []pub
 		}
 		if push {
 			if err := publication.PushReleaseTag(root, p, deployTag); err != nil {
-				return nil, err
+				return nil, fmt.Errorf("%w. После устранения отказа повторить shipctl ship", err)
 			}
 		}
 		if current != p.PublishedSHA {
@@ -581,7 +585,11 @@ func publishedReleaseLine(p publication.Record, a *release.Attempt) string {
 		return label + ": пропуск, " + a.Skip
 	}
 	if a.Complete {
-		return label + ": выкачен, результат подтверждён"
+		line := label + ": выкачен, результат подтверждён"
+		if len(p.Apps) > 1 || (len(p.Apps) == 1 && p.Apps[0] != "default") {
+			line += ". Компоненты: " + strings.Join(p.Apps, ", ")
+		}
+		return line
 	}
 	for _, app := range a.Apps {
 		if app.Reason != "" {

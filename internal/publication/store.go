@@ -239,8 +239,13 @@ func FindForTask(root, taskID, mergeSHA string) (*Record, error) {
 		if r.State != "confirmed" || r.ProjectKey != project || r.RemoteKey != key(target) || r.Ref != ref {
 			continue
 		}
-		if slices.Contains(r.Commits, mergeSHA) ||
-			slices.ContainsFunc(r.Tasks, func(t Task) bool { return t.ID == taskID && t.MergeSHA == mergeSHA }) {
+		if slices.ContainsFunc(r.Tasks, func(t Task) bool { return t.ID == taskID && t.MergeSHA == mergeSHA }) {
+			return r, nil
+		}
+		// Older receipts and board-only pushes may have no task mapping.
+		// A release receipt uses its explicit scope, even when the Git range
+		// also contains a task whose merge was rolled back before publication.
+		if (r.Kind == BoardOnly || r.ReleaseMode == "") && slices.Contains(r.Commits, mergeSHA) {
 			return r, nil
 		}
 	}

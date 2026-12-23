@@ -310,12 +310,21 @@ class WaitcheckTest(SandboxCase):
         rc, out = cmd_run(["git", "-C", str(proj), "commit", "-q", "-m",
                            "chore: старт"])
         self.assertEqual(rc, 0, "первый коммит не прошёл: %s" % out)
+        rc, out = waitcheck.selfcheck.bare_origin(cmd_run, proj)
+        self.assertEqual(rc, 0, "локальный origin не завёлся: %s" % out)
+        remote = ["git", "-C", str(proj.parent / "origin.git"), "rev-parse", "refs/heads/zz-trunk"]
+        rc, base = cmd_run(remote)
+        self.assertEqual(rc, 0, base)
         rc, out = waitcheck.hand_merge(cmd_run, proj, "WT-007")
         self.assertEqual(rc, 0, "ручное слияние не прошло:\n%s" % out)
         rc, out = cmd_run(["git", "-C", str(proj), "rev-parse",
                            "--abbrev-ref", "HEAD"])
         self.assertEqual(out.strip(), "zz-trunk",
                          "слияние не вернулось на ветку ствола: %s" % out)
+        self.assertTrue((proj / "src" / "wt-007.txt").is_file())
+        rc, tip = cmd_run(remote)
+        self.assertEqual(rc, 0, tip)
+        self.assertEqual(tip, base, "ручное слияние публикации не требует")
 
 
 if __name__ == "__main__":

@@ -2010,6 +2010,16 @@ taskctl review audit-repair <ID> --targets --request /путь/к/REQUEST.md
 Если `synctest.Test` вызван из `t.Run`, запись и чтение должны
 относиться к одному подтесту.
 
+Для конструктора `New` с пустым `expected` укажите причину
+в `no_expectation_reason`, оставьте
+`proof.words: []` и `write_evidence.word: ""`. Заполните левую и
+правую части присваивания в `write_evidence`, а также
+`proof.assignment.writes` и `proof.assignment.use`. Если потребитель
+вызывает один конструктор несколько раз, укажите строку выбранного
+вызова в `proof.assignment.result_call_at`. Подпроверка закрывается,
+когда достижимая запись и чтение связаны со свежим локальным
+экземпляром из выбранного вызова.
+
 Если помощник пишет поле через указатель на локальный объект,
 в `proof.assignment.pointer_call_at` укажите вызов с адресом объекта.
 В `actual_at` укажите объявление поля, а в `use` его чтение из того
@@ -2145,6 +2155,15 @@ taskctl review audit-template STYLE-001 --check writes --kind durable_json --obj
 укажи переменную пути. В `file.temporary_at` укажи строку `os.CreateTemp`, а
 в `write_evidence.write_at` строку `os.Rename`. Сохрани свидетельство через
 `review audit-record` и проверь подпроверку `writes` в `review audit-progress`.
+
+Если функция напрямую возвращает результат общего помощника, укажите один переход
+в `write_evidence.calls`. В `at` запишите строку `return helper(p, a)`,
+в `declaration` строку объявления помощника. В `bindings` свяжите
+его параметры с путём `p` и записью `a` из вызывающей функции.
+`file.payload_at` указывает на исходный параметр `a`.
+`object_comparison.actual` указывает на параметр, который помощник
+передаёт в `json.Marshal`. Остальные ссылки на запись и значения
+описывают операции внутри помощника.
 
 Построитель пути использует переданный корень. Валидатор распознаёт
 `filepath.Join` с относительным именем JSON и `git rev-parse --git-path`

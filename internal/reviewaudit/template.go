@@ -96,6 +96,9 @@ func fillNameExpectationTemplate(entry *Evidence) {
 	expected := expectedNameWords(identifierWords(symbol))
 	entry.ObjectComparison.Expected = append([]string{}, expected...)
 	if len(expected) == 0 {
+		if proof := entry.ObjectComparison.Proof; proof != nil && proof.Assignment != nil {
+			proof.Words = []NameProofWord{}
+		}
 		return
 	}
 	entry.ObjectComparison.NoExpectationReason = ""

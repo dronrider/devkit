@@ -2,12 +2,47 @@ package reviewaudit
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"path"
 	"reflect"
 	"strings"
 )
+
+func (s *nameStateSource) nameDurableSignature(fn queryFunc, parameters, results int) *types.Signature {
+	if fn.node == nil {
+		return nil
+	}
+	function, ok := s.Defs[fn.node.Name].(*types.Func)
+	if !ok {
+		return nil
+	}
+	signature, ok := function.Type().(*types.Signature)
+	if !ok || signature.Params().Len() != parameters || signature.Results().Len() != results ||
+		signature.TypeParams().Len() != 0 || signature.Variadic() ||
+		!types.Identical(signature.Results().At(results-1).Type(), types.Universe.Lookup("error").Type()) {
+		return nil
+	}
+	return signature
+}
+
+func (s *nameStateSource) nameDurableForwardSignature(fn queryFunc) bool {
+	return s.nameDurableSignature(fn, 2, 1) != nil
+}
+
+func (s *nameStateSource) nameDurablePathSignature(fn queryFunc, parameters int) *types.Signature {
+	signature := s.nameDurableSignature(fn, parameters, 2)
+	if signature == nil || fn.node.Recv != nil || !types.Identical(signature.Results().At(0).Type(), types.Typ[types.String]) {
+		return nil
+	}
+	for i := range parameters {
+		if !types.Identical(signature.Params().At(i).Type(), types.Typ[types.String]) {
+			return nil
+		}
+	}
+	return signature
+}
 
 func (s *nameStateSource) nameDurablePayload(expr ast.Expr, words []string, checkName bool) bool {
 	named, ok := types.Unalias(s.TypeOf(expr)).(*types.Named)
@@ -66,33 +101,76 @@ func (s *nameStateSource) nameDurablePayload(expr ast.Expr, words []string, chec
 }
 
 func (s *nameStateSource) nameDurablePath(call *ast.CallExpr, words []string, checkName bool) bool {
+	if len(call.Args) == 2 {
+		return s.nameDurableSharedPath(call, words, checkName)
+	}
 	builder := s.localFunction(call.Fun)
-	if builder.node == nil || builder.node.Recv != nil ||
+	signature := s.nameDurablePathSignature(builder, 1)
+	if signature == nil ||
 		checkName && !sameObjectName(identifierWords(builder.node.Name.Name), append(words, "Path")) {
 		return false
 	}
-	params := builder.node.Type.Params.List
-	if len(params) != 1 || len(params[0].Names) != 1 {
-		return false
-	}
-	root := params[0].Names[0].Obj
+	root := signature.Params().At(0)
 	body := builder.node.Body.List
 	if len(body) == 1 {
+		if delegate, ok := nameFileReturn(body[0]).(*ast.CallExpr); ok {
+			return len(delegate.Args) == 2 && s.object(delegate.Args[0]) == root &&
+				s.nameDurableSharedPath(delegate, words, checkName)
+		}
 		value, err := nameDurableReturn(body[0])
 		join, _ := value.(*ast.CallExpr)
-		return s.nameDurableCall(builder, join, "path/filepath", "Join", 2) &&
-			nameUsesObject(join.Args[0], root) && nameDurableFilename(join.Args[1], words, checkName) &&
+		if !s.nameDurableCall(builder, join, "path/filepath", "Join", 2) {
+			return false
+		}
+		filename, ok := nameLiteralString(join.Args[1])
+		return ok && s.object(join.Args[0]) == root && nameDurableFilename(filename, words, checkName) &&
 			s.namePointerBuiltin(builder, err, "nil")
 	}
-	return len(body) == 4 && s.nameDurableGitPath(builder, root, words, checkName)
+	return len(body) == 4 && s.nameDurableGitPath(builder, root, func(argument ast.Expr) bool {
+		filename, ok := nameLiteralString(argument)
+		return ok && nameDurableFilename(filename, words, checkName)
+	})
 }
 
-func (s *nameStateSource) nameDurableGitPath(builder queryFunc, root *ast.Object, words []string, checkName bool) bool {
+func (s *nameStateSource) nameDurableSharedPath(call *ast.CallExpr, words []string, checkName bool) bool {
+	builder := s.localFunction(call.Fun)
+	signature := s.nameDurablePathSignature(builder, 2)
+	if signature == nil || call.Ellipsis.IsValid() || len(builder.node.Body.List) != 4 {
+		return false
+	}
+	filename, ok := s.nameDurableStringConstant(call.Args[1])
+	if !ok || path.Base(filename) != filename || !nameDurableFilename(filename, words, checkName) {
+		return false
+	}
+	root, name := signature.Params().At(0), signature.Params().At(1)
+	return s.nameDurableGitPath(builder, root, func(argument ast.Expr) bool {
+		if s.object(argument) == name {
+			return true
+		}
+		joined, ok := ast.Unparen(argument).(*ast.BinaryExpr)
+		if !ok || joined.Op != token.ADD || s.object(joined.Y) != name {
+			return false
+		}
+		prefix, ok := s.nameDurableStringConstant(joined.X)
+		relative := prefix + filename
+		return ok && path.Base(relative) == filename && nameDurableFilename(relative, words, checkName)
+	})
+}
+
+func (s *nameStateSource) nameDurableStringConstant(expr ast.Expr) (string, bool) {
+	value := s.Types[ast.Unparen(expr)].Value
+	if value == nil || value.Kind() != constant.String {
+		return "", false
+	}
+	return constant.StringVal(value), true
+}
+
+func (s *nameStateSource) nameDurableGitPath(builder queryFunc, root types.Object, checkArgument func(ast.Expr) bool) bool {
 	body := builder.node.Body.List
 	git, destination, resolveErr := nameDurableBinding(body[0])
 	if git == nil || resolveErr == nil || len(git.Args) != 4 || git.Ellipsis.IsValid() ||
-		!nameUsesObject(git.Args[0], root) || nameSettingKey(git.Args[1]) != "rev-parse" ||
-		nameSettingKey(git.Args[2]) != "--git-path" || !nameDurableFilename(git.Args[3], words, checkName) {
+		s.object(git.Args[0]) != root || nameSettingKey(git.Args[1]) != "rev-parse" ||
+		nameSettingKey(git.Args[2]) != "--git-path" || !checkArgument(git.Args[3]) {
 		return false
 	}
 	wrapper := s.localFunction(git.Fun)
@@ -119,7 +197,7 @@ func (s *nameStateSource) nameDurableGitPath(builder queryFunc, root *ast.Object
 	}
 	join, _ := assign.Rhs[0].(*ast.CallExpr)
 	value, err := nameDurableReturn(body[3])
-	return s.nameDurableCall(builder, join, "path/filepath", "Join", 2) && nameUsesObject(join.Args[0], root) &&
+	return s.nameDurableCall(builder, join, "path/filepath", "Join", 2) && s.object(join.Args[0]) == root &&
 		nameUsesObject(join.Args[1], destination) && nameUsesObject(value, destination) &&
 		s.namePointerBuiltin(builder, err, "nil")
 }
@@ -165,10 +243,9 @@ func nameDurableReturn(stmt ast.Stmt) (ast.Expr, ast.Expr) {
 	return ret.Results[0], ret.Results[1]
 }
 
-func nameDurableFilename(expr ast.Expr, words []string, checkName bool) bool {
-	file, ok := nameLiteralString(expr)
-	if !ok || path.IsAbs(file) || path.Clean(file) != file || strings.HasPrefix(file, "../") ||
-		strings.ContainsAny(file, "\\\x00") || path.Ext(file) != ".json" {
+func nameDurableFilename(file string, words []string, checkName bool) bool {
+	if path.IsAbs(file) || path.Clean(file) != file || strings.HasPrefix(file, "../") ||
+		strings.ContainsAny(file, ":\\\x00") || path.Ext(file) != ".json" {
 		return false
 	}
 	return !checkName || nameDurableSuffix(identifierWords(strings.TrimSuffix(path.Base(file), ".json")), words)

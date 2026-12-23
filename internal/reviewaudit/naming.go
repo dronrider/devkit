@@ -568,6 +568,9 @@ func checkNameObject(e Evidence, word *string, words []string, observed, declara
 		return fmt.Errorf("actual_at: идентификатор %q должен быть виден в %s", pair.Actual, pair.ActualAt)
 	}
 	structuredWrite := e.Check == "writes" && e.WriteEvidence != nil && (e.WriteEvidence.File != nil || e.WriteEvidence.Callback != nil || pair.Proof != nil)
+	if e.Check == "writes" && e.Result == "checked" && len(pair.Expected) == 0 && isGoRef(declaration) && !structuredWrite {
+		return fmt.Errorf("writes: при пустом expected нужно проверяемое доказательство операции, например proof.assignment")
+	}
 	if !structuredWrite && !containsIdentifier(observed, pair.Actual) {
 		return fmt.Errorf("actual: идентификатор %q должен быть виден в %s и в описании факта", pair.Actual, pair.ActualAt)
 	}

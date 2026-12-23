@@ -42,6 +42,8 @@ type Component struct {
 // Ship выкатывает задетые компоненты в этом порядке.
 type Config struct {
 	Deploy     string
+	Check      string
+	OnPush     bool
 	Test       string
 	Autonomous bool
 	Timeout    time.Duration
@@ -73,6 +75,14 @@ func Load(root string) (Config, error) {
 		switch p.Key {
 		case "deploy":
 			c.Deploy = p.Value
+		case "deploy_check":
+			c.Check = p.Value
+		case "deploy_on_push":
+			value, err := strconv.ParseBool(p.Value)
+			if err != nil {
+				return c, fmt.Errorf("%s: deploy_on_push должен быть true или false", Rel)
+			}
+			c.OnPush = value
 		case "test":
 			c.Test = p.Value
 		case "autonomous":

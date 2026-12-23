@@ -295,8 +295,8 @@ func checkedStageSources(root, id string) ([]string, []stage.Stage, error) {
 // smoke. Проверка переехала в internal/trace (DeployUnchecked, DK-1144),
 // отсюда её зовёт отбор closable; ворота close спрашивают её этапом шаблона
 // с gate = close.
-func uncheckedDeploy(root string, data []byte) bool {
-	return trace.DeployUnchecked(root, string(data))
+func uncheckedDeploy(root, id string, data []byte) bool {
+	return trace.DeployUncheckedForTask(root, id, string(data))
 }
 
 // lintUnmerged ловит обратную сторону того же рубежа: строка уже в Check, а

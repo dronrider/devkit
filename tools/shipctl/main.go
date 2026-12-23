@@ -50,7 +50,7 @@ const usageText = `shipctl: слияние и откат задач по пра�
                                   строку из очереди с записью в файл задачи
   ship [--deploy "cmd"] [--push]  выкат поезда: один деплой на все слитые
         [--drain]                 после прошлого выката задачи, все разом в
-                                  Check, тег deployed сдвигается на main;
+                                  Check, тег deployed сдвигается на версию выпуска;
                                   --drain это разлив без сессии (close, watch):
                                   пустой поезд, занятая очередь, занятый
                                   конвейер, зависимость от провала или повтор
@@ -59,6 +59,7 @@ const usageText = `shipctl: слияние и откат задач по пра�
                                   деплоя вдобавок ставит признак провала на
                                   первую задачу состава; тот же артефакт
                                   автоматически не выкатывается повторно
+  deploy <ID>                     продолжить выпуск подтверждённой публикации задачи
   check-run [ID...] [--json]      поднять проверяющего по строкам Check без
                                   отметки smoke (все, когда ID не названы):
                                   отбор общий с выкатом, модель ярусом ревью,
@@ -288,6 +289,12 @@ func main() {
 		} else {
 			msg, err = cmdQueue(root(*dir), p)
 		}
+	case "deploy":
+		fs := flag.NewFlagSet("deploy", flag.ExitOnError)
+		dir := fs.String("C", gdir, "стартовая директория")
+		pos := frame.ParseArgs(fs, args[1:])
+		needArgs(pos, 1, 1, "deploy <ID>")
+		msg, err = cmdDeploy(root(*dir), pos[0])
 	case "ship":
 		fs := flag.NewFlagSet("ship", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

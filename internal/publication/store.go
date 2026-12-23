@@ -35,6 +35,7 @@ type Snapshot struct {
 	Tasks        []Task   `json:"tasks,omitempty"`
 	Apps         []string `json:"apps,omitempty"`
 	Kind         string   `json:"kind"`
+	ReleaseMode  string   `json:"release_mode,omitempty"`
 }
 
 func (s Snapshot) same(t Snapshot) bool {

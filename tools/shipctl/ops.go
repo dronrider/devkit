@@ -18,6 +18,7 @@ import (
 	"github.com/dronrider/devkit/internal/merged"
 	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/publication"
+	"github.com/dronrider/devkit/internal/release"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/trace"
 )
@@ -49,10 +50,11 @@ func runShell(root, cmdStr string) (string, error) {
 // собственный таймаут прогона, и предел выката им не указ. Нулевой env это
 // наследование окружения сессии, им живёт выкат; тесты слияния приходят сюда
 // с собранным окружением, где живые HOME и PATH внутрь не протекают.
-func runShellLimit(root, cmdStr string, limit time.Duration, env []string) (string, bool, error) {
+func runShellLimit(root, cmdStr string, limit time.Duration, env []string, files ...*os.File) (string, bool, error) {
 	cmd := exec.Command("sh", "-c", cmdStr)
 	cmd.Dir = root
 	cmd.Env = env
+	cmd.ExtraFiles = files
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf
@@ -484,6 +486,21 @@ func cmdStatus(root string) (string, error) {
 	// пустому list, а не будет спрошена отдельно.
 	corp := corpActive(root)
 	main, mainErr := mainBranch(root)
+	if !corp && mainErr == nil {
+		pending, err := pendingPublication(root, main)
+		switch {
+		case err != nil:
+			out = append(out, "состояние выпуска неизвестно: "+err.Error())
+		case pending != nil:
+			attempt, err := release.Read(root, *pending)
+			if err != nil {
+				out = append(out, "состояние выпуска неизвестно: "+err.Error())
+			} else {
+				out = append(out, publishedReleaseLine(*pending, attempt))
+			}
+		}
+	}
+
 	for _, l := range linked {
 		// Копия окна называется своим именем: она стоит в списке всегда, в том
 		// числе отцепленной между задачами, и строка «worktree:  в ...» с
@@ -582,6 +599,12 @@ func cmdStatus(root string) (string, error) {
 	if tagSyncNote != "" {
 		out = append(out, tagSyncNote)
 	}
+	if !corp {
+		if sha, err := git(root, "rev-parse", "--verify", deployTag+"^{commit}"); err == nil {
+			out = append(out, "точка выката deployed: "+sha)
+		}
+	}
+
 	if len(train) > 0 {
 		out = append(out, "поезд: "+strings.Join(train, ", ")+" слиты и ждут выката (shipctl ship)")
 	}
@@ -641,7 +664,7 @@ func cmdStatus(root string) (string, error) {
 	}
 	switch {
 	case len(busy) > 0:
-		out = append(out, fmt.Sprintf("очередь занята: %s в Check с выкатом без отметки smoke, сначала прогон агентской части сценария и shipctl smoke %s либо проверка и taskctl close", strings.Join(busy, ", "), busy[0]))
+		out = append(out, queueCheckHint(b, busy))
 	case len(strays) > 0:
 		// Строка аномалии уже назвала препятствие выкату.
 	case len(b.sects["check"]) > 0:
@@ -686,24 +709,21 @@ func cmdStatus(root string) (string, error) {
 		return "", err
 	}
 	switch {
-	// Раскладка компонентов вытесняет одиночную команду: без неё plan.run
-	// пуст (single deploy обычно не заведён рядом с компонентами), а «команды
-	// нет» здесь было бы неправдой, компоненты и есть команды выката.
-	case len(cfg.Components) > 0 && plan.autonomous:
-		out = append(out, fmt.Sprintf("выкат: автономный (autonomous=true), раскладка компонентов в %s (%s), merge и ship катят задетые по очереди",
-			deployConfigPath, strings.Join(componentNames(cfg.Components), ", ")))
+	case releaseByPush(cfg):
+		if cfg.Check == "" && !legacyActionsObserver(cfg) {
+			out = append(out, "выкат по пушу: для сверки опубликованной версии задать deploy_check в "+deployConfigPath)
+		} else {
+			out = append(out, "выкат по пушу: shipctl проверяет уже начатый выпуск опубликованной версии")
+		}
 	case len(cfg.Components) > 0:
-		out = append(out, fmt.Sprintf("выкат: за пользователем (autonomous=false), раскладка компонентов в %s (%s)",
+		out = append(out, fmt.Sprintf("выкат: раскладка компонентов в %s (%s), shipctl выпускает опубликованный состав по порядку",
 			deployConfigPath, strings.Join(componentNames(cfg.Components), ", ")))
-	case plan.run != "":
-		out = append(out, "выкат: автономный (autonomous=true), команда из "+deployConfigPath+", публикация и выкат идут после локального merge")
-	case plan.manual != "":
-		out = append(out, "выкат: за пользователем (autonomous=false), команда есть в "+deployConfigPath)
-	case plan.autonomous:
-		out = append(out, "выкат: по плейбуку проекта, команды нет в "+deployConfigPath+", публикация автономная после локального merge")
+	case cfg.Deploy != "":
+		out = append(out, "выкат: команда из "+deployConfigPath+" выполняется после подтверждения публикации")
 	default:
-		out = append(out, "выкат: команды нет в "+deployConfigPath+", остаётся за пользователем")
+		out = append(out, "выкат: команды нет в "+deployConfigPath+", проверка выпуска по плейбуку проекта")
 	}
+
 	// Последней строкой идёт следующий шаг конвейера: status гоняют ровно
 	// перед решением «сливать или ждать», и ответ на этот вопрос должен лежать
 	// в выводе, а не собираться в голове из веток и очереди.
@@ -765,12 +785,7 @@ func pushTagAt(root, sha string) error {
 	if _, err := git(root, "config", "--get", "remote.origin.url"); err != nil {
 		return nil
 	}
-	ref := "refs/tags/" + deployTag
-	if out, err := git(root, "push", "--no-follow-tags", "--no-mirror", "--recurse-submodules=no",
-		"--", "origin", "+"+sha+":"+ref); err != nil {
-		return fmt.Errorf("тег %s не запушен (%s), сверить состояние выката через shipctl status", deployTag, out)
-	}
-	return nil
+	return publication.PushTagAt(root, deployTag, sha)
 }
 
 // syncDeployTag сверяет тег точки выката по адресу отправки origin:
@@ -1512,6 +1527,15 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err := syncDeployTag(root); err != nil {
 		return "", err
 	}
+	if err := publication.Recover(root, "refs/heads/"+main); err != nil {
+		return "", fmt.Errorf("сверить публикацию: %w", err)
+	}
+	if pending, err := pendingPublication(root, main); err != nil {
+		return "", err
+	} else if pending != nil {
+		return releasePublication(root, main, *pending, p)
+	}
+
 	current, err := git(root, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
 		return "", err
@@ -1615,7 +1639,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		return "", err
 	}
 	if len(busy) > 0 {
-		return withTail(drainOr(p.Drain, fmt.Errorf("очередь занята: %s в Check с выкатом без отметки smoke; по RULES.board.md непроверенный выкат один, сначала прогон агентской части сценария и shipctl smoke %s либо проверка и taskctl close", strings.Join(busy, ", "), busy[0])))
+		return withTail(drainOr(p.Drain, errors.New(queueCheckHint(b, busy))))
 	}
 	train, strays, err := trainTasksFrom(root, baseSHA, shipSHA, b)
 	if err != nil {
@@ -1693,16 +1717,27 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	_, originErr := git(root, "config", "--get", "remote.origin.url")
 	doPush := p.Push || (originErr == nil && deploy.autonomous)
 	if originErr == nil || p.Push {
-		publication, err := publishMain(root, main, mainPublicationOptions{
+		result, err := publishMain(root, main, mainPublicationOptions{
 			expectedSHA: shipSHA, autonomous: deploy.autonomous, explicitDeploy: p.Deploy != "",
 		})
 		if err != nil {
 			return withTail(drainOr(p.Drain, err))
 		}
-		if publication.Request != nil {
-			return withTail(publication.Message, nil)
+		if result.Request != nil {
+			return withTail(result.Message, nil)
 		}
-		msg = append(msg, publication.Message)
+		published, err := pendingPublication(root, main)
+		if err != nil {
+			return withTail("", err)
+		}
+		if published == nil {
+			return withTail("", fmt.Errorf("нет подтверждённой публикации состава %s, выкат не запущен", list))
+		}
+		note, err := releasePublication(root, main, *published, p)
+		if err != nil {
+			return withTail("", err)
+		}
+		return withTail(result.Message+"\n"+note, nil)
 	}
 	// Пуш может вызвать внешние хуки. До установки сверяем все ссылки,
 	// по которым был выбран состав, и рабочие файлы ворот.
@@ -2320,7 +2355,7 @@ func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, sc
 			p.ID, strings.Join(deps, "; "), p.ID))
 	}
 	options := mainPublicationOptions{
-		autonomous: plan.autonomous && !p.Resume, expectedSHA: rollback, renew: p.Renew, revert: revert,
+		autonomous: plan.autonomous && !p.Resume, expectedSHA: rollback, renew: p.Renew, revert: revert, rollback: true,
 	}
 	doPush := p.Push || plan.autonomous || p.Resume
 	var receipt *publication.Record
@@ -2454,7 +2489,9 @@ func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, sc
 	}
 	if doPush {
 		var tagErr error
-		if moveTag {
+		if moveTag && receipt != nil {
+			tagErr = publication.PushReleaseTag(root, *receipt, deployTag)
+		} else if moveTag {
 			tagErr = pushTagAt(root, rollback)
 		} else {
 			tagErr = pushTag(root)

@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dronrider/devkit/internal/publication"
+	"github.com/dronrider/devkit/internal/release"
 )
 
 type attemptRecord struct {
@@ -133,15 +136,15 @@ func TestShipDeployAttemptCrash(t *testing.T) {
 
 func TestShipDeployAttemptWriteFailure(t *testing.T) {
 	root := attemptTrain(t)
-	path := testAttemptPath(root)
+	path := filepath.Join(root, ".git", "devkit", "releases")
 	attachAttemptOrigin(t, root)
 	hook := filepath.Join(root, ".git", "hooks", "pre-push")
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\nmkdir -p '"+path+"'\n"), 0755); err != nil {
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+path+"'\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	marker := filepath.Join(root, ".git", "install-count")
 	_, err := cmdShip(root, ShipParams{Deploy: "touch " + marker, Push: true})
-	if err == nil || !strings.Contains(err.Error(), "намерение выката не записано") {
+	if err == nil || !strings.Contains(err.Error(), "releases") {
 		t.Fatalf("ошибка записи не обнаружена: %v", err)
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
@@ -199,24 +202,28 @@ func TestShipDeployAttemptFailedCommand(t *testing.T) {
 
 func TestShipDeployAttemptTagPushFailure(t *testing.T) {
 	root := attemptTrain(t)
-	bare := addRemote(t, root)
+	attachAttemptOrigin(t, root)
+	bare := gitT(t, root, "remote", "get-url", "origin")
 	hook := filepath.Join(bare, "hooks", "pre-receive")
 	if err := os.WriteFile(hook, []byte("#!/bin/sh\nwhile read old new ref; do case \"$ref\" in refs/tags/*) exit 1;; esac; done\nexit 0\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	msg, err := cmdShip(root, ShipParams{Deploy: "true", Push: true})
-	if err != nil {
-		t.Fatal(err)
+	if _, err := cmdShip(root, ShipParams{Deploy: "true", Push: true}); err == nil || !strings.Contains(err.Error(), "deployed не принят") {
+		t.Fatalf("нет отказа origin на тег: %v", err)
 	}
-	a, err := testReadAttempt(root)
-	if err != nil || a.Step != "installed" {
+	all, err := publication.ForBranch(root, "refs/heads/main")
+	if err != nil || len(all) != 1 {
+		t.Fatalf("публикации: %+v %v", all, err)
+	}
+	a, err := release.Read(root, all[0])
+	if err != nil || a == nil || a.Complete || a.Apps[0].State != release.Confirmed {
 		t.Fatalf("попытка: %+v %v", a, err)
 	}
-	if !strings.Contains(msg, "сверка") {
-		t.Fatalf("нет предупреждения: %s", msg)
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := cmdShip(root, ShipParams{Deploy: "false"}); err == nil || !strings.Contains(err.Error(), "установка подтверждена") {
-		t.Fatalf("повтор: %v", err)
+	if _, err := cmdShip(root, ShipParams{Deploy: "false", Push: true}); err != nil {
+		t.Fatalf("повтор должен довести записи без установки: %v", err)
 	}
 }
 

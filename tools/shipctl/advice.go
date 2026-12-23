@@ -145,19 +145,37 @@ func checkStep(st pipelineState) string {
 	return "следующий шаг: " + strings.Join(parts, "; ")
 }
 
+func queueCheckHint(b *board, busy []string) string {
+	var machine, human []string
+	for _, id := range busy {
+		if row := b.rowOf(id); row != nil && accept.KindOf(row.Title) == accept.User {
+			human = append(human, id)
+		} else {
+			machine = append(machine, id)
+		}
+	}
+	var next []string
+	if len(machine) > 0 {
+		next = append(next, "прогнать агентский сценарий "+strings.Join(machine, ", ")+" и отметить shipctl smoke "+machine[0])
+	}
+	if len(human) > 0 {
+		next = append(next, strings.Join(human, ", ")+" ждут приёмки человеком и taskctl close")
+	}
+	return "очередь занята: " + strings.Join(busy, ", ") + ". " + strings.Join(next, ". ")
+}
+
 // mergeFork это развилка «кто нажимает кнопку» перед слиянием. Ветка
 // autonomous называется явно и вместе со значением флага: в ядре правил
 // автономный режим сказан исключением в хвосте, и на нём агент сходит с
 // конвейера ровно на готовой задаче (DK-205, диспетчер остановился со словами
 // «пуш за тобой» при autonomous = true).
 func mergeFork(ids []string, autonomous bool) string {
-	head := "следующий шаг по " + strings.Join(ids, ", ") + ": довести код с тестами, позвать ревью"
+	head := "следующий шаг по " + strings.Join(ids, ", ") +
+		": довести код с тестами, позвать ревью и слить локально (shipctl merge <ID>). "
 	if autonomous {
-		return head + " и слить самому (shipctl merge <ID>): в " + deployConfigPath +
-			" стоит autonomous = true, merge пушит и катит выкат сам, отдельного слова пользователя тут не ждут"
+		return head + "Публикация: shipctl push. Очередь выпуска: shipctl ship."
 	}
-	return head + ", а слияние за пользователем: в " + deployConfigPath +
-		" стоит autonomous = false, перед ожиданием прочитать решение по задаче командой agentctl plan next <ID>"
+	return head + "Проверить согласие на состав через shipctl push или agentctl plan next <ID>."
 }
 
 func nextAfterShipment(root string, b *board, ids []string) string {

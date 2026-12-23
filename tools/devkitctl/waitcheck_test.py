@@ -188,18 +188,21 @@ class WaitcheckTest(SandboxCase):
             if args == ["taskctl", "-C", str(proj), "rehearse", waitcheck.DEP]:
                 self.assertTrue(waitcheck.raised(self.where / "головы", waitcheck.ARMED))
                 observed.append("rehearse")
-            if args == ["shipctl", "-C", str(proj), "ship"]:
+            if args == ["shipctl", "-C", str(proj), "push"]:
                 self.assertFalse(marker.exists())
                 self.assertTrue(waitcheck.raised(self.where / "головы", waitcheck.ARMED),
                                 "слияние должно разбудить строку до выпуска")
-                observed.append("ship")
+                observed.append("push")
+            if args == ["shipctl", "-C", str(proj), "deploy", waitcheck.DEP]:
+                self.assertFalse(marker.exists())
+                observed.append("deploy")
             if args[:4] == ["taskctl", "-C", str(proj), "close"]:
                 self.assertTrue(marker.is_file())
                 observed.append("close")
 
         rc, out = self.stand("stand-green", sabotage=observe_release)
         self.assertEqual(rc, 0, "три ожидания не прошли:\n%s" % out)
-        self.assertEqual(observed, ["rehearse", "ship", "close"])
+        self.assertEqual(observed, ["rehearse", "push", "deploy", "close"])
         for name in ("живое ожидание против воронки", "close и merge поднимают ждущих",
                      "тик добирает пропущенное"):
             self.assertIn("ожидание «%s»: ок" % name, out,

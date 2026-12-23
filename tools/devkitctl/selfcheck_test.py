@@ -72,13 +72,19 @@ class SelfcheckTest(SandboxCase):
         observed = []
 
         def watch_release(args, cwd):
-            if args == ["shipctl", "-C", str(proj), "ship"]:
+            if args == ["shipctl", "-C", str(proj), "push"]:
                 self.assertFalse((proj / selfcheck.DEPLOY_MARKER).exists())
                 self.assertTrue((proj / source).is_file())
                 cmd = ["git", "-C", str(origin), "cat-file", "-e", "HEAD:" + source]
                 rc, _ = run(cmd, home=self.box.home, path=self.path)
                 self.assertNotEqual(rc, 0, "слияние опередило публикацию")
-                observed.append("ship")
+                observed.append("push")
+            if args == ["shipctl", "-C", str(proj), "deploy", selfcheck.TASK]:
+                self.assertFalse((proj / selfcheck.DEPLOY_MARKER).exists())
+                cmd = ["git", "-C", str(origin), "cat-file", "-e", "HEAD:" + source]
+                rc, out = run(cmd, home=self.box.home, path=self.path)
+                self.assertEqual(rc, 0, "выкат опередил публикацию: %s" % out)
+                observed.append("deploy")
             if args[:4] == ["taskctl", "-C", str(proj), "close"]:
                 self.assertTrue((proj / selfcheck.DEPLOY_MARKER).is_file())
                 cmd = ["git", "-C", str(origin), "cat-file", "-e", "deployed:" + source]
@@ -88,7 +94,7 @@ class SelfcheckTest(SandboxCase):
 
         rc, out = self.run_selfcheck(where, sabotage=watch_release)
         self.assertEqual(rc, 0, "живой круг не прошёл:\n%s" % out)
-        self.assertEqual(observed, ["ship", "close"])
+        self.assertEqual(observed, ["push", "deploy", "close"])
         # Доктор в стендовом окружении всегда называет находки раскладки
         # (rc=1), и круг их провалом не считает: проверяется, что шаг был и
         # находки перечислены в конце, а не строка «доктор: ок», которая на
@@ -97,7 +103,7 @@ class SelfcheckTest(SandboxCase):
         for step in ("подключение", "строка на доске", "вердикт pick",
                      "ветка задачи", "работа задачи", "сценарий задачи", "отчёт аудита ревью",
                      "обкатка сценария", "уровень ревью",
-                     "локальное слияние", "выкат", "проверка выката", "отметка smoke",
+                     "локальное слияние", "публикация", "выкат", "проверка выката", "отметка smoke",
                      "разбор долга", "закрытие задачи"):
             self.assertIn("%s: ок" % step, out, "шаг «%s» не назван в отчёте" % step)
         self.assertIn("связка жива", out, "отчёт не назвал итог")

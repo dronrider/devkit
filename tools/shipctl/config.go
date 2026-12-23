@@ -56,7 +56,7 @@ func resolveDeploy(root, flag string) (deployPlan, error) {
 	plan := deployPlan{autonomous: cfg.Autonomous, timeout: cfg.Timeout}
 	switch {
 	case cfg.Deploy == "":
-		if cfg.Autonomous {
+		if cfg.Autonomous && len(cfg.Components) == 0 && !releaseByPush(cfg) {
 			plan.warn = "autonomous = true, но deploy пустой в " + deployConfigPath + ": выкат не запустится; вписать команду выката либо снять autonomous"
 		}
 	case cfg.Autonomous:

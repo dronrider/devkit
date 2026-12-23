@@ -12,7 +12,9 @@ import (
 
 	"github.com/dronrider/devkit/internal/checkrun"
 	"github.com/dronrider/devkit/internal/merged"
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/rehearsal"
+	"github.com/dronrider/devkit/internal/release"
 	"github.com/dronrider/devkit/internal/reviewnote"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
@@ -289,9 +291,9 @@ func VerifyWithSources(c Ctx, lines []string, pending []stage.Stage) error {
 	rel := "docs/tasks/" + c.ID + ".md"
 	text, found := sectionOf(c.Doc, taskform.Verification)
 	if !found || strings.TrimSpace(text) == "" {
-		return fmt.Errorf("%s: раздел «Проверка» в %s пуст или его нет: выкатить код и вложить туда реальный вывод прогона, пустое закрытие агентской задачи запрещено", c.ID, rel)
+		return fmt.Errorf("%s: раздел «Проверка» в %s пуст или его нет: прогнать сценарий и вложить туда реальный вывод, пустое закрытие агентской задачи запрещено", c.ID, rel)
 	}
-	if len(taskform.MergedShas(c.Doc)) > 0 && !taskform.SmokeCovers(c.Doc) {
+	if DeployUncheckedForTask(c.Root, c.ID, c.Doc) {
 		return fmt.Errorf("%s: в «Выкате» есть слияние, а отметки smoke на последний выкат нет: сценарий после выката не прогнан; прогнать его на выкаченном коде, вывод вложить в раздел «Проверка», выкат «shipctl smoke %s»", c.ID, c.ID)
 	}
 	if _, found, err := stage.VerifyIndependence(c.ID, lines, pending); err != nil {
@@ -302,10 +304,9 @@ func VerifyWithSources(c Ctx, lines []string, pending []stage.Stage) error {
 	return nil
 }
 
-// verifyClose это мерка проверки на закрытии строки (DK-1144). Три отличия от
-// планской: раздел «Проверка» требуется только агентскому виду (у user и
-// mixed его может не быть, TestCloseNonAgentSkipsVerificationGate), сверка
-// smoke держит исключение docs-слияния (DK-1424), а запись прогона
+// verifyClose это мерка проверки на закрытии строки (DK-1144). В отличие от
+// планской, раздел «Проверка» требуется только агентскому виду (у user и
+// mixed его может не быть, TestCloseNonAgentSkipsVerificationGate), а запись прогона
 // требуется у агентской выкаченной задачи с итогом разбора долга. Для
 // прежних карточек сохраняется допуск закрытия без записи прогонявшего. Независимость прогона сверяет та же
 // stage.VerifyIndependence, что и планскую мерку (DK-1360): сессия прогона
@@ -317,10 +318,10 @@ func verifyClose(c Ctx) error {
 		if c.Accept == "agent" {
 			text, found := sectionOf(c.Doc, taskform.Verification)
 			if !found || strings.TrimSpace(text) == "" {
-				return fmt.Errorf("%s: вид agent требует непустой раздел «Проверка» в %s: выкатить код и вложить туда реальный вывод прогона (RULES.board.md, «Трекинг задач» п. 6), пустое закрытие агентской задачи запрещено", c.ID, rel)
+				return fmt.Errorf("%s: вид agent требует непустой раздел «Проверка» в %s: прогнать сценарий и вложить туда реальный вывод (RULES.board.md, «Трекинг задач» п. 6), пустое закрытие агентской задачи запрещено", c.ID, rel)
 			}
 		}
-		if DeployUnchecked(c.Root, c.Doc) {
+		if DeployUncheckedForTask(c.Root, c.ID, c.Doc) {
 			return fmt.Errorf("%s: в «Выкате» есть слияние, а отметки smoke на последний выкат нет: сценарий после выката не прогнан; прогнать его на выкаченном коде, вывод вложить в раздел «Проверка», прогонявшего отметить «agentctl stage %s проверка --by %s», выкат «shipctl smoke %s» и повторить закрытие",
 				c.ID, c.ID, RepeatModel(c.Root, c.ID), c.ID)
 		}
@@ -354,6 +355,27 @@ func DeployUnchecked(root, doc string) bool {
 	}
 	docs, err := merged.CommitsDocsOnly(root, shas)
 	return err != nil || !docs
+}
+
+// DeployUncheckedForTask also honors a completed skip for the current merge.
+func DeployUncheckedForTask(root, id, doc string) bool {
+	if !DeployUnchecked(root, doc) {
+		return false
+	}
+	shas := taskform.MergedShas(doc)
+	if id == "" || len(shas) == 0 {
+		return true
+	}
+	sha, err := git(root, "rev-parse", "--verify", shas[0]+"^{commit}")
+	if err != nil {
+		return true
+	}
+	p, err := publication.FindForTask(root, id, sha)
+	if err != nil || p == nil {
+		return true
+	}
+	a, err := release.Read(root, *p)
+	return err != nil || a == nil || !a.Complete || a.Skip == ""
 }
 
 // RepeatModel это модель для повторного прогона в тексте отказа (DK-1116).

@@ -419,7 +419,7 @@ func TestShipDeployFromConfigAfterPublication(t *testing.T) {
 	bare := addRemote(t, root)
 	branchWithFix(t, root)
 	write(t, root, ".devkit/deploy.local",
-		"deploy = test \"$(git rev-parse origin/main)\" = \"$(git rev-parse main)\" && touch deployed.marker\nautonomous = true\n")
+		"deploy = test \"$(git rev-parse HEAD)\" = \"$(printf %s \"$DEVKIT_PUBLISHED_SHA\")\" && touch \"$DEVKIT_PROJECT_ROOT/deployed.marker\"\nautonomous = true\n")
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil || deployed(root) {
 		t.Fatalf("локальное слияние запустило выкат: %v", err)
 	}
@@ -439,7 +439,7 @@ func TestShipDeployFromConfigAfterPublication(t *testing.T) {
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
 		t.Fatal(err)
 	}
-	msg, err = cmdShip(root, ShipParams{Deploy: "touch deployed.marker"})
+	msg, err = cmdShip(root, ShipParams{Deploy: "touch \"$DEVKIT_PROJECT_ROOT/deployed.marker\""})
 	if err != nil || deployed(root) || gitT(t, bare, "rev-parse", "main") != base || !strings.Contains(msg, "Опубликовать") {
 		t.Fatalf("явный --deploy обошёл согласие: %q, %v", msg, err)
 	}
@@ -450,7 +450,7 @@ func TestShipDeployFromConfigAfterPublication(t *testing.T) {
 	if err := publication.Reply(root, request.ID, "fixture", "да"); err != nil {
 		t.Fatal(err)
 	}
-	if msg, err := cmdShip(root, ShipParams{Deploy: "touch deployed.marker"}); err != nil || !deployed(root) {
+	if msg, err := cmdShip(root, ShipParams{Deploy: "touch \"$DEVKIT_PROJECT_ROOT/deployed.marker\""}); err != nil || !deployed(root) {
 		t.Fatalf("явная команда не выполнилась после согласия: %q, %v", msg, err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "config.marker")); !os.IsNotExist(err) {

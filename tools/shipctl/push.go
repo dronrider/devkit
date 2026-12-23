@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/publication"
+	"github.com/dronrider/devkit/internal/release"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/reviewnote"
 	"github.com/dronrider/devkit/internal/trace"
@@ -86,6 +87,9 @@ func cmdPush(root string, p PushParams) (string, error) {
 	result, err := publishMain(root, main, mainPublicationOptions{
 		autonomous: autonomousOn(root), renew: p.Renew,
 	})
+	if err == nil && result.Record != nil && result.Record.Kind == publication.Mixed && result.Record.ReleaseMode != release.ByRevert {
+		result.Message += "\nПродолжить выпуск опубликованного состава: shipctl deploy <ID> или shipctl ship."
+	}
 	return result.Message, err
 }
 
@@ -125,9 +129,17 @@ type mainPublicationOptions struct {
 	renew          bool
 	explicitDeploy bool
 	revert         *verifiedRevert
+	rollback       bool
 }
 
 func publishMain(root, main string, options mainPublicationOptions) (publication.Result, error) {
+	cfg, err := loadDeployConfig(root)
+	if err != nil {
+		return publication.Result{}, err
+	}
+	if releaseByPush(cfg) && options.explicitDeploy {
+		return publication.Result{}, fmt.Errorf("на проекте с выпуском по пушу команда проверки берётся из deploy_check")
+	}
 	resume := options.revert != nil && options.revert.RemoteKey != ""
 	validateQueue := func(s *publication.Snapshot, b *board, destination publication.Destination) error {
 		revert := options.revert
@@ -176,6 +188,24 @@ func publishMain(root, main string, options mainPublicationOptions) (publication
 			if err := guardAttempt(root); err != nil {
 				return err
 			}
+			switch {
+			case options.rollback:
+				s.ReleaseMode = release.ByRevert
+			case releaseByPush(cfg):
+				s.ReleaseMode = release.ByPush
+			default:
+				s.ReleaseMode = release.ByCommand
+			}
+			if !options.rollback {
+				pending, err := pendingPublication(root, main)
+				if err != nil {
+					return err
+				}
+				if pending != nil {
+					return fmt.Errorf("публикация ждёт завершения выпуска %s (%s): shipctl ship", pending.ID, pending.PublishedSHA)
+				}
+			}
+
 			if err := publicationTasks(root, s, b, options.explicitDeploy); err != nil {
 				return err
 			}

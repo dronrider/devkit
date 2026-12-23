@@ -97,7 +97,17 @@ confirm = "manual"
 trace = "pushed"
 after = ["ship"]
 
+[deploy]
+title = "выкат"
+skill = "board-ship"
+by = "сам"
+confirm = "auto"
+trace = "deployed"
+after = ["push"]
+
 [verify]
+after = ["deploy"]
+accept = ["agent", "mixed"]
 title = "проверка"
 skill = "board-task"
 by = "субагент"
@@ -107,6 +117,7 @@ trace = "verify"
 gate = ["close"]
 
 [accept]
+after = ["verify"]
 title = "приёмка"
 skill = "board-task"
 by = "человек"

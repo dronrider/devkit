@@ -589,6 +589,10 @@ exec %q "$@"
 	if got := gitT(t, bare, "rev-parse", "main"); got != rollback {
 		t.Fatalf("первый запрос не принят: %s", got)
 	}
+	if _, err := cmdShip(root, ShipParams{}); err == nil || !strings.Contains(err.Error(), "shipctl revert XR-009 --resume") {
+		t.Fatalf("обычный выпуск обошёл защищённый путь компенсации: %v", err)
+	}
+
 	if msg, err := cmdRevert(root, resume); err != nil || !strings.Contains(msg, "плейбуку проекта") {
 		t.Fatalf("подтверждённый по origin откат не завершился: %s, %v", msg, err)
 	}

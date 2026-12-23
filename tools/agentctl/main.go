@@ -136,6 +136,7 @@ const usageText = `agentctl: выбор исполнителя под задач
                           для копии в проект, show --template печатает этапы
                           шаблона по порядку: кто ведёт, какой след остаётся,
                           какие ворота его спрашивают
+  continuation <ID> --json   обработать событие привязанного запуска из stdin
   plan next <ID> [--json]  прочитать доступный переход и причину ожидания
   plan record <ID> <этап> --progress <отпечаток> --outcome started|passed|failed
               --note <результат>  записать явный результат работы
@@ -539,6 +540,16 @@ func main() {
 		}
 		logRun(code)
 		os.Exit(code)
+	case "continuation":
+		fs := flag.NewFlagSet("continuation", flag.ExitOnError)
+		dir := fs.String("C", gdir, "стартовая директория")
+		asJSON := fs.Bool("json", false, "обмен JSON v1")
+		pos := frame.ParseArgs(fs, args[1:])
+		needArgs(pos, 1, 1, "continuation <ID> --json")
+		if !*asJSON {
+			fail(fmt.Errorf("нужен флаг --json"))
+		}
+		msg, err = cmdContinuation(*dir, pos[0], os.Stdin)
 	case "plan":
 		// Просмотр плана задачи ищет доску от стартовой директории. План
 		// сессии хранится в домашнем каталоге процесса. Сессия без задачи

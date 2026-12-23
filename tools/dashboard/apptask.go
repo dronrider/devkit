@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dronrider/devkit/internal/continuation"
 	"github.com/dronrider/devkit/internal/mainchat"
 	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/taskstate"
@@ -306,25 +307,33 @@ func appTaskProbeStatus(raw json.RawMessage, thread, turn string, callErr error)
 }
 
 type appTask struct {
-	sid        string
-	root       string
-	task       string
-	home       string
-	dir        string
-	listener   net.Listener
-	token      string
-	launched   chan struct{}
-	ready      chan error
-	stop       chan struct{}
-	once       sync.Once
-	lifecycle  sync.Mutex
-	turnMu     sync.Mutex
-	changed    chan struct{}
-	pid        int
-	recover    bool
-	replyOnce  bool
-	replyClaim string
-	firstClaim string
+	planBinding  *continuation.Binding
+	planClient   *appChat
+	planPass     bool
+	planSettled  bool
+	planWaiting  bool
+	resumePlan   bool
+	explicitPlan bool
+	lastTurn     string
+	sid          string
+	root         string
+	task         string
+	home         string
+	dir          string
+	listener     net.Listener
+	token        string
+	launched     chan struct{}
+	ready        chan error
+	stop         chan struct{}
+	once         sync.Once
+	lifecycle    sync.Mutex
+	turnMu       sync.Mutex
+	changed      chan struct{}
+	pid          int
+	recover      bool
+	replyOnce    bool
+	replyClaim   string
+	firstClaim   string
 
 	allowUIClassification bool
 }
@@ -358,7 +367,16 @@ func (s *server) appTaskClose(a *appTask) {
 		}
 		a.lifecycle.Lock()
 		defer a.lifecycle.Unlock()
+		client := a.planClient
 		s.appDrop(a.sid, "конвейер задачи остановлен")
+		if client != nil && client.proc.gone() && a.planBinding != nil {
+			_, err := a.continuation("event", a.planBinding, &continuation.Event{
+				Kind: "retired", ID: "retired:" + strconv.Itoa(a.pid),
+			})
+			if err != nil {
+				s.logf("окончание остановленного запуска %s не записано: %v", a.task, err)
+			}
+		}
 		if err := s.chatStoreUpdate(a.sid, func(st chatStore) chatStore {
 			st.TaskRun = false
 			return st
@@ -405,8 +423,18 @@ func (s *server) appTaskServe(a *appTask, p *Project) {
 		if err != nil {
 			return
 		}
+		a.planPass, a.planSettled, a.planWaiting = false, false, false
 		err = s.appTaskPass(a, p, conn)
 		code, why := 0, ""
+		if a.planPass {
+			code = appTaskPlanTurn
+		}
+		if a.planSettled {
+			code = appTaskPlanSettled
+		}
+		if a.planWaiting {
+			code = appTaskPlanWait
+		}
 		if err != nil {
 			code, why = 75, err.Error()
 			// Keep ownership until this run's client is retired. The exit
@@ -423,6 +451,9 @@ func (s *server) appTaskServe(a *appTask, p *Project) {
 		json.NewEncoder(conn).Encode(map[string]any{"code": code, "error": why})
 		conn.Close()
 		if err == nil {
+			if a.planSettled {
+				return
+			}
 			continue
 		}
 		select {
@@ -497,6 +528,7 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 			return err
 		}
 	}
+	a.planClient = c
 	recovering := a.recover && req.Order == appTaskRecoveryOrder
 	if recovering {
 		if err := s.appTaskRecoveryGuard(p, a.sid, st); err != nil {
@@ -527,6 +559,31 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	case <-a.stop:
 		return errors.New("конвейер задачи остановлен")
 	default:
+	}
+	var assignment *continuation.Assignment
+	if !req.ClassifyUI {
+		order, assignment, err = s.appTaskPlanOrder(a, c, order, queued)
+		if err != nil {
+			return err
+		}
+		if order == "" {
+			if a.planWaiting {
+				select {
+				case a.ready <- nil:
+				default:
+				}
+				return nil
+			}
+			if err := s.appTaskPlanPause(a); err != nil {
+				return err
+			}
+			a.planSettled = true
+			select {
+			case a.ready <- nil:
+			default:
+			}
+			return nil
+		}
 	}
 	var queuedModel string
 	if queued.ID != "" {
@@ -563,6 +620,10 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 		}
 		params["clientUserMessageId"] = queued.ID
 	} else {
+		if assignment != nil {
+			params["clientUserMessageId"] = assignment.ID
+
+		}
 		s.appSayRecord(a.sid, order)
 	}
 	turnID, err := s.appRequestTurn(c, start, params, nil)
@@ -575,6 +636,9 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 	}
 	if turnID == "" {
 		return errors.New("клиент не назвал ID хода конвейера")
+	}
+	if err := a.checkpoint(turnID, false, assignment); err != nil {
+		return err
 	}
 	if queued.ID != "" {
 		if err = s.appTaskQueueFeed(a.sid, queued); err != nil {
@@ -610,21 +674,40 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 			return err
 		}
 	}
+	if err := a.checkpoint(turnID, true, assignment); err != nil {
+		return err
+	}
 	s.appTaskRecoveryProgress(a.sid, a.root, a.task, a.pid)
 	return nil
 }
 
 func (s *server) startAppTask(w http.ResponseWriter, p *Project, id string, h *Harness, tier, effort, order string, allowUIClassification bool) {
+	if bind := s.mainChatBind(id); bind.Chat != "" && bind.Project == p.Name && bind.Source == mainchat.ByWork {
+		current := s.chatStoreRead(bind.Chat)
+		if current.Task == id && current.Project == p.Name && current.Thread != "" && current.Harness == h.Name {
+			probe := &appTask{sid: bind.Chat, root: p.Path, task: id, home: realHomeFn()}
+			res, err := probe.continuation("status", nil, nil)
+			if err == nil && res.Binding != nil {
+				if effort != "" {
+					current.CxEffort = effort
+				}
+				s.raiseAppTask(w, p, bind.Chat, current, h, tier, order, appTaskStartOptions{resumePlan: true}, appTaskMessage{})
+				return
+			}
+		}
+	}
 	sid := "as" + msgID()
 	st := chatStore{Task: id, Project: p.Name, Model: h.tierModel(tier), Harness: h.Name, Protocol: h.Protocol, TaskRun: true, CxEffort: effort, Born: s.now().Unix()}
-	s.raiseAppTask(w, p, sid, st, h, tier, order, appTaskStartOptions{allowUIClassification: allowUIClassification}, appTaskMessage{})
+	s.raiseAppTask(w, p, sid, st, h, tier, order, appTaskStartOptions{explicitPlan: true, allowUIClassification: allowUIClassification}, appTaskMessage{})
 }
 
 type appTaskStartOptions struct {
-	replyOnce bool
-	recover   bool
-	handoff   string
-	retryRun  string
+	resumePlan   bool
+	explicitPlan bool
+	replyOnce    bool
+	recover      bool
+	handoff      string
+	retryRun     string
 
 	allowUIClassification bool
 }
@@ -689,8 +772,11 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 		os.RemoveAll(dir)
 		return fail(err)
 	}
-	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIClassification: options.allowUIClassification}
+	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), resumePlan: options.resumePlan, explicitPlan: options.explicitPlan, launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIClassification: options.allowUIClassification}
 	q.ContinueStopped, q.ExpectedRun = replyOnce, st.TaskRunID
+	if options.resumePlan {
+		q.ExpectedRun = ""
+	}
 	q.AllowUIClassification = options.allowUIClassification
 	q.AppServer = &taskhead.AppServerCarrier{ReplyOnce: replyOnce, Chat: sid, Recover: recover, Command: []string{"python3", taskRunPath(s.cfg.Roots), "--app-turn-client", socket, a.token}}
 	if recover {
@@ -726,7 +812,7 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 	}
 	s.appTasks[sid] = a
 	s.appMu.Unlock()
-	if replyOnce || recover {
+	if replyOnce || recover || options.resumePlan {
 		if live := s.appLive(sid); live != nil && live.busyNow() {
 			s.appMu.Lock()
 			delete(s.appTasks, sid)

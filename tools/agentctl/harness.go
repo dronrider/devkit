@@ -128,6 +128,7 @@ var profileSchema = []sectionSpec{
 // оси, обязан читаться и дальше, а отсутствие секции значит сегодняшнюю полную
 // вклейку правил.
 var optionalSchema = []sectionSpec{
+	{"continuation", []keySpec{{"adapter", subtoml.KindStr}, {"modes", subtoml.KindArr}}},
 	{"chat", []keySpec{{"models", subtoml.KindArr}}},
 	{"skills", []keySpec{{"dir", subtoml.KindStr}, {"format", subtoml.KindStr}, {"discovery", subtoml.KindStr}}},
 	// Голова задачи (DK-931): чем её поднимает taskctl run. Читает секцию

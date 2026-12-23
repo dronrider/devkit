@@ -160,6 +160,9 @@ func (s *server) appTaskNextOrder(a *appTask, p *Project, c *appChat, order stri
 }
 
 func (s *server) appTaskRecoveryKeeper(stop <-chan struct{}) {
+	if err := s.appTaskRecoveryPass(stop, true); err != nil {
+		s.logf("восстановление сохранённых запусков Codex: %v", err)
+	}
 	path := filepath.Join(realHomeFn(), ".devkit", "app-task-tick")
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -208,6 +211,10 @@ func (s *server) appTaskRecoveryStore(sid string) (chatStore, error) {
 }
 
 func (s *server) appTaskRecoveryTick(stop <-chan struct{}) error {
+	return s.appTaskRecoveryPass(stop, false)
+}
+
+func (s *server) appTaskRecoveryPass(stop <-chan struct{}, plansOnly bool) error {
 	dir := chatStoreDir(s.cfg.Home)
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -236,12 +243,26 @@ func (s *server) appTaskRecoveryTick(stop <-chan struct{}) error {
 		if !ok || s.appTaskFind(sid, p.Path, st.Task) != nil {
 			continue
 		}
+		if plansOnly {
+			probe := &appTask{sid: sid, root: p.Path, task: st.Task, home: realHomeFn()}
+			res, readErr := probe.continuation("status", nil, nil)
+			if readErr != nil {
+				failures = errors.Join(failures, readErr)
+				continue
+			}
+			if res.Binding == nil {
+				continue
+			}
+		}
 		err = s.appTaskRecover(p, sid)
 		if errors.Is(err, errAppTaskRecoveryRead) {
 			failures = errors.Join(failures, err)
 		} else if err != nil && !errors.Is(err, chat.ErrLocked) {
 			s.logf("восстановление Codex %s: %v", sid, err)
 		}
+	}
+	if plansOnly {
+		return failures
 	}
 	return errors.Join(failures, s.appTaskHandoffTick(stop))
 }

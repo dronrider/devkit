@@ -46,6 +46,7 @@ PROFILE_SCHEMA = (
 # оси, обязан читаться и дальше, а отсутствие секции значит сегодняшнюю полную
 # вклейку правил.
 OPTIONAL_SCHEMA = (
+    ("continuation", (("adapter", STR), ("modes", ARR))),
     ("chat", (("models", ARR),)),
     ("skills", (("dir", STR), ("format", STR), ("discovery", STR))),
     # Голова задачи (DK-931): чем её поднимает taskctl run. Читает секцию

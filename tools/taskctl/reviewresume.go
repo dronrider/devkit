@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/dronrider/devkit/internal/chat"
@@ -15,9 +16,10 @@ import (
 )
 
 type reviewResume struct {
-	Order string `json:"order,omitempty"`
-	Stop  bool   `json:"stop,omitempty"`
-	Wait  bool   `json:"wait,omitempty"`
+	Order            string                        `json:"order,omitempty"`
+	Stop             bool                          `json:"stop,omitempty"`
+	Wait             bool                          `json:"wait,omitempty"`
+	ObservationNeeds []reviewaudit.ObservationNeed `json:"observation_needs,omitempty"`
 }
 
 func cmdReviewResume(root, start, id string) (string, error) {
@@ -98,7 +100,7 @@ func reviewResumeForOwner(root, start, id, home string, owner int) (string, erro
 		return "", err
 	}
 	state.State.Review = nil
-	if attempts.Attempts > 0 {
+	if attempts.Attempts > 0 || attempts.Observations != nil {
 		state.State.Review = &attempts
 	}
 	if err := state.Save(); err != nil {
@@ -158,8 +160,8 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 	if err != nil {
 		return reviewResume{}, err
 	}
-	scope, progress, auditErr := reviewaudit.ResumeCheck(code, path, id, levelSHA)
-	if levelSHA != "" && scope == "" {
+	audit, auditErr := reviewaudit.ResumeCheck(code, path, id, levelSHA)
+	if levelSHA != "" && audit.Scope == "" {
 		return reviewResume{}, nil
 	}
 	if auditErr == nil && len(findings) == 0 {
@@ -167,6 +169,26 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 		return reviewResume{}, nil
 	}
 
+	var requests []reviewaudit.ObservationNeed
+	if tree == code {
+		requests = reserveReviewObservations(audit.ObservationScope, audit.Observations, attempts)
+	}
+	result := reviewResume{ObservationNeeds: audit.Observations}
+	var order strings.Builder
+	fmt.Fprintf(&order, "Продолжение ревью %s в дереве %s.", id, tree)
+	if audit.OnlyObserver && tree == code && len(findings) == 0 {
+		if len(requests) != 0 {
+			writeObservationOrder(&order, id, requests)
+		} else {
+			fmt.Fprintf(&order, " Аудит ждёт независимого наблюдения. После восстановления службы запусти agentctl attest %s --required.", id)
+			writeObservationNeeds(&order, audit.Observations)
+			result.Wait = true
+		}
+		result.Order = order.String()
+		return result, nil
+	}
+
+	scope, progress := audit.Scope, audit.Progress
 	newScope := scope != "" && scope != attempts.Scope
 	if attempts.Attempts == 0 || (scope != "" && !newScope && progress > attempts.Best) || len(findings) < attempts.OpenFindings {
 		attempts.Stalled = 0
@@ -183,8 +205,6 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 		attempts.Attempts++
 	}
 	attempts.OpenFindings = len(findings)
-	var order strings.Builder
-	fmt.Fprintf(&order, "Продолжение ревью %s в дереве %s.", id, tree)
 	switch {
 	case stop:
 		fmt.Fprintf(&order, " Бюджет продолжения аудита исчерпан (попыток %d, без продвижения %d).", attempts.Attempts, attempts.Stalled)
@@ -201,5 +221,66 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 	if auditErr != nil {
 		fmt.Fprintf(&order, "\nДиагностика audit-check:\n%s\nСохрани актуальные доказательства. Если снимок устарел, обнови его через review audit --refresh и перенеси доказательства после сверки с новым кодом. Перед clean выполни полный audit-check.", auditErr)
 	}
-	return reviewResume{Order: order.String(), Stop: stop}, nil
+	if len(requests) != 0 {
+		writeObservationOrder(&order, id, requests)
+		stop = false
+	}
+	result.Order, result.Stop = order.String(), stop
+	return result, nil
+}
+
+func reserveReviewObservations(scope string, needs []reviewaudit.ObservationNeed, attempts *taskstate.ReviewRecovery) []reviewaudit.ObservationNeed {
+	if scope == "" {
+		return nil
+	}
+	if len(needs) == 0 {
+		attempts.Observations = nil
+		return nil
+	}
+	recovery := attempts.Observations
+	if recovery == nil || recovery.Scope != scope || recovery.Causes == nil {
+		recovery = &taskstate.ReviewObservationRecovery{Scope: scope, Causes: make(map[string][]taskstate.ReviewObservationTarget)}
+		attempts.Observations = recovery
+	}
+	var requests []reviewaudit.ObservationNeed
+	for _, need := range needs {
+		key := need.Rule + "/" + need.Code
+		request := need
+		request.Targets = nil
+		for _, target := range need.Targets {
+			ref := taskstate.ReviewObservationTarget{Object: target.Object, Check: target.Check, Location: target.Location}
+			if !slices.Contains(recovery.Causes[key], ref) {
+				recovery.Causes[key] = append(recovery.Causes[key], ref)
+				request.Targets = append(request.Targets, target)
+			}
+		}
+		if len(request.Targets) != 0 {
+			requests = append(requests, request)
+		}
+	}
+	return requests
+}
+
+func writeObservationOrder(order *strings.Builder, id string, requests []reviewaudit.ObservationNeed) {
+	order.WriteString("\nЗапусти штатного независимого наблюдателя в дереве аудита. Передай результат через его подписанный пакет.\n")
+	fmt.Fprintf(order, "agentctl attest %s --required", id)
+	var objects []string
+	for _, request := range requests {
+		for _, target := range request.Targets {
+			if !slices.Contains(objects, target.Object) {
+				objects = append(objects, target.Object)
+				fmt.Fprintf(order, " --object '%s'", strings.ReplaceAll(target.Object, "'", "'\"'\"'"))
+			}
+		}
+	}
+	writeObservationNeeds(order, requests)
+}
+
+func writeObservationNeeds(order *strings.Builder, needs []reviewaudit.ObservationNeed) {
+	for _, need := range needs {
+		fmt.Fprintf(order, "\n%s / %s: %s %s", need.Rule, need.Code, need.Message, need.Next)
+		for _, target := range need.Targets {
+			fmt.Fprintf(order, "\n  %s / %s (%s)", target.Object, target.Check, target.Location)
+		}
+	}
 }

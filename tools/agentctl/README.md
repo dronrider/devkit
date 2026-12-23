@@ -2779,6 +2779,12 @@ python3 ~/projects/devkit/tools/devkitctl/devkitctl.py update
 
 ### Протокол наблюдателя
 
+Команда `agentctl attest <ID> --required` ограничивает запуск целями с
+подтверждённым ограничением анализатора. Повторяемый флаг `--object`
+вместе с `--required` выбирает точные ключи из `observation_needs`
+команды `audit-progress --json`. Так `review resume` может отправить
+только вновь назначенные цели, сохраняя ещё открытые независимые проверки.
+
 Адаптер запускается из своего каталога без аргументов, с PATH=/usr/bin:/bin.
 В stdin приходит один JSON с полями `assignment` (случайный идентификатор),
 `role` (review), `task`, `commit`, `model`, `harness`, `effort` и `targets`

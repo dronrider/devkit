@@ -283,6 +283,7 @@ class AuditProgressTest(unittest.TestCase):
         self.assertEqual(repeated, jobs)
         partial = (self.project / "review.partial.md").read_text()
         self.assertIn("hard_link_publication", partial)
+        self.assertIn('"observation_needs"', partial)
         self.assertIn("Подпроверки с ограничением анализатора: 1", partial)
 
     def test_targets_damage_defers_inventory_until_other_files(self):

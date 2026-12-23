@@ -817,7 +817,7 @@ func validateSnapshot(root, path, auditPath string, r, now Report, id string) er
 
 func checkRuleVerdict(rr Rule) error {
 	if rr.Result != "checked" {
-		return fmt.Errorf("правило %s не завершено или нарушено (%s)", rr.ID, rr.Result)
+		return &ruleVerdictIssue{rule: rr.ID, result: rr.Result}
 	}
 	if strings.TrimSpace(rr.Reason) == "" {
 		return fmt.Errorf("у правила %s нет основания вывода", rr.ID)
@@ -846,6 +846,15 @@ func checkRuleVerdict(rr Rule) error {
 		return fmt.Errorf("применимость правила %s не разобрана", rr.ID)
 	}
 	return nil
+}
+
+type ruleVerdictIssue struct {
+	rule   string
+	result string
+}
+
+func (e *ruleVerdictIssue) Error() string {
+	return fmt.Sprintf("правило %s не завершено или нарушено (%s)", e.rule, e.result)
 }
 
 func checkArchitecture(a Architecture) error {

@@ -31,6 +31,7 @@ func nameConclusionError(code, format string, args ...any) error {
 
 type nameAnalyzerIssue struct {
 	code    string
+	at      string
 	message string
 	next    string
 }
@@ -238,7 +239,15 @@ func checkNameEntry(e Evidence, declaration string, words []string, source *evid
 	}
 	switch e.Result {
 	case "pending":
-		return checkPendingName(e, declaration, source)
+		if err := checkPendingName(e, declaration, source); err != nil {
+			return err
+		}
+		at := e.Facts["question"][0].Location
+		if e.Check == "writes" && e.Kind != "missing_file" && isGoRef(declaration) &&
+			newQueryGoSource(source).nameHardLinkAt(declaration, nameObjectSymbol(e.Object), &WriteEvidence{WriteAt: at}) {
+			return namePublicationAnalyzerIssue(at)
+		}
+		return nil
 	case "not_applicable":
 		if e.Check == "writes" && isGoRef(declaration) {
 			if err := checkNameObjectNoWrites(e, declaration, words, source); err != nil {

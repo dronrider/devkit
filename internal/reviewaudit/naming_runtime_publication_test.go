@@ -151,6 +151,10 @@ func TestRuntimePublicationUsesObservedFileAndOccupiedControl(t *testing.T) {
 	cache := publicationGoCache(t)
 	root, path, commit, entry := publicationAuditFixture(t)
 	assertTargetCheck(t, Validate(root, path, "XR-1"), "os.Link")
+	resume, resumeErr := ResumeCheck(root, path, "XR-1", "")
+	if resumeErr == nil || !resume.OnlyObserver || len(resume.Observations) != 1 {
+		t.Fatalf("причина до наблюдения: %+v, %v", resume, resumeErr)
+	}
 	assignedCommit, targets, err := RuntimeTargets(root, "XR-1")
 	if err != nil || assignedCommit != commit || len(targets) != 1 ||
 		targets[0] != (RuntimeTarget{Object: entry.Object, Check: "writes", Observation: runtimeHardLinkObservation, Location: entry.Location}) {
@@ -214,6 +218,10 @@ func TestRuntimePublicationUsesObservedFileAndOccupiedControl(t *testing.T) {
 		t.Fatalf("квитанция не записана: %+v, %v", result, err)
 	}
 	assertTargetCheck(t, Validate(root, path, "XR-1"), "")
+	resume, resumeErr = ResumeCheck(root, path, "XR-1", "")
+	if resumeErr != nil || resume.OnlyObserver || len(resume.Observations) != 0 {
+		t.Fatalf("прежняя причина после принятия квитанции: %+v, %v", resume, resumeErr)
+	}
 	if _, remaining, err := RuntimeTargets(root, "XR-1"); err != nil || len(remaining) != 0 {
 		t.Fatalf("назначение осталось открытым: %v, %v", remaining, err)
 	}
@@ -237,6 +245,11 @@ func TestRuntimePublicationUsesPendingCallAndOwnBatch(t *testing.T) {
 		"question": {{Location: candidate.Location, Text: "Как прочитать файл после публикации?"}},
 	}
 	save(t, path, report)
+	resume, resumeErr := ResumeCheck(root, path, "XR-1", "")
+	if resumeErr == nil || resume.OnlyObserver || len(resume.Observations) != 1 ||
+		len(resume.Observations[0].Targets) != 1 || resume.Observations[0].Targets[0].Object != candidate.Object {
+		t.Fatalf("результат функции должен остаться отдельной работой: %+v, %v", resume, resumeErr)
+	}
 	sha, targets, err := RuntimeTargets(root, "XR-1")
 	batches := RuntimeBatches(targets)
 	if err != nil || sha != commit || len(batches) != 2 || len(batches[0]) != 1 || len(batches[1]) != 1 {
@@ -265,7 +278,7 @@ func TestAgentctlAttestRecordsPublication(t *testing.T) {
 	}
 	entry, run := publicationFixturePacket(t, root, commit, candidate, cache)
 	setPublicationPayload(t, entry, run)
-	runRuntimeFixtureCLI(t, root, path, publicationFixtureKey(t), commit, targets, []Evidence{entry})
+	runRuntimeFixtureCLI(t, root, path, publicationFixtureKey(t), commit, targets, []Evidence{entry}, "--required", "--object", entry.Object)
 	assertTargetCheck(t, Validate(root, path, "XR-1"), "")
 	gitT(t, root, "add", "--", path)
 	gitT(t, root, "commit", "-qm", "record publication receipt")

@@ -132,8 +132,8 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 	source := evidenceSource{root: root, reportPath: path, taskID: id, base: snapshot.BaseSHA, files: files, cache: make(map[string][]string)}
 	for _, entry := range rule.Evidence {
 		target := RuntimeTarget{Object: entry.Object, Check: entry.Check}
-		if site := runtimeHardLinkSite(entry, scope.declarations[entry.Object], symbols[entry.Object], &source); site != "" {
-			target.Observation, target.Location = runtimeHardLinkObservation, site
+		if issue := runtimeAnalyzerIssue(entry, scope.declarations[entry.Object], symbols[entry.Object], &source); issue != nil {
+			target.Observation, target.Location = issue.code, issue.at
 			scope.targets = append(scope.targets, target)
 		} else if entry.Result == "pending" && (entry.Check == "writes" || entry.Check == "result") {
 			scope.targets = append(scope.targets, target)
@@ -153,23 +153,19 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 	return scope, nil
 }
 
-func runtimeHardLinkSite(entry Evidence, declaration, symbol string, source *evidenceSource) string {
+func runtimeAnalyzerIssue(entry Evidence, declaration, symbol string, source *evidenceSource) *nameAnalyzerIssue {
 	if entry.Check != "writes" || !isGoRef(declaration) {
-		return ""
+		return nil
 	}
-	if entry.Result == "checked" && entry.WriteEvidence != nil && entry.WriteEvidence.File != nil {
-		err := checkNameEntry(entry, declaration, identifierWords(symbol), source)
-		if err != nil && onlyNameAnalyzerBlockers(entry.Check, err) {
-			return entry.WriteEvidence.WriteAt
-		}
+	if entry.Result != "pending" && (entry.Result != "checked" || entry.WriteEvidence == nil || entry.WriteEvidence.File == nil) {
+		return nil
 	}
-	if entry.Result == "pending" && checkPendingName(entry, declaration, source) == nil {
-		at := entry.Facts["question"][0].Location
-		if newQueryGoSource(source).nameHardLinkAt(declaration, symbol, &WriteEvidence{WriteAt: at}) {
-			return at
-		}
+	err := checkNameEntry(entry, declaration, identifierWords(symbol), source)
+	var issue *nameAnalyzerIssue
+	if errors.As(err, &issue) && issue.at != "" && onlyNameAnalyzerBlockers(entry.Check, err) {
+		return issue
 	}
-	return ""
+	return nil
 }
 
 func checkRuntimeReportPath(path string) error {

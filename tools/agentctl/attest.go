@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -182,7 +183,7 @@ func signRuntimePayload(ctx context.Context, key, socket string, data []byte) (s
 	return string(signature), nil
 }
 
-func cmdAttest(root, id, signingSocket string) (string, error) {
+func cmdAttest(root, id, signingSocket string, required bool, objects []string) (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
@@ -209,6 +210,12 @@ func cmdAttest(root, id, signingSocket string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if required {
+		targets = requiredRuntimeTargets(targets, objects)
+		if len(targets) == 0 {
+			return "", errors.New("для выбранных целей нет открытых проверок с ограничением анализатора")
+		}
+	}
 	if len(targets) == 0 {
 		return "", errors.New("нет открытых проверок записи или результата")
 	}
@@ -230,6 +237,12 @@ func cmdAttest(root, id, signingSocket string) (string, error) {
 		return reviewaudit.AttestRuntime(root, batch.Task, batch.Commit, policy.Runner, batch.Targets, evidence, func(data []byte) (string, error) {
 			return signRuntimePayload(ctx, policy.PublicKey, signingSocket, data)
 		})
+	})
+}
+
+func requiredRuntimeTargets(targets []reviewaudit.RuntimeTarget, objects []string) []reviewaudit.RuntimeTarget {
+	return slices.DeleteFunc(targets, func(target reviewaudit.RuntimeTarget) bool {
+		return target.Observation == "" || len(objects) != 0 && !slices.Contains(objects, target.Object)
 	})
 }
 

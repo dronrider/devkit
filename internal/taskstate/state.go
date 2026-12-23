@@ -45,11 +45,23 @@ type State struct {
 
 // ReviewRecovery keeps the retry budget across review workers and restarts.
 type ReviewRecovery struct {
-	Attempts     int    `json:"attempts"`
-	Stalled      int    `json:"stalled"`
-	Best         int    `json:"best"`
-	OpenFindings int    `json:"openFindings"`
-	Scope        string `json:"scope,omitempty"`
+	Attempts     int                        `json:"attempts"`
+	Stalled      int                        `json:"stalled"`
+	Best         int                        `json:"best"`
+	OpenFindings int                        `json:"openFindings"`
+	Scope        string                     `json:"scope,omitempty"`
+	Observations *ReviewObservationRecovery `json:"observations,omitempty"`
+}
+
+type ReviewObservationRecovery struct {
+	Scope  string                               `json:"scope"`
+	Causes map[string][]ReviewObservationTarget `json:"causes"`
+}
+
+type ReviewObservationTarget struct {
+	Object   string `json:"object"`
+	Check    string `json:"check"`
+	Location string `json:"location"`
 }
 
 type Guard struct {

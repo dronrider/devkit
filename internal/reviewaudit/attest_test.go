@@ -64,7 +64,7 @@ func TestAgentctlAttestRecordsIndependentObservation(t *testing.T) {
 	runRuntimeFixtureCLI(t, root, path, key, previous, targets, packet)
 }
 
-func runRuntimeFixtureCLI(t *testing.T, root, path, key, previous string, targets []RuntimeTarget, packet []Evidence) {
+func runRuntimeFixtureCLI(t *testing.T, root, path, key, previous string, targets []RuntimeTarget, packet []Evidence, flags ...string) {
 	t.Helper()
 	write(t, filepath.Join(root, "docs", "TASKS.md"), `## In progress
 
@@ -127,7 +127,7 @@ max = "fixture-max"
 		t.Fatalf("сборка agentctl: %v\n%s", err, out)
 	}
 	socket := startRuntimeFixtureAgent(t, key)
-	cmd := exec.CommandContext(ctx, bin, "attest", "XR-1")
+	cmd := exec.CommandContext(ctx, bin, append([]string{"attest", "XR-1"}, flags...)...)
 	cmd.Dir = root
 	cmd.Env = []string{
 		"HOME=" + home, "DEVKIT_HOME=" + devkit, "DEVKIT_HARNESS=claude-code", "PATH=/usr/bin:/bin",

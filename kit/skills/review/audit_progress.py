@@ -59,7 +59,8 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
             for fact in entry.get('facts', {}).get('question', []):
                 text += [fact.get('text', ''), ""]
     text += ["## Незакрытые проверки", "", "```json",
-             json.dumps({k: latest.get(k, []) for k in ('open_files', 'issues', 'unassigned', 'inventory_issues')},
+             json.dumps({k: latest.get(k, []) for k in ('open_files', 'issues', 'unassigned', 'inventory_issues',
+                                                       'observation_needs')},
                         ensure_ascii=False, indent=2), "```", ""]
     destination = summary if not summary.exists() else summary.with_name(summary.stem + '.partial' + summary.suffix)
     destination.parent.mkdir(parents=True, exist_ok=True)

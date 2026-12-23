@@ -312,6 +312,153 @@ func TestReviewResumeUsesCurrentAuditAndStopsAtBudget(t *testing.T) {
 	}
 }
 
+func TestReviewResumeRoutesRequiredObservationOnce(t *testing.T) {
+	root := setup(t)
+	const id = "XR-005"
+	gitSetup(t, root)
+	path := completeReviewAudit(t, root, id)
+	gitCommitFiles(t, root, "публикация", map[string]string{"publication.go": `package sample
+import "os"
+func writePath(temp, path string) {
+	if err := os.Link(temp, path); err != nil {
+		panic(err)
+	}
+}
+`})
+	if _, err := reviewaudit.Create(root, path, id, "HEAD^", true); err != nil {
+		t.Fatal(err)
+	}
+	fillReviewAudit(t, path)
+	var report reviewaudit.Report
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(body, &report); err != nil {
+		t.Fatal(err)
+	}
+	const at = "publication.go:4"
+	var object string
+	for i := range report.Rules {
+		rule := &report.Rules[i]
+		if rule.ID != "common-style:STYLE-001" {
+			continue
+		}
+		target := rule.Targets[0]
+		object = target.Object
+		word := "Path"
+		rule.Applicability, rule.Result = "applicable", "pending"
+		rule.Evidence = []reviewaudit.Evidence{
+			{Object: object, Check: "meaning", Result: "checked", Location: target.Location,
+				Symbol: target.Symbol, Observation: "Записывает файл по пути.", WordChecks: []reviewaudit.WordCheck{
+					{Word: "write", Meaning: "пишет", Fact: "вызывает os.Link", Location: at, Result: "checked"},
+					{Word: word, Meaning: "путь назначения", Fact: "передаёт path в os.Link", Location: at, Result: "checked"},
+				}},
+			{Object: object, Check: "result", Result: "not_applicable", Location: target.Location, Observation: "Функция без результата."},
+			{Object: object, Check: "writes", Result: "checked", Location: at, Observation: "Использован конечный путь.",
+				ObjectComparison: &reviewaudit.NameObjectComparison{Expected: []string{word}, Actual: "path", ActualAt: at},
+				WriteEvidence: &reviewaudit.WriteEvidence{Word: &word, Target: "path", Value: "os.Link(temp, path)", WriteAt: at,
+					File: &reviewaudit.NameFileWrite{Path: "path", Role: "destination"}}},
+		}
+	}
+	save := func() {
+		t.Helper()
+		body, err := json.Marshal(report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, body, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	home, owner := os.Getenv("HOME"), os.Getpid()
+	main := stage.MainRoot(root)
+	atTime := time.Now()
+	if err := stage.Put(home, main, id, stage.Stage{Kind: stage.Review, Start: atTime.Add(-time.Minute), End: atTime}); err != nil {
+		t.Fatal(err)
+	}
+	lock := taskhead.LockPath(home, id)
+	if err := taskhead.Take(lock, owner); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { taskhead.Release(lock, owner) })
+	resume := func() reviewResume {
+		t.Helper()
+		body, err := reviewResumeForOwner(root, root, id, home, owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out reviewResume
+		if err := json.Unmarshal([]byte(body), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	assertReserved := func() {
+		t.Helper()
+		state, err := taskstate.Acquire(home, main, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer state.Close()
+		recovery := state.State.Review
+		if recovery == nil || recovery.Attempts != 0 || recovery.Observations == nil ||
+			len(recovery.Observations.Causes) != 1 {
+			t.Fatalf("изменился счётчик ревью или потеряно назначение наблюдателю: %+v", recovery)
+		}
+	}
+	first := resume()
+	if first.Wait || first.Stop || !strings.Contains(first.Order, "agentctl attest XR-005 --required") ||
+		!strings.Contains(first.Order, object) {
+		t.Fatalf("нужно одно назначение наблюдателю: %+v", first)
+	}
+	assertReserved()
+	for range 2 {
+		again := resume()
+		if !again.Wait || again.Stop || !strings.Contains(again.Order, object) {
+			t.Fatalf("повтор без новых условий назначил работу: %+v", again)
+		}
+		assertReserved()
+	}
+	observerPolicy := filepath.Join(home, ".devkit", "style-runtime.json")
+	if err := os.WriteFile(observerPolicy, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	configured := resume()
+	if configured.Wait || configured.Stop || !strings.Contains(configured.Order, "agentctl attest XR-005 --required") {
+		t.Fatalf("изменение настроек не обновило назначение: %+v", configured)
+	}
+	assertReserved()
+	report.Architecture.Result = "pending"
+	save()
+	other := resume()
+	if other.Wait || other.Stop || !strings.Contains(other.Order, "архитектурная оценка не завершена") ||
+		strings.Contains(other.Order, "agentctl attest XR-005 --required") {
+		t.Fatalf("отдельная архитектурная проверка потеряна или наблюдение назначено повторно: %+v", other)
+	}
+	gitOut(t, root, "commit", "--allow-empty", "-m", "новый SHA для наблюдения")
+	changed := resume()
+	if changed.Wait || changed.Stop || !strings.Contains(changed.Order, "agentctl attest XR-005 --required") ||
+		len(changed.ObservationNeeds) != 1 {
+		t.Fatalf("новый SHA не привёл к свежему назначению: %+v", changed)
+	}
+}
+
+func TestReviewResumeReservesNewTargetsWithTheSameCause(t *testing.T) {
+	first := reviewaudit.RuntimeTarget{Object: "a.go:2#publish", Check: "writes", Location: "a.go:3"}
+	second := reviewaudit.RuntimeTarget{Object: "b.go:2#publish", Check: "writes", Location: "b.go:3"}
+	need := reviewaudit.ObservationNeed{Rule: "common-style:STYLE-001", Code: "hard_link_publication", Targets: []reviewaudit.RuntimeTarget{first}}
+	var recovery taskstate.ReviewRecovery
+	reserveReviewObservations("same-tree", []reviewaudit.ObservationNeed{need}, &recovery)
+	need.Targets = []reviewaudit.RuntimeTarget{first, second}
+	got := reserveReviewObservations("same-tree", []reviewaudit.ObservationNeed{need}, &recovery)
+	if len(got) != 1 || len(got[0].Targets) != 1 || got[0].Targets[0] != second ||
+		len(recovery.Observations.Causes) != 1 {
+		t.Fatalf("прежняя цель назначена снова или добавлена повторная причина: %+v, %+v", got, recovery.Observations)
+	}
+}
+
 func TestReviewResumeFindsUnregisteredReviewAfterDevelopment(t *testing.T) {
 	root := setup(t)
 	home := os.Getenv("HOME")

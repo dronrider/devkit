@@ -3,35 +3,182 @@ package reviewaudit
 import (
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 )
+
+type ResumeAuditState struct {
+	Scope            string
+	Progress         int
+	ObservationScope string
+	Observations     []ObservationNeed
+	OnlyObserver     bool
+}
+
+type ObservationNeed struct {
+	Rule    string          `json:"rule"`
+	Code    string          `json:"code"`
+	Message string          `json:"message"`
+	Next    string          `json:"next"`
+	Targets []RuntimeTarget `json:"targets"`
+}
 
 // ResumeCheck checks the report with the clean gate. Before checking, it may
 // restore the derived target list using the same operation as audit-repair.
 // Progress only counts results from a current inventory.
-func ResumeCheck(root, path, id, levelSHA string) (scope string, progress int, diagnostic error) {
+func ResumeCheck(root, path, id, levelSHA string) (ResumeAuditState, error) {
 	root, report, snapshot, err := currentSnapshot(root, path, id, "")
 	if err != nil {
-		return "", 0, err
+		return ResumeAuditState{}, err
 	}
 	if levelSHA != "" {
 		if err := validateLevelCode(root, path, levelSHA, snapshot.HeadSHA); err != nil {
-			return "", 0, err
+			return ResumeAuditState{}, err
 		}
 	}
 	canonical, repairs := canonicalTargetInventory(report, snapshot)
 	if _, invalid := validateInventory(canonical, snapshot, id); invalid != nil {
-		return "", 0, invalid
+		return ResumeAuditState{}, invalid
 	}
-	scope = resumeScope(snapshot)
+	state := ResumeAuditState{Scope: resumeScope(snapshot)}
 	if len(repairs) != 0 {
 		if _, err := RepairTargets(root, path, id, "", ""); err != nil {
-			return scope, 0, errors.Join(err, validateRecordedSnapshot(root, path, id, report, snapshot))
+			return state, errors.Join(err, validateRecordedSnapshot(root, path, id, report, snapshot))
 		}
 		report = canonical
 	}
-	diagnostic = validateRecordedSnapshot(root, path, id, report, snapshot)
-	return scope, resumeProgress(report, diagnostic), diagnostic
+	diagnostic := validateRecordedSnapshot(root, path, id, report, snapshot)
+	state.Progress = resumeProgress(report, diagnostic)
+	needs := observationNeeds(diagnostic)
+	if len(needs) == 0 {
+		state.ObservationScope = state.Scope
+		return state, diagnostic
+	}
+	if err := validateReviewedWorktree(root, path, snapshot.HeadSHA); err != nil {
+		return state, errors.Join(diagnostic, err)
+	}
+	state.ObservationScope = observationScope(root, state.Scope, snapshot.HeadSHA)
+	state.Observations = needs
+	state.OnlyObserver = onlyObservationsRemain(report, diagnostic)
+	return state, diagnostic
+}
+
+func observationScope(root, scope, head string) string {
+	var settings strings.Builder
+	fmt.Fprintf(&settings, "%s\n%s\n", scope, head)
+	home, _ := os.UserHomeDir()
+	allowed, _ := nameRuntimeAllowedSigners(root)
+	for _, name := range []string{filepath.Join(home, ".devkit", "style-runtime.json"), allowed} {
+		info, err := os.Stat(name)
+		if err != nil || !info.Mode().IsRegular() {
+			settings.WriteByte('\n')
+			continue
+		}
+		file, err := os.Open(name)
+		if err != nil {
+			settings.WriteByte('\n')
+			continue
+		}
+		contents, err := io.ReadAll(io.LimitReader(file, 1<<20))
+		file.Close()
+		if err == nil {
+			settings.WriteString(digest(string(contents)))
+			fmt.Fprintf(&settings, " %d %d", info.Size(), info.ModTime().UnixNano())
+		}
+		settings.WriteByte('\n')
+	}
+	socket := os.Getenv("SSH_AUTH_SOCK")
+	fmt.Fprintln(&settings, socket)
+	if info, err := os.Stat(socket); err == nil && info.Mode()&os.ModeSocket != 0 {
+		fmt.Fprintln(&settings, info.ModTime().UnixNano())
+	}
+	return digest(settings.String())
+}
+
+func observationNeed(err error) (ObservationNeed, bool) {
+	issue, ok := err.(*objectIssue)
+	if !ok || issue.rule != namingRule {
+		return ObservationNeed{}, false
+	}
+	var limit *nameAnalyzerIssue
+	if !errors.As(issue.err, &limit) || limit.at == "" || !onlyNameAnalyzerBlockers(issue.key.check, issue.err) {
+		return ObservationNeed{}, false
+	}
+	return ObservationNeed{
+		Rule: issue.rule, Code: limit.code, Message: limit.message, Next: limit.next,
+		Targets: []RuntimeTarget{{Object: issue.key.object, Check: issue.key.check, Location: limit.at, Observation: limit.code}},
+	}, true
+}
+
+func observationNeeds(diagnostic error) []ObservationNeed {
+	grouped := map[string]ObservationNeed{}
+	eachAuditIssue(diagnostic, func(err error) {
+		need, ok := observationNeed(err)
+		if !ok {
+			return
+		}
+		group := grouped[need.Code]
+		if group.Code == "" {
+			grouped[need.Code] = need
+		} else {
+			group.Targets = append(group.Targets, need.Targets...)
+			grouped[need.Code] = group
+		}
+	})
+	var needs []ObservationNeed
+	for _, group := range grouped {
+		slices.SortFunc(group.Targets, func(a, b RuntimeTarget) int {
+			return strings.Compare(a.Object, b.Object)
+		})
+		group.Targets = slices.Compact(group.Targets)
+		needs = append(needs, group)
+	}
+	slices.SortFunc(needs, func(a, b ObservationNeed) int { return strings.Compare(a.Code, b.Code) })
+	return needs
+}
+
+func onlyObservationsRemain(report Report, diagnostic error) bool {
+	other := false
+	deferred := map[evidenceKey]bool{}
+	eachAuditIssue(diagnostic, func(err error) {
+		if verdict, ok := err.(*ruleVerdictIssue); ok && verdict.rule == namingRule && verdict.result == "pending" {
+			return
+		}
+		if need, ok := observationNeed(err); ok {
+			target := need.Targets[0]
+			deferred[evidenceKey{object: target.Object, check: target.Check}] = true
+		} else {
+			other = true
+		}
+	})
+	if other || len(deferred) == 0 {
+		return false
+	}
+	for _, rule := range report.Rules {
+		if rule.ID != namingRule {
+			continue
+		}
+		checks := requiredChecks(namingRule)
+		// A pending rule verdict bypasses the normal per-object coverage check.
+		// Only the aggregate verdict may wait for observations.
+		if rule.Checks != nil && !slices.Equal(rule.Checks, checks) || rule.Applicability != "applicable" && rule.Applicability != "pending" {
+			return false
+		}
+		for _, err := range checkObjects(rule, checks) {
+			if _, ok := err.(*objectResultsIssue); !ok {
+				return false
+			}
+		}
+		for _, entry := range rule.Evidence {
+			if entry.Result == "violated" || entry.Result == "pending" && !deferred[evidenceKey{entry.Object, entry.Check}] {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func validateLevelCode(root, path, levelSHA, head string) error {

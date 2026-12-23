@@ -195,13 +195,18 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 		return err
 	}
 	if calledName(write.Fun) == "Link" {
-		return &nameAnalyzerIssue{
-			code:    "hard_link_publication",
-			message: "Статическая проверка назначения os.Link не устанавливает эффект публикации.",
-			next:    "Нужно независимое наблюдение: прочитать конечный файл после удаления временного имени и проверить отказ на занятом пути с сохранением прежних байтов.",
-		}
+		return namePublicationAnalyzerIssue(w.WriteAt)
 	}
 	return nil
+}
+
+func namePublicationAnalyzerIssue(at string) *nameAnalyzerIssue {
+	return &nameAnalyzerIssue{
+		code:    runtimeHardLinkObservation,
+		at:      at,
+		message: "Статическая проверка назначения os.Link не устанавливает эффект публикации.",
+		next:    "Нужно независимое наблюдение: прочитать конечный файл после удаления временного имени и проверить отказ на занятом пути с сохранением прежних байтов.",
+	}
 }
 
 func (g *queryGoSource) nameFileDestinationMatches(fn queryFunc, pair *NameObjectComparison, open *ast.CallExpr) bool {

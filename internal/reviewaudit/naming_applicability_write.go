@@ -39,6 +39,12 @@ type nameWriteCallable struct {
 	receiver bool
 }
 
+type nameWriteDelayedClosure struct {
+	closure   *ast.FuncLit
+	arguments []bool
+	parents   []ast.Node
+}
+
 func newNameWriteBindings() nameWriteBindings {
 	return nameWriteBindings{
 		input:     make(map[types.Object]bool),
@@ -144,6 +150,7 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 	defer delete(s.active, body)
 	jumps := nameWriteJumps(body)
 	var issue error
+	var delayed []nameWriteDelayedClosure
 	parents := slices.Clone(ancestors)
 	checkTargets := func(targets []ast.Expr, called bool) {
 		for _, target := range targets {
@@ -196,7 +203,7 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 				}
 				s.bind(bindings, names, assignment.Values, parents, !nameWriteJumpBypasses(jumps, assignment))
 			case *ast.CallExpr:
-				issue = s.checkCall(fn, assignment, bindings, parents)
+				issue = s.checkCall(fn, assignment, bindings, parents, &delayed)
 			}
 			return true
 		}
@@ -219,7 +226,7 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 			})
 		case *ast.RangeStmt:
 			walk(loop.X)
-			// The range expression is evaluated before the loop starts.
+			// Read the possible source of the range values before rebinding them.
 			incoming := s.external(bindings, s.variable(loop.X), parents)
 			repeat(func() {
 				walk(loop.Key)
@@ -246,7 +253,23 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 		return false
 	}
 	walk(body)
-	return issue
+	if issue != nil {
+		return issue
+	}
+	// Arguments to defer and go are evaluated at the call site. An outer
+	// variable captured by a closure may be rebound before the body runs.
+	for changed := true; changed; {
+		changed = false
+		for _, call := range slices.Backward(delayed) {
+			captured := bindings.clone()
+			s.bindArguments(captured, call.closure.Type.Params, call.arguments)
+			if err := s.check(fn, call.closure.Body, captured, call.parents); err != nil {
+				return err
+			}
+			changed = bindings.join(captured) || changed
+		}
+	}
+	return nil
 }
 
 type nameWriteJump struct {
@@ -368,7 +391,7 @@ func (s *nameWriteScope) freshValue(bindings nameWriteBindings, expr ast.Expr, p
 	return false
 }
 
-func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings nameWriteBindings, parents []ast.Node) error {
+func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings nameWriteBindings, parents []ast.Node, delayed *[]nameWriteDelayedClosure) error {
 	argScope := parents
 	if len(parents) > 0 && nameDelayedCall(parents[len(parents)-1]) {
 		argScope = parents[:len(parents)-1]
@@ -392,10 +415,14 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 			}
 			continue
 		}
+		if len(argScope) < len(parents) {
+			*delayed = append(*delayed, nameWriteDelayedClosure{closure: callable.closure, arguments: args, parents: slices.Clone(parents)})
+			continue
+		}
 		captured := bindings
-		if len(argScope) < len(parents) || len(callables) > 1 {
-			// A delayed or conditional call cannot establish the caller's
-			// binding on the current control-flow path.
+		if len(callables) > 1 {
+			// A conditional call cannot establish the caller's binding on
+			// the current control-flow path.
 			captured = bindings.clone()
 		}
 		s.bindArguments(captured, callable.closure.Type.Params, args)

@@ -44,6 +44,21 @@ func delayed(c, other *cache) {
 	defer func() { c.hits++ }()
 	c = other
 }
+func delayedCapturedRebind(input *cache) {
+	selected := new(cache)
+	defer func() { selected.hits++ }()
+	selected = input
+}
+func delayedArgumentBeforeRebind(input *cache) {
+	selected := new(cache)
+	defer func(value *cache) { value.hits++ }(selected)
+	selected = input
+}
+func delayedRebindInAnotherClosure(input *cache) {
+	selected := new(cache)
+	defer func() { selected.hits++ }()
+	defer func() { selected = input }()
+}
 func unused(c *cache) { _ = func() { c.hits++ } }
 func stored(c *cache) { run := func() { c.hits++ }; run() }
 func builtinFresh(c *cache) { c = new(cache); c.hits++ }
@@ -143,6 +158,9 @@ func verifyFixture() error { return fixture() }
 		{"func afterJump", "afterJump", "writes", "Меняется только новый объект.", "изменение состояния"},
 		{"func immediate", "immediate", "writes", "Тело не меняет входной объект.", "изменение состояния"},
 		{"func delayed", "delayed", "writes", "Отложенный вызов меняет локальный объект.", "изменение состояния"},
+		{"func delayedCapturedRebind", "delayedCapturedRebind", "writes", "Отложенный вызов меняет созданный локально объект.", "изменение состояния"},
+		{"func delayedArgumentBeforeRebind", "delayedArgumentBeforeRebind", "writes", "Аргумент сохраняет указатель на локальный объект.", ""},
+		{"func delayedRebindInAnotherClosure", "delayedRebindInAnotherClosure", "writes", "Отложенный вызов меняет созданный локально объект.", "изменение состояния"},
 		{"func unused", "unused", "writes", "Тело замыкания не запускается.", ""},
 		{"func stored", "stored", "writes", "Тело не меняет входной объект.", "изменение состояния"},
 		{"func builtinFresh", "builtinFresh", "writes", "Новый объект создан встроенной функцией.", ""},

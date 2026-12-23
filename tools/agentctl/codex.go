@@ -201,7 +201,12 @@ func codexHook(input codexInput) (codexOutput, error) {
 			if err != nil {
 				return empty, err
 			}
-			if codexAcceptsReply(&session, current, input.Prompt) {
+			deliver, repeatQuestion := codexReplyDisposition(session, current, input.Prompt)
+			if repeatQuestion {
+				// Stop may not have displayed the previous question.
+				session.Shown = ""
+			}
+			if deliver {
 				req := codexRequest(input.Session, "event", session.Binding)
 				req.Event = &continuation.Event{
 					Kind: "reply", ID: "codex-reply-" + input.Turn, MessageID: input.Turn,
@@ -318,19 +323,18 @@ func codexStop(root, path string, session codexSession, input codexInput) (codex
 	}
 }
 
-func codexAcceptsReply(session *codexSession, current continuation.Response, text string) bool {
+func codexReplyDisposition(session codexSession, current continuation.Response, text string) (deliver, repeatQuestion bool) {
 	if current.Outcome != "question" || current.Question == nil || current.Question.ID != session.Question {
-		return false
+		return false, false
 	}
 	if current.Question.Kind != "publication" {
-		return true
+		return true, false
 	}
 	_, code := publication.AddressedReply(text)
 	if code == "" || code != session.PublicationCode {
-		session.Shown = ""
-		return false
+		return false, true
 	}
-	return true
+	return true, false
 }
 
 func codexQuestion(session *codexSession, res continuation.Response, last string) (codexOutput, bool) {

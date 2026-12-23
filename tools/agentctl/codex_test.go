@@ -39,7 +39,7 @@ func TestCodexPublicationReplyRequiresDisplayedCode(t *testing.T) {
 	session := codexSession{Question: "q1", Shown: "q1"}
 	question := continuation.Response{Outcome: "question",
 		Question: &continuation.Question{Kind: "publication", ID: "q1", Text: "Опубликовать первый состав?"}}
-	if codexAcceptsReply(&session, question, "да") {
+	if deliver, repeat := codexReplyDisposition(session, question, "да"); deliver || !repeat {
 		t.Fatal("legacy publication notice accepted an unaddressed answer")
 	}
 	out, changed := codexQuestion(&session, question, "")
@@ -47,27 +47,30 @@ func TestCodexPublicationReplyRequiresDisplayedCode(t *testing.T) {
 	if !changed || code == "" || !strings.Contains(out.Message, code) {
 		t.Fatalf("code absent from question: %+v", out)
 	}
-	if codexAcceptsReply(&session, question, "да") {
-		t.Fatal("an unaddressed answer after a lost Stop output was accepted")
+	if deliver, repeat := codexReplyDisposition(session, question, "да"); deliver || !repeat {
+		t.Fatal("an unaddressed answer after a lost Stop output was accepted or failed to request a repeat")
 	}
+	session.Shown = ""
 	if retry, changed := codexQuestion(&session, question, ""); !changed || retry.Message != out.Message {
 		t.Fatalf("lost question was not redisplayed with its original code: %+v", retry)
 	}
 	question.Question.ID = "q2"
 	question.Question.Text = "Опубликовать второй состав?"
-	if codexAcceptsReply(&session, question, "да "+code) {
+	if deliver, repeat := codexReplyDisposition(session, question, "да "+code); deliver || repeat {
 		t.Fatal("Q1 code approved Q2 before display")
 	}
 	second, changed := codexQuestion(&session, question, "")
 	if !changed || session.PublicationCode == code || !strings.Contains(second.Message, session.PublicationCode) {
 		t.Fatalf("new question reused the old code: %+v", second)
 	}
-	if codexAcceptsReply(&session, question, "да "+code) ||
-		!codexAcceptsReply(&session, question, "да "+session.PublicationCode) {
-		t.Fatal("Q2 accepted the wrong code or rejected its own code")
+	if deliver, repeat := codexReplyDisposition(session, question, "да "+code); deliver || !repeat {
+		t.Fatal("Q2 accepted the wrong code or failed to request a repeat")
+	}
+	if deliver, repeat := codexReplyDisposition(session, question, "да "+session.PublicationCode); !deliver || repeat {
+		t.Fatal("Q2 rejected its own code or requested a repeat")
 	}
 	question.Question.Kind = "question"
-	if !codexAcceptsReply(&session, question, "обычный ответ") {
+	if deliver, repeat := codexReplyDisposition(session, question, "обычный ответ"); !deliver || repeat {
 		t.Fatal("ordinary question stopped accepting conversation text")
 	}
 }

@@ -2763,14 +2763,31 @@ class Pipeline:
         # съедает. Поэтому череда идёт while, а не for по числу проходов.
         idle, holds, n = 0, 0, 1
         next_audit_order = None
+        managed = False
+        plan_wait_started = None
         while True:
             sect = self.preflight(first=n == 1)
             audit_order = (self.review_order(self.preflight_card, sect)
-                           if next_audit_order is None else next_audit_order)
+                           if next_audit_order is None and not managed else next_audit_order)
             order = self.initial_order() if n == 1 else self.again
             if audit_order:
                 order += "\n\n" + audit_order
             code, spent = self.run_pass(order, first=n == 1)
+            if self.app_task_chat and code == APP_TASK_PLAN_WAIT:
+                now = time.monotonic()
+                if plan_wait_started is None:
+                    plan_wait_started = now
+                if now - plan_wait_started >= self.wait_cap:
+                    self.stop(0, sect, "срок ожидания сохранённого плана истёк", loud=False)
+                managed = True
+                self.beat()
+                time.sleep(min(self.pause() or 1, 5))
+                continue
+            plan_wait_started = None
+            if self.app_task_chat and code == APP_TASK_PLAN_SETTLED:
+                self.stop(0, sect, "сохранённый план ждёт или завершён", loud=False)
+            if self.app_task_chat and code == APP_TASK_PLAN_TURN:
+                managed, code = True, 0
             told = self.show()
             after = self.status(told) or sect
             # Строка о выходе головы пишется всегда, а не только на аварии: до
@@ -2781,7 +2798,7 @@ class Pipeline:
             self.say("голова вышла кодом %d за %d с, задача в %s" % (code, int(spent), after))
             if self.app_task_chat and code == APP_TASK_BROKEN:
                 self.stop(code, after, "оборвалась связь с рабочим разговором Codex", loud=False)
-            if self.reply_once:
+            if self.reply_once and not managed:
                 self.stop(code, after, "ответ на реплику завершён", loud=False)
             if after == DONE:
                 self.stop(0, after, "задача закрыта", loud=False)
@@ -2800,6 +2817,11 @@ class Pipeline:
                           loud=False)
             if self.hands_over(told, after):
                 self.hand_over(after)
+            if managed:
+                self.held(n, after)
+                self.wait_survivors()
+                n += 1
+                continue
             # Ход кончился ожиданием машинного события. Печатной череде оно
             # нужно тем же, чем живой голове: проход этот не холостой, потолка
             # он не тратит, и счёт холостых после него начинается заново
@@ -2838,6 +2860,9 @@ class Pipeline:
 
 
 APP_TASK_BROKEN = 75
+APP_TASK_PLAN_TURN = 76
+APP_TASK_PLAN_SETTLED = 77
+APP_TASK_PLAN_WAIT = 78
 
 
 def app_turn_client(argv):

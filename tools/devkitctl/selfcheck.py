@@ -3,7 +3,7 @@
 Доктор сверяет раскладку: файлы на месте, бинари одной версии с чекаутом,
 команды в конфиге. Чего он не меряет, так это работает ли связка в движении:
 заводится ли строка на доске, выдаётся ли вердикт pick, рождается ли ветка
-задачи в своём дереве, проходит ли слияние с тестами и выкатом. Этот круг
+задачи в своём дереве, проходят ли локальное слияние, публикация и выкат. Этот круг
 команда гоняет сама, во временном проекте, и за собой убирает.
 
 Отличие от тестов devkit: тесты гоняются на стенде из исходников до установки,
@@ -16,10 +16,9 @@ selfcheck зовётся после неё, поверх установленн�
 дома свой каталог, а автор коммитов задаётся переменными окружения
 GIT_AUTHOR_* и GIT_COMMITTER_*, а не записью в ~/.gitconfig.
 
-Временный проект устраивается как живой: рядом с ним заводится голый
-репозиторий под origin (autonomous поднимает пуш в start и merge, и без
-origin круг падал бы на первом же переводе доски), а в файл задачи пишется
-сценарий проверки, без которого ворота слияния задачу не пускают. Выкат
+Рядом с временным проектом создаётся bare origin с начальной веткой.
+Автономный запуск синхронизирует доску, а отдельный выпуск публикует код.
+В карточку задачи записывается сценарий проверки для ворот слияния. Выкат
 подставной: команда пишет метку в свой каталог, сработает и в CI, и на
 ноутбуке, и не тронет ничего снаружи.
 
@@ -43,12 +42,9 @@ DEVKIT = HERE.parent.parent
 
 PREFIX = "SC"
 TASK = "SC-001"
-# Выкат и тесты временного проекта подставные, обе команды на самом python3
-# без внешних утилит: слияние гоняет их через sh -c в том же PATH, и
-# минимальному окружению вроде CI-контейнера незачем знать touch(1) и true(1).
+# Выкат и тесты временного проекта используют python3 из PATH стенда.
 DEPLOY_MARKER = ".devkit/selfcheck-deployed"
 DEPLOY_CMD = "python3 -c \"open('%s','w').close()\"" % DEPLOY_MARKER
-TEST_CMD = "python3 -c pass"
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "selfcheck",
     "GIT_AUTHOR_EMAIL": "selfcheck@devkit.local",
@@ -75,11 +71,29 @@ SCENARIO_HEADER = "## Сценарий проверки"
 VERIFY_HEADER = "## Проверка"
 TIMEOUT = 900
 
-# Единственная предпосылка, которую waitcheck сливает через shipctl.
-WAIT_MARKER = "src/wt-002.txt"
-WAIT_TEST = "src/wt_002_test.py"
-WAIT_ASSERTION = 'assert Path("src/wt-002.txt").read_text(encoding="utf-8") == "работа WT-002\\n"'
-WAIT_TEST_BODY = "from pathlib import Path\n\n" + WAIT_ASSERTION + "\n"
+
+def fixture_work(task):
+    """Пути и проверка содержимого синтетического коммита задачи."""
+    source = "src/%s.txt" % task.lower()
+    test = "src/%s_test.py" % task.lower().replace("-", "_")
+    content = "работа %s\n" % task
+    check = 'assert Path("%s").read_text(encoding="utf-8") == "%s\\n"' % (source, content.rstrip("\n"))
+    return source, test, content, check
+
+
+def commit_work(cmd_run, tree, task):
+    source, test, content, check = fixture_work(task)
+    (tree / source).parent.mkdir(parents=True, exist_ok=True)
+    (tree / source).write_text(content, encoding="utf-8")
+    (tree / test).write_text("from pathlib import Path\n\n" + check + "\n", encoding="utf-8")
+    rc, out = cmd_run(["git", "-C", str(tree), "add", "--", source, test])
+    if rc != 0:
+        return rc, out
+    return cmd_run(["git", "-C", str(tree), "commit", "-q", "-m",
+                    "chore: %s работа задачи" % task])
+
+
+TEST_CMD = "python3 -I " + fixture_work(TASK)[1]
 
 SELF_SCENARIO = ("1. devkitctl selfcheck во временном каталоге.\n"
                  "2. Каждый шаг круга отвечает «ок», итог «связка жива».\n\n"
@@ -89,7 +103,7 @@ SELF_SCENARIO = ("1. devkitctl selfcheck во временном каталог�
                  "Ожидаемый итог: круг закрыл временную задачу и не оставил "
                  "после себя ни проекта, ни дерева задачи.\n")
 SELF_VERIFY = ("выкат круга оставляет метку %s, "
-               "круг проверяет её после слияния\n" % DEPLOY_MARKER)
+               "круг проверяет её после выпуска\n" % DEPLOY_MARKER)
 
 WAIT_SCENARIO = ("1. devkitctl waitcheck во временном каталоге.\n"
                  "2. Каждое из трёх ожиданий отвечает «ок», итог «три ожидания "
@@ -199,9 +213,8 @@ def leftover_branches(proj, cmd_run=None):
 def deploy_stub(root):
     """deploy.local временного проекта: подставные test и deploy.
 
-    Болванку, которую положил new, круг заполняет сам: команда выката пишет
-    метку в свой каталог, тесты пустой командой, autonomous поднят, чтобы
-    слияние прошло с выкатом и перевело задачу в Check.
+    Тест сверяет содержимое файла работы. Команда выката пишет метку.
+    Автономный выпуск публикует код и переводит задачу в Check.
     """
     dep = Path(root) / ".devkit" / "deploy.local"
     dep.parent.mkdir(parents=True, exist_ok=True)
@@ -210,7 +223,7 @@ def deploy_stub(root):
     return dep
 
 
-def commit_ignores(cmd_run, proj):
+def commit_ignores(cmd_run, proj, task=TASK):
     """Коммит .gitignore подключения в синтетическом проекте.
 
     Подключение кладёт файл, но не коммитит: чужие файлы проекта в первый
@@ -219,32 +232,32 @@ def commit_ignores(cmd_run, proj):
     .devkit/log, и без унаследованных игноров он лежит там untracked: слияние
     после этого не убирает дерево задачи, и круг оставляет за собой след.
     """
-    cmd_run(["git", "-C", str(proj), "add", "--", ".gitignore"])
+    rc, out = cmd_run(["git", "-C", str(proj), "add", "--", ".gitignore"])
+    if rc != 0:
+        return rc, out
     # ID задачи в subject спрашивает хук commit-msg на проекте с доской, и круг
     # зовёт хуки настоящие: коммит без ID он отбил бы.
     return cmd_run(["git", "-C", str(proj), "commit", "-q", "-m",
-                    "chore: %s игноры машинных файлов devkit" % TASK])
+                    "chore: %s игноры машинных файлов devkit" % task])
 
 
 def bare_origin(cmd_run, proj):
-    """Голый репозиторий под origin и первое выталкивание в него.
-
-    autonomous=true превращает пуш в часть конвейера: taskctl move при start
-    и слияние при merge пушат сами, и без origin круг умирал бы на переводе
-    доски с «No configured push destination». Ветка проекта спрашивается у
-    самого git: имя по умолчанию зависит от настроек машины.
-    """
+    """Скопировать начальный ствол в локальный bare до подключения origin."""
     origin = Path(proj).parent / "origin.git"
-    cmd_run(["git", "init", "-q", "--bare", str(origin)])
-    cmd_run(["git", "-C", str(proj), "remote", "add", "origin", str(origin)])
-    rc, out = cmd_run(["git", "-C", str(proj), "symbolic-ref", "--short", "HEAD"])
-    branch = out.strip().split("\n")[-1].strip() if rc == 0 and out.strip() else "main"
-    cmd_run(["git", "-C", str(proj), "push", "-q", "-u", "origin", branch])
-    # Ветка задачи рождается от main в проекте, и перевод доски при start
-    # пушит её без upstream: без отслеживания origin/<ветка> push падает с
-    # «no upstream branch». Стартовое выталкивание задаёт связку.
-    cmd_run(["git", "-C", str(proj), "config", "push.autoSetupRemote", "true"])
-    return origin
+    git = ["git", "-C", str(proj)]
+    rc, branch = cmd_run(git + ["symbolic-ref", "--short", "HEAD"])
+    if rc != 0:
+        return rc, branch
+    steps = (
+        ["git", "clone", "-q", "--bare", "--", str(proj), str(origin)],
+        git + ["remote", "add", "-f", "origin", str(origin)],
+        git + ["branch", "--set-upstream-to", "origin/" + branch.strip()],
+    )
+    for args in steps:
+        rc, out = cmd_run(args)
+        if rc != 0:
+            return rc, out
+    return 0, ""
 
 
 def task_tree(proj, task):
@@ -281,11 +294,13 @@ def write_scenario(cmd_run, tree, task):
 
 def verify_fixture(cmd_run, proj, task):
     """Проверить выкаченную фикстуру и записать сессию стендового проверяющего."""
-    check = (["python3", "-I", WAIT_TEST] if task == "WT-002"
-             else ["grep", "-Fq", task, "docs/TASKS.md"])
-    rc, out = cmd_run(check, proj)
-    if rc != 0:
-        return rc, out or "проверка выкаченной фикстуры не прошла"
+    checks = [["python3", "-I", fixture_work(task)[1]]]
+    if task == TASK:
+        checks.append(["grep", "-Fq", task, "docs/TASKS.md"])
+    for check in checks:
+        rc, out = cmd_run(check, proj)
+        if rc != 0:
+            return rc, out or "проверка выкаченной фикстуры не прошла"
     return cmd_run(["agentctl", "-C", str(proj), "stage", task, "проверка",
                     "--by", "fixture-checker"], proj,
                    {"CLAUDE_CODE_SESSION_ID": "fixture-check-" + task})
@@ -317,8 +332,8 @@ def audit_report(cmd_run, tree, task, standards):
     отчёт покрывает код и правила. Снимок делает штатная taskctl review audit
     с базой в точке ответвления ветки, пересчёт хешей остаётся утилите, и
     стенд их не дублирует. Стенд знает точный состав двух временных задач.
-    В обеих он выполняет шаг сценария, у WT-002 также проверяет файл работы
-    и чувствительность теста к подмене строки. Отчёт уезжает коммитом в ветку,
+    В обеих он выполняет шаг сценария и проверяет, что тест файла работы
+    отклоняет подставную строку. Отчёт уезжает коммитом в ветку,
     потому что ворота читают его из
     закоммиченного дерева, а не из рабочего каталога. standards это чекаут
     общих правил, с него снимается инвентарь правил: окружение стенда чекаут
@@ -355,9 +370,8 @@ def audit_report(cmd_run, tree, task, standards):
     base = out.strip().split("\n")[-1].strip()
     doc = "docs/tasks/%s.md" % task
     wait = task == "WT-002"
-    changes = {doc: "M"}
-    if wait:
-        changes.update({WAIT_MARKER: "A", WAIT_TEST: "A"})
+    source, test, content, check = fixture_work(task)
+    changes = {doc: "M", source: "A", test: "A"}
     rc, out = call(["git", "status", "--porcelain", "--untracked-files=all"])
     if rc != 0 or out.strip():
         return 1, "в ветке стенда есть незакоммиченные файлы: " + out
@@ -379,20 +393,19 @@ def audit_report(cmd_run, tree, task, standards):
     rc, out = call(["sh", "-c", command])
     if rc != 0:
         return rc, "шаг сценария не нашёл %s: %s" % (task, out)
-    if wait:
-        if ((tree / WAIT_MARKER).read_text(encoding="utf-8") != "работа WT-002\n"
-                or (tree / WAIT_TEST).read_text(encoding="utf-8") != WAIT_TEST_BODY):
-            return 1, "маркер работы или проверка WT-002 отличаются от фикстуры"
-        rc, out = call(["python3", "-I", WAIT_TEST])
-        if rc != 0:
-            return rc, out
-        with tempfile.TemporaryDirectory(dir=tree.parent) as mutation:
-            marker = Path(mutation) / WAIT_MARKER
-            marker.parent.mkdir()
-            marker.write_text("работа WT-999\n", encoding="utf-8")
-            rc, out = cmd_run(["python3", "-I", str(tree / WAIT_TEST)], mutation, env)
-            if rc != 1 or "AssertionError" not in out:
-                return 1, "подмена ID в рабочем файле должна уронить сравнение: " + out
+    if ((tree / source).read_text(encoding="utf-8") != content
+            or (tree / test).read_text(encoding="utf-8") != "from pathlib import Path\n\n" + check + "\n"):
+        return 1, "файл работы или тест %s отличаются от фикстуры" % task
+    rc, out = call(["python3", "-I", test])
+    if rc != 0:
+        return rc, out
+    with tempfile.TemporaryDirectory(dir=tree.parent) as mutation:
+        marker = Path(mutation) / source
+        marker.parent.mkdir()
+        marker.write_text("подставная строка\n", encoding="utf-8")
+        rc, out = cmd_run(["python3", "-I", str(tree / test)], mutation, env)
+        if rc != 1 or "AssertionError" not in out:
+            return 1, "подмена строки в рабочем файле должна уронить сравнение: " + out
     rc, out = call(["taskctl", "-C", str(tree), "review", "audit", task,
                     "--base", base])
     if rc != 0:
@@ -410,10 +423,9 @@ def audit_report(cmd_run, tree, task, standards):
         "alternative": "заглушки утилит отклонены: стенд проверяет живую связку",
         "justification": "Сценарий проверяется в подготовленной ветке. Шаг %s вернул код 0." % command,
         "result": "checked",
-        "evidence": [scenario] + ([WAIT_MARKER + ":1", WAIT_TEST + ":3"] if wait else []),
+        "evidence": [scenario, source + ":1", test + ":3"],
     })
-    scope = ("В диффе только постановка и сценарий %s." % doc if not wait else
-             "В диффе %s, текстовый маркер %s и проверка его содержимого %s." % (doc, WAIT_MARKER, WAIT_TEST))
+    scope = "В диффе %s, текстовый файл %s и проверка его содержимого %s." % (doc, source, test)
     for rule in data["rules"]:
         if rule["id"] not in FIXTURE_RULE_IDS:
             return 1, "неизвестное стенду правило: " + rule["id"]
@@ -423,24 +435,23 @@ def audit_report(cmd_run, tree, task, standards):
             rule["reason"] = ("В ветке нет публичной операции или изменения её описания. "
                               "Внутренний сценарий %s сверён с контрактом стенда, "
                               "в разделе «Проверка» указано: %s" % (scenario, verify.strip()))
-        if wait:
-            for file in rule.get("files", []):
-                if file["path"] == WAIT_MARKER:
-                    file["reason"] = "Текстовая строка «работа WT-002»."
-                elif file["path"] == WAIT_TEST:
-                    reason = {
-                        "common-architecture:ARCH-018": "Скрипт читает один локальный файл, запросов к БД нет.",
-                        "common-style:STYLE-001": "Скрипт не объявляет функций, типов или переменных.",
-                        "common-style:STYLE-015": "Файл состоит из импорта Path и сравнения, комментариев нет.",
-                    }.get(rule["id"])
-                    if reason is None:
-                        return 1, "стенд не проверил файлы правила " + rule["id"]
-                    file["reason"] = reason
-                else:
-                    return 1, "неизвестный файл в инвентаре стенда: " + file["path"]
-            if rule["id"] in ("common-tests:TEST-001", "common-tests:TEST-004",
-                              "common-tests:TEST-005", "common-tests:TEST-006"):
-                wait_test_facts(rule, scenario)
+        for file in rule.get("files", []):
+            if file["path"] == source:
+                file["reason"] = "Текстовый файл с одной строкой работы."
+            elif file["path"] == test:
+                reason = {
+                    "common-architecture:ARCH-018": "Скрипт читает один локальный файл, запросов к БД нет.",
+                    "common-style:STYLE-001": "Скрипт не объявляет функций, типов или переменных.",
+                    "common-style:STYLE-015": "Файл состоит из импорта Path и сравнения, комментариев нет.",
+                }.get(rule["id"])
+                if reason is None:
+                    return 1, "стенд не проверил файлы правила " + rule["id"]
+                file["reason"] = reason
+            else:
+                return 1, "неизвестный файл в инвентаре стенда: " + file["path"]
+        if rule["id"] in ("common-tests:TEST-001", "common-tests:TEST-004",
+                          "common-tests:TEST-005", "common-tests:TEST-006"):
+            fixture_test_facts(rule, scenario, task)
     report.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
                       encoding="utf-8")
     rc, out = call(["taskctl", "-C", str(tree), "review", "audit-check", task])
@@ -454,11 +465,12 @@ def audit_report(cmd_run, tree, task, standards):
                     "docs(tasks): %s отчёт аудита ревью" % task], str(tree), env)
 
 
-def wait_test_facts(rule, scenario):
-    check = WAIT_TEST + ":3"
-    marker = WAIT_MARKER + ":1"
-    item = "содержимое маркера WT-002"
-    reason = "python3 -I %s сверил файл работы %s с ожидаемой строкой и вернул 0." % (WAIT_TEST, WAIT_MARKER)
+def fixture_test_facts(rule, scenario, task):
+    source, test, _, assertion = fixture_work(task)
+    check = test + ":3"
+    marker = source + ":1"
+    item = "содержимое файла работы " + task
+    reason = "python3 -I %s сверил файл работы %s с ожидаемой строкой и вернул 0." % (test, source)
     rule.update(applicability="applicable", reason=reason, objects=[item])
 
     def fact(location, text, **fields):
@@ -468,7 +480,7 @@ def wait_test_facts(rule, scenario):
     if rule["id"] == "common-tests:TEST-001":
         rule["evidence"] = [ev]
     elif rule["id"] == "common-tests:TEST-006":
-        rule["evidence"] = [dict(ev, observation="С подменой WT-002 на WT-999 тот же скрипт вернул 1 с AssertionError.")]
+        rule["evidence"] = [dict(ev, observation="С подставной строкой тот же скрипт вернул 1 с AssertionError.")]
     elif rule["id"] == "common-tests:TEST-004":
         rule["evidence"] = [dict(ev, facts=dict(
             test=fact(check, "Скрипт проверяет содержимое файла из ветки задачи."),
@@ -478,25 +490,25 @@ def wait_test_facts(rule, scenario):
     else:
         rule["evidence"] = [
             dict(ev, check="strength", facts=dict(
-                assertion=fact(check, "Содержание сверяется с буквальным образцом.", quote=WAIT_ASSERTION),
-                boundary=fact(marker, "Строка содержит ID предпосылки и завершается переводом строки."),
-                failure_case=fact(marker, "При замене WT-002 на WT-999 сравнение завершилось с AssertionError."))),
+                assertion=fact(check, "Содержание сверяется с буквальным образцом.", quote=assertion),
+                boundary=fact(marker, "Строка содержит ID задачи и завершается переводом строки."),
+                failure_case=fact(marker, "На подставной строке сравнение завершилось с AssertionError."))),
             dict(ev, check="overlap", kind="single", facts=dict(
-                first=fact(check, "Проверено содержимое файла работы.", related=check, quote=WAIT_ASSERTION),
+                first=fact(check, "Проверено содержимое файла работы.", related=check, quote=assertion),
                 first_level=fact(check, "Чтение файла из дерева проекта.", value="component"),
                 search=fact(marker, "В ветке один тест содержимого маркера. Шаг сценария %s проверяет наличие строки доски." % scenario,
                             value="system")))]
 
 
 def stamp_result(proj, task):
-    """Факт прогона в раздел «Проверка» основного дерева после слияния."""
+    """Факт прогона в раздел «Проверка» основного дерева после выпуска."""
     if not (Path(proj) / DEPLOY_MARKER).exists():
         return False
     doc = Path(proj) / "docs" / "tasks" / ("%s.md" % task)
     if not doc.exists():
         return True
     text = doc.read_text(encoding="utf-8")
-    line = "метка выката %s на месте после слияния" % DEPLOY_MARKER
+    line = "метка выката %s на месте после выпуска" % DEPLOY_MARKER
     if line in text:
         return True
     text = re.sub(r"^(%s)\b.*$" % re.escape(VERIFY_HEADER),
@@ -534,8 +546,12 @@ def circle(cmd_run, proj, log, standards=None):
     if go("подключение", ["devkitctl", "new", "--prefix", PREFIX,
                           "-C", str(proj)]) != 0:
         return steps
-    commit_ignores(cmd_run, proj)
-    bare_origin(cmd_run, proj)
+    for name, setup in (("игноры проекта", commit_ignores), ("локальный origin", bare_origin)):
+        rc, out = setup(cmd_run, proj)
+        if rc != 0:
+            steps.append({"name": name, "rc": rc, "out": out})
+            log("  %s: не прошёл" % name)
+            return steps
     deploy_stub(proj)
     # Коммит с -m берёт доску вместе с файлом задачи: без него файл оставался
     # бы untracked в основном дереве, и слияние отказывалось затирать его
@@ -563,7 +579,13 @@ def circle(cmd_run, proj, log, standards=None):
         return steps
     if go("ветка задачи", ["shipctl", "-C", str(proj), "start", TASK]) != 0:
         return steps
-    rc, out = write_scenario(cmd_run, task_tree(proj, TASK), TASK)
+    tree = task_tree(proj, TASK)
+    rc, out = commit_work(cmd_run, tree, TASK)
+    steps.append({"name": "работа задачи", "rc": rc, "out": out})
+    log("  работа задачи: %s" % ("ок" if rc == 0 else "не прошёл"))
+    if rc != 0:
+        return steps
+    rc, out = write_scenario(cmd_run, tree, TASK)
     steps.append({"name": "сценарий задачи", "rc": rc, "out": out})
     log("  сценарий задачи: %s" % ("ок" if rc == 0 else "не прошёл"))
     if rc != 0:
@@ -594,29 +616,33 @@ def circle(cmd_run, proj, log, standards=None):
         return steps
     # Слияние проверяет отчёт в дереве задачи, и его воротам нужен тот же
     # чекаут общих правил: без него инвентарь правил отчёта не собирается.
-    if go("слияние с выкатом", ["shipctl", "-C", str(proj), "merge", TASK],
-          env={"DEVKIT_HOME": str(standards)}) != 0:
+    rules_env = {"DEVKIT_HOME": str(standards)}
+    if go("локальное слияние", ["shipctl", "-C", str(proj), "merge", TASK],
+          env=rules_env) != 0:
+        return steps
+    if (Path(proj) / DEPLOY_MARKER).exists():
+        steps[-1].update(rc=1, out="слияние запустило выкат до отдельного выпуска")
+        log("  локальное слияние: не прошёл")
+        return steps
+    if go("выкат", ["shipctl", "-C", str(proj), "ship"], env=rules_env) != 0:
         return steps
     if not stamp_result(proj, TASK):
-        # Слияние ответило «ок», а следа выката нет: выкат не сработал, и
-        # «ок» здесь было бы ложным.
-        merged = steps[-1]
-        merged["rc"] = 1
-        merged["out"] += "\nвыкат не оставил метку " + DEPLOY_MARKER
-        log("  слияние с выкатом: не прошёл")
+        steps[-1]["rc"] = 1
+        steps[-1]["out"] += "\nвыкат не оставил метку " + DEPLOY_MARKER
+        log("  выкат: не прошёл")
         return steps
     rc, out = verify_fixture(cmd_run, proj, TASK)
     steps.append({"name": "проверка выката", "rc": rc, "out": out})
     log("  проверка выката: %s" % ("ок" if rc == 0 else "не прошёл"))
     if rc != 0:
         return steps
-    # Слияние оставило выкат непроверенным, и отметку smoke в конвейере ставит
+    # Выпуск оставил выкат непроверенным, и отметку smoke в конвейере ставит
     # прогон проверяющего после выката (checkrun). Круг зовёт отметку сам, тем
     # же порядком, каким зовёт разбор долга: без неё close отобьётся на
     # непроверенном выкате (DK-1363).
     if go("отметка smoke", ["shipctl", "-C", str(proj), "smoke", TASK]) != 0:
         return steps
-    # Отметку долга открывает перевод в Check внутри merge. В конвейере хвост
+    # Отметку долга открывает перевод в Check внутри ship. В конвейере хвост
     # закрывает проверяющий по заказу checkrun, круг зовёт тот же шаг сам.
     if go("разбор долга", ["taskctl", "-C", str(proj), "debt-done", TASK,
                            "пересечений нет"]) != 0:

@@ -25,7 +25,7 @@ class FixtureVerifierTest(unittest.TestCase):
 
         self.assertEqual(selfcheck.verify_fixture(failed, Path("."), "WT-002"),
                          (1, "проверка не прошла"))
-        self.assertEqual(calls, [["python3", "-I", selfcheck.WAIT_TEST]])
+        self.assertEqual(calls, [["python3", "-I", "src/wt_002_test.py"]])
 
 
 class SelfcheckTest(SandboxCase):
@@ -67,17 +67,37 @@ class SelfcheckTest(SandboxCase):
     def test_live_circle_passes_and_cleans_up(self):
         where = self.box.root / "circle"
         where.mkdir()
-        rc, out = self.run_selfcheck(where)
+        proj, origin = where / "proj", where / "origin.git"
+        source = selfcheck.fixture_work(selfcheck.TASK)[0]
+        observed = []
+
+        def watch_release(args, cwd):
+            if args == ["shipctl", "-C", str(proj), "ship"]:
+                self.assertFalse((proj / selfcheck.DEPLOY_MARKER).exists())
+                self.assertTrue((proj / source).is_file())
+                cmd = ["git", "-C", str(origin), "cat-file", "-e", "HEAD:" + source]
+                rc, _ = run(cmd, home=self.box.home, path=self.path)
+                self.assertNotEqual(rc, 0, "слияние опередило публикацию")
+                observed.append("ship")
+            if args[:4] == ["taskctl", "-C", str(proj), "close"]:
+                self.assertTrue((proj / selfcheck.DEPLOY_MARKER).is_file())
+                cmd = ["git", "-C", str(origin), "cat-file", "-e", "deployed:" + source]
+                rc, out = run(cmd, home=self.box.home, path=self.path)
+                self.assertEqual(rc, 0, "выкат не опубликовал код и тег: %s" % out)
+                observed.append("close")
+
+        rc, out = self.run_selfcheck(where, sabotage=watch_release)
         self.assertEqual(rc, 0, "живой круг не прошёл:\n%s" % out)
+        self.assertEqual(observed, ["ship", "close"])
         # Доктор в стендовом окружении всегда называет находки раскладки
         # (rc=1), и круг их провалом не считает: проверяется, что шаг был и
         # находки перечислены в конце, а не строка «доктор: ок», которая на
         # реальной машине после установки одна и есть.
         self.assertIn("доктор:", out, "шаг доктора не назван в отчёте")
         for step in ("подключение", "строка на доске", "вердикт pick",
-                     "ветка задачи", "сценарий задачи", "отчёт аудита ревью",
+                     "ветка задачи", "работа задачи", "сценарий задачи", "отчёт аудита ревью",
                      "обкатка сценария", "уровень ревью",
-                     "слияние с выкатом", "проверка выката", "отметка smoke",
+                     "локальное слияние", "выкат", "проверка выката", "отметка smoke",
                      "разбор долга", "закрытие задачи"):
             self.assertIn("%s: ок" % step, out, "шаг «%s» не назван в отчёте" % step)
         self.assertIn("связка жива", out, "отчёт не назвал итог")
@@ -166,11 +186,9 @@ class SelfcheckTest(SandboxCase):
         self.assertIn("доктор: не прошёл", out, "провал не назван первым шагом")
         self.assertIn("devkitctl", out, "вывод провала пуст")
 
-    def test_silent_deploy_fails_merge_step(self):
-        # Обман слияния, единственное место честности отчёта на перепроверке:
-        # слияние отвечает «ок», а выкат метки не оставил. Такой круг обязан
-        # ронять шаг слияния, а не называть связку живой. Выкат подменяется
-        # пустой командой после того, как круг заполнил болванку deploy.local.
+    def test_silent_deploy_fails_ship_step(self):
+        # Команда выпуска возвращает успех, а подставной деплой не пишет
+        # метку. Круг обязан назвать провал выката после успешного слияния.
         where = self.box.root / "circle-silent-deploy"
         where.mkdir()
         real_stub = selfcheck.deploy_stub
@@ -187,15 +205,15 @@ class SelfcheckTest(SandboxCase):
         finally:
             selfcheck.deploy_stub = real_stub
         self.assertEqual(rc, 1, "тихий выкат прошёл круг живым:\n%s" % out)
-        self.assertIn("слияние с выкатом: не прошёл", out,
-                      "обман слияния не назван шагом")
+        self.assertIn("локальное слияние: ок", out)
+        self.assertIn("выкат: не прошёл", out, "провал выката не назван шагом")
         self.assertIn("выкат не оставил метку", out, "провал не назвал причину")
         self.assertNotIn("связка жива", out, "несработавший выкат назван живым")
 
     def test_board_step_commits_task_file(self):
         # Коммит шага доски обязан брать docs/TASKS.md вместе с файлом задачи:
         # оставленный untracked файл отказывалось затирать слияние, и круг падал
-        # на «слиянии с выкатом». Грязь спрашивается до слияния, на перехвате
+        # на локальном слиянии. Грязь спрашивается до слияния, на перехвате
         # вызова pick: строка и файл уже заведены, ветки ещё нет.
         where = self.box.root / "circle-untracked-file"
         where.mkdir()

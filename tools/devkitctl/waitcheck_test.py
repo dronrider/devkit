@@ -180,8 +180,23 @@ class WaitcheckTest(SandboxCase):
         return rc, "\n".join(lines)
 
     def test_three_waits_pass(self):
-        rc, out = self.stand("stand-green")
+        observed = []
+
+        def observe_release(args, cwd):
+            proj = self.where / "proj"
+            marker = proj / waitcheck.DEPLOY_MARKER
+            if args == ["shipctl", "-C", str(proj), "ship"]:
+                self.assertFalse(marker.exists())
+                self.assertTrue(waitcheck.raised(self.where / "головы", waitcheck.ARMED),
+                                "слияние должно разбудить строку до выпуска")
+                observed.append("ship")
+            if args[:4] == ["taskctl", "-C", str(proj), "close"]:
+                self.assertTrue(marker.is_file())
+                observed.append("close")
+
+        rc, out = self.stand("stand-green", sabotage=observe_release)
         self.assertEqual(rc, 0, "три ожидания не прошли:\n%s" % out)
+        self.assertEqual(observed, ["ship", "close"])
         for name in ("живое ожидание против воронки", "close и merge поднимают ждущих",
                      "тик добирает пропущенное"):
             self.assertIn("ожидание «%s»: ок" % name, out,

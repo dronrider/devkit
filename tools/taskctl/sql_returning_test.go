@@ -72,6 +72,11 @@ func scanExpressAttempt(row *sql.Row) (ExpressAttempt, error) {
 	err := row.Scan(&a.ID)
 	return a, err
 }
+
+func expressAttemptID(s *Store, userID int64, routeID string, previousID int64, raw []byte) (int64, error) {
+	attempt, err := s.ExpressStart(userID, routeID, previousID, raw)
+	return attempt.ID, err
+}
 `))
 	gitSetup(t, root)
 	reportPath := completeReviewAudit(t, root, id)
@@ -146,7 +151,33 @@ func scanExpressAttempt(row *sql.Row) (ExpressAttempt, error) {
 			},
 		})
 	}
-	result := reviewaudit.Evidence{Object: object, Check: "result", Result: "not_applicable", Location: declaration, Observation: "Имя обозначает начало операции."}
+	const returnAt = file + ":14"
+	result := reviewaudit.Evidence{
+		Object: object, Check: "result", Result: "checked", Location: returnAt,
+		Observation: "При начале экспресс-курса возвращается найденная попытка, вызывающий читает её идентификатор.",
+		ObjectComparison: &reviewaudit.NameObjectComparison{
+			Expected: words, Actual: "latest", ActualAt: returnAt,
+			Proof: &reviewaudit.NameObjectProof{
+				Expression: "latest", Type: "ExpressAttempt",
+				Words: []reviewaudit.NameProofWord{
+					{Word: "Express", Role: "source", Fact: reviewaudit.ReviewFact{
+						Location: file + ":12", Quote: "tx.QueryRow(expressLatestSQL, userID, routeID)",
+						Value: "expressLatestSQL", Text: "Источник возвращаемой попытки экспресс-курса.",
+					}},
+					{Word: word, Role: "condition", Fact: reviewaudit.ReviewFact{
+						Location: file + ":13", Quote: "latest.ID != previousID",
+						Value: "latest.ID != previousID", Text: "При начале возвращается уже открытая попытка, если её ID отличается от предыдущего.",
+					}},
+				},
+			},
+		},
+		ResultEvidence: &reviewaudit.ResultEvidence{
+			Word: &word, Returned: "latest", ReturnAt: returnAt, Consumer: "attempt.ID", ConsumerAt: "store.go:16",
+			Flow: &reviewaudit.NameResultFlow{
+				Caller: "store.go:14", CallAt: "store.go:15", Value: "attempt", UseExpression: "attempt.ID",
+			},
+		},
+	}
 	input := filepath.Join(t.TempDir(), "evidence.json")
 	record := func(t *testing.T, entries ...reviewaudit.Evidence) string {
 		t.Helper()
@@ -172,8 +203,8 @@ func scanExpressAttempt(row *sql.Row) (ExpressAttempt, error) {
 		}
 		t.Fatalf("audit-check, ожидалось %q: %s %v", expected, out, err)
 	}
-	if out := record(t, meaning, writes, result); !strings.Contains(out, "writes: checked") {
-		t.Fatalf("audit-record не подтвердил запись:\n%s", out)
+	if out := record(t, meaning, writes, result); !strings.Contains(out, "writes: checked") || !strings.Contains(out, "result: checked") {
+		t.Fatalf("audit-record не подтвердил запись и возврат:\n%s", out)
 	}
 	check(t, "")
 	proof := writes.ObjectComparison.Proof

@@ -229,8 +229,8 @@ func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), ho
 		if err != nil || state.ObservationFailures == nil || len(state.ObservationFailures.Items) != 1 {
 			t.Fatalf("местное состояние породило повтор или потеряло причину: %+v, %v", state, err)
 		}
-		status := ObservationFailureWait(home, state.ObservationFailures.Tree, "XR-1", progress.HeadSHA, state.ObservationFailures)
-		if status == nil || status.Object != target.Object || status.Reason != message || status.Next != failure.Next ||
+		status, found := ObservationFailureWait(home, state.ObservationFailures.Tree, "XR-1", progress.HeadSHA, state.ObservationFailures)
+		if !found || status.Object != target.Object || status.Reason != message || status.Next != failure.Next ||
 			status.Closed != progress.Closed || status.ObservationFailedChecks != progress.ObservationFailedChecks {
 			t.Fatalf("статус расходится с audit-progress: %+v", status)
 		}
@@ -266,8 +266,11 @@ func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), ho
 		t.Fatalf("квитанция восстановления: %+v, %v", result, err)
 	}
 	state, err := taskstate.ReadSnapshot(home, root, id)
-	if err != nil || ObservationFailureWait(home, root, id, commit, state.ObservationFailures) != nil {
-		t.Fatalf("карточка сохранила отказ после квитанции: %+v, %v", state, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, found := ObservationFailureWait(home, root, id, commit, state.ObservationFailures); found {
+		t.Fatalf("карточка сохранила отказ после квитанции: %+v", status)
 	}
 	if err := RecordObservationFailure(home, root, id, stamp, target, ""); err != nil {
 		t.Fatal(err)

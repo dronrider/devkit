@@ -169,23 +169,23 @@ func loadObservationFailures(home, root, id, stamp string, needs []ObservationNe
 
 // ObservationFailureWait checks the cached card projection against lightweight
 // stamps. Forming a fresh projection requires the same analysis as audit-progress.
-func ObservationFailureWait(home, tree, id, head string, saved *taskstate.ReviewObservationFailures) *taskstate.AuditWaitStatus {
+func ObservationFailureWait(home, tree, id, head string, saved *taskstate.ReviewObservationFailures) (taskstate.AuditWaitStatus, bool) {
 	if saved == nil || saved.Tree != canonicalPath(tree) || saved.Head != head || saved.Policy != observerPolicyStamp(home) {
-		return nil
+		return taskstate.AuditWaitStatus{}, false
 	}
 	path, err := Path(saved.Tree, id, true)
 	if err != nil || checkRuntimeReportPath(path) != nil {
-		return nil
+		return taskstate.AuditWaitStatus{}, false
 	}
 	report, err := readReport(path)
 	if err != nil || report.ID != id || auditReportDigest(report) != saved.Report {
-		return nil
+		return taskstate.AuditWaitStatus{}, false
 	}
 	var current Report
 	if err := current.loadTask(path, ""); err != nil || current.TaskHash != report.TaskHash {
-		return nil
+		return taskstate.AuditWaitStatus{}, false
 	}
-	return &saved.Status
+	return saved.Status, true
 }
 
 // ObservationFailureStatus projects the first current failure and shared counters.

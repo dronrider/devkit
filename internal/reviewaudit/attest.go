@@ -30,8 +30,8 @@ func RuntimeTargets(root, id string) (commit string, targets []RuntimeTarget, er
 	return scope.head, scope.targets, nil
 }
 
-// RuntimeBatches preserves the complete legacy package. Each publication is
-// an independent assignment so its availability cannot block other checks.
+// RuntimeBatches keeps legacy checks together and places each publication
+// in its own batch.
 func RuntimeBatches(targets []RuntimeTarget) [][]RuntimeTarget {
 	var legacy []RuntimeTarget
 	var publications [][]RuntimeTarget

@@ -2,7 +2,7 @@
 set -eu
 
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
-fixtures="$root/docs/tasks/DK-1839-repro_test.go"
+fixtures="$root/internal/reviewaudit/testdata/dk1839_repro_test.go"
 lab=$(mktemp -d "${TMPDIR:-/tmp}/dk1839.XXXXXX")
 lab=$(CDPATH= cd "$lab" && pwd -P)
 printf 'Журналы прогона в %s\n' "$lab"

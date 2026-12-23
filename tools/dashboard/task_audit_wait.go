@@ -15,8 +15,8 @@ func (s *server) taskAuditWait(root, id string) *taskstate.AuditWaitStatus {
 	}
 	if failures := state.ObservationFailures; failures != nil {
 		if head, ok := taskAuditTreeHead(root, failures.Tree); ok {
-			if status := reviewaudit.ObservationFailureWait(s.home(), failures.Tree, id, head, failures); status != nil {
-				return status
+			if status, current := reviewaudit.ObservationFailureWait(s.home(), failures.Tree, id, head, failures); current {
+				return &status
 			}
 		}
 	}

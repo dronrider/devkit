@@ -73,7 +73,7 @@ func (g *queryGoSource) checkNameDurableJSON(e Evidence, entry queryFunc) error 
 		pair.Proof != nil && !sameNameExpression(marshal, pair.Proof.Expression) {
 		return fmt.Errorf("durable JSON: подтвердите исходный параметр и байты json.Marshal")
 	}
-	if !scope.nameDurablePayload(origin, words, e.Result == "checked") {
+	if !scope.nameDurablePayload(entry, origin, payload.Decl.(*ast.Field).Type, words, e.Result == "checked") {
 		return fmt.Errorf("durable JSON: нужен подтверждённый тип записи со стандартной сериализацией JSON")
 	}
 

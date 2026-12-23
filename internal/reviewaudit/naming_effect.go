@@ -13,13 +13,14 @@ import (
 )
 
 type NameAssignmentWrite struct {
-	Writes           []NameAssignmentSite `json:"writes"`
-	Use              NameCodeUse          `json:"use"`
-	TypeAt           string               `json:"type_at,omitempty"`
-	PointerCallAt    string               `json:"pointer_call_at,omitempty"`
-	NextCallReturnAt string               `json:"next_call_return_at,omitempty"`
-	ResultCallAt     string               `json:"result_call_at,omitempty"`
-	State            *NameStateWrite      `json:"state,omitempty"`
+	Writes           []NameAssignmentSite   `json:"writes"`
+	Use              NameCodeUse            `json:"use"`
+	TypeAt           string                 `json:"type_at,omitempty"`
+	PointerCallAt    string                 `json:"pointer_call_at,omitempty"`
+	NextCallReturnAt string                 `json:"next_call_return_at,omitempty"`
+	ResultCallAt     string                 `json:"result_call_at,omitempty"`
+	State            *NameStateWrite        `json:"state,omitempty"`
+	Handler          *NameAssignmentHandler `json:"handler,omitempty"`
 }
 
 type NameAssignmentSite struct {
@@ -163,6 +164,9 @@ func nameExprIn(n ast.Node, expression string) bool {
 func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) error {
 	pair, p := e.ObjectComparison, e.ObjectComparison.Proof
 	a := p.Assignment
+	if a.Handler != nil && (a.State != nil || a.PointerCallAt != "" || a.NextCallReturnAt != "" || a.ResultCallAt != "") {
+		return fmt.Errorf("proof.assignment.handler: укажите одну форму чтения экземпляра")
+	}
 	if a.ResultCallAt != "" && (a.State != nil || a.PointerCallAt != "" || a.NextCallReturnAt != "") {
 		return fmt.Errorf("proof.assignment.result_call_at: укажите его для чтения результата присваивания без другой формы доказательства")
 	}
@@ -258,7 +262,7 @@ func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) err
 		return fmt.Errorf("write_evidence: укажите левую и правую части проверяемого присваивания")
 	}
 	strictInstance := unnamed || a.ResultCallAt != ""
-	if strictInstance && scenario == nil && !g.nameOperationReachable(fn, writeStmt) {
+	if strictInstance && a.Handler == nil && scenario == nil && !g.nameOperationReachable(fn, writeStmt) {
 		return fmt.Errorf("proof.assignment.writes: не удалось подтвердить достижимость указанного присваивания")
 	}
 	_, writesField := assignedNode.(*ast.SelectorExpr)
@@ -290,6 +294,13 @@ func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) err
 	}
 	if consumer.base != fn.base {
 		return fmt.Errorf("proof.assignment.use: укажите потребителя на проверяемой ревизии")
+	}
+	if a.Handler != nil {
+		written, field := assignedNode.(*ast.SelectorExpr)
+		if !unnamed || !field || scenario != nil || entry.node != fn.node {
+			return fmt.Errorf("proof.assignment.handler: укажите прямую инициализацию поля конструктора с пустым expected")
+		}
+		return g.checkNameAssignmentHandler(fn, consumer, writeStmt, written, a)
 	}
 	if resultInstance && consumer.node.Body == fn.node.Body {
 		return &nameConsumerIssue{field: pair.Actual, err: fmt.Errorf("proof.assignment.use: покажите чтение поля из возвращённого экземпляра у потребителя")}
@@ -452,6 +463,10 @@ func (g *queryGoSource) nameFreshAssignmentInstance(fn queryFunc, field *ast.Sel
 	if err != nil {
 		return false
 	}
+	return scope.nameFreshAssignmentInstance(fn, field, binding, write)
+}
+
+func (scope *nameStateSource) nameFreshAssignmentInstance(fn queryFunc, field *ast.SelectorExpr, binding *ast.Object, write *ast.AssignStmt) bool {
 	selection := scope.Selections[field]
 	if selection == nil || selection.Kind() != types.FieldVal || len(selection.Index()) != 1 {
 		return false
@@ -490,7 +505,7 @@ func (g *queryGoSource) nameFreshAssignmentInstance(fn queryFunc, field *ast.Sel
 	case *ast.CompositeLit:
 	case *ast.CallExpr:
 		id, ok := expr.Fun.(*ast.Ident)
-		if !ok || id.Obj != nil || id.Name != "new" || !g.nameUniverseIdentifier(fn, "new") {
+		if !ok || id.Obj != nil || id.Name != "new" || !scope.nameUniverseIdentifier(fn, "new") {
 			return false
 		}
 	default:

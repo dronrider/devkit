@@ -367,7 +367,7 @@ func staticAssignmentRefs(e Evidence) ([]string, bool) {
 	}
 	p := pair.Proof
 	a := p.Assignment
-	if a == nil || a.State != nil || a.PointerCallAt != "" || a.NextCallReturnAt != "" || p.Runtime != nil ||
+	if a == nil || a.State != nil || a.Handler != nil || a.PointerCallAt != "" || a.NextCallReturnAt != "" || p.Runtime != nil ||
 		p.Reference != nil || p.API != nil || p.Setting != nil || p.Effect != nil || p.SQL != nil || p.CLI != nil {
 		return nil, false
 	}

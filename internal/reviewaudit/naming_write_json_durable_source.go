@@ -6,7 +6,6 @@ import (
 	"go/token"
 	"go/types"
 	"path"
-	"reflect"
 	"strings"
 )
 
@@ -42,62 +41,6 @@ func (s *nameStateSource) nameDurablePathSignature(fn queryFunc, parameters int)
 		}
 	}
 	return signature
-}
-
-func (s *nameStateSource) nameDurablePayload(expr ast.Expr, words []string, checkName bool) bool {
-	named, ok := types.Unalias(s.TypeOf(expr)).(*types.Named)
-	if !ok {
-		return false
-	}
-	record, ok := named.Underlying().(*types.Struct)
-	if !ok || checkName && !nameDurableSuffix(identifierWords(named.Obj().Name()), words) {
-		return false
-	}
-	methods := types.NewMethodSet(types.NewPointer(named))
-	if methods.Lookup(nil, "MarshalJSON") != nil || methods.Lookup(nil, "MarshalText") != nil {
-		return false
-	}
-	// Поле с уникальным ключом связывает JSON с исходной записью.
-	keys := make(map[string]bool, record.NumFields())
-	for i := range record.NumFields() {
-		field := record.Field(i)
-		if field.Embedded() {
-			return false
-		}
-		if !field.Exported() {
-			continue
-		}
-		tag := reflect.StructTag(record.Tag(i)).Get("json")
-		if tag == "-" {
-			continue
-		}
-		key, _, _ := strings.Cut(tag, ",")
-		if key == "" {
-			key = field.Name()
-		} else if strings.IndexFunc(key, func(r rune) bool {
-			return !(r >= '0' && r <= '9' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r == '-' || r == '_')
-		}) >= 0 {
-			return false
-		}
-		fieldType := types.Unalias(field.Type())
-		basic, scalar := fieldType.(*types.Basic)
-		if scalar {
-			// NaN и бесконечность приводят к ошибке json.Marshal.
-			if basic.Info()&(types.IsBoolean|types.IsInteger|types.IsString) == 0 {
-				return false
-			}
-		} else if slice, ok := fieldType.(*types.Slice); !ok || types.Unalias(slice.Elem()) != types.Typ[types.String] {
-			return false
-		}
-		_, duplicate := keys[key]
-		keys[key] = !duplicate && scalar
-	}
-	for _, scalar := range keys {
-		if scalar {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *nameStateSource) nameDurablePath(call *ast.CallExpr, words []string, checkName bool) bool {

@@ -215,6 +215,10 @@ func writeDeployJournal(destination string, payload deployAttempt) error {
     "bindings":[{"parameter":"destination","argument":"p"},{"parameter":"payload","argument":"a"}]}],
   "file":{"path":"destination"`).Replace(wire)
 	anyPayload := strings.Replace(fixture, "payload deployAttempt", "payload any", 1)
+	nestedPayload := strings.Replace(anyPayload, "ID string", "ID string\n Details *detail", 1) + `
+type detail struct { Items []item }
+type item struct { Key string; Data []byte }
+`
 
 	const directBuilder = "return filepath.Join(root, \"ship-attempt.json\"), nil"
 	const sharedBuilder = `return deployJournalPath(root, "ship-attempt.json")
@@ -239,6 +243,10 @@ func deployJournalPath(root, name string) (string, error) {
 	}{
 		{"typed", fixture, wire, ""},
 		{"any", anyPayload, wire, ""},
+		{"nested_pointer_and_slice", nestedPayload, wire, ""},
+		{"nested_custom_encoding", nestedPayload + "\nfunc (item) MarshalJSON() ([]byte, error) { return nil, nil }", wire, "стандартной сериализацией"},
+		{"recursive_record", strings.Replace(nestedPayload, "Items []item", "Items []item; Next *detail", 1), wire, "стандартной сериализацией"},
+		{"nested_ambiguous_value", strings.Replace(nestedPayload, "Data []byte", "Data any", 1), wire, "стандартной сериализацией"},
 		{"shared_path_wrapper", sharedPath, wire, ""},
 		{"shared_path_direct", directSharedPath, wire, ""},
 		{"shared_path_other_function_name", strings.ReplaceAll(sharedPath, "deployJournalPath", "fileForName"), wire, ""},
@@ -300,6 +308,33 @@ func (foreignWriter) writeDeployJournal(destination string, payload deployAttemp
 			assertTargetCheck(t, checkNameEntry(e, at("func saveAttempt"), []string{"Save", "Attempt"}, source), tc.want)
 		})
 	}
+
+	t.Run("local_replacement", func(t *testing.T) {
+		code := strings.Replace(nestedPayload, "Items []item", "Items []journal.Item", 1)
+		code = strings.Replace(code, "\"encoding/json\"", "\"encoding/json\"\n\"example.org/types/journal\"", 1)
+		source, at := nameCurrentProofFixture(t, code)
+		add := func(path, body string) {
+			t.Helper()
+			write(t, filepath.Join(source.root, path), body)
+			source.names[path] = true
+		}
+		add("go.mod", "module example.org/writer\n\nrequire example.org/types v0.0.0\nreplace example.org/types => ./types\n")
+		add("types/go.mod", "module example.org/types\n")
+		const definition = "package journal\nimport \"time\"\ntype Item struct { Key string; At time.Time }\n"
+		add("types/journal/item.go", definition)
+		e := namingWire(t, wire, at)
+		verify := func(want string) {
+			t.Helper()
+			source.cache = map[string][]string{}
+			assertTargetCheck(t, checkNameEntry(e, at("func saveAttempt"), []string{"Save", "Attempt"}, source), want)
+		}
+		verify("")
+		add("types/journal/item.go", definition+"func (*Item) MarshalText() ([]byte, error) { return nil, nil }\n")
+		verify("стандартной сериализацией")
+		add("types/journal/item.go", definition)
+		add("go.mod", "module example.org/writer\n\nrequire example.org/types v0.0.0\n")
+		verify("стандартной сериализацией")
+	})
 
 	t.Run("other_file", func(t *testing.T) {
 		caller := entry + forward + "\n}\n"

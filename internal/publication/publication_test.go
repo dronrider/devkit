@@ -275,3 +275,21 @@ func TestRemoteTipFailureDoesNotExposeAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestDestinationTagReadsAnnotatedTagWithoutUpdatingLocalTag(t *testing.T) {
+	root, origin, base := repo(t)
+	if got, err := DestinationTag(root, "deployed"); got != "" || err != nil {
+		t.Fatalf("empty remote tag: %q, %v", got, err)
+	}
+	testGit(t, origin, "tag", "-a", "deployed", "-m", "release", base)
+	annotated := testGit(t, origin, "rev-parse", "refs/tags/deployed")
+	if annotated == base {
+		t.Fatal("control tag was not annotated")
+	}
+	if got, err := DestinationTag(root, "deployed"); got != base || err != nil {
+		t.Fatalf("remote annotated tag: got %s, %v, expected %s", got, err, base)
+	}
+	if local := testGit(t, root, "tag", "--list", "deployed"); local != "" {
+		t.Fatalf("reading the tag updated its local ref: %s", local)
+	}
+}

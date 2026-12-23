@@ -746,7 +746,7 @@ func cmdStatus(root string) (string, error) {
 const deployTag = "deployed"
 
 func hasTag(root string) bool {
-	_, err := git(root, "rev-parse", "--verify", deployTag)
+	_, err := git(root, "rev-parse", "--verify", "refs/tags/"+deployTag)
 	return err == nil
 }
 
@@ -768,7 +768,7 @@ func pushTag(root string) error {
 	return nil
 }
 
-// syncDeployTag подтягивает тег точки выката из origin до расчёта состава:
+// syncDeployTag сверяет тег точки выката по адресу отправки origin:
 // другая машина после своего выката двигает тег в origin, а git fetch origin
 // main и pull существующий тег не обновляют, и отставший клон считает уже
 // выкаченное ждущим поезда (чужой Check попадает в strays) либо не видит
@@ -782,24 +782,11 @@ func syncDeployTag(root string) error {
 	if _, err := git(root, "config", "--get", "remote.origin.url"); err != nil {
 		return nil
 	}
-	out, err := git(root, "ls-remote", "origin", "refs/tags/"+deployTag)
-	if err != nil {
-		return fmt.Errorf("git ls-remote origin не прошёл, состояние тега %s неизвестно:\n%s", deployTag, cmdoutFrame(root, "git-ls-remote", out))
-	}
-	sha, _, _ := strings.Cut(out, "\t")
-	if sha = strings.TrimSpace(sha); sha == "" {
-		return nil
-	}
-	// Объект тега скачивается до сравнения: без него не проверить предка
-	// чужого коммита и не поставить тег на несуществующий объект.
-	if out, err := git(root, "fetch", "--no-tags", "origin", "refs/tags/"+deployTag); err != nil {
-		return fmt.Errorf("git fetch origin не прошёл, тег %s не скачан:\n%s", deployTag, cmdoutFrame(root, "git-fetch", out))
-	}
-	remote, err := git(root, "rev-parse", "--verify", sha+"^{commit}")
-	if err != nil {
+	remote, err := publication.DestinationTag(root, deployTag)
+	if err != nil || remote == "" {
 		return err
 	}
-	local, lerr := git(root, "rev-parse", "--verify", deployTag+"^{commit}")
+	local, lerr := git(root, "rev-parse", "--verify", "refs/tags/"+deployTag+"^{commit}")
 	if lerr != nil {
 		_, err := git(root, "tag", "--no-sign", deployTag, remote)
 		return err
@@ -920,7 +907,11 @@ func checkQueue(root, main string, b *board) ([]string, error) {
 // первым, status называет вторых, чтобы висящая в Check строка с прогнанным
 // smoke не выглядела забытой.
 func checkQueueParts(root, main string, b *board) (hold, smoked []string, err error) {
-	deployed, err := deployedIn(root, main, b, "check")
+	return checkQueueAt(root, deployedRef(root, main), b)
+}
+
+func checkQueueAt(root, ref string, b *board) (hold, smoked []string, err error) {
+	deployed, err := deployedAt(root, ref, b, "check")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -944,21 +935,24 @@ func checkQueueParts(root, main string, b *board) (hold, smoked []string, err er
 // проде выкат нельзя: по строке видно, чей код там стоит и с кого спрашивать,
 // если после следующего выката что-то поедет.
 func returned(root, main string, b *board) ([]string, error) {
-	return deployedIn(root, main, b, "in-progress", "blocked")
+	return deployedAt(root, deployedRef(root, main), b, "in-progress", "blocked")
 }
 
-// deployedIn отбирает из перечисленных секций задачи с выкаченным кодом.
-func deployedIn(root, main string, b *board, sects ...string) ([]string, error) {
+func deployedRef(root, fallback string) string {
+	if hasTag(root) {
+		return "refs/tags/" + deployTag
+	}
+	return fallback
+}
+
+// deployedAt отбирает из перечисленных секций задачи с выкаченным кодом.
+func deployedAt(root, ref string, b *board, sects ...string) ([]string, error) {
 	var rows []row
 	for _, s := range sects {
 		rows = append(rows, b.sects[s]...)
 	}
 	if len(rows) == 0 {
 		return nil, nil
-	}
-	ref := main
-	if hasTag(root) {
-		ref = deployTag
 	}
 	log, err := git(root, "log", ref, "--format=%H%x09%s")
 	if err != nil {
@@ -967,7 +961,7 @@ func deployedIn(root, main string, b *board, sects ...string) ([]string, error) 
 	lines := strings.Split(log, "\n")
 	var busy []string
 	for _, r := range rows {
-		rec, err := mergedShas(root, r.ID)
+		rec, err := mergedShasAt(root, b.ref, r.ID)
 		if err != nil {
 			return nil, err
 		}

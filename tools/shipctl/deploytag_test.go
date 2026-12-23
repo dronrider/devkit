@@ -248,3 +248,80 @@ func TestStatusDeployTagDirection(t *testing.T) {
 		t.Fatalf("без origin сверки не было, а пометка есть: %q", msg)
 	}
 }
+
+func TestPushChecksDeployedAtItsDestination(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		split     bool
+		pushAhead bool
+	}{
+		{name: "stale local tag", pushAhead: true},
+		{name: "different push URL", split: true, pushAhead: true},
+		{name: "newer fetch tag belongs to another destination", split: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root, _ := setup(t, rowInProg, rowCheck)
+			fetch := addRemote(t, root)
+			push := fetch
+			if test.split {
+				push = t.TempDir()
+				gitT(t, push, "init", "-q", "--bare", "-b", "main")
+				gitT(t, root, "remote", "set-url", "--push", "origin", "file://"+push)
+			}
+			base := gitT(t, root, "rev-parse", "main")
+			deployedCheckTask(t, root, "XR-009", "")
+			published := gitT(t, root, "rev-parse", "main")
+			gitT(t, root, "push", "-q", "origin", "main")
+			gitT(t, root, "tag", deployTag, base)
+			remoteTag := base
+			if test.pushAhead {
+				remoteTag = published
+			} else {
+				gitT(t, root, "tag", "-f", deployTag, published)
+			}
+			gitT(t, push, "tag", deployTag, remoteTag)
+			if test.split {
+				gitT(t, root, "push", "-q", fetch, "main")
+				localTag := gitT(t, root, "rev-parse", deployTag)
+				gitT(t, fetch, "tag", deployTag, localTag)
+			}
+			writeDeployCfg(t, root, "autonomous = true\n")
+			codeCommit(t, root, "XR-001", "one.txt")
+			tip := gitT(t, root, "rev-parse", "main")
+
+			_, err := cmdPush(root, PushParams{})
+			got := gitT(t, push, "rev-parse", "main")
+			if test.pushAhead {
+				if err == nil || !strings.Contains(err.Error(), "ждёт проверки выката: XR-009") || got != published {
+					t.Fatalf("очередь фактического origin не остановила отправку: %s, %v", got, err)
+				}
+			} else if err != nil || got != tip {
+				t.Fatalf("тег другого origin остановил отправку: %s, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestInvalidDeployedOnOriginOnlyBlocksCode(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	bare := addRemote(t, root)
+	blob := gitT(t, root, "rev-parse", "HEAD:code.txt")
+	gitT(t, bare, "update-ref", "refs/tags/"+deployTag, blob)
+	boardCommit(t, root, "XR-001", "ход")
+	if _, err := cmdPush(root, PushParams{}); err != nil {
+		t.Fatalf("доска зависит от тега другого этапа: %v", err)
+	}
+	before := gitT(t, bare, "rev-parse", "main")
+	if local := gitT(t, root, "rev-parse", "main"); local != before {
+		t.Fatalf("чистая доска осталась локально: %s", local)
+	}
+
+	writeDeployCfg(t, root, "autonomous = true\n")
+	codeCommit(t, root, "XR-001", "one.txt")
+	if _, err := cmdPush(root, PushParams{}); err == nil || !strings.Contains(err.Error(), "refs/tags/deployed") {
+		t.Fatalf("публикация прошла с некорректным тегом: %v", err)
+	}
+	if got := gitT(t, bare, "rev-parse", "main"); got != before {
+		t.Fatalf("код опубликован без сверки очереди: %s", got)
+	}
+}

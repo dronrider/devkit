@@ -89,20 +89,13 @@ type mainPublicationOptions struct {
 func publishMain(root, main string, options mainPublicationOptions) (publication.Result, error) {
 	return publication.Publish(root, "refs/heads/"+main, publication.Options{
 		Autonomous: options.autonomous, ExpectedSHA: options.expectedSHA, Renew: options.renew,
-		Validate: func(s *publication.Snapshot) error {
+		Validate: func(s *publication.Snapshot, destination publication.Destination) error {
 			if err := rangeVerdict(root, s.BaseSHA, s.PublishedSHA); err != nil {
 				return err
 			}
 			b, err := loadBoardRef(root, s.PublishedSHA)
 			if err != nil {
 				return err
-			}
-			busy, err := checkQueue(root, s.PublishedSHA, b)
-			if err != nil {
-				return err
-			}
-			if len(busy) != 0 {
-				return fmt.Errorf("публикация ждёт проверки выката: %s", strings.Join(busy, ", "))
 			}
 			if err := guardAttempt(root); err != nil {
 				return err
@@ -111,7 +104,7 @@ func publishMain(root, main string, options mainPublicationOptions) (publication
 				return err
 			}
 			if len(s.Apps) == 0 {
-				return nil
+				return publicationQueue(root, s, b, destination)
 			}
 			train, strays, err := trainTasksFrom(root, s.BaseSHA, s.PublishedSHA, b)
 			if err != nil {
@@ -130,9 +123,45 @@ func publishMain(root, main string, options mainPublicationOptions) (publication
 			if err := confirmUIAdmissions(root, admissions...); err != nil {
 				return err
 			}
-			return releaseTreeAt(root, s.PublishedSHA, train)
+			if err := releaseTreeAt(root, s.PublishedSHA, train); err != nil {
+				return err
+			}
+			return publicationQueue(root, s, b, destination)
 		},
 	})
+}
+
+func publicationQueue(root string, s *publication.Snapshot, b *board, destination publication.Destination) error {
+	remote, err := destination.TagCommit(deployTag)
+	if err != nil {
+		return err
+	}
+	ref := remote
+	if ref == "" {
+		ref = s.PublishedSHA
+	} else if _, err := git(root, "merge-base", "--is-ancestor", remote, s.BaseSHA); err != nil {
+		return fmt.Errorf("тег %s не входит в историю ветки на origin; сверить точку выката и повторить публикацию", deployTag)
+	}
+	refs := []string{ref}
+	if destination.SharesFetch() {
+		local, err := git(root, "rev-parse", "--verify", "--quiet", "refs/tags/"+deployTag+"^{commit}")
+		if err == nil {
+			if _, err := git(root, "merge-base", "--is-ancestor", local, ref); err != nil {
+				// A local deployment may be ahead while its tag still awaits synchronization.
+				refs = append(refs, local)
+			}
+		}
+	}
+	for _, ref := range refs {
+		busy, _, err := checkQueueAt(root, ref, b)
+		if err != nil {
+			return err
+		}
+		if len(busy) != 0 {
+			return fmt.Errorf("публикация ждёт проверки выката: %s", strings.Join(busy, ", "))
+		}
+	}
+	return nil
 }
 
 func releaseTreeAt(root, revision string, ids []string) error {

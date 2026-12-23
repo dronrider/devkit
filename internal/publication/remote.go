@@ -18,6 +18,42 @@ type endpoint struct {
 	key  string
 }
 
+// Destination gives the release gate read access to the pinned push endpoint.
+type Destination struct {
+	root, target string
+	endpoint     endpoint
+}
+
+// SharesFetch reports whether origin's read URL is also the push endpoint.
+func (d Destination) SharesFetch() bool { return fetchUsesTarget(d.root, d.target) }
+
+// TagCommit reads the exact destination tag without updating the local tag.
+// An empty result means that the destination has no such tag.
+func (d Destination) TagCommit(name string) (string, error) {
+	ref := "refs/tags/" + name
+	sha, err := d.endpoint.readRef(d.root, ref)
+	if err != nil || sha == "" {
+		return sha, err
+	}
+	if err := d.endpoint.fetchMissing(d.root, ref, sha); err != nil {
+		return "", fmt.Errorf("тег %s не удалось привязать к коммиту на origin: %w", ref, err)
+	}
+	return git(d.root, "rev-parse", "--verify", sha+"^{commit}")
+}
+
+// DestinationTag reads a tag at origin's effective push URL.
+func DestinationTag(root, name string) (string, error) {
+	target, err := destination(root)
+	if err != nil {
+		return "", err
+	}
+	conn, err := makeEndpoint(root, target)
+	if err != nil {
+		return "", err
+	}
+	return (Destination{root: root, target: target, endpoint: conn}).TagCommit(name)
+}
+
 func makeEndpoint(root, target string) (endpoint, error) {
 	id, err := newID()
 	if err != nil {

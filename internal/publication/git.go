@@ -64,17 +64,21 @@ func destination(root string) (string, error) {
 	return target, nil
 }
 
-// refreshTracking updates the usual fetch ref when it follows the actual
-// push destination. A parallel fetch may have moved it farther ahead.
-func refreshTracking(root, target, ref, observed string) {
+func fetchUsesTarget(root, target string) bool {
 	fetch, err := git(root, "remote", "get-url", "--all", "origin")
 	if err != nil {
-		return
+		return false
 	}
 	if !strings.Contains(fetch, ":") && !filepath.IsAbs(fetch) {
 		fetch = filepath.Join(root, fetch)
 	}
-	if fetch != target {
+	return fetch == target
+}
+
+// refreshTracking updates the usual fetch ref when it follows the actual
+// push destination. A parallel fetch may have moved it farther ahead.
+func refreshTracking(root, target, ref, observed string) {
+	if !fetchUsesTarget(root, target) {
 		return
 	}
 	tracking := "refs/remotes/origin/" + strings.TrimPrefix(ref, "refs/heads/")
@@ -98,6 +102,14 @@ func validSHA(sha string) bool {
 }
 
 func (e endpoint) tip(root, ref string) (string, error) {
+	sha, err := e.readRef(root, ref)
+	if err == nil && sha == "" {
+		return "", fmt.Errorf("на origin нет %s; проверьте назначение и наличие основной ветки", ref)
+	}
+	return sha, err
+}
+
+func (e endpoint) readRef(root, ref string) (string, error) {
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return "", fmt.Errorf("неверный срок сверки origin; проверьте DEVKIT_GIT_TIMEOUT")
@@ -110,8 +122,8 @@ func (e endpoint) tip(root, ref string) (string, error) {
 		}
 		var status *exec.ExitError
 		if errors.As(err, &status) {
-			if status.ExitCode() == 2 {
-				return "", fmt.Errorf("на origin нет %s; проверьте назначение и наличие основной ветки", ref)
+			if status.ExitCode() == 2 && result == "" {
+				return "", nil
 			}
 			return "", fmt.Errorf("Git завершил чтение %s на origin с кодом %d; проверьте доступ и настройки транспорта", ref, status.ExitCode())
 		}
@@ -128,10 +140,18 @@ func (e endpoint) fetchMissing(root, ref, sha string) error {
 	if _, err := git(root, "cat-file", "-e", sha+"^{commit}"); err == nil {
 		return nil
 	}
-	if _, err := e.run(root, "fetch", "--no-tags", "--no-write-fetch-head", "--", e.name, ref); err != nil {
-		return fmt.Errorf("не удалось восстановить историю %s на origin", ref)
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return fmt.Errorf("неверный срок сверки origin; проверьте DEVKIT_GIT_TIMEOUT")
 	}
-	_, err := git(root, "cat-file", "-e", sha+"^{commit}")
+	if _, err := gitrun.RunRawEnv(root,
+		[]string{"fetch", "--no-tags", "--no-write-fetch-head", "--", e.name, ref}, e.env, limit); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return fmt.Errorf("git fetch не кончился за %s при чтении %s на origin; проверьте учётку и доступ или увеличьте DEVKIT_GIT_TIMEOUT", limit, ref)
+		}
+		return fmt.Errorf("не удалось восстановить историю %s на origin; проверьте доступ и наличие объекта", ref)
+	}
+	_, err = git(root, "cat-file", "-e", sha+"^{commit}")
 	return err
 }
 

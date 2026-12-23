@@ -15,7 +15,7 @@ type Options struct {
 	Autonomous  bool
 	BoardSync   bool
 	ExpectedSHA string
-	Validate    func(*Snapshot) error
+	Validate    func(*Snapshot, Destination) error
 }
 
 type Result struct {
@@ -89,7 +89,7 @@ func Publish(root, ref string, opts Options) (Result, error) {
 	s := Snapshot{ProjectKey: project, RemoteKey: key(target), Ref: ref,
 		BaseSHA: base, PublishedSHA: tip, Commits: shas, Kind: kind}
 	if opts.Validate != nil && kind == Mixed {
-		if err := opts.Validate(&s); err != nil {
+		if err := opts.Validate(&s, Destination{root: root, target: target, endpoint: conn}); err != nil {
 			return Result{}, err
 		}
 	}

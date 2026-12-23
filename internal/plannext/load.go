@@ -173,7 +173,20 @@ func (s *task) readControls() {
 	path := chat.AskPath(s.root, chat.TaskName(s.id))
 	if ask, ok := chat.ReadAsk(path); ok {
 		if ask.Live(time.Now()) {
-			s.ask = &Request{Kind: "question", Ref: digest(s.project, s.id, ask.Questions)}
+			var text []string
+			for _, q := range ask.Questions {
+				var lines []string
+				lines = append(lines, q.Text)
+				for _, option := range q.Options {
+					line := "- " + option.Label
+					if option.Note != "" {
+						line += ": " + option.Note
+					}
+					lines = append(lines, line)
+				}
+				text = append(text, strings.Join(lines, "\n"))
+			}
+			s.ask = &Request{Kind: "question", Ref: digest(s.project, s.id, ask.Questions), Text: strings.Join(text, "\n\n")}
 		}
 	} else if _, err := os.Stat(path); !os.IsNotExist(err) {
 		s.stop("question_unavailable", fmt.Errorf("запись вопроса %s не прочитана", s.id))

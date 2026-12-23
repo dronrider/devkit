@@ -189,6 +189,7 @@ import describe
 import drain
 import entry
 import harness
+import codexhooks
 import importlib.util
 import json
 import leak
@@ -3140,6 +3141,9 @@ def doctor(start, fix=False):
         rfindings, rfixed = rules.check(root, DEVKIT, fix, SKIP_DIRS)
         findings += rfindings
         fixed += rfixed
+        hf, hd = codexhooks.check(root, DEVKIT, fix)
+        findings += hf
+        fixed += hd
         wf, wd = check_window_copy(root, fix)
         findings += wf
         fixed += wd

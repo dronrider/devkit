@@ -28,6 +28,7 @@ type Reason struct {
 type Request struct {
 	Kind string `json:"kind"`
 	Ref  string `json:"ref"`
+	Text string `json:"text,omitempty"`
 }
 
 type Subject struct {

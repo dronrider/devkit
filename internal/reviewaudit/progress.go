@@ -3,6 +3,7 @@ package reviewaudit
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 )
@@ -14,6 +15,11 @@ func NameProgress(root, path, id, request, summaryPath string) (NameProgressStat
 		return NameProgressState{}, err
 	}
 	checked, err := nameProgressForSnapshot(root, path, id, output, report, snapshot)
+	if err == nil && len(checked.state.ObservationNeeds) != 0 {
+		home, _ := os.UserHomeDir()
+		stamp := observationFailureScope(snapshot)
+		applyObservationFailures(&checked.state, loadObservationFailures(home, root, id, stamp, checked.state.ObservationNeeds))
+	}
 	return checked.state, err
 }
 
@@ -50,25 +56,32 @@ func nameProgressForSnapshot(root, path, id, output string, report, snapshot Rep
 }
 
 type NameProgressState struct {
-	AuditPath             string                 `json:"audit_path"`
-	BaseSHA               string                 `json:"base_sha"`
-	HeadSHA               string                 `json:"head_sha"`
-	AnalyzerLimitedChecks int                    `json:"analyzer_limited_checks,omitempty"`
-	TargetsTotal          int                    `json:"targets_total"`
-	Closed                int                    `json:"closed"`
-	Missing               int                    `json:"missing"`
-	Rejected              int                    `json:"rejected"`
-	Pending               int                    `json:"pending"`
-	FilesTotal            int                    `json:"files_total"`
-	FilesReady            int                    `json:"files_ready"`
-	NextFile              *NameProgressFile      `json:"next_file"`
-	OpenFiles             []NameProgressFile     `json:"open_files"`
-	Unassigned            []string               `json:"unassigned,omitempty"`
-	Issues                []string               `json:"issues,omitempty"`
-	InventoryIssues       []TargetInventoryIssue `json:"inventory_issues,omitempty"`
-	ObservationNeeds      []ObservationNeed      `json:"observation_needs,omitempty"`
-	Refresh               *AuditRefresh          `json:"refresh,omitempty"`
-	ReadyForSummary       bool                   `json:"ready_for_summary"`
+	AuditPath               string                 `json:"audit_path"`
+	BaseSHA                 string                 `json:"base_sha"`
+	HeadSHA                 string                 `json:"head_sha"`
+	AnalyzerLimitedChecks   int                    `json:"analyzer_limited_checks,omitempty"`
+	TargetsTotal            int                    `json:"targets_total"`
+	Closed                  int                    `json:"closed"`
+	Missing                 int                    `json:"missing"`
+	Rejected                int                    `json:"rejected"`
+	Pending                 int                    `json:"pending"`
+	FilesTotal              int                    `json:"files_total"`
+	FilesReady              int                    `json:"files_ready"`
+	NextFile                *NameProgressFile      `json:"next_file"`
+	OpenFiles               []NameProgressFile     `json:"open_files"`
+	Unassigned              []string               `json:"unassigned,omitempty"`
+	Issues                  []string               `json:"issues,omitempty"`
+	InventoryIssues         []TargetInventoryIssue `json:"inventory_issues,omitempty"`
+	ObservationNeeds        []ObservationNeed      `json:"observation_needs,omitempty"`
+	ObservationFailures     []ObservationNeed      `json:"observation_failures,omitempty"`
+	ObservationFailedChecks int                    `json:"observation_failed_checks,omitempty"`
+	Refresh                 *AuditRefresh          `json:"refresh,omitempty"`
+	ReadyForSummary         bool                   `json:"ready_for_summary"`
+}
+
+func applyObservationFailures(progress *NameProgressState, failures []ObservationNeed) {
+	progress.ObservationFailures = failures
+	progress.ObservationFailedChecks = len(failures)
 }
 
 type NameProgressFile struct {
@@ -173,6 +186,13 @@ func (p NameProgressState) String() string {
 		fmt.Fprintf(&out, "Подпроверки с ограничением анализатора: %d\n", p.AnalyzerLimitedChecks)
 		if goal, blocker, found := p.firstDeferredCheck(); found {
 			fmt.Fprintf(&out, "  %s / %s -> %s %s\n", oneLine(goal), blocker.Check, blocker.Message, blocker.Next)
+		}
+	}
+	if p.ObservationFailedChecks != 0 {
+		fmt.Fprintf(&out, "Подпроверки с отказом наблюдения: %d\n", p.ObservationFailedChecks)
+		for _, failure := range p.ObservationFailures {
+			target := failure.Targets[0]
+			fmt.Fprintf(&out, "  %s / %s / %s -> %s %s\n", failure.Rule, oneLine(target.Object), target.Check, failure.Message, failure.Next)
 		}
 	}
 	for _, issue := range p.Issues {

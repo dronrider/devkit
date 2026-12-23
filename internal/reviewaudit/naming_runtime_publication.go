@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -17,6 +18,9 @@ const (
 	runtimeHardLinkObservation = "hard_link_publication"
 	runtimePublicationVersion  = 3
 )
+
+// ErrRuntimeNegativeControl identifies a receipt with a non-discriminating control.
+var ErrRuntimeNegativeControl = errors.New("контроль должен получить os.ErrExist на том же конечном пути и прочитать отличающиеся прежние байты")
 
 // nameRuntimePublicationRecord binds the observer's two runs to an os.Link
 // call in the audited revision. Paths are relative to each run's fixture root.
@@ -95,7 +99,7 @@ func (run nameRuntimePublicationRecord) checkEvidence(e Evidence, task, declarat
 		control.DestinationPath != main.DestinationPath || control.InputSHA256 != main.InputSHA256 ||
 		!validPublicationDigest(control.PriorSHA256) || control.ReadSHA256 != control.PriorSHA256 ||
 		control.ReadSHA256 == main.ReadSHA256 {
-		return fmt.Errorf("контроль должен получить os.ErrExist на том же конечном пути и прочитать отличающиеся прежние байты")
+		return ErrRuntimeNegativeControl
 	}
 	return nil
 }

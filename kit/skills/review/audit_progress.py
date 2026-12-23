@@ -32,7 +32,8 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
         result = subprocess.run(command, cwd=cwd, check=True, text=True, capture_output=True, timeout=30)
         latest = json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
-        pass
+        latest = {key: value for key, value in latest.items()
+                  if key not in ("observation_failures", "observation_failed_checks")}
     text = ["# Частичный итог ревью", "", "Ревью остановлено. Coverage не подтверждён.", "",
             f"Причина: {error or 'прерывание выполнения'}", ""]
     if latest:
@@ -42,6 +43,12 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
                  f"отклонены: {latest.get('rejected', '?')}; pending: {latest.get('pending', '?')}.", ""]
         if latest.get("analyzer_limited_checks"):
             text += [f"Подпроверки с ограничением анализатора: {latest['analyzer_limited_checks']}.", ""]
+        if latest.get("observation_failed_checks"):
+            text += [f"Подпроверки с отказом наблюдения: {latest['observation_failed_checks']}.", ""]
+            for failure in latest.get("observation_failures", ()):
+                for target in failure["targets"]:
+                    text += [f"{failure['rule']} / {target['object']} / {target['check']}. "
+                             f"{failure['message']} {failure['next']}", ""]
     audit = {}
     try:
         audit = json.loads(Path(latest['audit_path']).read_text(encoding="utf-8"))
@@ -60,7 +67,7 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
                 text += [fact.get('text', ''), ""]
     text += ["## Незакрытые проверки", "", "```json",
              json.dumps({k: latest.get(k, []) for k in ('open_files', 'issues', 'unassigned', 'inventory_issues',
-                                                       'observation_needs')},
+                                                       'observation_needs', 'observation_failures')},
                         ensure_ascii=False, indent=2), "```", ""]
     destination = summary if not summary.exists() else summary.with_name(summary.stem + '.partial' + summary.suffix)
     destination.parent.mkdir(parents=True, exist_ok=True)

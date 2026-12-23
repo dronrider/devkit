@@ -28,7 +28,7 @@ func auditWaitGit(t *testing.T, root string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-func auditWaitFixture(t *testing.T) (*testEnv, taskstate.AuditWait, string) {
+func auditWaitFixture(t *testing.T, failed bool) (*testEnv, taskstate.AuditWait, string) {
 	t.Helper()
 	e := newTestEnv(t)
 	const id = "XR-005"
@@ -61,6 +61,11 @@ func auditWaitFixture(t *testing.T) (*testEnv, taskstate.AuditWait, string) {
 			Closed: 3, TargetsTotal: 5, AnalyzerLimitedChecks: 2,
 		},
 	}
+	if failed {
+		wait.Status.Code = reviewaudit.NegativeControlRejected
+		wait.Status.Reason = "Отрицательный контроль наблюдения отклонён."
+		wait.Status.ObservationFailedChecks = 1
+	}
 	state, err := taskstate.Acquire(e.home, e.proj, id)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +79,7 @@ func auditWaitFixture(t *testing.T) (*testEnv, taskstate.AuditWait, string) {
 }
 
 func TestTaskAuditWaitDetail(t *testing.T) {
-	e, wait, path := auditWaitFixture(t)
+	e, wait, path := auditWaitFixture(t, false)
 	client := e.loggedClient(t)
 	get := func() *taskstate.AuditWaitStatus {
 		t.Helper()
@@ -126,7 +131,7 @@ func TestTaskAuditWaitBrowser(t *testing.T) {
 	if err != nil || chrome == "" || !needPlaywright(t, node) {
 		t.Skip("для проверки карточки нужны Chrome и Playwright")
 	}
-	e, _, path := auditWaitFixture(t)
+	e, _, path := auditWaitFixture(t, true)
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "testdata/task_audit_wait_browser.mjs",

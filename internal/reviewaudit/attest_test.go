@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/taskstate"
 )
 
 func TestAttestRuntimeRecordsBothVersions(t *testing.T) {
@@ -61,10 +63,10 @@ func TestAttestRuntimeRecordsBothVersions(t *testing.T) {
 
 func TestAgentctlAttestRecordsIndependentObservation(t *testing.T) {
 	root, path, key, previous, targets, packet := runtimeAttestationFixture(t)
-	runRuntimeFixtureCLI(t, root, path, key, previous, targets, packet)
+	runRuntimeFixtureCLI(t, root, path, key, previous, targets, packet, false)
 }
 
-func runRuntimeFixtureCLI(t *testing.T, root, path, key, previous string, targets []RuntimeTarget, packet []Evidence, flags ...string) {
+func runRuntimeFixtureCLI(t *testing.T, root, path, key, previous string, targets []RuntimeTarget, packet []Evidence, checkFailures bool, flags ...string) {
 	t.Helper()
 	write(t, filepath.Join(root, "docs", "TASKS.md"), `## In progress
 
@@ -91,6 +93,10 @@ func runRuntimeFixtureCLI(t *testing.T, root, path, key, previous string, target
 set -eu
 test -z "${SSH_AUTH_SOCK-}${HOME-}${DEVKIT_STYLE_RUN_ALLOWED_SIGNERS-}"
 cat > request.json
+if test -f offline; then
+  printf '%s\n' 'PRIVATE FIXTURE STDERR' >&2
+  exit 23
+fi
 assignment=$(sed -n 's/^.*"assignment":"\([^"]*\)".*$/\1/p' request.json)
 test -n "$assignment"
 printf '{"assignment":"%s","role":"review","session":"independent-fixture","evidence":' "$assignment"
@@ -126,17 +132,32 @@ max = "fixture-max"
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("сборка agentctl: %v\n%s", err, out)
 	}
-	socket := startRuntimeFixtureAgent(t, key)
-	cmd := exec.CommandContext(ctx, bin, append([]string{"attest", "XR-1"}, flags...)...)
-	cmd.Dir = root
-	cmd.Env = []string{
-		"HOME=" + home, "DEVKIT_HOME=" + devkit, "DEVKIT_HARNESS=claude-code", "PATH=/usr/bin:/bin",
-		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "SSH_AUTH_SOCK=" + socket,
-		nameRuntimeSigners + "=" + os.Getenv(nameRuntimeSigners),
+	socket := filepath.Join(dir, "unused.sock")
+	if !checkFailures {
+		socket = startRuntimeFixtureAgent(t, key)
 	}
-	out, err := cmd.CombinedOutput()
+	t.Setenv("SSH_AUTH_SOCK", socket)
+	attest := func() ([]byte, error) {
+		cmd := exec.CommandContext(ctx, bin, append([]string{"attest", "XR-1"}, flags...)...)
+		cmd.Dir = root
+		cmd.Env = []string{
+			"HOME=" + home, "TMPDIR=" + os.TempDir(), "DEVKIT_HOME=" + devkit, "DEVKIT_HARNESS=claude-code", "PATH=/usr/bin:/bin",
+			"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "SSH_AUTH_SOCK=" + socket,
+			nameRuntimeSigners + "=" + os.Getenv(nameRuntimeSigners),
+		}
+		return cmd.CombinedOutput()
+	}
+	if checkFailures {
+		checkRuntimeFixtureRecovery(t, attest, home, root, path, dir, targets[0], packet, key)
+		return
+	}
+	out, err := attest()
 	if err != nil || !strings.Contains(string(out), commit) {
 		t.Fatalf("agentctl attest: %v\n%s", err, out)
+	}
+
+	if progress, err := NameProgress(root, path, "XR-1", "", ""); err != nil || len(progress.ObservationFailures) != 0 {
+		t.Fatalf("после принятия квитанции причина не снята: %+v, %v", progress, err)
 	}
 
 	var request struct {
@@ -179,6 +200,81 @@ max = "fixture-max"
 		if err := checkNameRuntimeSignature(proof, root); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), home, root, path, dir string, target RuntimeTarget, packet []Evidence, key string) {
+	t.Helper()
+	before := readRuntimeAudit(t, path)
+	assertFailure := func(code, message string) {
+		t.Helper()
+		out, err := attest()
+		if err == nil || !strings.Contains(string(out), message) || strings.Contains(string(out), "PRIVATE FIXTURE STDERR") {
+			t.Fatalf("agentctl attest: %v\n%s", err, out)
+		}
+		if !bytes.Equal(before, readRuntimeAudit(t, path)) {
+			t.Fatal("отказ изменил подписываемый отчёт")
+		}
+		progress, err := NameProgress(root, path, "XR-1", "", "")
+		if err != nil || progress.ObservationFailedChecks != 1 || progress.AnalyzerLimitedChecks != 1 || progress.ReadyForSummary ||
+			!strings.Contains(progress.String(), message) || len(progress.ObservationFailures) != 1 {
+			t.Fatalf("audit-progress: %+v, %v", progress, err)
+		}
+		failure := progress.ObservationFailures[0]
+		if failure.Code != code || failure.Message != message || !slices.Equal(failure.Targets, []RuntimeTarget{target}) ||
+			!strings.Contains(failure.Next, "agentctl attest XR-1 --required") {
+			t.Fatalf("неверная причина наблюдения: %+v", failure)
+		}
+		state, err := taskstate.ReadSnapshot(home, root, "XR-1")
+		if err != nil || state.ObservationFailures == nil || len(state.ObservationFailures.Items) != 1 {
+			t.Fatalf("местное состояние породило повтор или потеряло причину: %+v, %v", state, err)
+		}
+		status := ObservationFailureWait(home, state.ObservationFailures.Tree, "XR-1", progress.HeadSHA, state.ObservationFailures)
+		if status == nil || status.Object != target.Object || status.Reason != message || status.Next != failure.Next ||
+			status.Closed != progress.Closed || status.ObservationFailedChecks != progress.ObservationFailedChecks {
+			t.Fatalf("статус расходится с audit-progress: %+v", status)
+		}
+	}
+	offline := filepath.Join(dir, "offline")
+	write(t, offline, "")
+	assertFailure("observer_unavailable", "Наблюдатель недоступен.")
+	assertFailure("observer_unavailable", "Наблюдатель недоступен.")
+	if err := os.Remove(offline); err != nil {
+		t.Fatal(err)
+	}
+	proof := packet[0].ObjectComparison.Proof.Runtime
+	original := proof.Payload
+	bad, err := readNameRuntimePublication(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad.Occupied.Attempted = false
+	setPublicationPayload(t, packet[0], bad)
+	evidence := filepath.Join(dir, "evidence.json")
+	write(t, evidence, string(encodeRuntimePacket(t, packet)))
+	assertFailure("negative_control_rejected", "Отрицательный контроль наблюдения отклонён.")
+	proof.Payload = original
+	const id = "XR-1"
+	commit, stamp, _, err := RuntimeObservationTargets(home, root, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := AttestRuntime(root, id, commit, "independent-reviewer", []RuntimeTarget{target}, encodeRuntimePacket(t, packet), func(payload []byte) (string, error) {
+		return signRuntimePayload(t, key, payload), nil
+	})
+	if err != nil || !result.Saved {
+		t.Fatalf("квитанция восстановления: %+v, %v", result, err)
+	}
+	state, err := taskstate.ReadSnapshot(home, root, id)
+	if err != nil || ObservationFailureWait(home, root, id, commit, state.ObservationFailures) != nil {
+		t.Fatalf("карточка сохранила отказ после квитанции: %+v, %v", state, err)
+	}
+	if err := RecordObservationFailure(home, root, id, stamp, target, ""); err != nil {
+		t.Fatal(err)
+	}
+	progress, err := NameProgress(root, path, id, "", "")
+	if err != nil || len(progress.ObservationFailures) != 0 || progress.ObservationFailedChecks != 0 {
+		t.Fatalf("audit-progress сохранил отказ после квитанции: %+v, %v", progress, err)
 	}
 }
 

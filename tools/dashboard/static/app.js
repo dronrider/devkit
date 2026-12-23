@@ -1302,7 +1302,9 @@ function stageFormBlocks(row) {
     audit.append(el("b", "", "Аудит ждёт независимого наблюдения"), document.createTextNode(
       ". " + auditWait.rule + " / " + auditWait.object + " / " + auditWait.check +
       ". " + auditWait.reason + " Закрыто целей " + auditWait.closed + " из " + auditWait.targets_total +
-      ". Подпроверок с ограничением " + auditWait.analyzer_limited_checks + ". " + auditWait.next));
+      ". Подпроверок с ограничением " + auditWait.analyzer_limited_checks + ". " +
+      (auditWait.observation_failed_checks ? "Подпроверок с отказом наблюдения " + auditWait.observation_failed_checks + ". " : "") +
+      auditWait.next));
   }
   if (!row.stage) return audit ? [audit] : [];
   const cls = stageKindClass(row);

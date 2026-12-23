@@ -50,6 +50,7 @@ func RuntimeBatches(targets []RuntimeTarget) [][]RuntimeTarget {
 
 type runtimeScope struct {
 	root, path, head string
+	report, snapshot Report
 	targets          []RuntimeTarget
 	declarations     map[string]string
 }
@@ -95,7 +96,7 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 		return runtimeScope{}, fmt.Errorf("в отчёте нет правила STYLE-001")
 	}
 	rule := report.Rules[index]
-	scope := runtimeScope{root: root, path: path, head: snapshot.HeadSHA, targets: []RuntimeTarget{},
+	scope := runtimeScope{root: root, path: path, head: snapshot.HeadSHA, report: report, snapshot: snapshot, targets: []RuntimeTarget{},
 		declarations: make(map[string]string)}
 	for _, target := range rule.Targets {
 		scope.declarations[target.Object] = target.Location

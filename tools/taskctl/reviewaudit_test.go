@@ -435,9 +435,17 @@ func writePath(temp, path string) {
 		t.Fatalf("нужно одно назначение наблюдателю: %+v", first)
 	}
 	assertReserved(false)
+	_, stamp, targets, err := reviewaudit.RuntimeObservationTargets(home, root, id)
+	if err != nil || len(targets) != 1 {
+		t.Fatalf("назначение наблюдателю: %v, %v", targets, err)
+	}
+	if err := reviewaudit.RecordObservationFailure(home, root, id, stamp, targets[0], reviewaudit.ObserverUnavailable); err != nil {
+		t.Fatal(err)
+	}
 	for range 2 {
 		again := resume()
-		if !again.Wait || again.Stop || !strings.Contains(again.Order, object) {
+		if !again.Wait || again.Stop || !strings.Contains(again.Order, object) ||
+			!strings.Contains(again.Order, "Наблюдатель недоступен") || len(again.ObservationFailures) != 1 {
 			t.Fatalf("повтор без новых условий назначил работу: %+v", again)
 		}
 		assertReserved(true)
@@ -447,7 +455,8 @@ func writePath(temp, path string) {
 		t.Fatal(err)
 	}
 	configured := resume()
-	if configured.Wait || configured.Stop || !strings.Contains(configured.Order, "agentctl attest XR-005 --required") {
+	if configured.Wait || configured.Stop || !strings.Contains(configured.Order, "agentctl attest XR-005 --required") ||
+		len(configured.ObservationFailures) != 0 {
 		t.Fatalf("изменение настроек не обновило назначение: %+v", configured)
 	}
 	assertReserved(false)
@@ -458,10 +467,23 @@ func writePath(temp, path string) {
 		strings.Contains(other.Order, "agentctl attest XR-005 --required") {
 		t.Fatalf("отдельная архитектурная проверка потеряна или наблюдение назначено повторно: %+v", other)
 	}
+	_, stamp, targets, err = reviewaudit.RuntimeObservationTargets(home, root, id)
+	if err != nil || len(targets) != 1 {
+		t.Fatalf("назначение после изменения условий: %v, %v", targets, err)
+	}
+	if err := reviewaudit.RecordObservationFailure(home, root, id, stamp, targets[0], reviewaudit.NegativeControlRejected); err != nil {
+		t.Fatal(err)
+	}
+	withFailure := resume()
+	if withFailure.Wait || len(withFailure.ObservationFailures) != 1 ||
+		!strings.Contains(withFailure.Order, "архитектурная оценка не завершена") ||
+		strings.Contains(withFailure.Order, "agentctl attest XR-005 --required") {
+		t.Fatalf("отказ наблюдения остановил независимую работу или выдал повтор: %+v", withFailure)
+	}
 	gitOut(t, root, "commit", "--allow-empty", "-m", "новый SHA для наблюдения")
 	changed := resume()
 	if changed.Wait || changed.Stop || !strings.Contains(changed.Order, "agentctl attest XR-005 --required") ||
-		len(changed.ObservationNeeds) != 1 {
+		len(changed.ObservationNeeds) != 1 || len(changed.ObservationFailures) != 0 {
 		t.Fatalf("новый SHA не привёл к свежему назначению: %+v", changed)
 	}
 }

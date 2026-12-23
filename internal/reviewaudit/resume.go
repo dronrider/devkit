@@ -12,13 +12,14 @@ import (
 )
 
 type ResumeAuditState struct {
-	Scope            string
-	Progress         int
-	ObservationScope string
-	Observations     []ObservationNeed
-	OnlyObserver     bool
-	WaitProgress     *NameProgressState
-	WaitReport       string
+	Scope               string
+	Progress            int
+	ObservationScope    string
+	Observations        []ObservationNeed
+	ObservationFailures []ObservationNeed
+	OnlyObserver        bool
+	WaitProgress        *NameProgressState
+	WaitReport          string
 }
 
 type ObservationNeed struct {
@@ -63,12 +64,15 @@ func ResumeCheck(root, path, id, levelSHA string) (ResumeAuditState, error) {
 	if err := validateReviewedWorktree(root, path, snapshot.HeadSHA); err != nil {
 		return state, errors.Join(diagnostic, err)
 	}
-	state.ObservationScope = observationScope(root, state.Scope, snapshot.HeadSHA)
+	home, _ := os.UserHomeDir()
+	state.ObservationScope = observationScope(home, root, state.Scope, snapshot.HeadSHA)
+	state.ObservationFailures = loadObservationFailures(home, root, id, observationFailureScope(snapshot), needs)
 	state.Observations = needs
 	state.OnlyObserver = onlyObservationsRemain(report, diagnostic)
-	if state.OnlyObserver {
+	if state.OnlyObserver || len(state.ObservationFailures) != 0 {
 		checked, err := nameProgressForSnapshot(root, path, id, "", report, snapshot)
 		if err == nil && len(checked.state.ObservationNeeds) != 0 {
+			applyObservationFailures(&checked.state, state.ObservationFailures)
 			state.WaitProgress = &checked.state
 			state.WaitReport = auditReportDigest(report)
 		}
@@ -95,29 +99,14 @@ func ObservationWaitCurrent(root, id, reportDigest string) bool {
 	return err == nil && report.ID == id && reportDigest == auditReportDigest(report)
 }
 
-func observationScope(root, scope, head string) string {
+func observationScope(home, root, scope, head string) string {
 	var settings strings.Builder
-	fmt.Fprintf(&settings, "%s\n%s\n", scope, head)
-	home, _ := os.UserHomeDir()
+	fmt.Fprintf(&settings, "%s\n%s\n%s\n", scope, head, observerPolicyStamp(home))
 	allowed, _ := nameRuntimeAllowedSigners(root)
-	for _, name := range []string{filepath.Join(home, ".devkit", "style-runtime.json"), allowed} {
-		info, err := os.Stat(name)
-		if err != nil || !info.Mode().IsRegular() {
-			settings.WriteByte('\n')
-			continue
-		}
-		file, err := os.Open(name)
-		if err != nil {
-			settings.WriteByte('\n')
-			continue
-		}
-		contents, err := io.ReadAll(io.LimitReader(file, 1<<20))
-		file.Close()
-		if err == nil {
-			settings.WriteString(digest(string(contents)))
-			fmt.Fprintf(&settings, " %d %d", info.Size(), info.ModTime().UnixNano())
-		}
-		settings.WriteByte('\n')
+	fingerprint := observationPolicyFile(allowed)
+	settings.WriteString(digest(string(fingerprint)))
+	if info, err := os.Stat(allowed); err == nil && info.Mode().IsRegular() {
+		fmt.Fprintf(&settings, " %d %d", info.Size(), info.ModTime().UnixNano())
 	}
 	socket := os.Getenv("SSH_AUTH_SOCK")
 	fmt.Fprintln(&settings, socket)
@@ -125,6 +114,48 @@ func observationScope(root, scope, head string) string {
 		fmt.Fprintln(&settings, info.ModTime().UnixNano())
 	}
 	return digest(settings.String())
+}
+
+func observerPolicyStamp(home string) string {
+	path := filepath.Join(home, ".devkit", "style-runtime.json")
+	contents := observationPolicyFile(path)
+	var fingerprint strings.Builder
+	fingerprint.WriteString(digest(string(contents)))
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+		fmt.Fprintf(&fingerprint, " %d %d", info.Size(), info.ModTime().UnixNano())
+	}
+	var files struct {
+		Observer  string `json:"observer"`
+		PublicKey string `json:"public_key"`
+	}
+	if json.Unmarshal(contents, &files) == nil {
+		for _, candidate := range []string{files.Observer, files.PublicKey} {
+			if filepath.IsAbs(candidate) {
+				if info, err := os.Stat(candidate); err == nil {
+					fmt.Fprintf(&fingerprint, " %d %d %d", info.Size(), info.Mode(), info.ModTime().UnixNano())
+				}
+			}
+			fingerprint.WriteByte('\n')
+		}
+	}
+	return digest(fingerprint.String())
+}
+
+func observationPolicyFile(name string) []byte {
+	info, err := os.Stat(name)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	file, err := os.Open(name)
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+	contents, err := io.ReadAll(io.LimitReader(file, 1<<20))
+	if err != nil {
+		return nil
+	}
+	return contents
 }
 
 func observationNeed(err error) (ObservationNeed, bool) {

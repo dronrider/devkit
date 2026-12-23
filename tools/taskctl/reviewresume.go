@@ -16,10 +16,12 @@ import (
 )
 
 type reviewResume struct {
-	Order            string                        `json:"order,omitempty"`
-	Stop             bool                          `json:"stop,omitempty"`
-	Wait             bool                          `json:"wait,omitempty"`
-	ObservationNeeds []reviewaudit.ObservationNeed `json:"observation_needs,omitempty"`
+	Order               string                        `json:"order,omitempty"`
+	Stop                bool                          `json:"stop,omitempty"`
+	Wait                bool                          `json:"wait,omitempty"`
+	ObservationNeeds    []reviewaudit.ObservationNeed `json:"observation_needs,omitempty"`
+	ObservationFailures []reviewaudit.ObservationNeed `json:"observation_failures,omitempty"`
+	failureStatus       *taskstate.AuditWait
 }
 
 func cmdReviewResume(root, start, id string) (string, error) {
@@ -99,6 +101,10 @@ func reviewResumeForOwner(root, start, id, home string, owner int) (string, erro
 	if err != nil {
 		return "", err
 	}
+	if saved, current := state.State.ObservationFailures, result.failureStatus; saved != nil && current != nil &&
+		saved.Tree == current.Tree && saved.Head == current.Head {
+		saved.Report, saved.Status = current.Report, current.Status
+	}
 	state.State.Review = nil
 	if attempts.Attempts > 0 || attempts.Observations != nil {
 		state.State.Review = &attempts
@@ -172,17 +178,42 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 
 	var requests []reviewaudit.ObservationNeed
 	if tree == code {
+		previous := attempts.Observations
 		requests = reserveReviewObservations(audit.ObservationScope, audit.Observations, attempts)
+		if (previous == nil || previous.Scope == audit.ObservationScope) && len(audit.ObservationFailures) != 0 {
+			attempted := make(map[reviewaudit.RuntimeTarget]bool, len(audit.ObservationFailures))
+			for _, failure := range audit.ObservationFailures {
+				for _, target := range failure.Targets {
+					attempted[target] = true
+				}
+			}
+			for i := range requests {
+				requests[i].Targets = slices.DeleteFunc(requests[i].Targets, func(target reviewaudit.RuntimeTarget) bool {
+					return attempted[target]
+				})
+			}
+			requests = slices.DeleteFunc(requests, func(need reviewaudit.ObservationNeed) bool { return len(need.Targets) == 0 })
+		}
 	}
-	result := reviewResume{ObservationNeeds: audit.Observations}
+	result := reviewResume{ObservationNeeds: audit.Observations, ObservationFailures: audit.ObservationFailures}
+	if p := audit.WaitProgress; p != nil && len(p.ObservationFailures) != 0 {
+		result.failureStatus = &taskstate.AuditWait{
+			Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport, Status: reviewaudit.ObservationFailureStatus(*p),
+		}
+	}
 	var order strings.Builder
 	fmt.Fprintf(&order, "Продолжение ревью %s в дереве %s.", id, tree)
 	if audit.OnlyObserver && tree == code && len(findings) == 0 {
 		if len(requests) != 0 {
 			writeObservationOrder(&order, id, requests)
 		} else {
-			fmt.Fprintf(&order, " Аудит ждёт независимого наблюдения. После восстановления службы запусти agentctl attest %s --required.", id)
-			writeObservationNeeds(&order, audit.Observations)
+			fmt.Fprint(&order, " Аудит ждёт независимого наблюдения.")
+			if len(audit.ObservationFailures) != 0 {
+				writeObservationNeeds(&order, audit.ObservationFailures)
+			} else {
+				fmt.Fprintf(&order, " После восстановления службы запусти agentctl attest %s --required.", id)
+				writeObservationNeeds(&order, audit.Observations)
+			}
 			result.Wait = true
 			attempts.AuditWait = observationWait(tree, id, audit)
 		}
@@ -222,6 +253,11 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 	}
 	if auditErr != nil {
 		fmt.Fprintf(&order, "\nДиагностика audit-check:\n%s\nСохрани актуальные доказательства. Если снимок устарел, обнови его через review audit --refresh и перенеси доказательства после сверки с новым кодом. Перед clean выполни полный audit-check.", auditErr)
+	}
+	for _, failure := range audit.ObservationFailures {
+		for _, target := range failure.Targets {
+			fmt.Fprintf(&order, "\n%s / %s / %s: %s", failure.Rule, target.Object, target.Check, failure.Message)
+		}
 	}
 	if len(requests) != 0 {
 		writeObservationOrder(&order, id, requests)

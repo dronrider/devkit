@@ -34,13 +34,14 @@ type Run struct {
 }
 
 type State struct {
-	Version int             `json:"version"`
-	Root    string          `json:"root"`
-	Task    string          `json:"task"`
-	Stopped bool            `json:"stopped"`
-	Run     *Run            `json:"run,omitempty"`
-	Handoff *Handoff        `json:"handoff,omitempty"`
-	Review  *ReviewRecovery `json:"reviewRecovery,omitempty"`
+	Version             int                        `json:"version"`
+	Root                string                     `json:"root"`
+	Task                string                     `json:"task"`
+	Stopped             bool                       `json:"stopped"`
+	Run                 *Run                       `json:"run,omitempty"`
+	Handoff             *Handoff                   `json:"handoff,omitempty"`
+	Review              *ReviewRecovery            `json:"reviewRecovery,omitempty"`
+	ObservationFailures *ReviewObservationFailures `json:"observationFailures,omitempty"`
 }
 
 // ReviewRecovery keeps the retry budget across review workers and restarts.
@@ -54,6 +55,23 @@ type ReviewRecovery struct {
 	AuditWait    *AuditWait                 `json:"auditWait,omitempty"`
 }
 
+// ReviewObservationFailures contains the last unsuccessful attempts in one audit scope.
+type ReviewObservationFailures struct {
+	Tree   string                     `json:"tree"`
+	Head   string                     `json:"head"`
+	Report string                     `json:"report"`
+	Policy string                     `json:"policy"`
+	Scope  string                     `json:"scope"`
+	Items  []ReviewObservationFailure `json:"items"`
+	Status AuditWaitStatus            `json:"status"`
+}
+
+type ReviewObservationFailure struct {
+	Target      ReviewObservationTarget `json:"target"`
+	Observation string                  `json:"observation"`
+	Code        string                  `json:"code"`
+}
+
 // AuditWait ties the display to the snapshot that reached observer wait.
 type AuditWait struct {
 	Tree   string          `json:"tree"`
@@ -64,14 +82,16 @@ type AuditWait struct {
 
 // AuditWaitStatus is the part of the wait state shown on the task screen.
 type AuditWaitStatus struct {
-	Rule                  string `json:"rule"`
-	Object                string `json:"object"`
-	Check                 string `json:"check"`
-	Reason                string `json:"reason"`
-	Next                  string `json:"next"`
-	Closed                int    `json:"closed"`
-	TargetsTotal          int    `json:"targets_total"`
-	AnalyzerLimitedChecks int    `json:"analyzer_limited_checks"`
+	Rule                    string `json:"rule"`
+	Object                  string `json:"object"`
+	Check                   string `json:"check"`
+	Reason                  string `json:"reason"`
+	Code                    string `json:"code,omitempty"`
+	Next                    string `json:"next"`
+	Closed                  int    `json:"closed"`
+	TargetsTotal            int    `json:"targets_total"`
+	AnalyzerLimitedChecks   int    `json:"analyzer_limited_checks"`
+	ObservationFailedChecks int    `json:"observation_failed_checks,omitempty"`
 }
 
 type ReviewObservationRecovery struct {

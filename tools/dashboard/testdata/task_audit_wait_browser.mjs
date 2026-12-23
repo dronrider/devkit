@@ -22,8 +22,9 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await waiting.waitFor();
     const text = await waiting.innerText();
-    for (const value of ["STYLE-001", "handler.go:17#publishResult", "writes", "наблюдение публикации",
-      "Закрыто целей 3 из 5", "Подпроверок с ограничением 2", "agentctl attest XR-005 --required"]) {
+    for (const value of ["STYLE-001", "handler.go:17#publishResult", "writes", "Отрицательный контроль наблюдения отклонён",
+      "Закрыто целей 3 из 5", "Подпроверок с ограничением 2", "Подпроверок с отказом наблюдения 1",
+      "agentctl attest XR-005 --required"]) {
       assert.ok(text.includes(value), text);
     }
     assert.ok(await waiting.evaluate((el) => {

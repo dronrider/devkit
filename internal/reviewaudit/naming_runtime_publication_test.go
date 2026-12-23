@@ -283,7 +283,7 @@ func TestAgentctlAttestRecordsPublication(t *testing.T) {
 	}
 	entry, run := publicationFixturePacket(t, root, commit, candidate, cache)
 	setPublicationPayload(t, entry, run)
-	runRuntimeFixtureCLI(t, root, path, publicationFixtureKey(t), commit, targets, []Evidence{entry}, "--required", "--object", entry.Object)
+	runRuntimeFixtureCLI(t, root, path, publicationFixtureKey(t), commit, targets, []Evidence{entry}, false, "--required", "--object", entry.Object)
 	assertTargetCheck(t, Validate(root, path, "XR-1"), "")
 
 	report, err := readReport(path)
@@ -306,6 +306,17 @@ func TestAgentctlAttestRecordsPublication(t *testing.T) {
 	gitT(t, root, "add", "--", path)
 	gitT(t, root, "commit", "-qm", "docs: XR-1 leave architecture open")
 	checkPublicationGate(t, gate, root, report.BaseSHA, "ARCH-013")
+}
+
+func TestAgentctlAttestRecordsPublicationFailures(t *testing.T) {
+	root, path, commit, candidate := publicationAuditFixture(t)
+	_, targets, err := RuntimeTargets(root, "XR-1")
+	if err != nil || len(targets) != 1 {
+		t.Fatalf("нет назначения публикации: %v, %v", targets, err)
+	}
+	entry, run := publicationFixturePacket(t, root, commit, candidate, publicationGoCache(t))
+	setPublicationPayload(t, entry, run)
+	runRuntimeFixtureCLI(t, root, path, publicationFixtureKey(t), commit, targets, []Evidence{entry}, true, "--required")
 }
 
 func buildPublicationGate(t *testing.T) string {

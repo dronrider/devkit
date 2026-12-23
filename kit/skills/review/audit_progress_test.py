@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 SCRIPT = Path(__file__).with_name("audit_progress.py")
@@ -128,6 +129,29 @@ class RepairQueueTest(unittest.TestCase):
     def goal(self, obj="createInvoice", stage="evidence", check="result"):
         return {"object": obj, "rejected_checks": [check], "blockers": [
             {"check": check, "stage": stage, "code": "result_object", "message": "diagnostic"}]}
+
+    def test_partial_summary_includes_current_observation_failure(self):
+        diagnosis = "Отрицательный контроль наблюдения отклонён."
+        action = "Исправьте прогон и повторите agentctl attest XR-1 --required."
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp)
+            output = project / "review.md"
+            audit = project / "audit.json"
+            audit.write_text('{"rules": []}', encoding="utf-8")
+            progress = {"audit_path": str(audit), "closed": 5, "targets_total": 6,
+                        "analyzer_limited_checks": 1, "observation_failed_checks": 1,
+                        "observation_failures": [{"rule": "common-style:STYLE-001",
+                            "code": "negative_control_rejected", "message": diagnosis, "next": action,
+                            "targets": [{"object": "code.go:3#writePath", "check": "writes"}]}]}
+            with mock.patch.object(LOOP.subprocess, "run", return_value=mock.Mock(stdout=json.dumps(progress))):
+                partial = LOOP.save_partial("taskctl", project, "XR-1", None, output, {}, RuntimeError("ожидание"))
+            contents = partial.read_text(encoding="utf-8")
+            self.assertIn("цели: 5/6", contents)
+            self.assertIn("Подпроверки с отказом наблюдения: 1", contents)
+            self.assertIn(f"STYLE-001 / code.go:3#writePath / writes. {diagnosis} {action}", contents)
+            with mock.patch.object(LOOP.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "taskctl")):
+                stale = LOOP.save_partial("taskctl", project, "XR-1", None, output, progress, RuntimeError("смена снимка"))
+            self.assertNotIn(diagnosis, stale.read_text(encoding="utf-8"))
 
     def test_analyzer_limit_does_not_take_a_repair_turn(self):
         limited = self.goal("writePath", stage="analyzer", check="writes")

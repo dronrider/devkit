@@ -39,6 +39,8 @@ type runtimeRequest struct {
 	Targets    []reviewaudit.RuntimeTarget `json:"targets"`
 }
 
+var errRuntimeObserverUnavailable = errors.New("независимый наблюдатель недоступен")
+
 type runtimeResponse struct {
 	Assignment string          `json:"assignment"`
 	Role       string          `json:"role"`
@@ -107,6 +109,9 @@ func loadRuntimePolicy(home, root string) (runtimePolicy, error) {
 		for _, tree := range []string{dir, main} {
 			resolved, err := externalRuntimeFile(tree, *field.value)
 			if err != nil {
+				if field.name == "observer" {
+					err = fmt.Errorf("%w: %w", errRuntimeObserverUnavailable, err)
+				}
 				return p, fmt.Errorf("style-runtime.json: %s: %w", field.name, err)
 			}
 			*field.value = resolved
@@ -147,7 +152,7 @@ func observeRuntime(ctx context.Context, observer string, a runtimeRequest, auth
 	cmd.WaitDelay = 3 * time.Second
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("независимый прогон: %w", err)
+		return nil, fmt.Errorf("%w: %w", errRuntimeObserverUnavailable, err)
 	}
 	var r runtimeResponse
 	if err = decodeRuntimeJSON(out, &r); err != nil {
@@ -188,11 +193,12 @@ func cmdAttest(root, id, signingSocket string, required bool, objects []string) 
 	if err != nil {
 		return "", err
 	}
-	policy, err := loadRuntimePolicy(home, root)
-	if err != nil {
-		return "", err
+	policy, policyErr := loadRuntimePolicy(home, root)
+	observerUnavailable := errors.Is(policyErr, errRuntimeObserverUnavailable)
+	if policyErr != nil && (!required || !observerUnavailable) {
+		return "", policyErr
 	}
-	if !filepath.IsAbs(signingSocket) {
+	if !observerUnavailable && !filepath.IsAbs(signingSocket) {
 		return "", errors.New("до прогона запустите SSH-агент доверенного диспетчера")
 	}
 	if err = draftmeta.GuardRecord(root, id); err != nil {
@@ -206,7 +212,7 @@ func cmdAttest(root, id, signingSocket string, required bool, objects []string) 
 	if v.Groom || v.Model == "" || v.Model == "-" || v.Via == "" || v.Via == "-" {
 		return "", fmt.Errorf("%s: проверяющий не назначен: %s", id, v.Reason)
 	}
-	commit, targets, err := reviewaudit.RuntimeTargets(root, id)
+	commit, stamp, targets, err := reviewaudit.RuntimeObservationTargets(home, root, id)
 	if err != nil {
 		return "", err
 	}
@@ -219,6 +225,12 @@ func cmdAttest(root, id, signingSocket string, required bool, objects []string) 
 	if len(targets) == 0 {
 		return "", errors.New("нет открытых проверок записи или результата")
 	}
+	request := runtimeRequest{Role: roleReview, Task: id, Commit: commit, Model: v.Model, Harness: v.Via, Effort: v.Effort, Targets: targets}
+	if observerUnavailable {
+		return runAttestBatches(request, policy.Runner, func(_ context.Context, batch runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
+			return reviewaudit.NameEvidenceBatchResult{}, recordObserverFailure(home, root, stamp, batch, reviewaudit.ObserverUnavailable)
+		})
+	}
 	record, err := stage.Load(stage.Path(stage.Home(), policy.Root, id))
 	if err != nil {
 		return "", err
@@ -228,16 +240,52 @@ func cmdAttest(root, id, signingSocket string, required bool, objects []string) 
 		return "", err
 	}
 	authors := stage.CircleAuthors(strings.Split(string(card), "\n"), record.Stages)
-	request := runtimeRequest{Role: roleReview, Task: id, Commit: commit, Model: v.Model, Harness: v.Via, Effort: v.Effort, Targets: targets}
 	return runAttestBatches(request, policy.Runner, func(ctx context.Context, batch runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
-		evidence, err := observeRuntime(ctx, policy.Observer, batch, authors...)
-		if err != nil {
-			return reviewaudit.NameEvidenceBatchResult{}, err
-		}
-		return reviewaudit.AttestRuntime(root, batch.Task, batch.Commit, policy.Runner, batch.Targets, evidence, func(data []byte) (string, error) {
+		return attestRuntimeBatch(ctx, home, root, stamp, policy, batch, func(data []byte) (string, error) {
 			return signRuntimePayload(ctx, policy.PublicKey, signingSocket, data)
-		})
+		}, authors...)
 	})
+}
+
+func attestRuntimeBatch(ctx context.Context, home, root, stamp string, policy runtimePolicy, batch runtimeRequest, sign func([]byte) (string, error), authors ...stage.Author) (reviewaudit.NameEvidenceBatchResult, error) {
+	required := batch.Targets[0].Observation != ""
+	evidence, err := observeRuntime(ctx, policy.Observer, batch, authors...)
+	if err != nil {
+		if required {
+			code := reviewaudit.ObserverResponseRejected
+			switch {
+			case errors.Is(ctx.Err(), context.DeadlineExceeded):
+				code = reviewaudit.ObserverTimeout
+			case errors.Is(err, errRuntimeObserverUnavailable):
+				code = reviewaudit.ObserverUnavailable
+			}
+			err = recordObserverFailure(home, root, stamp, batch, code)
+		}
+		return reviewaudit.NameEvidenceBatchResult{}, err
+	}
+	result, err := reviewaudit.AttestRuntime(root, batch.Task, batch.Commit, policy.Runner, batch.Targets, evidence, sign)
+	if !required {
+		return result, err
+	}
+	if err == nil && result.Saved {
+		// A cache failure cannot undo a receipt that the audit already accepted.
+		_ = reviewaudit.RecordObservationFailure(home, root, batch.Task, stamp, batch.Targets[0], "")
+		return result, nil
+	}
+	code := reviewaudit.ObservationRejected
+	if errors.Is(err, reviewaudit.ErrRuntimeNegativeControl) {
+		code = reviewaudit.NegativeControlRejected
+	}
+	return result, recordObserverFailure(home, root, stamp, batch, code)
+}
+
+func recordObserverFailure(home, root, stamp string, batch runtimeRequest, code string) error {
+	target := batch.Targets[0]
+	reason := reviewaudit.ObservationFailure(batch.Task, target, code)
+	if err := reviewaudit.RecordObservationFailure(home, root, batch.Task, stamp, target, code); err != nil {
+		return fmt.Errorf("%s %s Не удалось сохранить исход наблюдения.", reason.Message, reason.Next)
+	}
+	return errors.New(reason.Message + " " + reason.Next)
 }
 
 func requiredRuntimeTargets(targets []reviewaudit.RuntimeTarget, objects []string) []reviewaudit.RuntimeTarget {

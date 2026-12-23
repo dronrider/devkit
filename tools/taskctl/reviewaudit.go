@@ -119,5 +119,5 @@ func cmdReviewAudit(root, start, id, base, coverage, request string, refresh, ch
 	if err != nil {
 		return "", err
 	}
-	return "Отчёт ревью: " + out + "; заполните архитектурную оценку и результаты по правилам", nil
+	return "Отчёт ревью: " + out + "\nЗаполните архитектурную оценку и результаты по правилам.", nil
 }

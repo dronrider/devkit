@@ -42,6 +42,7 @@ func nameProgressForSnapshot(root, path, id, output string, report, snapshot Rep
 	progress.AuditPath, progress.BaseSHA, progress.HeadSHA = path, snapshot.BaseSHA, snapshot.HeadSHA
 	progress.InventoryIssues = inventoryIssues
 	progress.ObservationNeeds = observationNeeds(checks)
+	progress.Refresh = report.Refresh
 	if len(inventoryIssues) != 0 {
 		progress.ReadyForSummary = false
 	}
@@ -66,6 +67,7 @@ type NameProgressState struct {
 	Issues                []string               `json:"issues,omitempty"`
 	InventoryIssues       []TargetInventoryIssue `json:"inventory_issues,omitempty"`
 	ObservationNeeds      []ObservationNeed      `json:"observation_needs,omitempty"`
+	Refresh               *AuditRefresh          `json:"refresh,omitempty"`
 	ReadyForSummary       bool                   `json:"ready_for_summary"`
 }
 

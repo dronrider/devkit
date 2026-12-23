@@ -133,20 +133,12 @@ func RepairTargets(root, path, id, request, summary string) (string, error) {
 	if !bytes.Equal(before, current) {
 		return "", fmt.Errorf("аудит изменился во время восстановления; повторите команду")
 	}
-	backup, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".previous-")
+	backup, err := archiveAuditReport(root, path, id, before)
 	if err != nil {
 		return "", err
-	}
-	_, writeErr = backup.Write(before)
-	closeErr = backup.Close()
-	if writeErr != nil {
-		return "", writeErr
-	}
-	if closeErr != nil {
-		return "", closeErr
 	}
 	if err := os.Rename(file.Name(), path); err != nil {
 		return "", err
 	}
-	return "targets восстановлены; доказательства и выводы сохранены; прежний отчёт: " + backup.Name(), nil
+	return "targets восстановлены; доказательства и выводы сохранены; прежний отчёт: " + backup, nil
 }

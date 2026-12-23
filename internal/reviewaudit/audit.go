@@ -82,16 +82,18 @@ type Architecture struct {
 	Heading       string   `json:"heading,omitempty"`
 }
 type Report struct {
-	Version      int          `json:"version"`
-	ID           string       `json:"id"`
-	BaseSHA      string       `json:"base_sha"`
-	HeadSHA      string       `json:"head_sha"`
-	CodeHash     string       `json:"code_hash"`
-	TaskHash     string       `json:"task_hash"`
-	RequestPath  string       `json:"request_path,omitempty"`
-	Sources      []Source     `json:"sources"`
-	Architecture Architecture `json:"architecture"`
-	Rules        []Rule       `json:"rules"`
+	Version      int                   `json:"version"`
+	ID           string                `json:"id"`
+	BaseSHA      string                `json:"base_sha"`
+	HeadSHA      string                `json:"head_sha"`
+	CodeHash     string                `json:"code_hash"`
+	TaskHash     string                `json:"task_hash"`
+	RequestPath  string                `json:"request_path,omitempty"`
+	Sources      []Source              `json:"sources"`
+	Architecture Architecture          `json:"architecture"`
+	Rules        []Rule                `json:"rules"`
+	StaticReview *staticReviewSnapshot `json:"static_review,omitempty"`
+	Refresh      *AuditRefresh         `json:"refresh,omitempty"`
 	taskText     string
 }
 
@@ -150,7 +152,8 @@ func decodeReport(input io.Reader) (Report, error) {
 	return r, nil
 }
 
-// Create never silently replaces evidence. Refresh archives it and resets conclusions.
+// Create never silently replaces evidence. Refresh archives it and checks
+// whether any static evidence still applies to the new snapshot.
 func Create(root, path, id, base string, refresh bool) (string, error) {
 	return CreateWithRequest(root, path, id, base, "", refresh)
 }
@@ -201,6 +204,14 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 			r.Rules[i].Objects = append(r.Rules[i].Objects, target.Object)
 		}
 	}
+	r.StaticReview = captureStaticReview(root, path, r)
+	var refreshMessages []string
+	if exists {
+		refreshMessages = append(refreshMessages, reuseStaticReview(root, path, old, &r))
+		if reopened := reopenPublicationChecks(root, path, old, &r); len(reopened) > 0 {
+			refreshMessages = append(refreshMessages, "Нужно свежее независимое наблюдение для "+strings.Join(reopened, ", ")+".")
+		}
+	}
 	data, e := json.MarshalIndent(r, "", "  ")
 	if e != nil {
 		return "", e
@@ -208,21 +219,13 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 	data = append(data, '\n')
 	backup := ""
 	if exists {
-		f, e := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".previous-")
-		if e != nil {
-			return "", e
-		}
-		backup = f.Name()
 		previous, e := os.ReadFile(path)
-		if e == nil {
-			_, e = f.Write(previous)
-		}
-		ce := f.Close()
 		if e != nil {
 			return "", e
 		}
-		if ce != nil {
-			return "", ce
+		backup, e = archiveAuditReport(root, path, id, previous)
+		if e != nil {
+			return "", e
 		}
 	}
 	if e = replaceAuditFile(path, data, 0600); e != nil {
@@ -232,7 +235,46 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 	if backup != "" {
 		msg += "; прежний отчёт: " + backup
 	}
+	for _, message := range refreshMessages {
+		if message != "" {
+			msg += "\n" + message
+		}
+	}
 	return msg, nil
+}
+
+func archiveAuditReport(root, path, id string, body []byte) (string, error) {
+	dir := filepath.Dir(path)
+	top, err := git(root, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", err
+	}
+	root = strings.TrimSpace(top)
+	boardPath, err := Path(root, id, true)
+	if err == nil && filepath.Base(path) == filepath.Base(boardPath) &&
+		canonicalPath(dir) == canonicalPath(filepath.Dir(boardPath)) {
+		// Archived evidence must not join the working tree observed and
+		// signed for the next revision.
+		resolved, err := git(root, "rev-parse", "--path-format=absolute", "--git-path", "devkit/review-audit-archives")
+		if err != nil {
+			return "", err
+		}
+		dir = strings.TrimSpace(resolved)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return "", err
+		}
+	}
+	file, err := os.CreateTemp(dir, filepath.Base(path)+".previous-")
+	if err != nil {
+		return "", err
+	}
+	_, writeErr := file.Write(body)
+	closeErr := file.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
+		os.Remove(file.Name())
+		return "", err
+	}
+	return file.Name(), nil
 }
 
 func snapshot(root, path, id, base, standards, request string) (Report, error) {

@@ -30,7 +30,8 @@ func TreeSubject(root string) (string, error) {
 		return "", err
 	}
 	exclusions := []string{"--", ".", ":(exclude)docs/TASKS.md", ":(exclude)docs/TASKS-archive.md",
-		":(glob,exclude)docs/tasks/**/*.md", ":(glob,exclude)docs/tasks/**/*.review-audit.json"}
+		":(glob,exclude)docs/tasks/**/*.md", ":(glob,exclude)docs/tasks/**/*.review-audit.json",
+		":(exclude)" + RunLogPath, ":(exclude).devkit/test-runs.log"}
 	diff, err := subjectGit(root, append([]string{"diff", "--no-ext-diff", "--no-textconv", "--binary", "HEAD"}, exclusions...)...)
 	if err != nil {
 		return "", err
@@ -78,6 +79,7 @@ func hashTree(part io.Writer, root, rev string) error {
 // PlanMetadata marks edits that record the workflow rather than change the tested code.
 func PlanMetadata(path string) bool {
 	return path == "docs/TASKS.md" || path == "docs/TASKS-archive.md" ||
+		path == RunLogPath || path == ".devkit/test-runs.log" ||
 		strings.HasPrefix(path, "docs/tasks/") &&
 			(strings.HasSuffix(path, ".md") || strings.HasSuffix(path, ".review-audit.json"))
 }

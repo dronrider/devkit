@@ -192,6 +192,8 @@ func TestProofSurvivesOnlyBoardCommit(t *testing.T) {
 	if err := trace.StoreRunResult(tree, trace.WordRegcheck, subject, trace.RunPassed); err != nil {
 		t.Fatal(err)
 	}
+	put(t, tree, ".devkit/test-runs.log", "В журнале появился результат прогона.\n")
+	put(t, tree, ".devkit/log", "В журнале появилась команда.\n")
 	want(t, root, Done, "")
 	put(t, tree, "docs/tasks/"+sampleID+".md", "# Карточка\n\n## Ревью\n\n- Вердикт: без замечаний до "+sha[:7]+".\n")
 	g(t, tree, "commit", "-qam", "write verdict")

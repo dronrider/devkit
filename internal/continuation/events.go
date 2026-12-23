@@ -67,7 +67,10 @@ func (e Engine) event(root, id string, ev *Event, d plannext.Decision, r *run) (
 		}
 		return r.view(d), nil
 	case "turn_end":
-		if r.Turn != nil && r.Turn.ID == ev.TurnID && r.Turn.Completed && r.matches(ev) {
+		if !r.matchesTurn(ev) {
+			return ignored("Окончание относится к другому ходу или поручению."), nil
+		}
+		if r.Turn != nil && r.Turn.Completed {
 			r.Turn, r.Delivery, r.Dispatch = nil, nil, nil
 		}
 		r.Active = false

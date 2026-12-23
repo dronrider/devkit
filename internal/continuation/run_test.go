@@ -257,6 +257,14 @@ func TestManagedFirstTurnAndStopRetirement(t *testing.T) {
 	if r := call(t, engine, root, dashboard, "event", b, result("different-turn", "foreign", first.Assignment)); r.Outcome != "ignored" {
 		t.Fatal(r)
 	}
+	wrongEnd := &Event{Kind: "turn_end", ID: "wrong-end", TurnID: "different-turn",
+		AssignmentID: first.Assignment.ID, Attempt: first.Assignment.Attempt}
+	if r := call(t, engine, root, dashboard, "event", b, wrongEnd); r.Outcome != "ignored" {
+		t.Fatal(r)
+	}
+	if r := call(t, engine, root, opencode, "resume", nil, nil); r.Outcome != "wait" {
+		t.Fatal(r)
+	}
 	second := call(t, engine, root, dashboard, "event", b, &Event{Kind: "start_turn", ID: "other"})
 	if second.Outcome != "ignored" {
 		t.Fatal(second)

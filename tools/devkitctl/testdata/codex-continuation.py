@@ -22,6 +22,7 @@ TASK = "XR-005"
 EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "Interrupt")
 RECOVERY = "--recover" in sys.argv[1:]
 INTERRUPT = "--interrupt" in sys.argv[1:]
+DISABLE = "--disable" in sys.argv[1:]
 CODEX = shutil.which("codex")
 
 
@@ -430,6 +431,28 @@ def verify_interrupt(server, artifacts, project, env, root, turn):
     print(f"PASS manual interrupt fenced further dispatch in thread={root}")
 
 
+def verify_disable(server, artifacts, project, env, root, turn):
+    run_path = project / ".git/devkit/draft-tx/continuation" / f"{TASK}.json"
+
+    def disable():
+        initial = run_path.stat().st_mtime_ns
+        for _ in range(80):
+            if run_path.stat().st_mtime_ns != initial:
+                break
+            time.sleep(0.05)
+        else:
+            raise AssertionError("Stop did not observe the waiting step")
+        (Path(env["HOME"]) / ".devkit/harness.local").write_text('enabled = ["claude-code"]\n')
+        record_fact("tests", "passed", env, project)
+
+    server.finish_turn(root, turn, on_stop=disable)
+    stop, = [row for row in json_lines(artifacts / "hooks.jsonl") if row["payload"]["hook_event_name"] == "Stop"]
+    assert not stop["output"].get("decision"), stop
+    assert "В профиле нет продолжения" in stop["output"].get("systemMessage", ""), stop
+    assert len(json_lines(artifacts / "model.jsonl")) == 3
+    print("PASS disabled profile during Stop prevented the pending continuation")
+
+
 def main():
     if CODEX is None:
         raise SystemExit("codex must be on PATH")
@@ -499,6 +522,9 @@ def main():
             root_turn = server.turn(root, "TAKE_TASK XR-005")
             if INTERRUPT:
                 verify_interrupt(server, artifacts, project, env, root, root_turn)
+                return
+            if DISABLE:
+                verify_disable(server, artifacts, project, env, root, root_turn)
                 return
             complete = threading.Timer(17, record_fact, ("tests", "passed", env, project))
             complete.daemon = True

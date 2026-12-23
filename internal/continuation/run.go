@@ -257,7 +257,8 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 	if q.Op == "status" {
 		return r.view(d), nil
 	}
-	if q.Op == "bind" || q.Op == "resume" {
+	codexStop := q.Op == "event" && q.Event.Kind == "codex_stop" && q.Source.Adapter == "codex"
+	if q.Op == "bind" || q.Op == "resume" || codexStop {
 		if e.Supported != nil {
 			ok, err := e.Supported(root, q.Source)
 			if !ok || err != nil {
@@ -269,6 +270,10 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 					res.ReasonCode, res.Reason = "profile_invalid", err.Error()
 				}
 				res.Resume = "Проверить профиль адаптера и явно возобновить задачу."
+				if codexStop && r.Active {
+					r.Active = false
+					return res, write(path, r)
+				}
 				return res, nil
 			}
 		}

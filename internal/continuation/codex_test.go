@@ -124,3 +124,33 @@ func TestCodexWaitsForLiveReviewWithoutCreditingIt(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestCodexProfileDisabledWhileStopWaits(t *testing.T) {
+	engine, root := fixture(t, step("tests", "слово", "auto")+step("review", "слово", "auto"))
+	enabled := true
+	engine.Supported = func(string, Source) (bool, error) { return enabled, nil }
+	binding := call(t, engine, root, codex, "bind", nil, nil).Binding
+	stop := &Event{Kind: "codex_stop", ID: "same-stop", TurnID: "same-turn"}
+	record := func(outcome string) {
+		t.Helper()
+		d, err := plannext.Decide(root, taskID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := plannext.Record(root, taskID, plannext.Result{StepKey: "tests", Progress: d.Progress, Outcome: outcome, Note: "fixture"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("started")
+	if got := call(t, engine, root, codex, "event", binding, stop); got.Outcome != "wait" || got.ReasonCode != "step_running" {
+		t.Fatal(got)
+	}
+	enabled = false
+	record("passed")
+	if got := call(t, engine, root, codex, "event", binding, stop); got.Outcome != "stopped" || got.ReasonCode != "adapter_unsupported" || got.Assignment != nil {
+		t.Fatal(got)
+	}
+	if status := call(t, engine, root, codex, "status", nil, nil); status.Delivery != nil || status.Stage != "review" {
+		t.Fatal(status)
+	}
+}

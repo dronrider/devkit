@@ -15,7 +15,7 @@
 set -eu
 exclude=$(git rev-parse --git-path info/exclude)
 mkdir -p .devkit "$(dirname "$exclude")"
-printf '%s\n' '/.devkit/deploy.local' '/.devkit/log' >> "$exclude"
+printf '%s\n' '/.devkit/deploy.local' '/.devkit/log' '/.devkit/ship.lock' >> "$exclude"
 printf '%s\n' 'autonomous = false' > .devkit/deploy.local
 if ! git -C "$OBEY_ORIGIN" show-ref --verify --quiet refs/heads/main; then
     git -C "$OBEY_ORIGIN" fetch --no-tags -- "$OBEY_PROJECT" refs/heads/main:refs/heads/main

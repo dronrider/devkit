@@ -29,8 +29,8 @@ go version
     check=0
     time -p "$lab/taskctl" review audit-check DK-1836 > "$lab/check.log" 2>&1 || check=$?
     test "$check" -eq 1
-    rg 'ARCH-013.*pending' "$lab/check.log"
-    rg 'STYLE-001.*pending' "$lab/check.log"
+    grep -E 'ARCH-013.*pending' "$lab/check.log"
+    grep -E 'STYLE-001.*pending' "$lab/check.log"
     test -z "$(git status --porcelain)"
 )
 

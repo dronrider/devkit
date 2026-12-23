@@ -26,7 +26,7 @@ run observer devkitctl test tools/agentctl -v -run '^TestAttestBatches'
 run resume devkitctl test tools/taskctl -v -run '^Test(ReviewResume|ReviewCleanCLI|ReviewCleanRequires)'
 run gate devkitctl test tools/shipctl -v -run '^Test(PushAudit|MergeAuditRefuses)'
 run dashboard devkitctl test tools/dashboard -v -run '^TestTaskAuditWait'
-if ! rg -q '^--- PASS: TestTaskAuditWaitBrowser\b' "$logs/dashboard.log"; then
+if ! grep -Eq '^--- PASS: TestTaskAuditWaitBrowser([[:space:]]|$)' "$logs/dashboard.log"; then
     printf 'Проверка в браузере пропущена. Нужны Chrome, Node.js и Playwright.\n' >&2
     exit 1
 fi

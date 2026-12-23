@@ -2,10 +2,10 @@ package main
 
 import (
 	"fmt"
+	"github.com/dronrider/devkit/internal/trace"
 	"math"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -582,29 +582,7 @@ func cleanVerdictSameCode(root, id string, n reviewNote) (same, comparable bool,
 // ошибка сравнения не должна тихо превращаться ни в то, ни в другое
 // (замечание 2 ревью).
 func sameCodeSince(root, id, base string) (bool, error) {
-	rel := path.Join("docs", "tasks", id+".md")
-	out, err := exec.Command("git", "-C", root, "log", "--format=%H", base+"..HEAD").Output()
-	if err != nil {
-		return false, fmt.Errorf("в %s не сравнить код с коммита %s (%v)", root, base, err)
-	}
-	shas := strings.Fields(string(out))
-	if len(shas) == 0 {
-		return true, nil
-	}
-	files, err := exec.Command("git", append([]string{"-C", root, "show", "--name-only",
-		"--format=", "--no-renames"}, shas...)...).Output()
-	if err != nil {
-		return false, fmt.Errorf("в %s не прочитать содержимое коммитов после %s (%v)", root, base, err)
-	}
-	for _, p := range strings.Fields(string(files)) {
-		if p == "docs/TASKS.md" || p == "docs/TASKS-archive.md" || (strings.HasPrefix(p, "docs/tasks/") && strings.HasSuffix(p, ".md")) {
-			continue
-		}
-		if p != rel && p != path.Join("docs", "tasks", id+".review-audit.json") && p != path.Join("docs", "tasks", id+".review.md") {
-			return false, nil
-		}
-	}
-	return true, nil
+	return trace.SameCodeSince(root, id, base)
 }
 
 var outcomeNames = map[string]string{"fixed": "исправлено", "rejected": "отклонено"}

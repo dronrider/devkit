@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/dronrider/devkit/internal/plannext"
 	"os"
 	"slices"
 	"strings"
@@ -30,6 +31,7 @@ type pipelineState struct {
 	train       []string
 	failed      []string
 	autonomous  bool
+	decisions   []string
 }
 
 // checkParts делит строки Check по виду приёмки и отметке smoke. Строка с
@@ -72,6 +74,8 @@ func nextStep(st pipelineState) string {
 	case len(st.failed) > 0:
 		return "следующий шаг: чинить прод по " + strings.Join(st.failed, ", ") +
 			" (shipctl revert <ID> либо форвард-фикс), зависимые задачи ждут починки, независимые можно сливать и выкатывать"
+	case len(st.decisions) > 0:
+		return strings.Join(st.decisions, "\n")
 	case len(st.check) > 0:
 		return checkStep(st)
 	case len(st.train) > 0:
@@ -80,6 +84,18 @@ func nextStep(st pipelineState) string {
 		return mergeFork(st.inProgress, st.autonomous)
 	}
 	return "следующий шаг: взять задачу с доски (taskctl list, дальше taskctl move <ID> in-progress)"
+}
+
+func taskDecisionLines(root string, groups ...[]string) []string {
+	var lines []string
+	for _, ids := range groups {
+		for _, id := range ids {
+			if advice, ok := plannext.Advice(root, id); ok {
+				lines = append(lines, advice)
+			}
+		}
+	}
+	return lines
 }
 
 // checkStep называет, что делать с Check, помечая каждую строку по её виду
@@ -124,7 +140,7 @@ func mergeFork(ids []string, autonomous bool) string {
 			" стоит autonomous = true, merge пушит и катит выкат сам, отдельного слова пользователя тут не ждут"
 	}
 	return head + ", а слияние за пользователем: в " + deployConfigPath +
-		" стоит autonomous = false, агент останавливается на локальном коммите и ждёт команды"
+		" стоит autonomous = false, перед ожиданием прочитать решение по задаче командой agentctl plan next <ID>"
 }
 
 // nextAfterMerge говорит, чем задача сдаётся после слияния и выката. Совет

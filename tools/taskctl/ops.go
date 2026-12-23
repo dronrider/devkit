@@ -955,7 +955,15 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 			hint = h + "\n"
 		}
 	}
-	return fmt.Sprintf("%s: %s -> %s%s%s%s%s%s\n%s%s", id, row.Sect, target, quenched, disarmed, stages, tail, note, hint, nextAfterMove(root, id, target)), nil
+	advice := ""
+	if cliTx != nil {
+		cliAfterUnlock = append(cliAfterUnlock, func() string {
+			return "\n" + nextAfterMove(root, id, target)
+		})
+	} else {
+		advice = "\n" + nextAfterMove(root, id, target)
+	}
+	return fmt.Sprintf("%s: %s -> %s%s%s%s%s%s\n%s%s", id, row.Sect, target, quenched, disarmed, stages, tail, note, hint, advice), nil
 }
 
 // relocate вырезает строку из её секции и вставляет line в секцию target,

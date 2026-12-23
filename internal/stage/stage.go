@@ -939,6 +939,9 @@ func Lines(stages []Stage, end time.Time) []string {
 		if s.Note != "" {
 			note = s.Note + ", "
 		}
+		if s.Ended() && s.Work != "" {
+			note += "работа завершена " + s.Work + ", "
+		}
 		if s.Session != "" {
 			note += sessionWord + s.Session + ", "
 		}
@@ -961,6 +964,8 @@ func Label(kind string) string {
 
 // spanRe ловит хвост строки «Хода работы»: дату и часы этапа, которые собрал
 // Lines. Конца может не быть, у этапа нулевой длины Lines его не пишет.
+var endedWorkRe = regexp.MustCompile(`(?:^|, )работа завершена (\S+?)(?:, сессия \S+)?$`)
+
 var spanRe = regexp.MustCompile(`(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(?:-(\d{2}:\d{2}))?\.?\s*$`)
 
 // ParseLine читает строку раздела «Ход работы» обратно в этап и его
@@ -1005,7 +1010,12 @@ func ParseLine(ln string) (Stage, time.Duration, bool) {
 		span = fin.Sub(start)
 	}
 	note = strings.TrimSpace(note)
-	return Stage{Kind: Canon(kind, note), Start: start, Note: note}, span, true
+	item := Stage{Kind: Canon(kind, note), Start: start, Note: note, Session: LineSession(ln)}
+	if work := endedWorkRe.FindStringSubmatch(note); work != nil {
+		item.Work = work[1]
+		item.End = start.Add(span)
+	}
+	return item, span, true
 }
 
 // FenceMask и InsertIntoSection живут в пакете taskform вместе с порядком

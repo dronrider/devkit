@@ -24,6 +24,8 @@ const (
 	WordRehearsal = "rehearsal"
 	WordReview    = "review"
 	WordMerged    = "merged"
+	WordPush      = "pushed"
+	WordDeploy    = "deployed"
 	WordVerify    = "verify"
 	// WordWord это этап без следа: он закрывается на слове агента, и «слово»
 	// здесь не изъятие, а честная надпись о том, что проверить этап нечем.
@@ -32,7 +34,7 @@ const (
 
 // words это слова словаря вне семейства stage.
 var words = []string{WordTests, WordRegcheck, WordStand, WordScenario,
-	WordRehearsal, WordReview, WordMerged, WordVerify, WordWord}
+	WordRehearsal, WordReview, WordMerged, WordVerify, WordWord, WordPush, WordDeploy}
 
 // Words перечисляет слова словаря для отказа с перечнем.
 func Words() []string {

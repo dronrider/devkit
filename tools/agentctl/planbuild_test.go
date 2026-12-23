@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/plans"
 
 	"github.com/dronrider/devkit/internal/reviewnote"
@@ -24,6 +25,7 @@ func planBoard(t *testing.T, root string, rows ...string) {
 	for _, r := range rows {
 		text += "| " + r + " |\n"
 	}
+	text += "\n## Check\n\nНет.\n\n## Blocked\n\nНет.\n\n## Backlog\n\nНет.\n"
 	planWriteFile(t, filepath.Join(root, "docs", "TASKS.md"), text)
 }
 
@@ -457,6 +459,16 @@ trace = "слово"
 		return err
 	}
 	if err := run("set"); err != nil {
+		t.Fatal(err)
+	}
+	if err := run("done", "1"); err == nil {
+		t.Fatal("session plan closed a stage without a recorded result")
+	}
+	d, err := plannext.Decide(root, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plannext.Record(root, id, plannext.Result{StepKey: "extra", Progress: d.Progress, Outcome: "passed", Note: "Проверка пройдена"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := run("done", "1"); err != nil {

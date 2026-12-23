@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"github.com/dronrider/devkit/internal/plannext"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -57,6 +58,9 @@ func unquote(s string) string {
 // приходит свежей строкой ровно в тот момент, когда решение принимается, и её
 // читает любая модель, чем бы она ни была занята до этого (DK-180, DK-205).
 func nextAfterMove(root, id, target string) string {
+	if advice, ok := plannext.Advice(root, id); ok {
+		return advice
+	}
 	switch target {
 	case SectInProgress:
 		return "следующий шаг: код в дереве задачи (shipctl start " + id +
@@ -84,7 +88,7 @@ func mergeFork(root, id string) string {
 			" стоит autonomous = true, merge пушит и катит выкат, отдельного слова пользователя тут не ждут"
 	}
 	return ". Слияние за пользователем: в " + deployConfigPath +
-		" стоит autonomous = false, агент останавливается на локальном коммите и ждёт команды"
+		" стоит autonomous = false, для дальнейшей работы прочитайте agentctl plan next " + id + " и уточните только требующее согласия действие"
 }
 
 // nextAfterClose называет следующий шаг после закрытия задачи: очередь выката

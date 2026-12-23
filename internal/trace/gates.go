@@ -3,6 +3,8 @@ package trace
 import (
 	"fmt"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -324,6 +326,50 @@ func reviewItems(doc, heading string) []string {
 	return items
 }
 
+var cleanOnSHA = regexp.MustCompile(`^- Вердикт: без замечаний до ([0-9a-f]{4,64})\.(?: |$)`)
+
+// CleanReviewSHA returns the revision of the latest clean verdict.
+func CleanReviewSHA(doc string) string {
+	items := reviewItems(doc, taskform.Review)
+	for i := len(items) - 1; i >= 0; i-- {
+		item := items[i]
+		if reviewOutcome(item) != "чисто" {
+			continue
+		}
+		m := cleanOnSHA.FindStringSubmatch(item)
+		if len(m) == 2 {
+			return m[1]
+		}
+		return ""
+	}
+	return ""
+}
+
+// PlanException recognises an explicit exemption with a reason.
+func PlanException(doc string, names ...string) bool {
+	lines := strings.Split(doc, "\n")
+	mask, _ := taskform.FenceMask(lines)
+	for i, line := range lines {
+		if mask[i] {
+			continue
+		}
+		line, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(line)), "- исключение:")
+		if !ok {
+			continue
+		}
+		name, why, found := strings.Cut(line, "(")
+		if !found || !strings.HasSuffix(why, ")") || strings.TrimSpace(strings.TrimSuffix(why, ")")) == "" {
+			continue
+		}
+		for _, candidate := range names {
+			if strings.EqualFold(strings.TrimSpace(name), candidate) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // resolvedTailRe узнаёт исход по месту, где его пишет taskctl review resolve
 // ("<текст>: исправлено" либо "<текст>: отклонено, причина"), а не по факту
 // появления слова где-то в тексте: цитата замечания, пересказывающая формат
@@ -352,4 +398,41 @@ func reviewOutcome(item string) string {
 		return "чисто"
 	}
 	return ""
+}
+
+// SameCodeSince compares the reviewed revision with HEAD, allowing commits
+// of board and review documentation.
+func SameCodeSince(root, id, base string) (bool, error) {
+	return SameCodeBetween(root, id, base, "HEAD")
+}
+
+// SameCodeBetween accepts only board or review documentation between revisions.
+func SameCodeBetween(root, id, base, head string) (bool, error) {
+	reviewed, err := git(root, "rev-parse", "--verify", base+"^{commit}")
+	if err != nil {
+		return false, err
+	}
+	rel := path.Join("docs", "tasks", id+".md")
+	out, err := exec.Command("git", "-C", root, "log", "--format=%H", reviewed+".."+head).Output()
+	if err != nil {
+		return false, fmt.Errorf("в %s не сравнить код с коммита %s (%v)", root, base, err)
+	}
+	shas := strings.Fields(string(out))
+	if len(shas) == 0 {
+		return true, nil
+	}
+	files, err := exec.Command("git", append([]string{"-C", root, "show", "--name-only",
+		"--format=", "--no-renames"}, shas...)...).Output()
+	if err != nil {
+		return false, fmt.Errorf("в %s не прочитать содержимое коммитов после %s (%v)", root, base, err)
+	}
+	for _, p := range strings.Fields(string(files)) {
+		if p == "docs/TASKS.md" || p == "docs/TASKS-archive.md" || (strings.HasPrefix(p, "docs/tasks/") && strings.HasSuffix(p, ".md")) {
+			continue
+		}
+		if p != rel && p != path.Join("docs", "tasks", id+".review-audit.json") && p != path.Join("docs", "tasks", id+".review.md") {
+			return false, nil
+		}
+	}
+	return true, nil
 }

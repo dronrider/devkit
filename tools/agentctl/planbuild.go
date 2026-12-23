@@ -211,6 +211,7 @@ func planDoneTrace(plan *planFile, idx int, start, home string, a planAddr) (str
 	}
 	var c trace.Ctx
 	var paths []string
+	var saved bool
 	if err := planBoardRead(start, func() error {
 		var snapshot *plans.Snapshot
 		var err error
@@ -223,7 +224,7 @@ func planDoneTrace(plan *planFile, idx int, start, home string, a planAddr) (str
 			if !ok || it.Trace != st.Trace || it.StageProof != stageProof(st) {
 				return fmt.Errorf("%s: этап [%s] изменился; обновите план сессии командой agentctl plan set", c.ID, it.Stage)
 			}
-			paths = st.Paths
+			saved = true
 			return nil
 		}
 		_, tpl, err := planChoose(start, "", c.ID)
@@ -238,6 +239,14 @@ func planDoneTrace(plan *planFile, idx int, start, home string, a planAddr) (str
 		return nil
 	}); err != nil {
 		return "", err
+	}
+	if saved {
+		note, err := savedStepNote(c.Root, c.ID, it.Stage)
+		if err != nil {
+			return "", err
+		}
+		plan.Items[idx].State = "completed"
+		return note, nil
 	}
 	note := ""
 	if len(paths) > 0 {

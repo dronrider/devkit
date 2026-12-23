@@ -153,6 +153,11 @@ func boardRowJSONFields() map[string]bool {
 // чистое, поэтому каждый шаг коммитится настоящим git тут же.
 func rowFieldsBoard(t *testing.T) string {
 	t.Helper()
+	devkit, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DEVKIT_HOME", devkit)
 	buildTaskctl(t)
 	t.Setenv("HOME", t.TempDir())
 	proj := t.TempDir()

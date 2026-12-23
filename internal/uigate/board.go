@@ -82,6 +82,18 @@ func findBoardRow(doc, id string, archive bool) (boardRow, error) {
 	return found, nil
 }
 
+// TaskRow reads the fields shared by task admission and plan decisions.
+func TaskRow(doc, id string, archive bool) (section, title, link string, err error) {
+	row, err := findBoardRow(doc, id, archive)
+	if err != nil || row.cells == nil {
+		return "", "", "", err
+	}
+	if archive {
+		return "archive", row.cells[1], "", nil
+	}
+	return row.section, row.cells[1], row.cells[len(row.cells)-1], nil
+}
+
 func taskPath(id string) string {
 	return path.Join("docs", "tasks", id+".md")
 }

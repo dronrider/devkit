@@ -278,6 +278,12 @@ func Rehearsal(c Ctx) error {
 // сессия, а не другая модель: сверку ведёт internal/stage, ворота отдают ей
 // оба источника следа.
 func Verify(c Ctx) error {
+	lines, pending := StageSources(c.Root, c.ID)
+	return VerifyWithSources(c, lines, pending)
+}
+
+// VerifyWithSources applies the verify trace to a combined stage history.
+func VerifyWithSources(c Ctx, lines []string, pending []stage.Stage) error {
 	if c.Gate == GateClose {
 		return verifyClose(c)
 	}
@@ -289,7 +295,6 @@ func Verify(c Ctx) error {
 	if len(taskform.MergedShas(c.Doc)) > 0 && !taskform.SmokeCovers(c.Doc) {
 		return fmt.Errorf("%s: в «Выкате» есть слияние, а отметки smoke на последний выкат нет: сценарий после выката не прогнан; прогнать его на выкаченном коде, вывод вложить в раздел «Проверка», выкат «shipctl smoke %s»", c.ID, c.ID)
 	}
-	lines, pending := StageSources(c.Root, c.ID)
 	if _, found, err := stage.VerifyIndependence(c.ID, lines, pending); err != nil {
 		return err
 	} else if !found {
@@ -629,18 +634,22 @@ func PathsTouched(root, main, branch string, masks []string) (touched, known boo
 	if err != nil {
 		return false, false
 	}
-	for _, f := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		f = strings.TrimSpace(f)
+	return MatchPaths(masks, strings.Split(strings.TrimSpace(string(out)), "\n")), true
+}
+
+// MatchPaths сверяет уже прочитанные пути с условием сохранённого этапа.
+func MatchPaths(masks, paths []string) bool {
+	for _, f := range paths {
 		if f == "" {
 			continue
 		}
 		for _, m := range masks {
 			if pathMatch(m, f) {
-				return true, true
+				return true
 			}
 		}
 	}
-	return false, true
+	return false
 }
 
 // pathMatch сверяет путь с маской условия этапа: `*` не переходит через косую

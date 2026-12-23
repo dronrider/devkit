@@ -720,6 +720,7 @@ func cmdStatus(root string) (string, error) {
 	for _, f := range fails {
 		st.failed = append(st.failed, f.ID)
 	}
+	st.decisions = taskDecisionLines(root, st.check, st.inProgress)
 	out = append(out, nextStep(st))
 	return strings.Join(out, "\n"), nil
 }

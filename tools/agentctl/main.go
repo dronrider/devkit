@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/dronrider/devkit/internal/plannext"
 	"os"
 	"strings"
 	"time"
@@ -114,8 +115,8 @@ const usageText = `agentctl: выбор исполнителя под задач
                           ставится: поднятая сессия делегировать вправе
   plan set <пункт>...     план работ сессии файлом ~/.devkit/plans: set кладёт
   plan step [<пункт>]     план целиком (пункт с переносами строк это список),
-  plan done [<пункт>]     step начинает пункт и закрывает прежний идущий, done
-  plan show               закрывает названный либо идущий, show печатает план
+  plan done [<пункт>]     step начинает пункт и сохраняет незавершённый этап
+  plan show               шаблона, done закрывает пункт, show печатает план
       [--sid <ID>]        живой сессии вместе с планами её субагентов. Пункт
       [--label <метка>]   называется номером с единицы или куском текста. Адрес
       [--force]           файла считает сама команда: DEVKIT_CHAT_SESSION_ID,
@@ -135,6 +136,10 @@ const usageText = `agentctl: выбор исполнителя под задач
                           для копии в проект, show --template печатает этапы
                           шаблона по порядку: кто ведёт, какой след остаётся,
                           какие ворота его спрашивают
+  plan next <ID> [--json]  прочитать доступный переход и причину ожидания
+  plan record <ID> <этап> --progress <отпечаток> --outcome started|passed|failed
+              --note <результат>  записать явный результат работы
+  plan test <ID> <этап> -- <команда теста>  сохранить итог тестов на версии
   plan show <ID> [--json] сохранённый план задачи, включая ключи этапов, источник
                           и историю поправок. Работает из обоих деревьев.
   chat-wait arm <срок>    проверка в текущем обычном чате Codex
@@ -545,9 +550,44 @@ func main() {
 		force := fs.Bool("force", false, "положить план поверх лежащего, даже когда наборы не пересеклись ни одним пунктом")
 		tpl := fs.String("template", "", "печатать не план сессии, а этапы шаблона по имени")
 		dump := fs.String("dump", "", "печатать файл шаблона как есть, для копии в .devkit/plans")
-		asJSON := fs.Bool("json", false, "вывести сохранённый план задачи как JSON")
-		pos := frame.ParseArgs(fs, args[1:])
+		asJSON := fs.Bool("json", false, "вывести план или решение как JSON")
+		progress := fs.String("progress", "", "отпечаток решения для записи результата")
+		outcome := fs.String("outcome", "", "started, passed или failed")
+		note := fs.String("note", "", "конкретный результат этапа")
+		planArgs := args[1:]
+		var command []string
+		if len(planArgs) > 0 && planArgs[0] == "test" {
+			for i, arg := range planArgs {
+				if arg == "--" {
+					command, planArgs = planArgs[i+1:], planArgs[:i]
+					break
+				}
+			}
+		}
+		pos := frame.ParseArgs(fs, planArgs)
 		needArgs(pos, 1, -1, "plan set|step|done|show|templates [<пункт>...] [--sid <ID>] [--label <метка>] [--force] [--template <имя>] [--dump <имя>]")
+		switch pos[0] {
+		case "next":
+			logCmd = ""
+			needArgs(pos, 2, 2, "plan next <ID> [--json]")
+			if *tpl != "" || *sid != "" || *label != "" || *dump != "" || *force ||
+				*progress != "" || *outcome != "" || *note != "" {
+				fail(fmt.Errorf("plan next принимает только --json и -C"))
+			}
+			msg, err = planNext(*dir, pos[1], *asJSON)
+		case "record":
+			needArgs(pos, 3, 3, "plan record <ID> <этап> --progress <отпечаток> --outcome <исход> --note <результат>")
+			msg, err = planRecord(*dir, pos[1], plannext.Result{StepKey: pos[2], Progress: *progress, Outcome: *outcome, Note: *note})
+		case "test":
+			needArgs(pos, 3, 3, "plan test <ID> <этап> -- <команда теста>")
+			msg, err = planTest(*dir, pos[1], pos[2], command, os.Stdout, os.Stderr)
+		}
+		if pos[0] == "next" || pos[0] == "record" || pos[0] == "test" {
+			break
+		}
+		if *progress != "" || *outcome != "" || *note != "" {
+			fail(fmt.Errorf("--progress, --outcome и --note относятся к plan record"))
+		}
 		if pos[0] == "show" && len(pos) > 1 {
 			needArgs(pos, 2, 2, "plan show <ID> [--json]")
 			if *tpl != "" || *sid != "" || *label != "" || *dump != "" || *force {
@@ -557,7 +597,7 @@ func main() {
 			break
 		}
 		if *asJSON {
-			fail(fmt.Errorf("--json используется с plan show <ID>"))
+			fail(fmt.Errorf("--json используется с plan show <ID> или plan next <ID>"))
 		}
 		if pos[0] == "templates" {
 			msg, err = cmdPlanTemplates(*dir, *dump)

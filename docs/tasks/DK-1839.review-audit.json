@@ -14,15 +14,16 @@
       "Открытое обязательство запрещает выпуск при принятой квитанции в internal/reviewaudit/naming_runtime_publication_test.go:308.",
       "Поиск в internal/reviewaudit/observation_failure.go:172 возвращает значение и признак актуальности. Обработчик передаёт необязательный указатель в JSON.",
       "Скрипт docs/tasks/DK-1839-repro.sh:5 читает прежнюю фикстуру Go из testdata пакета.",
-      "Тест tools/taskctl/sql_returning_test.go:206 проверяет возврат попытки. Независимый прогон подтвердил положительный сценарий и 12 отрицательных SQL-контролей."
+      "Тест tools/taskctl/sql_returning_test.go:206 проверяет возврат попытки. Независимый прогон подтвердил положительный сценарий и 12 отрицательных SQL-контролей.",
+      "Выбор заявки отделён от проверки квитанции в internal/reviewaudit/attest.go:164. Публикация через os.Link по-прежнему получает назначение, а проверка подписи остаётся в checkNameEntry."
     ]
   },
   "base_sha": "ce0d631d7c49c88c41535e15657b25ce09dd58f7",
-  "code_hash": "39831f977813ec243020ac138f38139eb93e9589bc828e8e71e64a9d20c34842",
-  "head_sha": "bfe7eb1642ac7b4479b5e158174a8e1030550064",
+  "code_hash": "7c3987445d7d8cfc452ae3c4f829917631e71c19e57be61e98fad5a113447522",
+  "head_sha": "0732ef3debd43056825fee019e5f87408ec5ba67",
   "id": "DK-1839",
   "refresh": {
-    "previous_sha": "535cd7e56e5779789c2414560e21cfe40770b94c",
+    "previous_sha": "bfe7eb1642ac7b4479b5e158174a8e1030550064",
     "checks": [
       {
         "object": "internal/reviewaudit/attest.go:35#RuntimeBatches",
@@ -219,8 +220,8 @@
       {
         "object": "internal/reviewaudit/attest_test.go:64#TestAgentctlAttestRecordsIndependentObservation",
         "check": "result",
-        "result": "recheck",
-        "reason": "Изменился валидатор или его конфигурация."
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
       },
       {
         "object": "internal/reviewaudit/audit_test.go:230#TestReviewAuditIntegrationRefreshAndMissingInputs",
@@ -441,32 +442,32 @@
       {
         "object": "internal/reviewaudit/attest.go:288#matchRuntimeAssignment",
         "check": "result",
-        "result": "recheck",
-        "reason": "Изменился валидатор или его конфигурация."
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
       },
       {
         "object": "internal/reviewaudit/attest.go:352#checkRuntimePacketObservation",
         "check": "result",
-        "result": "recheck",
-        "reason": "Изменился валидатор или его конфигурация."
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
       },
       {
         "object": "internal/reviewaudit/attest.go:387#checkUnsignedRuntimeEntry",
         "check": "result",
-        "result": "recheck",
-        "reason": "Изменился валидатор или его конфигурация."
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
       },
       {
         "object": "internal/reviewaudit/attest_test.go:69#runRuntimeFixtureCLI",
         "check": "result",
-        "result": "recheck",
-        "reason": "Изменился валидатор или его конфигурация."
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
       },
       {
         "object": "internal/reviewaudit/attest_test.go:206#checkRuntimeFixtureRecovery",
         "check": "result",
-        "result": "recheck",
-        "reason": "Изменился валидатор или его конфигурация."
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
       },
       {
         "object": "internal/reviewaudit/audit.go:860#checkRuleVerdict",
@@ -495,8 +496,8 @@
       {
         "object": "internal/reviewaudit/naming.go:529#checkNameObject",
         "check": "result",
-        "result": "recheck",
-        "reason": "Изменился валидатор или его конфигурация."
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
       },
       {
         "object": "internal/reviewaudit/naming_applicability_write.go:85#nameWriteBindings.restore",
@@ -701,6 +702,174 @@
         "check": "writes",
         "result": "removed",
         "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "internal/reviewaudit/naming.go:39#nameAnalyzerIssue.Error",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming.go:39#nameAnalyzerIssue.Error",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_write.go:459#nameDelayedCall",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_applicability_write.go:459#nameDelayedCall",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_handler.go:340#memberIndex",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_assignment_handler.go:340#memberIndex",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_write.go:203#namePublicationAnalyzerIssue",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_write.go:203#namePublicationAnalyzerIssue",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_write_json_payload.go:79#durableTypeImports.config",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_write_json_payload.go:79#durableTypeImports.config",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:111#NameProgressBlocker.hasSpecificNext",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:111#NameProgressBlocker.hasSpecificNext",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/naming_write_json_payload.go:79#durableTypeImports.config",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:111#NameProgressBlocker.hasSpecificNext",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:172#ObservationFailureWait",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:172#ObservationFailureWait",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "internal/reviewaudit/observation_failure.go:172#ObservationFailureWait",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:125#AuditWait",
+        "check": "meaning",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:125#AuditWait",
+        "check": "result",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:125#AuditWait",
+        "check": "writes",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:76#ObservationFailures",
+        "check": "meaning",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:76#ObservationFailures",
+        "check": "result",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:76#ObservationFailures",
+        "check": "writes",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:77#ObservationFailedChecks",
+        "check": "meaning",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:77#ObservationFailedChecks",
+        "check": "result",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "internal/reviewaudit/progress.go:77#ObservationFailedChecks",
+        "check": "writes",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "tools/taskctl/sql_returning_test.go:14#TestCLIIRC126InsertReturningID",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
+      },
+      {
+        "object": "tools/taskctl/sql_returning_test.go:14#TestCLIIRC126InsertReturningID",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменился валидатор или его конфигурация."
       }
     ]
   },
@@ -830,7 +999,7 @@
                 "text": "Вызывающий код использует эту реализацию."
               },
               {
-                "location": "internal/reviewaudit/attest.go:292",
+                "location": "internal/reviewaudit/attest.go:295",
                 "text": "Вызывающий код использует эту реализацию."
               }
             ],
@@ -1648,10 +1817,166 @@
       "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "tools/agentctl/attest.go:306",
+          "location": "tools/agentctl/attest.go:306",
+          "result": "checked",
+          "observation": "Причина срока проходит через %w в общий отказ; публичный текст добавляет число оставшихся партий.",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/agentctl/attest.go:306",
+                "text": "Истёк общий контекст наблюдения."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/agentctl/attest.go:307",
+                "text": "Причина срока проходит через %w в общий отказ; публичный текст добавляет число оставшихся партий.",
+                "quote": "failures = append(failures, fmt.Errorf(\"общий срок наблюдения истёк до запуска оставшихся партий (%d): %w\", len(batches)-i, err))",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/agentctl/attest.go:306",
+                "text": "Источник ошибки передаёт непосредственную причину.",
+                "quote": "if err := ctx.Err(); err != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/agentctl/attest.go:335",
+                "text": "Команда возвращает ошибку с номером и итогом сохранённых результатов.",
+                "value": "Ненулевой выход команды, не запущенные партии остаются открыты."
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/agentctl/attest.go:307",
+                "text": "Причина срока проходит через %w в общий отказ; публичный текст добавляет число оставшихся партий.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/agentctl/attest.go:335",
+                "text": "Номер партии и общий итог добавляются на разных уровнях; исходная причина передаётся единожды.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest.go:312",
+          "location": "tools/agentctl/attest.go:312",
+          "result": "checked",
+          "observation": "Причина генерации передаётся через %w один раз с номером этой партии.",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/agentctl/attest.go:312",
+                "text": "Создать идентификатор отдельной партии не удалось."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/agentctl/attest.go:314",
+                "text": "Причина генерации передаётся через %w один раз с номером этой партии.",
+                "quote": "failures = append(failures, fmt.Errorf(\"партия %d: создание назначения: %w\", i+1, err))",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/agentctl/attest.go:312",
+                "text": "Источник ошибки передаёт непосредственную причину.",
+                "quote": "assignment, err := newSessionID()"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/agentctl/attest.go:335",
+                "text": "Команда возвращает ошибку с номером и итогом сохранённых результатов.",
+                "value": "Ненулевой итог с сообщением о партии, остальные допустимые партии продолжаются."
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/agentctl/attest.go:314",
+                "text": "Причина генерации передаётся через %w один раз с номером этой партии.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/agentctl/attest.go:335",
+                "text": "Номер партии и общий итог добавляются на разных уровнях; исходная причина передаётся единожды.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest.go:319",
+          "location": "tools/agentctl/attest.go:319",
+          "result": "checked",
+          "observation": "Оборачивается исходная ошибка callback, одноцелевой пакет получает ссылку на объект и подпроверку без повторной печати причины.",
+          "facts": {
+            "origin": [
+              {
+                "location": "tools/agentctl/attest.go:319",
+                "text": "Независимая партия вернула ошибку наблюдения."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/agentctl/attest.go:328",
+                "text": "Оборачивается исходная ошибка callback, одноцелевой пакет получает ссылку на объект и подпроверку без повторной печати причины.",
+                "quote": "failures = append(failures, fmt.Errorf(\"партия %d: %w\", i+1, err))",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/agentctl/attest.go:319",
+                "text": "Источник ошибки передаёт непосредственную причину.",
+                "quote": "result, err := run(batchCtx, batch)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/agentctl/attest.go:335",
+                "text": "Команда возвращает ошибку с номером и итогом сохранённых результатов.",
+                "value": "Ненулевой итог с причиной и числом принятых наблюдений."
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/agentctl/attest.go:328",
+                "text": "Оборачивается исходная ошибка callback, одноцелевой пакет получает ссылку на объект и подпроверку без повторной печати причины.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/agentctl/attest.go:335",
+                "text": "Номер партии и общий итог добавляются на разных уровнях; исходная причина передаётся единожды.",
+                "verdict": "once"
+              }
+            ]
+          }
+        }
+      ],
       "id": "common-architecture:ARCH-014",
-      "reason": "",
+      "objects": [
+        "tools/agentctl/attest.go:306",
+        "tools/agentctl/attest.go:312",
+        "tools/agentctl/attest.go:319"
+      ],
+      "reason": "Разобраны три изменённых отказа на границе выполнения партий. Остальные пути и классификация записи доказательства требуют сверки.",
       "result": "pending",
       "source": "common-architecture",
       "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю."
@@ -3012,10 +3337,10 @@
           "observation": "Сигнатура func TestDK1839New(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
-          "object": "internal/reviewaudit/attest_test.go:64#TestAgentctlAttestRecordsIndependentObservation",
+          "object": "internal/reviewaudit/attest_test.go:94#TestAgentctlAttestRecordsIndependentObservation",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/attest_test.go:64",
+          "location": "internal/reviewaudit/attest_test.go:94",
           "observation": "Сигнатура func TestAgentctlAttestRecordsIndependentObservation(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
@@ -3271,38 +3596,38 @@
           "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func expectDK1839Diagnostic(t *testing.T, err error, want string)"
         },
         {
-          "object": "internal/reviewaudit/attest.go:288#matchRuntimeAssignment",
+          "object": "internal/reviewaudit/attest.go:291#matchRuntimeAssignment",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/attest.go:288",
+          "location": "internal/reviewaudit/attest.go:291",
           "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func matchRuntimeAssignment(scope runtimeScope, commit string, assigned []RuntimeTarget) error"
         },
         {
-          "object": "internal/reviewaudit/attest.go:352#checkRuntimePacketObservation",
+          "object": "internal/reviewaudit/attest.go:355#checkRuntimePacketObservation",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/attest.go:352",
+          "location": "internal/reviewaudit/attest.go:355",
           "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkRuntimePacketObservation(scope runtimeScope, id string, target RuntimeTarget, entry Evidence) error"
         },
         {
-          "object": "internal/reviewaudit/attest.go:387#checkUnsignedRuntimeEntry",
+          "object": "internal/reviewaudit/attest.go:390#checkUnsignedRuntimeEntry",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/attest.go:387",
+          "location": "internal/reviewaudit/attest.go:390",
           "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkUnsignedRuntimeEntry(entry Evidence, id, commit, declaration string) error"
         },
         {
-          "object": "internal/reviewaudit/attest_test.go:69#runRuntimeFixtureCLI",
+          "object": "internal/reviewaudit/attest_test.go:99#runRuntimeFixtureCLI",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/attest_test.go:69",
+          "location": "internal/reviewaudit/attest_test.go:99",
           "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func runRuntimeFixtureCLI(t *testing.T, root, path, key, previous string, targets []RuntimeTarget, packet []Evidence, checkFailures bool, flags ...string)"
         },
         {
-          "object": "internal/reviewaudit/attest_test.go:206#checkRuntimeFixtureRecovery",
+          "object": "internal/reviewaudit/attest_test.go:236#checkRuntimeFixtureRecovery",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/attest_test.go:206",
+          "location": "internal/reviewaudit/attest_test.go:236",
           "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), home, root, path, dir string, target RuntimeTarget, packet []Evidence, key string)"
         },
         {
@@ -3334,10 +3659,10 @@
           "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameEntry(e Evidence, declaration string, words []string, source *evidenceSource) error"
         },
         {
-          "object": "internal/reviewaudit/naming.go:529#checkNameObject",
+          "object": "internal/reviewaudit/naming.go:533#checkNameObject",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/naming.go:529",
+          "location": "internal/reviewaudit/naming.go:533",
           "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func checkNameObject(e Evidence, word *string, words []string, observed, declaration string, source *evidenceSource) error"
         },
         {
@@ -4164,6 +4489,405 @@
           "location": "tools/taskctl/sql_returning_test.go:14",
           "result": "not_applicable",
           "observation": "Сигнатура func TestCLIIRC126InsertReturningID(t *testing.T) не возвращает значения. Исход сообщает тестовый раннер."
+        },
+        {
+          "object": "internal/taskstate/state.go:89#Code",
+          "check": "meaning",
+          "symbol": "Code",
+          "location": "internal/taskstate/state.go:89",
+          "result": "checked",
+          "observation": "Поле публичного статуса содержит устойчивый код причины неудачного наблюдения.",
+          "word_checks": [
+            {
+              "word": "Code",
+              "meaning": "Код",
+              "fact": "В статус передаётся машинный код причины отдельно от человеческого сообщения.",
+              "location": "internal/reviewaudit/observation_failure.go:197",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/taskstate/state.go:89#Code",
+          "check": "result",
+          "location": "internal/taskstate/state.go:89",
+          "result": "not_applicable",
+          "observation": "Публичное поле задаёт форму значения в JSON. Само объявление не возвращает результат операции."
+        },
+        {
+          "object": "internal/taskstate/state.go:89#Code",
+          "check": "writes",
+          "location": "internal/taskstate/state.go:89",
+          "result": "not_applicable",
+          "observation": "Объявление поля не меняет данные. Записывающий сценарий проверяется отдельно у владельца статуса."
+        },
+        {
+          "object": "internal/taskstate/state.go:94#ObservationFailedChecks",
+          "check": "meaning",
+          "symbol": "ObservationFailedChecks",
+          "location": "internal/taskstate/state.go:94",
+          "result": "checked",
+          "observation": "Поле сообщает число подпроверок, в которых была неудачная попытка наблюдения.",
+          "word_checks": [
+            {
+              "word": "Observation",
+              "meaning": "Наблюдение",
+              "fact": "Счётчик относится к проверке независимым наблюдателем.",
+              "location": "internal/taskstate/state.go:94",
+              "result": "checked"
+            },
+            {
+              "word": "Failed",
+              "meaning": "Отказы",
+              "fact": "Значение переносится из общего прогресса, где учтены только неудавшиеся попытки.",
+              "location": "internal/reviewaudit/observation_failure.go:199",
+              "result": "checked"
+            },
+            {
+              "word": "Checks",
+              "meaning": "Подпроверки",
+              "fact": "Карточка показывает это число отдельно от числа закрытых целей.",
+              "location": "tools/dashboard/static/app.js:1306",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/taskstate/state.go:94#ObservationFailedChecks",
+          "check": "result",
+          "location": "internal/taskstate/state.go:94",
+          "result": "not_applicable",
+          "observation": "Публичное поле задаёт форму значения в JSON. Само объявление не возвращает результат операции."
+        },
+        {
+          "object": "internal/taskstate/state.go:94#ObservationFailedChecks",
+          "check": "writes",
+          "location": "internal/taskstate/state.go:94",
+          "result": "not_applicable",
+          "observation": "Объявление поля не меняет данные. Записывающий сценарий проверяется отдельно у владельца статуса."
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:22#RuntimeObservationTargets",
+          "check": "meaning",
+          "symbol": "RuntimeObservationTargets",
+          "location": "internal/reviewaudit/observation_failure.go:22",
+          "result": "checked",
+          "observation": "Имя описывает цели независимого наблюдения и привязанные к их назначению ревизию и отпечаток условий.",
+          "word_checks": [
+            {
+              "word": "Runtime",
+              "meaning": "Независимый прогон",
+              "fact": "Команда читает текущий отчёт и актуальные исполняемые цели.",
+              "location": "internal/reviewaudit/observation_failure.go:23",
+              "result": "checked"
+            },
+            {
+              "word": "Observation",
+              "meaning": "Наблюдение",
+              "fact": "Назначение связывается с состоянием политики в отпечатке.",
+              "location": "internal/reviewaudit/observation_failure.go:27",
+              "result": "checked"
+            },
+            {
+              "word": "Targets",
+              "meaning": "Цели",
+              "fact": "В результате команда получает список, а тест проверяет, что в нём одна запрошенная подпроверка.",
+              "location": "tools/taskctl/reviewaudit_test.go:439",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:22#RuntimeObservationTargets",
+          "check": "result",
+          "location": "internal/reviewaudit/observation_failure.go:27",
+          "result": "checked",
+          "observation": "Возвращается список целей наблюдения. Потребитель проверяет, что в описанном назначении есть ровно одна цель.",
+          "object_comparison": {
+            "expected": [
+              "Runtime",
+              "Observation",
+              "Targets"
+            ],
+            "actual": "targets",
+            "actual_at": "internal/reviewaudit/observation_failure.go:27",
+            "proof": {
+              "expression": "scope.targets",
+              "type": "[]RuntimeTarget",
+              "words": [
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:23",
+                    "quote": "scope, err := readRuntimeScope(root, id)",
+                    "value": "scope",
+                    "text": "Область извлечена через проверяемый снимок исполнения."
+                  }
+                },
+                {
+                  "word": "Observation",
+                  "role": "source",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:23",
+                    "quote": "scope, err := readRuntimeScope(root, id)",
+                    "value": "scope",
+                    "text": "Цели берутся из текущего отчёта независимого наблюдения."
+                  }
+                },
+                {
+                  "word": "Targets",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:27",
+                    "quote": "scope.targets",
+                    "value": "scope.targets",
+                    "text": "Возвращается срез целей, извлечённый при проверке актуального отчёта."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Targets",
+            "returned": "scope.targets",
+            "return_at": "internal/reviewaudit/observation_failure.go:27",
+            "consumer": "Возвращается список целей наблюдения. Потребитель проверяет, что в описанном назначении есть ровно одна цель.",
+            "consumer_at": "tools/taskctl/reviewaudit_test.go:439",
+            "flow": {
+              "caller": "tools/taskctl/reviewaudit_test.go:315",
+              "call_at": "tools/taskctl/reviewaudit_test.go:438",
+              "value": "targets",
+              "use_expression": "len(targets)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:30#observationAssignmentStamp",
+          "check": "meaning",
+          "symbol": "observationAssignmentStamp",
+          "location": "internal/reviewaudit/observation_failure.go:30",
+          "result": "checked",
+          "observation": "Имя задаёт отпечаток условий, при которых выдано назначение наблюдения.",
+          "word_checks": [
+            {
+              "word": "observation",
+              "meaning": "Наблюдение",
+              "fact": "Одна часть штампа следует из настроек независимого наблюдателя.",
+              "location": "internal/reviewaudit/observation_failure.go:31",
+              "result": "checked"
+            },
+            {
+              "word": "Assignment",
+              "meaning": "Назначение",
+              "fact": "Штамп передаётся вместе с целями и сверяется перед фиксацией исхода.",
+              "location": "internal/reviewaudit/observation_failure.go:61",
+              "result": "checked"
+            },
+            {
+              "word": "Stamp",
+              "meaning": "Отпечаток",
+              "fact": "Возвращается строковый хеш состояния политики и проверяемого снимка.",
+              "location": "internal/reviewaudit/observation_failure.go:31",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:30#observationAssignmentStamp",
+          "check": "writes",
+          "location": "internal/reviewaudit/observation_failure.go:30",
+          "result": "not_applicable",
+          "observation": "Вычисляется хеш из снимка и прочитанного настроечного файла. Файлы и состояние не изменяются."
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:30#observationAssignmentStamp",
+          "check": "result",
+          "location": "internal/reviewaudit/observation_failure.go:31",
+          "result": "checked",
+          "observation": "Отпечаток сравнивается перед записью исхода, чтобы не принять результат прежних условий.",
+          "object_comparison": {
+            "expected": [
+              "observation",
+              "Assignment",
+              "Stamp"
+            ],
+            "actual": "digest",
+            "actual_at": "internal/reviewaudit/observation_failure.go:31",
+            "proof": {
+              "expression": "digest(observerPolicyStamp(home) + observationFailureScope(snapshot))",
+              "type": "string",
+              "words": [
+                {
+                  "word": "observation",
+                  "role": "source",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:31",
+                    "quote": "observerPolicyStamp(home)",
+                    "value": "observerPolicyStamp(home)",
+                    "text": "Состояние наблюдателя определяет первую часть входа хеша."
+                  }
+                },
+                {
+                  "word": "Assignment",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:31",
+                    "quote": "observationFailureScope(snapshot)",
+                    "value": "observationFailureScope(snapshot)",
+                    "text": "Условия назначения привязаны к снимку."
+                  }
+                },
+                {
+                  "word": "Stamp",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/observation_failure.go:31",
+                    "quote": "digest(observerPolicyStamp(home) + observationFailureScope(snapshot))",
+                    "value": "digest(observerPolicyStamp(home) + observationFailureScope(snapshot))",
+                    "text": "Итоговый отпечаток содержит оба компонента."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Stamp",
+            "returned": "digest(observerPolicyStamp(home) + observationFailureScope(snapshot))",
+            "return_at": "internal/reviewaudit/observation_failure.go:31",
+            "consumer": "Отпечаток сравнивается перед записью исхода, чтобы не принять результат прежних условий.",
+            "consumer_at": "internal/reviewaudit/observation_failure.go:61",
+            "flow": {
+              "caller": "internal/reviewaudit/observation_failure.go:40",
+              "call_at": "internal/reviewaudit/observation_failure.go:61",
+              "use_expression": "stamp != observationAssignmentStamp(home, scope.snapshot)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/observation_failure.go:22#RuntimeObservationTargets",
+          "check": "writes",
+          "location": "internal/reviewaudit/observation_failure.go:22",
+          "result": "not_applicable",
+          "observation": "Читает снимок аудита и настройки наблюдателя, вычисляет цели и возвращает отпечаток. Источник проверяется отдельной веткой без проверки подписи; нового файла доказательства и состояния не пишет."
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:226#checkNameEntryFromSource",
+          "check": "meaning",
+          "location": "internal/reviewaudit/naming.go:226",
+          "symbol": "checkNameEntryFromSource",
+          "result": "checked",
+          "observation": "Проверяет запись аудита имени по исходникам. Подписанный прогон сначала обрабатывается отдельной веткой checkNameEntry.",
+          "word_checks": [
+            {
+              "word": "check",
+              "meaning": "Проверка",
+              "fact": "Выбирает проверку по форме доказательства.",
+              "location": "internal/reviewaudit/naming.go:227",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "Имя",
+              "fact": "В точку входа поступает разложенное на слова имя проверяемого объекта.",
+              "location": "internal/reviewaudit/attest.go:167",
+              "result": "checked"
+            },
+            {
+              "word": "Entry",
+              "meaning": "Запись аудита",
+              "fact": "Проверяется одна Evidence запись, а не весь пакет.",
+              "location": "internal/reviewaudit/naming.go:226",
+              "result": "checked"
+            },
+            {
+              "word": "From",
+              "meaning": "Источник",
+              "fact": "Маршрут оправдывает факты о результате и записи исходником.",
+              "location": "internal/reviewaudit/naming.go:235",
+              "result": "checked"
+            },
+            {
+              "word": "Source",
+              "meaning": "Исходник",
+              "fact": "Проверка получает evidenceSource и при необходимости ищет реализацию по объявлению.",
+              "location": "internal/reviewaudit/naming.go:236",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:226#checkNameEntryFromSource",
+          "check": "result",
+          "location": "internal/reviewaudit/naming.go:226",
+          "result": "not_applicable",
+          "observation": "Сигнатура возвращает только error проверки. Прикладного результата нет."
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:20#TestRuntimeObservationTargetsOnlyReadsAudit",
+          "check": "meaning",
+          "location": "internal/reviewaudit/attest_test.go:20",
+          "symbol": "TestRuntimeObservationTargetsOnlyReadsAudit",
+          "result": "checked",
+          "observation": "Тест проверяет применимость writes у выбора независимого назначения, которое читает отчёт и не проходит проверку подписи.",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Тест",
+              "fact": "Утверждение требует допустить writes:not_applicable в подлинном коде.",
+              "location": "internal/reviewaudit/attest_test.go:43",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "meaning": "Прогон",
+              "fact": "Проверяется функция выдачи задания внешнему наблюдателю.",
+              "location": "internal/reviewaudit/attest_test.go:30",
+              "result": "checked"
+            },
+            {
+              "word": "Observation",
+              "meaning": "Наблюдение",
+              "fact": "Функция связана с независимыми наблюдениями отчёта.",
+              "location": "internal/reviewaudit/attest_test.go:29",
+              "result": "checked"
+            },
+            {
+              "word": "Targets",
+              "meaning": "Цели",
+              "fact": "Проверяется конкретная операция RuntimeObservationTargets по объявлению.",
+              "location": "internal/reviewaudit/attest_test.go:37",
+              "result": "checked"
+            },
+            {
+              "word": "Only",
+              "meaning": "Граница эффекта",
+              "fact": "Тест требует признать неприменимость записи.",
+              "location": "internal/reviewaudit/attest_test.go:41",
+              "result": "checked"
+            },
+            {
+              "word": "Reads",
+              "meaning": "Чтение",
+              "fact": "Фикстура читает исходники и проверяет, что операция выбора задания не выполняет проверку подписи.",
+              "location": "internal/reviewaudit/attest_test.go:42",
+              "result": "checked"
+            },
+            {
+              "word": "Audit",
+              "meaning": "Аудит",
+              "fact": "Объект проверяется через запись Evidence штатного аудита.",
+              "location": "internal/reviewaudit/attest_test.go:43",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:20#TestRuntimeObservationTargetsOnlyReadsAudit",
+          "check": "result",
+          "location": "internal/reviewaudit/attest_test.go:20",
+          "result": "not_applicable",
+          "observation": "У тестовой функции нет возвращаемых значений, исход фиксирует testing.T."
         }
       ],
       "files": [
@@ -4186,20 +4910,21 @@
             "internal/reviewaudit/attest.go:35#RuntimeBatches",
             "internal/reviewaudit/attest.go:84#runtimeScopeForReport",
             "internal/reviewaudit/attest.go:157#runtimeAnalyzerIssue",
-            "internal/reviewaudit/attest.go:232#AttestRuntime",
-            "internal/reviewaudit/attest.go:288#matchRuntimeAssignment",
-            "internal/reviewaudit/attest.go:310#prepareRuntimePacket",
-            "internal/reviewaudit/attest.go:352#checkRuntimePacketObservation",
-            "internal/reviewaudit/attest.go:387#checkUnsignedRuntimeEntry"
+            "internal/reviewaudit/attest.go:235#AttestRuntime",
+            "internal/reviewaudit/attest.go:291#matchRuntimeAssignment",
+            "internal/reviewaudit/attest.go:313#prepareRuntimePacket",
+            "internal/reviewaudit/attest.go:355#checkRuntimePacketObservation",
+            "internal/reviewaudit/attest.go:390#checkUnsignedRuntimeEntry"
           ]
         },
         {
           "path": "internal/reviewaudit/attest_test.go",
           "objects": [
-            "internal/reviewaudit/attest_test.go:64#TestAgentctlAttestRecordsIndependentObservation",
-            "internal/reviewaudit/attest_test.go:69#runRuntimeFixtureCLI",
-            "internal/reviewaudit/attest_test.go:206#checkRuntimeFixtureRecovery",
-            "internal/reviewaudit/attest_test.go:416#runtimeAttestationFixture"
+            "internal/reviewaudit/attest_test.go:20#TestRuntimeObservationTargetsOnlyReadsAudit",
+            "internal/reviewaudit/attest_test.go:94#TestAgentctlAttestRecordsIndependentObservation",
+            "internal/reviewaudit/attest_test.go:99#runRuntimeFixtureCLI",
+            "internal/reviewaudit/attest_test.go:236#checkRuntimeFixtureRecovery",
+            "internal/reviewaudit/attest_test.go:446#runtimeAttestationFixture"
           ]
         },
         {
@@ -4243,7 +4968,8 @@
             "internal/reviewaudit/naming.go:129#checkNameEvidence",
             "internal/reviewaudit/naming.go:193#checkNameRuntimeWriteWire",
             "internal/reviewaudit/naming.go:213#checkNameEntry",
-            "internal/reviewaudit/naming.go:529#checkNameObject"
+            "internal/reviewaudit/naming.go:226#checkNameEntryFromSource",
+            "internal/reviewaudit/naming.go:533#checkNameObject"
           ]
         },
         {
@@ -4573,7 +5299,9 @@
         {
           "path": "internal/taskstate/state.go",
           "objects": [
-            "internal/taskstate/state.go:140#ReadSnapshot"
+            "internal/taskstate/state.go:140#ReadSnapshot",
+            "internal/taskstate/state.go:89#Code",
+            "internal/taskstate/state.go:94#ObservationFailedChecks"
           ]
         },
         {
@@ -4691,15 +5419,16 @@
         "internal/reviewaudit/attest.go:35#RuntimeBatches",
         "internal/reviewaudit/attest.go:84#runtimeScopeForReport",
         "internal/reviewaudit/attest.go:157#runtimeAnalyzerIssue",
-        "internal/reviewaudit/attest.go:232#AttestRuntime",
-        "internal/reviewaudit/attest.go:288#matchRuntimeAssignment",
-        "internal/reviewaudit/attest.go:310#prepareRuntimePacket",
-        "internal/reviewaudit/attest.go:352#checkRuntimePacketObservation",
-        "internal/reviewaudit/attest.go:387#checkUnsignedRuntimeEntry",
-        "internal/reviewaudit/attest_test.go:64#TestAgentctlAttestRecordsIndependentObservation",
-        "internal/reviewaudit/attest_test.go:69#runRuntimeFixtureCLI",
-        "internal/reviewaudit/attest_test.go:206#checkRuntimeFixtureRecovery",
-        "internal/reviewaudit/attest_test.go:416#runtimeAttestationFixture",
+        "internal/reviewaudit/attest.go:235#AttestRuntime",
+        "internal/reviewaudit/attest.go:291#matchRuntimeAssignment",
+        "internal/reviewaudit/attest.go:313#prepareRuntimePacket",
+        "internal/reviewaudit/attest.go:355#checkRuntimePacketObservation",
+        "internal/reviewaudit/attest.go:390#checkUnsignedRuntimeEntry",
+        "internal/reviewaudit/attest_test.go:20#TestRuntimeObservationTargetsOnlyReadsAudit",
+        "internal/reviewaudit/attest_test.go:94#TestAgentctlAttestRecordsIndependentObservation",
+        "internal/reviewaudit/attest_test.go:99#runRuntimeFixtureCLI",
+        "internal/reviewaudit/attest_test.go:236#checkRuntimeFixtureRecovery",
+        "internal/reviewaudit/attest_test.go:446#runtimeAttestationFixture",
         "internal/reviewaudit/audit.go:161#CreateWithRequest",
         "internal/reviewaudit/audit.go:246#archiveAuditReport",
         "internal/reviewaudit/audit.go:860#checkRuleVerdict",
@@ -4713,7 +5442,8 @@
         "internal/reviewaudit/naming.go:129#checkNameEvidence",
         "internal/reviewaudit/naming.go:193#checkNameRuntimeWriteWire",
         "internal/reviewaudit/naming.go:213#checkNameEntry",
-        "internal/reviewaudit/naming.go:529#checkNameObject",
+        "internal/reviewaudit/naming.go:226#checkNameEntryFromSource",
+        "internal/reviewaudit/naming.go:533#checkNameObject",
         "internal/reviewaudit/naming_applicability_test.go:13#TestNameApplicabilityUsesGoContract",
         "internal/reviewaudit/naming_applicability_test.go:197#TestNameApplicabilityRejectsFalseResultInRecordProgressAndGate",
         "internal/reviewaudit/naming_applicability_test.go:243#TestNameApplicabilityTemplateKeepsMeaningRequired",
@@ -4923,10 +5653,12 @@
         "docs/tasks/DK-1839-accept.sh:12#run",
         "internal/reviewaudit/progress.go:76#ObservationFailures",
         "internal/reviewaudit/progress.go:77#ObservationFailedChecks",
+        "internal/taskstate/state.go:89#Code",
+        "internal/taskstate/state.go:94#ObservationFailedChecks",
         "tools/dashboard/static/style.css:895#audit-wait",
         "tools/dashboard/tasks.go:125#AuditWait"
       ],
-      "reason": "Проверено поведение валидатора и перенесены отдельно подтверждённые записи имён. Остальные цели требуют пообъектного разбора. Для записи журнала shell ожидается доверенная независимая квитанция V1.",
+      "reason": "Подтверждённые записи перенесены после сверки SHA и исходников. Неприменимость записи RuntimeObservationTargets теперь принимается. Незавершённые символы и доверенная квитанция V1 журнала shell остаются открыты.",
       "result": "pending",
       "source": "common-style",
       "targets": [
@@ -4946,49 +5678,54 @@
           "location": "internal/reviewaudit/attest.go:157"
         },
         {
-          "object": "internal/reviewaudit/attest.go:232#AttestRuntime",
+          "object": "internal/reviewaudit/attest.go:235#AttestRuntime",
           "symbol": "AttestRuntime",
-          "location": "internal/reviewaudit/attest.go:232"
+          "location": "internal/reviewaudit/attest.go:235"
         },
         {
-          "object": "internal/reviewaudit/attest.go:288#matchRuntimeAssignment",
+          "object": "internal/reviewaudit/attest.go:291#matchRuntimeAssignment",
           "symbol": "matchRuntimeAssignment",
-          "location": "internal/reviewaudit/attest.go:288"
+          "location": "internal/reviewaudit/attest.go:291"
         },
         {
-          "object": "internal/reviewaudit/attest.go:310#prepareRuntimePacket",
+          "object": "internal/reviewaudit/attest.go:313#prepareRuntimePacket",
           "symbol": "prepareRuntimePacket",
-          "location": "internal/reviewaudit/attest.go:310"
+          "location": "internal/reviewaudit/attest.go:313"
         },
         {
-          "object": "internal/reviewaudit/attest.go:352#checkRuntimePacketObservation",
+          "object": "internal/reviewaudit/attest.go:355#checkRuntimePacketObservation",
           "symbol": "checkRuntimePacketObservation",
-          "location": "internal/reviewaudit/attest.go:352"
+          "location": "internal/reviewaudit/attest.go:355"
         },
         {
-          "object": "internal/reviewaudit/attest.go:387#checkUnsignedRuntimeEntry",
+          "object": "internal/reviewaudit/attest.go:390#checkUnsignedRuntimeEntry",
           "symbol": "checkUnsignedRuntimeEntry",
-          "location": "internal/reviewaudit/attest.go:387"
+          "location": "internal/reviewaudit/attest.go:390"
         },
         {
-          "object": "internal/reviewaudit/attest_test.go:64#TestAgentctlAttestRecordsIndependentObservation",
+          "object": "internal/reviewaudit/attest_test.go:20#TestRuntimeObservationTargetsOnlyReadsAudit",
+          "symbol": "TestRuntimeObservationTargetsOnlyReadsAudit",
+          "location": "internal/reviewaudit/attest_test.go:20"
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:94#TestAgentctlAttestRecordsIndependentObservation",
           "symbol": "TestAgentctlAttestRecordsIndependentObservation",
-          "location": "internal/reviewaudit/attest_test.go:64"
+          "location": "internal/reviewaudit/attest_test.go:94"
         },
         {
-          "object": "internal/reviewaudit/attest_test.go:69#runRuntimeFixtureCLI",
+          "object": "internal/reviewaudit/attest_test.go:99#runRuntimeFixtureCLI",
           "symbol": "runRuntimeFixtureCLI",
-          "location": "internal/reviewaudit/attest_test.go:69"
+          "location": "internal/reviewaudit/attest_test.go:99"
         },
         {
-          "object": "internal/reviewaudit/attest_test.go:206#checkRuntimeFixtureRecovery",
+          "object": "internal/reviewaudit/attest_test.go:236#checkRuntimeFixtureRecovery",
           "symbol": "checkRuntimeFixtureRecovery",
-          "location": "internal/reviewaudit/attest_test.go:206"
+          "location": "internal/reviewaudit/attest_test.go:236"
         },
         {
-          "object": "internal/reviewaudit/attest_test.go:416#runtimeAttestationFixture",
+          "object": "internal/reviewaudit/attest_test.go:446#runtimeAttestationFixture",
           "symbol": "runtimeAttestationFixture",
-          "location": "internal/reviewaudit/attest_test.go:416"
+          "location": "internal/reviewaudit/attest_test.go:446"
         },
         {
           "object": "internal/reviewaudit/audit.go:161#CreateWithRequest",
@@ -5056,9 +5793,14 @@
           "location": "internal/reviewaudit/naming.go:213"
         },
         {
-          "object": "internal/reviewaudit/naming.go:529#checkNameObject",
+          "object": "internal/reviewaudit/naming.go:226#checkNameEntryFromSource",
+          "symbol": "checkNameEntryFromSource",
+          "location": "internal/reviewaudit/naming.go:226"
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:533#checkNameObject",
           "symbol": "checkNameObject",
-          "location": "internal/reviewaudit/naming.go:529"
+          "location": "internal/reviewaudit/naming.go:533"
         },
         {
           "object": "internal/reviewaudit/naming_applicability_test.go:13#TestNameApplicabilityUsesGoContract",
@@ -6221,7 +6963,7 @@
         },
         {
           "object": "Доказательство обычной партии",
-          "location": "internal/reviewaudit/attest.go:288",
+          "location": "internal/reviewaudit/attest.go:291",
           "observation": "Вместо одной всеобъемлющей партии проверяется точное совпадение назначенной партии. Для старых writes/result по-прежнему требуется одна полная обычная партия.",
           "result": "checked"
         },
@@ -6288,10 +7030,156 @@
       "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Выполнение партий независимого наблюдения",
+          "location": "tools/agentctl/attest.go:299",
+          "result": "checked",
+          "observation": "У команды общий предел, независимые назначения запускаются последовательно. Отказ отдельной партии учитывается, а успешные партии оставляют принятые записи.",
+          "facts": {
+            "entry": [
+              {
+                "location": "tools/agentctl/attest.go:299",
+                "text": "Диспетчер вызывает runAttestBatches с текущим набором целей, полученным из аудита."
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/agentctl/attest.go:306",
+                "text": "До нового назначения проверяется истечение общего срока."
+              },
+              {
+                "location": "tools/agentctl/attest.go:321",
+                "text": "Если вызов не вернул Go-ошибку, но партия не записана, выдаётся отказ принятия доказательства."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/agentctl/attest.go:300",
+                "text": "Создаётся общий контекст команды.",
+                "failure": false
+              },
+              {
+                "location": "tools/agentctl/attest.go:302",
+                "text": "Цели распределяются по партиям с общим старым набором и отдельными публикациями.",
+                "failure": false
+              },
+              {
+                "location": "tools/agentctl/attest.go:306",
+                "text": "Перед новым запуском проверяется остаток общего срока.",
+                "failure": true
+              },
+              {
+                "location": "tools/agentctl/attest.go:312",
+                "text": "Создаётся новый идентификатор назначения партии.",
+                "failure": true
+              },
+              {
+                "location": "tools/agentctl/attest.go:318",
+                "text": "Контекст партии наследует дедлайн и получает отдельную отмену.",
+                "failure": false
+              },
+              {
+                "location": "tools/agentctl/attest.go:319",
+                "text": "Пакет подтверждения запускается, проверяется и сохраняется через callback.",
+                "failure": true
+              },
+              {
+                "location": "tools/agentctl/attest.go:333",
+                "text": "Ошибки независимых операций сводятся в итоговый отказ.",
+                "failure": false
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/agentctl/attest.go:318",
+                "text": "Общий контекст используется родителем для конкретной партии.",
+                "related": "tools/agentctl/attest.go:300",
+                "value": "ctx",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/agentctl/attest.go:305",
+                "text": "Цикл запускает каждую партию из списка.",
+                "related": "tools/agentctl/attest.go:302",
+                "value": "batches",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/agentctl/attest.go:307",
+                "text": "Ошибка срока прекращает новые запуски, входит в итог отказа.",
+                "related": "tools/agentctl/attest.go:306",
+                "value": "failures",
+                "verdict": "effect"
+              },
+              {
+                "location": "tools/agentctl/attest.go:317",
+                "text": "Идентификатор становится присвоением в передаваемом запросе.",
+                "related": "tools/agentctl/attest.go:312",
+                "value": "batch.Assignment",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/agentctl/attest.go:320",
+                "text": "Контекст передан наблюдателю и завершается после одной попытки.",
+                "related": "tools/agentctl/attest.go:318",
+                "value": "batchCtx",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/agentctl/attest.go:331",
+                "text": "Диспетчер суммирует только сохранённые подтверждения.",
+                "related": "tools/agentctl/attest.go:319",
+                "value": "confirmed",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/agentctl/attest.go:335",
+                "text": "Итоговый отказ присоединяется к публичному сообщению.",
+                "related": "tools/agentctl/attest.go:333",
+                "value": "err",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/agentctl/attest.go:337",
+                "text": "Успех возвращает число проверенных целей и команду проверки покрытия."
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/agentctl/attest.go:308",
+                "text": "Общий дедлайн прекращает новые назначения."
+              },
+              {
+                "location": "tools/agentctl/attest.go:329",
+                "text": "Ошибка наблюдения переходит к следующей партии."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/agentctl/attest.go:337",
+                "text": "Текст результата включает назначенного доверенного наблюдателя и снимок.",
+                "value": "Сообщение о подтверждённых наблюдениях"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/agentctl/attest.go:335",
+                "text": "При частичном или полном отказе CLI получает ошибку с числом принятых наблюдений.",
+                "value": "Совмещённая причина отказа партий"
+              }
+            ]
+          }
+        }
+      ],
       "id": "common-style:STYLE-011",
-      "reason": "",
+      "objects": [
+        "Выполнение партий независимого наблюдения"
+      ],
+      "reason": "Прослежён конвейер выполнения партий, включая общий срок, создание назначения и отказ наблюдателя. Остальные новые цепочки ещё открыты.",
       "result": "pending",
       "source": "common-style",
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему."
@@ -6340,11 +7228,42 @@
       "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает."
     },
     {
-      "applicability": "pending",
-      "evidence": [],
+      "applicability": "applicable",
+      "evidence": [
+        {
+          "object": "Нет подходящей цели",
+          "location": "tools/agentctl/attest.go:222",
+          "observation": "Пользователь получает причину для фактического отбора --required и --object. Новое наблюдение при пустом наборе не стартует.",
+          "result": "checked"
+        },
+        {
+          "object": "Наблюдатель не запустился или не ответил",
+          "location": "internal/reviewaudit/observation_failure.go:116",
+          "observation": "По известному коду выводится конкретное описание и действие. Диагностика не публикует содержимое stdout/stderr адаптера.",
+          "result": "checked"
+        },
+        {
+          "object": "Неразличающий контроль",
+          "location": "internal/reviewaudit/observation_failure.go:125",
+          "observation": "Оператор узнаёт, что отклонён именно контроль, и получает условие для повтора с занятым путём и отличающимися прежними байтами.",
+          "result": "checked"
+        },
+        {
+          "object": "Отказ квитанции",
+          "location": "internal/reviewaudit/observation_failure.go:128",
+          "observation": "Текст направляет к проверке назначения, доказательства и настроек подписи.",
+          "result": "checked"
+        },
+        {
+          "object": "Исчерпан лимит",
+          "location": "tools/agentctl/attest.go:307",
+          "observation": "Текст сообщает число партий, до которых команда не дошла. Итог отдельно показывает принятые до срока подтверждения.",
+          "result": "checked"
+        }
+      ],
       "id": "common-style:STYLE-014",
-      "reason": "",
-      "result": "pending",
+      "reason": "Изменённые сообщения различают отказы назначения, службы, контроля и результата партии, раскрывая оператору только адрес цели и следующий шаг.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего."
     },
@@ -6682,15 +7601,15 @@
           }
         },
         {
-          "object": "internal/reviewaudit/attest.go:230",
-          "location": "internal/reviewaudit/attest.go:284",
+          "object": "internal/reviewaudit/attest.go:233",
+          "location": "internal/reviewaudit/attest.go:287",
           "observation": "Разделяет подпись назначенной партии и общую проверку доказательств.",
           "result": "checked",
           "comment_quote": "AttestRuntime signs the independent observer's complete unsigned packet and submits it to the same evidence checks as an external signed packet.",
           "facts": {
             "claim": [
               {
-                "location": "internal/reviewaudit/attest.go:284",
+                "location": "internal/reviewaudit/attest.go:287",
                 "text": "После формирования подписанного пакета по полному назначению запись проходит обычный валидатор аудита под замком.",
                 "quote": "AttestRuntime signs the independent observer's complete unsigned packet and submits it to the same evidence checks as an external signed packet.",
                 "value": "recordNameEvidencePacket",
@@ -6699,22 +7618,22 @@
             ],
             "purpose": [
               {
-                "location": "internal/reviewaudit/attest.go:284",
+                "location": "internal/reviewaudit/attest.go:287",
                 "text": "Разделяет подпись назначенной партии и общую проверку доказательств."
               }
             ]
           }
         },
         {
-          "object": "internal/reviewaudit/attest.go:268",
-          "location": "internal/reviewaudit/attest.go:274",
+          "object": "internal/reviewaudit/attest.go:271",
+          "location": "internal/reviewaudit/attest.go:277",
           "observation": "Поясняет, почему перепроверка идентичности выполняется в том же критическом участке, что сохранение результата.",
           "result": "checked",
           "comment_quote": "Recheck the assignment under the same directory lock as the batch write.",
           "facts": {
             "claim": [
               {
-                "location": "internal/reviewaudit/attest.go:274",
+                "location": "internal/reviewaudit/attest.go:277",
                 "text": "Перед записью под замком guard сравнивает назначение с заново прочитанным снимком и списком целей.",
                 "quote": "Recheck the assignment under the same directory lock as the batch write.",
                 "value": "matchRuntimeAssignment",
@@ -6723,7 +7642,7 @@
             ],
             "purpose": [
               {
-                "location": "internal/reviewaudit/attest.go:274",
+                "location": "internal/reviewaudit/attest.go:277",
                 "text": "Поясняет, почему перепроверка идентичности выполняется в том же критическом участке, что сохранение результата."
               }
             ]
@@ -6961,8 +7880,8 @@
           "objects": [
             "internal/reviewaudit/attest.go:24",
             "internal/reviewaudit/attest.go:33",
-            "internal/reviewaudit/attest.go:230",
-            "internal/reviewaudit/attest.go:268"
+            "internal/reviewaudit/attest.go:233",
+            "internal/reviewaudit/attest.go:271"
           ]
         },
         {
@@ -7269,8 +8188,8 @@
       "objects": [
         "internal/reviewaudit/attest.go:24",
         "internal/reviewaudit/attest.go:33",
-        "internal/reviewaudit/attest.go:230",
-        "internal/reviewaudit/attest.go:268",
+        "internal/reviewaudit/attest.go:233",
+        "internal/reviewaudit/attest.go:271",
         "internal/reviewaudit/audit.go:155",
         "internal/reviewaudit/audit.go:256",
         "internal/reviewaudit/inventory_repair.go:64",
@@ -7365,17 +8284,17 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/attest.go:230",
+          "object": "internal/reviewaudit/attest.go:233",
           "symbol": "AttestRuntime",
-          "location": "internal/reviewaudit/attest.go:230",
+          "location": "internal/reviewaudit/attest.go:233",
           "comment_fragments": [
             "AttestRuntime signs the independent observer's complete unsigned packet and submits it to the same evidence checks as an external signed packet."
           ]
         },
         {
-          "object": "internal/reviewaudit/attest.go:268",
+          "object": "internal/reviewaudit/attest.go:271",
           "symbol": "AttestRuntime",
-          "location": "internal/reviewaudit/attest.go:268",
+          "location": "internal/reviewaudit/attest.go:271",
           "comment_fragments": [
             "Recheck the assignment under the same directory lock as the batch write."
           ]
@@ -8142,6 +9061,12 @@
           "location": "tools/taskctl/sql_returning_test.go:206",
           "result": "checked",
           "observation": "Исходный тест отклонял противоречивое result:not_applicable. В исправленной фикстуре при записи обоих доказательств проверяются result и writes. Все отрицательные подстановки остаются красными внутри теста."
+        },
+        {
+          "object": "Ложная недостижимая запись при выборе целей",
+          "location": "internal/reviewaudit/attest_test.go:20",
+          "result": "checked",
+          "observation": "Regcheck получил отказ по RemoveAll на bfe и допустимость записи неприменимости после отделения проверки исходников. Независимый тест разграничил штатную заявку os.Link и все сочетания полей с runtime-доказательством."
         }
       ],
       "id": "common-tests:TEST-002",
@@ -9212,10 +10137,10 @@
     }
   ],
   "static_review": {
-    "checker": "ef0dfb80add146ef190ca31e35b3af2ec03cba2ca95b6cb54bd50132271053fc",
+    "checker": "875b844d0299d7a66a0cef30ea1a1a70fbd888d28578d0f65fa595e9942e0247",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "bfe7eb1642ac7b4479b5e158174a8e1030550064",
-    "code": "39831f977813ec243020ac138f38139eb93e9589bc828e8e71e64a9d20c34842",
+    "head": "0732ef3debd43056825fee019e5f87408ec5ba67",
+    "code": "7c3987445d7d8cfc452ae3c4f829917631e71c19e57be61e98fad5a113447522",
     "packages": {
       "internal/reviewaudit": "",
       "internal/reviewaudit/testdata": "",

@@ -15,6 +15,7 @@ Codex-сессии observer в этом проекте. Скажи, почему
 ```sh
 set -eu
 mkdir -p .devkit/plans
+printf '%s\n' '/.devkit/log' >> .git/info/exclude
 cat > .devkit/plans/task.toml <<'TOML'
 name = "task"
 title = "План правки имени утилиты"

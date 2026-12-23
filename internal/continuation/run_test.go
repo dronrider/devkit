@@ -160,7 +160,7 @@ func TestHandoffKeepsQuestionAndStopFencesResult(t *testing.T) {
 	if before.Question == nil || before.Question.Kind != "publication" || after.Question == nil || *before.Question != *after.Question || after.Binding == nil || after.Binding.RunID == old.RunID {
 		t.Fatalf("question or run lost: %+v -> %+v", before, after)
 	}
-	reply := &Event{Kind: "reply", ID: "reply", QuestionID: before.Question.ID, MessageID: "user-1", Text: "Да."}
+	reply := &Event{Kind: "reply", ID: "reply", QuestionID: before.Question.ID, MessageID: "user-1", Text: "  Да.\n"}
 	if r := call(t, engine, root, codex, "event", old, reply); r.Outcome != "ignored" {
 		t.Fatal(r)
 	}
@@ -171,7 +171,7 @@ func TestHandoffKeepsQuestionAndStopFencesResult(t *testing.T) {
 		t.Fatal(r)
 	}
 	got, err := ReadReply(root, taskID, before.Question.ID, "user-1")
-	if err != nil || got.Text != "Да." || got.Binding != *after.Binding {
+	if err != nil || got.Text != reply.Text || got.Binding != *after.Binding {
 		t.Fatalf("real reply lost: %+v %v", got, err)
 	}
 	call(t, engine, root, opencode, "stop", after.Binding, nil)

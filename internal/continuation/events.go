@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plannext"
@@ -191,7 +190,7 @@ func writeReply(root, id string, b Binding, source Source, ev Event) error {
 	}
 	data, err := json.Marshal(Reply{
 		Binding: b, Source: source, QuestionID: ev.QuestionID, MessageID: ev.MessageID,
-		Text: strings.TrimSpace(ev.Text),
+		Text: ev.Text,
 	})
 	if err != nil {
 		return err

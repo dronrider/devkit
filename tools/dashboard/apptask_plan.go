@@ -75,7 +75,7 @@ func (s *server) appTaskPlanOrder(a *appTask, c *appChat, order string, queued a
 					return "", nil, err
 				}
 				if started.Outcome == "dispatch" {
-					return order + "\n\n" + started.Assignment.Instruction, started.Assignment, nil
+					return started.Assignment.Instruction + "\n\n" + order, started.Assignment, nil
 				}
 				s.appTaskPlanNote(a, started)
 				return "", nil, nil

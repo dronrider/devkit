@@ -770,6 +770,9 @@ func (s *server) raiseAppTask(w http.ResponseWriter, p *Project, sid string, st 
 	}
 	a := &appTask{sid: sid, root: p.Path, task: id, home: q.Home, dir: dir, listener: listener, token: msgID(), resumePlan: options.resumePlan, launched: make(chan struct{}), ready: make(chan error, 1), stop: make(chan struct{}), recover: recover, replyOnce: replyOnce, replyClaim: message.Claim, allowUIClassification: options.allowUIClassification}
 	q.ContinueStopped, q.ExpectedRun = replyOnce, st.TaskRunID
+	if options.resumePlan {
+		q.ExpectedRun = ""
+	}
 	q.AllowUIClassification = options.allowUIClassification
 	q.AppServer = &taskhead.AppServerCarrier{ReplyOnce: replyOnce, Chat: sid, Recover: recover, Command: []string{"python3", taskRunPath(s.cfg.Roots), "--app-turn-client", socket, a.token}}
 	if recover {

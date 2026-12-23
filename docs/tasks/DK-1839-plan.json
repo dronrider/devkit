@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "task": "DK-1839",
+  "task_type": "task",
+  "accept": "agent",
+  "revisions": [
+    {
+      "source": "kit/plans/task.toml",
+      "digest": "04bdb294cd7f3a9ada37484be57f88db04ca85d0b3b0a6b3ce81be26f7c08e71",
+      "toml": "# Шаблон плана задачи доски: порядок работы над обычной правкой.\n#\n# Порядок секций это порядок этапов, русское имя этапа живёт в title, и оно же\n# идёт в план, в отказ ворот и в пометку «- Исключение». Состав выписан из\n# живого материала LLD DK-972: те же тринадцать шагов, те же ворота. У вычитки\n# ключ gate пуст, потому что сегодня её ворота не спрашивают.\nname = \"task\"\ntitle = \"Задача доски: правка с тестами, ревью и чужой проверкой\"\ntypes = [\"task\"]\n\n[plan]\ntitle = \"план работ\"\nskill = \"work-plan\"\nby = \"сам\"\nconfirm = \"auto\"\ntrace = \"слово\"\n\n[start]\ntitle = \"взятие в работу\"\nskill = \"board-task\"\nby = \"сам\"\nconfirm = \"auto\"\ntrace = \"слово\"\n\n[work]\ntitle = \"разработка\"\nskill = \"test-standard\"\nby = \"сам\"\nconfirm = \"auto\"\ntrace = \"stage:разработка\"\nslot = true\n\n[tests]\ntitle = \"тесты\"\nskill = \"test-standard\"\nby = \"сам\"\nconfirm = \"auto\"\ntrace = \"tests\"\ngate = [\"merge\"]\n\n[docs]\ntitle = \"дока\"\nskill = \"board-task\"\nby = \"сам\"\nconfirm = \"auto\"\ntrace = \"слово\"\npaths = [\"**/*.go\", \"**/*.py\", \"**/*.sh\", \"**/*.js\"]\n\n[proofread]\ntitle = \"вычитка\"\nskill = \"proofread\"\nby = \"субагент\"\nconfirm = \"auto\"\nagent = \"proofread\"\ntrace = \"stage:вычитка\"\npaths = [\"**/*.md\"]\n\n[stand]\ntitle = \"стенд\"\nskill = \"prompt-test\"\nby = \"сам\"\nconfirm = \"auto\"\ntrace = \"stand\"\ngate = [\"merge\"]\npaths = [\"kit/skills/**\", \"kit/agents/**\", \"TASKFORM.md\", \"RANKING.md\", \"ACCEPTANCE.md\", \"RULES*.md\"]\n\n[scenario]\ntitle = \"сценарий\"\nskill = \"board-task\"\nby = \"сам\"\nconfirm = \"auto\"\ntrace = \"scenario\"\ngate = [\"check\", \"close\", \"merge\"]\n\n[rehearsal]\ntitle = \"обкатка\"\nskill = \"board-task\"\nby = \"сам\"\nconfirm = \"auto\"\ntrace = \"rehearsal\"\ngate = [\"check\", \"close\"]\naccept = [\"agent\"]\n\n[review]\ntitle = \"ревью\"\nskill = \"review\"\nby = \"субагент\"\nconfirm = \"auto\"\nagent = \"review-*\"\ntrace = \"review\"\ngate = [\"merge\"]\n\n[ship]\ntitle = \"слияние\"\nskill = \"board-ship\"\nby = \"сам\"\nconfirm = \"manual\"\ntrace = \"merged\"\ngate = [\"check\"]\n\n[verify]\ntitle = \"проверка\"\nskill = \"board-task\"\nby = \"субагент\"\nconfirm = \"auto\"\nagent = \"exec-*\"\ntrace = \"verify\"\ngate = [\"close\"]\n\n[accept]\ntitle = \"приёмка\"\nskill = \"board-task\"\nby = \"человек\"\nconfirm = \"manual\"\ntrace = \"слово\"\naccept = [\"user\", \"mixed\"]\n",
+      "template": {
+        "name": "task",
+        "title": "Задача доски: правка с тестами, ревью и чужой проверкой",
+        "types": [
+          "task"
+        ],
+        "stages": [
+          {
+            "key": "plan",
+            "title": "план работ",
+            "skill": "work-plan",
+            "by": "сам",
+            "trace": "слово",
+            "after": [],
+            "confirm": "auto"
+          },
+          {
+            "key": "start",
+            "title": "взятие в работу",
+            "skill": "board-task",
+            "by": "сам",
+            "trace": "слово",
+            "after": [
+              "plan"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "work",
+            "title": "разработка",
+            "skill": "test-standard",
+            "by": "сам",
+            "trace": "stage:разработка",
+            "slot": true,
+            "after": [
+              "start"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "tests",
+            "title": "тесты",
+            "skill": "test-standard",
+            "by": "сам",
+            "trace": "tests",
+            "gate": [
+              "merge"
+            ],
+            "after": [
+              "work"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "docs",
+            "title": "дока",
+            "skill": "board-task",
+            "by": "сам",
+            "trace": "слово",
+            "paths": [
+              "**/*.go",
+              "**/*.py",
+              "**/*.sh",
+              "**/*.js"
+            ],
+            "after": [
+              "tests"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "proofread",
+            "title": "вычитка",
+            "skill": "proofread",
+            "by": "субагент",
+            "agent": "proofread",
+            "trace": "stage:вычитка",
+            "paths": [
+              "**/*.md"
+            ],
+            "after": [
+              "docs"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "stand",
+            "title": "стенд",
+            "skill": "prompt-test",
+            "by": "сам",
+            "trace": "stand",
+            "gate": [
+              "merge"
+            ],
+            "paths": [
+              "kit/skills/**",
+              "kit/agents/**",
+              "TASKFORM.md",
+              "RANKING.md",
+              "ACCEPTANCE.md",
+              "RULES*.md"
+            ],
+            "after": [
+              "proofread"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "scenario",
+            "title": "сценарий",
+            "skill": "board-task",
+            "by": "сам",
+            "trace": "scenario",
+            "gate": [
+              "check",
+              "close",
+              "merge"
+            ],
+            "after": [
+              "stand"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "rehearsal",
+            "title": "обкатка",
+            "skill": "board-task",
+            "by": "сам",
+            "trace": "rehearsal",
+            "gate": [
+              "check",
+              "close"
+            ],
+            "accept": [
+              "agent"
+            ],
+            "after": [
+              "scenario"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "review",
+            "title": "ревью",
+            "skill": "review",
+            "by": "субагент",
+            "agent": "review-*",
+            "trace": "review",
+            "gate": [
+              "merge"
+            ],
+            "after": [
+              "rehearsal"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "ship",
+            "title": "слияние",
+            "skill": "board-ship",
+            "by": "сам",
+            "trace": "merged",
+            "gate": [
+              "check"
+            ],
+            "after": [
+              "review"
+            ],
+            "confirm": "manual"
+          },
+          {
+            "key": "verify",
+            "title": "проверка",
+            "skill": "board-task",
+            "by": "субагент",
+            "agent": "exec-*",
+            "trace": "verify",
+            "gate": [
+              "close"
+            ],
+            "after": [
+              "ship"
+            ],
+            "confirm": "auto"
+          },
+          {
+            "key": "accept",
+            "title": "приёмка",
+            "skill": "board-task",
+            "by": "человек",
+            "trace": "слово",
+            "accept": [
+              "user",
+              "mixed"
+            ],
+            "after": [
+              "verify"
+            ],
+            "confirm": "manual"
+          }
+        ]
+      },
+      "at": "2026-12-23T07:06:48.797604Z"
+    }
+  ],
+  "start": {
+    "board": {
+      "before": "13b1382220f51729805a9b4f056d2d37750565362d83d84e9cc27d4f34120920",
+      "after": "a910448b9d1b6db9e9b289d0c8c61908f5dc3cbd65e29d82a8f3555128694a50"
+    }
+  }
+}

@@ -308,6 +308,7 @@ func appTaskProbeStatus(raw json.RawMessage, thread, turn string, callErr error)
 
 type appTask struct {
 	planBinding  *continuation.Binding
+	planClient   *appChat
 	planPass     bool
 	planSettled  bool
 	planWaiting  bool
@@ -366,7 +367,7 @@ func (s *server) appTaskClose(a *appTask) {
 		}
 		a.lifecycle.Lock()
 		defer a.lifecycle.Unlock()
-		client := s.appLive(a.sid)
+		client := a.planClient
 		s.appDrop(a.sid, "конвейер задачи остановлен")
 		if client != nil && client.proc.gone() && a.planBinding != nil {
 			_, err := a.continuation("event", a.planBinding, &continuation.Event{
@@ -527,6 +528,7 @@ func (s *server) appTaskPass(a *appTask, p *Project, conn net.Conn) (err error) 
 			return err
 		}
 	}
+	a.planClient = c
 	recovering := a.recover && req.Order == appTaskRecoveryOrder
 	if recovering {
 		if err := s.appTaskRecoveryGuard(p, a.sid, st); err != nil {

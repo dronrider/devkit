@@ -342,6 +342,14 @@ func (e Engine) apply(root, id string, q Request, d plannext.Decision, r *run, g
 		if (q.Event.Kind == "checkpoint" || q.Event.Kind == "input_start" || q.Event.Kind == "start_turn" || q.Event.Kind == "retired") && q.Source.Mode != "managed" {
 			return ignored("Отметку транспорта принимает только управляемый запуск."), nil
 		}
+		if q.Event.Kind == "retired" {
+			if !guard.State.Stopped {
+				return ignored("Запуск не остановлен."), nil
+			}
+			r.Retired = true
+			r.Active, r.Delivery, r.Dispatch, r.Turn = false, nil, nil, nil
+			return r.view(d), nil
+		}
 		return e.event(root, id, q.Event, d, r)
 	default:
 		return Response{}, fmt.Errorf("неподдерживаемая операция")

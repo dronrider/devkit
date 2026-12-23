@@ -271,6 +271,9 @@ func TestManagedFirstTurnAndStopRetirement(t *testing.T) {
 	if second.Outcome != "ignored" {
 		t.Fatal(second)
 	}
+	if r := call(t, engine, root, dashboard, "event", b, &Event{Kind: "retired", ID: "false-retirement"}); r.Outcome != "ignored" || r.Retired {
+		t.Fatal(r)
+	}
 	call(t, engine, root, dashboard, "stop", b, nil)
 	if r := call(t, engine, root, dashboard, "resume", nil, nil); r.Outcome != "wait" {
 		t.Fatal(r)

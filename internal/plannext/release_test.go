@@ -65,11 +65,11 @@ func TestPublishedReleaseEvidenceGatesVerify(t *testing.T) {
 	}
 	task.section = "check"
 	work := "verify-work"
-	if err := stage.OpenWork(stage.Home(), root, sampleID, stage.Verify, "independent check", work,
+	if err := stage.OpenWork(stage.Home(), task.root, sampleID, stage.Verify, "independent check", work,
 		time.Now().Add(-2*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	rec, err := stage.Load(stage.Path(stage.Home(), root, sampleID))
+	rec, err := stage.Load(stage.Path(stage.Home(), task.root, sampleID))
 	if err != nil {
 		t.Fatal(err)
 	}

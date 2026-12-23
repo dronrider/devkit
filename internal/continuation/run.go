@@ -6,6 +6,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/taskstate"
 )
 
@@ -252,13 +253,15 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 	if q.Op == "bind" || q.Op == "resume" {
 		if e.Supported != nil {
 			ok, err := e.Supported(root, q.Source)
-			if err != nil {
-				return Response{}, err
-			}
-			if !ok {
+			if !ok || err != nil {
 				res := r.view(d)
-				res.Binding, res.Turn, res.Delivery, res.Question = nil, nil, nil, nil
-				res.Outcome, res.Reason, res.Resume = "stopped", "В профиле нет продолжения для этого способа запуска.", "Подключить подходящий адаптер и явно возобновить задачу."
+				res.Binding, res.Turn, res.Delivery, res.Question, res.Retired = nil, nil, nil, nil, false
+				res.Outcome, res.ReasonCode = "stopped", "adapter_unsupported"
+				res.Reason = "В профиле нет продолжения для этого способа запуска."
+				if err != nil {
+					res.ReasonCode, res.Reason = "profile_invalid", err.Error()
+				}
+				res.Resume = "Проверить профиль адаптера и явно возобновить задачу."
 				return res, nil
 			}
 		}
@@ -298,6 +301,14 @@ func (e Engine) apply(root, id string, q Request, d plannext.Decision, r *run, g
 		res.Outcome, res.Reason, res.ReasonCode, res.Resume = "stopped", "Работа остановлена пользователем.", "explicit_stop", "Явно возобновить задачу."
 		return res, guard.Save()
 	case "resume":
+		physical := guard.State.Run
+		if physical != nil && physical.AppChat != "" &&
+			(q.Source.Mode != "managed" || q.Source.SessionID != physical.AppChat) &&
+			(taskhead.Alive(physical.PID) || taskhead.Working(taskhead.LockPath(e.Home, id))) {
+			res := answer("wait", "Управляемый конвейер ещё работает.")
+			res.Stage, res.ReasonCode, res.Resume = r.view(d).Stage, "managed_head_active", "Дождаться завершения запуска дашборда."
+			return res, nil
+		}
 		if r.Active || r.Delivery != nil && (r.Turn == nil || !r.Turn.Completed) {
 			res := r.view(d)
 			res.Binding, res.Turn, res.Delivery, res.Question = nil, nil, nil, nil

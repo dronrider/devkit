@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/runsguard"
+	"github.com/dronrider/devkit/internal/taskstate"
 )
 
 func TestMain(m *testing.M) { os.Exit(runsguard.Guard(m)) }
@@ -311,5 +313,34 @@ func TestRepeatedRetirementDoesNotRepeatUnverifiedPublication(t *testing.T) {
 		if r.Outcome != "stopped" || r.ReasonCode != "unverified_result" {
 			t.Fatal(r)
 		}
+	}
+}
+
+func TestStandaloneCannotResumeLiveManagedHeadBeforeBinding(t *testing.T) {
+	engine, root := fixture(t, step("check", "слово", "auto"))
+	g, err := taskstate.Acquire(engine.Home, root, taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = g.StartRun(taskstate.Run{AppChat: dashboard.SessionID, ID: "pending-dashboard", PID: os.Getpid()})
+	g.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := call(t, engine, root, codex, "resume", nil, nil)
+	if r.Outcome != "wait" || r.ReasonCode != "managed_head_active" || r.Binding != nil || r.Assignment != nil {
+		t.Fatal(r)
+	}
+}
+
+func TestProfileNamesInvalidMode(t *testing.T) {
+	dir := t.TempDir()
+	data := []byte("[continuation]\nadapter = \"codex\"\nmodes = [\"standalnoe\"]\n")
+	if err := os.WriteFile(filepath.Join(dir, "codex.toml"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	supported, err := Supports(dir, codex)
+	if err == nil || !strings.Contains(err.Error(), "modes") || !strings.Contains(err.Error(), "standalnoe") || supported {
+		t.Fatalf("профиль: поддержка %t, ошибка %v", supported, err)
 	}
 }

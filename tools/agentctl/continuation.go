@@ -29,6 +29,10 @@ func cmdContinuation(start, id string, in io.Reader) (string, error) {
 		if err != nil {
 			return false, nil
 		}
+		supported, err := continuation.Supports(dir, source)
+		if err != nil || !supported {
+			return supported, err
+		}
 		if source.Mode == "standalone" {
 			layers, err := mergeLayers(dir, machineConfigPath(), projectConfigPath(root))
 			if err != nil {
@@ -38,7 +42,7 @@ func cmdContinuation(start, id string, in io.Reader) (string, error) {
 				return false, nil
 			}
 		}
-		return continuation.Supports(dir, source)
+		return true, nil
 	}}
 	res, err := engine.Handle(root, id, req)
 	if err != nil {

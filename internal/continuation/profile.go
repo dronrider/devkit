@@ -2,6 +2,7 @@ package continuation
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,6 +29,22 @@ func Supports(profiles string, source Source) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if !doc.Has("continuation") {
+		return false, nil
+	}
 	table := doc.Table("continuation")
-	return table.Str("adapter") == source.Adapter && slices.Contains(table.Arr("modes"), source.Mode), nil
+	adapter := table.Str("adapter")
+	if adapter != source.Adapter {
+		return false, fmt.Errorf("профиль %s: [continuation] adapter = %q, ожидается %q", source.Adapter, adapter, source.Adapter)
+	}
+	modes := table.Arr("modes")
+	if len(modes) == 0 {
+		return false, fmt.Errorf("профиль %s: [continuation] modes требуется непустой список", source.Adapter)
+	}
+	for _, mode := range modes {
+		if mode != "standalone" && mode != "managed" {
+			return false, fmt.Errorf("профиль %s: [continuation] modes содержит неизвестный режим %q", source.Adapter, mode)
+		}
+	}
+	return slices.Contains(modes, source.Mode), nil
 }

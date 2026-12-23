@@ -56,6 +56,16 @@ func wrap(c *cache) { mutate(c) }
 func wrapLocal() { c := &cache{}; mutate(c) }
 func (c *cache) bump() { c.hits++ }
 func wrapMethod(c *cache) { c.bump() }
+func captureMethod(c *cache) {
+	run := c.bump
+	c = &cache{}
+	run()
+}
+func captureLocalMethod() {
+	c := &cache{}
+	run := c.bump
+	run()
+}
 func copiedAddress(c cache) { mutate(&c) }
 func forcedFreshJump(c *cache) {
 	c = &cache{}
@@ -77,6 +87,36 @@ func replaceWithNewMap(c map[string]int) {
 	c = make(map[string]int, func() int { clear(c); return 0 }())
 }
 func reset(m map[string]int) { clear(m) }
+func previousIteration(c *cache) {
+	local := &cache{}
+	for i := 0; i < 2; i++ {
+		local.hits++
+		local = c
+	}
+}
+func previousRangeIteration(c *cache) {
+	local := &cache{}
+	for range 2 {
+		local.hits++
+		local = c
+	}
+}
+func freshEachIteration(c *cache) {
+	for range 2 {
+		c = &cache{}
+		c.hits++
+	}
+}
+func rebindOnlyInLoop(c *cache, n int) {
+	for range n { c = &cache{} }
+	c.hits++
+}
+func updateRangedAliases(input []*cache) {
+	for _, alias := range input { alias.hits++ }
+}
+func updateRangedCopies(input []cache) {
+	for _, copy := range input { copy.hits++ }
+}
 func TestLen(t *testing.T) { _ = length("fixed") }
 func fixture() error { return os.WriteFile("fixture", nil, 0o600) }
 func verifyFixture() error { return fixture() }
@@ -114,6 +154,8 @@ func verifyFixture() error { return fixture() }
 		{"func wrap(c", "wrap", "writes", "Обёртка не меняет вход.", "изменение состояния"},
 		{"func wrapLocal", "wrapLocal", "writes", "Помощник меняет созданный локально объект.", ""},
 		{"func wrapMethod", "wrapMethod", "writes", "Обёртка не меняет вход.", "изменение состояния"},
+		{"func captureMethod(", "captureMethod", "writes", "Вызов меняет только новый объект.", "изменение состояния"},
+		{"func captureLocalMethod", "captureLocalMethod", "writes", "Вызов меняет только созданный локально объект.", ""},
 		{"func afterDeferredRebind", "afterDeferredRebind", "writes", "Указатель заменяется до записи.", "изменение состояния"},
 		{"func delayedLocalArg", "delayedLocalArg", "writes", "Помощнику передаётся новый объект.", ""},
 		{"func replaceWithNewMap", "replaceWithNewMap", "writes", "Создаётся новая карта.", "изменение состояния"},
@@ -121,6 +163,12 @@ func verifyFixture() error { return fixture() }
 		{"func forcedFreshJump", "forcedFreshJump", "writes", "Указатель заменён до перехода.", ""},
 		{"func conditionalClosure", "conditionalClosure", "writes", "Замыкание с записью заменяется.", "изменение состояния"},
 		{"func reset", "reset", "writes", "Входная карта не меняется.", "изменение состояния"},
+		{"func previousIteration", "previousIteration", "writes", "В цикле меняется локальное значение.", "изменение состояния"},
+		{"func previousRangeIteration", "previousRangeIteration", "writes", "В цикле меняется локальное значение.", "изменение состояния"},
+		{"func freshEachIteration", "freshEachIteration", "writes", "Каждая запись меняет только новый объект.", ""},
+		{"func rebindOnlyInLoop", "rebindOnlyInLoop", "writes", "Указатель заменяется до записи.", "изменение состояния"},
+		{"func updateRangedAliases", "updateRangedAliases", "writes", "Цикл изменяет только копии локальных значений.", "изменение состояния"},
+		{"func updateRangedCopies", "updateRangedCopies", "writes", "Цикл изменяет значения отдельных локальных копий.", ""},
 		{"func TestLen", "TestLen", "result", "У теста нет возвращаемых значений.", ""},
 		{"func TestLen", "TestLen", "writes", "Тест сравнивает вычисление без записи.", ""},
 		{"func fixture()", "fixture", "writes", "Фикстура не записывает файл.", "WriteFile"},

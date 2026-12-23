@@ -30,14 +30,29 @@ func reopenPublicationChecks(root, reportPath string, old Report, current *Repor
 	defer files.Close()
 	source := &evidenceSource{root: root, reportPath: reportPath, taskID: current.ID, base: current.BaseSHA, files: files, cache: make(map[string][]string)}
 	g := newQueryGoSource(source)
-	targets := make(map[string]Target, len(next.Targets))
-	for _, target := range next.Targets {
-		targets[target.Object] = target
+	previousSource := *source
+	previousSource.base = old.HeadSHA
+	previousSource.cache = make(map[string][]string)
+	previousGo := newQueryGoSource(&previousSource)
+	previousTargets := make(map[string]Target, len(previous.Targets))
+	for _, target := range previous.Targets {
+		previousTargets[target.Object] = target
 	}
+	targets := make(map[publicationTargetKey][]Target, len(next.Targets))
+	for _, target := range next.Targets {
+		key := publicationTargetIdentity(target)
+		targets[key] = append(targets[key], target)
+	}
+	used := make(map[string]bool)
 	var reopened []string
 	for _, entry := range previous.Evidence {
-		target, found := targets[entry.Object]
-		if !found || !publicationObservationHint(entry) {
+		before := previousTargets[entry.Object]
+		candidates := targets[publicationTargetIdentity(before)]
+		if len(candidates) != 1 || !publicationObservationHint(entry) || !previousPublicationSite(previousGo, before, entry) {
+			continue
+		}
+		target := candidates[0]
+		if used[target.Object] {
 			continue
 		}
 		at := currentPublicationSite(g, target)
@@ -56,12 +71,13 @@ func reopenPublicationChecks(root, reportPath string, old Report, current *Repor
 			continue
 		}
 		next.Evidence = append(next.Evidence, check)
-		delete(targets, entry.Object)
-		reopened = append(reopened, entry.Object+" / writes")
+		used[target.Object] = true
+		reopened = append(reopened, target.Object+" / writes")
 		if current.Refresh != nil {
 			for i := range current.Refresh.Checks {
 				decision := &current.Refresh.Checks[i]
 				if decision.Object == entry.Object && decision.Check == entry.Check {
+					decision.Object = target.Object
 					decision.Result = "observe"
 					decision.Reason = "Текущий вызов os.Link требует квитанции наблюдения для нового снимка."
 				}
@@ -71,22 +87,51 @@ func reopenPublicationChecks(root, reportPath string, old Report, current *Repor
 	return reopened
 }
 
+type publicationTargetKey struct {
+	file     string
+	function string
+}
+
+func publicationTargetIdentity(target Target) publicationTargetKey {
+	file, _, _, _ := evidenceLocation(target.Location)
+	_, function, _ := strings.Cut(target.Object, "#")
+	return publicationTargetKey{file: file, function: function}
+}
+
 func publicationObservationHint(e Evidence) bool {
 	if e.Check != "writes" {
 		return false
 	}
-	if e.Result == "pending" && e.Kind == "contract" && e.Observation == refreshedPublication {
+	if e.Result == "pending" {
+		return e.Kind != "missing_file" && len(e.Facts["question"]) == 1
+	}
+	if e.Result != "checked" || e.WriteEvidence == nil {
+		return false
+	}
+	if e.WriteEvidence.File != nil {
 		return true
 	}
 	pair := e.ObjectComparison
-	if e.Result != "checked" || pair == nil || pair.Proof == nil || pair.Proof.Runtime == nil {
+	if pair == nil || pair.Proof == nil || pair.Proof.Runtime == nil {
 		return false
 	}
-	// The old receipt only identifies a candidate. Even after key rotation,
-	// a current source check may ask for a new run. No data from the receipt
-	// enters the refreshed evidence.
 	version, err := runtimePayloadVersion(pair.Proof.Runtime.Payload)
 	return err == nil && version == runtimePublicationVersion
+}
+
+func previousPublicationSite(g *queryGoSource, target Target, entry Evidence) bool {
+	if !fullNameRuntimeCommit.MatchString(g.source.base) || !isGoRef(target.Location) || strings.HasPrefix(target.Location, "base@") {
+		return false
+	}
+	// Only the source location carries over. Inspect the old and new call
+	// sites independently, even if the old evidence already had a receipt.
+	at := ""
+	if entry.Result == "pending" {
+		at = entry.Facts["question"][0].Location
+	} else {
+		at = entry.WriteEvidence.WriteAt
+	}
+	return !strings.HasPrefix(at, "base@") && g.nameHardLinkAt("base@"+target.Location, target.Symbol, &WriteEvidence{WriteAt: "base@" + at})
 }
 
 func currentPublicationSite(g *queryGoSource, target Target) string {

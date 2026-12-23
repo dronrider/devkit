@@ -12,6 +12,59 @@ import (
 	"time"
 )
 
+func TestRefreshRetainsAwaitingPublication(t *testing.T) {
+	for _, tc := range []struct {
+		name                      string
+		pending, shiftDeclaration bool
+	}{
+		{name: "unsigned proposal"},
+		{name: "pending question", pending: true},
+		{name: "moved declaration", pending: true, shiftDeclaration: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, path, previous, candidate := publicationAuditFixture(t)
+			if tc.pending {
+				report, err := readReport(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				rule := findTargetRule(t, &report, namingRule)
+				rule.Evidence[len(rule.Evidence)-1] = Evidence{
+					Object: candidate.Object, Check: "writes", Result: "pending", Kind: "contract",
+					Location: candidate.Location, Observation: "Нужно наблюдение публикации.",
+					Facts: map[string][]ReviewFact{"question": {{Location: candidate.Location, Text: "Как файл читается по конечному пути?"}}},
+				}
+				save(t, path, report)
+			}
+			_, targets, err := RuntimeTargets(root, "XR-1")
+			if err != nil || len(targets) != 1 || targets[0].Observation != runtimeHardLinkObservation {
+				t.Fatalf("исходное наблюдение: %v, %v", targets, err)
+			}
+			write(t, filepath.Join(root, "extra.go"), "package sample\nfunc unrelated() {}\n")
+			gitT(t, root, "add", "extra.go")
+			if tc.shiftDeclaration {
+				write(t, filepath.Join(root, "publication.go"), strings.Replace(publicationFixtureSource, "\nfunc writePath", "\n\nfunc writePath", 1))
+				gitT(t, root, "add", "publication.go")
+			}
+			gitT(t, root, "commit", "-qm", "add independent function during observer wait")
+			if _, err := Create(root, path, "XR-1", "", true); err != nil {
+				t.Fatal(err)
+			}
+			sha, updated, err := RuntimeTargets(root, "XR-1")
+			if err != nil || sha == previous || len(updated) != 1 || updated[0].Observation != runtimeHardLinkObservation {
+				t.Fatalf("ожидавшее наблюдение на новой ревизии: %s %v, %v", sha, updated, err)
+			}
+			if tc.shiftDeclaration {
+				if updated[0].Object != "publication.go:4#writePath" || updated[0].Location != "publication.go:6" {
+					t.Fatalf("ожидание не привязано к сдвинувшемуся объявлению: %v", updated)
+				}
+			} else if !slices.Equal(updated, targets) {
+				t.Fatalf("независимое изменение сместило прежнее наблюдение: %v / %v", updated, targets)
+			}
+		})
+	}
+}
+
 func TestRefreshRequestsPublicationForCurrentSHAAndKey(t *testing.T) {
 	cache := publicationGoCache(t)
 	root, path, commit, template := publicationAuditFixture(t)

@@ -1,12 +1,14 @@
 package plannext
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -238,5 +240,44 @@ func TestGoTestDirectoryFlag(t *testing.T) {
 	}
 	if _, err := goTestIndex(tree, []string{"go", "-C", "..", "test"}); err == nil {
 		t.Fatal("test directory outside task worktree accepted")
+	}
+}
+
+func TestDevkitTestRequiresExecutedGoTest(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("нет python3 для штатной обёртки devkitctl")
+	}
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("PYTHONDONTWRITEBYTECODE", "1")
+	wrapper, err := filepath.Abs("../../tools/devkitctl/devkitctl.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := t.TempDir()
+	put(t, tree, "go.mod", "module fixture\n\ngo 1.22\n")
+	put(t, tree, "proof_test.go", `package fixture
+import "testing"
+
+func TestBroken(t *testing.T) { t.Fatal("красный тест") }
+func TestPassing(t *testing.T) {}
+`)
+	for _, sample := range []struct {
+		filter, cause string
+	}{
+		{"^Absent$", "ни одного теста"},
+		{"^TestBroken$", "exit status"},
+		{"^TestPassing$", ""},
+	} {
+		t.Run(sample.filter, func(t *testing.T) {
+			var output bytes.Buffer
+			err := runTestCommand(tree, []string{python, wrapper, "test", ".", "-run", sample.filter}, &output, &output)
+			switch {
+			case sample.cause == "" && err != nil:
+				t.Fatalf("успешный тест отклонён: %v\n%s", err, output.String())
+			case sample.cause != "" && (err == nil || !strings.Contains(err.Error(), sample.cause)):
+				t.Fatalf("жду отказ %q, получил %v\n%s", sample.cause, err, output.String())
+			}
+		})
 	}
 }

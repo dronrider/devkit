@@ -1,9 +1,11 @@
 package plannext
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -73,9 +75,64 @@ func runTestCommand(tree string, argv []string, out, stderr io.Writer) error {
 		}
 		return fmt.Errorf("для записи результата go требуется команда go test")
 	}
+	if index := devkitTestTarget(argv); index > 0 {
+		if len(argv) <= index || strings.HasPrefix(argv[index], "-") {
+			return fmt.Errorf("назовите каталог тестов для devkitctl test")
+		}
+		path, err := containedTestPath(tree, argv[index])
+		if err != nil {
+			return err
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			path = filepath.Dir(path)
+		}
+		if _, err := os.Stat(filepath.Join(path, "go.mod")); err == nil {
+			args := append([]string(nil), argv[:index+1]...)
+			args = append(args, "-json")
+			return runGoTests(tree, append(args, argv[index+1:]...), out, stderr)
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = tree, out, stderr
 	return cmd.Run()
+}
+
+func devkitTestTarget(argv []string) int {
+	index := 1
+	name := filepath.Base(argv[0])
+	if strings.HasPrefix(name, "python") && len(argv) > 1 {
+		index, name = 2, filepath.Base(argv[1])
+	}
+	if (name == "devkitctl" || name == "devkitctl.py") &&
+		len(argv) > index && argv[index] == "test" {
+		return index + 1
+	}
+	return 0
+}
+
+func containedTestPath(tree, path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(tree, path)
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	base, err := filepath.EvalSymlinks(tree)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(base, resolved)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("команда тестов должна выполняться в дереве задачи")
+	}
+	return resolved, nil
 }
 
 func goTestIndex(tree string, argv []string) (int, error) {
@@ -91,20 +148,8 @@ func goTestIndex(tree string, argv []string) (int, error) {
 		return 0, nil
 	}
 	if dir != "" {
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(tree, dir)
-		}
-		resolved, err := filepath.EvalSymlinks(dir)
-		if err != nil {
+		if _, err := containedTestPath(tree, dir); err != nil {
 			return 0, err
-		}
-		base, err := filepath.EvalSymlinks(tree)
-		if err != nil {
-			return 0, err
-		}
-		rel, err := filepath.Rel(base, resolved)
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return 0, fmt.Errorf("команда тестов должна выполняться в дереве задачи")
 		}
 	}
 	return index, nil
@@ -122,16 +167,18 @@ func runGoTests(tree string, argv []string, out, stderr io.Writer) error {
 	}
 	stream := io.TeeReader(pipe, out)
 	type event struct{ Action, Test string }
-	dec := json.NewDecoder(stream)
+	lines := bufio.NewReader(stream)
 	passed := false
 	for {
+		line, readErr := lines.ReadBytes('\n')
 		var item event
-		if err := dec.Decode(&item); err != nil {
+		if json.Unmarshal(line, &item) == nil {
+			passed = passed || item.Action == "pass" && item.Test != ""
+		}
+		if readErr != nil {
 			break
 		}
-		passed = passed || item.Action == "pass" && item.Test != ""
 	}
-	_, _ = io.Copy(io.Discard, stream)
 	if err := cmd.Wait(); err != nil {
 		return err
 	}

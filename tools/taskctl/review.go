@@ -574,13 +574,8 @@ func cleanVerdictSameCode(root, id string, n reviewNote) (same, comparable bool,
 	return same, true, ""
 }
 
-// sameCodeSince решает, будто onlyTaskDocSince (tools/taskctl/gate.go) для
-// отметки обкатки, трогают ли коммиты после base только файл задачи. Разбор
-// тот же, но сбой git здесь не глушится в false: rehearsalGate сравнивает с
-// собственной отметкой прогона и вправе быть снисходительным при отсутствии
-// git вовсе, а cmdReviewClean решает, дубль перед ним или новый круг, и
-// ошибка сравнения не должна тихо превращаться ни в то, ни в другое
-// (замечание 2 ревью).
+// sameCodeSince использует общую сверку версий ревью. Ошибку сравнения
+// возвращает вызывающему, чтобы он мог потребовать явный новый круг.
 func sameCodeSince(root, id, base string) (bool, error) {
 	return trace.SameCodeSince(root, id, base)
 }

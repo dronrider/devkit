@@ -1,0 +1,91 @@
+package publication
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/dronrider/devkit/internal/gitrun"
+)
+
+// endpoint configures a private remote for one invocation. Explicit pushurl
+// suppresses pushInsteadOf. A single insteadOf expansion produces the already
+// resolved address, without rewriting the literal address a second time.
+type endpoint struct {
+	name string
+	env  []string
+	key  string
+}
+
+func makeEndpoint(root, target string) (endpoint, error) {
+	id, err := newID()
+	if err != nil {
+		return endpoint{}, err
+	}
+	name := "devkit-publication-" + id
+	token := "devkit-publication:" + id
+	count := 0
+	if raw := os.Getenv("GIT_CONFIG_COUNT"); raw != "" {
+		count, err = strconv.Atoi(raw)
+		if err != nil || count < 0 {
+			return endpoint{}, fmt.Errorf("неверный GIT_CONFIG_COUNT")
+		}
+	}
+	settings := []struct{ name, value string }{
+		{"remote." + name + ".url", token},
+		{"remote." + name + ".pushurl", token},
+		{"url." + target + ".insteadOf", token},
+	}
+	conn := endpoint{name: name, key: key(target)}
+	for i, entry := range settings {
+		n := strconv.Itoa(count + i)
+		conn.env = append(conn.env, "GIT_CONFIG_KEY_"+n+"="+entry.name, "GIT_CONFIG_VALUE_"+n+"="+entry.value)
+	}
+	conn.env = append(conn.env, "GIT_CONFIG_COUNT="+strconv.Itoa(count+len(settings)))
+	// remote get-url rejects a remote defined only in the process config
+	// on some Git builds. remote -v uses the actual transport configuration.
+	configured, err := conn.run(root, "remote", "-v")
+	if err != nil {
+		return endpoint{}, fmt.Errorf("не удалось проверить закреплённый адрес origin")
+	}
+	var pushTargets, fetchTargets int
+	for _, line := range strings.Split(configured, "\n") {
+		if !strings.HasPrefix(line, name+"\t") {
+			continue
+		}
+		switch line {
+		case name + "\t" + target + " (push)":
+			pushTargets++
+		case name + "\t" + target + " (fetch)":
+			fetchTargets++
+		default:
+			return endpoint{}, fmt.Errorf("адрес origin изменился при настройке отправки")
+		}
+	}
+	if pushTargets != 1 || fetchTargets != 1 {
+		return endpoint{}, fmt.Errorf("не удалось закрепить единственный адрес origin")
+	}
+	return conn, nil
+}
+
+func (e endpoint) run(root string, args ...string) (string, error) {
+	timeout, err := gitrun.Timeout()
+	if err != nil {
+		return "", err
+	}
+	return gitrun.RunRawEnv(root, args, e.env, timeout)
+}
+
+func (e endpoint) push(root string, r Record) error {
+	ref := r.Ref
+	timeout, err := gitrun.Timeout()
+	if err != nil {
+		return err
+	}
+	env := append(append([]string(nil), e.env...), "DEVKIT_PUBLICATION_ID="+r.ID)
+	_, err = gitrun.RunRawEnv(root, []string{"push", "--no-follow-tags", "--no-mirror",
+		"--recurse-submodules=no", "--force-with-lease=" + ref + ":" + r.BaseSHA,
+		"--", e.name, r.PublishedSHA + ":" + ref}, env, timeout)
+	return err
+}

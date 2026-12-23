@@ -17,6 +17,7 @@ import (
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/trace"
@@ -388,37 +389,44 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 		}
 		return out, nil
 	}
-	if c.uiCapture != nil {
-		if err := c.uiCapture.commit(root, c.Msg, paths); err != nil {
+	hash, err := func() (string, error) {
+		unlock, err := publication.LockLocal(root)
+		if err != nil {
 			return "", err
 		}
-	} else {
-		// В add идут только существующие пути: файл, уехавший через git mv, уже
-		// в индексе, а pathspec по нему упал бы. В pathspec коммита нужны все
-		// пути, тогда staged-переименование попадает в коммит, а что агент
-		// стейджил до этого, не попадает.
-		var addPaths []string
-		for _, p := range paths {
-			if _, err := os.Stat(filepath.Join(root, p)); err == nil {
-				addPaths = append(addPaths, p)
+		defer unlock()
+		if c.uiCapture != nil {
+			if err := c.uiCapture.commit(root, c.Msg, paths); err != nil {
+				return "", err
 			}
-		}
-		if len(addPaths) > 0 {
-			if _, err := git(append([]string{"add", "--"}, addPaths...)...); err != nil {
+		} else {
+			// В add идут только существующие пути: файл, уехавший через git mv, уже
+			// в индексе, а pathspec по нему упал бы. В pathspec коммита нужны все
+			// пути, тогда staged-переименование попадает в коммит, а что агент
+			// стейджил до этого, не попадает.
+			var addPaths []string
+			for _, p := range paths {
+				if _, err := os.Stat(filepath.Join(root, p)); err == nil {
+					addPaths = append(addPaths, p)
+				}
+			}
+			if len(addPaths) > 0 {
+				if _, err := git(append([]string{"add", "--"}, addPaths...)...); err != nil {
+					return "", err
+				}
+			}
+			if _, err := git(append([]string{"commit", "-m", c.Msg, "--"}, paths...)...); err != nil {
 				return "", err
 			}
 		}
-		if _, err := git(append([]string{"commit", "-m", c.Msg, "--"}, paths...)...); err != nil {
-			return "", err
-		}
-	}
-	hash, err := git("rev-parse", "--short", "HEAD")
+		return git("rev-parse", "--short", "HEAD")
+	}()
 	if err != nil {
 		return "", err
 	}
 	suffix := ", коммит " + hash
 	if c.Push {
-		tail, err := pushCommit(git)
+		tail, err := pushCommit(root, git)
 		if err != nil {
 			return "", err
 		}
@@ -433,17 +441,39 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 // вылезали конфликтом ребейза (DK-597). Установка upstream это правка
 // конфигурации ветки, поэтому команда о ней говорит, а не молчит. На
 // отделённой голове ставить нечего, там остаётся прежний пуш со своим отказом.
-func pushCommit(git func(args ...string) (string, error)) (string, error) {
-	if _, err := git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"); err != nil {
-		if head, herr := git("rev-parse", "--abbrev-ref", "HEAD"); herr == nil && head != "HEAD" {
-			if _, err := git("push", "-u", "origin", "HEAD"); err != nil {
-				return "", err
-			}
-			return ", запушено, upstream ветки поставлен", nil
-		}
-	}
-	if _, err := git("push"); err != nil {
+func pushCommit(root string, git func(args ...string) (string, error)) (string, error) {
+	branch, err := git("symbolic-ref", "--quiet", "HEAD")
+	if err != nil {
 		return "", err
+	}
+	if publication.Protected(branch) {
+		outcome, err := publication.Publish(root, branch, publication.Options{BoardSync: true})
+		if err != nil {
+			return "", err
+		}
+		return ", " + outcome.Message, nil
+	}
+	upstream, err := git("for-each-ref", "--format=%(upstream:remotename)%09%(upstream:remoteref)", branch)
+	if err != nil {
+		return "", err
+	}
+	remote, ref, _ := strings.Cut(upstream, "\t")
+	setUpstream := remote == "" || ref == ""
+	if setUpstream {
+		remote, ref = "origin", branch
+	}
+	if publication.Protected(ref) {
+		return "", fmt.Errorf("ветку задачи нельзя синхронизировать в %s: используйте shipctl push", ref)
+	}
+	args := []string{"push"}
+	if setUpstream {
+		args = append(args, "-u")
+	}
+	if _, err := git(append(args, "--", remote, "HEAD:"+ref)...); err != nil {
+		return "", err
+	}
+	if setUpstream {
+		return ", запушено, upstream ветки поставлен", nil
 	}
 	return ", запушено", nil
 }

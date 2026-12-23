@@ -54,7 +54,7 @@ func resolveDeploy(root, flag string) (deployPlan, error) {
 	// виснет так же, как команда из конфига, а второго места, где предел
 	// настраивают, заводить незачем.
 	if flag != "" {
-		return deployPlan{run: flag, timeout: cfg.Timeout}, nil
+		return deployPlan{run: flag, timeout: cfg.Timeout, autonomous: cfg.Autonomous}, nil
 	}
 	plan := deployPlan{autonomous: cfg.Autonomous, timeout: cfg.Timeout}
 	switch {

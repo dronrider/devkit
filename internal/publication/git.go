@@ -1,0 +1,148 @@
+package publication
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/dronrider/devkit/internal/gitrun"
+	"github.com/dronrider/devkit/internal/merged"
+)
+
+func git(root string, args ...string) (string, error) {
+	timeout, err := gitrun.Timeout()
+	if err != nil {
+		return "", err
+	}
+	raw, err := gitrun.Run(root, args, timeout)
+	return strings.TrimSpace(raw), err
+}
+
+func key(value string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(value))) }
+
+func projectKey(root string) (string, error) {
+	tree, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
+	abs, err := filepath.Abs(tree)
+	if err != nil {
+		return "", err
+	}
+	project, _ := json.Marshal([]string{abs})
+	return key(string(project)), nil
+}
+
+// Matches reports whether the saved request still addresses the current
+// local project, push destination and release tip. It never contacts origin.
+func (r Request) Matches(root string) bool {
+	project, projectErr := projectKey(root)
+	target, remoteErr := destination(root)
+	tip, localErr := git(root, "rev-parse", "--verify", r.Ref+"^{commit}")
+	return !r.Invalidated && projectErr == nil && remoteErr == nil && localErr == nil &&
+		project == r.ProjectKey && key(target) == r.RemoteKey && tip == r.PublishedSHA
+}
+
+// Protected reports whether a Git ref can be used as the release branch.
+func Protected(ref string) bool { return ref == "refs/heads/main" || ref == "refs/heads/master" }
+
+func destination(root string) (string, error) {
+	target, err := git(root, "remote", "get-url", "--push", "--all", "origin")
+	if err != nil || target == "" || strings.ContainsAny(target, "\r\n") {
+		return "", fmt.Errorf("нужен один действующий адрес отправки origin")
+	}
+	// A relative local remote is relative to the repository issuing the push.
+	if !strings.Contains(target, ":") && !filepath.IsAbs(target) {
+		target = filepath.Join(root, target)
+	}
+	return target, nil
+}
+
+func validSHA(sha string) bool {
+	if (len(sha) != 40 && len(sha) != 64) || strings.Trim(sha, "0") == "" {
+		return false
+	}
+	return strings.Trim(sha, "0123456789abcdef") == ""
+}
+
+func (e endpoint) tip(root, ref string) (string, error) {
+	result, err := e.run(root, "ls-remote", "--refs", "--exit-code", "--", e.name, ref)
+	sha, gotRef, _ := strings.Cut(strings.TrimSuffix(result, "\n"), "\t")
+	if err != nil || gotRef != ref || !validSHA(sha) {
+		return "", fmt.Errorf("не удалось сверить %s на origin", ref)
+	}
+	return sha, nil
+}
+
+func (e endpoint) fetchMissing(root, ref, sha string) error {
+	if _, err := git(root, "cat-file", "-e", sha+"^{commit}"); err == nil {
+		return nil
+	}
+	if _, err := e.run(root, "fetch", "--no-tags", "--no-write-fetch-head", "--", e.name, ref); err != nil {
+		return fmt.Errorf("не удалось восстановить историю %s на origin", ref)
+	}
+	_, err := git(root, "cat-file", "-e", sha+"^{commit}")
+	return err
+}
+
+func outgoing(root, old, tip string) ([]string, string, error) {
+	if !validSHA(old) || !validSHA(tip) || len(old) != len(tip) {
+		return nil, "", fmt.Errorf("неизвестны границы истории публикации")
+	}
+	shallow, err := git(root, "rev-parse", "--is-shallow-repository")
+	if err != nil || shallow != "false" {
+		return nil, "", fmt.Errorf("публикация ждёт полной истории Git")
+	}
+	if _, err := git(root, "merge-base", "--is-ancestor", old, tip); err != nil {
+		return nil, "", fmt.Errorf("публикация допускается только fast-forward от %s: %w", old, err)
+	}
+	out, err := git(root, "rev-list", "--reverse", "--topo-order", old+".."+tip)
+	if err != nil {
+		return nil, "", err
+	}
+	shas := strings.Fields(out)
+	kind := BoardOnly
+	for _, sha := range shas {
+		timeout, err := gitrun.Timeout()
+		if err != nil {
+			return nil, "", err
+		}
+		names, err := gitrun.RunRaw(root, []string{"diff-tree", "-r", "-m", "--root", "--no-commit-id",
+			"--no-ext-diff", "--no-renames", "--name-only", "-z", sha, "--"}, timeout)
+		if err != nil {
+			return nil, "", err
+		}
+		for _, path := range strings.Split(strings.TrimSuffix(names, "\x00"), "\x00") {
+			if path != "" && (strings.ContainsAny(path, "\n\r") || !merged.BoardPathAt(root, path)) {
+				kind = Mixed
+			}
+		}
+	}
+	return shas, kind, nil
+}
+
+// CheckHook authorizes the advertised range for the Git pre-push hook.
+func CheckHook(root, target, ref, old, tip string) error {
+	_, kind, err := outgoing(root, old, tip)
+	if err != nil {
+		return err
+	}
+	if kind == BoardOnly {
+		return nil
+	}
+	id := os.Getenv("DEVKIT_PUBLICATION_ID")
+	if id != "" {
+		record, err := Read(root, id)
+		if err != nil {
+			return err
+		}
+		if record != nil && record.State == "attempting" && record.RemoteKey == key(target) &&
+			record.Ref == ref && record.BaseSHA == old && record.PublishedSHA == tip {
+			return nil
+		}
+	}
+	return fmt.Errorf("отправка кода в %s требует shipctl push", ref)
+}

@@ -41,9 +41,17 @@ trace = "слово"
 title = "слияние"
 skill = "board-ship"
 by = "сам"
-confirm = "manual"
+confirm = "auto"
 trace = "merged"
 gate = ["check"]
+
+[push]
+title = "публикация"
+skill = "board-ship"
+by = "сам"
+confirm = "manual"
+trace = "pushed"
+after = ["ship"]
 
 [verify]
 title = "проверка"

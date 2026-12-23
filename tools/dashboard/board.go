@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/peers"
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/works"
 )
@@ -155,16 +156,38 @@ func commitDocs(dir, msg string, paths ...string) string {
 	}
 	steps := [][]string{
 		append([]string{"commit", "-m", msg, "--"}, paths...),
-		{"push"},
 	}
 	if len(add) > 0 {
 		steps = append([][]string{append([]string{"add", "--"}, add...)}, steps...)
 	}
-	for _, args := range steps {
-		if _, err := runProc("git", append([]string{"-C", dir}, args...)...); err != nil {
-			return fmt.Sprintf("запись на месте, но git %s не прошёл: %s", args[0], procErr(err))
+	commitNote := func() string {
+		unlock, err := publication.LockLocal(dir)
+		if err != nil {
+			return fmt.Sprintf("правка на месте, но запись Git ждёт: %v", err)
 		}
+		defer unlock()
+		for _, args := range steps {
+			if _, err := runProc("git", append([]string{"-C", dir}, args...)...); err != nil {
+				return fmt.Sprintf("запись на месте, но git %s не прошёл: %s", args[0], procErr(err))
+			}
+		}
+		return ""
+	}()
+	if commitNote != "" {
+		return commitNote
 	}
+	branch, err := runProc("git", "-C", dir, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil {
+		return fmt.Sprintf("правка сохранена локально, ветка доски не определена: %s", procErr(err))
+	}
+	result, err := publication.Publish(dir, strings.TrimSpace(string(branch)), publication.Options{BoardSync: true})
+	if err != nil {
+		return fmt.Sprintf("правка сохранена локально, пуш доски не прошёл: %v", err)
+	}
+	if result.Request != nil || result.Deferred {
+		return "правка сохранена локально, публикация кода ждёт отдельного решения в shipctl push"
+	}
+
 	return ""
 }
 

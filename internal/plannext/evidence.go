@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
@@ -23,6 +24,9 @@ func (s *task) step(step plans.Stage) outcome {
 	if step.By == "человек" {
 		return transition(Question, "human_acceptance", "Этап «"+step.Title+"» ждёт человека.", "Получить решение в разговоре задачи.")
 	}
+	if step.Trace == trace.WordPush {
+		return s.publication()
+	}
 	if op, ok := s.operation(step); ok && operationTrace(step.Trace) {
 		return op
 	}
@@ -37,11 +41,6 @@ func (s *task) step(step plans.Stage) outcome {
 		if op, ok := s.operation(step); !ok || op.state != Ready {
 			return transition(Question, "manual_confirmation", "Для этапа «"+step.Title+"» нужно подтверждение запуска.", "Получить и записать ответ человека.")
 		}
-	}
-	// Слияние пока может включать выпуск. Его полномочия определяет
-	// действующая команда shipctl до подключения отдельной защиты push.
-	if step.Trace == trace.WordMerged && !s.autonomous {
-		return transition(Question, "merge_confirmation", "Штатное слияние ждёт человека.", "Согласовать слияние по действующим правилам shipctl.")
 	}
 	if s.subject != "" {
 		proof.subject = &Subject{Kind: "tree", Ref: s.subject}
@@ -76,7 +75,7 @@ func (s *task) evidence(step plans.Stage) outcome {
 		trace.PlanException(s.boardDoc, step.Title, step.Key, step.Trace)) {
 		return pass("skip_exception", "В карточке записано исключение с причиной.")
 	}
-	if step.Trace == trace.WordPush || step.Trace == trace.WordDeploy {
+	if step.Trace == trace.WordDeploy {
 		return transition(Stopped, "release_facts_missing", "Владелец операции ещё не подтвердил состояние выпуска.", "Сверить сохранённую операцию выпуска штатной командой.")
 	}
 	if reportable(step) {
@@ -122,6 +121,40 @@ func (s *task) evidence(step plans.Stage) outcome {
 		}
 	}
 	return pass("confirmed", "Результат этапа подтверждён.")
+}
+
+func (s *task) publication() outcome {
+	record, err := publication.FindForTask(s.root, s.id, s.head)
+	if err != nil {
+		return transition(Stopped, "publication_invalid", err.Error(), "Сверить сохранённую запись публикации.")
+	}
+	if record != nil {
+		return pass("publication_confirmed", "Origin принял зафиксированный состав "+record.PublishedSHA+".")
+	}
+	r, err := publication.CurrentRequest(s.root)
+	if err != nil {
+		return transition(Stopped, "publication_invalid", err.Error(), "Сверить сохранённый запрос публикации.")
+	}
+	resume := "Подготовить или продолжить отправку командой shipctl push."
+	ready := transition(Ready, "publication_required", "Для задачи ещё нет подтверждённой публикации.", resume)
+	if r == nil || !slices.Contains(r.Commits, s.head) {
+		return ready
+	}
+	if !r.Matches(s.root) {
+		return ready
+	}
+	subject := &Subject{Kind: "publication", Ref: r.ID}
+	switch r.Answer {
+	case "yes":
+		ready.subject = subject
+		return ready
+	case "no":
+		return transition(Stopped, "publication_denied", "Пользователь отклонил публикацию этого состава.", "Чтобы заново запросить согласие на тот же состав, вызвать shipctl push --renew.")
+	default:
+		q := transition(Question, "publication_confirmation", r.Text, "Ответить на запрос в разговоре задачи.")
+		q.subject, q.request = subject, &Request{Kind: "publication", Ref: r.ID}
+		return q
+	}
 }
 
 func (s *task) testEvidence(step plans.Stage) outcome {

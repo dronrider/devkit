@@ -15,7 +15,7 @@ const kitRel = "../../kit/plans"
 func TestBuiltinTask(t *testing.T) {
 	tpl := loadBuiltin(t, "task")
 	want := []string{"plan", "start", "work", "tests", "docs", "proofread", "stand",
-		"scenario", "rehearsal", "review", "ship", "verify", "accept"}
+		"scenario", "rehearsal", "review", "ship", "push", "verify", "accept"}
 	got := make([]string, 0, len(tpl.Stages))
 	for _, s := range tpl.Stages {
 		got = append(got, s.Key)

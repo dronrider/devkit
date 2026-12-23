@@ -313,10 +313,11 @@ func cmdSmoke(root string, p SmokeParams) (string, error) {
 		return "", err
 	}
 	if p.Push || plan.autonomous {
-		if _, err := git(root, "push"); err != nil {
-			return "", fmt.Errorf("отметка поставлена (коммит %s), но пуш доски не прошёл, повторить git push руками: %v", hash, err)
+		note, err := syncBoardPush(root, main)
+		if err != nil {
+			return "", fmt.Errorf("отметка поставлена (коммит %s), синхронизация доски ждёт: %w", hash, err)
 		}
-		msg += ", доска запушена"
+		msg += "\n" + note
 	}
 	if syncNote != "" {
 		msg += "\n" + syncNote

@@ -64,6 +64,9 @@ func EvidenceTemplates(dir, id, check, object, result, kind string) ([]Evidence,
 		}
 		if id == namingRule && entry.ObjectComparison != nil {
 			fillNameExpectationTemplate(&entry)
+			if candidate, ok := nameTemplateFromSource(dir, entryKind, entry); ok {
+				entry = candidate
+			}
 		}
 		if id == commentRule && object != "" && result != "not_applicable" {
 			if err := fillCommentTemplate(dir, &entry); err != nil {

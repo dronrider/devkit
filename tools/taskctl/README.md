@@ -1962,6 +1962,24 @@ taskctl review audit-template STYLE-001 --check writes --result not_applicable -
 одну проверку. Обоснованная неприменимость закрывает соответствующую
 подпроверку и учитывается при полном покрытии цели.
 
+Для поддерживаемых форм Go `audit-template` проверяет исходник и
+заполняет готовое доказательство `writes`. Вариант `durable_json`
+прослеживает сериализацию и синхронизацию, в том числе через общий
+помощник. Варианты `assignment` и `http_handler` связывают запись в
+конструкторе с чтением того же экземпляра. Подставьте ключ из
+`audit-progress --json` и сохраните полученную запись.
+
+```sh
+taskctl review audit-template STYLE-001 --check writes --kind durable_json \
+  --object 'journal.go:15#saveReceipt' > evidence.json
+taskctl review audit-record XR-1 --batch --input evidence.json
+```
+
+Готовое доказательство содержит `location` и `observation`. Если
+однозначное доказательство собрать не удалось, команда возвращает
+шаблон с незаполненными полями. При записи `audit-record` заново
+сверяет доказательство с актуальным снимком.
+
 Для завершённых `result` и `writes` `object_comparison` связывает
 слова имени с идентификатором из кода.
 Команда требует полный `expected` из исходного имени до `From` или `By`.

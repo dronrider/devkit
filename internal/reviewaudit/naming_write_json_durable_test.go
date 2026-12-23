@@ -238,6 +238,36 @@ func deployJournalPath(root, name string) (string, error) {
 	sharedPath := strings.Replace(anyPayload, directBuilder, sharedBuilder, 1)
 	directSharedPath := strings.Replace(sharedPath, "p, err := attemptPath(root)", "p, err := deployJournalPath(root, journalName)", 1)
 
+	t.Run("source_template", func(t *testing.T) {
+		for _, code := range []string{fixture, anyPayload, nestedPayload, directSharedPath} {
+			source, at := nameCurrentProofFixture(t, code)
+			gitT(t, source.root, "init", "-q")
+			rows, err := EvidenceTemplates(source.root, "STYLE-001", "writes", at("func saveAttempt")+"#saveAttempt", "checked", "durable_json")
+			if err != nil || len(rows) != 1 || rows[0].Observation == "" ||
+				len(rows[0].WriteEvidence.Calls) != 1 || rows[0].WriteEvidence.File.EncodeAt != at("json.Marshal(payload)") {
+				t.Fatalf("шаблон не заполнил путь, сериализацию и вызов: %+v, %v", rows, err)
+			}
+			assertTargetCheck(t, checkNameEntry(rows[0], at("func saveAttempt"), []string{"Save", "Attempt"}, source), "")
+		}
+		renamed := strings.NewReplacer("saveAttempt", "saveReceipt", "deployAttempt", "receipt",
+			"attemptPath", "receiptPath", "ship-attempt", "ship-receipt", "writeDeployJournal", "storeEntry").Replace(fixture)
+		source, at := nameCurrentProofFixture(t, renamed)
+		gitT(t, source.root, "init", "-q")
+		rows, err := EvidenceTemplates(source.root, "STYLE-001", "writes", at("func saveReceipt")+"#saveReceipt", "checked", "durable_json")
+		if err != nil || len(rows) != 1 || rows[0].Observation == "" {
+			t.Fatalf("помощник и данные с другими именами: %+v, %v", rows, err)
+		}
+		assertTargetCheck(t, checkNameEntry(rows[0], at("func saveReceipt"), []string{"Save", "Receipt"}, source), "")
+
+		broken := strings.Replace(fixture, "return writeDeployJournal(p, a)", "_ = writeDeployJournal(p, a)\n return nil", 1)
+		source, at = nameCurrentProofFixture(t, broken)
+		gitT(t, source.root, "init", "-q")
+		rows, err = EvidenceTemplates(source.root, "STYLE-001", "writes", at("func saveAttempt")+"#saveAttempt", "checked", "durable_json")
+		if err != nil || len(rows) != 1 || rows[0].Observation != "" {
+			t.Fatalf("потеря ошибки получила готовое доказательство: %+v, %v", rows, err)
+		}
+	})
+
 	for _, tc := range []struct {
 		name, code, proof, want string
 	}{

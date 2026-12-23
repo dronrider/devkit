@@ -45,6 +45,12 @@ func TestNameNewAcceptsAssignmentWithEmptyExpected(t *testing.T) {
 	source, at := nameCurrentProofFixture(t, nameNewFixture)
 	entry := nameNewEntry(at, "chosen.value")
 	assertTargetCheck(t, checkNameEntry(entry, at("func New"), identifierWords("New"), source), "")
+	gitT(t, source.root, "init", "-q")
+	rows, err := EvidenceTemplates(source.root, "STYLE-001", "writes", entry.Object, "checked", "assignment")
+	if err != nil || len(rows) != 1 || rows[0].Observation == "" {
+		t.Fatalf("доказательство чтения результата не заполнено: %+v, %v", rows, err)
+	}
+	assertTargetCheck(t, checkNameEntry(rows[0], at("func New"), identifierWords("New"), source), "")
 }
 
 func TestNameNewAssignmentRequiresEvidenceAndKeepsExpectedWords(t *testing.T) {

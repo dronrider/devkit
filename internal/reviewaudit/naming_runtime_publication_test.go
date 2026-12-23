@@ -2,11 +2,14 @@ package reviewaudit
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 const publicationFixtureSource = `package sample
@@ -93,13 +96,15 @@ func observePublicationFixture(t *testing.T, root, commit, cache string) []nameP
 func publicationAuditFixture(t *testing.T) (string, string, string, Evidence) {
 	t.Helper()
 	root, path := fixture(t)
+	standards := filepath.Join(os.Getenv("DEVKIT_HOME"), "RULES.architecture.md")
+	write(t, standards, string(readRuntimeAudit(t, standards))+"- **ARCH-013.** Ограничение времени проверки.\n")
 	baseline := completed(t, root, path)
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(root, "publication.go"), publicationFixtureSource)
 	gitT(t, root, "add", "publication.go")
-	gitT(t, root, "commit", "-qm", "publish fixture file")
+	gitT(t, root, "commit", "-qm", "fix: XR-1 publish fixture file")
 	if _, err := Create(root, path, "XR-1", "HEAD^", false); err != nil {
 		t.Fatal(err)
 	}
@@ -280,22 +285,57 @@ func TestAgentctlAttestRecordsPublication(t *testing.T) {
 	setPublicationPayload(t, entry, run)
 	runRuntimeFixtureCLI(t, root, path, publicationFixtureKey(t), commit, targets, []Evidence{entry}, "--required", "--object", entry.Object)
 	assertTargetCheck(t, Validate(root, path, "XR-1"), "")
-	gitT(t, root, "add", "--", path)
-	gitT(t, root, "commit", "-qm", "record publication receipt")
-	release := gitT(t, root, "rev-parse", "HEAD")
-	assertTargetCheck(t, ValidateAt(root, path, "XR-1", release), "")
 
 	report, err := readReport(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	report.Architecture.Result = "pending"
-	report.Architecture.Reason = "Архитектурная проверка ещё открыта."
+	card := filepath.Join(root, "docs", "tasks", "XR-1.md")
+	head := gitT(t, root, "rev-parse", "HEAD")
+	write(t, card, string(readRuntimeAudit(t, card))+"\n## Ревью\n\nУровень 2 до "+head[:12]+": проверена публикация.\n")
+	gitT(t, root, "checkout", "-qb", "xr-1")
+	gitT(t, root, "add", "--", path, card)
+	gitT(t, root, "commit", "-qm", "docs: XR-1 record publication receipt")
+
+	gate := buildPublicationGate(t)
+	checkPublicationGate(t, gate, root, report.BaseSHA, "")
+	architecture := findTargetRule(t, &report, "common-architecture:ARCH-013")
+	architecture.Result = "pending"
+	architecture.Reason = "Ограничение времени ещё не подтверждено."
 	save(t, path, report)
 	gitT(t, root, "add", "--", path)
-	gitT(t, root, "commit", "-qm", "leave architecture open")
-	release = gitT(t, root, "rev-parse", "HEAD")
-	assertTargetCheck(t, ValidateAt(root, path, "XR-1", release), "архитектурная оценка не завершена")
+	gitT(t, root, "commit", "-qm", "docs: XR-1 leave architecture open")
+	checkPublicationGate(t, gate, root, report.BaseSHA, "ARCH-013")
+}
+
+func buildPublicationGate(t *testing.T) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "shipctl")
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, ".")
+	cmd.Dir = filepath.Join("..", "..", "tools", "shipctl")
+	cmd.Env = append(os.Environ(), "GOWORK=off")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("сборка shipctl: %v\n%s", err, out)
+	}
+	return bin
+}
+
+func checkPublicationGate(t *testing.T, bin, root, base, want string) {
+	t.Helper()
+	release := gitT(t, root, "rev-parse", "HEAD")
+	main := gitT(t, root, "rev-parse", "refs/heads/main")
+	cmd := exec.CommandContext(t.Context(), bin, "-C", root, "push", "--check-only", base, release, "refs/heads/main")
+	cmd.Env = os.Environ()
+	out, err := cmd.CombinedOutput()
+	if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(string(out), want)) {
+		t.Fatalf("решение shipctl для %s: %v\n%s", release, err, out)
+	}
+	if current := gitT(t, root, "rev-parse", "refs/heads/main"); current != main {
+		t.Fatalf("проверка изменила основную ветку: %s / %s", current, main)
+	}
+	t.Logf("shipctl --check-only %s: %s", release, out)
 }
 
 func publicationFixturePacket(t *testing.T, root, commit string, entry Evidence, cache string) (Evidence, nameRuntimePublicationRecord) {

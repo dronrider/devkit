@@ -83,6 +83,21 @@ func TestNameAssignmentHandlerReadsTheConstructedInstance(t *testing.T) {
 				WriteEvidence: &WriteEvidence{Word: &word, Target: target, Value: value, WriteAt: write},
 			}
 			assertTargetCheck(t, checkNameEntry(entry, at("func New"), []string{"New"}, source), tc.want)
+			gitT(t, source.root, "init", "-q")
+			rows, err := EvidenceTemplates(source.root, "STYLE-001", "writes", entry.Object, "checked", "http_handler")
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("шаблон из исходника: %+v, %v", rows, err)
+			}
+			if tc.want != "" {
+				if rows[0].Observation != "" {
+					t.Fatalf("для испорченного исходника заполнено доказательство: %+v", rows[0])
+				}
+				return
+			}
+			if rows[0].WriteEvidence.WriteAt != write || rows[0].Observation == "" {
+				t.Fatalf("шаблон не нашёл инициализацию: %+v", rows[0])
+			}
+			assertTargetCheck(t, checkNameEntry(rows[0], at("func New"), []string{"New"}, source), "")
 		})
 	}
 }

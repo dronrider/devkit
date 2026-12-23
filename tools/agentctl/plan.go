@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/trace"
 )
 
@@ -24,10 +25,11 @@ import (
 // пункты агента наследуют оба у этапа-слота, куда легли (LLD DK-972, решение
 // 5). Пункты «без шаблона» и файлы прежнего формата живут без этапа и следа.
 type planItem struct {
-	Text  string `json:"text"`
-	State string `json:"state"`
-	Stage string `json:"stage,omitempty"`
-	Trace string `json:"trace,omitempty"`
+	Text       string `json:"text"`
+	State      string `json:"state"`
+	Stage      string `json:"stage,omitempty"`
+	Trace      string `json:"trace,omitempty"`
+	StageProof string `json:"stage_proof,omitempty"`
 }
 
 // planFile это файл плана с шапкой: имя шаблона, из которого план собран, либо
@@ -232,17 +234,19 @@ func planSame(a, b string) bool {
 	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
 }
 
-// planCarry переносит состояния прежнего плана в переложенный набор. Пункт с
-// тем же текстом остаётся закрытым или идущим, снятый шаг просто не попадает в
-// новый набор, а новых состояний в файле не заводится. Прежде set собирал
-// список целиком из pending, и сессия, снявшая один отменённый пункт, роняла
-// отметки на остальных: кольцо в шапке разговора откатывалось к нулю посреди
-// работы (DK-609).
+// planCarry переносит состояние пункта, если совпадают текст, ключ этапа,
+// след и отпечаток этапа. После новой редакции этапа пункт снова ждёт
+// проверки. Снятый пункт исчезает из плана.
+// До DK-609 set заново создавал весь список в pending. Когда сессия убирала
+// один отменённый пункт, сбрасывались и остальные. Прогресс видимой работы
+// в шапке разговора терялся до следующей отметки.
 func planCarry(old, fresh []planItem) []planItem {
 	taken := make([]bool, len(old))
 	for i := range fresh {
 		for j := range old {
-			if taken[j] || !planSame(old[j].Text, fresh[i].Text) {
+			if taken[j] || !planSame(old[j].Text, fresh[i].Text) ||
+				old[j].Stage != fresh[i].Stage || old[j].Trace != fresh[i].Trace ||
+				old[j].StageProof != fresh[i].StageProof {
 				continue
 			}
 			taken[j] = true
@@ -415,9 +419,14 @@ func planRun(home, op string, args []string, sid, label string, force bool, star
 		return out, nil
 	case "set":
 		own := planItems(args)
-		task := planTask(start, home, a)
-		name, tpl, err := planChoose(start, tplName, task)
-		if err != nil {
+		var name string
+		var tpl *plans.Template
+		if err := planBoardRead(start, func() error {
+			task := planTask(start, home, a)
+			var err error
+			name, tpl, err = planChoose(start, tplName, task)
+			return err
+		}); err != nil {
 			return "", err
 		}
 		if tpl == nil && len(own) == 0 {

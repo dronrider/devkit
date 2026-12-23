@@ -1,11 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plans"
 )
 
@@ -122,6 +124,42 @@ func planTemplateShow(start, name string) (string, error) {
 	return b.String(), nil
 }
 
+func planTaskShow(start, id string, asJSON bool) (string, error) {
+	root, err := findRoot(start)
+	if err != nil {
+		return "", err
+	}
+	root = plans.BoardRoot(root)
+	lock, err := drafttx.AcquireRead(root)
+	if err != nil {
+		return "", err
+	}
+	defer lock.Close()
+	snapshot, err := plans.ReadTask(root, id)
+	if err != nil {
+		return "", err
+	}
+	if snapshot == nil {
+		return "", fmt.Errorf("%s: сохранённого плана нет; он появляется при переходе в In progress", id)
+	}
+	if asJSON {
+		data, err := json.MarshalIndent(snapshot, "", "  ")
+		return string(data), err
+	}
+	current := snapshot.Current()
+	var b strings.Builder
+	fmt.Fprintf(&b, "план %s (%s, приёмка %s), шаблон %s", snapshot.Task, snapshot.TaskType, snapshot.Accept, current.Template.Title)
+	fmt.Fprintf(&b, "\nисточник %s, редакция %s", current.Source, current.Digest)
+	for i, s := range current.Template.Stages {
+		fmt.Fprintf(&b, "\n %2d [%s] %s: %s", i+1, s.Key, s.Title, planStageTail(s))
+	}
+	for i, revision := range snapshot.Revisions[1:] {
+		fmt.Fprintf(&b, "\nпоправка %d (%s): %s", i+1, revision.At.Format("2006-01-02 15:04 UTC"), revision.Reason)
+		fmt.Fprintf(&b, " (%s, %s)", revision.Source, revision.Digest)
+	}
+	return b.String(), nil
+}
+
 // planStageTail собирает хвост строки этапа. Этап без следа помечен «на слове
 // агента»: слово это не изъятие, а честная надпись о том, что проверить его
 // нечем.
@@ -159,6 +197,10 @@ func planStageTail(s plans.Stage) string {
 	}
 	if s.Scenario != "" {
 		parts = append(parts, "сценарий стенда "+s.Scenario)
+	}
+	parts = append(parts, "confirm "+s.Confirm)
+	if len(s.After) > 0 {
+		parts = append(parts, "после "+strings.Join(s.After, ", "))
 	}
 	return strings.Join(parts, ", ")
 }

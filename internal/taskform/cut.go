@@ -23,9 +23,10 @@ const cutHeading = "## Нарезка"
 // обычный незаведённый кандидат.
 const cutGoalWord = "цель"
 
-// taskIDRe узнаёт ID строки доски в голове строки кандидата: тот же вид, что
-// разбирает доска, буквы латиницы или кириллицы с номером.
-var taskIDRe = regexp.MustCompile(`^[A-ZА-Я]+-[0-9]+$`)
+// TaskIDPattern describes a board ID with its project prefix and number.
+const TaskIDPattern = `^([A-ZА-Я]+)-([0-9]+)$`
+
+var taskIDRe = regexp.MustCompile(TaskIDPattern)
 
 // CutRow это строка-кандидат раздела «Нарезка». Незаведённый кандидат
 // начинается словом «кандидат» с номером, как в списке «Задачи цели», и его

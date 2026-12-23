@@ -135,6 +135,8 @@ const usageText = `agentctl: выбор исполнителя под задач
                           для копии в проект, show --template печатает этапы
                           шаблона по порядку: кто ведёт, какой след остаётся,
                           какие ворота его спрашивают
+  plan show <ID> [--json] сохранённый план задачи, включая ключи этапов, источник
+                          и историю поправок. Работает из обоих деревьев.
   chat-wait arm <срок>    проверка в текущем обычном чате Codex
        [<билет>] [--command <ID процесса>]
   chat-wait signal <билет>  досрочная проверка для выдавшего билет чата
@@ -533,9 +535,9 @@ func main() {
 		logRun(code)
 		os.Exit(code)
 	case "plan":
-		// Корень с доской команде не нужен: план лежит на уровне машины, как и
-		// снимок квоты. Дом берётся у процесса, и без него команде некуда
-		// писать вовсе.
+		// Просмотр плана задачи ищет доску от стартовой директории. План
+		// сессии хранится в домашнем каталоге процесса. Сессия без задачи
+		// может вести план за пределами проекта.
 		fs := flag.NewFlagSet("plan", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория, от неё ищется набор шаблонов")
 		sid := fs.String("sid", "", "ID сессии, перебивает окружение")
@@ -543,8 +545,20 @@ func main() {
 		force := fs.Bool("force", false, "положить план поверх лежащего, даже когда наборы не пересеклись ни одним пунктом")
 		tpl := fs.String("template", "", "печатать не план сессии, а этапы шаблона по имени")
 		dump := fs.String("dump", "", "печатать файл шаблона как есть, для копии в .devkit/plans")
+		asJSON := fs.Bool("json", false, "вывести сохранённый план задачи как JSON")
 		pos := frame.ParseArgs(fs, args[1:])
 		needArgs(pos, 1, -1, "plan set|step|done|show|templates [<пункт>...] [--sid <ID>] [--label <метка>] [--force] [--template <имя>] [--dump <имя>]")
+		if pos[0] == "show" && len(pos) > 1 {
+			needArgs(pos, 2, 2, "plan show <ID> [--json]")
+			if *tpl != "" || *sid != "" || *label != "" || *dump != "" || *force {
+				fail(fmt.Errorf("plan show <ID> принимает только --json и -C"))
+			}
+			msg, err = planTaskShow(*dir, pos[1], *asJSON)
+			break
+		}
+		if *asJSON {
+			fail(fmt.Errorf("--json используется с plan show <ID>"))
+		}
 		if pos[0] == "templates" {
 			msg, err = cmdPlanTemplates(*dir, *dump)
 			break

@@ -14,6 +14,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/frame"
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/uigate"
 )
@@ -315,21 +316,11 @@ func moveUIAdmission(root, start, id, target string) (uigate.Admission, error) {
 	return admission, nil
 }
 
-// saveMoveWithUI tracks the receipt and status in one transaction so neither
-// can be installed on its own. The ordinary move keeps its single-file path.
-func saveMoveWithUI(root, id string, board *Board, admission uigate.Admission, commit *CommitOpts, beforeWrite func() error) (string, error) {
+// saveMove writes the plan, UI receipt and status through one board transaction.
+func saveMove(root, id string, board *Board, plan *plans.Snapshot, admission uigate.Admission, commit *CommitOpts, beforeWrite func() error) (string, error) {
 	var changes []drafttx.Change
 	var cardPath string
-	lock := cliTx
 	if admission.Proof != nil && admission.Enforced {
-		if lock == nil {
-			var err error
-			lock, err = drafttx.Acquire(root)
-			if err != nil {
-				return "", err
-			}
-			defer lock.Close()
-		}
 		cardPath = filepath.Join("docs", "tasks", id+".md")
 		before, err := drafttx.Read(filepath.Join(root, cardPath))
 		if err != nil {
@@ -342,15 +333,23 @@ func saveMoveWithUI(root, id string, board *Board, admission uigate.Admission, c
 		after := before
 		after.Data = []byte(next)
 		changes = append(changes, drafttx.Change{Path: cardPath, Before: before, After: after})
-		if board != nil {
-			before, err := drafttx.Read(board.Path)
-			if err != nil {
-				return "", err
-			}
-			after := before
-			after.Data = []byte(strings.Join(board.Lines, "\n"))
-			changes = append(changes, drafttx.Change{Path: filepath.Join("docs", "TASKS.md"), Before: before, After: after})
+	}
+	if board != nil && (plan != nil || len(changes) != 0) {
+		before, err := drafttx.Read(board.Path)
+		if err != nil {
+			return "", err
 		}
+		after := before
+		after.Data = []byte(strings.Join(board.Lines, "\n"))
+		changes = append(changes, drafttx.Change{Path: filepath.Join("docs", "TASKS.md"), Before: before, After: after})
+	}
+	if plan != nil {
+		plan.Start = startCapture(changes)
+		change, err := snapshotChange(plan, drafttx.Image{})
+		if err != nil {
+			return "", err
+		}
+		changes = append([]drafttx.Change{change}, changes...)
 	}
 	if err := admission.Confirm(); err != nil {
 		return "", err
@@ -361,6 +360,15 @@ func saveMoveWithUI(root, id string, board *Board, admission uigate.Admission, c
 		}
 	}
 	if len(changes) != 0 {
+		lock := cliTx
+		if lock == nil {
+			var err error
+			lock, err = drafttx.Acquire(root)
+			if err != nil {
+				return "", err
+			}
+			defer lock.Close()
+		}
 		if err := lock.Apply(root, changes); err != nil {
 			return "", err
 		}

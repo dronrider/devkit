@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/dronrider/devkit/internal/subtoml"
 	"github.com/dronrider/devkit/internal/trace"
@@ -18,6 +19,11 @@ import (
 
 // DirName это имя каталога набора в обоих слоях.
 const DirName = "plans"
+
+const (
+	ConfirmAuto   = "auto"
+	ConfirmManual = "manual"
+)
 
 // Ворота, которые умеет спрашивать движок (решение 7). Шаблон называет их в
 // ключе gate, и незнакомое слово тут это ошибка, а не предупреждение: ворота
@@ -33,44 +39,47 @@ var knownBy = []string{"сам", "субагент", "человек"}
 var headKeys = []string{"name", "title", "types", "dropped"}
 
 var stageKeys = []string{"title", "skill", "by", "agent", "trace", "gate",
-	"types", "paths", "accept", "slot", "scenario"}
+	"types", "paths", "accept", "slot", "scenario", "after", "confirm"}
 
 // Stage это этап шаблона. Ключ секции латинский, наружу идёт Title.
 type Stage struct {
-	Key      string
-	Title    string
-	Skill    string
-	By       string
-	Agent    string
-	Trace    string
-	Gate     []string
-	Types    []string
-	Paths    []string
-	Accept   []string
-	Slot     bool
-	Scenario string
+	Key      string   `json:"key"`
+	Title    string   `json:"title"`
+	Skill    string   `json:"skill,omitempty"`
+	By       string   `json:"by"`
+	Agent    string   `json:"agent,omitempty"`
+	Trace    string   `json:"trace"`
+	Gate     []string `json:"gate,omitempty"`
+	Types    []string `json:"types,omitempty"`
+	Paths    []string `json:"paths,omitempty"`
+	Accept   []string `json:"accept,omitempty"`
+	Slot     bool     `json:"slot,omitempty"`
+	Scenario string   `json:"scenario,omitempty"`
+	After    []string `json:"after"`
+	Confirm  string   `json:"confirm"`
 }
 
 // Dropped это снятый встроенный этап с причиной (решение 9).
 type Dropped struct {
-	Name string
-	Why  string
+	Name string `json:"name"`
+	Why  string `json:"why"`
 }
 
 // Template это разобранный файл шаблона.
 type Template struct {
-	Name    string
-	Title   string
-	Types   []string
-	Dropped []Dropped
-	Stages  []Stage
-	File    string
-	Project bool
-	Warns   []string
+	Name    string    `json:"name"`
+	Title   string    `json:"title"`
+	Types   []string  `json:"types,omitempty"`
+	Dropped []Dropped `json:"dropped,omitempty"`
+	Stages  []Stage   `json:"stages"`
+	File    string    `json:"-"`
+	Project bool      `json:"-"`
+	Warns   []string  `json:"warnings,omitempty"`
+	Raw     string    `json:"-"`
 }
 
 // Stage находит этап по ключу секции.
-func (t *Template) Stage(key string) (Stage, bool) {
+func (t Template) Stage(key string) (Stage, bool) {
 	for _, s := range t.Stages {
 		if s.Key == key {
 			return s, true
@@ -93,12 +102,15 @@ func (t *Template) DroppedWhy(name string) (string, bool) {
 // ключом name: файл, переименованный копированием, иначе достался бы чужому
 // типу задачи молча.
 func Parse(name, text string) (*Template, error) {
+	if !utf8.ValidString(text) {
+		return nil, fmt.Errorf("%s: шаблон должен быть в UTF-8", filepath.Base(name))
+	}
 	base := strings.TrimSuffix(filepath.Base(name), ".toml")
 	d, err := subtoml.Parse(filepath.Base(name), text)
 	if err != nil {
 		return nil, err
 	}
-	t := &Template{Name: base}
+	t := &Template{Name: base, Raw: text}
 	head := d.Table("")
 	if v := head.Str("name"); v != "" && v != base {
 		return nil, fmt.Errorf("%s: name = %s, а файл называется %s: имя шаблона это имя файла",
@@ -139,6 +151,23 @@ func Parse(name, text string) (*Template, error) {
 			Accept:   tab.Arr("accept"),
 			Scenario: tab.Str("scenario"),
 		}
+		st.After = []string{}
+		if v, ok := tab.Get("after"); ok {
+			if v.Kind != subtoml.KindArr {
+				return nil, fmt.Errorf("%s: [%s] after: жду массив ключей этапов", filepath.Base(name), sec)
+			}
+			st.After = append(st.After, v.Arr...)
+		} else if len(t.Stages) > 0 {
+			st.After = append(st.After, t.Stages[len(t.Stages)-1].Key)
+		}
+		if v, ok := tab.Get("confirm"); ok {
+			if v.Kind != subtoml.KindStr || !validConfirm(v.Str) {
+				return nil, fmt.Errorf("%s: [%s] confirm: жду \"auto\" или \"manual\"", filepath.Base(name), sec)
+			}
+			st.Confirm = v.Str
+		} else {
+			st.Confirm = defaultConfirm(st)
+		}
 		if v, ok := tab.Get("slot"); ok && v.Kind == subtoml.KindBool {
 			st.Slot = v.Bool
 		}
@@ -158,7 +187,66 @@ func Parse(name, text string) (*Template, error) {
 		return nil, fmt.Errorf("%s: slot = true стоит у %d этапов, а свои пункты агента ложатся в один",
 			filepath.Base(name), slots)
 	}
+	if err := checkDependencies(t.Stages); err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(name), err)
+	}
 	return t, nil
+}
+
+func checkDependencies(stages []Stage) error {
+	byKey := make(map[string]Stage, len(stages))
+	for _, stage := range stages {
+		byKey[stage.Key] = stage
+	}
+	const (
+		visiting = 1
+		visited  = 2
+	)
+	state := make(map[string]int, len(stages))
+	var visit func(Stage) error
+	visit = func(stage Stage) error {
+		state[stage.Key] = visiting
+		for _, key := range stage.After {
+			dependency, ok := byKey[key]
+			if !ok {
+				return fmt.Errorf("[%s] after: неизвестный этап [%s]", stage.Key, key)
+			}
+			switch state[key] {
+			case visiting:
+				return fmt.Errorf("[%s] after: зависимость от [%s] замыкает цикл", stage.Key, key)
+			case visited:
+				continue
+			}
+			if err := visit(dependency); err != nil {
+				return err
+			}
+		}
+		state[stage.Key] = visited
+		return nil
+	}
+	for _, stage := range stages {
+		if state[stage.Key] != visited {
+			if err := visit(stage); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func validConfirm(value string) bool {
+	return value == ConfirmAuto || value == ConfirmManual
+}
+
+func defaultConfirm(s Stage) string {
+	switch s.Key {
+	case "ship", "push", "publish", "deploy":
+		return ConfirmManual
+	}
+	if s.By == "человек" || s.Trace == "merged" || s.Skill == "board-ship" || inList(s.Gate, "push") {
+		return ConfirmManual
+	}
+	return ConfirmAuto
 }
 
 func checkStage(file string, s Stage) error {
@@ -268,6 +356,18 @@ func (s *Set) ForType(kind string) (*Template, bool) {
 		return t, true
 	}
 	return s.Get("task")
+}
+
+// Select применяет явное имя шаблона или выбирает его по типу задачи.
+func (s *Set) Select(kind, name string) (*Template, error) {
+	if name == "" {
+		t, _ := s.ForType(kind)
+		return t, nil
+	}
+	if t, ok := s.Get(name); ok {
+		return t, nil
+	}
+	return nil, fmt.Errorf("шаблона %q в наборе нет, есть %s", name, strings.Join(s.Names, ", "))
 }
 
 // ReadDir читает каталог шаблонов. Пропавший каталог это пустой слой, а не

@@ -20,7 +20,7 @@ ACCEPTS = ("agent", "mixed", "user")
 # выглядит поставленной, поэтому незнакомый ключ идёт предупреждением.
 HEAD_KEYS = ("name", "title", "types", "dropped")
 STAGE_KEYS = ("title", "skill", "by", "agent", "trace", "gate", "types", "paths",
-              "accept", "slot", "scenario")
+              "accept", "slot", "scenario", "after", "confirm")
 
 
 class PlanError(Exception):
@@ -34,6 +34,28 @@ def unknown_keys(name, keys, known, section):
             for k in keys if k not in known]
 
 
+def check_dependencies(name, dependencies):
+    active, visited = set(), set()
+
+    def visit(key):
+        active.add(key)
+        for previous in dependencies[key]:
+            if previous not in dependencies:
+                raise PlanError("%s: [%s] after: неизвестный этап [%s]"
+                                % (name, key, previous))
+            if previous in active:
+                raise PlanError("%s: [%s] after: зависимость от [%s] замыкает цикл"
+                                % (name, key, previous))
+            if previous not in visited:
+                visit(previous)
+        active.remove(key)
+        visited.add(key)
+
+    for key in dependencies:
+        if key not in visited:
+            visit(key)
+
+
 def read_template(path):
     """Разбор одного файла шаблона: шапка, порядок секций и проверка ключей.
 
@@ -43,8 +65,11 @@ def read_template(path):
     """
     name = os.path.basename(path)
     base = name[:-len(".toml")] if name.endswith(".toml") else name
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except UnicodeDecodeError as err:
+        raise PlanError("%s: шаблон должен быть в UTF-8" % name) from err
     d = harness.parse(name, text)
     got = d.str_of("", "name")
     if got and got != base:
@@ -62,6 +87,7 @@ def read_template(path):
         dropped[who.strip()] = why.strip()
     warns = unknown_keys(name, list(d.table("").keys()), HEAD_KEYS, "")
     stages = []
+    dependencies = {}
     slots = 0
     for sec in d.order:
         if sec == "":
@@ -84,6 +110,14 @@ def read_template(path):
             if a not in ACCEPTS:
                 raise PlanError("%s: [%s] accept = %s, виды приёмки эти: %s"
                                 % (name, sec, harness.quote(a), ", ".join(ACCEPTS)))
+        after = d.get(sec, "after")
+        if after is not None and after.kind != harness.ARR:
+            raise PlanError("%s: [%s] after: жду массив ключей этапов" % (name, sec))
+        dependencies[sec] = after.val if after is not None else ([stages[-1][0]] if stages else [])
+        confirm = d.get(sec, "confirm")
+        if confirm is not None and (confirm.kind != harness.STR or
+                                    confirm.val not in ("auto", "manual")):
+            raise PlanError('%s: [%s] confirm: жду "auto" или "manual"' % (name, sec))
         slot = d.get(sec, "slot")
         if slot is not None and slot.kind == harness.BOOL and slot.val:
             slots += 1
@@ -94,6 +128,7 @@ def read_template(path):
     if slots > 1:
         raise PlanError("%s: slot = true стоит у %d этапов, а свои пункты агента "
                         "ложатся в один" % (name, slots))
+    check_dependencies(name, dependencies)
     return {"name": base, "title": title, "dropped": dropped, "stages": stages,
             "warns": warns}
 

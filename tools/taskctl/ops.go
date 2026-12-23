@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/gitrun"
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/trace"
@@ -355,6 +357,12 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 	lock, err := drafttx.Acquire(root)
 	if err != nil {
 		return "", err
+	}
+	if slices.Contains(paths, startBoard) {
+		if err := guardPendingStarts(root, paths); err != nil {
+			lock.Close()
+			return "", err
+		}
 	}
 	token, err := lock.BeginPublication()
 	closeErr := lock.Close()
@@ -765,6 +773,16 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 			return "", fmt.Errorf("%s ждёт предпосылку: %s; ребро «после» снимает слияние её работы в main либо закрытие, нельзя перевести в in-progress", id, edgeWords(held))
 		}
 	}
+	if c.Msg != "" {
+		var paths []string
+		if target == SectInProgress {
+			path, _ := plans.TaskPath(id)
+			paths = []string{filepath.ToSlash(path)}
+		}
+		if err := guardPendingStarts(root, paths); err != nil {
+			return "", err
+		}
+	}
 	admission, err := moveUIAdmission(root, context.start, id, target)
 	if err != nil {
 		return "", err
@@ -772,6 +790,11 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if target == SectCheck {
 		if err := checkGate(root, row); err != nil {
 			return "", err
+		}
+	}
+	if row.Sect == target && target == SectInProgress && c.Msg != "" {
+		if msg, resumed, err := resumeStart(root, id, admission, c); resumed || err != nil {
+			return msg, err
 		}
 	}
 	if row.Sect == target && !admission.NeedsImplementationReceipt() {
@@ -783,7 +806,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 		}
 	}
 	if row.Sect == target {
-		card, err := saveMoveWithUI(root, id, nil, admission, &c, context.beforeWrite)
+		card, err := saveMove(root, id, nil, nil, admission, &c, context.beforeWrite)
 		if err != nil {
 			return "", err
 		}
@@ -854,7 +877,15 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if err != nil {
 		return "", err
 	}
-	card, err := saveMoveWithUI(root, id, b2, admission, &c, context.beforeWrite)
+	now := time.Now()
+	var plan *plans.Snapshot
+	if target == SectInProgress {
+		plan, err = startPlan(root, row, now)
+		if err != nil {
+			return "", err
+		}
+	}
+	card, err := saveMove(root, id, b2, plan, admission, &c, context.beforeWrite)
 	if err != nil {
 		return "", err
 	}
@@ -875,10 +906,13 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	// Пакет этапов уезжает в файл задачи до открытия нового: смена статуса
 	// закрывает всё, что накопил конвейер, и ожидание начинается уже
 	// новым пакетом.
-	now := time.Now()
 	doc, stages := flushStagesWithUI(root, id, now, c.uiCapture)
 	openWait(root, id, target, reason, now)
 	paths := []string{filepath.Join("docs", "TASKS.md")}
+	if plan != nil {
+		planPath, _ := plans.TaskPath(id)
+		paths = append(paths, planPath)
+	}
 	if card != "" {
 		paths = append(paths, card)
 	}
@@ -907,7 +941,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	hint := ""
 	if target == SectCheck {
 		hintOf := func() string {
-			tpl, _ := templateOf(root, row)
+			tpl, _, _ := templateOf(root, row)
 			return promptHint(root, id, tpl)
 		}
 		if cliTx != nil {

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -9,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/accept"
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/trace"
@@ -62,7 +65,7 @@ func planSuffix(title string) string {
 func planTask(start, home string, a planAddr) string {
 	if a.label != "" {
 		if root, err := findRoot(start); err == nil {
-			if rows, err := loadRows(root); err == nil {
+			if rows, err := loadRows(plans.BoardRoot(root)); err == nil {
 				for _, r := range rows {
 					if a.label == r.ID || strings.HasPrefix(a.label, r.ID+"-") {
 						return r.ID
@@ -86,20 +89,32 @@ func planTask(start, home string, a planAddr) string {
 	return ""
 }
 
-// planChoose решает, из какого шаблона собирать план, тремя путями, и первый
-// подходящий побеждает (решение 4): флаг --template, затем суффикс строки
-// задачи и её тип, затем «без шаблона». nil у шаблона значит «без шаблона».
+// planChoose uses the saved task plan first. Before capture, --template takes
+// precedence over the task's suffix and type. A session can also work without
+// a template.
 func planChoose(start, tplName, task string) (string, *plans.Template, error) {
+	if task != "" {
+		if root, err := findRoot(start); err == nil {
+			snapshot, err := plans.ReadTask(root, task)
+			if err != nil {
+				return "", nil, err
+			}
+			if snapshot != nil {
+				tpl := snapshot.Current().Template
+				if tplName != "" && tplName != tpl.Name {
+					return "", nil, fmt.Errorf("%s: сохранён шаблон %q; поправка пишется командой taskctl plan %s %s --revise \"<причина>\"", task, tpl.Name, task, tplName)
+				}
+				return tpl.Name, &tpl, nil
+			}
+		}
+	}
 	if tplName != "" {
 		set, err := planLoadSet(start)
 		if err != nil {
 			return "", nil, err
 		}
-		t, ok := set.Get(tplName)
-		if !ok {
-			return "", nil, fmt.Errorf("шаблона %q в наборе нет, есть %s", tplName, strings.Join(set.Names, ", "))
-		}
-		return tplName, t, nil
+		tpl, err := set.Select("", tplName)
+		return tplName, tpl, err
 	}
 	if task == "" {
 		return planNoTemplate, nil, nil
@@ -120,17 +135,15 @@ func planChoose(start, tplName, task string) (string, *plans.Template, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	if name := planSuffix(row.Title); name != "" {
-		t, ok := set.Get(name)
-		if !ok {
-			return "", nil, fmt.Errorf("у %s стоит суффикс [план: %s], а шаблона с таким именем в наборе нет (есть %s): снять суффикс командой taskctl plan %s --off либо добавить шаблон в набор", task, name, strings.Join(set.Names, ", "), task)
-		}
-		return name, t, nil
+	name := planSuffix(row.Title)
+	tpl, err := set.Select(row.Type, name)
+	if err != nil {
+		return "", nil, fmt.Errorf("у %s стоит суффикс [план: %s]: %w; снять суффикс командой taskctl plan %s --off либо добавить шаблон в набор", task, name, err, task)
 	}
-	if t, ok := set.ForType(row.Type); ok {
-		return t.Name, t, nil
+	if tpl == nil {
+		return planNoTemplate, nil, nil
 	}
-	return planNoTemplate, nil, nil
+	return tpl.Name, tpl, nil
 }
 
 // planAssemble собирает план из шаблона (решение 5): этапы стоят порядком
@@ -157,7 +170,7 @@ func planAssemble(t *plans.Template, own []planItem) []planItem {
 	}
 	var out []planItem
 	for _, s := range t.Stages {
-		item := planItem{Text: stageText(s), State: "pending", Stage: s.Key, Trace: s.Trace}
+		item := planItem{Text: stageText(s), State: "pending", Stage: s.Key, Trace: s.Trace, StageProof: stageProof(s)}
 		if !s.Slot {
 			out = append(out, item)
 			continue
@@ -168,7 +181,9 @@ func planAssemble(t *plans.Template, own []planItem) []planItem {
 				continue
 			}
 			placed = true
-			out = append(out, planItem{Text: own[i].Text, State: "pending", Stage: s.Key, Trace: s.Trace})
+			placedItem := item
+			placedItem.Text = own[i].Text
+			out = append(out, placedItem)
 		}
 		if !placed {
 			out = append(out, item)
@@ -177,28 +192,57 @@ func planAssemble(t *plans.Template, own []planItem) []planItem {
 	return out
 }
 
+func stageProof(stage plans.Stage) string {
+	data, _ := json.Marshal(stage)
+	return fmt.Sprintf("%x", sha256.Sum256(data))
+}
+
 // planDoneTrace закрывает пункт плана по следу: этап со следом проходит done
 // только при следе, след, живущий в файле задачи, у сессии без задачи
 // закрывается словом с печатью об этом, а этап без следа называется «на слове
 // агента» (решения 4 и 6). Этап с условием по путям, которого дифф ветки не
-// задел, закрывается словами «не потребовался» (решение 8): след спрашивать
-// нечего, правки для этапа не случилось.
+// задел, закрывается словами «не потребовался» (решение 8). Если условия
+// сохранённого этапа изменились, сначала нужно обновить план сессии.
 func planDoneTrace(plan *planFile, idx int, start, home string, a planAddr) (string, error) {
 	it := plan.Items[idx]
-	if it.Trace == "" {
+	if it.Trace == "" && it.Stage == "" {
 		plan.Items[idx].State = "completed"
 		return "", nil
 	}
-	c := planTraceCtx(start, home, a)
-	note := ""
-	if it.Stage != "" {
-		task := planTask(start, home, a)
-		if _, tpl, err := planChoose(start, "", task); err == nil && tpl != nil {
-			if st, ok := tpl.Stage(it.Stage); ok && len(st.Paths) > 0 {
-				if touched, known := trace.PathsTouched(c.Root, c.Main, c.Branch, st.Paths); known && !touched {
-					note = fmt.Sprintf("%s: не потребовался, дифф ветки маску %s не задел", it.Text, strings.Join(st.Paths, ", "))
-				}
+	var c trace.Ctx
+	var paths []string
+	if err := planBoardRead(start, func() error {
+		var snapshot *plans.Snapshot
+		var err error
+		c, snapshot, err = planTraceCtx(start, home, a)
+		if err != nil || it.Stage == "" {
+			return err
+		}
+		if snapshot != nil {
+			st, ok := snapshot.Current().Template.Stage(it.Stage)
+			if !ok || it.Trace != st.Trace || it.StageProof != stageProof(st) {
+				return fmt.Errorf("%s: этап [%s] изменился; обновите план сессии командой agentctl plan set", c.ID, it.Stage)
 			}
+			paths = st.Paths
+			return nil
+		}
+		_, tpl, err := planChoose(start, "", c.ID)
+		if err != nil {
+			return err
+		}
+		if tpl != nil {
+			if st, ok := tpl.Stage(it.Stage); ok {
+				paths = st.Paths
+			}
+		}
+		return nil
+	}); err != nil {
+		return "", err
+	}
+	note := ""
+	if len(paths) > 0 {
+		if touched, known := trace.PathsTouched(c.Root, c.Main, c.Branch, paths); known && !touched {
+			note = fmt.Sprintf("%s: не потребовался, дифф ветки маску %s не задел", it.Text, strings.Join(paths, ", "))
 		}
 	}
 	if note == "" {
@@ -214,15 +258,28 @@ func planDoneTrace(plan *planFile, idx int, start, home string, a planAddr) (str
 	return note, nil
 }
 
+func planBoardRead(start string, read func() error) error {
+	root, err := findRoot(start)
+	if err != nil {
+		return read()
+	}
+	lock, err := drafttx.AcquireRead(plans.BoardRoot(root))
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	return read()
+}
+
 // planTraceCtx собирает контекст следов для done: дерево, где идёт работа,
 // задача сессии, если она есть, и её строка доски. Ворота доски собирают тот
 // же контекст своим кодом (DK-1144), плану хватает лёгкой сборки: без дерева
 // и без git проверяющие читаются так же, как у ворот вне git, а не молчат.
-func planTraceCtx(start, home string, a planAddr) trace.Ctx {
+func planTraceCtx(start, home string, a planAddr) (trace.Ctx, *plans.Snapshot, error) {
 	c := trace.Ctx{Again: "этап"}
 	root, err := planTraceRoot(start)
 	if err != nil {
-		return c
+		return c, nil, nil
 	}
 	c.Root, c.LogRoot = root, root
 	c.Main = trace.GitMainBranch(root)
@@ -235,7 +292,7 @@ func planTraceCtx(start, home string, a planAddr) trace.Ctx {
 			c.Branch = br
 			c.DocsBranch = planDocsOnly(root, c.Main, c.Branch)
 		}
-		return c
+		return c, nil, nil
 	}
 	c.ID = id
 	if data, err := os.ReadFile(filepath.Join(root, "docs", "tasks", id+".md")); err == nil {
@@ -243,13 +300,23 @@ func planTraceCtx(start, home string, a planAddr) trace.Ctx {
 	}
 	c.Branch, _ = trace.UnmergedTaskBranch(root, id)
 	c.DocsBranch = planDocsOnly(root, c.Main, c.Branch)
-	if rows, err := loadRows(root); err == nil {
+	if rows, err := loadRows(plans.BoardRoot(root)); err == nil {
 		if r := rowOf(rows, id); r != nil {
 			c.TaskType = r.Type
 			c.Accept = accept.KindOf(r.Title)
 		}
 	}
-	return c
+	snapshot, err := plans.ReadTask(root, id)
+	if err != nil {
+		return c, nil, err
+	}
+	if snapshot != nil {
+		c.TaskType = snapshot.TaskType
+		if c.Accept == "" {
+			c.Accept = snapshot.Accept
+		}
+	}
+	return c, snapshot, nil
 }
 
 // planTraceRoot называет дерево, по которому plan done спрашивает следы.

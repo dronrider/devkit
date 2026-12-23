@@ -346,6 +346,47 @@ taskctl draft prepared adopt XR-001
 [справке taskctl](tools/taskctl/README.md#проектирование-ui). Порядок работы
 и проверок лежит в [скилле board-task](kit/skills/board-task/ui.md).
 
+## План задачи с проверкой миграции
+
+Скопируйте шаблон обычной задачи в проект, где ведётся доска.
+
+```sh
+mkdir -p .devkit/plans
+agentctl plan templates --dump task > .devkit/plans/task.toml
+```
+
+Вставьте этап после секции `[tests]` в том же файле. Ключ `migration` и
+условие по путям `migrations/**` попадут в сохранённый план задачи.
+
+```toml
+[migration]
+title = "проверка миграции"
+by = "сам"
+trace = "tests"
+paths = ["migrations/**"]
+confirm = "auto"
+```
+
+Возьмите задачу типа `task` из Backlog и посмотрите её план. Подставьте
+ID своей задачи.
+
+```sh
+shipctl start XR-005
+agentctl plan show XR-005
+agentctl plan show XR-005 --json
+```
+
+`taskctl move XR-005 in-progress` сохраняет тот же план. Команды просмотра
+работают и из дерева задачи. Правка `.devkit/plans/task.toml` применяется
+при следующем взятии новой задачи. Чтобы поправить уже сохранённый план,
+запишите новую редакцию с причиной.
+
+```sh
+taskctl plan XR-005 --revise "Проверка переехала в каталог db/migrations" -m "docs(tasks): XR-005 уточнить план"
+```
+
+[Формат плана и правила выбора шаблона](tools/agentctl/README.md#сохранённый-план-задачи).
+
 ## Раскладка
 
 Место новому файлу выбирается правилом, а не на глаз. Каталогов верхнего

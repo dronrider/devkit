@@ -12,18 +12,21 @@ dropped = ["tests: результат неизвестен, тесты пишу�
 title = "план работ"
 skill = "work-plan"
 by = "сам"
+confirm = "auto"
 trace = "слово"
 
 [start]
 title = "взятие в работу"
 skill = "board-task"
 by = "сам"
+confirm = "auto"
 trace = "слово"
 
 [work]
 title = "разработка"
 skill = "poc"
 by = "сам"
+confirm = "auto"
 trace = "stage:разработка"
 slot = true
 
@@ -31,12 +34,14 @@ slot = true
 title = "показ"
 skill = "poc"
 by = "человек"
+confirm = "manual"
 trace = "слово"
 
 [ship]
 title = "слияние"
 skill = "board-ship"
 by = "сам"
+confirm = "manual"
 trace = "merged"
 gate = ["check"]
 
@@ -44,6 +49,7 @@ gate = ["check"]
 title = "проверка"
 skill = "board-task"
 by = "субагент"
+confirm = "auto"
 agent = "exec-*"
 trace = "verify"
 gate = ["close"]

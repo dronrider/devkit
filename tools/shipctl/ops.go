@@ -727,6 +727,9 @@ func cmdStatus(root string) (string, error) {
 	if st.backlog == 0 && len(st.check) == 0 && len(st.inProgress) == 0 && len(st.train) == 0 {
 		st.decisions = taskDecisionLines(root, st.blocked)
 	}
+	if len(st.decisions) > 0 && len(agentStuck) > 0 {
+		out = append(out, "проверка в Check: "+verificationOutputHint(agentStuck))
+	}
 	out = append(out, nextStep(st))
 	return strings.Join(out, "\n"), nil
 }

@@ -111,6 +111,11 @@ func taskDecisionLines(root string, groups ...[]string) []string {
 	return lines
 }
 
+func verificationOutputHint(ids []string) string {
+	return "вложить вывод прогона в раздел «Проверка» файла задачи " +
+		strings.Join(ids, ", ") + ": без вывода такую строку не закроет ни тик, ни taskctl close"
+}
+
 // checkStep называет, что делать с Check, помечая каждую строку по её виду
 // приёмки. Прежняя общая фраза «прогнать сценарий и закрыть» не различала
 // виды приёмки и не упоминала тик сторожка: строка вида agent с прогнанным
@@ -127,8 +132,7 @@ func checkStep(st pipelineState) string {
 			" доведёт до Done тик devkitctl watch, руками их закрывать не нужно")
 	}
 	if len(st.agentStuck) > 0 {
-		parts = append(parts, "вложить вывод прогона в раздел «Проверка» файла задачи "+
-			strings.Join(st.agentStuck, ", ")+": без вывода такую строку не закроет ни тик, ни taskctl close")
+		parts = append(parts, verificationOutputHint(st.agentStuck))
 	}
 	if len(st.waiting) > 0 {
 		parts = append(parts, "приёмка за человеком по "+strings.Join(st.waiting, ", ")+

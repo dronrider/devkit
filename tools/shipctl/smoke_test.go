@@ -320,11 +320,8 @@ func TestStatusNamesWhoWaitsForHuman(t *testing.T) {
 		t.Fatalf("общая фраза про приёмку глазами осталась:\n%s", st)
 	}
 	last := st[strings.LastIndex(st, "\n")+1:]
-	if !strings.Contains(last, "приёмка за человеком по XR-008 (user)") {
-		t.Fatalf("совет не называет, за кем приёмка: %q", last)
-	}
-	if !strings.Contains(last, "XR-009 доведёт до Done тик") {
-		t.Fatalf("совет зовёт закрывать руками то, что закрывает тик: %q", last)
+	if !strings.HasPrefix(last, "следующий шаг: ") || !strings.Contains(last, "taskctl plan XR-008 --restore") {
+		t.Fatalf("решение для задачи без снимка: %q", last)
 	}
 }
 
@@ -345,6 +342,10 @@ func TestStatusNamesEmptyVerification(t *testing.T) {
 	}
 	if strings.Contains(st, "XR-009 доведёт до Done тик") {
 		t.Fatalf("status обещает закрытие тиком там, где ворота close откажут:\n%s", st)
+	}
+	last := st[strings.LastIndex(st, "\n")+1:]
+	if !strings.HasPrefix(last, "следующий шаг: ") || !strings.Contains(last, "taskctl plan XR-009 --restore") {
+		t.Fatalf("диагностика раздела закрыла решение о восстановлении: %q", last)
 	}
 }
 

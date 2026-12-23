@@ -750,19 +750,24 @@ func hasTag(root string) bool {
 	return err == nil
 }
 
-// pushTag отправляет тег точки выката вместе с обычным пушем: без него вторая
-// машина считает уже выкаченное всё ещё стоящим в поезде. -f, потому что тег
-// двигается с каждым выкатом. Без origin и без тега пушить нечего.
+// pushTag отдельно отправляет тег после установки, чтобы другой клон видел
+// точку выката. Тег передвигается с каждым выкатом. Без origin или тега
+// отправлять нечего.
 func pushTag(root string) error {
-	if !hasTag(root) {
+	sha, err := git(root, "rev-parse", "--verify", "refs/tags/"+deployTag)
+	if err != nil {
 		return nil
 	}
+	return pushTagAt(root, sha)
+}
+
+func pushTagAt(root, sha string) error {
 	if _, err := git(root, "config", "--get", "remote.origin.url"); err != nil {
 		return nil
 	}
 	ref := "refs/tags/" + deployTag
 	if out, err := git(root, "push", "--no-follow-tags", "--no-mirror", "--recurse-submodules=no",
-		"--", "origin", "+"+ref+":"+ref); err != nil {
+		"--", "origin", "+"+sha+":"+ref); err != nil {
 		return fmt.Errorf("тег %s не запушен (%s), сверить состояние выката через shipctl status", deployTag, out)
 	}
 	return nil
@@ -1932,10 +1937,12 @@ func freshMain(root, main string) error {
 }
 
 type RevertParams struct {
-	ID   string
-	Test string // команда тестов после отката, пустая пропускает прогон
-	Msg  string // своё сообщение коммита-отката вместо «revert: ...»
-	Push bool
+	ID     string
+	Test   string // команда тестов после отката, пустая пропускает прогон
+	Msg    string // своё сообщение коммита-отката вместо «revert: ...»
+	Push   bool
+	Resume bool
+	Renew  bool
 }
 
 // taskCommits собирает коммиты задачи, новые первыми: записанные разделом
@@ -2099,6 +2106,63 @@ func rangeBoardOnly(root, from, to string) (bool, error) {
 	return true, nil
 }
 
+// commitRevert keeps the tested snapshot tied to the staged Git inverse.
+func commitRevert(root, parent, id, msg string, shas []string) (string, error) {
+	unlock, err := publication.LockLocal(root)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	if err := requireClean(root); err != nil {
+		return "", err
+	}
+	head, err := git(root, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return "", err
+	}
+	if head != parent {
+		return "", fmt.Errorf("ветка изменилась после выбора коммитов; повторить shipctl revert")
+	}
+	// A single commit leaves no partial rollback when an inverse conflicts.
+	if out, err := git(root, append([]string{"revert", "--no-commit"}, shas...)...); err != nil {
+		git(root, "revert", "--abort")
+		return "", fmt.Errorf("revert в конфликте, чинить форвард-фиксом:\n%s", cmdoutFrame(root, "git-revert", out))
+	}
+	st, err := git(root, "status", "--porcelain", "--untracked-files=no")
+	if err != nil {
+		return "", err
+	}
+	if st == "" {
+		git(root, "revert", "--quit")
+		return "", fmt.Errorf("изменения коммитов %s уже откачены, дерево не поменялось", id)
+	}
+	tree, err := git(root, "write-tree")
+	if err != nil {
+		return "", err
+	}
+	if _, err := git(root, "commit", "-m", msg); err != nil {
+		return "", err
+	}
+	commit, err := git(root, "log", "-1", "--format=%H %P %T")
+	if err != nil {
+		return "", err
+	}
+	fields := strings.Fields(commit)
+	if len(fields) != 3 || fields[1] != parent || fields[2] != tree {
+		return "", fmt.Errorf("коммит отката отличается от подготовленного; сверить локальный состав перед публикацией")
+	}
+	return fields[0], nil
+}
+
+func requireRevertTree(root, main, rollback string) error {
+	branch, branchErr := git(root, "symbolic-ref", "--quiet", "HEAD")
+	head, headErr := git(root, "rev-parse", "--verify", "HEAD^{commit}")
+	if branchErr != nil || headErr != nil || branch != "refs/heads/"+main || head != rollback {
+		return fmt.Errorf("основное дерево изменилось после подготовки отката %s; сверить main и состояние выката", rollback)
+	}
+	return requireClean(root)
+}
+
 func cmdRevert(root string, p RevertParams) (string, error) {
 	// Как в ship: откат делается в основном дереве, откуда бы ни запустили.
 	root, _, err := primaryRoot(root)
@@ -2113,6 +2177,12 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 		return "", err
 	}
 	defer unlock()
+	if (p.Renew && !p.Resume) || (p.Resume && (p.Test != "" || p.Msg != "")) {
+		return "", fmt.Errorf("возобновление: shipctl revert %s --resume [--renew]", p.ID)
+	}
+	if p.Resume {
+		return resumeRevert(root, p)
+	}
 	// Полная чистота, а не сужение до файлов задачи, как у merge и smoke
 	// (DK-720): revert коммитит без явных путей (git commit -m msg ниже, без
 	// --), в один коммит с тем, что revert --no-commit застал в индексе.
@@ -2124,7 +2194,11 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 	if _, err := git(root, "checkout", main); err != nil {
 		return "", err
 	}
-	shas, err := taskCommits(root, main, p.ID)
+	parent, err := git(root, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return "", err
+	}
+	shas, err := taskCommits(root, parent, p.ID)
 	if err != nil {
 		return "", err
 	}
@@ -2167,41 +2241,72 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 	for _, s := range strayRows {
 		inTrain = inTrain || s.ID == p.ID
 	}
-	// Откат одним коммитом: последовательность revert-коммитов на середине
-	// умеет падать в конфликт и оставлять прод полупочиненным.
-	if out, err := git(root, append([]string{"revert", "--no-commit"}, shas...)...); err != nil {
-		git(root, "revert", "--abort")
-		return "", fmt.Errorf("revert в конфликте, чинить форвард-фиксом:\n%s", cmdoutFrame(root, "git-revert", out))
-	}
-	// Заглушка на случай, когда прошлый откат шёл с нераспознаваемым -m и
-	// граница по subject его не увидела: пустой revert значит уже откачено.
-	if st, _ := git(root, "status", "--porcelain", "--untracked-files=no"); st == "" {
-		git(root, "revert", "--quit")
-		return "", fmt.Errorf("изменения коммитов %s уже откачены, дерево не поменялось", p.ID)
-	}
-	msg := p.Msg
 	var short []string
 	for _, sha := range shas {
 		short = append(short, sha[:7])
 	}
+	msg := p.Msg
 	if msg == "" {
 		msg = fmt.Sprintf("revert: %s откат %s", p.ID, strings.Join(short, ", "))
 	}
-	if _, err := git(root, "commit", "-m", msg); err != nil {
+	rollback, err := commitRevert(root, parent, p.ID, msg, shas)
+	if err != nil {
 		return "", err
 	}
 	if p.Test != "" {
+		if err := requireRevertTree(root, main, rollback); err != nil {
+			return "", err
+		}
 		if out, err := runShell(root, p.Test); err != nil {
 			return "", fmt.Errorf("тесты после отката красные:\n%s", cmdoutFrame(root, "test", out))
 		}
 	}
+	var revert *verifiedRevert
+	if p.Test != "" && !docsRevert {
+		if err := requireClean(root); err != nil {
+			return "", err
+		}
+		revert = &verifiedRevert{ID: p.ID, Parent: parent, Commit: rollback, Sources: shas}
+	}
+	out := []string{fmt.Sprintf("откачено коммитов: %d (%s)", len(shas), strings.Join(short, ", "))}
+	return finishRevert(root, main, rollback, p, bTrain, revertScope{inTrain: inTrain, docsOnly: docsRevert}, out, revert)
+}
+
+func resumeRevert(root string, p RevertParams) (string, error) {
+	main, err := preflight(root)
+	if err != nil {
+		return "", err
+	}
+	r, err := readVerifiedRevert(root)
+	if err != nil {
+		return "", err
+	}
+	if r == nil || r.ID != p.ID || r.Ref != "refs/heads/"+main {
+		return "", fmt.Errorf("нет сохранённой проверенной компенсации %s", p.ID)
+	}
+	if err := requireRevertTree(root, main, r.Commit); err != nil {
+		return "", err
+	}
+	b, err := loadBoardRef(root, r.Commit)
+	if err != nil {
+		return "", err
+	}
+	out := []string{fmt.Sprintf("проверенный откат %s %s", p.ID, r.Commit)}
+	return finishRevert(root, main, r.Commit, p, b, revertScope{}, out, r)
+}
+
+type revertScope struct {
+	inTrain  bool
+	docsOnly bool
+}
+
+func finishRevert(root, main, rollback string, p RevertParams, bTrain *board, scope revertScope, out []string, revert *verifiedRevert) (string, error) {
 	// Открытый запрос согласия удерживает публикацию отката, даже если
 	// включена автономия. Повторный выкат требует опубликованного отката.
 	plan, err := resolveDeploy(root, "")
 	if err != nil {
 		return "", err
 	}
-	out := []string{fmt.Sprintf("откачено коммитов: %d (%s)", len(shas), strings.Join(short, ", "))}
 	if plan.warn != "" {
 		out = append(out, "предупреждение: "+plan.warn)
 	}
@@ -2214,29 +2319,75 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 		out = append(out, fmt.Sprintf("в main осталась работа строк с ребром на %s (%s): откат их не трогает, нужен ли им код %s, по коммитам не видно, и откатывать ли их следом, решает откатывающий (shipctl revert <ID>)",
 			p.ID, strings.Join(deps, "; "), p.ID))
 	}
-	doPush := p.Push || plan.autonomous
+	options := mainPublicationOptions{
+		autonomous: plan.autonomous && !p.Resume, expectedSHA: rollback, renew: p.Renew, revert: revert,
+	}
+	doPush := p.Push || plan.autonomous || p.Resume
+	var receipt *publication.Record
 	if _, err := git(root, "config", "--get", "remote.origin.url"); err == nil || doPush {
-		result, err := publishMain(root, main, mainPublicationOptions{autonomous: plan.autonomous})
+		result, err := publishMain(root, main, options)
 		if err != nil {
 			return "", fmt.Errorf("откат сохранён локально, повторный выкат ждёт публикации: %w", err)
 		}
 		out = append(out, result.Message)
 		if result.Request != nil {
+			if revert != nil && revert.matches(result.Request) {
+				out = append(out, revert.resumeHint())
+			}
 			return strings.Join(out, "\n"), nil
+		}
+		if result.Record != nil && result.Record.PublishedSHA == rollback {
+			receipt = result.Record
+		}
+		if receipt != nil && receipt.ObservedSHA != rollback {
+			return "", fmt.Errorf("origin продвинулся после публикации отката %s; повторный выкат не запускался", rollback)
+		}
+		if p.Resume && (!revert.compensated || receipt == nil) {
+			return "", fmt.Errorf("публикация проверенной компенсации %s не подтверждена; сверить origin и состояние выката", rollback)
+		}
+		if err := verifyRevertRecipient(root, p.ID, receipt); err != nil {
+			return "", fmt.Errorf("повторный выкат не запускался: %w", err)
 		}
 	}
 
+	// The transport may run Git hooks that advance the local branch. Install
+	// only while the primary checkout still contains the published rollback.
+	if err := requireRevertTree(root, main, rollback); err != nil {
+		return "", fmt.Errorf("повторный выкат не запускался: %w", err)
+	}
+	compensated := options.revert != nil && options.revert.compensated
+	if compensated {
+		// The destination tag proves this task was deployed, even if this
+		// clone had a stale tag when it inspected the train.
+		scope.inTrain = false
+	}
+	var attempt deployAttempt
 	switch {
-	case docsRevert:
+	case scope.docsOnly:
 		out = append(out, "откачены только правки под docs/, прод не менялся, повторный выкат не нужен")
-	case inTrain:
+	case scope.inTrain:
 		out = append(out, "задача была в поезде и до прода не доехала, повторный выкат не нужен")
 	case plan.run != "":
+		if compensated {
+			attempt, err = newAttempt(revert.Deployed, rollback, []string{p.ID})
+			if err != nil {
+				return "", err
+			}
+			if err := saveAttempt(root, attempt); err != nil {
+				return "", fmt.Errorf("повторный выкат не запускался, журнал не записан: %w", err)
+			}
+		}
 		if o, timedOut, err := runShellLimit(root, plan.run, plan.timeout, nil); err != nil {
 			short, full := deployProblem(plan.run, timedOut, plan.timeout)
 			oSummary := cmdoutFrame(root, "deploy", o)
 			note := notify(root, p.ID, fmt.Sprintf("%s: повторный выкат %s %s", filepath.Base(root), p.ID, short), full+"\n"+oSummary)
 			return "", fmt.Errorf("откат закоммичен, но повторный выкат %s:\n%s%s", full, oSummary, note)
+		}
+		if attempt.ID != "" {
+			attempt.Step = "installed"
+			if err := saveAttempt(root, attempt); err != nil {
+				return "", fmt.Errorf("результат повторного выката не записан в журнал: %w", err)
+			}
 		}
 		out = append(out, "повторный выкат прошёл")
 	case plan.manual != "":
@@ -2246,8 +2397,15 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 	}
 	// Повторный выкат двигает deployed по тем же условиям, что ship.
 	// У задачи из поезда и у документной правки версия остаётся прежней.
-	if !inTrain && !docsRevert && hasTag(root) {
-		if _, err := git(root, "tag", "--no-sign", "-f", deployTag, main); err != nil {
+	if err := requireRevertTree(root, main, rollback); err != nil {
+		return "", fmt.Errorf("результат повторного выката не записан: %w", err)
+	}
+	if err := verifyRevertRecipient(root, p.ID, receipt); err != nil {
+		return "", fmt.Errorf("результат повторного выката не записан: %w", err)
+	}
+	moveTag := !scope.inTrain && !scope.docsOnly && (compensated || hasTag(root))
+	if moveTag {
+		if _, err := git(root, "tag", "--no-sign", "-f", deployTag, rollback); err != nil {
 			return "", err
 		}
 	}
@@ -2295,14 +2453,26 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 		}
 	}
 	if doPush {
-		if err := pushTag(root); err != nil {
-			return "", err
+		var tagErr error
+		if moveTag {
+			tagErr = pushTagAt(root, rollback)
+		} else {
+			tagErr = pushTag(root)
+		}
+		if tagErr != nil {
+			return "", tagErr
 		}
 		note, err := syncBoardPush(root, main)
 		if err != nil {
 			return "", fmt.Errorf("откат завершён, синхронизация доски ждёт: %w", err)
 		}
 		out = append(out, note)
+	}
+	if attempt.ID != "" {
+		attempt.Step = "complete"
+		if err := saveAttempt(root, attempt); err != nil {
+			return "", fmt.Errorf("завершение повторного выката не записано: %w", err)
+		}
 	}
 	if note := syncWindowTree(root, main); note != "" {
 		out = append(out, note)

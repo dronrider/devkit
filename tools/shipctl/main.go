@@ -86,6 +86,7 @@ const usageText = `shipctl: слияние и откат задач по пра�
                                   возврат задачи в In progress и снятие
                                   признака провала проверки; задачу из
                                   невыкаченного поезда снимает без деплоя
+  revert <ID> --resume [--renew]   продолжить проверенный откат после ответа
   foreign-fails --since срок    число слияний за срок, отбитых компонентом вне
                                   диффа задачи (24h, 30m, 7d, 2w): своя
                                   краснота в счёт не идёт, читает журнал
@@ -341,8 +342,10 @@ func main() {
 		fs.StringVar(&p.Test, "test", "", "команда тестов после отката (sh -c)")
 		fs.StringVar(&p.Msg, "m", "", "сообщение коммита-отката")
 		fs.BoolVar(&p.Push, "push", false, "запушить откат и доску")
+		fs.BoolVar(&p.Resume, "resume", false, "продолжить сохранённый проверенный откат")
+		fs.BoolVar(&p.Renew, "renew", false, "открыть новый вопрос после отказа")
 		pos := frame.ParseArgs(fs, args[1:])
-		needArgs(pos, 1, 1, "revert <ID> [--test \"cmd\"] [-m \"...\"] [--push]")
+		needArgs(pos, 1, 1, "revert <ID> [--test \"cmd\"] [-m \"...\"] [--push] | revert <ID> --resume [--renew]")
 		p.ID = pos[0]
 		msg, err = cmdRevert(root(*dir), p)
 	case "foreign-fails":

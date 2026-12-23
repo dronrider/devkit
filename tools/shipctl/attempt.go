@@ -56,15 +56,19 @@ func saveAttempt(root string, a deployAttempt) error {
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(a)
+	return writeShipState(p, a)
+}
+
+func writeShipState(path string, state any) error {
+	data, err := json.Marshal(state)
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(p)
+	dir := filepath.Dir(path)
 	if err = os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, "ship-attempt-*")
+	f, err := os.CreateTemp(dir, "ship-state-*")
 	if err != nil {
 		return err
 	}
@@ -80,7 +84,7 @@ func saveAttempt(root string, a deployAttempt) error {
 	if err = f.Close(); err != nil {
 		return err
 	}
-	if err = os.Rename(f.Name(), p); err != nil {
+	if err = os.Rename(f.Name(), path); err != nil {
 		return err
 	}
 	d, err := os.Open(dir)

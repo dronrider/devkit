@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -71,6 +72,25 @@ func cmdPush(root string, p PushParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	waiting, err := readVerifiedRevert(root)
+	if err != nil {
+		return "", err
+	}
+	if waiting != nil {
+		request, err := publication.CurrentRequest(root)
+		if err != nil {
+			return "", err
+		}
+		if waiting.matches(request) {
+			head, err := git(root, "rev-parse", "--verify", "refs/heads/"+main+"^{commit}")
+			if err != nil {
+				return "", err
+			}
+			if head == waiting.Commit {
+				return request.Text + "\nЗапрос " + request.ID + "\n" + waiting.resumeHint(), nil
+			}
+		}
+	}
 	// The publication primitive checks the actual push URL and remote SHA.
 	// Keep the release queue and its pending attempt authoritative.
 	result, err := publishMain(root, main, mainPublicationOptions{
@@ -84,11 +104,47 @@ type mainPublicationOptions struct {
 	autonomous     bool
 	renew          bool
 	explicitDeploy bool
+	revert         *verifiedRevert
 }
 
 func publishMain(root, main string, options mainPublicationOptions) (publication.Result, error) {
+	resume := options.revert != nil && options.revert.RemoteKey != ""
+	validateQueue := func(s *publication.Snapshot, b *board, destination publication.Destination) error {
+		revert := options.revert
+		if err := publicationQueue(root, s, b, destination, revert); err != nil {
+			return err
+		}
+		if resume && !revert.compensated {
+			return fmt.Errorf("проверенная компенсация больше не совпадает с очередью на origin; сверить состояние выката")
+		}
+		if revert != nil && revert.compensated && !options.autonomous && !resume {
+			return saveVerifiedRevert(root, revert)
+		}
+		return nil
+	}
+	var validateCurrent func(*publication.Record, publication.Destination) error
+	if resume {
+		validateCurrent = func(rec *publication.Record, destination publication.Destination) error {
+			if options.renew {
+				return fmt.Errorf("откат уже на origin, новый запрос не нужен; сверить состояние через shipctl revert %s --resume", options.revert.ID)
+			}
+			r := options.revert
+			if rec == nil || rec.State != "confirmed" || rec.ObservedSHA != r.Commit || !r.matchesSnapshot(rec.Snapshot) {
+				return fmt.Errorf("нет подтверждённой публикации точного отката; сверить origin и состояние выката")
+			}
+			if err := guardAttempt(root); err != nil {
+				return err
+			}
+			b, err := loadBoardRef(root, r.Commit)
+			if err != nil {
+				return err
+			}
+			return validateQueue(&rec.Snapshot, b, destination)
+		}
+	}
 	return publication.Publish(root, "refs/heads/"+main, publication.Options{
 		Autonomous: options.autonomous, ExpectedSHA: options.expectedSHA, Renew: options.renew,
+		ValidateCurrent: validateCurrent,
 		Validate: func(s *publication.Snapshot, destination publication.Destination) error {
 			if err := rangeVerdict(root, s.BaseSHA, s.PublishedSHA); err != nil {
 				return err
@@ -104,7 +160,7 @@ func publishMain(root, main string, options mainPublicationOptions) (publication
 				return err
 			}
 			if len(s.Apps) == 0 {
-				return publicationQueue(root, s, b, destination)
+				return validateQueue(s, b, destination)
 			}
 			train, strays, err := trainTasksFrom(root, s.BaseSHA, s.PublishedSHA, b)
 			if err != nil {
@@ -126,12 +182,12 @@ func publishMain(root, main string, options mainPublicationOptions) (publication
 			if err := releaseTreeAt(root, s.PublishedSHA, train); err != nil {
 				return err
 			}
-			return publicationQueue(root, s, b, destination)
+			return validateQueue(s, b, destination)
 		},
 	})
 }
 
-func publicationQueue(root string, s *publication.Snapshot, b *board, destination publication.Destination) error {
+func publicationQueue(root string, s *publication.Snapshot, b *board, destination publication.Destination, revert *verifiedRevert) error {
 	remote, err := destination.TagCommit(deployTag)
 	if err != nil {
 		return err
@@ -156,6 +212,16 @@ func publicationQueue(root string, s *publication.Snapshot, b *board, destinatio
 		busy, _, err := checkQueueAt(root, ref, b)
 		if err != nil {
 			return err
+		}
+		if ref == remote && revert != nil && slices.Contains(busy, revert.ID) {
+			allowed, err := revert.covers(root, s, remote)
+			if err != nil {
+				return err
+			}
+			if allowed {
+				busy = slices.DeleteFunc(busy, func(id string) bool { return id == revert.ID })
+				revert.compensated = true
+			}
 		}
 		if len(busy) != 0 {
 			return fmt.Errorf("публикация ждёт проверки выката: %s", strings.Join(busy, ", "))

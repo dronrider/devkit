@@ -16,6 +16,9 @@ type Options struct {
 	BoardSync   bool
 	ExpectedSHA string
 	Validate    func(*Snapshot, Destination) error
+	// ValidateCurrent checks an already observed composition before a caller
+	// resumes follow-up work. There is no outgoing range or transport in this case.
+	ValidateCurrent func(*Record, Destination) error
 }
 
 type Result struct {
@@ -75,6 +78,11 @@ func Publish(root, ref string, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	if tip == base {
+		if opts.ValidateCurrent != nil {
+			if err := opts.ValidateCurrent(rec, Destination{root: root, target: target, endpoint: conn}); err != nil {
+				return Result{}, err
+			}
+		}
 		refreshTracking(root, target, ref, base)
 		return Result{Record: rec, Message: "локальная ветка и origin совпадают, пушить нечего"}, nil
 	}

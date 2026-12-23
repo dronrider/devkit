@@ -191,6 +191,12 @@ func outgoing(root, old, tip string) ([]string, string, error) {
 	return shas, kind, nil
 }
 
+// BoardOnlyRange checks every commit between two known snapshots.
+func BoardOnlyRange(root, base, tip string) (bool, error) {
+	_, kind, err := outgoing(root, base, tip)
+	return kind == BoardOnly, err
+}
+
 // CheckHook authorizes the advertised range for the Git pre-push hook.
 func CheckHook(root, target, ref, old, tip string) error {
 	_, kind, err := outgoing(root, old, tip)

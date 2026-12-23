@@ -1,0 +1,143 @@
+package reviewaudit
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func TestNameApplicabilityUsesGoContract(t *testing.T) {
+	root, report := fixture(t)
+	const code = `package sample
+import "os"
+import "testing"
+type cache struct {
+	hits int
+}
+type failure = error
+var active int
+func New() *cache { return &cache{} }
+func length(s string) int { return len(s) }
+func verify() failure { return nil }
+func read() int { return length("fixed") }
+func (c *cache) peek() { c.hits++ }
+func count() { active++ }
+func local() { c := &cache{}; c.hits++ }
+func (c cache) copyOnly() { c.hits++ }
+func rebind(c *cache) { c = &cache{}; c.hits = 1 }
+func redirect(c, other *cache) { c = other; c.hits++ }
+func mutate(c *cache) { c.hits = 1 }
+func reset(m map[string]int) { clear(m) }
+func TestLen(t *testing.T) { _ = length("fixed") }
+func fixture() error { return os.WriteFile("fixture", nil, 0o600) }
+func verifyFixture() error { return fixture() }
+`
+	write(t, filepath.Join(root, "sample.go"), code)
+	for _, tc := range []struct {
+		line, symbol, check, reason, want string
+	}{
+		{"func New", "New", "result", "Конструктор не возвращает данные.", "объявляет возвращаемое значение"},
+		{"func New", "New", "writes", "Конструктор возвращает новый объект из литерала.", ""},
+		{"hits int", "hits", "result", "Поле содержит число и не объявляет возврат.", ""},
+		{"func length", "length", "writes", "Длина вычисляется по строке, внешних записей нет.", ""},
+		{"func length", "length", "result", "Помощник не возвращает данные.", "объявляет возвращаемое значение"},
+		{"func verify()", "verify", "result", "Сигнатура возвращает только ошибку через псевдоним.", ""},
+		{"func read()", "read", "result", "Обёртка не объявляет возврат.", "объявляет возвращаемое значение"},
+		{"func (c *cache) peek", "peek", "writes", "Метод только читает кэш.", "изменение состояния"},
+		{"func count()", "count", "writes", "Глобальные данные не меняются.", "изменение состояния"},
+		{"func local()", "local", "writes", "Меняется только созданный локально объект.", ""},
+		{"func (c cache) copyOnly", "copyOnly", "writes", "Поле изменяется у копии получателя.", ""},
+		{"func rebind", "rebind", "writes", "Меняется только локальная привязка указателя.", ""},
+		{"func redirect", "redirect", "writes", "Входные объекты не меняются.", "изменение состояния"},
+		{"func mutate", "mutate", "writes", "Входной объект не меняется.", "изменение состояния"},
+		{"func reset", "reset", "writes", "Входная карта не меняется.", "изменение состояния"},
+		{"func TestLen", "TestLen", "result", "У теста нет возвращаемых значений.", ""},
+		{"func TestLen", "TestLen", "writes", "Тест сравнивает вычисление без записи.", ""},
+		{"func fixture()", "fixture", "writes", "Фикстура не записывает файл.", "WriteFile"},
+		{"func verifyFixture", "verifyFixture", "writes", "Обёртка только проверяет вход.", "WriteFile"},
+	} {
+		t.Run(tc.symbol+"/"+tc.check, func(t *testing.T) {
+			for i, line := range strings.Split(code, "\n") {
+				if !strings.Contains(line, tc.line) {
+					continue
+				}
+				location := "sample.go:" + strconv.Itoa(i+1)
+				object := location + "#" + tc.symbol
+				rule := Rule{
+					Targets: []Target{{Object: object, Symbol: tc.symbol, Location: location}},
+					Evidence: []Evidence{{Object: object, Check: tc.check, Result: "not_applicable",
+						Location: location, Observation: tc.reason}},
+				}
+				assertTargetCheck(t, checkNameEvidence(root, report, "", "", "XR-1", rule), tc.want)
+				return
+			}
+			t.Fatalf("нет строки %q", tc.line)
+		})
+	}
+}
+
+func TestNameApplicabilityRejectsFalseResultInRecordProgressAndGate(t *testing.T) {
+	root, path := fixture(t)
+	write(t, filepath.Join(root, "sample.go"), "package sample\nfunc sample() int { return 4 }\n")
+	report := completed(t, root, path)
+	rule := findTargetRule(t, &report, namingRule)
+	target := rule.Targets[0]
+	rule.Objects, rule.Result = []string{target.Object}, "pending"
+	rule.Evidence = []Evidence{
+		{Object: target.Object, Check: "meaning", Symbol: target.Symbol, Location: target.Location,
+			Observation: "Функция выдаёт число для пробы.", Result: "checked",
+			WordChecks: []WordCheck{{Word: "sample", Meaning: "проба", Fact: "возвращает 4",
+				Location: target.Location, Result: "checked"}}},
+		{Object: target.Object, Check: "writes", Result: "not_applicable",
+			Location: target.Location, Observation: "Тело состоит из возврата константы."},
+	}
+	save(t, path, report)
+	proposal := Evidence{Object: target.Object, Check: "result", Result: "not_applicable",
+		Location: target.Location, Observation: "Заявлено отсутствие возвращаемых данных."}
+	input, err := json.Marshal([]Evidence{proposal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputPath := filepath.Join(t.TempDir(), "proposal.json")
+	write(t, inputPath, string(input))
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := RecordNameEvidenceBatch(root, path, "XR-1", inputPath, "", "")
+	if err != nil || got.Saved || len(got.Issues) != 1 || !strings.Contains(got.Issues[0].Message, "объявляет возвращаемое значение") {
+		t.Fatalf("пакет с ложной неприменимостью: %+v, %v", got, err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("отклонённый пакет изменил отчёт: %v", err)
+	}
+	rule.Result = "checked"
+	rule.Evidence = append(rule.Evidence, proposal)
+	save(t, path, report)
+	state, err := NameProgress(root, path, "XR-1", "", "")
+	if err != nil || state.Closed != 0 || state.Rejected != 1 {
+		t.Fatalf("ложная отметка не попала в отклонённые: %+v, %v", state, err)
+	}
+	assertTargetCheck(t, Validate(root, path, "XR-1"), "объявляет возвращаемое значение")
+}
+
+func TestNameApplicabilityTemplateKeepsMeaningRequired(t *testing.T) {
+	const object = "sample.go:3#fixture"
+	rows, err := EvidenceTemplates("", "STYLE-001", "", object, "not_applicable", "")
+	if err != nil || len(rows) != 2 || rows[0].Check != "result" || rows[1].Check != "writes" {
+		t.Fatalf("ожидались только result и writes: %+v, %v", rows, err)
+	}
+	for _, row := range rows {
+		if row.Location != "sample.go:3" || row.Observation != "" {
+			t.Fatalf("основание неприменимости надо заполнить: %+v", row)
+		}
+	}
+	if _, err := EvidenceTemplates("", "STYLE-001", "meaning", object, "not_applicable", ""); err == nil {
+		t.Fatal("шаблон разрешил пропустить смысловую проверку имени")
+	}
+}

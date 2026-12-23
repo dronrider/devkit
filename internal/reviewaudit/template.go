@@ -36,6 +36,12 @@ func EvidenceTemplates(dir, id, check, object, result, kind string) ([]Evidence,
 	if !slices.Contains([]string{"checked", "violated", "pending", "not_applicable"}, result) {
 		return nil, fmt.Errorf("укажите checked, violated, pending или not_applicable")
 	}
+	if id == namingRule && result == "not_applicable" {
+		if check == "meaning" {
+			return nil, fmt.Errorf("для STYLE-001 требуется проверка смысла имени")
+		}
+		checks = slices.DeleteFunc(slices.Clone(checks), func(name string) bool { return name == "meaning" })
+	}
 	var templates []Evidence
 	for _, name := range checks {
 		entry := Evidence{Object: object, Check: name, Result: result}
@@ -225,6 +231,12 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		}
 	}
 	if entry.Result == "not_applicable" {
+		if id == namingRule {
+			location, _, _ := strings.Cut(entry.Object, "#")
+			if _, _, _, err := evidenceLocation(location); err == nil {
+				entry.Location = location
+			}
+		}
 		return
 	}
 	if id == commentRule {

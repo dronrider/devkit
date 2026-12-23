@@ -249,13 +249,20 @@ func checkNameEntry(e Evidence, declaration string, words []string, source *evid
 		}
 		return nil
 	case "not_applicable":
-		if e.Check == "writes" && isGoRef(declaration) {
-			if err := checkNameObjectNoWrites(e, declaration, words, source); err != nil {
-				return err
-			}
-		}
 		if e.Check == "meaning" {
 			return fmt.Errorf("для заявленного символа требуется проверка смысла имени")
+		}
+		if isGoRef(declaration) {
+			switch e.Check {
+			case "result":
+				if err := checkNameObjectNoResult(e, declaration, source); err != nil {
+					return err
+				}
+			case "writes":
+				if err := checkNameObjectNoWrites(e, declaration, words, source); err != nil {
+					return err
+				}
+			}
 		}
 		_, err := source.line(e.Location)
 		return err

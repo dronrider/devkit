@@ -4,12 +4,102 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 )
+
+func checkNameObjectNoResult(e Evidence, declaration string, source *evidenceSource) error {
+	g := newQueryGoSource(source)
+	symbol := nameObjectSymbol(e.Object)
+	fn, err := g.nameProofFunction(declaration, symbol)
+	if err != nil || symbol != "" && fn.node.Name.Name != symbol || fn.node.Type.Results == nil {
+		return nil
+	}
+	typed, err := g.nameStateSource(fn)
+	if err != nil {
+		return err
+	}
+	errorContract := types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
+	for _, field := range fn.node.Type.Results.List {
+		result := typed.TypeOf(field.Type)
+		if result == nil || !types.Implements(result, errorContract) {
+			return fmt.Errorf("not_applicable запрещён: %s объявляет возвращаемое значение на %s; сопоставьте его с использованием",
+				fn.node.Name.Name, declaration)
+		}
+	}
+	return nil
+}
+
+// Check writes through incoming references and package variables. Local
+// construction and rebinding a parameter leave the caller's storage intact.
+func checkNameExternalWrites(fn queryFunc, source *nameStateSource) error {
+	freshInputs := make(map[types.Object]bool)
+	for _, fields := range []*ast.FieldList{fn.node.Recv, fn.node.Type.Params} {
+		if fields == nil {
+			continue
+		}
+		for _, field := range fields.List {
+			for _, name := range field.Names {
+				input := source.Defs[name]
+				if input == nil {
+					continue
+				}
+				switch input.Type().Underlying().(type) {
+				case *types.Pointer, *types.Map, *types.Slice:
+					freshInputs[input] = false
+				}
+			}
+		}
+	}
+	var issue error
+	ast.Inspect(fn.node.Body, func(node ast.Node) bool {
+		if _, closure := node.(*ast.FuncLit); closure || issue != nil {
+			return false
+		}
+		for _, target := range nameWriteTargets(node) {
+			root := nameWriteRoot(target)
+			if root == nil {
+				continue
+			}
+			variable, ok := source.ObjectOf(root).(*types.Var)
+			if !ok {
+				continue
+			}
+			global := variable.Pkg() != nil && variable.Parent() == variable.Pkg().Scope()
+			_, direct := ast.Unparen(target).(*ast.Ident)
+			_, builtin := node.(*ast.CallExpr)
+			fresh, incoming := freshInputs[variable]
+			if global || incoming && !fresh && (!direct || builtin) {
+				at := nameRef(fn, source.fset.Position(target.Pos()).Line)
+				issue = fmt.Errorf("not_applicable запрещён: изменение состояния %s в %s; заполните write_evidence", root.Name, at)
+				return false
+			}
+			if incoming && direct && !builtin {
+				freshInputs[variable] = nameReplacesWithFreshPointer(fn.node.Body, node, target)
+			}
+		}
+		return true
+	})
+	return issue
+}
+
+func nameReplacesWithFreshPointer(body *ast.BlockStmt, node ast.Node, target ast.Expr) bool {
+	assign, ok := node.(*ast.AssignStmt)
+	if !ok || len(assign.Lhs) != len(assign.Rhs) || !slices.Contains(body.List, ast.Stmt(assign)) {
+		return false
+	}
+	value := assign.Rhs[slices.Index(assign.Lhs, target)]
+	address, ok := ast.Unparen(value).(*ast.UnaryExpr)
+	if !ok || address.Op != token.AND {
+		return false
+	}
+	_, literal := ast.Unparen(address.X).(*ast.CompositeLit)
+	return literal
+}
 
 func checkNameObjectNoWrites(e Evidence, declaration string, words []string, source *evidenceSource) error {
 	g := newQueryGoSource(source)
@@ -21,7 +111,7 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 		return err
 	}
 	fn, err := g.nameProofFunction(declaration, symbol)
-	if err != nil {
+	if err != nil || symbol != "" && fn.node.Name.Name != symbol {
 		return nil
 	}
 	if _, err := g.declaration(declaration); err != nil && namesResultOrWrite("writes", identifierWords(symbol)) {
@@ -132,6 +222,11 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 		return issue
 	}
 	typed, _ := g.nameStateSource(fn)
+	if typed != nil {
+		if err := checkNameExternalWrites(fn, typed); err != nil {
+			return err
+		}
+	}
 	return visit(nameGitPath{g: g, fn: fn, typed: typed}, token.NoPos)
 }
 

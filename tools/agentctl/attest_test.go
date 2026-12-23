@@ -51,6 +51,7 @@ func TestAttestBatchesContinueAfterFailure(t *testing.T) {
 	offline := errors.New("наблюдатель недоступен")
 	assignments := make(map[string]bool)
 	var prior context.Context
+	var sharedDeadline time.Time
 	calls, confirmed := 0, 0
 	msg, err := runAttestBatches(request, "runner", func(ctx context.Context, req runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
 		index := calls
@@ -67,9 +68,13 @@ func TestAttestBatchesContinueAfterFailure(t *testing.T) {
 		}
 		assignments[req.Assignment] = true
 		deadline, ok := ctx.Deadline()
-		remaining := time.Until(deadline)
-		if !ok || remaining <= 0 || remaining > runtimeBatchTimeout || prior != nil && !errors.Is(prior.Err(), context.Canceled) {
+		if !ok || prior != nil && !errors.Is(prior.Err(), context.Canceled) {
 			t.Fatalf("неверный срок партии %d", calls)
+		}
+		if prior == nil {
+			sharedDeadline = deadline
+		} else if !deadline.Equal(sharedDeadline) {
+			t.Fatalf("партия %d продлила общий срок наблюдения", calls)
 		}
 		prior = ctx
 		switch index {

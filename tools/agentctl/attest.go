@@ -246,13 +246,19 @@ func requiredRuntimeTargets(targets []reviewaudit.RuntimeTarget, objects []strin
 	})
 }
 
-const runtimeBatchTimeout = 30 * time.Minute
+const runtimeAttestTimeout = 30 * time.Minute
 
 func runAttestBatches(request runtimeRequest, runner string, run func(context.Context, runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error)) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), runtimeAttestTimeout)
+	defer cancel()
 	batches := reviewaudit.RuntimeBatches(request.Targets)
 	confirmed := 0
 	var failures []error
 	for i, targets := range batches {
+		if err := ctx.Err(); err != nil {
+			failures = append(failures, fmt.Errorf("общий срок наблюдения истёк до запуска оставшихся партий (%d): %w", len(batches)-i, err))
+			break
+		}
 		batch := request
 		batch.Targets = targets
 		assignment, err := newSessionID()
@@ -261,9 +267,9 @@ func runAttestBatches(request runtimeRequest, runner string, run func(context.Co
 			continue
 		}
 		batch.Assignment = assignment
-		ctx, cancel := context.WithTimeout(context.Background(), runtimeBatchTimeout)
-		result, err := run(ctx, batch)
-		cancel()
+		batchCtx, cancelBatch := context.WithCancel(ctx)
+		result, err := run(batchCtx, batch)
+		cancelBatch()
 		if err == nil && !result.Saved {
 			err = fmt.Errorf("пакет независимой проверки отклонён: %v", result.Issues)
 		}

@@ -430,8 +430,9 @@ func TestRevertCompensationWithConsent(t *testing.T) {
 				t.Fatalf("вопрос о точном откате не сохранён: %s, %+v, %v, %v", msg, r, err, requestErr)
 			}
 			question, err := cmdPush(root, PushParams{Question: true})
-			if err != nil || !strings.Contains(question, r.ID) || !strings.Contains(question, rollback) {
-				t.Fatalf("вопрос не читается отдельно: %s, %v", question, err)
+			if err != nil || !strings.Contains(question, r.ID) || !strings.Contains(question, rollback) ||
+				!strings.Contains(question, "shipctl revert XR-009 --resume") {
+				t.Fatalf("вопрос и команда продолжения не читаются отдельно: %s, %v", question, err)
 			}
 			if _, err = cmdRevert(root, RevertParams{ID: "XR-009", Resume: true}); err != nil {
 				t.Fatalf("повтор не вернул сохранённый вопрос: %v", err)
@@ -446,8 +447,9 @@ func TestRevertCompensationWithConsent(t *testing.T) {
 			if err != nil || renewed == nil || renewed.ID == r.ID || renewed.PublishedSHA != rollback {
 				t.Fatalf("новый вопрос привязан к другому составу: %+v, %v", renewed, err)
 			}
-			if _, err = cmdPush(root, PushParams{AnswerID: renewed.ID, Answer: "yes"}); err != nil {
-				t.Fatal(err)
+			if response, err := cmdPush(root, PushParams{AnswerID: renewed.ID, Answer: "yes"}); err != nil ||
+				!strings.Contains(response, "shipctl revert XR-009 --resume") {
+				t.Fatalf("ответ не назвал команду продолжения: %s, %v", response, err)
 			}
 			if push, err := cmdPush(root, PushParams{}); err != nil || !strings.Contains(push, "shipctl revert XR-009 --resume") {
 				t.Fatalf("обычный push не назвал команду продолжения: %s, %v", push, err)

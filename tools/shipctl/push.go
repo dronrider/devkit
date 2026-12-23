@@ -50,18 +50,8 @@ func cmdPush(root string, p PushParams) (string, error) {
 	if corpActive(root) {
 		return "", corpRefused("push")
 	}
-	if p.Question {
-		request, err := publication.CurrentRequest(root)
-		if err != nil || request == nil {
-			return "запроса публикации нет", err
-		}
-		return request.Text + "\nЗапрос " + request.ID, nil
-	}
-	if p.AnswerID != "" {
-		if err := publication.Reply(root, p.AnswerID, "console:"+p.AnswerID, p.Answer); err != nil {
-			return "", err
-		}
-		return "ответ записан локально; состав перед отправкой сверит shipctl push", nil
+	if p.Question || p.AnswerID != "" {
+		return pushRequest(root, p)
 	}
 	unlock, err := acquireLock(root, lockWho("push", ""))
 	if err != nil {
@@ -97,6 +87,36 @@ func cmdPush(root string, p PushParams) (string, error) {
 		autonomous: autonomousOn(root), renew: p.Renew,
 	})
 	return result.Message, err
+}
+
+func pushRequest(root string, p PushParams) (string, error) {
+	if !p.Question {
+		if err := publication.Reply(root, p.AnswerID, "console:"+p.AnswerID, p.Answer); err != nil {
+			return "", err
+		}
+	}
+	request, err := publication.CurrentRequest(root)
+	if err != nil {
+		return "", err
+	}
+	waiting, err := readVerifiedRevert(root)
+	if err != nil {
+		return "", err
+	}
+	if p.Question {
+		if request == nil {
+			return "запроса публикации нет", nil
+		}
+		text := request.Text + "\nЗапрос " + request.ID
+		if waiting != nil && waiting.matches(request) {
+			text += "\n" + waiting.resumeHint()
+		}
+		return text, nil
+	}
+	if waiting != nil && waiting.matches(request) && request.ID == p.AnswerID {
+		return "ответ записан локально. " + waiting.resumeHint(), nil
+	}
+	return "ответ записан локально; состав перед отправкой сверит shipctl push", nil
 }
 
 type mainPublicationOptions struct {

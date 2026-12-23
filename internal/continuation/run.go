@@ -66,7 +66,7 @@ func (e *Event) validate() error {
 		ok = e.MessageID != ""
 	case "checkpoint":
 		ok = e.Turn != nil && e.Turn.ID != ""
-	case "turn_end":
+	case "turn_end", "codex_stop", "codex_recover":
 		ok = e.TurnID != ""
 	case "wake":
 		ok = e.WaitID != ""
@@ -115,7 +115,11 @@ func (r *run) view(d plannext.Decision) Response {
 	case plannext.Question:
 		res.Outcome = "question"
 		if d.Request != nil {
-			res.Question = &Question{Kind: d.Request.Kind, ID: d.Request.Ref, Text: d.Reason.Message}
+			text := d.Request.Text
+			if text == "" {
+				text = d.Reason.Message
+			}
+			res.Question = &Question{Kind: d.Request.Kind, ID: d.Request.Ref, Text: text}
 		}
 	case plannext.Stopped, plannext.Done:
 		res.Outcome = d.State
@@ -138,6 +142,9 @@ func (r *run) bind(d plannext.Decision, source Source, first bool) Response {
 	*r = run{Binding: Binding{ProjectID: d.ProjectID, RunID: token()}, Owner: source, Active: first && d.State == plannext.Ready}
 	if d.StepKey != nil {
 		r.Stage = *d.StepKey
+	}
+	if first && source.Adapter == "codex" {
+		r.Progress = d.Progress
 	}
 	res := r.view(d)
 	if res.Outcome == "wait" {
@@ -250,7 +257,8 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 	if q.Op == "status" {
 		return r.view(d), nil
 	}
-	if q.Op == "bind" || q.Op == "resume" {
+	codexStop := q.Op == "event" && q.Event.Kind == "codex_stop" && q.Source.Adapter == "codex"
+	if q.Op == "bind" || q.Op == "resume" || codexStop {
 		if e.Supported != nil {
 			ok, err := e.Supported(root, q.Source)
 			if !ok || err != nil {
@@ -262,6 +270,10 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 					res.ReasonCode, res.Reason = "profile_invalid", err.Error()
 				}
 				res.Resume = "Проверить профиль адаптера и явно возобновить задачу."
+				if codexStop && r.Active {
+					r.Active = false
+					return res, write(path, r)
+				}
 				return res, nil
 			}
 		}
@@ -339,6 +351,20 @@ func (e Engine) apply(root, id string, q Request, d plannext.Decision, r *run, g
 		}
 		return r.issue(d), nil
 	case "event":
+		if q.Event.Kind == "codex_stop" || q.Event.Kind == "codex_recover" {
+			if q.Source.Adapter != "codex" || q.Source.Mode != "standalone" {
+				return ignored("Stop относится к самостоятельному Codex."), nil
+			}
+			if q.Event.Kind == "codex_recover" {
+				// A restored client can release a lost initial turn. A previous
+				// dispatch still needs a verified result or delivery evidence.
+				if r.Delivery == nil {
+					r.Active = false
+				}
+				return r.view(d), nil
+			}
+			return r.codexStop(d), nil
+		}
 		if (q.Event.Kind == "checkpoint" || q.Event.Kind == "input_start" || q.Event.Kind == "start_turn" || q.Event.Kind == "retired") && q.Source.Mode != "managed" {
 			return ignored("Отметку транспорта принимает только управляемый запуск."), nil
 		}

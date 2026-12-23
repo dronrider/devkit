@@ -28,6 +28,7 @@ type Reason struct {
 type Request struct {
 	Kind string `json:"kind"`
 	Ref  string `json:"ref"`
+	Text string `json:"text,omitempty"`
 }
 
 type Subject struct {
@@ -148,7 +149,7 @@ func (s *task) evaluate() Decision {
 		results[key] = result
 		return result
 	}
-	var first, ready plans.Stage
+	var first, ready, running plans.Stage
 	summary := make([]Skipped, 0, len(stages))
 	for _, step := range stages {
 		r := visit(step.Key)
@@ -162,6 +163,9 @@ func (s *task) evaluate() Decision {
 		if ready.Key == "" && r.state == Ready {
 			ready = step
 		}
+		if running.Key == "" && (r.reason.Code == "worker_running" || r.reason.Code == "worker_unverified") {
+			running = step
+		}
 	}
 	if s.ask != nil {
 		if first.Key == "" {
@@ -173,6 +177,9 @@ func (s *task) evaluate() Decision {
 	}
 	if s.section == "blocked" {
 		return s.decision(first, transition(Stopped, "blocked", "Задача заблокирована.", "Снять причину блокировки и вернуть задачу в работу."), summary)
+	}
+	if running.Key != "" {
+		return s.decision(running, results[running.Key], summary)
 	}
 	if ready.Key != "" {
 		return s.decision(ready, results[ready.Key], summary)

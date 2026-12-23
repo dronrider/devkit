@@ -5,11 +5,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/trace"
 )
 
@@ -27,6 +30,11 @@ func (s *task) step(step plans.Stage) outcome {
 		return op
 	}
 	proof := s.evidence(step)
+	if !proof.passed && proof.state == Ready {
+		if wait := s.workerWait(step); wait.state != "" {
+			return wait
+		}
+	}
 	if proof.passed || proof.state != Ready {
 		return proof
 	}
@@ -47,6 +55,40 @@ func (s *task) step(step plans.Stage) outcome {
 		proof.subject = &Subject{Kind: "tree", Ref: s.subject}
 	}
 	return proof
+}
+
+func (s *task) workerWait(step plans.Stage) outcome {
+	kind, _ := strings.CutPrefix(step.Trace, "stage:")
+	switch step.Trace {
+	case trace.WordReview:
+		kind = stage.Review
+	case trace.WordVerify:
+		kind = stage.Verify
+	}
+	if !stage.IsWork(kind) {
+		return outcome{}
+	}
+	rec, err := stage.Load(stage.Path(stage.Home(), s.root, s.id))
+	if err != nil {
+		return outcome{}
+	}
+	active, ok := rec.Live()
+	if !ok || active.Kind != kind || active.Work == "" {
+		return outcome{}
+	}
+	resume := "Дождаться результата исполнителя и сверить проверяемый след."
+	if h := s.handoff; h != nil && h.Kind == kind && active.Work == h.Work && rec.Round(kind) == h.Round {
+		if h.Cancelled || h.Returned != nil {
+			return outcome{}
+		}
+		if taskhead.Alive(h.WorkerPID) {
+			return transition(Waiting, "worker_running", "Исполнитель этапа «"+step.Title+"» ещё работает.", resume)
+		}
+	}
+	if time.Since(active.Start) < 90*time.Second {
+		return transition(Waiting, "worker_unverified", "Этап «"+step.Title+"» открыт, ожидается подтверждение исполнителя.", resume)
+	}
+	return outcome{}
 }
 
 func (s *task) operation(step plans.Stage) (outcome, bool) {

@@ -24,7 +24,17 @@ func cmdContinuation(start, id string, in io.Reader) (string, error) {
 	if err := dec.Decode(&extra); err != io.EOF {
 		return "", fmt.Errorf("ожидался один запрос продолжения")
 	}
-	engine := continuation.Engine{Home: stage.Home(), Supported: func(root string, source continuation.Source) (bool, error) {
+
+	res, err := continuationEngine().Handle(root, id, req)
+	if err != nil {
+		return "", err
+	}
+	data, err := json.Marshal(res)
+	return string(data), err
+}
+
+func continuationEngine() continuation.Engine {
+	return continuation.Engine{Home: stage.Home(), Supported: func(root string, source continuation.Source) (bool, error) {
 		dir, err := harnessDir(root)
 		if err != nil {
 			return false, nil
@@ -44,10 +54,4 @@ func cmdContinuation(start, id string, in io.Reader) (string, error) {
 		}
 		return true, nil
 	}}
-	res, err := engine.Handle(root, id, req)
-	if err != nil {
-		return "", err
-	}
-	data, err := json.Marshal(res)
-	return string(data), err
 }

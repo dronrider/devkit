@@ -43,10 +43,7 @@ map_max = "gpt-6-astra"
 models = ["gpt-6.2-sol", "gpt-6.2-astra"]
 
 [hooks]
-# Чужой протокол: у клиента нет настроек хуков формата claude-code, обвязку
-# журнала и сторожей ему не раскладывают, и разрыва хуков у него не бывает.
-# Клиент чужого протокола ходит дорогой app-server, а не tmux: ключ protocol
-# называет эту дорогу утилитам опроса подписок.
+# Codex загружает собственные хуки и отдаёт лимиты через app-server.
 protocol = "codex"
 
 # Остаток снимает kit/harness/snap/codex.sh: окна лимитов отдаёт штатный
@@ -76,3 +73,7 @@ spend_max = ["week_all", "window5h_all"]
 dir = "~/.agents/skills"
 format = "claude-code"
 discovery = "auto"
+
+[continuation]
+adapter = "codex"
+modes = ["standalone"]

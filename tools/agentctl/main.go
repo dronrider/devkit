@@ -540,6 +540,8 @@ func main() {
 		}
 		logRun(code)
 		os.Exit(code)
+	case "codex":
+		msg, err = cmdCodex(gdir, args[1:], os.Stdin)
 	case "continuation":
 		fs := flag.NewFlagSet("continuation", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

@@ -236,7 +236,11 @@ func main() {
 		pos := frame.ParseArgs(fs, args[1:])
 		needArgs(pos, 1, 1, "start <ID> [--slug хвост] [--push]")
 		p.ID = pos[0]
-		msg, err = cmdStart(root(*dir), p)
+		project := root(*dir)
+		msg, err = cmdStart(project, p)
+		if err == nil {
+			msg += bindCodexStart(project, p.ID)
+		}
 	case "code":
 		fs := flag.NewFlagSet("code", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

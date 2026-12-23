@@ -361,3 +361,33 @@ func TestPublishedReleaseUsesLatestMergeEntry(t *testing.T) {
 		t.Fatalf("выпуск второго круга не подтверждён: %q %v", got, err)
 	}
 }
+
+func TestPublishedReleaseWithoutConfigHoldsNextPublication(t *testing.T) {
+	root, bare, _, base := localPublication(t, true)
+	if _, err := cmdPush(root, PushParams{}); err != nil {
+		t.Fatal(err)
+	}
+	published := gitT(t, bare, "rev-parse", "main")
+	if err := os.Remove(filepath.Join(root, deployConfigPath)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdDeploy(root, "XR-001"); err == nil || !strings.Contains(err.Error(), "команда deploy не задана") {
+		t.Fatalf("отсутствие конфигурации не удержало выпуск: %v", err)
+	}
+	write(t, root, "code.txt", "next version\n")
+	gitT(t, root, "add", "code.txt")
+	gitT(t, root, "commit", "-m", "fix: XR-001 следующий состав")
+	if _, err := cmdPush(root, PushParams{}); err == nil || !strings.Contains(err.Error(), "публикация ждёт завершения выпуска") {
+		t.Fatalf("следующая публикация прошла без результата выпуска: %v", err)
+	}
+	if gitT(t, bare, "rev-parse", "main") != published || gitT(t, root, "rev-parse", "deployed") != base {
+		t.Fatal("ожидание изменило опубликованную версию или deployed")
+	}
+	writeDeployCfg(t, root, "autonomous = true\ndeploy = true\n")
+	if _, err := cmdDeploy(root, "XR-001"); err != nil {
+		t.Fatal(err)
+	}
+	if gitT(t, root, "rev-parse", "deployed") != published {
+		t.Fatal("после настройки не подтверждена исходная публикация")
+	}
+}

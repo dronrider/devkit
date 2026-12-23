@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dronrider/devkit/internal/continuation"
 	"github.com/dronrider/devkit/internal/plans"
 )
 
@@ -78,5 +79,13 @@ confirm = "auto"
 	if err != nil || status.Outcome != "wait" || status.Assignment != nil ||
 		status.Delivery == nil || status.Delivery.AssignmentID != assignment.ID {
 		t.Fatalf("состояние после выдачи %+v, ошибка %v", status, err)
+	}
+}
+
+func TestAppTaskResumeRecognizesRetiredTransport(t *testing.T) {
+	a := &appTask{resumePlan: true}
+	turn, err := a.reconcilePlanTurn(nil, continuation.Response{Retired: true})
+	if err != nil || turn != nil {
+		t.Fatalf("остановленный транспорт на явном продолжении: %+v, %v", turn, err)
 	}
 }

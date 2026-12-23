@@ -15,7 +15,7 @@ import (
 func (e Engine) event(root, id string, ev *Event, d plannext.Decision, r *run) (Response, error) {
 	if d.State == plannext.Done || d.State == plannext.Stopped && d.Reason.Code == "explicit_stop" {
 		if ev.Kind == "retired" {
-			r.Retired = r.Retired || r.Delivery != nil
+			r.Retired = true
 			r.Active, r.Delivery, r.Dispatch, r.Turn = false, nil, nil, nil
 		}
 		if (ev.Kind == "turn_end" || ev.Kind == "result") && r.matchesTurn(ev) {

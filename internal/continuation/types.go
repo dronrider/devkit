@@ -66,6 +66,7 @@ type Question struct {
 }
 
 type Response struct {
+	Retired    bool        `json:"retired,omitempty"`
 	Turn       *Turn       `json:"turn,omitempty"`
 	Version    int         `json:"version"`
 	Outcome    string      `json:"outcome"`

@@ -95,7 +95,7 @@ func (r *run) view(d plannext.Decision) Response {
 	res.Stage, res.WaitID = r.Stage, r.WaitID
 	if r.RunID != "" {
 		res.Binding = &r.Binding
-		res.Turn = r.Turn
+		res.Turn, res.Retired = r.Turn, r.Retired
 	}
 	if d.StepKey != nil {
 		res.Stage = *d.StepKey

@@ -171,6 +171,11 @@ func (s *server) appTaskPlanOrder(a *appTask, c *appChat, order string, queued a
 }
 
 func (a *appTask) reconcilePlanTurn(c *appChat, res continuation.Response) (*continuation.Turn, error) {
+	if a.resumePlan && res.Retired {
+		// The dashboard verified process exit after a manual stop. The client
+		// can still show the interrupted turn as active in its saved history.
+		return nil, nil
+	}
 	if res.Turn != nil && res.Turn.Completed {
 		return res.Turn, nil
 	}

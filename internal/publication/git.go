@@ -171,7 +171,7 @@ func CheckHook(root, target, ref, old, tip string) error {
 		}
 		if record != nil && record.State == "attempting" && record.RemoteKey == key(target) &&
 			record.Ref == ref && record.BaseSHA == old && record.PublishedSHA == tip &&
-			activePublication(dir) {
+			activePublication(dir, id) {
 			current, err := git(root, "rev-parse", "--verify", ref+"^{commit}")
 			if err == nil && current == tip {
 				return nil

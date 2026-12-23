@@ -218,3 +218,41 @@ func TestRestoreShallowHistoryBeforeBoardPush(t *testing.T) {
 		t.Fatalf("board sync did not recover missing history: %+v", got)
 	}
 }
+
+func TestHookNeedsLiveSenderForExactAttempt(t *testing.T) {
+	root, origin, base := repo(t)
+	tip := commit(t, root, "app.py", "print(1)\n", "XR-005 code")
+	dir, done, err := lock(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer done()
+	id, err := newID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := Record{Version: 1, ID: id, State: "attempting", Snapshot: Snapshot{
+		RemoteKey: key(origin), Ref: mainRef, BaseSHA: base, PublishedSHA: tip, Kind: Mixed,
+	}}
+	if err := write(dir, id+".json", record); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DEVKIT_PUBLICATION_ID", id)
+	if err := CheckHook(root, origin, mainRef, base, tip); err == nil {
+		t.Fatal("general project lock authorized an abandoned attempt")
+	}
+	sender, err := sendingLock(dir, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckHook(root, origin, mainRef, base, tip); err != nil {
+		sender.Close()
+		t.Fatal(err)
+	}
+	if err := sender.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckHook(root, origin, mainRef, base, tip); err == nil {
+		t.Fatal("closed sender authorized a push")
+	}
+}

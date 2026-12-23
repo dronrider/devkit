@@ -217,7 +217,12 @@ func send(root, dir, target string, conn endpoint, s Snapshot) (Result, error) {
 			return Result{}, err
 		}
 	}
+	sender, err := sendingLock(dir, record.ID)
+	if err != nil {
+		return Result{}, err
+	}
 	pushErr := conn.push(root, record)
+	sender.Close()
 	observed, observeErr := conn.tip(root, s.Ref)
 	if observeErr != nil {
 		return Result{}, fmt.Errorf("исход публикации %s требует сверки: %w", record.ID, observeErr)

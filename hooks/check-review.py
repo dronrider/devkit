@@ -363,7 +363,8 @@ def run_why(argv, out):
     if not pair:
         out.write("в %s не с чем сравнить HEAD (нет коммита ремоута): рубеж молчит\n" % tree)
         return 0
-    text = verdict(tree, shipctl, branch_ref(tree))
+    ref = branch_ref(tree)
+    text = verdict(tree, shipctl, ref, protected_push(tree, ref))
     if not text:
         out.write("диапазон %s..%s проходит: пуш и MR рубеж пропустит\n"
                   % (pair[0][:7], pair[1][:7]))

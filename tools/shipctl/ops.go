@@ -641,8 +641,7 @@ func cmdStatus(root string) (string, error) {
 	case len(busy) > 0:
 		out = append(out, fmt.Sprintf("очередь занята: %s в Check с выкатом без отметки smoke, сначала прогон агентской части сценария и shipctl smoke %s либо проверка и taskctl close", strings.Join(busy, ", "), busy[0]))
 	case len(strays) > 0:
-		// вердикт не печатается: строка аномалии уже сказала, что merge и
-		// ship будут отказывать, «очередь свободна» рядом с ней врала бы.
+		// Строка аномалии уже назвала препятствие выкату.
 	case len(b.sects["check"]) > 0:
 		if len(smoked) > 0 {
 			free := "очередь свободна: smoke прогнан за " + strings.Join(smoked, ", ") +

@@ -91,9 +91,8 @@ func TestStatusComponentsMissingPath(t *testing.T) {
 	}
 }
 
-// TestMergeComponentsHappyPath: диффа задел оба компонента, autonomous=true
-// катит их по очереди в порядке конфига, оба маркера остаются на месте, и
-// задача уезжает в Check.
+// Вышедший после локального слияния поезд устанавливает два компонента
+// по порядку конфигурации и переводит задачу в Check.
 func TestShipComponentsAfterLocalMerge(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg, "")

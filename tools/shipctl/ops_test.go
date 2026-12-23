@@ -912,7 +912,7 @@ func TestRevert(t *testing.T) {
 	}
 }
 
-// TestRevertAutonomous: аварийный путь в автономном режиме симметричен merge.
+// Автономный откат публикуется перед повторным выкатом.
 // Revert пушит откат до повторного выката (команда выката сверяет origin/main
 // с main, маркер появится только на свежем origin) и пушит доску следом.
 func TestRevertAutonomous(t *testing.T) {

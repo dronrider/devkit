@@ -701,3 +701,57 @@ func TestPushRuleCarriesAutonomyException(t *testing.T) {
 		t.Fatal("раздел Git не несёт исключения ревью для автономного режима")
 	}
 }
+
+func TestPushRequiresReleasePreflight(t *testing.T) {
+	root, callLog := setup(t, rowInProg, "")
+	bare := addRemote(t, root)
+	base := gitT(t, bare, "rev-parse", "main")
+	writeDeployCfg(t, root, "autonomous = true\n")
+	codeCommit(t, root, "XR-001", "feature.txt")
+	script := filepath.Join(filepath.Dir(callLog), "taskctl")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' 'нет обкатки сценария'\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := cmdPush(root, PushParams{})
+	if err == nil || !strings.Contains(err.Error(), "ворота перевода в Check") ||
+		!strings.Contains(err.Error(), "нет обкатки сценария") {
+		t.Fatalf("прямая публикация пропустила ворота: %v", err)
+	}
+	if got := gitT(t, bare, "rev-parse", "main"); got != base {
+		t.Fatalf("origin сдвинулся до готовности к выпуску: %s", got)
+	}
+}
+
+func TestPublicationAppsReadPublishedTaskCard(t *testing.T) {
+	root, _ := setup(t, rowInProg+rowInProg3, "")
+	writeDeployCfg(t, root, webWorkerCfg(root, false))
+	base := gitT(t, root, "rev-parse", "main")
+	write(t, root, "web/a.go", "package web\n")
+	gitT(t, root, "add", "--", "web/a.go")
+	gitT(t, root, "commit", "-qm", "feat: веб")
+	web := gitT(t, root, "rev-parse", "main")
+	codeCommit(t, root, "XR-003", "worker/b.go")
+	worker := gitT(t, root, "rev-parse", "main")
+
+	card := "# XR-001\n\n## Выкат\n\n- 2026-12-23 слито: "
+	write(t, root, "docs/tasks/XR-001.md", card+web+"\n")
+	gitT(t, root, "add", "--", "docs/tasks/XR-001.md")
+	gitT(t, root, "commit", "-qm", "docs(tasks): XR-001 коммиты слияния")
+	tip := gitT(t, root, "rev-parse", "main")
+	write(t, root, "docs/tasks/XR-001.md", card+worker+"\n")
+
+	b, err := loadBoardRef(root, tip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := publication.Snapshot{BaseSHA: base, PublishedSHA: tip, Commits: []string{web, worker, tip}}
+	if err := publicationTasks(root, &snapshot, b, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range snapshot.Tasks {
+		if task.ID == "XR-001" && task.MergeSHA == web && strings.Join(task.Apps, ",") == "web" {
+			return
+		}
+	}
+	t.Fatalf("приложения задачи не соответствуют опубликованной карточке: %+v", snapshot.Tasks)
+}

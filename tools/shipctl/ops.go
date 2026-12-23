@@ -1631,24 +1631,13 @@ func cmdShip(root string, p ShipParams) (string, error) {
 		}
 		return drainOr(p.Drain, fmt.Errorf("поезд пуст: после точки последнего выката нет слитых задач (копит их merge --train)"))
 	}
-	admissions, err := shipUIAdmissions(root, shipSHA, train)
+	admissions, err := releaseAdmissions(root, shipSHA, b, train)
 	if err != nil {
+		var hold *dependencyWait
+		if errors.As(err, &hold) {
+			return withTail(drainOr(p.Drain, err))
+		}
 		return withTail("", err)
-	}
-	for _, id := range train {
-		if err := failureGate(b, id); err != nil {
-			return withTail(drainOr(p.Drain, fmt.Errorf("состав поезда (%s) заблокирован: %w", strings.Join(train, ", "), err)))
-		}
-	}
-	// Ворота перевода спрашиваются до выката, а не после (DK-781): состав
-	// переводится в Check уже с прода, и строка без сценария роняла там перевод
-	// всей пачки, оставляя точку выката сдвинутой. Отказ называет строку, и
-	// точка остаётся на месте: поезд стоит целым, чинить надо файл задачи.
-	for _, id := range train {
-		if err := taskMoveGate(root, id); err != nil {
-			return withTail("", fmt.Errorf("состав поезда (%s) не проходит ворота перевода в Check, выкат не запускался:\n%v",
-				strings.Join(train, ", "), err))
-		}
 	}
 	deploy, err := resolveDeploy(root, p.Deploy)
 	if err != nil {
@@ -1705,7 +1694,9 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	_, originErr := git(root, "config", "--get", "remote.origin.url")
 	doPush := p.Push || (originErr == nil && deploy.autonomous)
 	if originErr == nil || p.Push {
-		publication, err := publishMain(root, main, shipSHA, deploy.autonomous, false, p.Deploy != "")
+		publication, err := publishMain(root, main, mainPublicationOptions{
+			expectedSHA: shipSHA, autonomous: deploy.autonomous, explicitDeploy: p.Deploy != "",
+		})
 		if err != nil {
 			return withTail(drainOr(p.Drain, err))
 		}
@@ -2231,7 +2222,7 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 	}
 	doPush := p.Push || plan.autonomous
 	if _, err := git(root, "config", "--get", "remote.origin.url"); err == nil || doPush {
-		result, err := publishMain(root, main, "", plan.autonomous, false, false)
+		result, err := publishMain(root, main, mainPublicationOptions{autonomous: plan.autonomous})
 		if err != nil {
 			return "", fmt.Errorf("откат сохранён локально, повторный выкат ждёт публикации: %w", err)
 		}

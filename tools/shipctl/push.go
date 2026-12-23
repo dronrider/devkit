@@ -10,7 +10,6 @@ import (
 	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/reviewnote"
-	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/trace"
 )
 
@@ -74,13 +73,22 @@ func cmdPush(root string, p PushParams) (string, error) {
 	}
 	// The publication primitive checks the actual push URL and remote SHA.
 	// Keep the release queue and its pending attempt authoritative.
-	result, err := publishMain(root, main, "", autonomousOn(root), p.Renew, false)
+	result, err := publishMain(root, main, mainPublicationOptions{
+		autonomous: autonomousOn(root), renew: p.Renew,
+	})
 	return result.Message, err
 }
 
-func publishMain(root, main, expected string, autonomous, renew, explicitDeploy bool) (publication.Result, error) {
+type mainPublicationOptions struct {
+	expectedSHA    string
+	autonomous     bool
+	renew          bool
+	explicitDeploy bool
+}
+
+func publishMain(root, main string, options mainPublicationOptions) (publication.Result, error) {
 	return publication.Publish(root, "refs/heads/"+main, publication.Options{
-		Autonomous: autonomous, ExpectedSHA: expected, Renew: renew,
+		Autonomous: options.autonomous, ExpectedSHA: options.expectedSHA, Renew: options.renew,
 		Validate: func(s *publication.Snapshot) error {
 			if err := rangeVerdict(root, s.BaseSHA, s.PublishedSHA); err != nil {
 				return err
@@ -99,9 +107,43 @@ func publishMain(root, main, expected string, autonomous, renew, explicitDeploy 
 			if err := guardAttempt(root); err != nil {
 				return err
 			}
-			return publicationTasks(root, s, b, explicitDeploy)
+			if err := publicationTasks(root, s, b, options.explicitDeploy); err != nil {
+				return err
+			}
+			if len(s.Apps) == 0 {
+				return nil
+			}
+			train, strays, err := trainTasksFrom(root, s.BaseSHA, s.PublishedSHA, b)
+			if err != nil {
+				return err
+			}
+			if len(strays) != 0 {
+				return fmt.Errorf("публикация остановлена: код к выпуску есть у задач вне In progress: %s", strayList(strays))
+			}
+			if err := releaseTreeAt(root, s.PublishedSHA, train); err != nil {
+				return err
+			}
+			admissions, err := releaseAdmissions(root, s.PublishedSHA, b, train)
+			if err != nil {
+				return err
+			}
+			if err := confirmUIAdmissions(root, admissions...); err != nil {
+				return err
+			}
+			return releaseTreeAt(root, s.PublishedSHA, train)
 		},
 	})
+}
+
+func releaseTreeAt(root, revision string, ids []string) error {
+	current, err := git(root, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return err
+	}
+	if current != revision {
+		return fmt.Errorf("основное дерево и состав публикации различаются; повторите shipctl push из основной ветки")
+	}
+	return requireCleanShip(root, ids)
 }
 
 func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDeploy bool) error {
@@ -113,24 +155,34 @@ func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDe
 	for _, sha := range s.Commits {
 		outgoing[sha] = true
 	}
-	subjectsByTask := make(map[string]string)
+	subjectsByTask := make(map[string][]string)
+	recorded := make(map[string][]string)
 	for _, line := range strings.Split(subjects, "\n") {
 		sha, subject, _ := strings.Cut(line, "\t")
 		if id := firstID(subject, b.prefixOr("DK")); id != "" {
-			subjectsByTask[id] = sha
+			subjectsByTask[id] = append(subjectsByTask[id], sha)
 		}
 	}
 	for _, rows := range b.sects {
 		for _, row := range rows {
-			sha := subjectsByTask[row.ID]
+			shas := subjectsByTask[row.ID]
+			var sha string
+			if len(shas) > 0 {
+				sha = shas[len(shas)-1]
+			}
 			// The merge record gives the actual tip even after a board commit.
-			doc, _ := git(root, "show", s.PublishedSHA+":docs/tasks/"+row.ID+".md")
-			for _, merged := range taskform.MergedShas(doc) {
+			merges, err := mergedShasAt(root, s.PublishedSHA, row.ID)
+			if err != nil {
+				return err
+			}
+			for _, merged := range merges {
 				full, err := git(root, "rev-parse", "--verify", merged+"^{commit}")
 				if err == nil && outgoing[full] {
-					sha = full
-					break
+					recorded[row.ID] = append(recorded[row.ID], full)
 				}
+			}
+			if shas := recorded[row.ID]; len(shas) > 0 {
+				sha = shas[0]
 			}
 			if sha != "" {
 				s.Tasks = append(s.Tasks, publication.Task{ID: row.ID, MergeSHA: sha})
@@ -159,12 +211,8 @@ func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDe
 	for i := range s.Tasks {
 		task := &s.Tasks[i]
 		var touched []string
-		for _, sha := range taskform.MergedShas(readTaskDoc(root, task.ID)) {
-			full, err := git(root, "rev-parse", "--verify", sha+"^{commit}")
-			if err != nil || !outgoing[full] {
-				continue
-			}
-			raw, err := git(root, "diff-tree", "-r", "-m", "--no-commit-id", "--no-renames", "--name-only", full, "--")
+		for _, sha := range append(recorded[task.ID], subjectsByTask[task.ID]...) {
+			raw, err := git(root, "diff-tree", "-r", "-m", "--no-commit-id", "--no-renames", "--name-only", sha, "--")
 			if err != nil {
 				return err
 			}

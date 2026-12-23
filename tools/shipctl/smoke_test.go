@@ -166,7 +166,7 @@ func TestSmokeCommand(t *testing.T) {
 		t.Fatalf("повторная отметка должна отбиваться: %v", err)
 	}
 
-	// Освобождённая очередь пропускает следующее слияние с выкатом.
+	// После местного слияния освобождённая очередь пропускает отдельный выкат.
 	branchWithFix(t, root)
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
 		t.Fatal(err)

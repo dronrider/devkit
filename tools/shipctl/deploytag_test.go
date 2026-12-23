@@ -63,8 +63,7 @@ func staleClone(t *testing.T) (a, b string) {
 	gitT(t, b, "config", "user.email", "test@test")
 	gitT(t, b, "config", "user.name", "test")
 
-	// Второй выкат на A: XR-005 уезжает на прод одиночным слиянием, тег в
-	// origin двигается на вторую точку.
+	// Сливаем XR-005 локально. Отдельный выпуск двигает тег в origin.
 	branchFor(t, a, "XR-005", "xr-005-fix", "d.txt")
 	if _, err := cmdMerge(a, MergeParams{ID: "XR-005", Test: "true"}); err != nil {
 		t.Fatal(err)

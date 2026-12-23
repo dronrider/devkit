@@ -31,6 +31,51 @@ func (c cache) copyOnly() { c.hits++ }
 func rebind(c *cache) { c = &cache{}; c.hits = 1 }
 func redirect(c, other *cache) { c = other; c.hits++ }
 func mutate(c *cache) { c.hits = 1 }
+func simultaneous(c *cache) { c, c.hits = &cache{}, 1; _ = c }
+func afterJump(c *cache, skip bool) {
+	if skip { goto write }
+	c = &cache{}
+write:
+	c.hits++
+}
+func immediate(c *cache) { (func() { c.hits++ })() }
+func delayed(c, other *cache) {
+	c = &cache{}
+	defer func() { c.hits++ }()
+	c = other
+}
+func unused(c *cache) { _ = func() { c.hits++ } }
+func stored(c *cache) { run := func() { c.hits++ }; run() }
+func builtinFresh(c *cache) { c = new(cache); c.hits++ }
+func localAddress(c *cache) { var local cache; c = &local; c.hits++ }
+func inBranch(c *cache, local bool) { if local { c = &cache{}; c.hits++ } }
+func imported(c *os.File) { *c = os.File{} }
+func indirect(c *cache) { alias := c; alias.hits++ }
+func updateNested(w struct{ p *cache }) { w.p.hits++ }
+func wrap(c *cache) { mutate(c) }
+func wrapLocal() { c := &cache{}; mutate(c) }
+func (c *cache) bump() { c.hits++ }
+func wrapMethod(c *cache) { c.bump() }
+func copiedAddress(c cache) { mutate(&c) }
+func forcedFreshJump(c *cache) {
+	c = &cache{}
+	goto write
+write:
+	c.hits++
+}
+func conditionalClosure(c *cache, suppress bool) {
+	run := func() { c.hits++ }
+	if suppress { run = func() {} }
+	run()
+}
+func afterDeferredRebind(c *cache) {
+	defer func() { c = &cache{} }()
+	c.hits++
+}
+func delayedLocalArg(c *cache) { c = &cache{}; defer mutate(c) }
+func replaceWithNewMap(c map[string]int) {
+	c = make(map[string]int, func() int { clear(c); return 0 }())
+}
 func reset(m map[string]int) { clear(m) }
 func TestLen(t *testing.T) { _ = length("fixed") }
 func fixture() error { return os.WriteFile("fixture", nil, 0o600) }
@@ -54,6 +99,27 @@ func verifyFixture() error { return fixture() }
 		{"func rebind", "rebind", "writes", "Меняется только локальная привязка указателя.", ""},
 		{"func redirect", "redirect", "writes", "Входные объекты не меняются.", "изменение состояния"},
 		{"func mutate", "mutate", "writes", "Входной объект не меняется.", "изменение состояния"},
+		{"func simultaneous", "simultaneous", "writes", "Меняется только новый объект.", "изменение состояния"},
+		{"func afterJump", "afterJump", "writes", "Меняется только новый объект.", "изменение состояния"},
+		{"func immediate", "immediate", "writes", "Тело не меняет входной объект.", "изменение состояния"},
+		{"func delayed", "delayed", "writes", "Отложенный вызов меняет локальный объект.", "изменение состояния"},
+		{"func unused", "unused", "writes", "Тело замыкания не запускается.", ""},
+		{"func stored", "stored", "writes", "Тело не меняет входной объект.", "изменение состояния"},
+		{"func builtinFresh", "builtinFresh", "writes", "Новый объект создан встроенной функцией.", ""},
+		{"func localAddress", "localAddress", "writes", "Запись идёт в локальную переменную.", ""},
+		{"func inBranch", "inBranch", "writes", "В ветке меняется только новый объект.", ""},
+		{"func imported", "imported", "writes", "Переданный объект не изменяется.", "изменение состояния"},
+		{"func indirect", "indirect", "writes", "Копия указателя меняет только локальные данные.", "изменение состояния"},
+		{"func updateNested", "updateNested", "writes", "По значению передана копия структуры.", "изменение состояния"},
+		{"func wrap(c", "wrap", "writes", "Обёртка не меняет вход.", "изменение состояния"},
+		{"func wrapLocal", "wrapLocal", "writes", "Помощник меняет созданный локально объект.", ""},
+		{"func wrapMethod", "wrapMethod", "writes", "Обёртка не меняет вход.", "изменение состояния"},
+		{"func afterDeferredRebind", "afterDeferredRebind", "writes", "Указатель заменяется до записи.", "изменение состояния"},
+		{"func delayedLocalArg", "delayedLocalArg", "writes", "Помощнику передаётся новый объект.", ""},
+		{"func replaceWithNewMap", "replaceWithNewMap", "writes", "Создаётся новая карта.", "изменение состояния"},
+		{"func copiedAddress", "copiedAddress", "writes", "Помощник меняет копию аргумента.", ""},
+		{"func forcedFreshJump", "forcedFreshJump", "writes", "Указатель заменён до перехода.", ""},
+		{"func conditionalClosure", "conditionalClosure", "writes", "Замыкание с записью заменяется.", "изменение состояния"},
 		{"func reset", "reset", "writes", "Входная карта не меняется.", "изменение состояния"},
 		{"func TestLen", "TestLen", "result", "У теста нет возвращаемых значений.", ""},
 		{"func TestLen", "TestLen", "writes", "Тест сравнивает вычисление без записи.", ""},

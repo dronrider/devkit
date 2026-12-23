@@ -152,16 +152,7 @@ func TestRefreshKeepsVerifiedStaticEvidenceAcrossIndependentGoChange(t *testing.
 	if _, err := Create(cleanRoot, cleanPath, "XR-1", r.BaseSHA, false); err != nil {
 		t.Fatal(err)
 	}
-	input := filepath.Join(t.TempDir(), "evidence.json")
-	body, err := json.Marshal([]Evidence{entry})
-	if err != nil {
-		t.Fatal(err)
-	}
-	write(t, input, string(body))
-	recorded, err := RecordNameEvidenceBatch(cleanRoot, cleanPath, "XR-1", input, "", "")
-	if err != nil || !recorded.Saved || len(recorded.Issues) != 0 {
-		t.Fatalf("доказательство чистого аудита: %+v, %v", recorded, err)
-	}
+	recorded := recordRefreshEvidence(t, cleanRoot, cleanPath, entry)
 	logRefreshComparison(t, progress, recorded.Progress, refreshTime, time.Since(begin), 1)
 	cleanReport, err := readReport(cleanPath)
 	if err != nil {
@@ -252,7 +243,7 @@ func TestRefreshReopensEvidenceWhenItsInputsChange(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root, path, _ := refreshAssignmentFixture(t)
+			root, path, entry := refreshAssignmentFixture(t)
 			tc.edit(t, root, path)
 			begin := time.Now()
 			out, err := Create(root, path, "XR-1", "", true)
@@ -295,6 +286,25 @@ func TestRefreshReopensEvidenceWhenItsInputsChange(t *testing.T) {
 				if !reflect.DeepEqual(progress.OpenFiles, clean.OpenFiles) {
 					t.Fatalf("списки открытых подпроверок расходятся: %+v / %+v", progress.OpenFiles, clean.OpenFiles)
 				}
+				entry.Observation = "New присваивает результат clamp, который теперь увеличивает вход через sanitize. Потребитель читает поле того же экземпляра."
+				updated := recordRefreshEvidence(t, root, path, entry)
+				recreated := recordRefreshEvidence(t, cleanRoot, cleanPath, entry)
+				if !reflect.DeepEqual(updated.Progress.OpenFiles, recreated.Progress.OpenFiles) {
+					t.Fatalf("после новой записи открытые подпроверки расходятся: %+v / %+v",
+						updated.Progress.OpenFiles, recreated.Progress.OpenFiles)
+				}
+				currentReport, err := readReport(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				freshReport, err := readReport(cleanPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				currentRule, freshRule := findTargetRule(t, &currentReport, namingRule), findTargetRule(t, &freshReport, namingRule)
+				if !reflect.DeepEqual(currentRule.Evidence, freshRule.Evidence) {
+					t.Fatalf("новые доказательства не совпадают: %+v / %+v", currentRule.Evidence, freshRule.Evidence)
+				}
 			}
 		})
 	}
@@ -324,6 +334,21 @@ func logRefreshComparison(t *testing.T, refresh NameProgressState, clean *NamePr
 	}
 }
 
+func recordRefreshEvidence(t *testing.T, root, path string, entry Evidence) NameEvidenceBatchResult {
+	t.Helper()
+	body, err := json.Marshal([]Evidence{entry})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := filepath.Join(t.TempDir(), "evidence.json")
+	write(t, input, string(body))
+	result, err := RecordNameEvidenceBatch(root, path, "XR-1", input, "", "")
+	if err != nil || !result.Saved || len(result.Issues) != 0 || result.Progress == nil {
+		t.Fatalf("запись доказательства на стенде обновления: %+v, %v", result, err)
+	}
+	return result
+}
+
 func refreshAssignmentFixture(t *testing.T) (string, string, Evidence) {
 	t.Helper()
 	root, path := fixture(t)
@@ -347,15 +372,6 @@ func refreshAssignmentFixture(t *testing.T) (string, string, Evidence) {
 		return ""
 	}
 	entry := nameNewEntry(ref, "chosen.value")
-	body, err := json.Marshal([]Evidence{entry})
-	if err != nil {
-		t.Fatal(err)
-	}
-	input := filepath.Join(t.TempDir(), "evidence.json")
-	write(t, input, string(body))
-	result, err := RecordNameEvidenceBatch(root, path, "XR-1", input, "", "")
-	if err != nil || !result.Saved || len(result.Issues) != 0 {
-		t.Fatalf("исходное доказательство: %+v, %v", result, err)
-	}
+	recordRefreshEvidence(t, root, path, entry)
 	return root, path, entry
 }

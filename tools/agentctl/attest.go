@@ -212,13 +212,6 @@ func cmdAttest(root, id, signingSocket string) (string, error) {
 	if len(targets) == 0 {
 		return "", errors.New("нет открытых проверок записи или результата")
 	}
-	assignment, err := newSessionID()
-	if err != nil {
-		return "", err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-	defer cancel()
-	req := runtimeRequest{Assignment: assignment, Role: roleReview, Task: id, Commit: commit, Model: v.Model, Harness: v.Via, Effort: v.Effort, Targets: targets}
 	record, err := stage.Load(stage.Path(stage.Home(), policy.Root, id))
 	if err != nil {
 		return "", err
@@ -228,18 +221,51 @@ func cmdAttest(root, id, signingSocket string) (string, error) {
 		return "", err
 	}
 	authors := stage.CircleAuthors(strings.Split(string(card), "\n"), record.Stages)
-	evidence, err := observeRuntime(ctx, policy.Observer, req, authors...)
-	if err != nil {
-		return "", err
-	}
-	result, err := reviewaudit.AttestRuntime(root, id, commit, policy.Runner, targets, evidence, func(data []byte) (string, error) {
-		return signRuntimePayload(ctx, policy.PublicKey, signingSocket, data)
+	request := runtimeRequest{Role: roleReview, Task: id, Commit: commit, Model: v.Model, Harness: v.Via, Effort: v.Effort, Targets: targets}
+	return runAttestBatches(request, policy.Runner, func(ctx context.Context, batch runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
+		evidence, err := observeRuntime(ctx, policy.Observer, batch, authors...)
+		if err != nil {
+			return reviewaudit.NameEvidenceBatchResult{}, err
+		}
+		return reviewaudit.AttestRuntime(root, batch.Task, batch.Commit, policy.Runner, batch.Targets, evidence, func(data []byte) (string, error) {
+			return signRuntimePayload(ctx, policy.PublicKey, signingSocket, data)
+		})
 	})
-	if err != nil {
-		return "", err
+}
+
+const runtimeBatchTimeout = 30 * time.Minute
+
+func runAttestBatches(request runtimeRequest, runner string, run func(context.Context, runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error)) (string, error) {
+	batches := reviewaudit.RuntimeBatches(request.Targets)
+	confirmed := 0
+	var failures []error
+	for i, targets := range batches {
+		batch := request
+		batch.Targets = targets
+		assignment, err := newSessionID()
+		if err != nil {
+			failures = append(failures, fmt.Errorf("партия %d: создание назначения: %w", i+1, err))
+			continue
+		}
+		batch.Assignment = assignment
+		ctx, cancel := context.WithTimeout(context.Background(), runtimeBatchTimeout)
+		result, err := run(ctx, batch)
+		cancel()
+		if err == nil && !result.Saved {
+			err = fmt.Errorf("пакет независимой проверки отклонён: %v", result.Issues)
+		}
+		if err != nil {
+			if len(targets) == 1 {
+				err = fmt.Errorf("%q / %s: %w", targets[0].Object, targets[0].Check, err)
+			}
+			failures = append(failures, fmt.Errorf("партия %d: %w", i+1, err))
+			continue
+		}
+		confirmed += result.Submitted
 	}
-	if !result.Saved {
-		return "", fmt.Errorf("пакет независимой проверки отклонён: %v", result.Issues)
+	if err := errors.Join(failures...); err != nil {
+		// main prints only the error on failure, including partial results.
+		return "", fmt.Errorf("%s: подтверждено %d из %d наблюдений для %s\n%w", request.Task, confirmed, len(request.Targets), request.Commit, err)
 	}
-	return fmt.Sprintf("%s: проверяющий %s подтвердил %d наблюдений для %s. Дальше taskctl review audit-check %s", id, policy.Runner, result.Submitted, commit, id), nil
+	return fmt.Sprintf("%s: проверяющий %s подтвердил %d наблюдений для %s. Дальше taskctl review audit-check %s", request.Task, runner, confirmed, request.Commit, request.Task), nil
 }

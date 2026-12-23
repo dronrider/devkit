@@ -61,6 +61,11 @@ func TestAttestRuntimeRecordsBothVersions(t *testing.T) {
 
 func TestAgentctlAttestRecordsIndependentObservation(t *testing.T) {
 	root, path, key, previous, targets, packet := runtimeAttestationFixture(t)
+	runRuntimeFixtureCLI(t, root, path, key, previous, targets, packet)
+}
+
+func runRuntimeFixtureCLI(t *testing.T, root, path, key, previous string, targets []RuntimeTarget, packet []Evidence) {
+	t.Helper()
 	write(t, filepath.Join(root, "docs", "TASKS.md"), `## In progress
 
 | ID | Задача | Тип | P | R | Цена | Ссылка |
@@ -352,7 +357,7 @@ func runtimeAttestationFixture(t *testing.T) (root, path, key, commit string, ta
 	} else {
 		targets = actual
 	}
-	want := []RuntimeTarget{{writeTarget.Object, "writes"}, {resultObject, "result"}}
+	want := []RuntimeTarget{{Object: writeTarget.Object, Check: "writes"}, {Object: resultObject, Check: "result"}}
 	if !slices.Equal(targets, want) {
 		t.Fatalf("назначение = %v, ожидалось %v", targets, want)
 	}

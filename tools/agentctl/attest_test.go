@@ -4,15 +4,100 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/stage"
 )
+
+func TestAttestBatchesContinueAfterFailure(t *testing.T) {
+	request := runtimeRequest{
+		Role: roleReview, Task: "XR-1", Commit: strings.Repeat("a", 40),
+		Model: "reviewer", Harness: "fixture", Effort: "high",
+		Targets: []reviewaudit.RuntimeTarget{
+			{Object: "code.go:3#openRecord", Check: "writes"},
+			{Object: "code.go:9#readRecord", Check: "result"},
+			{Object: "link.go:5#publishProfile", Check: "writes", Observation: "hard_link_publication", Location: "link.go:7"},
+			{Object: "link.go:10#publishOther", Check: "writes", Observation: "hard_link_publication", Location: "link.go:12"},
+			{Object: "link.go:15#publishIndex", Check: "writes", Observation: "hard_link_publication", Location: "link.go:17"},
+		},
+	}
+	want := reviewaudit.RuntimeBatches(request.Targets)
+	if len(want) != 4 {
+		t.Fatalf("ожидалась одна общая и три отдельные партии: %v", want)
+	}
+	offline := errors.New("наблюдатель недоступен")
+	assignments := make(map[string]bool)
+	var prior context.Context
+	calls, confirmed := 0, 0
+	msg, err := runAttestBatches(request, "runner", func(ctx context.Context, req runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
+		index := calls
+		calls++
+		if index >= len(want) || !slices.Equal(req.Targets, want[index]) {
+			t.Fatalf("состав партии %d: %v", calls, req.Targets)
+		}
+		if req.Task != request.Task || req.Commit != request.Commit || req.Role != request.Role ||
+			req.Model != request.Model || req.Harness != request.Harness || req.Effort != request.Effort {
+			t.Fatalf("изменилась основа назначения: %+v", req)
+		}
+		if req.Assignment == "" || assignments[req.Assignment] {
+			t.Fatalf("партии нужно отдельное назначение: %+v", req)
+		}
+		assignments[req.Assignment] = true
+		deadline, ok := ctx.Deadline()
+		remaining := time.Until(deadline)
+		if !ok || remaining <= 0 || remaining > runtimeBatchTimeout || prior != nil && !errors.Is(prior.Err(), context.Canceled) {
+			t.Fatalf("неверный срок партии %d", calls)
+		}
+		prior = ctx
+		switch index {
+		case 0:
+			return reviewaudit.NameEvidenceBatchResult{}, offline
+		case 1:
+			return reviewaudit.NameEvidenceBatchResult{Submitted: len(req.Targets), Issues: []reviewaudit.NameEvidenceBatchIssue{{Message: "контроль не различает"}}}, nil
+		}
+		confirmed += len(req.Targets)
+		return reviewaudit.NameEvidenceBatchResult{Saved: true, Submitted: len(req.Targets)}, nil
+	})
+	if calls != len(want) || !errors.Is(prior.Err(), context.Canceled) {
+		t.Fatalf("завершено партий: %d из %d", calls, len(want))
+	}
+	if msg != "" || !errors.Is(err, offline) {
+		t.Fatalf("частичный итог должен идти через ошибку CLI: %q, %v", msg, err)
+	}
+	for _, part := range []string{"подтверждено " + strconv.Itoa(confirmed) + " из 5", "наблюдатель недоступен", "контроль не различает"} {
+		if !strings.Contains(err.Error(), part) {
+			t.Errorf("в частичном итоге нет %q: %v", part, err)
+		}
+	}
+}
+
+func TestAttestBatchesPreserveLegacySuccessOutput(t *testing.T) {
+	request := runtimeRequest{Task: "XR-1", Commit: strings.Repeat("a", 40), Targets: []reviewaudit.RuntimeTarget{
+		{Object: "code.go:3#openRecord", Check: "writes"},
+		{Object: "code.go:9#readRecord", Check: "result"},
+	}}
+	calls := 0
+	msg, err := runAttestBatches(request, "runner", func(_ context.Context, batch runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
+		calls++
+		if !slices.Equal(batch.Targets, request.Targets) {
+			t.Fatalf("прежний пакет разделён: %v", batch.Targets)
+		}
+		return reviewaudit.NameEvidenceBatchResult{Saved: true, Submitted: len(batch.Targets)}, nil
+	})
+	want := "XR-1: проверяющий runner подтвердил 2 наблюдений для " + request.Commit + ". Дальше taskctl review audit-check XR-1"
+	if err != nil || msg != want || calls != 1 {
+		t.Fatalf("прежний итог изменился: %q, %v, партий %d", msg, err, calls)
+	}
+}
 
 func TestReviewAttestationIsBoundToAssignment(t *testing.T) {
 	dir := t.TempDir()

@@ -189,24 +189,32 @@ func checkNameEvidence(root, reportPath, output, base, id string, rule Rule) err
 	return errors.Join(issues...)
 }
 
+func checkNameRuntimeWriteWire(e Evidence, words []string) error {
+	pair := e.ObjectComparison
+	p, w := pair.Proof, e.WriteEvidence
+	if e.Check != "writes" || e.Result != "checked" || w == nil || e.ResultEvidence != nil {
+		return fmt.Errorf("proof.runtime: укажите checked для writes и заполните write_evidence")
+	}
+	if w.Callback != nil || w.File != nil || w.Python != nil || w.Channel != nil || len(w.Calls) != 0 || p.Assignment != nil || p.Reference != nil ||
+		p.API != nil || p.CLI != nil || p.Effect != nil || p.Setting != nil || p.SQL != nil || len(p.Guards) != 0 ||
+		p.Type != "" || pair.EquivalentAt != "" || pair.EquivalentFlow != nil {
+		return fmt.Errorf("proof.runtime: используйте одну форму доказательства записи")
+	}
+	if err := checkNameWord(w.Word, words); err != nil {
+		return err
+	}
+	if err := checkExpectedObject(pair.Expected, *w.Word, words); err != nil {
+		return err
+	}
+	return nil
+}
+
 func checkNameEntry(e Evidence, declaration string, words []string, source *evidenceSource) error {
 	if pair := e.ObjectComparison; pair != nil && pair.Proof != nil && pair.Proof.Runtime != nil {
 		if e.Check == "result" {
 			return checkNameRuntimeResult(e, declaration, words, source)
 		}
-		p, w := pair.Proof, e.WriteEvidence
-		if e.Check != "writes" || e.Result != "checked" || w == nil || e.ResultEvidence != nil {
-			return fmt.Errorf("proof.runtime: укажите checked для writes и заполните write_evidence")
-		}
-		if w.Callback != nil || w.File != nil || w.Python != nil || w.Channel != nil || len(w.Calls) != 0 || p.Assignment != nil || p.Reference != nil ||
-			p.API != nil || p.CLI != nil || p.Effect != nil || p.Setting != nil || p.SQL != nil || len(p.Guards) != 0 ||
-			p.Type != "" || pair.EquivalentAt != "" || pair.EquivalentFlow != nil {
-			return fmt.Errorf("proof.runtime: используйте одну форму доказательства записи")
-		}
-		if err := checkNameWord(w.Word, words); err != nil {
-			return err
-		}
-		if err := checkExpectedObject(pair.Expected, *w.Word, words); err != nil {
+		if err := checkNameRuntimeWriteWire(e, words); err != nil {
 			return err
 		}
 		return checkNameRuntimeWrite(e, declaration, source)

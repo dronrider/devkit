@@ -1,0 +1,23 @@
+[detect]
+env = "OPENCODE"
+bin = "opencode"
+
+[rules]
+mode = "embed"
+
+[delegate]
+mode = "none"
+
+[hooks]
+protocol = "opencode"
+
+[skills]
+dir = "~/.config/opencode/skills"
+format = "claude-code"
+discovery = "auto"
+
+[continuation]
+adapter = "opencode"
+modes = ["standalone"]
+
+[quota]

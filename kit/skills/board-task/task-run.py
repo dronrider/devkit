@@ -2694,10 +2694,12 @@ class Pipeline:
     def pause(self):
         return self.secs(PAUSE_ENV, PASS_PAUSE)
 
-    def preflight(self, first=True):
+    def preflight(self, first=True, managed_plan=False):
         """Строка доски перед заказом прохода. Возврат это секция строки, а
         конец работы отсюда уходит стопом. Слепая оболочка не должна поднимать
-        голову вслепую, а закрытой задаче голова не нужна вовсе."""
+        голову вслепую, а закрытой задаче голова не нужна вовсе.
+        После первого подтверждённого прохода сохранённого плана дашборд
+        проверяет готовность к приёмке, поскольку у Check ещё может быть verify."""
         # Ярус разворачивается в модель один раз на прогон: конвейер идёт
         # одним весом, а отказ «такого яруса нет» человек обязан увидеть
         # сразу, а не после первого сожжённого прохода.
@@ -2719,7 +2721,7 @@ class Pipeline:
             # ответила отказом, и долбить проходами поверх вопроса нельзя
             # (DK-839).
             why, reason = "вопрос человеку ждёт ответа", "wait_human"
-        elif self.waits_user(said, sect):
+        elif not managed_plan and self.waits_user(said, sect):
             if (first and self.check_kind(said, sect) == MIXED_KIND
                     and (self.order or "").startswith(DEBT_ORDER)):
                 return sect
@@ -2766,7 +2768,7 @@ class Pipeline:
         managed = False
         plan_wait_started = None
         while True:
-            sect = self.preflight(first=n == 1)
+            sect = self.preflight(first=n == 1, managed_plan=managed)
             audit_order = (self.review_order(self.preflight_card, sect)
                            if next_audit_order is None and not managed else next_audit_order)
             order = self.initial_order() if n == 1 else self.again

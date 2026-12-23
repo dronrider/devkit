@@ -24,6 +24,8 @@ type Event struct {
 	MessageID        string `json:"message_id,omitempty"`
 	Text             string `json:"text,omitempty"`
 	DeliveryState    string `json:"delivery_state,omitempty"`
+	Deferred         bool   `json:"deferred,omitempty"`
+	BeginDelivery    bool   `json:"begin_delivery,omitempty"`
 	EvidenceID       string `json:"evidence_id,omitempty"`
 	EnvironmentState string `json:"environment_state,omitempty"`
 	FinishReason     string `json:"finish_reason,omitempty"`
@@ -38,12 +40,13 @@ type Turn struct {
 }
 
 type Request struct {
-	Version int      `json:"version"`
-	Op      string   `json:"op"`
-	Source  Source   `json:"source"`
-	Binding *Binding `json:"binding,omitempty"`
-	Event   *Event   `json:"event,omitempty"`
-	Reason  string   `json:"reason,omitempty"`
+	Version       int      `json:"version"`
+	Op            string   `json:"op"`
+	Source        Source   `json:"source"`
+	Binding       *Binding `json:"binding,omitempty"`
+	Event         *Event   `json:"event,omitempty"`
+	Reason        string   `json:"reason,omitempty"`
+	ClaimDelivery bool     `json:"claim_delivery,omitempty"`
 }
 
 type Assignment struct {
@@ -53,10 +56,12 @@ type Assignment struct {
 }
 
 type Delivery struct {
-	AssignmentID string `json:"assignment_id"`
-	State        string `json:"state"`
-	Attempt      int    `json:"attempt"`
-	EvidenceID   string `json:"evidence_id,omitempty"`
+	AssignmentID  string `json:"assignment_id"`
+	State         string `json:"state"`
+	Attempt       int    `json:"attempt"`
+	EvidenceID    string `json:"evidence_id,omitempty"`
+	ClaimRequired bool   `json:"claim_required,omitempty"`
+	ClaimPending  bool   `json:"claim_pending,omitempty"`
 }
 
 type Question struct {

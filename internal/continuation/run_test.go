@@ -142,7 +142,7 @@ func TestDoubleResultAndUnknownDelivery(t *testing.T) {
 }
 
 func TestHandoffKeepsQuestionAndStopFencesResult(t *testing.T) {
-	engine, root := fixture(t, step("push", "pushed", "manual"))
+	engine, root := fixture(t, step("push", "merged", "manual"))
 	d, err := plannext.Decide(root, taskID)
 	if err != nil {
 		t.Fatal(err)
@@ -345,5 +345,73 @@ func TestProfileNamesInvalidMode(t *testing.T) {
 	supported, err := Supports(dir, codex)
 	if err == nil || !strings.Contains(err.Error(), "modes") || !strings.Contains(err.Error(), "standalnoe") || supported {
 		t.Fatalf("профиль: поддержка %t, ошибка %v", supported, err)
+	}
+}
+
+func TestOpenCodeDefersOfferBeforeSending(t *testing.T) {
+	engine, root := fixture(t, step("migration", "слово", "auto"))
+	binding := call(t, engine, root, opencode, "bind", nil, nil).Binding
+	first := call(t, engine, root, opencode, "event", binding, result("result", "completed", nil))
+	if first.Outcome != "dispatch" {
+		t.Fatal(first)
+	}
+	ev := &Event{Kind: "delivery", ID: "defer", AssignmentID: first.Assignment.ID, Attempt: first.Assignment.Attempt,
+		DeliveryState: "not_delivered", EvidenceID: "preflight", Deferred: true}
+	if got := call(t, engine, root, opencode, "event", binding, ev); got.Outcome != "bound" || got.Delivery != nil || got.Assignment != nil {
+		t.Fatalf("unsent offer was retained or retried: %+v", got)
+	}
+	next := call(t, engine, root, opencode, "event", binding, result("next", "clarification", nil))
+	if next.Outcome != "dispatch" || next.Assignment.ID == first.Assignment.ID {
+		t.Fatalf("native clarification did not issue a fresh assignment: %+v", next)
+	}
+	call(t, engine, root, opencode, "event", binding, &Event{Kind: "delivery", ID: "lost",
+		AssignmentID: next.Assignment.ID, Attempt: next.Assignment.Attempt, DeliveryState: "unknown"})
+	ev.ID, ev.AssignmentID, ev.Attempt = "wrong-defer", next.Assignment.ID, next.Assignment.Attempt
+	if got := call(t, engine, root, opencode, "event", binding, ev); got.Outcome != "ignored" {
+		t.Fatalf("unknown HTTP acceptance treated as unsent: %+v", got)
+	}
+	if got := call(t, engine, root, opencode, "status", nil, nil); got.Delivery == nil || got.Delivery.State != "unknown" {
+		t.Fatalf("unknown acceptance lost: %+v", got)
+	}
+}
+
+func TestOpenCodeRestoresOnlyUnclaimedOffer(t *testing.T) {
+	engine, root := fixture(t, step("migration", "слово", "auto"))
+	binding := call(t, engine, root, opencode, "bind", nil, nil).Binding
+	first, err := engine.Handle(root, taskID, Request{Version: 1, Op: "event", Source: opencode,
+		Binding: binding, ClaimDelivery: true, Event: result("result", "completed", nil)})
+	if err != nil || first.Outcome != "dispatch" {
+		t.Fatalf("first assignment: %+v %v", first, err)
+	}
+	status := call(t, engine, root, opencode, "status", nil, nil)
+	if status.Delivery == nil || !status.Delivery.ClaimRequired || status.Delivery.State != "offered" {
+		t.Fatalf("offer lacks durable delivery boundary: %+v", status)
+	}
+	recover := &Event{Kind: "delivery", ID: "recover-before", AssignmentID: first.Assignment.ID,
+		Attempt: first.Assignment.Attempt, DeliveryState: "not_delivered", EvidenceID: "last-actual-answer"}
+	second := call(t, engine, root, opencode, "event", binding, recover)
+	if second.Outcome != "dispatch" || second.Assignment.ID != first.Assignment.ID || second.Assignment.Attempt != 2 {
+		t.Fatalf("pre-SDK restart did not restore the same offer: %+v", second)
+	}
+	begin := &Event{Kind: "delivery", ID: "begin", AssignmentID: second.Assignment.ID, Attempt: second.Assignment.Attempt,
+		DeliveryState: "unknown", EvidenceID: "sdk-message-id", BeginDelivery: true}
+	claim := call(t, engine, root, opencode, "event", binding, begin)
+	if claim.ReasonCode != "delivery_started" || claim.Delivery.State != "unknown" || !claim.Delivery.ClaimPending {
+		t.Fatalf("started SDK request not recorded: %+v", claim)
+	}
+	last := call(t, engine, root, opencode, "status", nil, nil)
+	if last.Delivery == nil || last.Delivery.EvidenceID != begin.EvidenceID {
+		t.Fatalf("request intent not durable: %+v", last)
+	}
+	recover.ID, recover.Attempt = "recover-after", second.Assignment.Attempt
+	if got := call(t, engine, root, opencode, "event", binding, recover); got.Outcome != "ignored" {
+		t.Fatalf("started delivery retried without evidence: %+v", got)
+	}
+	begin.ID = "another-client"
+	if got := call(t, engine, root, opencode, "event", binding, begin); got.Outcome != "ignored" {
+		t.Fatalf("duplicate SDK request allowed: %+v", got)
+	}
+	if got := call(t, engine, root, opencode, "resume", nil, nil); got.Outcome != "wait" {
+		t.Fatalf("unknown delivery should wait for actual history: %+v", got)
 	}
 }

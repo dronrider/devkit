@@ -504,6 +504,7 @@ func boardSectionIDs(t *testing.T, text, key string) []string {
 // сумму R и бакет P пересчитывает taskctl, а Backlog переставляется по рангу.
 func TestTaskPatchRowAndRank(t *testing.T) {
 	e, c, gitLog := tasksEnv(t)
+	assertPublication := boardPublicationFixture(t, e, gitLog, false)
 
 	resp := doReq(t, c, "PATCH", taskURL(e, "XR-002", ""),
 		`{"title": "Вторая, переписанная", "cost": "L", "r_parts": [75, null, null, null, null]}`)
@@ -556,6 +557,7 @@ func TestTaskPatchRowAndRank(t *testing.T) {
 			t.Errorf("в вызовах git нет %q: %s", want, git)
 		}
 	}
+	assertPublication()
 }
 
 // Экран задачи получает заказ headless-сессии дословно, той же строкой, что
@@ -928,20 +930,20 @@ func TestTaskEditAuthAndOrigin(t *testing.T) {
 // названа полем note.
 func TestTaskPatchPushFailureNamed(t *testing.T) {
 	e, c, gitLog := tasksEnv(t)
-	writeScript(t, e.bin, "git", fmt.Sprintf(
-		"echo \"$@\" >> %q\ncase \"$3\" in\npush)\n  echo 'нет доступа к origin' >&2; exit 1;;\nesac\nexit 0", gitLog))
+	assertPublication := boardPublicationFixture(t, e, gitLog, true)
 
 	resp := doReq(t, c, "PATCH", taskURL(e, "XR-002", ""), `{"cost": "S"}`)
 	text := body(t, resp)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("правка при сломанном push: %d %s", resp.StatusCode, text)
 	}
-	if !strings.Contains(text, "git push не прошёл") || !strings.Contains(text, "нет доступа к origin") {
+	if !strings.Contains(text, "пуш доски не прошёл") || !strings.Contains(text, "не принята") || !strings.Contains(text, "нет доступа к origin") {
 		t.Errorf("провал пуша не назван: %s", text)
 	}
 	if got := taskRowField(t, getTask(t, c, e, "XR-002"), "cost"); got != "S" {
 		t.Errorf("правка пропала вместе с провалом пуша: %v", got)
 	}
+	assertPublication()
 }
 
 // Поправка на баг это шкала RANKING.md, а не свободное поле: у типа task

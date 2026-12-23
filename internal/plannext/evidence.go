@@ -199,7 +199,7 @@ func (s *task) publication() outcome {
 	case "no":
 		return transition(Stopped, "publication_denied", "Пользователь отклонил публикацию этого состава.", "Чтобы заново запросить согласие на тот же состав, вызвать shipctl push --renew.")
 	default:
-		q := transition(Question, "publication_confirmation", r.Text, "Ответить на запрос в разговоре задачи.")
+		q := transition(Question, "publication_confirmation", r.Text, "Ответить новой репликой «да» или «нет» на указанный состав.")
 		q.subject, q.request = subject, &Request{Kind: "publication", Ref: r.ID}
 		return q
 	}

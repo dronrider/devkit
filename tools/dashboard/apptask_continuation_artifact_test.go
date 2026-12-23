@@ -86,9 +86,15 @@ func TestAppTaskContinuationInstalledArtifact(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(rawText, `"way":"dup"`) {
 		t.Fatalf("duplicate %d %s", code, rawText)
 	}
-	code, rawText = appTaskSay(t, e, c, sid, "parallel", "")
-	if code != http.StatusConflict {
-		t.Fatalf("parallel %d %s", code, rawText)
+	const followUp = "Уточнение во время исходного хода."
+	for _, way := range []string{"appserver", "dup"} {
+		code, rawText = appTaskSay(t, e, c, sid, followUp, "artifact-follow-up")
+		if code != http.StatusOK || !strings.Contains(rawText, `"way":"`+way+`"`) {
+			t.Fatalf("follow-up %d %s, expected %s", code, rawText, way)
+		}
+	}
+	if code, started := appTaskStart(t, e, c); code != http.StatusConflict {
+		t.Fatalf("second task run %d %+v", code, started)
 	}
 	restart()
 	c = e.loggedClient(t)
@@ -130,8 +136,12 @@ func TestAppTaskContinuationInstalledArtifact(t *testing.T) {
 	if strings.Count(log, "start ") != 1 || strings.Count(log, "resume th-1") != 3 || strings.Count(log, "turn high") != 4 {
 		t.Fatalf("thread or automatic passes: %s", log)
 	}
-	exact := 0
+	exact, steered := 0, 0
 	for _, line := range strings.Split(log, "\n") {
+		if raw, ok := strings.CutPrefix(line, "steer "); ok {
+			assertAppFollowUp(t, raw, "turn-1", followUp)
+			steered++
+		}
 		if raw, ok := strings.CutPrefix(line, "input "); ok {
 			var input []map[string]string
 			json.Unmarshal([]byte(raw), &input)
@@ -140,8 +150,8 @@ func TestAppTaskContinuationInstalledArtifact(t *testing.T) {
 			}
 		}
 	}
-	if exact != 1 {
-		t.Fatalf("full message delivered %d times: %s", exact, log)
+	if exact != 1 || steered != 1 {
+		t.Fatalf("full message delivered %d times, follow-up steered %d times: %s", exact, steered, log)
 	}
 	last := strings.LastIndex(log, "policy ")
 	for _, want := range []string{`"approvalPolicy": "on-request"`, `"approvalsReviewer": "auto_review"`, `"sandbox": "workspace-write"`} {
@@ -152,7 +162,7 @@ func TestAppTaskContinuationInstalledArtifact(t *testing.T) {
 	if state := readFile(t, filepath.Join(e.proj, "task-state")); state != "in-progress" {
 		t.Fatalf("task unexpectedly closed: %s", state)
 	}
-	t.Log("PASS artifact: legacy migration, actual daemon restart, same thread/model, full message once, permissions RPC, own delegate, foreign/parallel refusal, stop and one-pass release on open task")
+	t.Log("PASS artifact: legacy migration, actual daemon restart, same thread/model, full message once, permissions RPC, own delegate, one steer in the original turn, duplicate and parallel-run refusal, stop and one-pass release on open task")
 }
 
 func TestAppTaskContinuationInstalledProfilesArtifact(t *testing.T) {

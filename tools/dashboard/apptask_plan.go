@@ -1,11 +1,14 @@
 package main
 
 import (
+	"crypto/rand"
 	"fmt"
 	"path/filepath"
+	"time"
 
 	"github.com/dronrider/devkit/internal/continuation"
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/taskhead"
 	"github.com/dronrider/devkit/internal/taskstate"
 )
@@ -46,6 +49,9 @@ func (s *server) appTaskPlanOrder(a *appTask, c *appChat, order string, queued a
 		return "", nil, err
 	}
 	if snapshot == nil {
+		if a.planBinding != nil {
+			return "", nil, fmt.Errorf("сохранённый план задачи %s отсутствует", a.task)
+		}
 		return order, nil, nil
 	}
 	a.planPass = true
@@ -108,10 +114,10 @@ func (s *server) appTaskPlanOrder(a *appTask, c *appChat, order string, queued a
 				return "", nil, err
 			}
 		}
-		if res.Question != nil {
+		if question := appTaskReplyQuestion(res, queued); question != "" {
 			_, err := a.continuation("event", res.Binding, &continuation.Event{
 				Kind: "reply", ID: "queued:" + queued.ID, MessageID: queued.ID,
-				QuestionID: res.Question.ID, Text: queued.Text,
+				QuestionID: question, Text: queued.Text,
 			})
 			if err != nil {
 				return "", nil, err
@@ -225,6 +231,18 @@ func (s *server) appTaskPlanNote(a *appTask, res continuation.Response) {
 	if res.Stage != "" {
 		text = "[" + res.Stage + "] " + text
 	}
+	if res.Question != nil && res.Question.Kind == "publication" && res.Binding != nil {
+		code := rand.Text()[:12]
+		text += "\nОтветьте «да " + code + "» или «нет " + code + "» в этом чате."
+		it := reply{Role: "note", Text: text, Time: s.now().UTC().Format(time.RFC3339),
+			App: &appFeedEvent{Method: "devkit/publicationQuestion", Item: map[string]any{
+				"id": res.Binding.RunID + "/" + res.Question.ID, "question": res.Question.ID, "code": code,
+			}}}
+		if err := s.appFeedAppend(a.sid, []reply{it}); err != nil {
+			s.logf("запрос публикации %s не записался в разговор %s: %v", res.Question.ID, a.sid, err)
+		}
+		return
+	}
 	if res.Resume != "" {
 		text += " " + res.Resume
 	}
@@ -246,4 +264,39 @@ func (s *server) appTaskPlanPause(a *appTask) error {
 		return state.Save()
 	}
 	return nil
+}
+
+// A typed code in the original chat refers to the notice already in its feed.
+func (s *server) appTaskPublicationQuestion(sid, text string) string {
+	_, code := publication.AddressedReply(text)
+	if code == "" {
+		return ""
+	}
+	notice := ""
+	for _, item := range s.appFeedRead(sid) {
+		if item.Role != "note" || item.App == nil || item.App.Method != "devkit/publicationQuestion" ||
+			item.App.Item["code"] != code {
+			continue
+		}
+		id, _ := item.App.Item["id"].(string)
+		if notice != "" || id == "" {
+			return ""
+		}
+		notice = id
+	}
+	return notice
+}
+
+func appTaskReplyQuestion(res continuation.Response, queued appTaskMessage) string {
+	if res.Question == nil {
+		return ""
+	}
+	if res.Question.Kind == "publication" {
+		if res.Binding == nil || queued.PublicationQuestion != res.Binding.RunID+"/"+res.Question.ID {
+			return ""
+		}
+	} else if queued.PublicationQuestion != "" {
+		return ""
+	}
+	return res.Question.ID
 }

@@ -78,7 +78,8 @@ func (e *Event) validate() error {
 	case "environment":
 		ok = strings.TrimSpace(e.Reason) != "" && (e.EnvironmentState == "blocked" || e.EnvironmentState == "unavailable")
 	}
-	if !ok {
+	if !ok || e.Deferred && (e.Kind != "delivery" || e.DeliveryState != "not_delivered") ||
+		e.BeginDelivery && (e.Kind != "delivery" || e.DeliveryState != "unknown" || e.EvidenceID == "") {
 		return fmt.Errorf("неполное или неизвестное событие %q", e.Kind)
 	}
 	return nil
@@ -282,6 +283,9 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 	if err != nil {
 		return Response{}, err
 	}
+	if q.Source.Adapter == "opencode" && q.ClaimDelivery && res.Outcome == "dispatch" && r.Delivery != nil {
+		r.Delivery.ClaimRequired = true
+	}
 	if r.RunID != "" && res.Outcome != "ignored" {
 		err = write(path, r)
 	}
@@ -363,7 +367,7 @@ func (e Engine) apply(root, id string, q Request, d plannext.Decision, r *run, g
 				}
 				return r.view(d), nil
 			}
-			return r.codexStop(d), nil
+			return r.noteQuestion(r.codexStop(d), q.Event), nil
 		}
 		if (q.Event.Kind == "checkpoint" || q.Event.Kind == "input_start" || q.Event.Kind == "start_turn" || q.Event.Kind == "retired") && q.Source.Mode != "managed" {
 			return ignored("Отметку транспорта принимает только управляемый запуск."), nil
@@ -376,7 +380,11 @@ func (e Engine) apply(root, id string, q Request, d plannext.Decision, r *run, g
 			r.Active, r.Delivery, r.Dispatch, r.Turn = false, nil, nil, nil
 			return r.view(d), nil
 		}
-		return e.event(root, id, q.Event, d, r)
+		res, err := e.event(root, id, q.Event, d, r)
+		if err == nil && (q.Event.Kind == "result" || q.Event.Kind == "wake") {
+			res = r.noteQuestion(res, q.Event)
+		}
+		return res, err
 	default:
 		return Response{}, fmt.Errorf("неподдерживаемая операция")
 	}

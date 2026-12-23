@@ -1,6 +1,7 @@
 package publication
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -166,6 +167,31 @@ func questionText(root string, s Snapshot) string {
 	return text + "\nКоммиты\n" + commits
 }
 
+var ErrExplicitDecision = errors.New("нужен ID запроса и явное решение yes или no")
+
+// AddressedReply parses a decision that quotes the code printed with a chat notice.
+func AddressedReply(text string) (decision, code string) {
+	fields := strings.Fields(text)
+	if len(fields) != 2 {
+		return "", ""
+	}
+	switch strings.ToLower(fields[0]) {
+	case "yes", "да":
+		decision = "yes"
+	case "no", "нет":
+		decision = "no"
+	default:
+		return "", ""
+	}
+	code = strings.ToUpper(fields[1])
+	if len(code) != 12 || strings.IndexFunc(code, func(r rune) bool {
+		return !(r >= 'A' && r <= 'Z' || r >= '2' && r <= '7')
+	}) >= 0 {
+		return "", ""
+	}
+	return decision, code
+}
+
 // Reply records a decision for the current snapshot. The caller verifies
 // who supplied the answer. A later Publish checks the remote again.
 func Reply(root, id, messageID, answer string) error {
@@ -176,7 +202,7 @@ func Reply(root, id, messageID, answer string) error {
 		answer = "no"
 	}
 	if id == "" || messageID == "" || (answer != "yes" && answer != "no") {
-		return fmt.Errorf("нужен ID запроса и явное решение yes или no")
+		return ErrExplicitDecision
 	}
 	dir, unlock, err := lock(root)
 	if err != nil {

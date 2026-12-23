@@ -13,8 +13,8 @@ import (
 )
 
 // Заведение задачи и черновика. Стенд тот же, что у правки строки: настоящий
-// taskctl на фикстурной доске, git исполняемой фикстурой. Сверка идёт файлом,
-// а не ответом ручки: черновик обязан лечь в накопитель, строка на доску.
+// taskctl на фикстурной доске. Проверка публикации использует локальный
+// bare origin. Проверки читают черновик в накопителе и задачу на доске.
 
 // newResp читает ответ ручки заведения разобранным: клиенту из него нужен ID.
 func newResp(t *testing.T, resp *http.Response, what string) map[string]any {
@@ -37,6 +37,7 @@ func newResp(t *testing.T, resp *http.Response, what string) map[string]any {
 // заголовок, дальше пустая строка и тело подразделами формы TASKFORM.md.
 func TestDraftCreate(t *testing.T) {
 	e, c, gitLog := tasksEnv(t)
+	assertPublication := boardPublicationFixture(t, e, gitLog, false)
 	drafts := filepath.Join(e.proj, "docs", "tasks", "drafts")
 	if _, err := os.Stat(drafts); !os.IsNotExist(err) {
 		t.Fatalf("накопитель черновиков уже есть до первой записи: %v", err)
@@ -73,6 +74,7 @@ func TestDraftCreate(t *testing.T) {
 			t.Errorf("в вызовах git нет %q: %s", want, git)
 		}
 	}
+	assertPublication()
 }
 
 // Текст едет на вход подпроцесса, а не аргументом: аргументом мысль из одного

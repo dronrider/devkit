@@ -147,12 +147,7 @@ func TestRefreshKeepsVerifiedStaticEvidenceAcrossIndependentGoChange(t *testing.
 	if progress.Refresh == nil || len(progress.Refresh.Checks) != 1 || progress.Refresh.Checks[0].Result != "reused" {
 		t.Fatalf("нет причины переноса в audit-progress: %+v", progress.Refresh)
 	}
-	cleanRoot := filepath.Join(t.TempDir(), "project")
-	gitT(t, root, "clone", "--quiet", "--shared", "--", root, cleanRoot)
-	cleanPath, err := Path(cleanRoot, "XR-1", true)
-	if err != nil {
-		t.Fatal(err)
-	}
+	cleanRoot, cleanPath := cleanRefreshFixture(t, root)
 	begin = time.Now()
 	if _, err := Create(cleanRoot, cleanPath, "XR-1", r.BaseSHA, false); err != nil {
 		t.Fatal(err)
@@ -167,11 +162,7 @@ func TestRefreshKeepsVerifiedStaticEvidenceAcrossIndependentGoChange(t *testing.
 	if err != nil || !recorded.Saved || len(recorded.Issues) != 0 {
 		t.Fatalf("доказательство чистого аудита: %+v, %v", recorded, err)
 	}
-	t.Logf("перенос одной записи занял %s; пустой снимок и запись той же проверки заняли %s", refreshTime, time.Since(begin))
-	if got := recorded.Progress; got == nil || got.TargetsTotal != progress.TargetsTotal || got.Closed != progress.Closed ||
-		got.Missing != progress.Missing || got.Rejected != progress.Rejected || got.Pending != progress.Pending {
-		t.Fatalf("счётчики переноса и чистого аудита расходятся: %+v / %+v", progress, got)
-	}
+	logRefreshComparison(t, progress, recorded.Progress, refreshTime, time.Since(begin), 1)
 	cleanReport, err := readReport(cleanPath)
 	if err != nil {
 		t.Fatal(err)
@@ -263,7 +254,9 @@ func TestRefreshReopensEvidenceWhenItsInputsChange(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root, path, _ := refreshAssignmentFixture(t)
 			tc.edit(t, root, path)
+			begin := time.Now()
 			out, err := Create(root, path, "XR-1", "", true)
+			refreshTime := time.Since(begin)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -283,7 +276,51 @@ func TestRefreshReopensEvidenceWhenItsInputsChange(t *testing.T) {
 				report.Refresh.Checks[0].Result != want || report.Refresh.Checks[0].Reason == "" {
 				t.Fatalf("потеряна причина перепроверки: %+v", report.Refresh)
 			}
+			if tc.name == "indirect helper" {
+				progress, err := NameProgress(root, path, "XR-1", "", "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				cleanRoot, cleanPath := cleanRefreshFixture(t, root)
+				begin = time.Now()
+				if _, err := Create(cleanRoot, cleanPath, "XR-1", report.BaseSHA, false); err != nil {
+					t.Fatal(err)
+				}
+				cleanTime := time.Since(begin)
+				clean, err := NameProgress(cleanRoot, cleanPath, "XR-1", "", "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				logRefreshComparison(t, progress, &clean, refreshTime, cleanTime, 0)
+				if !reflect.DeepEqual(progress.OpenFiles, clean.OpenFiles) {
+					t.Fatalf("списки открытых подпроверок расходятся: %+v / %+v", progress.OpenFiles, clean.OpenFiles)
+				}
+			}
 		})
+	}
+}
+
+func cleanRefreshFixture(t *testing.T, root string) (string, string) {
+	t.Helper()
+	cleanRoot := filepath.Join(t.TempDir(), "project")
+	gitT(t, root, "clone", "--quiet", "--shared", "--", root, cleanRoot)
+	cleanPath, err := Path(cleanRoot, "XR-1", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cleanRoot, cleanPath
+}
+
+func logRefreshComparison(t *testing.T, refresh NameProgressState, clean *NameProgressState, refreshTime, cleanTime time.Duration, records int) {
+	t.Helper()
+	if clean == nil || clean.TargetsTotal != refresh.TargetsTotal || clean.Closed != refresh.Closed ||
+		clean.Missing != refresh.Missing || clean.Rejected != refresh.Rejected || clean.Pending != refresh.Pending {
+		t.Fatalf("счётчики обновления и чистого аудита расходятся: %+v / %+v", refresh, clean)
+	}
+	t.Logf("обновление %s, чистый снимок с %d новыми записями %s; закрыто %d из %d, незаполнено %d",
+		refreshTime, records, cleanTime, refresh.Closed, refresh.TargetsTotal, refresh.Missing)
+	for _, check := range refresh.Refresh.Checks {
+		t.Logf("%s / %s: %s (%s)", check.Object, check.Check, check.Result, check.Reason)
 	}
 }
 

@@ -64,7 +64,11 @@ func (e Engine) event(root, id string, ev *Event, d plannext.Decision, r *run) (
 		if !r.matchesTurn(ev) {
 			return ignored("Окончание относится к другому ходу или поручению."), nil
 		}
-		if r.Turn != nil && r.Turn.Completed {
+		failedOpenCodeTurn := r.Owner.Adapter == "opencode" && r.Hold != nil &&
+			r.Hold.ReasonCode == "environment_unavailable" && r.Delivery != nil &&
+			r.Delivery.EvidenceID == ev.TurnID
+		if r.Turn != nil && r.Turn.Completed || failedOpenCodeTurn {
+			r.Retired = r.Retired || failedOpenCodeTurn
 			r.Turn, r.Delivery, r.Dispatch = nil, nil, nil
 		}
 		r.Active = false

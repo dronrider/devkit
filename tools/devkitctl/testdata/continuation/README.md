@@ -1,7 +1,8 @@
 # Локальная проверка продолжения задачи
 
 Сценарий запускает три клиентских входа devkit на временных досках. Нужны
-Python 3.9+, Git, Go, Codex CLI и OpenCode 1.18.15. Проверен Codex CLI 0.180.0-alpha.5. Клиенты и скомпилированные утилиты должны быть доступны
+Python 3.9+, Git, Go, Codex CLI и OpenCode 1.18.15. Проверен Codex CLI
+0.180.0-alpha.5. Клиенты и скомпилированные утилиты должны быть доступны
 из PATH. Пакеты Python и вход в модельную подписку не требуются.
 
 Из корня devkit соберите утилиты проверяемой версии и запустите все шесть
@@ -32,6 +33,15 @@ python3 -B tools/devkitctl/testdata/continuation/matrix.py --bin "$bin" --restar
 конвейер после подготовительного `shipctl start`. Ключ `--restart`
 проверяет перезапуск OpenCode с восстановлением той же исходной сессии.
 
+Для проверки потери первого вывода Stop в самостоятельном Codex
+выберите ручную строку с дополнительной подменой на границе вывода
+хука. Стенд проверит, что реплика без кода оставляет запрос открытым,
+а следующий Stop снова показывает вопрос с кодом.
+
+```sh
+DK1845_DROP_CODEX_PUBLICATION_NOTICE=1 python3 -B tools/devkitctl/testdata/continuation/matrix.py --bin "$bin" --case codex-false
+```
+
 ## Транспортные регрессии OpenCode
 
 Запускайте нужные варианты отдельными строками. Выданное, но ещё не
@@ -46,6 +56,7 @@ python3 -B tools/devkitctl/testdata/continuation/matrix.py --bin "$bin" --openco
 python3 -B tools/devkitctl/testdata/continuation/matrix.py --bin "$bin" --opencode-regression missing-notice
 python3 -B tools/devkitctl/testdata/continuation/matrix.py --bin "$bin" --opencode-regression restart-before-sdk
 python3 -B tools/devkitctl/testdata/continuation/matrix.py --bin "$bin" --opencode-regression restart-after-sdk
+python3 -B tools/devkitctl/testdata/continuation/matrix.py --bin "$bin" --opencode-regression environment-error
 ```
 
 - `clarification` открывает пользовательский ход между выдачей и вызовом SDK.
@@ -62,6 +73,9 @@ python3 -B tools/devkitctl/testdata/continuation/matrix.py --bin "$bin" --openco
 - `restart-after-sdk` убивает тестовый сервер после фактического приёма,
   но до записи подтверждения. Повторный сервер сверяет исходный ход
   по истории и продолжает со следующего этапа.
+- `environment-error` возвращает HTTP 401 от локальной модели на этапе
+  тестов. Проверяются запись причины и условия возобновления в исходной
+  сессии, отсутствие следующего запроса и продолжение по явной реплике.
 
 Эти команды входят в сценарий `taskctl rehearse DK-1845`. Обкатка
 берёт код из коммита, собирает утилиты дерева и запускает каждую строку

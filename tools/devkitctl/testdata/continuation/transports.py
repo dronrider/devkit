@@ -113,6 +113,9 @@ def model_server(case):
                 require(decision["state"] == "ready" and decision["step_key"] == stage, (stage, decision))
                 if case.regression == "resume" and stage == "tests" and not case.model_held.is_set():
                     return ("held", "Тесты ещё выполняются.")
+                if case.regression == "environment-error" and stage == "tests" and not case.model_held.is_set():
+                    case.model_held.set()
+                    return ("error", "Fixture provider rejects the first test turn")
                 case.action(stage)
                 return ("text", MARKER + " " + stage)
             if TAKE in latest or case.entry == "dashboard" and latest == f"Выполни {TASK}":
@@ -130,6 +133,14 @@ def model_server(case):
 
         def sse(self, mode, n, outgoing):
             kind, value = outgoing
+            if kind == "error":
+                body = json.dumps({"error": {"message": value, "type": "invalid_request_error"}}).encode()
+                self.send_response(401)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
@@ -311,6 +322,21 @@ def opencode(case, model_port, plugin):
                 require(len(case.model.read_text().splitlines()) == 3, "abort added a model request")
                 send(sid, f"devkit resume {TASK}", background=True)
                 wait_until(lambda: owned != status().get("binding"), case, "resume did not replace the stopped binding")
+            elif regression == "environment-error":
+                wait_until(case.model_held.is_set, case, "provider did not return HTTP 401")
+                wait_until(lambda: status().get("reason_code") == "environment_unavailable", case,
+                           "OpenCode failed to record the provider error")
+                wait_until(lambda: "Восстановить среду и явно возобновить задачу." in notice(), case,
+                           "OpenCode failed to show how to resume")
+                stopped = status()
+                require(stopped["stage"] == "tests" and not stopped.get("delivery"), stopped)
+                expected = f"{TASK}\ntests\nOpenCode сообщил об ошибке выполнения."
+                require(notice().count(expected) == 1, "failed turn notice missing or repeated")
+                require(any(row["info"].get("error") for row in history(sid)), "no real provider error in history")
+                require(len(case.model.read_text().splitlines()) == 3, "stopped turn triggered another model request")
+                owned = stopped["binding"]
+                send(sid, f"devkit resume {TASK}", background=True)
+                wait_until(lambda: owned != status().get("binding"), case, "failed turn prevented resume")
             elif regression == "clarification":
                 wait_until(lambda: signal_file("before-sdk").exists(), case, "offer barrier missing")
                 require(status().get("delivery", {}).get("state") == "offered", "no outstanding offer at the barrier")

@@ -12,6 +12,9 @@ const sessionPattern = /^ses_[0-9a-zA-Z]+$/;
 const messagePattern = /^msg_([0-9a-f]{12})[0-9a-zA-Z]+$/;
 const sameBinding = (a, b) => a?.run_id === b?.run_id && a?.project_id === b?.project_id && !!a;
 const pathFor = (sid) => ({ path: { id: sid } });
+const clientStopped = (outcome) => outcome?.outcome === "stopped" &&
+  ["explicit_stop", "environment_unavailable"].includes(outcome.reason_code);
+const failureReason = "OpenCode сообщил об ошибке выполнения.";
 
 function agentctl(directory, task, request) {
   return new Promise((resolve, reject) => {
@@ -183,7 +186,7 @@ export const DevkitContinuation = async ({ client, directory }) => {
       const currentNotice = noticeFor(record, current);
       if (!sameBinding(current.binding, record.binding) || currentNotice?.key !== expected.key ||
           currentNotice.text !== expected.text ||
-          current.delivery && current.reason_code !== "explicit_stop") return false;
+          current.delivery && !clientStopped(current)) return false;
     }
     if (history.at(-1)?.info.id !== lastID || !await idle(sid) ||
         state.epoch !== epoch || state.blocked) return false;
@@ -359,15 +362,15 @@ export const DevkitContinuation = async ({ client, directory }) => {
       if (outcome.outcome === "dispatch") return deliver(sid, next, outcome, last, input, epoch);
       return show(sid, next, outcome, last.id, epoch);
     }
-    if (status?.reason_code === "explicit_stop" && status.outcome === "stopped") {
+    if (clientStopped(status)) {
       if (!last || last.sessionID !== sid) return true;
       const parent = history.find(({ info }) => info.id === record.delivery?.messageID);
       const completed = correlatedInput(parent, record.delivery) && history.findLast(({ info }) =>
         info.sessionID === sid && info.role === "assistant" && info.time?.completed &&
-        info.parentID === parent.info.id);
+        info.parentID === parent.info.id && (status.reason_code === "explicit_stop" || info.error));
       if (status.delivery && completed) {
         await sendEvent(sid, record, {
-          kind: "turn_end", event_id: "stopped/" + completed.info.id, turn_id: parent.info.id,
+          kind: "turn_end", event_id: status.reason_code + "/" + completed.info.id, turn_id: parent.info.id,
           assignment_id: record.delivery.id, attempt: record.delivery.attempt,
         });
       }
@@ -393,7 +396,14 @@ export const DevkitContinuation = async ({ client, directory }) => {
         });
         return show(sid, record, stopped, last.id, epoch);
       }
-      return !last.error && (!last.finish || last.finish === "tool-calls");
+      if (last.error) {
+        await sendEvent(sid, record, {
+          kind: "environment", event_id: "error/" + last.id,
+          environment_state: "unavailable", reason: failureReason,
+        });
+        return true;
+      }
+      return !last.finish || last.finish === "tool-calls";
     }
     if (status.delivery && !marked) return !!record.delivery && input.info.id < record.delivery.messageID;
     if (!marked && !userText(input)) return false;
@@ -537,8 +547,9 @@ export const DevkitContinuation = async ({ client, directory }) => {
           await sendEvent(sid, record, {
             kind: "environment", event_id: props.id || randomUUID(),
             environment_state: blocked ? "blocked" : "unavailable",
-            reason: "Событие OpenCode " + event.type,
+            reason: blocked ? "Событие OpenCode " + event.type : failureReason,
           });
+          if (!blocked) scheduleObservation(sid, "error");
         });
       } else if (event.type === "question.replied" || event.type === "question.rejected" ||
                  event.type === "permission.replied") {

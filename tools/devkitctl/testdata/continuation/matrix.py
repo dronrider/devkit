@@ -17,8 +17,8 @@ HERE = Path(__file__).resolve().parent
 TASK = "XR-005"
 CHANNELS = ("dashboard", "codex", "opencode")
 NATIVE_REGRESSIONS = ("clarification", "lost-receipt", "resume", "missing-notice",
-                      "restart-before-sdk", "restart-after-sdk")
-NATIVE_EXTRA_CALLS = {"clarification": 1, "resume": 2, "missing-notice": 1}
+                      "restart-before-sdk", "restart-after-sdk", "environment-error")
+NATIVE_EXTRA_CALLS = {"clarification": 1, "resume": 2, "missing-notice": 1, "environment-error": 2}
 STEPS = ("migration", "tests", "review", "ship", "push", "deploy", "verify")
 TAKE = f"Возьми в работу задачу {TASK}"
 YES = "да"

@@ -375,6 +375,37 @@ func TestOpenCodeDefersOfferBeforeSending(t *testing.T) {
 	}
 }
 
+func TestOpenCodeFailureClosesOnlyTheRecordedTurn(t *testing.T) {
+	engine, root := fixture(t, step("tests", "слово", "auto"))
+	binding := call(t, engine, root, opencode, "bind", nil, nil).Binding
+	first := call(t, engine, root, opencode, "event", binding, result("first", "initial", nil))
+	if first.Outcome != "dispatch" || first.Assignment == nil {
+		t.Fatal(first)
+	}
+	assignment := first.Assignment
+	call(t, engine, root, opencode, "event", binding, &Event{
+		Kind: "delivery", ID: "accept", AssignmentID: assignment.ID, Attempt: assignment.Attempt,
+		DeliveryState: "accepted", EvidenceID: "recorded",
+	})
+	call(t, engine, root, opencode, "event", binding, &Event{
+		Kind: "environment", ID: "error", EnvironmentState: "unavailable", Reason: "Ошибка OpenCode.",
+	})
+	ended := &Event{Kind: "turn_end", ID: "foreign-end", TurnID: "foreign",
+		AssignmentID: assignment.ID, Attempt: assignment.Attempt}
+	if got := call(t, engine, root, opencode, "event", binding, ended); got.Delivery == nil {
+		t.Fatalf("foreign turn closed the active delivery: %+v", got)
+	}
+	ended.ID, ended.TurnID = "recorded-end", "recorded"
+	if got := call(t, engine, root, opencode, "event", binding, ended); got.Delivery != nil ||
+		got.Outcome != "stopped" || got.ReasonCode != "environment_unavailable" {
+		t.Fatalf("failed assigned turn did not settle in the stopped state: %+v", got)
+	}
+	if got := call(t, engine, root, opencode, "resume", nil, nil); got.Outcome != "dispatch" ||
+		got.Stage != "tests" || got.Binding == nil || got.Binding.RunID == binding.RunID {
+		t.Fatalf("explicit resume did not reissue the failed test stage: %+v", got)
+	}
+}
+
 func TestOpenCodeRestoresOnlyUnclaimedOffer(t *testing.T) {
 	engine, root := fixture(t, step("migration", "слово", "auto"))
 	binding := call(t, engine, root, opencode, "bind", nil, nil).Binding

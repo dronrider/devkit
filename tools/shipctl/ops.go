@@ -1252,7 +1252,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	}
 	if p.Train {
 		if train, _, err := trainTasks(root, main, b); err == nil {
-			warns = append(warns, trainWarnings(root, main, branch, p.ID, train)...)
+			warns = append(warns, trainWarnings(root, main, branch, b, p.ID, train)...)
 		}
 	}
 	warn := ""

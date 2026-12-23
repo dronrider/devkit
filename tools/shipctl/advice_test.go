@@ -225,6 +225,9 @@ func TestTrainCriteriaWarnings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(msg, "публикация отдельной командой shipctl push") {
+		t.Fatalf("подсказка слияния не показывает границу публикации: %q", msg)
+	}
 	if !strings.Contains(msg, "цена XR-001 это L") {
 		t.Fatalf("нет предупреждения про цену: %q", msg)
 	}

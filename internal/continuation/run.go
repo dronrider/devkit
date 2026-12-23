@@ -323,6 +323,7 @@ func (e Engine) apply(root, id string, q Request, d plannext.Decision, r *run, g
 		retired := r.Retired
 		r.bind(d, q.Source, false)
 		if d.State == plannext.Ready && d.Progress == previous && (outstanding || retired && operation(d)) {
+			r.Progress, r.Retired = previous, true
 			r.hold("stopped", "unverified_result", "Прежний клиент принял поручение, но результат этапа не подтверждён.", "Сверить фактический результат и явно возобновить задачу.")
 		}
 		return r.issue(d), nil

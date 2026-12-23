@@ -274,3 +274,34 @@ func TestManagedFirstTurnAndStopRetirement(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestRepeatedRetirementDoesNotRepeatUnverifiedPublication(t *testing.T) {
+	engine, root := fixture(t, step("push", "pushed", "manual"))
+	d, err := plannext.Decide(root, taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := plannext.Operation{
+		StepKey: "push", PlanRevision: *d.PlanRevision, State: plannext.Ready,
+		Code: "approval_recorded", Message: "Разрешён сохранённый состав.",
+		Resume:  "Сверить состав перед операцией.",
+		Subject: &plannext.Subject{Kind: "publication", Ref: "fixture-candidate"},
+	}
+	if err := plannext.SetOperation(root, taskID, op); err != nil {
+		t.Fatal(err)
+	}
+	b := call(t, engine, root, dashboard, "bind", nil, nil).Binding
+	if r := call(t, engine, root, dashboard, "event", b, &Event{Kind: "start_turn", ID: "first"}); r.Outcome != "dispatch" {
+		t.Fatal(r)
+	}
+	call(t, engine, root, dashboard, "stop", b, nil)
+	for _, id := range []string{"retired-1", "retired-1", "retired-2"} {
+		call(t, engine, root, dashboard, "event", b, &Event{Kind: "retired", ID: id})
+	}
+	for i := 0; i < 2; i++ {
+		r := call(t, engine, root, dashboard, "resume", nil, nil)
+		if r.Outcome != "stopped" || r.ReasonCode != "unverified_result" {
+			t.Fatal(r)
+		}
+	}
+}

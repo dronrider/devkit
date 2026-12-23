@@ -19,7 +19,7 @@ import uuid
 SCRIPT = Path(__file__).resolve()
 DEVKIT = SCRIPT.parents[3]
 TASK = "XR-005"
-EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "Interrupt")
+HOOK_TIMEOUTS = {"SessionStart": 15, "UserPromptSubmit": 15, "Stop": 2430, "Interrupt": 3}
 RECOVERY = "--recover" in sys.argv[1:]
 INTERRUPT = "--interrupt" in sys.argv[1:]
 DISABLE = "--disable" in sys.argv[1:]
@@ -42,7 +42,7 @@ def answer(text):
 
 
 def tool_call(number, command, workdir, approve=True):
-    arguments = {"cmd": command, "workdir": str(workdir), "login": False}
+    arguments = {"cmd": command, "workdir": str(workdir), "login": False, "yield_time_ms": 30000}
     if approve:
         arguments.update(
             sandbox_permissions="require_escalated",
@@ -198,7 +198,7 @@ class AppServer:
         if result["errors"]:
             raise RuntimeError(result["errors"])
         entries = [hook for hook in result["hooks"] if hook["command"] == command]
-        assert len(entries) == len(EVENTS), entries
+        assert len(entries) == len(HOOK_TIMEOUTS), entries
         return entries
 
     def thread(self, project, ephemeral=True):
@@ -492,8 +492,8 @@ def main():
         command = shell("hook")
         hooks_file = codex_home / "hooks.json"
         hooks_file.write_text(json.dumps({"hooks": {
-            event: [{"hooks": [{"type": "command", "command": command, "timeout": 2430 if event == "Stop" else 3}]}]
-            for event in EVENTS
+            event: [{"hooks": [{"type": "command", "command": command, "timeout": HOOK_TIMEOUTS[event]}]}]
+            for event in HOOK_TIMEOUTS
         }}))
         with app_server(artifacts, project, env) as server:
             hooks = server.hooks(project, command)
@@ -539,7 +539,7 @@ def main():
 
 
 def timeout(*_):
-    raise TimeoutError("fixture exceeded 60 seconds")
+    raise TimeoutError("fixture exceeded 150 seconds")
 
 
 if __name__ == "__main__":
@@ -550,7 +550,7 @@ if __name__ == "__main__":
         record_fact(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "passed")
         sys.exit()
     signal.signal(signal.SIGALRM, timeout)
-    signal.alarm(60)
+    signal.alarm(150)
     try:
         main()
     finally:

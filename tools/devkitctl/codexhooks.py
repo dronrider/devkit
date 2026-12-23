@@ -11,6 +11,7 @@ import rules
 
 EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "Interrupt")
 COMMAND = "agentctl codex hook"
+TIMEOUTS = {"SessionStart": 15, "UserPromptSubmit": 15, "Stop": 2430, "Interrupt": 3}
 
 
 def registrations(document):
@@ -33,14 +34,14 @@ def registrations(document):
                     raise ValueError("обработчик %s должен быть объектом" % event)
                 if handler.get("type") == "command" and handler.get("command") == COMMAND:
                     found = True
-                    handler = dict(handler, timeout=2430 if event == "Stop" else 3)
+                    handler = dict(handler, timeout=TIMEOUTS[event])
                     handler.pop("async", None)
                 kept.append(handler)
             if kept or not group["hooks"]:
                 handlers.append(dict(group, hooks=kept))
         if not found:
             handlers.append({"hooks": [
-                {"type": "command", "command": COMMAND, "timeout": 2430 if event == "Stop" else 3},
+                {"type": "command", "command": COMMAND, "timeout": TIMEOUTS[event]},
             ]})
         after[event] = handlers
     return dict(document, hooks=after) if after or "hooks" in document else document

@@ -77,6 +77,23 @@ func (e endpoint) run(root string, args ...string) (string, error) {
 	return gitrun.RunRawEnv(root, args, e.env, timeout)
 }
 
+// restoreHistory only fetches from the same endpoint used for publication.
+func (e endpoint) restoreHistory(root, ref string) error {
+	shallow, err := git(root, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return err
+	}
+	if shallow != "true" {
+		return nil
+	}
+	_, fetchErr := e.run(root, "fetch", "--unshallow", "--no-tags", "--no-write-fetch-head", "--", e.name, ref)
+	shallow, err = git(root, "rev-parse", "--is-shallow-repository")
+	if fetchErr != nil || err != nil || shallow != "false" {
+		return fmt.Errorf("не удалось восстановить историю из origin; проверьте доступ и выполните git fetch --unshallow origin")
+	}
+	return nil
+}
+
 func (e endpoint) push(root string, r Record) error {
 	ref := r.Ref
 	timeout, err := gitrun.Timeout()

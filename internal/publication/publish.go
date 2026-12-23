@@ -62,6 +62,11 @@ func Publish(root, ref string, opts Options) (Result, error) {
 	if opts.ExpectedSHA != "" && tip != opts.ExpectedSHA {
 		return Result{}, fmt.Errorf("локальная ветка изменилась после выбора состава")
 	}
+	if tip != base {
+		if err := conn.restoreHistory(root, ref); err != nil {
+			return Result{}, err
+		}
+	}
 	if err := conn.fetchMissing(root, ref, base); err != nil {
 		return Result{}, err
 	}
@@ -70,6 +75,7 @@ func Publish(root, ref string, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	if tip == base {
+		refreshTracking(root, target, ref, base)
 		return Result{Record: rec, Message: "локальная ветка и origin совпадают, пушить нечего"}, nil
 	}
 	shas, kind, err := outgoing(root, base, tip)
@@ -152,8 +158,8 @@ func questionText(root string, s Snapshot) string {
 	return text + "\nКоммиты\n" + commits
 }
 
-// Reply records the decision from the owner of the current conversation.
-// It has no network side effects. A later Publish checks the remote again.
+// Reply records a decision for the current snapshot. The caller verifies
+// who supplied the answer. A later Publish checks the remote again.
 func Reply(root, id, messageID, answer string) error {
 	switch strings.ToLower(strings.TrimSpace(answer)) {
 	case "yes", "да":
@@ -227,6 +233,7 @@ func send(root, dir, target string, conn endpoint, s Snapshot) (Result, error) {
 		return Result{}, err
 	}
 	if confirmed != nil && confirmed.State == "confirmed" {
+		refreshTracking(root, target, s.Ref, observed)
 		return Result{Record: confirmed, Message: fmt.Sprintf("origin/%s принял %s",
 			strings.TrimPrefix(s.Ref, "refs/heads/"), s.PublishedSHA)}, nil
 	}

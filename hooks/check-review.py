@@ -223,7 +223,7 @@ def judge(command, tree):
                 continue
             return "git push", ref
         name = request_of(tokens)
-        if name:
+        if name and PERMIT not in segment:
             # MR уходит из текущей ветки: её пушит и команда, и её судит
             # калитка DK-1324.
             return name, branch_ref(tree)
@@ -234,8 +234,13 @@ def protected_push(tree, ref):
     if not tree or ref not in ("", "refs/heads/main", "refs/heads/master"):
         return False
     common = git_out(tree, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    return (os.path.isfile(os.path.join(tree, "docs", "TASKS.md")) or
-            bool(common) and os.path.isfile(os.path.join(common, "..", "docs", "TASKS.md")))
+    if (os.path.isfile(os.path.join(tree, "docs", "TASKS.md")) or
+            bool(common) and os.path.isfile(os.path.join(common, "..", "docs", "TASKS.md"))):
+        return True
+    if git_out(tree, "rev-list", "-1", "HEAD", "--", "docs/TASKS.md"):
+        return True
+    target = ref.removeprefix("refs/heads/") if ref else ""
+    return bool(target and git_out(tree, "rev-list", "-1", "origin/" + target, "--", "docs/TASKS.md"))
 
 
 def judged(command):

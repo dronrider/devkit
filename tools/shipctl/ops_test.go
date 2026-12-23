@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/trace"
 )
@@ -377,89 +378,83 @@ func writeReviewAudit(t *testing.T, root, id string, board, commit bool) string 
 func TestMergeHappyPath(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg, "")
+	bare := addRemote(t, root)
+	base := gitT(t, bare, "rev-parse", "main")
 	branchWithFix(t, root)
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
+	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Push: true, Deploy: "touch unexpected.marker"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(msg, "предупреждение") {
-		t.Errorf("лишнее предупреждение: %q", msg)
+	if !strings.Contains(msg, "shipctl push") || gitT(t, root, "rev-parse", "--abbrev-ref", "HEAD") != "main" {
+		t.Fatalf("локальное слияние не завершилось на main: %q", msg)
 	}
-	if br := gitT(t, root, "rev-parse", "--abbrev-ref", "HEAD"); br != "main" {
-		t.Fatalf("после merge стоим на %q", br)
+	if gitT(t, bare, "rev-parse", "main") != base {
+		t.Fatal("merge отправил код в origin")
 	}
-	log := gitT(t, root, "log", "--format=%s")
-	if !strings.HasPrefix(log, "docs(tasks): XR-001 в Check") || !strings.Contains(log, "fix: XR-001 правка") {
-		t.Fatalf("история после merge:\n%s", log)
+	if _, err := os.Stat(filepath.Join(root, "unexpected.marker")); !os.IsNotExist(err) {
+		t.Fatal("merge запустил выкат")
+	}
+	if !strings.Contains(gitT(t, root, "log", "--format=%s"), "fix: XR-001 правка") {
+		t.Fatal("нет коммита задачи в локальной main")
 	}
 	if gitT(t, root, "branch", "--list", "xr-001-fix") != "" {
 		t.Error("фичеветка не удалена")
 	}
 	calls, _ := os.ReadFile(callLog)
-	if !strings.Contains(string(calls), "move XR-001 check") {
-		t.Errorf("taskctl move не вызван: %q", calls)
+	if strings.Contains(string(calls), "move XR-001 check") {
+		t.Fatalf("Check записан до публикации и выката: %q", calls)
 	}
 	if got, _ := os.ReadFile(filepath.Join(root, "code.txt")); string(got) != "new\n" {
 		t.Fatalf("правка не доехала до main: %q", got)
 	}
 }
 
-// TestMergeDeployFromConfig: без --deploy команда выката берётся из
-// .devkit/deploy.local (гитигнорнут, поэтому пишется после ветки, untracked
-// и preflight его не считает грязью), катится только при autonomous=true.
-func TestMergeDeployFromConfig(t *testing.T) {
+func TestShipDeployFromConfigAfterPublication(t *testing.T) {
 	t.Parallel()
 	deployed := func(root string) bool {
 		_, err := os.Stat(filepath.Join(root, "deployed.marker"))
 		return err == nil
 	}
-
-	// autonomous=true: shipctl выкатывает сам и пушит сам, без --push. Команда
-	// выката сверяет origin/main с main: маркер появится, только если код уже
-	// запушен на момент деплоя (пуш кода идёт до выката, сервер тянет из origin).
 	root, _ := setup(t, rowInProg, "")
 	bare := addRemote(t, root)
 	branchWithFix(t, root)
 	write(t, root, ".devkit/deploy.local",
 		"deploy = test \"$(git rev-parse origin/main)\" = \"$(git rev-parse main)\" && touch deployed.marker\nautonomous = true\n")
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
-	if err != nil {
-		t.Fatal(err)
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil || deployed(root) {
+		t.Fatalf("локальное слияние запустило выкат: %v", err)
 	}
-	if !deployed(root) || !strings.Contains(msg, "выкат прошёл") {
-		t.Fatalf("автономный выкат до пуша кода или не отработал: %q", msg)
+	msg, err := cmdShip(root, ShipParams{})
+	if err != nil || !deployed(root) || !strings.Contains(msg, "выкачен") {
+		t.Fatalf("выкат не увидел опубликованный код: %q, %v", msg, err)
 	}
-	if !strings.Contains(msg, "код запушен") || !strings.Contains(msg, "доска запушена") {
-		t.Fatalf("автономный merge должен пушить код и доску сам: %q", msg)
-	}
-	if rl := gitT(t, bare, "log", "main", "--format=%s"); !strings.Contains(rl, "fix: XR-001 правка") || !strings.Contains(rl, "docs(tasks): XR-001 в Check") {
-		t.Fatalf("автопуш не уехал в origin:\n%s", rl)
+	if rl := gitT(t, bare, "log", "main", "--format=%s"); !strings.Contains(rl, "fix: XR-001 правка") || !strings.Contains(rl, "XR-001 в Check") {
+		t.Fatalf("код и отметка после выката не попали в origin:\n%s", rl)
 	}
 
-	// autonomous=false: команда есть, но катит пользователь, не shipctl.
 	root, _ = setup(t, rowInProg, "")
-	branchWithFix(t, root)
-	write(t, root, ".devkit/deploy.local", "deploy = touch deployed.marker\nautonomous = false\n")
-	msg, err = cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if deployed(root) || !strings.Contains(msg, "за пользователем") {
-		t.Fatalf("при autonomous=false shipctl катить не должен: %q", msg)
-	}
-
-	// Явный --deploy сильнее конфига с autonomous=false.
-	root, _ = setup(t, rowInProg, "")
+	bare = addRemote(t, root)
+	base := gitT(t, bare, "rev-parse", "main")
 	branchWithFix(t, root)
 	write(t, root, ".devkit/deploy.local", "deploy = touch config.marker\nautonomous = false\n")
-	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Deploy: "touch deployed.marker"}); err != nil {
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
 		t.Fatal(err)
 	}
-	if !deployed(root) {
-		t.Fatal("явный --deploy не выполнен")
+	msg, err = cmdShip(root, ShipParams{Deploy: "touch deployed.marker"})
+	if err != nil || deployed(root) || gitT(t, bare, "rev-parse", "main") != base || !strings.Contains(msg, "Опубликовать") {
+		t.Fatalf("явный --deploy обошёл согласие: %q, %v", msg, err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "config.marker")); err == nil {
-		t.Fatal("при явном --deploy команда конфига не должна запускаться")
+	request, err := publication.CurrentRequest(root)
+	if err != nil || request == nil {
+		t.Fatalf("нет вопроса публикации: %+v, %v", request, err)
+	}
+	if err := publication.Reply(root, request.ID, "fixture", "да"); err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := cmdShip(root, ShipParams{Deploy: "touch deployed.marker"}); err != nil || !deployed(root) {
+		t.Fatalf("явная команда не выполнилась после согласия: %q, %v", msg, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "config.marker")); !os.IsNotExist(err) {
+		t.Fatal("при явном --deploy команда из конфига не должна запускаться")
 	}
 }
 
@@ -502,11 +497,8 @@ func codeCommit(t *testing.T, root, id, file string) {
 	gitT(t, root, "commit", "-qm", "feat: "+id+" фича")
 }
 
-// TestMergeQueueBusy: занятая очередь держит прод, а не main, поэтому
-// одиночный merge не отказывает, а переводит себя в поездной режим (DK-306,
-// решение 3): ветка льётся в main, задача остаётся в In progress и ждёт
-// свободной очереди в поезде. Сессии исполнителя к этому моменту обычно уже
-// нет, и получателя у события освобождения очереди не будет.
+// TestMergeQueueBusy проверяет локальное слияние и запрет выката при
+// занятой очереди.
 func TestMergeQueueBusy(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg, rowCheck)
@@ -517,7 +509,7 @@ func TestMergeQueueBusy(t *testing.T) {
 		t.Fatalf("занятая очередь держит выкат, а не слияние: %v", err)
 	}
 	if !strings.Contains(msg, "очередь занята: XR-009") ||
-		!strings.Contains(msg, "слияние поездное") {
+		!strings.Contains(msg, "удерживает публикацию и выкат") {
 		t.Fatalf("отчёт обязан объяснить отказ от выката: %q", msg)
 	}
 	if !strings.Contains(msg, "в поезде: XR-001") {
@@ -543,7 +535,7 @@ func TestMergeQueueBusy(t *testing.T) {
 		t.Fatalf("с тегом очередь тоже держит выкат, а не слияние: %v", err)
 	}
 	if !strings.Contains(msg, "очередь занята: XR-009") ||
-		!strings.Contains(msg, "слияние поездное") {
+		!strings.Contains(msg, "удерживает публикацию и выкат") {
 		t.Fatalf("с тегом отчёт тоже обязан объяснить отказ от выката: %q", msg)
 	}
 	if !strings.Contains(msg, "в поезде: XR-001") {
@@ -1013,13 +1005,9 @@ func TestTrainMergeAndShip(t *testing.T) {
 		t.Fatalf("в поезде должна быть одна XR-001, без XR-003:\n%s", st)
 	}
 
-	// Одиночный merge при непустом поезде смешал бы выкаты.
+	// Следующее независимое слияние не ждёт публикации первой задачи.
 	branchFor(t, root, "XR-003", "xr-003-fix", "b.txt")
-	if _, err := cmdMerge(root, MergeParams{ID: "XR-003", Test: "true"}); err == nil ||
-		!strings.Contains(err.Error(), "в поезде XR-001") {
-		t.Fatalf("одиночный merge на поезде должен отбиваться: %v", err)
-	}
-	msg, err = cmdMerge(root, MergeParams{ID: "XR-003", Test: "true", Train: true})
+	msg, err = cmdMerge(root, MergeParams{ID: "XR-003", Test: "true"})
 	if err != nil {
 		t.Fatal(err)
 	}

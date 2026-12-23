@@ -95,6 +95,17 @@ func LockLocal(root string) (func(), error) {
 	return unlock, err
 }
 
+// activePublication distinguishes a running sender from a left-over attempt.
+func activePublication(dir string) bool {
+	f, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_RDWR, 0600)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	return errors.Is(err, syscall.EWOULDBLOCK)
+}
+
 func write(dir, name string, value any) error {
 	f, err := os.CreateTemp(dir, ".write-")
 	if err != nil {

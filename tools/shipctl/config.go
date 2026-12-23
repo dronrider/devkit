@@ -40,11 +40,8 @@ type deployPlan struct {
 	timeout    time.Duration
 }
 
-// resolveDeploy решает, что делать с выкатом. Явный --deploy это указание
-// пользователя прямо сейчас, выполняется всегда (пуш тогда за пользователем,
-// по флагу --push). Без флага смотрим конфиг: команду катим сами только при
-// autonomous=true, иначе оставляем её пользователю, показав, что именно
-// запускать.
+// resolveDeploy выбирает команду выката. Явный --deploy меняет команду,
+// а режим согласия на публикацию берётся из настроек проекта.
 func resolveDeploy(root, flag string) (deployPlan, error) {
 	cfg, err := loadDeployConfig(root)
 	if err != nil {

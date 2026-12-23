@@ -494,9 +494,7 @@ func cmdStatus(root string) (string, error) {
 			state = "detached, задачи в работе нет"
 		}
 		line := what + ": " + state + " в " + l.Path
-		// Компоненты, которые задел дифф этой ветки, печатаются тут же, рядом
-		// с самой веткой: то же требование, что у merge (DK-894), только для
-		// предпросмотра до слияния.
+		// Для предпросмотра выпуска показываем компоненты, задетые веткой.
 		if !corp && mainErr == nil && l.Branch != "" && l.Branch != main {
 			if paths, perr := mergeRangePaths(root, main, l.Branch); perr == nil {
 				if cline, cerr := componentsLine(root, paths); cerr != nil {
@@ -674,8 +672,7 @@ func cmdStatus(root string) (string, error) {
 		out = append(out, "человека в Check никто не ждёт: агентские "+strings.Join(agentSmoked, ", ")+" закроет тик devkitctl watch")
 	}
 
-	// Решение по выкату берётся из resolveDeploy, а не из сырого конфига:
-	// иначе status и merge разъезжаются, как только логика меняется.
+	// Status и ship читают настройки выката одной процедурой.
 	plan, err := resolveDeploy(root, "")
 	if err != nil {
 		return "", err
@@ -762,8 +759,10 @@ func pushTag(root string) error {
 	if _, err := git(root, "config", "--get", "remote.origin.url"); err != nil {
 		return nil
 	}
-	if out, err := git(root, "push", "-f", "origin", deployTag); err != nil {
-		return fmt.Errorf("тег %s не запушен (%s), повторить: git push -f origin %s", deployTag, out, deployTag)
+	ref := "refs/tags/" + deployTag
+	if out, err := git(root, "push", "--no-follow-tags", "--no-mirror", "--recurse-submodules=no",
+		"--", "origin", "+"+ref+":"+ref); err != nil {
+		return fmt.Errorf("тег %s не запушен (%s), сверить состояние выката через shipctl status", deployTag, out)
 	}
 	return nil
 }
@@ -1054,11 +1053,8 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Тег точки выката подтягивается до расчёта очереди и состава поезда:
-	// чужой выкат на другой машине уже в origin, а по отставшему тегу его код
-	// попадает в окно deployed..main и роняет слияние воротами strays (DK-1251).
-	// Слияние и так требует свежий origin (freshMain ниже), поэтому недоступный
-	// origin отказывает здесь честной ошибкой, а не неверным составом.
+	// Подтягиваем предыдущую точку выката перед созданием базового тега
+	// первого локального слияния.
 	if !p.retryRegcheck {
 		if err := syncDeployTag(root); err != nil {
 			return "", err
@@ -1422,6 +1418,14 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			}
 		}
 	}
+	if !docsRange {
+		if now, _, err := trainTasks(root, main, b); err == nil && len(now) > 0 {
+			msg = append(msg, "в поезде: "+strings.Join(now, ", "))
+		}
+		if busy, err := checkQueue(root, main, b); err == nil && len(busy) > 0 {
+			msg = append(msg, "очередь занята: "+strings.Join(busy, ", ")+"; она удерживает публикацию и выкат")
+		}
+	}
 	if note := wakeNote(root, false); note != "" {
 		msg = append(msg, note)
 	}
@@ -1575,7 +1579,7 @@ func cmdShip(root string, p ShipParams) (string, error) {
 			strings.Join(left, ", ")))
 	}
 	if len(done) > 0 {
-		// Доска уехала, а по ней считаются очередь и состав.
+		// Доска обновлена локально, по ней пересчитываются очередь и состав.
 		if b, err = loadBoard(root); err != nil {
 			return "", err
 		}
@@ -1636,11 +1640,8 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Раскладка компонентов считает дифф от тега deployed до main (решение
-	// «безветки», DK-894): то же окно, каким trainTasks уже собрал состав
-	// выше, поэтому тег точно есть. Путь мимо раскладки это тот же отказ, что
-	// у merge, но под --drain он не громче обычного предусловия: код ещё не
-	// запушен и не выкачен, чинить конфиг можно тем же тиком следующего захода.
+	// Компоненты определяются по тому же диапазону, что состав поезда.
+	// Ошибка раскладки останавливает его до публикации и выката.
 	var comps []deployComponent
 	if p.Deploy == "" && deploy.autonomous {
 		paths, perr := mergeRangePaths(root, baseSHA, shipSHA)
@@ -1687,9 +1688,10 @@ func cmdShip(root string, p ShipParams) (string, error) {
 	if len(train) > 5 {
 		msg = append(msg, fmt.Sprintf("предупреждение: в поезде %d задач(и), больше 3-5 не копят, регресс без сценария ищется перебором состава", len(train)))
 	}
-	doPush := p.Push || deploy.autonomous
-	if _, err := git(root, "config", "--get", "remote.origin.url"); err == nil || doPush {
-		publication, err := publishMain(root, main, shipSHA, deploy.autonomous, false)
+	_, originErr := git(root, "config", "--get", "remote.origin.url")
+	doPush := p.Push || (originErr == nil && deploy.autonomous)
+	if originErr == nil || p.Push {
+		publication, err := publishMain(root, main, shipSHA, deploy.autonomous, false, p.Deploy != "")
 		if err != nil {
 			return withTail(drainOr(p.Drain, err))
 		}
@@ -1897,17 +1899,17 @@ func finishPendingMoves(root, main string, p ShipParams, b *board) (notes, left 
 		return nil, nil, err
 	}
 	notes = append(notes, fmt.Sprintf("хвост прошлого выката доведён: %s в Check, коммит %s", list, hash))
-	// Коммит доски уезжает в origin сразу: правило доски, а не вежливость,
-	// и вторая машина иначе считает эти строки всё ещё непереведёнными.
-	// Решение о пуше то же, что у самого выката, поэтому автономность
-	// спрашивается у настроек деплоя, а её разбор ниже повторится с отчётом.
+	// После доведения статусов пытаемся синхронизировать чистую доску.
 	doPush := p.Push
 	if d, e := resolveDeploy(root, p.Deploy); e == nil && d.autonomous {
 		doPush = true
 	}
 	if doPush {
-		if _, e := syncBoardPush(root, main); e != nil {
-			notes = append(notes, fmt.Sprintf("пуш доски после доводки перевода не прошёл, повторить git push руками: %v", e))
+		note, err := syncBoardPush(root, main)
+		if err != nil {
+			notes = append(notes, fmt.Sprintf("синхронизация доски после перевода ждёт: %v", err))
+		} else {
+			notes = append(notes, note)
 		}
 	}
 	return notes, left, nil
@@ -2194,9 +2196,8 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 			return "", fmt.Errorf("тесты после отката красные:\n%s", cmdoutFrame(root, "test", out))
 		}
 	}
-	// Автономия действует и на аварийном пути, здесь она нужнее всего: без
-	// пуша отката повторный pull-выкат утащил бы с origin как раз тот код,
-	// который только что откатили.
+	// Открытый запрос согласия удерживает публикацию отката, даже если
+	// включена автономия. Повторный выкат требует опубликованного отката.
 	plan, err := resolveDeploy(root, "")
 	if err != nil {
 		return "", err
@@ -2216,7 +2217,7 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 	}
 	doPush := p.Push || plan.autonomous
 	if _, err := git(root, "config", "--get", "remote.origin.url"); err == nil || doPush {
-		result, err := publishMain(root, main, "", plan.autonomous, false)
+		result, err := publishMain(root, main, "", plan.autonomous, false, false)
 		if err != nil {
 			return "", fmt.Errorf("откат сохранён локально, повторный выкат ждёт публикации: %w", err)
 		}
@@ -2244,9 +2245,8 @@ func cmdRevert(root string, p RevertParams) (string, error) {
 	default:
 		out = append(out, "прод чинится выкатом откатанного "+main+" по плейбуку проекта")
 	}
-	// Повторный выкат это тоже точка выката, тег двигается как в merge и ship.
-	// У задачи из поезда и у документной правки прод не менялся, тег стоит
-	// где стоял.
+	// Повторный выкат двигает deployed по тем же условиям, что ship.
+	// У задачи из поезда и у документной правки версия остаётся прежней.
 	if !inTrain && !docsRevert && hasTag(root) {
 		if _, err := git(root, "tag", "--no-sign", "-f", deployTag, main); err != nil {
 			return "", err

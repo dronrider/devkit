@@ -74,11 +74,11 @@ func cmdPush(root string, p PushParams) (string, error) {
 	}
 	// The publication primitive checks the actual push URL and remote SHA.
 	// Keep the release queue and its pending attempt authoritative.
-	result, err := publishMain(root, main, "", autonomousOn(root), p.Renew)
+	result, err := publishMain(root, main, "", autonomousOn(root), p.Renew, false)
 	return result.Message, err
 }
 
-func publishMain(root, main, expected string, autonomous, renew bool) (publication.Result, error) {
+func publishMain(root, main, expected string, autonomous, renew, explicitDeploy bool) (publication.Result, error) {
 	return publication.Publish(root, "refs/heads/"+main, publication.Options{
 		Autonomous: autonomous, ExpectedSHA: expected, Renew: renew,
 		Validate: func(s *publication.Snapshot) error {
@@ -99,12 +99,12 @@ func publishMain(root, main, expected string, autonomous, renew bool) (publicati
 			if err := guardAttempt(root); err != nil {
 				return err
 			}
-			return publicationTasks(root, s, b)
+			return publicationTasks(root, s, b, explicitDeploy)
 		},
 	})
 }
 
-func publicationTasks(root string, s *publication.Snapshot, b *board) error {
+func publicationTasks(root string, s *publication.Snapshot, b *board, explicitDeploy bool) error {
 	subjects, err := git(root, "log", "--reverse", "--format=%H%x09%s", s.BaseSHA+".."+s.PublishedSHA)
 	if err != nil {
 		return err
@@ -145,9 +145,12 @@ func publicationTasks(root string, s *publication.Snapshot, b *board) error {
 	if len(nonDocsPaths(paths)) == 0 {
 		return nil
 	}
-	comps, err := matchComponents(root, paths)
-	if err != nil {
-		return err
+	var comps []deployComponent
+	if !explicitDeploy {
+		comps, err = matchComponents(root, paths)
+		if err != nil {
+			return err
+		}
 	}
 	s.Apps = componentNames(comps)
 	if len(s.Apps) == 0 {

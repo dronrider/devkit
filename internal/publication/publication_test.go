@@ -201,3 +201,20 @@ func TestRenewDeniedCompositionAndScopeReceipt(t *testing.T) {
 		t.Fatalf("receipt belongs to the old origin: %+v %v", found, err)
 	}
 }
+
+func TestRestoreShallowHistoryBeforeBoardPush(t *testing.T) {
+	root, origin, _ := repo(t)
+	past := commit(t, root, "docs/tasks/XR-005.md", "Board baseline\n", "board baseline")
+	testGit(t, root, "push", "--", "origin", past+":"+mainRef)
+	shallow := filepath.Join(filepath.Dir(root), "shallow")
+	testGit(t, root, "clone", "--template=", "--depth=1", "file://"+origin, shallow)
+	if testGit(t, shallow, "rev-parse", "--is-shallow-repository") != "true" {
+		t.Fatal("control clone is not shallow")
+	}
+	tip := commit(t, shallow, "docs/tasks/XR-005.md", "Board addition\n", "board sync")
+	got := publish(t, shallow, Options{BoardSync: true})
+	if got.Record == nil || got.Record.BaseSHA != past || atOrigin(t, origin) != tip ||
+		testGit(t, shallow, "rev-parse", "--is-shallow-repository") != "false" {
+		t.Fatalf("board sync did not recover missing history: %+v", got)
+	}
+}

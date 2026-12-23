@@ -435,12 +435,8 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 	return suffix, nil
 }
 
-// pushCommit пушит коммит доски и возвращает хвост сообщения. Ветка задачи
-// заводится свежей, upstream у неё нет ни у кого, и голый push на такой ветке
-// отказывает «no upstream»: коммиты ревью оставались локальными и позже
-// вылезали конфликтом ребейза (DK-597). Установка upstream это правка
-// конфигурации ветки, поэтому команда о ней говорит, а не молчит. На
-// отделённой голове ставить нечего, там остаётся прежний пуш со своим отказом.
+// pushCommit синхронизирует чистую доску либо явную ветку задачи.
+// У ветки без upstream назначение фиксируется при первой отправке.
 func pushCommit(root string, git func(args ...string) (string, error)) (string, error) {
 	branch, err := git("symbolic-ref", "--quiet", "HEAD")
 	if err != nil {

@@ -61,6 +61,32 @@ func destination(root string) (string, error) {
 	return target, nil
 }
 
+// refreshTracking updates the usual fetch ref when it follows the actual
+// push destination. A parallel fetch may have moved it farther ahead.
+func refreshTracking(root, target, ref, observed string) {
+	fetch, err := git(root, "remote", "get-url", "--all", "origin")
+	if err != nil {
+		return
+	}
+	if !strings.Contains(fetch, ":") && !filepath.IsAbs(fetch) {
+		fetch = filepath.Join(root, fetch)
+	}
+	if fetch != target {
+		return
+	}
+	tracking := "refs/remotes/origin/" + strings.TrimPrefix(ref, "refs/heads/")
+	previous, _ := git(root, "rev-parse", "--verify", "--quiet", tracking)
+	if previous == observed {
+		return
+	}
+	if previous == "" {
+		previous = strings.Repeat("0", len(observed))
+	} else if _, err := git(root, "merge-base", "--is-ancestor", previous, observed); err != nil {
+		return
+	}
+	git(root, "update-ref", tracking, observed, previous)
+}
+
 func validSHA(sha string) bool {
 	if (len(sha) != 40 && len(sha) != 64) || strings.Trim(sha, "0") == "" {
 		return false
@@ -135,13 +161,21 @@ func CheckHook(root, target, ref, old, tip string) error {
 	}
 	id := os.Getenv("DEVKIT_PUBLICATION_ID")
 	if id != "" {
-		record, err := Read(root, id)
+		dir, err := stateDir(root)
+		if err != nil {
+			return err
+		}
+		record, err := readRecord(dir, id)
 		if err != nil {
 			return err
 		}
 		if record != nil && record.State == "attempting" && record.RemoteKey == key(target) &&
-			record.Ref == ref && record.BaseSHA == old && record.PublishedSHA == tip {
-			return nil
+			record.Ref == ref && record.BaseSHA == old && record.PublishedSHA == tip &&
+			activePublication(dir) {
+			current, err := git(root, "rev-parse", "--verify", ref+"^{commit}")
+			if err == nil && current == tip {
+				return nil
+			}
 		}
 	}
 	return fmt.Errorf("отправка кода в %s требует shipctl push", ref)

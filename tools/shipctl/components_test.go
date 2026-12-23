@@ -11,7 +11,7 @@ import (
 
 // webWorkerCfg это раскладка на два компонента: web и worker, каждый со
 // своим путём и командой-заглушкой, которая оставляет маркер в root. Порядок
-// ключей в файле это порядок, в котором merge и ship катят задетые компоненты.
+// ключей в файле это порядок, в котором ship катит задетые компоненты.
 func webWorkerCfg(root string, workerFails bool) string {
 	worker := "touch " + filepath.Join(root, "worker.marker")
 	if workerFails {
@@ -35,7 +35,7 @@ func componentWorktree(t *testing.T, root, branch string, files map[string]strin
 		write(t, wt, path, content)
 	}
 	gitT(t, wt, "add", ".")
-	gitT(t, wt, "commit", "-qm", "fix: правка "+branch)
+	gitT(t, wt, "commit", "-qm", "fix: "+branchTaskID(wt)+" правка")
 	completeReviewAudit(t, wt, branchTaskID(wt), true)
 	return wt
 }
@@ -94,7 +94,7 @@ func TestStatusComponentsMissingPath(t *testing.T) {
 // TestMergeComponentsHappyPath: диффа задел оба компонента, autonomous=true
 // катит их по очереди в порядке конфига, оба маркера остаются на месте, и
 // задача уезжает в Check.
-func TestMergeComponentsHappyPath(t *testing.T) {
+func TestShipComponentsAfterLocalMerge(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowInProg, "")
 	writeDeployCfg(t, root, webWorkerCfg(root, false))
@@ -105,11 +105,14 @@ func TestMergeComponentsHappyPath(t *testing.T) {
 		"worker/b.go":   "package worker\n",
 	})
 
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	msg, err := cmdShip(root, ShipParams{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "выкат компонентов прошёл: web, worker") {
+	if !strings.Contains(msg, "web, worker") {
 		t.Fatalf("нет отчёта о прогоне компонентов: %q", msg)
 	}
 	for _, marker := range []string{"web.marker", "worker.marker"} {
@@ -126,10 +129,10 @@ func TestMergeComponentsHappyPath(t *testing.T) {
 	}
 }
 
-// TestMergeComponentsStopsOnFirstFailure: worker встаёт вторым по конфигу и
+// TestShipComponentsStopsOnFirstFailure: worker встаёт вторым по конфигу и
 // падает, web к этому моменту уже выкачен и не перезапускается. Отказ
 // называет упавший компонент и то, что уже уехало (решение «двое», DK-894).
-func TestMergeComponentsStopsOnFirstFailure(t *testing.T) {
+func TestShipComponentsStopsOnFirstFailure(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg, "")
 	writeDeployCfg(t, root, webWorkerCfg(root, true))
@@ -140,11 +143,14 @@ func TestMergeComponentsStopsOnFirstFailure(t *testing.T) {
 		"worker/b.go":   "package worker\n",
 	})
 
-	_, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
-	if err == nil {
-		t.Fatal("провал компонента worker должен провалить merge")
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
 	}
-	for _, want := range []string{"worker", "уже выкачены: web", "In progress"} {
+	_, err := cmdShip(root, ShipParams{})
+	if err == nil {
+		t.Fatal("провал компонента worker должен остановить ship")
+	}
+	for _, want := range []string{"worker", "уже выкачены: web"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("в отказе нет %q: %v", want, err)
 		}
@@ -164,10 +170,9 @@ func TestMergeComponentsStopsOnFirstFailure(t *testing.T) {
 	}
 }
 
-// TestMergeRefusesUnmappedPath: диффа задел путь мимо раскладки, autonomous
-// катить нечем, merge отказывает и называет путь и подсказку про ключ, до
-// тестов и ребейза.
-func TestMergeRefusesUnmappedPath(t *testing.T) {
+// TestShipRefusesUnmappedPath: диффа задел путь мимо раскладки, autonomous
+// ship отказывает и называет путь и ключ настройки до публикации.
+func TestShipRefusesUnmappedPath(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg, "")
 	writeDeployCfg(t, root, webWorkerCfg(root, false))
@@ -177,9 +182,12 @@ func TestMergeRefusesUnmappedPath(t *testing.T) {
 		"infra/loader_test.py": "print(1)\n",
 	})
 
-	_, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := cmdShip(root, ShipParams{})
 	if err == nil {
-		t.Fatal("путь мимо раскладки должен отбить merge")
+		t.Fatal("путь мимо раскладки должен остановить выкат")
 	}
 	for _, want := range []string{"infra/loader.py", "deploy.<имя>"} {
 		if !strings.Contains(err.Error(), want) {
@@ -191,14 +199,14 @@ func TestMergeRefusesUnmappedPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(b.sects["in-progress"]) != 1 {
-		t.Fatalf("отказ до слияния не должен трогать доску: %+v", b.sects)
+		t.Fatalf("отказ до выката не должен трогать доску: %+v", b.sects)
 	}
 }
 
-// TestMergeExplicitDeployBypassesComponents: явный --deploy это одна команда
+// TestShipExplicitDeployBypassesComponents: явный --deploy это одна команда
 // пользователя прямо сейчас, раскладка ей не указ, даже если дифф задел путь,
 // для которого нет компонента.
-func TestMergeExplicitDeployBypassesComponents(t *testing.T) {
+func TestShipExplicitDeployBypassesComponents(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg, "")
 	writeDeployCfg(t, root, webWorkerCfg(root, false))
@@ -209,7 +217,10 @@ func TestMergeExplicitDeployBypassesComponents(t *testing.T) {
 	})
 
 	marker := filepath.Join(root, "explicit.marker")
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true", Deploy: "touch " + marker})
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	msg, err := cmdShip(root, ShipParams{Deploy: "touch " + marker})
 	if err != nil {
 		t.Fatalf("явный --deploy не должен спрашивать раскладку: %v", err)
 	}

@@ -9,7 +9,7 @@ import (
 
 func TestShipDeployAttemptRejectsMainDrift(t *testing.T) {
 	root := attemptTrain(t)
-	addRemote(t, root)
+	attachAttemptOrigin(t, root)
 	sha := gitT(t, root, "rev-parse", "main")
 	marker := filepath.Join(root, ".git", "install-count")
 	hook := filepath.Join(root, ".git", "hooks", "pre-push")

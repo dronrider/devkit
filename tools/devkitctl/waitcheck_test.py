@@ -185,6 +185,9 @@ class WaitcheckTest(SandboxCase):
         def observe_release(args, cwd):
             proj = self.where / "proj"
             marker = proj / waitcheck.DEPLOY_MARKER
+            if args == ["taskctl", "-C", str(proj), "rehearse", waitcheck.DEP]:
+                self.assertTrue(waitcheck.raised(self.where / "головы", waitcheck.ARMED))
+                observed.append("rehearse")
             if args == ["shipctl", "-C", str(proj), "ship"]:
                 self.assertFalse(marker.exists())
                 self.assertTrue(waitcheck.raised(self.where / "головы", waitcheck.ARMED),
@@ -196,7 +199,7 @@ class WaitcheckTest(SandboxCase):
 
         rc, out = self.stand("stand-green", sabotage=observe_release)
         self.assertEqual(rc, 0, "три ожидания не прошли:\n%s" % out)
-        self.assertEqual(observed, ["ship", "close"])
+        self.assertEqual(observed, ["rehearse", "ship", "close"])
         for name in ("живое ожидание против воронки", "close и merge поднимают ждущих",
                      "тик добирает пропущенное"):
             self.assertIn("ожидание «%s»: ок" % name, out,

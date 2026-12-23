@@ -513,6 +513,11 @@ def event_wait(cmd_run, proj, home, mode_file, heads_log, devkit):
     marker = proj / DEPLOY_MARKER
     if marker.exists():
         return step("слияние предпосылки запустило выкат до отдельного выпуска", 1, merge_out)
+    # Подъём ждущей строки меняет main после слияния. Обкатываем
+    # предпосылку на составе, который ship проверит перед переводом в Check.
+    rc, out = selfcheck.rehearse_scenario(cmd_run, proj, DEP)
+    if rc != 0:
+        return step("обкатка предпосылки перед выпуском не прошла", rc, out)
     rc, ship_out = cmd_run(["shipctl", "-C", str(proj), "ship"])
     if rc != 0:
         return step("выпуск предпосылки не прошёл", rc, ship_out)

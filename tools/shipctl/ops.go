@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/dronrider/devkit/internal/freshtree"
 	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/merged"
+	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/trace"
@@ -1248,6 +1250,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	if subjects, err := git(root, "log", main+".."+branch, "--format=%s"); err == nil && !strings.Contains(subjects, p.ID) {
 		warns = append(warns, fmt.Sprintf("предупреждение: в коммитах ветки нет %s в subject; очередь, поезд и revert найдут их по записи в файле задачи, но по истории задачу так не собрать", p.ID))
 	}
+	if p.Train {
+		if train, _, err := trainTasks(root, main, b); err == nil {
+			warns = append(warns, trainWarnings(root, main, branch, p.ID, train)...)
+		}
+	}
 	warn := ""
 	if len(warns) > 0 {
 		warn = strings.Join(warns, "\n") + "\n"
@@ -1410,7 +1417,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		msg = append(msg, fmt.Sprintf("ветка меняет только docs/, выката нет; %s в Check, коммит %s", p.ID, hash))
+		msg = append(msg, fmt.Sprintf("поезд задачу не везёт: ветка меняет только docs/; %s в Check, коммит %s", p.ID, hash))
 		if autonomousOn(root) {
 			if note := checkRunNote(root, []string{p.ID}); note != "" {
 				msg = append(msg, note)
@@ -1418,8 +1425,13 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		}
 	}
 	if !docsRange {
-		if now, _, err := trainTasks(root, main, b); err == nil && len(now) > 0 {
-			msg = append(msg, "в поезде: "+strings.Join(now, ", "))
+		if now, _, err := trainTasks(root, main, b); err == nil {
+			if len(now) > 0 {
+				msg = append(msg, "в поезде: "+strings.Join(now, ", "))
+			}
+			if !slices.Contains(now, p.ID) {
+				msg = append(msg, "предупреждение: задача "+p.ID+" слита и не попала в поезд; проверьте запись слияния и последний связанный коммит перед выкатом")
+			}
 		}
 		if busy, err := checkQueue(root, main, b); err == nil && len(busy) > 0 {
 			msg = append(msg, "очередь занята: "+strings.Join(busy, ", ")+"; она удерживает публикацию и выкат")
@@ -1434,6 +1446,9 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	msg = append(msg, "слияние завершено локально; публикация отдельной командой shipctl push")
 	if p.Push || p.Deploy != "" {
 		msg = append(msg, "запрошенный пуш или выкат перенесён на отдельные команды shipctl push и shipctl ship")
+	}
+	if note, ok := plannext.Advice(root, p.ID); ok {
+		msg = append(msg, note)
 	}
 	return strings.Join(msg, "\n"), nil
 }

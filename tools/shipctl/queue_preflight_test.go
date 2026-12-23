@@ -134,8 +134,8 @@ func TestQueueResumesOnFreshRegcheckWithoutNewCommit(t *testing.T) {
 		t.Fatalf("после слияния разлив не должен повторяться: %+v", items)
 	}
 	countRuns(2)
-	if local, remote := gitT(t, root, "rev-parse", "main"), gitT(t, origin, "rev-parse", "main"); local != remote {
-		t.Fatalf("слияние не опубликовано: main %s, origin %s", local, remote)
+	if local, remote := gitT(t, root, "rev-parse", "main"), gitT(t, origin, "rev-parse", "main"); local == remote {
+		t.Fatalf("тик слияний преждевременно опубликовал main: %s", local)
 	}
 	if mark := loadQueue(root).Tasks["XR-001"]; mark != nil {
 		t.Fatalf("после слияния осталась запись ожидания: %+v", mark)

@@ -201,8 +201,8 @@ func TestMergeFromMainWithWorktree(t *testing.T) {
 		t.Fatalf("в отчёте нет уборки worktree: %q", msg)
 	}
 	calls, _ := os.ReadFile(callLog)
-	if !strings.Contains(string(calls), "move XR-001 check") {
-		t.Errorf("taskctl move не вызван: %q", calls)
+	if strings.Contains(string(calls), "move XR-001 check") {
+		t.Errorf("taskctl move вызван до выката: %q", calls)
 	}
 }
 

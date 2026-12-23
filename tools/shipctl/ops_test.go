@@ -859,14 +859,13 @@ func TestStatus(t *testing.T) {
 	if !strings.Contains(msg, "очередь свободна") || !strings.Contains(msg, "без выкаченного кода") {
 		t.Fatalf("status с LLD в Check:\n%s", msg)
 	}
-	// Автономия без команды выката: merge всё равно будет пушить сам, и
-	// status обязан об этом предупредить, а не выглядеть чисто ручным.
+	// Status отличает автоматическую публикацию от настройки установки.
 	write(t, root, ".devkit/deploy.local", "autonomous = true\n")
 	msg, err = cmdStatus(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(msg, "пушит сам") {
+	if !strings.Contains(msg, "публикация автономная") {
 		t.Fatalf("status молчит про автопуш без команды выката:\n%s", msg)
 	}
 }
@@ -934,7 +933,7 @@ func TestRevertAutonomous(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "redeployed.marker")); err != nil {
 		t.Fatalf("повторный выкат до пуша отката или не отработал: %q", msg)
 	}
-	if !strings.Contains(msg, "откат запушен") || !strings.Contains(msg, "повторный выкат прошёл") ||
+	if !strings.Contains(msg, "origin/main принял") || !strings.Contains(msg, "повторный выкат прошёл") ||
 		!strings.Contains(msg, "доска запушена") {
 		t.Fatalf("автономный revert должен пушить и катить сам: %q", msg)
 	}
@@ -1141,9 +1140,8 @@ func TestRevertFromTrain(t *testing.T) {
 	}
 }
 
-// TestTrainTagPushed: тег deployed уезжает в origin и при поездном слиянии
-// (иначе вторая машина не видит поезда и одиночный merge там увезёт чужие
-// правки), и при ship, уже сдвинутым на выкаченный main.
+// Тег после локального слияния остаётся локальным. Ship публикует
+// подтверждённую точку выката и доску.
 func TestTrainTagPushed(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg+rowInProg3, "")
@@ -1157,8 +1155,8 @@ func TestTrainTagPushed(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "shipped.marker")); err == nil {
 		t.Fatal("merge --train не должен катить выкат даже при autonomous=true")
 	}
-	if gitT(t, bare, "rev-parse", "deployed") != gitT(t, root, "rev-parse", "deployed") {
-		t.Fatal("тег после merge --train не уехал в origin")
+	if tags := gitT(t, bare, "tag", "--list", "deployed"); tags != "" {
+		t.Fatal("локальное слияние отправило тег")
 	}
 
 	msg, err := cmdShip(root, ShipParams{})
@@ -1171,14 +1169,13 @@ func TestTrainTagPushed(t *testing.T) {
 	if gitT(t, bare, "rev-parse", "deployed") != gitT(t, root, "rev-parse", "deployed") {
 		t.Fatal("сдвинутый тег после ship не уехал в origin")
 	}
-	if !strings.Contains(msg, "код запушен") || !strings.Contains(msg, "доска запушена") {
-		t.Fatalf("автономный ship должен пушить сам: %q", msg)
+	if remote, local := gitT(t, bare, "rev-parse", "main"), gitT(t, root, "rev-parse", "main"); remote != local {
+		t.Fatalf("после автономного ship не синхронизирована доска: %q", msg)
 	}
 }
 
-// TestTrainStray: задача с кодом в окне выката, выведенная руками из
-// In progress, останавливает и merge, и ship: иначе её непроверенный код
-// уехал бы на прод без Check.
+// Задача с кодом, выведенная из In progress, удерживает выкат поезда
+// до отката или возвращения в работу.
 func TestTrainStray(t *testing.T) {
 	t.Parallel()
 	root, _ := setup(t, rowInProg+rowInProg3, "")
@@ -1265,7 +1262,7 @@ func TestShipTagPushRejected(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "shipped.marker")); err != nil {
 		t.Fatalf("выкат не отработал: %q", msg)
 	}
-	if !strings.Contains(msg, "не запушен") || !strings.Contains(msg, "git push -f origin deployed") {
+	if !strings.Contains(msg, "не запушен") || !strings.Contains(msg, "shipctl status") {
 		t.Fatalf("нет напоминания про тег: %q", msg)
 	}
 	calls, _ := os.ReadFile(callLog)
@@ -1614,9 +1611,15 @@ func TestDeployTagUnderGPGSign(t *testing.T) {
 	if _, err := cmdMerge(root, MergeParams{ID: "XR-003", Test: "true"}); err != nil {
 		t.Fatalf("одиночный merge на существующий тег с включённой подписью: %v", err)
 	}
+	if got := gitT(t, root, "rev-parse", "deployed"); got != afterShip {
+		t.Fatal("локальное слияние сдвинуло точку выката")
+	}
+	if _, err := cmdShip(root, ShipParams{Deploy: "true"}); err != nil {
+		t.Fatalf("второй выкат при включённой подписи: %v", err)
+	}
 	afterMerge := gitT(t, root, "rev-parse", "deployed")
 	if afterMerge == afterShip {
-		t.Fatal("тег deployed не сдвинут одиночным merge при включённой подписи")
+		t.Fatal("второй выкат не сдвинул тег deployed")
 	}
 
 	if _, err := cmdRevert(root, RevertParams{ID: "XR-003"}); err != nil {

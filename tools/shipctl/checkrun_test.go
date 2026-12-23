@@ -32,14 +32,20 @@ const rowMixed = "| XR-001 | Починка бага [приёмка: mixed] | b
 // проверяющего командой taskctl run, с моделью и заказом прогона и отметки
 // smoke, а закрытие оставляет человеку. Раньше подъём шёл бинарём дашборда, и
 // без него строка стояла в Check до захода человека.
-func TestMergeAutonomousRaisesCheckRun(t *testing.T) {
+func TestShipAutonomousRaisesCheckRunAfterLocalMerge(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowMixed, "")
 	writeDeployCfg(t, root, autonomousCfg(root))
 	addRemote(t, root)
 	branchWithFix(t, root)
 
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	if calls := readCalls(t, callLog); strings.Contains(calls, "run XR-001") {
+		t.Fatalf("локальное слияние запустило проверку до выката: %q", calls)
+	}
+	msg, err := cmdShip(root, ShipParams{Drain: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +70,7 @@ func TestMergeAutonomousRaisesCheckRun(t *testing.T) {
 // раскладке это модель, которая вела разработку. Совпадение имён прогон не
 // режет: выкат поднимает проверяющего той же моделью, независимость несёт
 // отдельная сессия, и отчёт называет обе модели для сведения.
-func TestMergeRaisesCheckerOnAuthorModel(t *testing.T) {
+func TestShipRaisesCheckerOnAuthorModel(t *testing.T) {
 	t.Parallel()
 	root, callLog := setup(t, rowMixed, "")
 	writeDeployCfg(t, root, autonomousCfg(root))
@@ -77,7 +83,13 @@ func TestMergeRaisesCheckerOnAuthorModel(t *testing.T) {
 		"\n## Ход работы\n\n- Разработка: субагент модель-base/high по вердикту pick, 2026-09-11 10:00-11:00.\n")
 	branchWithFix(t, root)
 
-	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	if calls := readCalls(t, callLog); strings.Contains(calls, "run XR-001") {
+		t.Fatalf("локальное слияние запустило проверку до выката: %q", calls)
+	}
+	msg, err := cmdShip(root, ShipParams{Drain: true})
 	if err != nil {
 		t.Fatal(err)
 	}

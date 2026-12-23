@@ -46,6 +46,9 @@ func TestMergeRecordsCommits(t *testing.T) {
 		t.Fatalf("в записи ждал один коммит, получил %v", rec)
 	}
 	code := gitT(t, root, "log", "main", "--format=%h", "--grep", "правка без номера")
+	if _, err := cmdShip(root, ShipParams{Deploy: "true"}); err != nil {
+		t.Fatalf("запись слияния не позволила подготовить выкат: %v", err)
+	}
 	if !inRecord(rec, code) {
 		t.Fatalf("записан не тот коммит: %v против %s", rec, code)
 	}
@@ -79,7 +82,7 @@ func TestMergeRecordsCommits(t *testing.T) {
 	if !strings.Contains(msg, "очередь занята: XR-001") {
 		t.Fatalf("очередь должна держаться записью, а не ID в subject: %q", msg)
 	}
-	if !strings.Contains(msg, "слияние поездное") {
+	if !strings.Contains(msg, "удерживает публикацию и выкат") {
 		t.Fatalf("при занятой очереди слияние должно стать поездным: %q", msg)
 	}
 }

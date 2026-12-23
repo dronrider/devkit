@@ -79,7 +79,7 @@ func TestMergeSyncsWindowTree(t *testing.T) {
 	if head := gitT(t, tree, "rev-parse", "HEAD"); head != mainHead {
 		t.Fatalf("копия %s не на свежем main: копия %s, main %s", tree, head, mainHead)
 	}
-	if log := gitT(t, tree, "log", "-1", "--format=%s"); !strings.Contains(log, "XR-001 в Check") {
+	if log := gitT(t, tree, "log", "-1", "--format=%s"); !strings.Contains(log, "XR-001 коммиты слияния") {
 		t.Fatalf("копия должна включать коммит доски, а не только слитый код: %s", log)
 	}
 	if br := gitT(t, tree, "rev-parse", "--abbrev-ref", "HEAD"); br != "HEAD" {
@@ -156,7 +156,7 @@ func TestMergeSilentWithoutWindowTree(t *testing.T) {
 	if strings.Contains(msg, "копия окна") {
 		t.Fatalf("без копии окна merge не должен её упоминать: %q", msg)
 	}
-	if calls, _ := os.ReadFile(callLog); !strings.Contains(string(calls), "move XR-001 check") {
+	if calls, _ := os.ReadFile(callLog); !strings.Contains(string(calls), "wake --quiet") {
 		t.Fatalf("сам merge отработать обязан как обычно: %q", calls)
 	}
 }

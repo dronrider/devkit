@@ -37,6 +37,7 @@ func staleClone(t *testing.T) (a, b string) {
 	taskWithScenario(t, a, "XR-003")
 	taskWithScenario(t, a, "XR-005")
 	bare := addRemote(t, a)
+	writeDeployCfg(t, a, "autonomous = true\n")
 
 	// Первый выкат на A: поезд заводит тег, ship катит его и двигает тег на
 	// main, XR-003 уходит в Check.
@@ -65,7 +66,10 @@ func staleClone(t *testing.T) (a, b string) {
 	// Второй выкат на A: XR-005 уезжает на прод одиночным слиянием, тег в
 	// origin двигается на вторую точку.
 	branchFor(t, a, "XR-005", "xr-005-fix", "d.txt")
-	if _, err := cmdMerge(a, MergeParams{ID: "XR-005", Test: "true", Deploy: "true", Push: true}); err != nil {
+	if _, err := cmdMerge(a, MergeParams{ID: "XR-005", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdShip(a, ShipParams{Deploy: "true", Push: true}); err != nil {
 		t.Fatal(err)
 	}
 	boardWith(t, a, rowInProg, rowInProg3+rowInProg5)

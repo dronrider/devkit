@@ -1279,7 +1279,7 @@ func (s *server) appTaskSteer(w http.ResponseWriter, c *appChat, turn, text, cla
 		return true
 	}
 	if entry.ID != id {
-		s.appTaskAcceptSay(w, c.sid, text, key, "")
+		s.appTaskAcceptSay(w, c.sid, text, key, "", "")
 		return true
 	}
 	d := &appUserDelivery{id: id, record: func() {
@@ -1317,6 +1317,10 @@ func (s *server) appTaskSteer(w http.ResponseWriter, c *appChat, turn, text, cla
 }
 
 func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim, effort string) {
+	s.appSayReceived(w, found, sid, text, claim, effort, "")
+}
+
+func (s *server) appSayReceived(w http.ResponseWriter, found *Project, sid, text, claim, effort, publicationQuestion string) {
 	st := s.chatStoreRead(sid)
 	a := s.appTaskFind(sid, "", "")
 	var pending bool
@@ -1327,7 +1331,7 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 			return
 		}
 		if entry.ID != "" && (a != nil || entry.Steering || entry.Accepted) {
-			s.appTaskAcceptSay(w, sid, text, claim, effort)
+			s.appTaskAcceptSay(w, sid, text, claim, effort, publicationQuestion)
 			return
 		}
 		pending = waiting
@@ -1337,7 +1341,7 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 			return
 		}
 		if a.recover && pending {
-			s.appTaskAcceptSay(w, sid, text, claim, appTaskReplyEffort(effort, st.CxEffort))
+			s.appTaskAcceptSay(w, sid, text, claim, appTaskReplyEffort(effort, st.CxEffort), publicationQuestion)
 			return
 		}
 		deadline := time.NewTimer(5 * time.Second)
@@ -1345,7 +1349,7 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 		for {
 			changed := a.nextTurn()
 			if s.appTaskFind(sid, "", "") != a {
-				s.appSay(w, found, sid, text, claim, effort)
+				s.appSayReceived(w, found, sid, text, claim, effort, publicationQuestion)
 				return
 			}
 			c := s.appLive(sid)
@@ -1357,11 +1361,11 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 				}
 				c.mu.Unlock()
 			}
-			if turn != "" && s.appTaskSteer(w, c, turn, text, claim) {
+			if publicationQuestion == "" && turn != "" && s.appTaskSteer(w, c, turn, text, claim) {
 				return
 			}
 			if a.recover {
-				s.appTaskAcceptSay(w, sid, text, claim, appTaskReplyEffort(effort, st.CxEffort))
+				s.appTaskAcceptSay(w, sid, text, claim, appTaskReplyEffort(effort, st.CxEffort), publicationQuestion)
 				return
 			}
 			// Между проходами ждём смены хода. После выхода владельца
@@ -1396,7 +1400,8 @@ func (s *server) appSay(w http.ResponseWriter, found *Project, sid, text, claim,
 		if effort != "" {
 			st.CxEffort = effort
 		}
-		entry, err = s.appTaskQueueAdd(sid, claim, text, appTaskReplyEffort(effort, st.CxEffort))
+		entry, err = s.appTaskQueueReply(sid, appTaskMessage{Claim: claim, Text: text,
+			Effort: appTaskReplyEffort(effort, st.CxEffort), PublicationQuestion: publicationQuestion})
 		if err != nil {
 			appTaskQueueError(w, err)
 			return

@@ -190,6 +190,7 @@ import drain
 import entry
 import harness
 import codexhooks
+import opencodeplugin
 import importlib.util
 import json
 import leak
@@ -3144,6 +3145,10 @@ def doctor(start, fix=False):
         hf, hd = codexhooks.check(root, DEVKIT, fix)
         findings += hf
         fixed += hd
+        if not local:
+            hf, hd = opencodeplugin.check(root, DEVKIT, fix)
+            findings += hf
+            fixed += hd
         wf, wd = check_window_copy(root, fix)
         findings += wf
         fixed += wd
@@ -3707,7 +3712,9 @@ def new(start, prefix, name, no_board):
     # импорты попадает RULES.board.md.
     _, generated = rules.check(root, DEVKIT, fix=True, skip_dirs=SKIP_DIRS)
     done += generated
-    steps = []
+    plugin_findings, plugin_fixed = opencodeplugin.check(root, DEVKIT, True)
+    done += plugin_fixed
+    steps = plugin_findings
     # Свежий репозиторий стоит на неродившейся ветке, и ветку задачи от неё
     # shipctl не заводит («не нашёл ветку main или master»). Первый коммит
     # поэтому делает подключение, и делает пустым: чужие файлы проекта в него не

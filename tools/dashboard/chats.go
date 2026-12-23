@@ -3498,7 +3498,11 @@ func (s *server) handleChatSay(w http.ResponseWriter, r *http.Request) {
 	// У app-server своя лента. При восстановлении реплика ждёт в очереди,
 	// пока дашборд не сможет передать её клиенту исходной нити.
 	if stored.Protocol != "" {
-		s.appSay(w, found, sid, text, claim, body.Effort)
+		question := ""
+		if stored.Project == found.Name && stored.appTaskRecorded() {
+			question = s.appTaskPublicationQuestion(sid, text)
+		}
+		s.appSayReceived(w, found, sid, text, claim, body.Effort, question)
 		return
 	}
 	if !s.updateChatRecoveryState(w, found, sid, "continue") {

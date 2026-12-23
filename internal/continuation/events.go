@@ -13,7 +13,8 @@ import (
 )
 
 func (e Engine) event(root, id string, ev *Event, d plannext.Decision, r *run) (Response, error) {
-	if d.State == plannext.Done || d.State == plannext.Stopped && d.Reason.Code == "explicit_stop" {
+	if (d.State == plannext.Done || d.State == plannext.Stopped && d.Reason.Code == "explicit_stop") &&
+		!(ev.Kind == "delivery" && ev.Deferred) {
 		if (ev.Kind == "turn_end" || ev.Kind == "result") && r.matchesTurn(ev) {
 			r.Retired = r.Retired || r.Delivery != nil
 			r.Active, r.Delivery, r.Dispatch, r.Turn = false, nil, nil, nil
@@ -63,7 +64,11 @@ func (e Engine) event(root, id string, ev *Event, d plannext.Decision, r *run) (
 		if !r.matchesTurn(ev) {
 			return ignored("Окончание относится к другому ходу или поручению."), nil
 		}
-		if r.Turn != nil && r.Turn.Completed {
+		failedOpenCodeTurn := r.Owner.Adapter == "opencode" && r.Hold != nil &&
+			r.Hold.ReasonCode == "environment_unavailable" && r.Delivery != nil &&
+			r.Delivery.EvidenceID == ev.TurnID
+		if r.Turn != nil && r.Turn.Completed || failedOpenCodeTurn {
+			r.Retired = r.Retired || failedOpenCodeTurn
 			r.Turn, r.Delivery, r.Dispatch = nil, nil, nil
 		}
 		r.Active = false
@@ -95,6 +100,9 @@ func (e Engine) event(root, id string, ev *Event, d plannext.Decision, r *run) (
 		if !r.remember("reply", ev.MessageID) {
 			return ignored("Ответ уже получен."), nil
 		}
+		if res.ReasonCode == "publication_confirmation" && res.Question.Kind == "publication" {
+			return r.publicationReply(root, id, ev, res)
+		}
 		return res, writeReply(root, id, r.Binding, r.Owner, *ev)
 	}
 	return Response{}, fmt.Errorf("неподдерживаемое событие")
@@ -116,8 +124,32 @@ func (r *run) delivered(d plannext.Decision, ev *Event) Response {
 	if r.Delivery == nil || !r.matches(ev) || r.Delivery.State == "accepted" && ev.DeliveryState != "accepted" {
 		return ignored("Подтверждение относится к недействующему поручению.")
 	}
+	if ev.BeginDelivery {
+		if r.Owner.Adapter != "opencode" || !r.Delivery.ClaimRequired || r.Delivery.State != "offered" ||
+			d.State != plannext.Ready || r.Progress != d.Progress || r.Hold != nil {
+			return ignored("Начало доставки не относится к действующему поручению OpenCode.")
+		}
+		r.Delivery.State, r.Delivery.EvidenceID, r.Delivery.ClaimPending = "unknown", ev.EvidenceID, true
+		res := r.view(d)
+		res.ReasonCode = "delivery_started"
+		return res
+	}
+	if ev.Deferred {
+		cancelledClaim := r.Delivery.ClaimPending && ev.EvidenceID == r.Delivery.EvidenceID
+		if r.Owner.Adapter != "opencode" || r.Delivery.State != "offered" && !cancelledClaim {
+			return ignored("Отложить можно только ещё не отправленное поручение OpenCode.")
+		}
+		// This offer never started. The next native result may request the
+		// same saved stage, including an operation with side effects.
+		r.Dispatch, r.Delivery, r.Progress = nil, nil, ""
+		return r.view(d)
+	}
+	if r.Delivery.ClaimRequired && ev.DeliveryState == "not_delivered" && r.Delivery.State != "offered" {
+		return ignored("Начатую доставку OpenCode нужно сверить по исходной истории.")
+	}
 	r.Delivery.State = ev.DeliveryState
 	r.Delivery.EvidenceID = ev.EvidenceID
+	r.Delivery.ClaimPending = false
 	if ev.DeliveryState != "not_delivered" {
 		return r.view(d)
 	}
@@ -131,7 +163,8 @@ func (r *run) delivered(d plannext.Decision, ev *Event) Response {
 		r.hold("stopped", "delivery_limit", "Клиент повторно не принял поручение.", "Проверить клиент и явно возобновить задачу.")
 		return r.view(d)
 	}
-	r.Delivery = &Delivery{AssignmentID: r.Dispatch.ID, Attempt: 2, State: "offered"}
+	r.Delivery = &Delivery{AssignmentID: r.Dispatch.ID, Attempt: 2, State: "offered",
+		ClaimRequired: r.Delivery.ClaimRequired}
 	r.Dispatch.Attempt = 2
 	return r.dispatch(res)
 }

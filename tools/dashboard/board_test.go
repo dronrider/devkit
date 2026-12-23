@@ -21,6 +21,69 @@ import (
 	"github.com/dronrider/devkit/internal/taskhead"
 )
 
+// boardPublicationFixture uses real Git for the publication assertions while
+// preserving the command log used by the surrounding dashboard checks.
+func boardPublicationFixture(t *testing.T, e *testEnv, gitLog string, reject bool) func() {
+	t.Helper()
+	if err := os.Remove(filepath.Join(e.bin, "git")); err != nil {
+		t.Fatal(err)
+	}
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_COUNT", "0")
+	t.Setenv("GIT_ALLOW_PROTOCOL", "file")
+	t.Setenv("GIT_AUTHOR_NAME", "Board fixture")
+	t.Setenv("GIT_AUTHOR_EMAIL", "fixture@example.invalid")
+	t.Setenv("GIT_COMMITTER_NAME", "Board fixture")
+	t.Setenv("GIT_COMMITTER_EMAIL", "fixture@example.invalid")
+	git := func(dir string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(realGit, args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	origin := filepath.Join(t.TempDir(), "origin.git")
+	git(e.proj, "init", "-q", "--template=", "-b", "main")
+	git(e.proj, "config", "core.hooksPath", os.DevNull)
+	git(e.proj, "add", "--", "docs")
+	git(e.proj, "commit", "-qm", "Исходная доска")
+	base := git(e.proj, "rev-parse", "HEAD")
+	git(e.proj, "init", "-q", "--template=", "--bare", "-b", "main", origin)
+	git(e.proj, "remote", "add", "origin", origin)
+	git(e.proj, "push", "-q", "origin", "refs/heads/main")
+	if reject {
+		hook := "#!/bin/sh\nprintf '%s\n' 'нет доступа к origin' >&2\nexit 1\n"
+		path := filepath.Join(origin, "hooks", "pre-receive")
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(hook), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeScript(t, e.bin, "git", fmt.Sprintf("printf '%%s\n' \"$*\" >> %s\nexec %s \"$@\"", shQuote(gitLog), shQuote(realGit)))
+	return func() {
+		t.Helper()
+		local := git(e.proj, "rev-parse", "refs/heads/main")
+		remote := git(origin, "rev-parse", "refs/heads/main")
+		want := local
+		if reject {
+			want = base
+		}
+		if local == base || remote != want {
+			t.Fatalf("публикация доски: исходный %s, локальный %s, origin %s, ожидался %s", base, local, remote, want)
+		}
+	}
+}
+
 // funcBody вырезает тело функции статики по её началу: тесты разметки
 // смотрят на конкретную функцию, а не на весь файл, иначе искомое находится в
 // соседнем экране. Приём тот же, что у проверки порядка PATCH-PUT.

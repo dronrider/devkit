@@ -37,8 +37,8 @@ func appTaskSteerUnknown(w http.ResponseWriter) {
 	writeJSON(w, http.StatusBadGateway, map[string]string{"refused": "Codex не подтвердил приём уточнения. Возможно, оно уже доставлено."})
 }
 
-func (s *server) appTaskAcceptSay(w http.ResponseWriter, sid, text, claim, effort string) {
-	entry, err := s.appTaskQueueAdd(sid, claim, text, effort)
+func (s *server) appTaskAcceptSay(w http.ResponseWriter, sid, text, claim, effort, publicationQuestion string) {
+	entry, err := s.appTaskQueueReply(sid, appTaskMessage{Claim: claim, Text: text, Effort: effort, PublicationQuestion: publicationQuestion})
 	if err != nil {
 		appTaskQueueError(w, err)
 		return

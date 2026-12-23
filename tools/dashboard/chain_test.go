@@ -65,6 +65,7 @@ func freshChainEnv(t *testing.T) (*testEnv, *http.Client, string) {
 // план предпросмотра сверяется с планом той же команды, позванной напрямую.
 func TestChainLaysThreeRowsOnTwoLevels(t *testing.T) {
 	e, c, gitLog := freshChainEnv(t)
+	assertPublication := boardPublicationFixture(t, e, gitLog, false)
 	ask := `{"after": ["XR-001"], "levels": [["XR-002", "XR-003"], ["XR-004"]], "dry_run": true}`
 
 	code, v := chainResp(t, c, e, ask)
@@ -113,6 +114,7 @@ func TestChainLaysThreeRowsOnTwoLevels(t *testing.T) {
 	if n := strings.Count(git, "цепочка с дашборда"); n != 1 {
 		t.Errorf("коммитов цепочки %d, жду один на всю запись: %s", n, git)
 	}
+	assertPublication()
 }
 
 // regcheck:test-begin

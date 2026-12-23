@@ -15,9 +15,10 @@ import (
 )
 
 type run struct {
-	Retired bool   `json:"retired,omitempty"`
-	WaitID  string `json:"wait_id,omitempty"`
-	Turn    *Turn  `json:"turn,omitempty"`
+	QuestionBoundary *questionBoundary `json:"question_boundary,omitempty"`
+	Retired          bool              `json:"retired,omitempty"`
+	WaitID           string            `json:"wait_id,omitempty"`
+	Turn             *Turn             `json:"turn,omitempty"`
 	Binding
 	Owner    Source          `json:"owner"`
 	Active   bool            `json:"active"`

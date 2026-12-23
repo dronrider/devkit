@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"github.com/dronrider/devkit/internal/continuation"
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/taskhead"
 )
 
@@ -30,12 +32,13 @@ type codexInput struct {
 }
 
 type codexSession struct {
-	Task     string                `json:"task,omitempty"`
-	Client   int                   `json:"client_pid,omitempty"`
-	Turn     string                `json:"turn,omitempty"`
-	Binding  *continuation.Binding `json:"binding,omitempty"`
-	Question string                `json:"question,omitempty"`
-	Shown    string                `json:"shown,omitempty"`
+	Task            string                `json:"task,omitempty"`
+	Client          int                   `json:"client_pid,omitempty"`
+	Turn            string                `json:"turn,omitempty"`
+	Binding         *continuation.Binding `json:"binding,omitempty"`
+	Question        string                `json:"question,omitempty"`
+	PublicationCode string                `json:"publication_code,omitempty"`
+	Shown           string                `json:"shown,omitempty"`
 }
 
 type codexOutput struct {
@@ -139,7 +142,7 @@ func codexAttach(start, op, task string) (string, error) {
 		return "", err
 	}
 	if op != "status" && res.Binding != nil && res.Outcome != "ignored" {
-		session.Task, session.Binding, session.Question, session.Shown = task, res.Binding, "", ""
+		session.Task, session.Binding, session.Question, session.Shown, session.PublicationCode = task, res.Binding, "", "", ""
 		if err := session.save(path); err != nil {
 			return "", err
 		}
@@ -169,7 +172,7 @@ func codexHook(input codexInput) (codexOutput, error) {
 		if input.Event == "SessionStart" {
 			ok, err := continuationEngine().Supported(root, codexRequest(input.Session, "status", nil).Source)
 			if ok && err == nil {
-				session.Client = codexClientPID()
+				session.Client = codexClientPID(root)
 				return empty, session.save(path)
 			}
 		}
@@ -182,7 +185,7 @@ func codexHook(input codexInput) (codexOutput, error) {
 	if input.Event == "SessionStart" && input.Source == "resume" {
 		return empty, restoreCodexSession(root, path, session, input.Session)
 	}
-	if session.Client != 0 && codexClientPID() != session.Client {
+	if session.Client != 0 && codexClientPID(root) != session.Client {
 		return empty, nil
 	}
 	if input.Event != "Interrupt" {
@@ -194,13 +197,24 @@ func codexHook(input codexInput) (codexOutput, error) {
 	if input.Event == "UserPromptSubmit" && input.Turn != "" && input.Turn != session.Turn {
 		session.Turn = input.Turn
 		if session.Binding != nil && session.Question != "" && strings.TrimSpace(input.Prompt) != "" {
-			req := codexRequest(input.Session, "event", session.Binding)
-			req.Event = &continuation.Event{
-				Kind: "reply", ID: "codex-reply-" + input.Turn, MessageID: input.Turn,
-				QuestionID: session.Question, Text: input.Prompt,
-			}
-			if _, err := continuationEngine().Handle(root, session.Task, req); err != nil {
+			current, err := continuationEngine().Handle(root, session.Task, codexRequest(input.Session, "status", nil))
+			if err != nil {
 				return empty, err
+			}
+			deliver, repeatQuestion := codexReplyDisposition(session, current, input.Prompt)
+			if repeatQuestion {
+				// Stop may not have displayed the previous question.
+				session.Shown = ""
+			}
+			if deliver {
+				req := codexRequest(input.Session, "event", session.Binding)
+				req.Event = &continuation.Event{
+					Kind: "reply", ID: "codex-reply-" + input.Turn, MessageID: input.Turn,
+					QuestionID: session.Question, Text: input.Prompt,
+				}
+				if _, err := continuationEngine().Handle(root, session.Task, req); err != nil {
+					return empty, err
+				}
 			}
 		}
 		return empty, session.save(path)
@@ -220,9 +234,11 @@ func codexHook(input codexInput) (codexOutput, error) {
 
 // SessionStart does not expose the client PID in Codex 0.180. The host
 // process is an ancestor of its command hook (which may run through a shell).
-func codexClientPID() int {
+func codexClientPID(root string) int {
 	for pid, depth := os.Getppid(), 0; pid > 1 && depth < 10; depth++ {
-		data, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "ppid=", "-o", "comm=").Output()
+		cmd := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "ppid=", "-o", "comm=")
+		cmd.Dir = root
+		data, err := cmd.Output()
 		if err != nil {
 			break
 		}
@@ -239,7 +255,7 @@ func codexClientPID() int {
 }
 
 func restoreCodexSession(root, path string, session codexSession, id string) error {
-	client := codexClientPID()
+	client := codexClientPID(root)
 	if client == 0 || session.Client != 0 && taskhead.Alive(session.Client) {
 		return nil
 	}
@@ -307,6 +323,20 @@ func codexStop(root, path string, session codexSession, input codexInput) (codex
 	}
 }
 
+func codexReplyDisposition(session codexSession, current continuation.Response, text string) (deliver, repeatQuestion bool) {
+	if current.Outcome != "question" || current.Question == nil || current.Question.ID != session.Question {
+		return false, false
+	}
+	if current.Question.Kind != "publication" {
+		return true, false
+	}
+	_, code := publication.AddressedReply(text)
+	if code == "" || code != session.PublicationCode {
+		return false, true
+	}
+	return true, false
+}
+
 func codexQuestion(session *codexSession, res continuation.Response, last string) (codexOutput, bool) {
 	key, text, id := res.Stage+"/"+res.ReasonCode, res.Reason, ""
 	if res.Question != nil {
@@ -317,10 +347,20 @@ func codexQuestion(session *codexSession, res continuation.Response, last string
 			text = res.Question.Text
 		}
 	}
+	if res.Question != nil && res.Question.Kind == "publication" && id != "" {
+		if session.Question != id || session.PublicationCode == "" {
+			session.PublicationCode = rand.Text()[:12]
+		} else if session.Shown == key {
+			return codexOutput{}, false
+		}
+		session.Shown, session.Question = key, id
+		code := session.PublicationCode
+		return codexOutput{Message: text + "\nОтветьте «да " + code + "» или «нет " + code + "» в этом чате."}, true
+	}
 	if session.Shown == key {
 		return codexOutput{}, false
 	}
-	session.Shown, session.Question = key, id
+	session.Shown, session.Question, session.PublicationCode = key, id, ""
 	if text != "" && strings.Contains(last, text) {
 		return codexOutput{}, true
 	}

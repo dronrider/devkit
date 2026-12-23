@@ -17,9 +17,9 @@ import (
 )
 
 // Переписка через состояние цели: сообщение уходит в раздел «Входящие» файла
-// цели, а не в идущий процесс. Стенды на временном HOME с фикстурными доской
-// и файлом цели; git играет фикстура в PATH, настоящих коммитов тесты не
-// делают, как и настоящих сессий.
+// цели, а не в идущий процесс. Стенды используют временный HOME и
+// фикстурную доску. Сценарии публикации используют настоящий Git и
+// локальный bare origin, остальные подставляют исполняемую фикстуру.
 
 const goalFileFixture = `# XR-100: Цель: пробный цикл
 
@@ -103,6 +103,7 @@ func liveCycle(t *testing.T, e *testEnv) {
 // «Журналом», а правка уезжает git-ом: add, commit с ID в subject, push.
 func TestMessageLandsInInbox(t *testing.T) {
 	e, c, gitLog := messagesEnv(t, "")
+	assertPublication := boardPublicationFixture(t, e, gitLog, false)
 	liveCycle(t, e)
 
 	resp := postMessage(t, c, e, "XR-100", "привет виток")
@@ -132,6 +133,7 @@ func TestMessageLandsInInbox(t *testing.T) {
 			t.Errorf("в вызовах git нет %q: %s", want, git)
 		}
 	}
+	assertPublication()
 }
 
 // Второе сообщение дописывается в тот же раздел, порядок отправки сохранён.
@@ -275,21 +277,21 @@ func TestMessageBodyLimit(t *testing.T) {
 // называется полем note.
 func TestMessagePushFailureNamed(t *testing.T) {
 	e, c, gitLog := messagesEnv(t, "")
-	writeScript(t, e.bin, "git", fmt.Sprintf(
-		"echo \"$@\" >> %q\ncase \"$3\" in\npush)\n  echo 'нет доступа к origin' >&2; exit 1;;\nesac\nexit 0", gitLog))
+	assertPublication := boardPublicationFixture(t, e, gitLog, true)
 
 	resp := postMessage(t, c, e, "XR-100", "привет виток")
 	text := body(t, resp)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("отправка при сломанном push: %d %s", resp.StatusCode, text)
 	}
-	if !strings.Contains(text, "git push не прошёл") || !strings.Contains(text, "нет доступа к origin") {
+	if !strings.Contains(text, "пуш доски не прошёл") || !strings.Contains(text, "не принята") || !strings.Contains(text, "нет доступа к origin") {
 		t.Errorf("провал пуша не назван: %s", text)
 	}
 	doc := readFile(t, filepath.Join(e.proj, "docs", "tasks", "XR-100.md"))
 	if !strings.Contains(doc, "из дашборда: привет виток") {
 		t.Errorf("сообщение пропало вместе с провалом пуша:\n%s", doc)
 	}
+	assertPublication()
 }
 
 // GET отдаёт лежащие строки «Входящих»: по ним клиент показывает «ждёт

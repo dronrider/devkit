@@ -15,12 +15,13 @@ import (
 )
 
 type appTaskMessage struct {
-	ID       string `json:"id"`
-	Claim    string `json:"claim"`
-	Text     string `json:"text,omitempty"`
-	Effort   string `json:"effort,omitempty"`
-	Sent     bool   `json:"sent,omitempty"`
-	Accepted bool   `json:"accepted,omitempty"`
+	ID                  string `json:"id"`
+	Claim               string `json:"claim"`
+	Text                string `json:"text,omitempty"`
+	PublicationQuestion string `json:"publication_question,omitempty"`
+	Effort              string `json:"effort,omitempty"`
+	Sent                bool   `json:"sent,omitempty"`
+	Accepted            bool   `json:"accepted,omitempty"`
 	// Уточнение уже направлено в активный ход. Повторять его отдельным
 	// ходом после рестарта нельзя, даже если подтверждение не дошло.
 	Steering bool `json:"steering,omitempty"`
@@ -82,6 +83,13 @@ func (s *server) appTaskQueueAdd(sid, claim, text string, effort ...string) (app
 	entry := appTaskMessage{ID: msgID(), Claim: claim, Text: text}
 	if len(effort) != 0 {
 		entry.Effort = effort[0]
+	}
+	return s.appTaskQueueReply(sid, entry)
+}
+
+func (s *server) appTaskQueueReply(sid string, entry appTaskMessage) (appTaskMessage, error) {
+	if entry.ID == "" {
+		entry.ID = msgID()
 	}
 	if entry.Claim == "" {
 		entry.Claim = entry.ID

@@ -89,3 +89,61 @@ func TestAppTaskResumeRecognizesRetiredTransport(t *testing.T) {
 		t.Fatalf("остановленный транспорт на явном продолжении: %+v, %v", turn, err)
 	}
 }
+
+func TestAppTaskPublicationIntakeKeepsRenderedQuestion(t *testing.T) {
+	s := &server{cfg: &Config{Home: t.TempDir()}, now: time.Now}
+	a := &appTask{sid: "root-005", task: "XR-005"}
+	binding := &continuation.Binding{RunID: "run", ProjectID: "project"}
+	q1 := continuation.Response{Outcome: "question", Binding: binding,
+		Question: &continuation.Question{ID: "q1", Kind: "publication", Text: "Первый состав"}}
+	q2 := continuation.Response{Outcome: "question", Binding: binding,
+		Question: &continuation.Question{ID: "q2", Kind: "publication", Text: "Новый состав"}}
+	queue := func(claim, text string) appTaskMessage {
+		t.Helper()
+		entry, err := s.appTaskQueueReply(a.sid, appTaskMessage{Claim: claim, Text: text,
+			PublicationQuestion: s.appTaskPublicationQuestion(a.sid, text)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entry
+	}
+	code := func(index int) string {
+		t.Helper()
+		feed := s.appFeedRead(a.sid)
+		if len(feed) != index+1 || feed[index].App == nil {
+			t.Fatalf("missing notice %d: %+v", index, feed)
+		}
+		value, _ := feed[index].App.Item["code"].(string)
+		if value == "" || !strings.Contains(feed[index].Text, value) {
+			t.Fatalf("code missing from rendered text: %+v", feed[index])
+		}
+		return value
+	}
+
+	early := queue("early", "да")
+	s.appTaskPlanNote(a, q1)
+	oldText := "да " + code(0)
+	old := queue("on-q1", oldText)
+	if got := appTaskReplyQuestion(q1, old); got != "q1" {
+		t.Fatalf("reply did not attach to Q1: %q", got)
+	}
+	if got := s.appTaskPublicationQuestion("foreign", oldText); got != "" {
+		t.Fatalf("neighboring chat gained an address: %q", got)
+	}
+	if got := appTaskReplyQuestion(q2, queue("before-q2", oldText)); got != "" {
+		t.Fatalf("old code was reassigned before Q2: %q", got)
+	}
+
+	s.appTaskPlanNote(a, q2)
+	newText := "да " + code(1)
+	s.appTaskPlanNote(a, q2)
+	_ = code(1)
+	for _, entry := range []appTaskMessage{early, old, queue("old-after-q2", oldText), queue("early", "да")} {
+		if got := appTaskReplyQuestion(q2, entry); got != "" {
+			t.Fatalf("queued reply %+v was reassigned to %q", entry, got)
+		}
+	}
+	if got := appTaskReplyQuestion(q2, queue("on-q2", newText)); got != "q2" {
+		t.Fatalf("fresh reply did not attach to Q2: %q", got)
+	}
+}

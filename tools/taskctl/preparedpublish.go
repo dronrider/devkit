@@ -324,7 +324,45 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if err != nil {
 		return "", err
 	}
-	if err := commitPublicationIndex(root, message, destination, env); err != nil {
+	// Keep git switch out until the real index is installed. Prepare its
+	// two-tree merge before committing, so conflicting staged edits abort early.
+	index, err := gitRun(root, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(index)
+	if err != nil {
+		return "", err
+	}
+	path := index + ".lock"
+	lock, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
+	if err != nil {
+		return "", err
+	}
+	installed := false
+	defer func() {
+		if !installed {
+			os.Remove(path)
+		}
+	}()
+	if err := lock.Close(); err != nil {
+		return "", err
+	}
+	if destination != "" && headBranch(root) != destination {
+		return "", fmt.Errorf("ветка сменилась до коммита разбора")
+	}
+	current, err := os.ReadFile(index)
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(path, current, info.Mode().Perm()); err != nil {
+		return "", err
+	}
+	args := []string{"read-tree", "-i", "-m", base, strings.TrimSpace(tree)}
+	if _, err = gitrun.RunRawEnv(root, args, []string{"GIT_INDEX_FILE=" + path}, limit); err != nil {
+		return "", err
+	}
+	if _, err = gitrun.RunRawEnv(root, []string{"commit", "-m", message}, env, limit); err != nil {
 		return "", err
 	}
 	head, err := gitRun(root, "log", "-1", "--format=%H %T %P", ref, "--")
@@ -335,40 +373,9 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if len(fields) != 3 || fields[1] != strings.TrimSpace(tree) || fields[2] != base {
 		return "", fmt.Errorf("состав или основание коммита изменились при публикации")
 	}
-	// Two-tree merge updates matching entries and rejects conflicting staged edits.
-	if _, err := gitRun(root, "read-tree", "-i", "-m", base, fields[0]); err != nil {
+	if err := os.Rename(path, index); err != nil {
 		return "", fmt.Errorf("коммит %s создан, индекс не обновлён: %w", fields[0], err)
 	}
+	installed = true
 	return fields[0], nil
-}
-
-// При частном индексе git commit не держит замок рабочего индекса.
-// Занимаем его на время коммита, чтобы параллельный git switch не сменил ветку.
-func commitPublicationIndex(root, message, destination string, env []string) (err error) {
-	limit, err := gitrun.Timeout()
-	if err != nil {
-		return err
-	}
-	index, err := gitRun(root, "rev-parse", "--path-format=absolute", "--git-path", "index")
-	if err != nil {
-		return err
-	}
-	path := index + ".lock"
-	lock, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if releaseErr := os.Remove(path); releaseErr != nil && err == nil {
-			err = releaseErr
-		}
-	}()
-	if err = lock.Close(); err != nil {
-		return err
-	}
-	if destination != "" && headBranch(root) != destination {
-		return fmt.Errorf("ветка сменилась до коммита разбора")
-	}
-	_, err = gitrun.RunRawEnv(root, []string{"commit", "-m", message}, env, limit)
-	return err
 }

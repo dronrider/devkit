@@ -198,7 +198,7 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 		return "", fmt.Errorf("неверное дерево или адрес вопроса")
 	}
 	req := draftproposal.ConfirmRequest{Snapshots: a.Snapshots, Decisions: a.Decisions}
-	if opts.originalDraft != "" && opts.Msg == "" {
+	if opts.originalDraftPath != "" && opts.Msg == "" {
 		return "", fmt.Errorf("--original-draft требует -m")
 	}
 	if opts.Msg != "" || opts.Push {
@@ -216,7 +216,7 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 			opts.receiptOnly = true
 			return cmdDraftPreparedConfirm(root, data, opts)
 		}
-		if opts.originalDraft != "" {
+		if opts.originalDraftPath != "" {
 			return "", fmt.Errorf("--original-draft допустим только при повторе подтверждения")
 		}
 	}

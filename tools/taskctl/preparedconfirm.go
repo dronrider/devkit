@@ -353,7 +353,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 	}
 	var pendingRevision string
 	if err == nil && plan.Repeated && opts.Msg != "" {
-		plan.Changes, pendingRevision, err = retryConfirmationPublication(root, request, plan, opts, destination)
+		plan.Changes, pendingRevision, err = prepareConfirmationPublicationRetry(root, request, plan, opts, destination)
 	}
 	var cloudLocks []*draftmeta.CloudLock
 	var targets []string

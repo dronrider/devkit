@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1851",
   "base_sha": "18ae6b13ed5ab2ae55b65eb9ac8ba2bb46eb9ac9",
-  "head_sha": "56c2e50fe786b277a5cfc9125de809f09afad380",
-  "code_hash": "b7ba730567b5953e3289be5a3e466b422f43c32694c060de2288e73c4cfa7ea2",
+  "head_sha": "0d6c045843ef0189e61eb9e60153374f841aa9af",
+  "code_hash": "4d69c4b06f1a89a0267363be6793acbf1b70fa3bd286975173e58346104d1638",
   "task_hash": "f05e32e8c4df5d64e03873451c524b57a0909dc8ae156b335e6c9b333a34a246",
   "sources": [
     {
@@ -51,7 +51,8 @@
       "internal/continuation/run.go:301 Старое поколение отвергается до изменения состояния.",
       "tools/shipctl/codex.go:39 Повторное чтение владельца из проекта.",
       "tools/shipctl/main.go:254 Отдельное завершение CLI с уже сохранённым планом.",
-      "internal/continuation/codex.go:21 Сохранена защита выдачи от повтора на одной отметке."
+      "internal/continuation/codex.go:21 Сохранена защита выдачи от повтора на одной отметке.",
+      "RULES.board.core.md:17 Сверена независимая сессия. AGENTS.md:32 Сгенерированный блок побайтно совпадает с исходником, восстановлен контракт kit/skills/check-skills.py:282."
     ]
   },
   "rules": [
@@ -1718,8 +1719,16 @@
       ],
       "files": [
         {
+          "path": "AGENTS.md",
+          "reason": "Меняется формулировка независимой приёмки. Доступов к БД и циклов чтения коллекций здесь нет."
+        },
+        {
           "path": "README.md",
           "reason": "Здесь нет коллекции ключей и обращения к драйверу БД. Файл содержит инструкции."
+        },
+        {
+          "path": "RULES.board.core.md",
+          "reason": "Меняется формулировка независимой приёмки. Доступов к БД и циклов чтения коллекций здесь нет."
         },
         {
           "path": "internal/continuation/codex.go",
@@ -1949,8 +1958,16 @@
       ],
       "files": [
         {
+          "path": "AGENTS.md",
+          "reason": "Текст про отдельный прогон и контрольная сумма не вводят программные операции, имена команд в соседней строке сохранились."
+        },
+        {
           "path": "README.md",
           "reason": "Здесь изменён текст для человека. Проверка примеров приложена к STYLE-016."
+        },
+        {
+          "path": "RULES.board.core.md",
+          "reason": "Текст про отдельный прогон и контрольная сумма не вводят программные операции, имена команд в соседней строке сохранились."
         },
         {
           "path": "internal/continuation/codex.go",
@@ -4712,8 +4729,16 @@
       "reason": "Сверены комментарии о ходе и запуске, блокировке, восстановлении и диагностике. Причина разделения замков подтверждается различными ID задач и заменой inode.",
       "files": [
         {
+          "path": "AGENTS.md",
+          "reason": "В тексте изменена инструкция, проверенная по STYLE-016. Служебные атрибуты заголовка блока совпадают с SHA-256 исходника 0836d5f258b6."
+        },
+        {
           "path": "README.md",
           "reason": "Здесь изменён текст для человека. Проверка примеров приложена к STYLE-016."
+        },
+        {
+          "path": "RULES.board.core.md",
+          "reason": "В тексте изменена инструкция, проверенная по STYLE-016. Служебные атрибуты заголовка блока совпадают с SHA-256 исходника 0836d5f258b6."
         },
         {
           "path": "internal/continuation/codex.go",
@@ -5288,6 +5313,56 @@
               }
             ]
           }
+        },
+        {
+          "object": "RULES.board.core.md / независимая приёмка",
+          "location": "RULES.board.core.md:17",
+          "observation": "Фраза дословно совпадает с VERIFY_PHRASE. Проверка читает файл ядра наряду с полным набором правил.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "RULES.board.core.md:17",
+                "text": "Исполнитель сценария определён отдельно от исполнителя задачи.",
+                "quote": "- Сценарий прогоняет отдельная сессия вне круга. Модель из"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "kit/skills/check-skills.py:307",
+                "text": "Фраза дословно совпадает с VERIFY_PHRASE. Проверка читает файл ядра наряду с полным набором правил."
+              },
+              {
+                "location": "kit/skills/check-skills.py:282",
+                "text": "Критерий содержит точную фразу о раздельном прогоне."
+              }
+            ]
+          }
+        },
+        {
+          "object": "AGENTS.md / независимая приёмка",
+          "location": "AGENTS.md:32",
+          "observation": "Блок от начала до конца воспроизводит исходник с тем же требованием. Строка src и body равна префиксу SHA-256 0836d5f258b6.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "AGENTS.md:32",
+                "text": "Исполнитель сценария определён отдельно от исполнителя задачи.",
+                "quote": "- Сценарий прогоняет отдельная сессия вне круга. Модель из"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "kit/skills/check-skills.py:307",
+                "text": "Блок от начала до конца воспроизводит исходник с тем же требованием. Строка src и body равна префиксу SHA-256 0836d5f258b6."
+              },
+              {
+                "location": "kit/skills/check-skills.py:282",
+                "text": "Критерий содержит точную фразу о раздельном прогоне."
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -5299,7 +5374,9 @@
         "kit/skills/board-ship/SKILL.md / agentctl codex bind",
         "kit/skills/board-task/SKILL.md / agentctl codex status",
         "tools/agentctl/main.go / codex bind <ID>",
-        "tools/shipctl/main.go / agentctl codex status"
+        "tools/shipctl/main.go / agentctl codex status",
+        "RULES.board.core.md / независимая приёмка",
+        "AGENTS.md / независимая приёмка"
       ]
     },
     {
@@ -5348,6 +5425,12 @@
           "object": "assert events ==",
           "location": "tools/devkitctl/testdata/codex-continuation.py:373",
           "observation": "В изолированном приложении подтверждён запуск без события открытия.",
+          "result": "checked"
+        },
+        {
+          "object": "Отдельная сессия",
+          "location": "kit/skills/check-skills.py:307",
+          "observation": "Проверена строка на 45041fdfa. В ядре и проекции отсутствовало обязательное вхождение. На проверяемой версии в каждом по одному. Самопроверка в отдельном запуске завершилась кодом 0 по 20 навыкам.",
           "result": "checked"
         }
       ]

@@ -13,6 +13,7 @@ type NameSystemWrite struct {
 	Path   string            `json:"path,omitempty"`
 	Stream *NameEventStream  `json:"stream,omitempty"`
 	Stdin  *NameProcessInput `json:"stdin,omitempty"`
+	Use    *NameCodeUse      `json:"use,omitempty"`
 }
 
 func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
@@ -24,6 +25,9 @@ func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
 	call, err := g.nameCallExpression(fn, w.WriteAt, p.Expression)
 	if err != nil {
 		return fmt.Errorf("proof.effect: %w", err)
+	}
+	if (p.Effect.Use != nil) != (p.Effect.Kind == "atomic_bool") {
+		return fmt.Errorf("proof.effect.use: укажите чтение для atomic_bool")
 	}
 	switch p.Effect.Kind {
 	case "unsetenv":
@@ -40,10 +44,12 @@ func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
 		if !ok || pid.Sel.Name != pair.Actual {
 			return fmt.Errorf("proof.effect: в actual укажите последнее поле выражения PID")
 		}
+	case "atomic_bool":
+		return g.checkNameAtomicBool(e, fn, call)
 	case "flock":
 		return g.checkNameFlock(e, fn, call)
 	default:
-		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, flock, http_json, http_html, http_redirect, http_sse, stdin_jsonl или git_tag")
+		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, flock, atomic_bool, http_json, http_html, http_redirect, http_sse, stdin_jsonl или git_tag")
 	}
 	if objects := nameProofObjects(pair); e.Result == "checked" && len(objects) != 0 && !sameObjectName(objects, identifierWords(pair.Actual)) {
 		return fmt.Errorf("proof.effect: цель системного вызова не соответствует объекту в имени")

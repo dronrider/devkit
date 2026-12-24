@@ -1,0 +1,60 @@
+package reviewaudit
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestPythonPathOperation(t *testing.T) {
+	const source = `import os
+import stat
+import tempfile
+import unittest
+from pathlib import Path
+
+class Case(unittest.TestCase):
+    def test_fifo(self):
+        with tempfile.TemporaryDirectory() as work:
+            bundle = Path(work) / "bundle.json"
+            os.mkfifo(bundle)
+            self.assertTrue(stat.S_ISFIFO(bundle.lstat().st_mode))
+`
+	for _, tc := range []struct {
+		name, before, after, diagnostic string
+	}{
+		{name: "fifo"},
+		{"other path", "bundle.lstat()", "unrelated.lstat()", "тот же объект"},
+		{"wrong kind", "stat.S_ISFIFO", "stat.S_ISREG", "тот же объект"},
+		{"no assertion", "self.assertTrue(stat.S_ISFIFO(bundle.lstat().st_mode))", "bool(stat.S_ISFIFO(bundle.lstat().st_mode))", "тот же объект"},
+		{"loop around write", "            os.mkfifo(bundle)", "            if False: os.mkfifo(bundle)", "соседние запись и чтение"},
+		{"mutation before reading", "os.mkfifo(bundle)\n", "os.mkfifo(bundle)\n            bundle.unlink()\n", "записанное содержимое"},
+		{"other creation function", "os.mkfifo(bundle)", "bundle.touch()", "выражение не совпало"},
+		{"another constructor", "Path(work)", "OtherPath(work)", "внутри временного каталога"},
+		{"unsafe path", `"bundle.json"`, `"../bundle.json"`, "внутри временного каталога"},
+		{"replaced stdlib module", "import os", "import not_os as os", "не подтверждён импорт os"},
+		{"replaced test method", "class Case(unittest.TestCase):", "class Case(unittest.TestCase):\n    def setUp(self): pass", "не найден тест записи"},
+		{"generator", "bundle.lstat().st_mode))", "bundle.lstat().st_mode))\n            yield bundle", "обычный вход unittest"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := source
+			if tc.before != "" {
+				body = strings.Replace(body, tc.before, tc.after, 1)
+			}
+			req := pythonStateWriteRequest{Kind: "path_operation", Symbol: "test_fifo", Source: body,
+				Declaration: 8, WriteLine: 11, ReadLine: 12, Actual: "bundle",
+				Expression: "os.mkfifo(bundle)", Target: "os.mkfifo(bundle)", Value: "os.mkfifo(bundle)",
+				Read: "stat.S_ISFIFO(bundle.lstat().st_mode)"}
+			verified, err := runNamePythonVerifier[pythonStateWriteReply](pythonStateWriteAST, req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.diagnostic == "" {
+				if verified.Error != "" || verified.ObjectWord != "bundle" {
+					t.Fatalf("операция не проверена: %+v", verified)
+				}
+			} else if !strings.Contains(verified.Error, tc.diagnostic) {
+				t.Fatalf("получено %q, ожидалось %q", verified.Error, tc.diagnostic)
+			}
+		})
+	}
+}

@@ -303,3 +303,83 @@ func scenario(path, text string, enabled bool, file *os.File) {
 		})
 	}
 }
+
+func TestNameFilesystemCreationDestination(t *testing.T) {
+	const mkdir = "os.Mkdir(path, 0700)"
+	const temporary = `os.MkdirTemp(path, "round-")`
+	const chown = "os.Chown(path, uid, gid)"
+	const marker = "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)"
+	for _, tc := range []struct {
+		name, action, call, path, want string
+	}{
+		{name: "directory", action: "if err := " + mkdir + "; err != nil { return }", call: mkdir, path: "path"},
+		{name: "owner", action: "_ = " + chown, call: chown, path: "path"},
+		{name: "new_marker", action: "f, _ := " + marker + "; _ = f", call: marker, path: "path"},
+		{name: "existing_marker", action: "_, _ = os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0600)", call: "os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0600)", path: "path", want: "O_CREATE, O_EXCL"},
+		{name: "read_handle", action: "_, _ = os.OpenFile(path, os.O_RDONLY, 0600)", call: "os.OpenFile(path, os.O_RDONLY, 0600)", path: "path", want: "O_CREATE, O_EXCL"},
+		{name: "wrong_destination", action: "_ = " + mkdir, call: mkdir, path: "another", want: "фактический путь"},
+		{name: "unreachable", action: "if false { _ = " + mkdir + " }", call: mkdir, path: "path", want: "достижимый вызов"},
+		{name: "after_return", action: "return; _ = " + chown, call: chown, path: "path", want: "достижимый вызов"},
+		{name: "not_called", action: "_ = func() { _ = " + mkdir + " }", call: mkdir, path: "path", want: "достижимый вызов"},
+		{name: "shadowed_package", action: "os := localFiles{}; _ = " + mkdir, call: mkdir, path: "path", want: "найдено 0"},
+		{name: "temporary_directory", action: "dir, _ := " + temporary + "; _ = dir", call: temporary, path: "dir"},
+		{name: "temporary_parent", action: "dir, _ := " + temporary + "; _ = dir", call: temporary, path: "path", want: "фактический путь"},
+		{name: "unused_temporary_path", action: "_, _ = " + temporary, call: temporary, path: "path", want: "переменную пути"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, at := nameCurrentProofFixture(t, `package sample
+import "os"
+var _ = os.Mkdir
+type localFiles struct{}
+func (localFiles) Mkdir(path string, mode int) error { return nil }
+func provision(path, another string, uid, gid int) {
+ `+tc.action+`
+}
+`)
+			word, writeAt := "provision", at(tc.call)
+			e := Evidence{
+				Check: "writes", Result: "checked",
+				ObjectComparison: &NameObjectComparison{Expected: []string{word}, Actual: tc.path, ActualAt: writeAt,
+					Proof: &NameObjectProof{Words: []NameProofWord{
+						{Word: word, Role: "context", Fact: ReviewFact{Location: writeAt, Quote: tc.call, Value: tc.call, Text: "Вызов с указанным назначением."}},
+					}}},
+				WriteEvidence: &WriteEvidence{Word: &word, Target: tc.path, Value: tc.call, WriteAt: writeAt,
+					File: &NameFileWrite{Path: tc.path, Role: "destination"}},
+			}
+			assertTargetCheck(t, checkNameEntry(e, at("func provision"), []string{word}, source), tc.want)
+		})
+	}
+}
+
+func TestNameDirectoryCreationThroughReachableHelper(t *testing.T) {
+	for _, tc := range []struct {
+		name, caller, want string
+	}{
+		{name: "reachable", caller: "return mkdir(path)"},
+		{name: "never_called", caller: "if false { return mkdir(path) }; return nil", want: "достижимый вызов"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, at := nameCurrentProofFixture(t, `package sample
+import "os"
+func mkdir(path string) error { return os.Mkdir(path, 0700) }
+func provision(path string) error {
+ `+tc.caller+`
+}
+`)
+			const call = "os.Mkdir(path, 0700)"
+			word, writeAt := "provision", at(call)
+			e := Evidence{
+				Check: "writes", Result: "checked",
+				ObjectComparison: &NameObjectComparison{Expected: []string{word}, Actual: "path", ActualAt: writeAt,
+					Proof: &NameObjectProof{Words: []NameProofWord{
+						{Word: word, Role: "context", Fact: ReviewFact{Location: writeAt, Quote: call, Value: "path", Text: "Путь передан созданию каталога."}},
+					}}},
+				WriteEvidence: &WriteEvidence{Word: &word, Target: "path", Value: call, WriteAt: writeAt,
+					File: &NameFileWrite{Path: "path", Role: "destination"}, Calls: []NameWriteCall{
+						{At: at(tc.caller), Declaration: at("func mkdir"), Bindings: []NameCallBinding{{Parameter: "path", Argument: "path"}}},
+					}},
+			}
+			assertTargetCheck(t, checkNameEntry(e, at("func provision"), []string{word}, source), tc.want)
+		})
+	}
+}

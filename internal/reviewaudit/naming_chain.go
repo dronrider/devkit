@@ -23,6 +23,10 @@ type NameCallBinding struct {
 }
 
 func (g *queryGoSource) nameWriteFunction(fn queryFunc, calls []NameWriteCall) (queryFunc, error) {
+	return g.nameFollowWriteCalls(fn, calls, false)
+}
+
+func (g *queryGoSource) nameFollowWriteCalls(fn queryFunc, calls []NameWriteCall, requireReachable bool) (queryFunc, error) {
 	for i, hop := range calls {
 		next, err := g.declaration(hop.Declaration)
 		if err != nil {
@@ -34,6 +38,9 @@ func (g *queryGoSource) nameWriteFunction(fn queryFunc, calls []NameWriteCall) (
 		call, _, err := g.call(fn, hop.At, func(x ast.Expr) bool { return calledName(x) == next.node.Name.Name })
 		if err != nil {
 			return fn, fmt.Errorf("write_evidence.calls[%d]: %w", i, err)
+		}
+		if requireReachable && !g.nameOperationReachable(fn, call) {
+			return fn, fmt.Errorf("write_evidence.calls[%d]: нужен достижимый вызов", i)
 		}
 		if err := g.receiver(fn, next, call, hop.ReceiverAt); err != nil {
 			return fn, err

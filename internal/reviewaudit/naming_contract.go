@@ -97,6 +97,10 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 				issue = fmt.Errorf("not_applicable запрещён: запись настройки в %s; укажите вызов и чтение ключа", nameRef(current, g.fset.Position(call.Pos()).Line))
 				return false
 			}
+			if g.nameAtomicBoolVariable(current, nameAtomicBoolReceiver(call, "Store", 1)) && g.nameOperationReachable(current, call) {
+				issue = fmt.Errorf("not_applicable запрещён: Store переменной sync/atomic.Bool в %s; укажите запись и чтение", nameRef(current, g.fset.Position(call.Pos()).Line))
+				return false
+			}
 			if git.pushCommand(call) && !git.excluded(call, parents) {
 				issue = fmt.Errorf("not_applicable запрещён: возможная запись git push в %s; заполните write_evidence и calls", nameRef(current, g.fset.Position(call.Pos()).Line))
 				return false

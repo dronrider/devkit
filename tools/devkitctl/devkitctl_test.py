@@ -9,6 +9,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -175,11 +176,12 @@ class RuntimeProfileStatusTest(unittest.TestCase):
     @mock.patch.object(devkitctl, "check_runtime_profile", return_value=([], "штатный осмотр"))
     @mock.patch.object(devkitctl, "check_machine", return_value=([], []))
     def test_doctor_calls_repair_only_with_fix(self, _, status, repair):
-        lexists = os.path.lexists
         with tempfile.TemporaryDirectory() as directory:
-            root = git_init(Path(directory).resolve() / "project")
             home = Path(directory) / "home"
             home.mkdir()
+            self.assertTrue(home.is_dir())
+            root = git_init(Path(directory).resolve() / "project")
+            lexists = os.path.lexists
             with fake_home(home), mock.patch.object(devkitctl.os.path, "lexists", side_effect=lambda path: (
                     path in ("/etc/devkit/style-runtime", "/etc/devkit/style-services") or lexists(path))), \
                     redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
@@ -208,9 +210,11 @@ class RuntimeProfileStatusTest(unittest.TestCase):
     @mock.patch.object(devkitctl, "project_root")
     def test_team_setup_invokes_install_and_requests_probe(self, find_root, run, probe, *_):
         with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory).resolve() / "team.json"
+            body = '{"origin":"team","profile":{"mode":"team"}}'
+            bundle.write_text(body, encoding="utf-8")
+            self.assertEqual(bundle.read_text(encoding="utf-8"), body)
             root = Path(directory).resolve()
-            bundle = root / "team.json"
-            bundle.write_text('{"origin":"team","profile":{"mode":"team"}}', encoding="utf-8")
             find_root.return_value = root, True
             run.side_effect = [mock.Mock(returncode=0, stdout="team\0"), mock.Mock(returncode=0)]
             binary = str(Path("/usr/bin/git").resolve())
@@ -224,9 +228,11 @@ class RuntimeProfileStatusTest(unittest.TestCase):
     @mock.patch.object(devkitctl, "project_root")
     def test_setup_rejects_another_project_before_sudo(self, find_root, run):
         with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory).resolve() / "team.json"
+            body = '{"origin":"another","profile":{"mode":"team"}}'
+            bundle.write_text(body, encoding="utf-8")
+            self.assertEqual(bundle.read_text(encoding="utf-8"), body)
             root = Path(directory).resolve()
-            bundle = root / "team.json"
-            bundle.write_text('{"origin":"another","profile":{"mode":"team"}}', encoding="utf-8")
             find_root.return_value = root, True
             run.return_value = mock.Mock(returncode=0, stdout="current\0")
             self.assertEqual(devkitctl.setup_runtime_project(root, "team", bundle, "/usr/bin/git"), 1)
@@ -235,9 +241,10 @@ class RuntimeProfileStatusTest(unittest.TestCase):
     @loadmark.wall_clock
     def test_runtime_setup_rejects_fifo_without_writer(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = git_init(Path(directory) / "project")
-            bundle = root / "bundle.json"
+            bundle = Path(directory) / "bundle.json"
             os.mkfifo(bundle)
+            self.assertTrue(stat.S_ISFIFO(bundle.lstat().st_mode))
+            root = git_init(Path(directory) / "project")
             completed = subprocess.run(
                 [sys.executable, devkitctl.__file__, "runtime-setup", "-C", str(root), "--mode", "team",
                  "--config", str(bundle), "--admin-agentctl", "/usr/bin/git"],
@@ -248,9 +255,10 @@ class RuntimeProfileStatusTest(unittest.TestCase):
     @mock.patch.object(devkitctl, "log_run")
     def test_runtime_setup_reports_symlink_loop(self, log_run):
         with tempfile.TemporaryDirectory() as directory:
-            root = git_init(Path(directory) / "project")
-            loop = root / "loop"
+            loop = Path(directory) / "loop"
             loop.symlink_to(loop.name)
+            self.assertEqual(os.readlink(loop), loop.name)
+            root = git_init(Path(directory) / "project")
             bundle = root / "bundle.json"
             bundle.write_text("{}", encoding="utf-8")
             for config, agentctl in ((loop, "/usr/bin/git"), (bundle, loop)):

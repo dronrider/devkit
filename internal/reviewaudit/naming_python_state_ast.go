@@ -378,7 +378,7 @@ def stable_builtins(module, functions):
         require(stable(module, name, None), "подменено встроенное имя %s" % name)
 
 
-def import_origin(module, name, package, exported=None):
+def import_origin(module, name, package, exported=None, environment_items=False):
     if exported is None:
         matches = [(stmt, item) for stmt in module.body if isinstance(stmt, ast.Import)
                    for item in stmt.names if item.name == package and (item.asname or item.name) == name]
@@ -399,7 +399,11 @@ def import_origin(module, name, package, exported=None):
             require(isinstance(parent, ast.Attribute) and not parent.attr.startswith("__"),
                     "импорт %s передаётся через неподтверждённую ссылку" % package)
         while isinstance(parent, (ast.Attribute, ast.Subscript)):
-            require(not isinstance(parent.ctx, (ast.Store, ast.Del)),
+            # Writes to individual environment variables cannot replace os file APIs.
+            environment_item = (environment_items and package == "os" and isinstance(parent, ast.Subscript)
+                                and isinstance(parent.value, ast.Attribute) and parent.value.attr == "environ"
+                                and parent.value.value is node)
+            require(environment_item or not isinstance(parent.ctx, (ast.Store, ast.Del)),
                     "изменяется объект импортированного модуля %s" % package)
             parent = parents.get(parent)
     return matches[0][0]
@@ -766,9 +770,11 @@ def verify_context_exit(request, module):
     return {"object_word": "handoff", "state_lines": lines(funcs.values())}
 
 
-` + pythonPathFixtureAST + `
+` + pythonPathFixtureAST + pythonPathOperationAST + `
 
 def verify(request):
+    if request["kind"] == "path_operation":
+        return verify_path_operation(request, ast.parse(request["source"]))
     if request["kind"] == "path_fixture":
         return verify_path_fixture(request, fixture_source(request["source"]))
     module = plain_source(request["source"])

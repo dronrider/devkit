@@ -64,7 +64,7 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 			return false
 		}
 		switch call.Sel.Name {
-		case "Remove", "RemoveAll", "Rename", "Link":
+		case "Remove", "RemoveAll", "Rename", "Link", "Mkdir", "MkdirTemp", "OpenFile", "Chown":
 			return g.namePackageSelector(fn, call, "os", call.Sel.Name)
 		case "Write", "WriteString":
 			return true
@@ -113,6 +113,34 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 		}
 		if len(write.Args) == arity {
 			path = write.Args[arity-1]
+		}
+	case "Mkdir", "MkdirTemp", "OpenFile", "Chown":
+		if f.Role != "destination" || !sameNameExpression(write, w.Value) {
+			return fmt.Errorf("write_evidence.file: укажите полный вызов как value и роль destination")
+		}
+		if !g.nameOperationReachable(fn, write) {
+			return fmt.Errorf("write_evidence.file: нужен достижимый вызов %s", operation)
+		}
+		if _, err := g.nameFollowWriteCalls(original, w.Calls, true); err != nil {
+			return err
+		}
+		if operation == "MkdirTemp" {
+			path = nameCreatedDirectory(write, parents)
+			if path == nil || pair.ActualAt != w.WriteAt {
+				return fmt.Errorf("write_evidence.file: укажите переменную пути, которую вернул os.MkdirTemp")
+			}
+			break
+		}
+		arity := 3
+		if operation == "Mkdir" {
+			arity = 2
+		}
+		if len(write.Args) == arity {
+			path = write.Args[0]
+			open = write
+		}
+		if operation == "OpenFile" && (path == nil || !g.nameExclusiveFileCreation(fn, write.Args[1])) {
+			return fmt.Errorf("write_evidence.file: укажите открытие нового файла с O_CREATE, O_EXCL и разрешённой записью")
 		}
 	case "WriteFile":
 		if len(write.Args) == 3 && g.namePackageSelector(fn, write.Fun, "os", "WriteFile") {
@@ -219,6 +247,30 @@ func (g *queryGoSource) nameFileDestinationMatches(fn queryFunc, pair *NameObjec
 			name := strings.ToLower(strings.Join(identifierWords(calledName(call.Fun)), " "))
 			phrase := strings.ToLower(strings.Join(words, " "))
 			return strings.Contains(" "+name+" ", " "+phrase+" ")
+		}
+	}
+	return false
+}
+
+func nameCreatedDirectory(call *ast.CallExpr, parents []ast.Node) ast.Expr {
+	if len(call.Args) != 2 || len(parents) == 0 {
+		return nil
+	}
+	binding, ok := parents[len(parents)-1].(*ast.AssignStmt)
+	if !ok || binding.Tok != token.DEFINE || len(binding.Lhs) != 2 || len(binding.Rhs) != 1 || binding.Rhs[0] != call {
+		return nil
+	}
+	dir, ok := binding.Lhs[0].(*ast.Ident)
+	if !ok || dir.Obj == nil || dir.Obj.Decl != binding || dir.Name == "_" {
+		return nil
+	}
+	return dir
+}
+
+func (g *queryGoSource) nameExclusiveFileCreation(fn queryFunc, flags ast.Expr) bool {
+	for _, mode := range []string{"O_WRONLY", "O_RDWR"} {
+		if g.namePackageBitFlags(fn, flags, "os", []string{"O_CREATE", "O_EXCL", mode}, nil) {
+			return true
 		}
 	}
 	return false

@@ -18495,16 +18495,129 @@
           }
         },
         {
-          "object": "Фактическая зависимость оставшихся тестовых сценариев",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:311",
-          "observation": "Полон ли перечень изменённых сценариев и у всех ли внешних зависимостей подтверждены условия отбора?",
-          "result": "pending",
-          "heading": "### Остаток независимого аудита",
+          "object": "Проверка отбора обкатки",
+          "location": "docs/tasks/DK-1839-accept.sh:24",
+          "result": "checked",
+          "observation": "Сценарий запускает отдельные модули с явными фильтрами. Фильтры Go проверены через -list: 25 тестов валидатора, 2 теста партий, 8 тестов очереди, 6 тестов ворот и 2 теста карточки.",
           "facts": {
-            "question": [
+            "test": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:24",
+                "text": "Точка входа проверяемого сценария."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/testrun.py:145",
+                "text": "Сценарий запускает отдельные модули с явными фильтрами. Фильтры Go проверены через -list: 25 тестов валидатора, 2 теста партий, 8 тестов очереди, 6 тестов ворот и 2 теста карточки."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:26",
+                "text": "Отбор ^TestAttestBatches включает две изолированные проверки, для которых внешнее исполнение заменено callback. Полный запуск пакета через go test ./... включает и интеграционные тесты и не обозначен как юнит."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:25",
+                "text": "У валидатора и dashboard отдельные команды. Проверки публикации, Git-снимка, ворот и браузера выполняются там вместе с локальными тестами механизма."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Отказы независимого наблюдения",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:311",
+          "result": "checked",
+          "observation": "Интеграционный тест запускает отдельный процесс agentctl, shell-адаптер и одноразовый SSH-агент, использует временный Git-проект и синтетический профиль.",
+          "facts": {
+            "test": [
               {
                 "location": "internal/reviewaudit/naming_runtime_publication_test.go:311",
-                "text": "Полон ли перечень изменённых сценариев и у всех ли внешних зависимостей подтверждены условия отбора?"
+                "text": "Точка входа проверяемого сценария."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/attest_test.go:122",
+                "text": "Интеграционный тест запускает отдельный процесс agentctl, shell-адаптер и одноразовый SSH-агент, использует временный Git-проект и синтетический профиль."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:26",
+                "text": "Юнитный отбор партий работает в tools/agentctl. Он не выбирает TestAgentctlAttestRecordsPublicationFailures из модуля internal."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:25",
+                "text": "Фильтр TestAgentctlAttestRecordsPublication выбирает успешный прогон и вариант отказов. Фактический прогон подтверждён на временном каталоге."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Ворота в тестовом Git-проекте",
+          "location": "tools/shipctl/reviewaudit_test.go:112",
+          "result": "checked",
+          "observation": "Тест поднимает синтетический Git-проект, и ворота проверяют коммит до допуска команды тестирования и обновления main.",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/shipctl/reviewaudit_test.go:112",
+                "text": "Точка входа проверяемого сценария."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/shipctl/reviewaudit_test.go:112",
+                "text": "Тест поднимает синтетический Git-проект, и ворота проверяют коммит до допуска команды тестирования и обновления main."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:26",
+                "text": "Команда изолированных проверок партий выбирает другой Go-модуль и не запускает тест ворот."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:28",
+                "text": "Отдельная команда тестов ворот выбирает пять тестов пуша и один тест отказа слияния."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Сквозной цикл Python",
+          "location": "kit/skills/review/audit_progress_test.py:293",
+          "result": "checked",
+          "observation": "Тест запускает subprocess с отдельным CLI очереди и синтетическим исполнителем. Очередь читает и записывает результаты через собранный taskctl в отдельном Git-проекте.",
+          "facts": {
+            "test": [
+              {
+                "location": "kit/skills/review/audit_progress_test.py:293",
+                "text": "Точка входа проверяемого сценария."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "kit/skills/review/audit_progress_test.py:262",
+                "text": "Тест запускает subprocess с отдельным CLI очереди и синтетическим исполнителем. Очередь читает и записывает результаты через собранный taskctl в отдельном Git-проекте."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "kit/skills/review/audit_progress_test.py:156",
+                "text": "Изолированные тесты RepairQueueTest принимают отдельный набор зависимостей и подменяют ход очереди. Сквозной тест относится к другому классу."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "kit/skills/review/audit_progress_test.py:262",
+                "text": "Сквозной сценарий вызывает run_loop. Отдельный запуск Python-сюиты с DEVKIT_TEST_TASKCTL прошёл все 17 тестов."
               }
             ]
           }
@@ -18523,10 +18636,13 @@
         "TestReviewResumeRoutesRequiredObservationOnce",
         "TestReviewResumeReservesNewTargetsWithTheSameCause",
         "RepairQueueTest.test_partial_summary_includes_current_observation_failure",
-        "Фактическая зависимость оставшихся тестовых сценариев"
+        "Проверка отбора обкатки",
+        "Отказы независимого наблюдения",
+        "Ворота в тестовом Git-проекте",
+        "Сквозной цикл Python"
       ],
-      "reason": "Фактическая зависимость оставшихся тестовых сценариев. Полон ли перечень изменённых сценариев и у всех ли внешних зависимостей подтверждены условия отбора?",
-      "result": "pending",
+      "reason": "Снимки списка тестов сверены с фильтрами обкатки и транзитивными зависимостями. Изолированные проверки партий и отдельные интеграционные прогоны выполняются соответствующими командами.",
+      "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск."
     },
@@ -19031,49 +19147,108 @@
         },
         {
           "object": "Связь результата операции SQL с потребителем",
-          "location": "tools/taskctl/sql_returning_test.go:14",
-          "observation": "В сквозной фикстуре проверяется отказ подмены поля результата. Нужно сопоставить конкретное утверждение с более низкой проверкой аналога.",
-          "result": "pending",
+          "location": "tools/taskctl/sql_returning_test.go:206",
+          "observation": "Низкоуровневая проверка SQL-аргумента рассматривает QueryRow в аргументе Exec. Она не сверяет принятие результата INSERT RETURNING через audit-record и audit-check. Сквозное утверждение сохраняет отдельную гарантию.",
+          "result": "checked",
           "kind": "single",
-          "heading": "### Остаток независимого аудита",
           "check": "overlap",
           "facts": {
-            "question": [
+            "first": [
               {
-                "location": "tools/taskctl/sql_returning_test.go:14",
-                "text": "Где то же свойство проверено на уровне механизма, и какую отдельную границу покрывает CLI?"
+                "location": "tools/taskctl/sql_returning_test.go:206",
+                "text": "Утверждение привязано к рассматриваемой гарантии.",
+                "quote": "!strings.Contains(out, \"result: checked\")",
+                "related": "tools/taskctl/sql_returning_test.go:14"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/taskctl/sql_returning_test.go:206",
+                "text": "CLI запускается на временном Git-проекте и читает сохранённую структурированную запись.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "internal/reviewaudit/naming_conditions_test.go:48",
+                "text": "Низкоуровневая проверка SQL-аргумента рассматривает QueryRow в аргументе Exec. Она не сверяет принятие результата INSERT RETURNING через audit-record и audit-check. Сквозное утверждение сохраняет отдельную гарантию.",
+                "value": "unit"
               }
             ]
           }
         },
         {
-          "object": "Сила тестов оставшихся контрпримеров",
-          "location": "internal/reviewaudit/naming_write_json_durable_test.go:149",
-          "observation": "Отличаются ли дополнительные гарантии всех новых тестов и сохранены ли обязательные проверки в старых сценариях?",
-          "result": "pending",
-          "heading": "### Остаток независимого аудита",
+          "object": "Отличающие проверки долговечной записи",
+          "location": "internal/reviewaudit/naming_write_json_durable_test.go:338",
+          "observation": "Контрпримеры намеренно меняют путь, полезную нагрузку, получателя записи и передачу ошибки при сохранении применимого метода доказательства.",
+          "result": "checked",
           "check": "strength",
           "facts": {
-            "question": [
+            "assertion": [
               {
-                "location": "internal/reviewaudit/naming_write_json_durable_test.go:149",
-                "text": "Отличаются ли дополнительные гарантии всех новых тестов и сохранены ли обязательные проверки в старых сценариях?"
+                "location": "internal/reviewaudit/naming_write_json_durable_test.go:338",
+                "text": "Направленный отказ проверяется по диагностике валидатора.",
+                "quote": "assertTargetCheck(t, checkNameEntry(e, at(\"func saveAttempt\"), []string{\"Save\", \"Attempt\"}, source), tc.want)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_test.go:336",
+                "text": "Проверяется анализатор на самостоятельном исходнике и соответствующем доказательстве."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_test.go:298",
+                "text": "Переход через родительский каталог должен отклоняться, даже если имя журнала совпадает."
+              },
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_test.go:311",
+                "text": "Подмена переданной записи пустой структурой должна отклоняться."
+              },
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_test.go:313",
+                "text": "Подмена сериализованных байтов содержимым пути должна отклоняться."
+              },
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_test.go:317",
+                "text": "Потеря возвращаемой ошибки помощника должна отклоняться."
+              },
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_test.go:327",
+                "text": "Пропуск синхронизации каталога должен отклоняться."
               }
             ]
           }
         },
         {
-          "object": "Сила тестов оставшихся контрпримеров",
-          "location": "internal/reviewaudit/naming_write_json_durable_test.go:149",
-          "observation": "Отличаются ли дополнительные гарантии всех новых тестов и сохранены ли обязательные проверки в старых сценариях?",
-          "result": "pending",
-          "heading": "### Остаток независимого аудита",
+          "object": "Отличающие проверки долговечной записи",
+          "location": "internal/reviewaudit/naming_write_json_durable_test.go:338",
+          "observation": "Сводная обкатка запускает эти же тесты по имени. Исторический маршрут журнала отдельно проверяет фактическое чтение записанного файла и передачу ошибки через исходный валидатор. Нового утверждения о конкретной мутации исходника там нет.",
+          "result": "checked",
+          "kind": "single",
           "check": "overlap",
           "facts": {
-            "question": [
+            "first": [
               {
-                "location": "internal/reviewaudit/naming_write_json_durable_test.go:149",
-                "text": "Отличаются ли дополнительные гарантии всех новых тестов и сохранены ли обязательные проверки в старых сценариях?"
+                "location": "internal/reviewaudit/naming_write_json_durable_test.go:338",
+                "text": "Утверждение привязано к рассматриваемой гарантии.",
+                "quote": "assertTargetCheck(t, checkNameEntry(e, at(\"func saveAttempt\"), []string{\"Save\", \"Attempt\"}, source), tc.want)",
+                "related": "internal/reviewaudit/naming_write_json_durable_test.go:196"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_test.go:338",
+                "text": "Передаёт валидатору сгенерированный файл Go и контролируемое структурированное доказательство. Реальное хранилище журнала не подключается.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "docs/tasks/DK-1839-accept.sh:25",
+                "text": "Сводная обкатка запускает эти же тесты по имени. Исторический маршрут журнала отдельно проверяет фактическое чтение записанного файла и передачу ошибки через исходный валидатор. Нового утверждения о конкретной мутации исходника там нет.",
+                "value": "integration"
               }
             ]
           }
@@ -19089,10 +19264,10 @@
         "Пустые поля при ремонте инвентаря",
         "Два назначения одной известной причины",
         "Неизменность вывода на независимом коммите",
-        "Сила тестов оставшихся контрпримеров"
+        "Отличающие проверки долговечной записи"
       ],
-      "reason": "Сила тестов оставшихся контрпримеров. Отличаются ли дополнительные гарантии всех новых тестов и сохранены ли обязательные проверки в старых сценариях?",
-      "result": "pending",
+      "reason": "Для изменённых регрессий доказаны отдельные эффекты и уровни. Проверки долговечности сверены с условиями отрицательных входов, CLI-проверка SQL с границей чтения записанного результата.",
+      "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию."
     },

@@ -417,22 +417,22 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 				}
 			}
 		}
-		pushRetry := plan.Repeated && opts.Push
-		if pushRetry {
-			if headBranch(root) != destination {
+		if plan.Repeated {
+			if opts.Push && headBranch(root) != destination {
 				return "", fmt.Errorf("ветка сменилась до коммита разбора")
 			}
-			opts.Push = false
-		}
-		result.Publication, err = opts.apply(root, result.Paths)
-		if pushRetry && err == nil {
-			var tail string
-			revision, readErr := gitRun(root, "rev-parse", "refs/heads/"+destination)
-			if readErr != nil {
-				return "", readErr
+			var revision string
+			revision, err = commitRepeatedAnswer(root, opts.Msg, result.Paths, plan.Changes)
+			if err == nil {
+				result.Publication = ", коммит " + revision
+				if opts.Push {
+					var tail string
+					tail, err = pushRecoveredBoard(root, destination, revision)
+					result.Publication += tail
+				}
 			}
-			tail, err = pushRecoveredBoard(root, destination, revision)
-			result.Publication += tail
+		} else {
+			result.Publication, err = opts.apply(root, result.Paths)
 		}
 		if err != nil {
 			return "", fmt.Errorf("применено, публикация не завершена: %w", err)

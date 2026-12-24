@@ -418,11 +418,8 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 			}
 		}
 		if plan.Repeated {
-			if opts.Push && headBranch(root) != destination {
-				return "", fmt.Errorf("ветка сменилась до коммита разбора")
-			}
 			var revision string
-			revision, err = commitRepeatedAnswer(root, opts.Msg, plan.Changes)
+			revision, err = commitRepeatedAnswer(root, opts.Msg, destination, plan.Changes)
 			if err == nil {
 				result.Publication = ", коммит " + revision
 				if opts.Push {

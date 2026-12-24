@@ -163,6 +163,13 @@ func updateRangedAliases(input []*cache) {
 func updateRangedCopies(input []cache) {
 	for _, copy := range input { copy.hits++ }
 }
+func updateVariadic(index int, inputs ...*cache) {
+	if index < len(inputs) { inputs[index].hits++ }
+}
+func updateVariadicSecond(input *cache) { updateVariadic(1, new(cache), input) }
+func updateVariadicSpread(inputs []*cache) { updateVariadic(0, inputs...) }
+func updateVariadicLocalSpread() { updateVariadic(0, []*cache{new(cache)}...) }
+func updateVariadicEmpty() { updateVariadic(0) }
 func TestLen(t *testing.T) { _ = length("fixed") }
 func fixture() error { return os.WriteFile("fixture", nil, 0o600) }
 func verifyFixture() error { return fixture() }
@@ -226,6 +233,10 @@ func verifyFixture() error { return fixture() }
 		{"func rebindOnlyInLoop", "rebindOnlyInLoop", "writes", "Указатель заменяется до записи.", "изменение состояния"},
 		{"func updateRangedAliases", "updateRangedAliases", "writes", "Цикл изменяет только копии локальных значений.", "изменение состояния"},
 		{"func updateRangedCopies", "updateRangedCopies", "writes", "Цикл изменяет значения отдельных локальных копий.", ""},
+		{"func updateVariadicSecond", "updateVariadicSecond", "writes", "Помощник меняет только локальный объект.", "изменение состояния"},
+		{"func updateVariadicSpread", "updateVariadicSpread", "writes", "Помощник меняет только локальный срез.", "изменение состояния"},
+		{"func updateVariadicLocalSpread", "updateVariadicLocalSpread", "writes", "Меняется объект из локального среза.", ""},
+		{"func updateVariadicEmpty", "updateVariadicEmpty", "writes", "Вариадические аргументы отсутствуют.", ""},
 		{"func TestLen", "TestLen", "result", "У теста нет возвращаемых значений.", ""},
 		{"func TestLen", "TestLen", "writes", "Тест сравнивает вычисление без записи.", ""},
 		{"func fixture()", "fixture", "writes", "Фикстура не записывает файл.", "WriteFile"},

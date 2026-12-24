@@ -130,9 +130,17 @@ func (s *nameWriteScope) bindArguments(bindings nameWriteBindings, fields *ast.F
 	}
 	slot := 0
 	for _, field := range fields.List {
+		_, variadic := field.Type.(*ast.Ellipsis)
 		for _, name := range field.Names {
 			if variable := s.source.Defs[name]; variable != nil {
-				bindings.input[variable] = args == nil || slot < len(args) && args[slot]
+				external := args == nil
+				if slot < len(args) {
+					external = args[slot]
+					if variadic {
+						external = slices.Contains(args[slot:], true)
+					}
+				}
+				bindings.input[variable] = external
 			}
 			slot++
 		}

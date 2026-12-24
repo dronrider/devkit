@@ -184,7 +184,7 @@ func (p NameProgressState) String() string {
 	}
 	if p.AnalyzerLimitedChecks != 0 {
 		fmt.Fprintf(&out, "Подпроверки с ограничением анализатора: %d\n", p.AnalyzerLimitedChecks)
-		if goal, blocker, found := p.firstDeferredCheck(); found {
+		if goal, blocker, found := p.firstDeferredCheckOutsideNextFile(); found {
 			fmt.Fprintf(&out, "  %s / %s -> %s %s\n", oneLine(goal), blocker.Check, blocker.Message, blocker.Next)
 		}
 	}
@@ -207,7 +207,7 @@ func (p NameProgressState) String() string {
 	return strings.TrimSpace(out.String())
 }
 
-func (p NameProgressState) firstDeferredCheck() (string, NameProgressBlocker, bool) {
+func (p NameProgressState) firstDeferredCheckOutsideNextFile() (string, NameProgressBlocker, bool) {
 	for _, file := range p.OpenFiles {
 		if p.NextFile != nil && file.Path == p.NextFile.Path {
 			continue

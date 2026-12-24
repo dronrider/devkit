@@ -264,7 +264,7 @@ func main() {
 	if versionRequested() {
 		return
 	}
-	if runtimeServiceCLI(os.Args[1:]) || runtimeRepairCLI(os.Args[1:]) {
+	if runtimeObservationWorkerCLI(os.Args[1:]) || runtimeServiceCLI(os.Args[1:]) || runtimeRepairCLI(os.Args[1:]) {
 		return
 	}
 	// Порог свежести снимка настраивается машинным файлом, и подтягивается он

@@ -372,11 +372,6 @@ func (s runtimeService) observe(ctx context.Context, req runtimeRequest, assignm
 		if err := os.Mkdir(tree, 0700); err != nil {
 			return runtimeResponse{}, err
 		}
-		req.Task = reviewaudit.RuntimeProbeTask
-		req.Commit, req.Targets, err = reviewaudit.PrepareRuntimeProbe(tree, s.Standards)
-		if err != nil {
-			return runtimeResponse{}, fmt.Errorf("проверка готовности не смогла создать одноразовый аудит: %w", err)
-		}
 	} else {
 		tree, err = s.checkout(ctx, dir, req)
 		if err != nil {
@@ -385,9 +380,24 @@ func (s runtimeService) observe(ctx context.Context, req runtimeRequest, assignm
 		if err := s.ensureAuditHistory(ctx, dir, tree, req); err != nil {
 			return runtimeResponse{}, err
 		}
-		if err := reviewaudit.CheckManagedRuntimeScope(tree, s.Standards, req.Task, req.Commit, req.Targets); err != nil {
-			return runtimeResponse{}, fmt.Errorf("цели не совпали с аудитом проверяемой ревизии: %w", err)
+	}
+	binary, err := os.Executable()
+	if err != nil {
+		return runtimeResponse{}, err
+	}
+	return s.runObservationWorker(ctx, binary, tree, req)
+}
+
+func (s runtimeService) finishObservation(ctx context.Context, tree string, req runtimeRequest) (runtimeResponse, error) {
+	if req.Probe {
+		req.Task = reviewaudit.RuntimeProbeTask
+		commit, targets, err := reviewaudit.PrepareRuntimeProbe(tree, s.Standards)
+		if err != nil {
+			return runtimeResponse{}, fmt.Errorf("проверка готовности не смогла создать одноразовый аудит: %w", err)
 		}
+		req.Commit, req.Targets = commit, targets
+	} else if err := reviewaudit.CheckManagedRuntimeScope(tree, s.Standards, req.Task, req.Commit, req.Targets); err != nil {
+		return runtimeResponse{}, fmt.Errorf("цели не совпали с аудитом проверяемой ревизии: %w", err)
 	}
 	session, err := newSessionID()
 	if err != nil {
@@ -527,7 +537,10 @@ func (s runtimeService) fetchRuntimeRevision(ctx context.Context, dir, tree stri
 		return fmt.Errorf("источник службы не предоставил ветку %s, проверьте публикацию ревизии, доступ и предел размера", ref)
 	}
 	tip, err := runRuntimeGit(ctx, tree, dir, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
-	if err != nil || strings.TrimSpace(string(tip)) != req.Commit {
+	if err != nil {
+		return fmt.Errorf("не удалось прочитать вершину ветки после получения из источника: %w", err)
+	}
+	if strings.TrimSpace(string(tip)) != req.Commit {
 		return errors.New("полный SHA назначения не совпал с вершиной ветки в источнике службы")
 	}
 	return nil

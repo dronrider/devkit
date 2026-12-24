@@ -28,6 +28,9 @@ import (
 // тест без подмены дома оставлял бы след в боевом каталоге, который при
 // параллельном прогоне пакетов ловил сторож соседа (DK-911).
 func TestMain(m *testing.M) {
+	if runtimeObservationWorkerCLI(os.Args[1:]) {
+		os.Exit(0)
+	}
 	os.Unsetenv(sessions.SessionEnv)
 	os.Unsetenv("CODEX_THREAD_ID")
 	os.Unsetenv("DEVKIT_TASK")

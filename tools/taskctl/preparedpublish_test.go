@@ -311,7 +311,7 @@ func TestCommitRepeatedAnswerDeletionAndMode(t *testing.T) {
 	}
 }
 
-func TestPreparedAnswerPublishesDrop(t *testing.T) {
+func TestPreparedConfirmPublishesDrop(t *testing.T) {
 	root, view := conclusionFixture(t)
 	if _, err := cmdDraft(root, "Дубликат", "mid", CommitOpts{}); err != nil {
 		t.Fatal(err)
@@ -395,5 +395,19 @@ func TestPreparedAnswerLocksIndexThroughSynchronization(t *testing.T) {
 	}
 	if gitOut(t, root, "status", "--porcelain", "--", "docs") != "" {
 		t.Fatal("index differs from committed files")
+	}
+}
+
+func TestPreparedAnswerRepeatOnlyRejectsPublication(t *testing.T) {
+	root, _, _, answer, input := applyPublicationFixture(t, "исходник")
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	for _, flags := range [][]string{{"-m", "docs(tasks): XR-008"}, {"--push"}, {"--original-draft", "original.md"}} {
+		args := []string{"run", ".", "-C", root, "draft", "prepared", "answer", answer.Snapshots[0].Source, "--repeat-only"}
+		cmd := exec.Command("go", append(args, flags...)...)
+		cmd.Stdin = bytes.NewReader(input)
+		out, err := cmd.CombinedOutput()
+		if err == nil || !bytes.Contains(out, []byte("--repeat-only несовместим")) || gitOut(t, root, "rev-parse", "HEAD") != head {
+			t.Fatalf("expected incompatible flags %v: %s %v", flags, out, err)
+		}
 	}
 }

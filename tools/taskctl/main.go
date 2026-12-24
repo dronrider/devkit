@@ -655,7 +655,9 @@ func main() {
 					err = fmt.Errorf("ответ слишком велик")
 				}
 				if err == nil {
-					if *replay {
+					if *replay && (c.originalDraftPath != "" || c.Msg != "" || c.Push) {
+						err = fmt.Errorf("--repeat-only несовместим с -m, --push и --original-draft")
+					} else if *replay {
 						msg, err = cmdPreparedChatReplay(root(*dir), pos[0], data)
 					} else {
 						msg, err = cmdPreparedChatAnswer(prepareDraftWriteRoot(*dir), pos[0], data, c)

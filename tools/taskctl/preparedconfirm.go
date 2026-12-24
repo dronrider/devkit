@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -24,6 +25,11 @@ type confirmationPlan struct {
 // prepareConfirmation builds all images before a caller performs live writes.
 // Caller must hold the shared lock throughout validation and installation.
 func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (confirmationPlan, error) {
+	return projectConfirmation(root, root, request)
+}
+
+// Словарь в снимке привязан к пути проекта даже при проверке на копии.
+func projectConfirmation(root, project string, request draftproposal.ConfirmRequest) (confirmationPlan, error) {
 	var out confirmationPlan
 	if len(request.Decisions) == 0 {
 		return out, fmt.Errorf("не выбрана ни одна задача")
@@ -146,11 +152,11 @@ func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (con
 	}
 	for _, snap := range request.Snapshots {
 		rec := records[snap.Source]
-		basis, err := preparedBasis(root, rec.data, prior[snap.Source])
+		basis, err := projectionBasis(root, project, rec.data, prior[snap.Source])
 		if err != nil {
 			return out, err
 		}
-		matches, err := preparedBasisMatches(root, snap.Source, basis, snap.Digest)
+		matches, err := preparedBasisMatches(project, snap.Source, basis, snap.Digest)
 		if err != nil {
 			return out, err
 		}
@@ -181,7 +187,7 @@ func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (con
 		return out, err
 	}
 	defer staged.Close()
-	set, err := draftTypeSet(root)
+	set, err := draftTypeSet(project)
 	if err != nil {
 		return out, err
 	}
@@ -265,11 +271,11 @@ func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (con
 		if err != nil {
 			return out, err
 		}
-		basis, err := preparedBasis(root, current, prior[snap.Source])
+		basis, err := projectionBasis(root, project, current, prior[snap.Source])
 		if err != nil {
 			return out, err
 		}
-		matches, err := preparedBasisMatches(root, snap.Source, basis, snap.Digest)
+		matches, err := preparedBasisMatches(project, snap.Source, basis, snap.Digest)
 		if err != nil {
 			return out, err
 		}
@@ -335,6 +341,13 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		return "", err
 	}
 	plan, err := prepareConfirmation(root, request)
+	if err == nil && opts.receiptOnly && !plan.Repeated {
+		err = fmt.Errorf("подтверждённый разбор изменился до публикации")
+	}
+	var pushed string
+	if err == nil && plan.Repeated && opts.Msg != "" {
+		plan.Changes, pushed, err = retryConfirmationPublication(root, request, plan, opts)
+	}
 	var cloudLocks []*draftmeta.CloudLock
 	var targets []string
 	if err == nil && !plan.Repeated {
@@ -347,7 +360,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		err = lock.Apply(root, plan.Changes)
 	}
 	publication := ""
-	if err == nil && !plan.Repeated && len(plan.Changes) > 0 && opts.Msg != "" {
+	if err == nil && len(plan.Changes) > 0 && opts.Msg != "" {
 		publication, err = lock.BeginPublication()
 		if err != nil {
 			err = fmt.Errorf("применено, публикация не начата: %w", err)
@@ -377,11 +390,19 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 			}
 		}()
 	}
-	result := confirmationResult{Key: plan.Key, Results: plan.Results, Repeated: plan.Repeated}
+	result := confirmationResult{Key: plan.Key, Results: plan.Results, Repeated: plan.Repeated, Publication: pushed}
 	for _, change := range plan.Changes {
 		result.Paths = append(result.Paths, change.Path)
 	}
-	if !plan.Repeated && len(result.Paths) > 0 {
+	if len(result.Paths) > 0 {
+		if !plan.Repeated && opts.Msg != "" {
+			for _, snap := range request.Snapshots {
+				rel := draftRel(snap.Source)
+				if !slices.Contains(result.Paths, rel) {
+					result.Paths = append(result.Paths, rel)
+				}
+			}
+		}
 		result.Publication, err = opts.apply(root, result.Paths)
 		if err != nil {
 			return "", fmt.Errorf("применено, публикация не завершена: %w", err)

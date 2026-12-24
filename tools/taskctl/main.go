@@ -645,6 +645,7 @@ func main() {
 				dir := fs.String("C", gdir, "стартовая директория")
 				replay := fs.Bool("repeat-only", false, "только восстановить сохранённые результаты")
 				var c CommitOpts
+				fs.StringVar(&c.originalDraft, "original-draft", "", "исходный текст до замены типографских знаков при повторной публикации")
 				commitFlags(fs, &c)
 				pos := frame.ParseArgs(fs, args[3:])
 				needArgs(pos, 1, 1, "draft prepared answer <ID> [--repeat-only] < JSON")

@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/dronrider/devkit/internal/continuation"
@@ -60,6 +61,23 @@ func codexSessionPath(root, session string) (string, error) {
 	return filepath.Join(dir, "codex", session+".json"), nil
 }
 
+// The task lock cannot serialize two different tasks competing for one chat.
+// Lock a stable sibling because each save replaces the session inode.
+func lockCodexSession(path string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
 func readCodexSession(path string) (codexSession, error) {
 	var session codexSession
 	raw, err := os.ReadFile(path)
@@ -98,56 +116,125 @@ func cmdCodex(start string, args []string, in io.Reader) (string, error) {
 		raw, err := json.Marshal(answer)
 		return string(raw), err
 	}
-	if len(args) != 2 || args[0] != "bind" && args[0] != "resume" && args[0] != "status" {
-		return "", fmt.Errorf("ожидалось codex bind|resume|status <ID> или codex hook")
+	asJSON := len(args) == 3 && args[0] == "bind" && args[2] == "--json"
+	if asJSON {
+		args = args[:2]
 	}
-	msg, err := codexAttach(start, args[0], strings.ToUpper(args[1]))
+	if len(args) != 2 || args[0] != "bind" && args[0] != "resume" && args[0] != "status" {
+		return "", fmt.Errorf("ожидалось codex bind <ID> [--json], codex resume|status <ID> или codex hook")
+	}
+	msg, err := codexAttach(start, args[0], strings.ToUpper(args[1]), asJSON, continuationEngine())
 	if errors.Is(err, os.ErrPermission) {
 		err = fmt.Errorf("Codex не смог записать служебное состояние Git. Если действие согласовано, разрешите именно этот вызов в Codex и повторите: %w", err)
 	}
 	return msg, err
 }
 
-func codexAttach(start, op, task string) (string, error) {
+func codexNested() bool {
+	return os.Getenv("DEVKIT_RUN_DEPTH") != "" || os.Getenv("DEVKIT_TASK_HEAD_SESSION") != ""
+}
+
+func codexAttach(start, op, task string, asJSON bool, engine continuation.Engine) (string, error) {
 	root, err := findRoot(start)
 	if err != nil {
 		return "", err
 	}
 	id := os.Getenv("CODEX_THREAD_ID")
-	if os.Getenv("DEVKIT_RUN_DEPTH") != "" || os.Getenv("DEVKIT_TASK_HEAD_SESSION") != "" {
+	if codexNested() {
 		return "", fmt.Errorf("подключение доступно из самостоятельного корневого чата Codex")
 	}
 	path, err := codexSessionPath(root, id)
 	if err != nil {
 		return "", err
 	}
-	session, err := readCodexSession(path)
-	if errors.Is(err, os.ErrNotExist) || err == nil && session.Turn == "" {
-		return "", fmt.Errorf("нет отметки корневого хода Codex: проверьте /hooks и откройте или восстановите чат")
-	}
-	if err != nil {
-		return "", err
-	}
-	if op != "status" && session.Task != "" && session.Task != task {
-		res, err := continuationEngine().Handle(root, session.Task, codexRequest(id, "status", nil))
+	if op != "status" {
+		lock, err := lockCodexSession(path)
 		if err != nil {
 			return "", err
 		}
-		if res.Outcome != "done" && res.Outcome != "stopped" && res.Outcome != "ignored" {
-			return "", fmt.Errorf("у чата уже есть активная задача %s", session.Task)
-		}
+		defer lock.Close()
 	}
-	res, err := continuationEngine().Handle(root, task, codexRequest(id, op, nil))
+	session, err := readCodexSession(path)
+	if errors.Is(err, os.ErrNotExist) || err == nil && session.Turn == "" {
+		return "", fmt.Errorf("нет отметки корневого хода Codex: проверьте профиль и доверие в /hooks, отправьте новую реплику в исходном чате и выполните agentctl codex bind %s", task)
+	}
 	if err != nil {
 		return "", err
 	}
-	if op != "status" && res.Binding != nil && res.Outcome != "ignored" {
+	if op != "status" && session.Client != 0 {
+		client := codexClientPID(root)
+		if client == 0 && op == "bind" {
+			return "", fmt.Errorf("не удалось проверить процесс Codex через ps. В исходном чате разрешите проверку клиента для agentctl codex bind %s и повторите привязку", task)
+		}
+		if client != 0 && client != session.Client {
+			return "", fmt.Errorf("этот ход принадлежит другому клиенту Codex, вернитесь в исходный чат")
+		}
+	}
+	// A failed session write can leave a committed owner. Keep its task
+	// visible to the next attach even if the session file itself was lost.
+	pending := path + ".pending"
+	if op != "status" {
+		raw, err := os.ReadFile(pending)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		for _, previous := range []string{session.Task, string(raw)} {
+			if previous == "" || previous == task {
+				continue
+			}
+			res, err := engine.Handle(root, previous, codexRequest(id, "status", nil))
+			if err != nil {
+				return "", err
+			}
+			if res.Outcome != "done" && res.Outcome != "stopped" && res.Outcome != "ignored" {
+				return "", fmt.Errorf("у чата уже есть активная задача %s. Проверьте agentctl codex status %s и восстановите связь через agentctl codex bind %s", previous, previous, previous)
+			}
+		}
+		if session.Task != task || session.Binding == nil {
+			if err := drafttx.WriteLocal(pending, []byte(task)); err != nil {
+				return "", err
+			}
+		}
+	}
+	req := codexRequest(id, op, nil)
+	if op == "bind" && session.Task == task {
+		req.Binding = session.Binding
+	}
+	res, err := engine.Handle(root, task, req)
+	if err != nil {
+		return "", err
+	}
+	answer := strings.TrimSpace(strings.Join([]string{res.Stage, res.Reason, res.Resume}, " "))
+	if op == "bind" && !res.CodexBound() {
+		return "", fmt.Errorf("привязка %s не подтверждена. %s", task, answer)
+	}
+	if op != "status" && res.Binding != nil && res.Outcome != "ignored" &&
+		(session.Task != task || session.Binding == nil || *session.Binding != *res.Binding) {
 		session.Task, session.Binding, session.Question, session.Shown, session.PublicationCode = task, res.Binding, "", "", ""
 		if err := session.save(path); err != nil {
+			return "", fmt.Errorf("запуск %s сохранён, повторите agentctl codex bind %s в исходном чате после восстановления записи: %w", res.Binding.RunID, task, err)
+		}
+	}
+	if op != "status" && res.Binding != nil && session.Task == task && session.Binding != nil && *res.Binding == *session.Binding {
+		if err := os.Remove(pending); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", err
 		}
 	}
-	answer := strings.TrimSpace(strings.Join([]string{res.Stage, res.Reason, res.Resume}, " "))
+	if op == "bind" || op == "status" {
+		saved, err := readCodexSession(path)
+		if err != nil {
+			return "", err
+		}
+		if saved.Task != task || saved.Turn != session.Turn || saved.Client != session.Client ||
+			saved.Binding == nil || res.Binding == nil || *saved.Binding != *res.Binding {
+			return "", fmt.Errorf("у чата нет действующей привязки к %s. %s", task, answer)
+		}
+		if asJSON {
+			raw, err := json.Marshal(continuation.CodexReceipt{Task: task, Session: id, Turn: saved.Turn, Binding: *saved.Binding, Outcome: res.Outcome, Message: answer})
+			return string(raw), err
+		}
+		answer = fmt.Sprintf("%s, чат %s, проект %s, запуск %s. %s", task, id, saved.Binding.ProjectID, saved.Binding.RunID, answer)
+	}
 	if res.Assignment != nil {
 		answer += "\n" + res.Assignment.Instruction
 	}
@@ -156,7 +243,7 @@ func codexAttach(start, op, task string) (string, error) {
 
 func codexHook(input codexInput) (codexOutput, error) {
 	var empty codexOutput
-	if !codexID.MatchString(input.Session) || !filepath.IsAbs(input.Cwd) {
+	if codexNested() || !codexID.MatchString(input.Session) || !filepath.IsAbs(input.Cwd) {
 		return empty, nil
 	}
 	root, err := findRoot(input.Cwd)
@@ -167,34 +254,39 @@ func codexHook(input codexInput) (codexOutput, error) {
 	if err != nil {
 		return empty, err
 	}
-	session, err := readCodexSession(path)
-	if errors.Is(err, os.ErrNotExist) {
-		if input.Event == "SessionStart" {
-			ok, err := continuationEngine().Supported(root, codexRequest(input.Session, "status", nil).Source)
-			if ok && err == nil {
-				session.Client = codexClientPID(root)
-				return empty, session.save(path)
-			}
-		}
-		return empty, nil
-	}
-	if err != nil {
-		return empty, err
-	}
-
-	if input.Event == "SessionStart" && input.Source == "resume" {
-		return empty, restoreCodexSession(root, path, session, input.Session)
-	}
-	if session.Client != 0 && codexClientPID(root) != session.Client {
-		return empty, nil
-	}
 	if input.Event != "Interrupt" {
 		ok, err := continuationEngine().Supported(root, codexRequest(input.Session, "status", nil).Source)
 		if err != nil || !ok {
 			return empty, err
 		}
 	}
-	if input.Event == "UserPromptSubmit" && input.Turn != "" && input.Turn != session.Turn {
+	prompt := input.Event == "UserPromptSubmit" && strings.TrimSpace(input.Turn) != ""
+	if prompt || input.Event == "SessionStart" {
+		lock, err := lockCodexSession(path)
+		if err != nil {
+			return empty, err
+		}
+		defer lock.Close()
+	}
+	session, err := readCodexSession(path)
+	missing := errors.Is(err, os.ErrNotExist)
+	if missing && input.Event != "SessionStart" && !prompt {
+		return empty, nil
+	}
+	if err != nil && !missing {
+		return empty, err
+	}
+	if missing {
+		session.Client = codexClientPID(root)
+		if input.Event == "SessionStart" {
+			return empty, session.save(path)
+		}
+	} else if input.Event == "SessionStart" && input.Source == "resume" {
+		return empty, restoreCodexSession(root, path, session, input.Session)
+	} else if session.Client != 0 && codexClientPID(root) != session.Client {
+		return empty, nil
+	}
+	if prompt && input.Turn != session.Turn {
 		session.Turn = input.Turn
 		if session.Binding != nil && session.Question != "" && strings.TrimSpace(input.Prompt) != "" {
 			current, err := continuationEngine().Handle(root, session.Task, codexRequest(input.Session, "status", nil))
@@ -219,7 +311,7 @@ func codexHook(input codexInput) (codexOutput, error) {
 		}
 		return empty, session.save(path)
 	}
-	if input.Turn == "" || input.Turn != session.Turn || session.Binding == nil || session.Task == "" {
+	if strings.TrimSpace(input.Turn) == "" || input.Turn != session.Turn || session.Binding == nil || session.Task == "" {
 		return empty, nil
 	}
 	switch input.Event {
@@ -266,8 +358,13 @@ func restoreCodexSession(root, path string, session codexSession, id string) err
 			return err
 		}
 	}
-	session.Client = client
+	session.Client, session.Turn = client, ""
 	return session.save(path)
+}
+
+func (session codexSession) matches(current codexSession) bool {
+	return current.Client == session.Client && current.Task == session.Task && current.Turn == session.Turn &&
+		current.Binding != nil && session.Binding != nil && *current.Binding == *session.Binding
 }
 
 func codexStop(root, path string, session codexSession, input codexInput) (codexOutput, error) {
@@ -276,6 +373,10 @@ func codexStop(root, path string, session codexSession, input codexInput) (codex
 	liveDeadline := time.Now().Add(40 * time.Minute)
 	unverifiedDeadline := time.Now().Add(90 * time.Second)
 	for {
+		current, err := readCodexSession(path)
+		if err != nil || !session.matches(current) {
+			return codexOutput{}, err
+		}
 		res, err := continuationEngine().Handle(root, session.Task, req)
 		if err != nil {
 			return codexOutput{}, err
@@ -286,10 +387,6 @@ func codexStop(root, path string, session codexSession, input codexInput) (codex
 				deadline = liveDeadline
 			}
 			if time.Now().Before(deadline) {
-				current, err := readCodexSession(path)
-				if err != nil || current.Turn != input.Turn {
-					return codexOutput{}, err
-				}
 				time.Sleep(2 * time.Second)
 				continue
 			}
@@ -309,18 +406,34 @@ func codexStop(root, path string, session codexSession, input codexInput) (codex
 				return codexOutput{Decision: "block", Reason: res.Assignment.Instruction}, nil
 			}
 		case "question":
-			display, changed := codexQuestion(&session, res, input.Last)
-			if changed {
-				if err := session.save(path); err != nil {
-					return codexOutput{}, err
-				}
-			}
-			return display, nil
+			return showCodexQuestion(path, session, res, input.Last)
 		case "wait", "stopped":
 			return codexOutput{Message: strings.TrimSpace(session.Task + " " + res.Stage + ": " + res.Reason + " " + res.Resume)}, nil
 		}
 		return codexOutput{}, nil
 	}
+}
+
+func showCodexQuestion(path string, session codexSession, res continuation.Response, last string) (codexOutput, error) {
+	lock, err := lockCodexSession(path)
+	if err != nil {
+		return codexOutput{}, err
+	}
+	defer lock.Close()
+	current, err := readCodexSession(path)
+	if err != nil {
+		return codexOutput{}, err
+	}
+	if !session.matches(current) {
+		return codexOutput{}, nil
+	}
+	display, changed := codexQuestion(&current, res, last)
+	if changed {
+		if err := current.save(path); err != nil {
+			return codexOutput{}, err
+		}
+	}
+	return display, nil
 }
 
 func codexReplyDisposition(session codexSession, current continuation.Response, text string) (deliver, repeatQuestion bool) {

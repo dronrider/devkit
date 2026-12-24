@@ -19,6 +19,8 @@ const usageText = `shipctl: слияние и откат задач по пра�
                                   переводится в In progress; основной чекаут
                                   остаётся на main, и параллельные сессии не
                                   толкаются в одном рабочем дереве
+                                  Код 3 в Codex: план сохранён, проверьте
+                                  привязку через agentctl codex status <ID>.
   code <ID> [--dry-run] [--probe] открыть окно vscode на копии окна
                                   (../<проект>-<поставщик>) и переключить её на
                                   ветку задачи; ключи второй подписки едут в
@@ -243,7 +245,15 @@ func main() {
 		project := root(*dir)
 		msg, err = cmdStart(project, p)
 		if err == nil {
-			msg += bindCodexStart(project, p.ID)
+			var confirmation string
+			confirmation, err = bindCodexStart(project, p.ID)
+			if err != nil {
+				fmt.Println(msg)
+				fmt.Fprintln(os.Stderr, err)
+				logRun(3)
+				os.Exit(3)
+			}
+			msg += confirmation
 		}
 	case "code":
 		fs := flag.NewFlagSet("code", flag.ExitOnError)

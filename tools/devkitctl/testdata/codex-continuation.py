@@ -20,6 +20,8 @@ SCRIPT = Path(__file__).resolve()
 DEVKIT = SCRIPT.parents[3]
 TASK = "XR-005"
 HOOK_TIMEOUTS = {"SessionStart": 15, "UserPromptSubmit": 15, "Stop": 2430, "Interrupt": 3}
+MISSING_PROMPT = "--missing-prompt" in sys.argv[1:]
+LATE_TRUST = "--late-trust" in sys.argv[1:]
 RECOVERY = "--recover" in sys.argv[1:]
 INTERRUPT = "--interrupt" in sys.argv[1:]
 DISABLE = "--disable" in sys.argv[1:]
@@ -72,6 +74,8 @@ def strings(value):
 
 
 def fixture_commands():
+    if MISSING_PROMPT:
+        return (f"shipctl start {TASK}", f"agentctl codex bind {TASK} --json")
     if RECOVERY:
         return (f"shipctl start {TASK}", f"agentctl codex resume {TASK}")
     return (
@@ -96,7 +100,16 @@ def workflow_replies(project):
 
 
 def scripted_model(artifacts, project):
-    if RECOVERY:
+    if MISSING_PROMPT:
+        take, bind = fixture_commands()
+        replies = [
+            ("UNTRUSTED_CHAT", answer("Ordinary answer without hook trust.")),
+            ("TAKE_TASK", tool_call(1, take, project)),
+            ("agentctl codex bind", answer("Saved the plan.")),
+            ("RESTORE_BINDING", tool_call(2, bind, project)),
+            ("run_id", answer("Binding restored.")),
+        ]
+    elif RECOVERY:
         take, resume = fixture_commands()
         replies = [
             ("UNTRUSTED_CHAT", answer("Ordinary answer without hook trust.")),
@@ -336,6 +349,15 @@ def record_fact(stage, outcome, env=os.environ, project=None):
 
 def observe_hook():
     payload = json.load(sys.stdin)
+    if os.environ.get("DK1851_MISSING_PROMPT") and payload["hook_event_name"] == "UserPromptSubmit":
+        marker = Path(os.environ["DK1842_FIXTURE"]) / "skipped-prompt"
+        if not marker.exists():
+            marker.touch()
+            print("{}")
+            return
+    if os.environ.get("DK1851_LATE_TRUST") and payload["hook_event_name"] == "SessionStart":
+        print("{}")
+        return
     response = subprocess.run(["agentctl", "codex", "hook"], input=json.dumps(payload),
                               text=True, capture_output=True, timeout=2429, check=True)
     output = json.loads(response.stdout)
@@ -346,6 +368,9 @@ def observe_hook():
 def verify(artifacts, project, env, root, root_turn, neighbor, neighbor_turn):
     observations = json_lines(artifacts / "hooks.jsonl")
     stops = [r for r in observations if r["payload"]["hook_event_name"] == "Stop"]
+    if LATE_TRUST:
+        events = [row["payload"]["hook_event_name"] for row in observations if row["payload"]["session_id"] == root]
+        assert events == ["UserPromptSubmit", "Stop", "Stop", "Stop"], events
     assert len(stops) == 4, observations
     root_steps = stops[:3]
     assert [row["payload"]["session_id"] for row in root_steps] == [root] * 3, stops
@@ -361,7 +386,7 @@ def verify(artifacts, project, env, root, root_turn, neighbor, neighbor_turn):
     events = json_lines(artifacts / "rpc.jsonl")
     root_items = [
         row["params"]["item"] for row in events
-        if row.get("method") == "item/completed" and row["params"]["threadId"] == root
+        if row.get("method") == "item/completed" and row["params"]["threadId"] == root and row["params"]["turnId"] == root_turn
     ]
     root_responses = [item for item in root_items if item["type"] == "agentMessage"]
     assert [item["id"] for item in root_responses] == ["msg_3", "msg_5", "msg_7"]
@@ -380,10 +405,62 @@ def verify(artifacts, project, env, root, root_turn, neighbor, neighbor_turn):
     for item, row in zip(root_responses, root_steps):
         print(f"item={item['id']} active={row['payload']['stop_hook_active']} output={row['output']}")
     session_path = project / ".git/devkit/draft-tx/codex" / f"{root}.json"
-    assert json.loads(session_path.read_text())["client_pid"] > 1
+    session = json.loads(session_path.read_text())
+    assert session["client_pid"] > 1 and session["turn"] == root_turn and session["task"] == TASK, session
+    assert session["binding"]["project_id"] == decision["project_id"], session
+    start = next(item for item in root_items if item["type"] == "commandExecution")
+    assert start["exitCode"] == 0 and root in start["aggregatedOutput"], start
+    assert session["binding"]["run_id"] in start["aggregatedOutput"], start
+    assert session["binding"]["run_id"]
+    assert session["binding"]["project_id"] in start["aggregatedOutput"], start
+    assert root_steps[0]["output"]["reason"].count("[review]") == 1
+    assert root_steps[1]["output"]["reason"].count("[merge_fixture]") == 1
+    owner = dict(env, CODEX_THREAD_ID=root)
+    other = dict(env, CODEX_THREAD_ID=neighbor)
+    status = ["agentctl", "codex", "status", TASK]
+    tree = project.with_name(f"{project.name}-{TASK.lower()}")
+    assert session["binding"]["run_id"] in run(status, owner, tree)
+    foreign = subprocess.run(["agentctl", "codex", "bind", TASK], cwd=project, env=other,
+                             capture_output=True, text=True, timeout=15)
+    assert foreign.returncode and session["binding"]["run_id"] not in foreign.stdout, foreign
+    for name in ("DEVKIT_RUN_DEPTH", "DEVKIT_TASK_HEAD_SESSION"):
+        child = subprocess.run(["agentctl", "codex", "bind", TASK], cwd=project, env=dict(owner, **{name: "1"}),
+                               capture_output=True, text=True, timeout=15)
+        assert child.returncode != 0, child
+    assert json.loads(session_path.read_text()) == session
+    if LATE_TRUST:
+        print("PASS trusted prompt without SessionStart, same run through two Stop deliveries")
     print("first continuation waited 17 seconds for the real saved result")
     print("neighbor and replay have no dispatch")
     print("PASS real app-server, shipctl start, saved plan, agentctl continuation")
+
+
+def verify_missing_prompt(server, artifacts, project, env, root, turn):
+    server.finish_turn(root, turn)
+    session_path = project / ".git/devkit/draft-tx/codex" / f"{root}.json"
+    session = json.loads(session_path.read_text())
+    assert session["client_pid"] > 1 and not session.get("turn") and not session.get("binding"), session
+    first = json_lines(artifacts / "hooks.jsonl")
+    assert [row["payload"]["hook_event_name"] for row in first if row["payload"]["session_id"] == root] == ["SessionStart", "Stop"]
+    assert first[-1]["output"] == {}, first
+    plan = project / f"docs/tasks/{TASK}-plan.json"
+    snapshot = plan.read_bytes()
+    branch = run(["git", "worktree", "list", "--porcelain"], env, project)
+    assert TASK.lower() in branch
+    restored = server.turn(root, "RESTORE_BINDING")
+    server.finish_turn(root, restored)
+    items = [row["params"]["item"] for row in json_lines(artifacts / "rpc.jsonl")
+             if row.get("method") == "item/completed" and row["params"]["item"]["type"] == "commandExecution"]
+    take, bind = items
+    assert take["exitCode"] == 3 and f"agentctl codex bind {TASK}" in take["aggregatedOutput"], take
+    assert bind["exitCode"] == 0 and root in bind["aggregatedOutput"], bind
+    saved = json.loads(session_path.read_text())
+    assert saved["turn"] == restored and saved["binding"]["run_id"] in bind["aggregatedOutput"], saved
+    assert plan.read_bytes() == snapshot and run(["git", "worktree", "list", "--porcelain"], env, project) == branch
+    assert not any(row["output"].get("decision") for row in json_lines(artifacts / "hooks.jsonl"))
+    print("PASS missing prompt, start exit 3, safe bind in original chat, unchanged worktree and plan")
+
+
 def verify_recovery(artifacts, project, env):
     with app_server(artifacts, project, env) as server:
         root = server.thread(project, ephemeral=False)
@@ -474,6 +551,16 @@ def main():
         "GIT_CONFIG_VALUE_2": "fixture@example.invalid",
     }
     print(f"artifacts {artifacts}", flush=True)
+    if MISSING_PROMPT:
+        env["DK1851_MISSING_PROMPT"] = "1"
+    if LATE_TRUST:
+        env["DK1851_LATE_TRUST"] = "1"
+    if "--local-build" in sys.argv[1:]:
+        binaries = artifacts / "bin"
+        binaries.mkdir()
+        for name in ("agentctl", "shipctl", "taskctl"):
+            subprocess.run(["go", "build", "-o", str(binaries / name), "."], cwd=DEVKIT / "tools" / name, check=True)
+        env["PATH"] = str(binaries) + os.pathsep + env["PATH"]
     seed(project, home, env)
     version = subprocess.run([CODEX, "--version"], env=env, cwd=project, text=True, capture_output=True, check=True)
     print(version.stdout.strip(), flush=True)
@@ -501,10 +588,11 @@ def main():
                        for hook in hooks), hooks
             assert next(hook["timeoutSec"] for hook in hooks if hook["eventName"] == "stop") == 2430
             print("Codex hooks/list accepted Stop timeout=2430 seconds", flush=True)
-            thread = server.thread(project)
+            thread = server.thread(project, ephemeral=not LATE_TRUST)
             turn = server.turn(thread, "UNTRUSTED_CHAT")
             server.finish_turn(thread, turn)
             assert not json_lines(artifacts / "hooks.jsonl")
+            assert not (project / ".git/devkit/draft-tx/codex" / f"{thread}.json").exists()
         print("untrusted Stop did not run", flush=True)
 
         with config.open("a") as handle:
@@ -516,10 +604,20 @@ def main():
             return
         with app_server(artifacts, project, env) as server:
             assert all(hook["trustStatus"] == "trusted" for hook in server.hooks(project, command))
-            root = server.thread(project)
+            if LATE_TRUST:
+                resumed = server.rpc("thread/resume", {
+                    "threadId": thread, "cwd": str(project), "sandbox": "workspace-write", "approvalPolicy": "on-request",
+                })
+                root = resumed["thread"]["id"]
+                assert root == thread, resumed
+            else:
+                root = server.thread(project)
             neighbor = server.thread(project)
             assert not (project / ".git/devkit/draft-tx/continuation").exists(), "thread creation must not bind"
             root_turn = server.turn(root, "TAKE_TASK XR-005")
+            if MISSING_PROMPT:
+                verify_missing_prompt(server, artifacts, project, env, root, root_turn)
+                return
             if INTERRUPT:
                 verify_interrupt(server, artifacts, project, env, root, root_turn)
                 return

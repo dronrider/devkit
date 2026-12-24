@@ -16,19 +16,19 @@ import (
 
 // Квитанция доказывает принятие решения. Состав коммита проверяем отдельно.
 // На копии доски повторяем расчёт от версии Git и сверяем результат с диском.
-func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest, done confirmationPlan, opts CommitOpts, branch string) ([]drafttx.Change, string, error) {
+func prepareConfirmationPublicationRetry(root string, req draftproposal.ConfirmRequest, done confirmationPlan, opts CommitOpts, branch string) ([]drafttx.Change, string, error) {
 	if err := boardGuard(root, "draft prepared answer"); err != nil {
 		return nil, "", err
 	}
-	if opts.originalDraft != "" && len(req.Snapshots) != 1 {
-		return nil, "", fmt.Errorf("нужен один исходник для --original-draft")
+	if opts.originalDraftPath != "" && len(req.Snapshots) != 1 {
+		return nil, "", fmt.Errorf("нужен один исходник для --originalPath-draft")
 	}
 	staged, err := newStagingBoard(root)
 	if err != nil {
 		return nil, "", err
 	}
 	defer staged.Close()
-	paths, targets, err := publicationInputs(staged, req, done.Key, done.Results, opts.originalDraft)
+	paths, targets, err := preparePublicationInputs(staged, req, done.Key, done.Results, opts.originalDraftPath)
 	if err != nil {
 		return nil, "", err
 	}
@@ -129,7 +129,7 @@ func checkPublicationIndex(root string, changes []drafttx.Change) error {
 	return nil
 }
 
-func publicationInputs(staged *stagingBoard, req draftproposal.ConfirmRequest, key string, receipts []draftproposal.Receipt, original string) ([]string, []string, error) {
+func preparePublicationInputs(staged *stagingBoard, req draftproposal.ConfirmRequest, key string, receipts []draftproposal.Receipt, originalPath string) ([]string, []string, error) {
 	var paths []string
 	var targets []string
 	for _, snap := range req.Snapshots {
@@ -150,7 +150,7 @@ func publicationInputs(staged *stagingBoard, req draftproposal.ConfirmRequest, k
 				targets = append(targets, draftRel(p.Result.IDs[0]))
 			}
 		}
-		if err := restoreAcceptedSource(staged.root, source, key, original, state); err != nil {
+		if err := restoreAcceptedSource(staged.root, source, key, originalPath, state); err != nil {
 			return nil, nil, err
 		}
 		paths = append(paths, draftRel(source), draftproposal.PreparedRel(source))
@@ -209,14 +209,14 @@ func restorePublicationBase(root, dir, base string, targets []string) error {
 
 // На временной доске снимаем только решения этого ответа. При расчёте
 // заново проверяется показанный снимок, затем сверяется история целиком.
-func restoreAcceptedSource(dir, source, key, original string, state draftproposal.State) error {
+func restoreAcceptedSource(dir, source, key, originalPath string, state draftproposal.State) error {
 	path := draftPath(dir, source)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	if original != "" {
-		raw, err := os.ReadFile(original)
+	if originalPath != "" {
+		raw, err := os.ReadFile(originalPath)
 		if err != nil {
 			return err
 		}

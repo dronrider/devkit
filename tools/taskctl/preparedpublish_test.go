@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,7 +12,8 @@ import (
 	"github.com/dronrider/devkit/internal/draftproposal"
 )
 
-func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
+func applyPublicationFixture(t *testing.T, title string) (string, string, preparedView, preparedChatAnswer, []byte) {
+	t.Helper()
 	root := setup(t)
 	gitSetup(t, root)
 	kit, err := filepath.Abs("../..")
@@ -22,7 +25,7 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 	gitOut(t, remote, "init", "--bare", "-b", "main")
 	gitOut(t, root, "remote", "add", "origin", remote)
 	gitOut(t, root, "push", "-u", "origin", "main")
-	if _, err = cmdDraft(root, "исходник", "mid", CommitOpts{}); err != nil {
+	if _, err = cmdDraft(root, title, "mid", CommitOpts{}); err != nil {
 		t.Fatal(err)
 	}
 	const source = "XR-008"
@@ -62,6 +65,12 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 	if _, err = cmdPreparedChatAnswer(root, source, input, CommitOpts{}); err != nil {
 		t.Fatal(err)
 	}
+	return root, remote, view, a, input
+}
+func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
+	root, remote, view, a, input := applyPublicationFixture(t, "исходник")
+	source := a.Snapshots[0].Source
+	var err error
 	if err = os.WriteFile(filepath.Join(root, "other"), []byte("unrelated"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -150,5 +159,36 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 	gitOut(t, root, "remote", "set-url", "origin", empty)
 	if _, err = cmdPreparedChatAnswer(root, source, input, opts); err == nil {
 		t.Fatal("stale origin/queue accepted")
+	}
+}
+
+func TestPreparedAnswerOriginalDraftCLI(t *testing.T) {
+	root, _, _, answer, input := applyPublicationFixture(t, "диапазон 1\u20132, площадь 2\u00d73")
+	source := answer.Snapshots[0].Source
+	path := draftPath(root, source)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalPath := filepath.Join(t.TempDir(), "original.md")
+	if err = os.WriteFile(originalPath, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	normalized := strings.NewReplacer("\u2013", "-", "\u00d7", "*").Replace(string(raw))
+	initial := gitOut(t, root, "rev-parse", "HEAD")
+	for _, revision := range []string{normalized + "чужой текст", normalized} {
+		if err = os.WriteFile(path, []byte(revision), 0644); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("go", "run", ".", "-C", root, "draft", "prepared", "answer", source, "--original-draft", originalPath, "-m", "docs(tasks): XR-008 повтор с исходником")
+		cmd.Stdin = bytes.NewReader(input)
+		out, err := cmd.CombinedOutput()
+		if revision != normalized {
+			if err == nil || gitOut(t, root, "rev-parse", "HEAD") != initial {
+				t.Fatalf("accepted different draft: %s", out)
+			}
+		} else if err != nil || gitOut(t, root, "show", "HEAD:"+draftRel(source)) != strings.TrimSpace(normalized) {
+			t.Fatalf("expected normalized draft: %s %v", out, err)
+		}
 	}
 }

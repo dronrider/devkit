@@ -151,7 +151,16 @@ modes = ["standalone"]
 		t.Fatal(err)
 	}
 	input.Prompt = "да code"
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	hook()
+	replayed, err := os.Stat(path)
+	if err != nil || !os.SameFile(before, replayed) {
+		t.Fatalf("replayed prompt rewrote session: %v", err)
+	}
+
 	after, err := readCodexSession(path)
 	if err != nil || after.Shown != "q" || after.PublicationCode != "code" || after.Question != "q" || after.Binding == nil || *after.Binding != *session.Binding {
 		t.Fatalf("replay %+v: %v", after, err)

@@ -217,3 +217,31 @@ func TestCodexDelayedStopKeepsCurrentBinding(t *testing.T) {
 		}
 	}
 }
+
+func TestCodexBindRejectsReplacedGeneration(t *testing.T) {
+	root, path, engine := codexBoard(t)
+	const task = "XR-001"
+	if _, err := codexAttach(root, "bind", task, false, engine); err != nil {
+		t.Fatal(err)
+	}
+	old, err := readCodexSession(path)
+	if err != nil || old.Binding == nil {
+		t.Fatalf("%+v %v", old, err)
+	}
+	if _, err := engine.Handle(root, task, codexRequest(chatID, "stop", old.Binding)); err != nil {
+		t.Fatal(err)
+	}
+	newer, err := engine.Handle(root, task, codexRequest(chatID, "resume", nil))
+	if err != nil || newer.Binding == nil || *newer.Binding == *old.Binding {
+		t.Fatalf("new generation: %+v %v", newer, err)
+	}
+	if _, err := codexAttach(root, "bind", task, true, engine); err == nil {
+		t.Fatal("old client rebound updated run")
+	}
+	if got, err := readCodexSession(path); err != nil || !old.matches(got) {
+		t.Fatalf("stale claim changed session: %+v %v", got, err)
+	}
+	if got, err := engine.Handle(root, task, codexRequest(chatID, "status", nil)); err != nil || got.Binding == nil || *got.Binding != *newer.Binding {
+		t.Fatalf("stale bind displaced current owner: %+v %v", got, err)
+	}
+}

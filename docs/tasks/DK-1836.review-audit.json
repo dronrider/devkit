@@ -55,8 +55,8 @@
     ]
   },
   "base_sha": "7a540264b835acb76507372697d8f64b9c572f04",
-  "code_hash": "dbecda118d18c672fc13a4d2149c63668e41d1f2a9897a9188bb418213d8621a",
-  "head_sha": "311fb63b1ad4f95a9b0c636f828350d433326da2",
+  "code_hash": "917ffafa8637f7f0bc52f407e906ae5f0aa1c0f687041dc870ee237c11341fb3",
+  "head_sha": "8b86cd245399163a7c20439696f4c04ce978dec6",
   "id": "DK-1836",
   "rules": [
     {
@@ -21165,17 +21165,54 @@
         },
         {
           "object": "tools/agentctl/attest_repair.go:270#localRuntimeRepair.apply",
-          "location": "tools/agentctl/attest_repair.go:270",
           "check": "writes",
-          "result": "pending",
-          "observation": "После общего Flock проба выполняется при ещё отсутствующем профиле, прежнее закрепление проверяется повторно, затем пишется только JSON c.profile в c.path. Новый конечный путь создаётся привязкой закрытого временного файла через os.Link; тест проверяет загруженный результат и сохранность прежнего pin.",
-          "heading": "### Открытые проверки",
-          "kind": "contract",
-          "facts": {
-            "question": [
+          "location": "tools/agentctl/attest_repair.go:270",
+          "result": "checked",
+          "observation": "Восстановление вызывает writeRuntimeSetupFile с подготовленным профилем. После проверки записи, прав и закрытия os.Link создаёт конечный путь. Проверка содержимого описана в системном сценарии и отдельно от операции ссылки.",
+          "object_comparison": {
+            "expected": [
+              "apply"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_setup.go:266",
+            "proof": {
+              "words": [
+                {
+                  "word": "apply",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_setup.go:266",
+                    "quote": "os.Link(f.Name(), path)",
+                    "value": "path",
+                    "text": "Публикация открытого профиля по конечному пути."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "apply",
+            "target": "path",
+            "value": "os.Link(f.Name(), path)",
+            "write_at": "tools/agentctl/attest_setup.go:266",
+            "file": {
+              "role": "destination",
+              "path": "path"
+            },
+            "calls": [
               {
-                "location": "tools/agentctl/attest_setup.go:266",
-                "text": "Как проследить то же содержимое проверенного открытого профиля из закрытого временного файла до нового конечного JSON-профиля и его последующего чтения после os.Link?"
+                "at": "tools/agentctl/attest_repair.go:302",
+                "declaration": "tools/agentctl/attest_setup.go:251",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "c.path"
+                  },
+                  {
+                    "parameter": "data",
+                    "argument": "append(body, '\\n')"
+                  }
+                ]
               }
             ]
           }
@@ -21912,6 +21949,2302 @@
           "check": "writes",
           "result": "not_applicable",
           "observation": "Собирает временную строку и передаёт её поиску и проверке ключа OpenSSH через stdin. Команда не меняет список и не сохраняет вывод."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:52#runtimeServiceCLI",
+          "location": "tools/agentctl/attest_service.go:52",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Распознаёт административные команды службы независимой проверки, запускает выбранную операцию и возвращает признак обработки аргументов.",
+          "symbol": "runtimeServiceCLI",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_service.go:57",
+              "meaning": "Механизм независимой проверки",
+              "fact": "Выбирает подкоманды attest.",
+              "result": "checked"
+            },
+            {
+              "word": "Service",
+              "location": "tools/agentctl/attest_service.go:107",
+              "meaning": "Наблюдатель и его системные входы",
+              "fact": "Вызывает serve и выбирает инициализацию ключа, прокси или установку.",
+              "result": "checked"
+            },
+            {
+              "word": "CLI",
+              "location": "tools/agentctl/attest_service.go:85",
+              "meaning": "Вход по аргументам",
+              "fact": "Проверяет количество и назначение позиционных аргументов.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:52#runtimeServiceCLI",
+          "location": "tools/agentctl/attest_service.go:52",
+          "check": "result",
+          "result": "checked",
+          "observation": "true означает, что ветка CLI обработана. Неизвестная команда возвращает false.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Service",
+              "CLI"
+            ],
+            "actual": "true",
+            "actual_at": "tools/agentctl/attest_service.go:111",
+            "proof": {
+              "expression": "true",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:111",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Флаг подтверждает обработку подкоманды независимой службы."
+                  }
+                },
+                {
+                  "word": "Service",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:111",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Флаг подтверждает обработку подкоманды независимой службы."
+                  }
+                },
+                {
+                  "word": "CLI",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:111",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Флаг подтверждает обработку подкоманды независимой службы."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "CLI",
+            "returned": "true",
+            "return_at": "tools/agentctl/attest_service.go:111",
+            "consumer": "main завершает диспетчеризацию при обработанной команде.",
+            "consumer_at": "tools/agentctl/main.go:267",
+            "flow": {
+              "caller": "tools/agentctl/main.go:263",
+              "call_at": "tools/agentctl/main.go:267",
+              "value": "",
+              "use_expression": "runtimeServiceCLI(os.Args[1:]) || runtimeRepairCLI(os.Args[1:])"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:52#runtimeServiceCLI",
+          "location": "tools/agentctl/attest_service.go:52",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Команда настройки создаёт конфигурацию и устанавливает открытый профиль; команды службы имеют собственные эффекты.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:80",
+                "text": "Какая подтверждённая последовательность вызовов от ветки attest-setup-local приводит к конечному системному профилю и его прочтению после публикации?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:141#runtimeService.project",
+          "location": "tools/agentctl/attest_service.go:141",
+          "check": "meaning",
+          "result": "violated",
+          "observation": "Возвращает идентификатор проекта, рассчитанный из origin, для сравнения со строкой req.Project. Имя project обозначает сам проект, поэтому точнее projectID.",
+          "symbol": "project",
+          "word_checks": [
+            {
+              "word": "project",
+              "location": "tools/agentctl/attest_service.go:141",
+              "meaning": "Проект целиком",
+              "fact": "Возвращается только RuntimeProjectID(s.Origin).",
+              "result": "violated"
+            }
+          ],
+          "heading": "### Имена службы независимой проверки"
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:141#runtimeService.project",
+          "location": "tools/agentctl/attest_service.go:141",
+          "check": "result",
+          "result": "violated",
+          "observation": "Фактический результат выражения имеет тип string и является производным идентификатором от origin.",
+          "object_comparison": {
+            "expected": [
+              "project"
+            ],
+            "actual": "RuntimeProjectID",
+            "actual_at": "tools/agentctl/attest_service.go:141"
+          },
+          "result_evidence": {
+            "word": "project",
+            "returned": "reviewaudit.RuntimeProjectID(s.Origin)",
+            "return_at": "tools/agentctl/attest_service.go:141",
+            "consumer": "validate сравнивает идентификатор проекта req.Project с полученной строкой.",
+            "consumer_at": "tools/agentctl/attest_service.go:319",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:318",
+              "call_at": "tools/agentctl/attest_service.go:319",
+              "value": "",
+              "use_expression": "req.Project != s.project()"
+            }
+          },
+          "heading": "### Имена службы независимой проверки"
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:141#runtimeService.project",
+          "location": "tools/agentctl/attest_service.go:141",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Вызов RuntimeProjectID вычисляет строковый идентификатор из переданного origin; пути, настройки и состояние службы не изменяются."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:142#runtimeService.key",
+          "location": "tools/agentctl/attest_service.go:142",
+          "check": "meaning",
+          "result": "violated",
+          "observation": "Собирает путь к закрытому ключу внутри State. Имя key обещает ключ, а вызовы получают только путь. Точное имя signingKeyPath.",
+          "symbol": "key",
+          "word_checks": [
+            {
+              "word": "key",
+              "location": "tools/agentctl/attest_service.go:142",
+              "meaning": "Закрытый ключ",
+              "fact": "filepath.Join возвращает путь к signing-key.",
+              "result": "violated"
+            }
+          ],
+          "heading": "### Имена службы независимой проверки"
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:142#runtimeService.key",
+          "location": "tools/agentctl/attest_service.go:142",
+          "check": "result",
+          "result": "violated",
+          "observation": "Возвращается строковый путь закрытого ключа, вычисленный из защищённого каталога состояния.",
+          "object_comparison": {
+            "expected": [
+              "key"
+            ],
+            "actual": "Join",
+            "actual_at": "tools/agentctl/attest_service.go:142"
+          },
+          "result_evidence": {
+            "word": "key",
+            "returned": "filepath.Join(s.State, \"signing-key\")",
+            "return_at": "tools/agentctl/attest_service.go:142",
+            "consumer": "signers передаёт s.key() в os.Lstat в качестве пути.",
+            "consumer_at": "tools/agentctl/attest_service.go:636",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:635",
+              "call_at": "tools/agentctl/attest_service.go:636",
+              "value": "",
+              "use_expression": "os.Lstat(s.key())"
+            }
+          },
+          "heading": "### Имена службы независимой проверки"
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:142#runtimeService.key",
+          "location": "tools/agentctl/attest_service.go:142",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "В строке 142 создаётся только строка пути через filepath.Join; ключ создаёт отдельный метод initKey."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:144#readRuntimeService",
+          "location": "tools/agentctl/attest_service.go:144",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Читает защищённый конфигурационный файл, декодирует JSON в объект runtimeService и проверяет его перед запуском.",
+          "symbol": "readRuntimeService",
+          "word_checks": [
+            {
+              "word": "read",
+              "location": "tools/agentctl/attest_service.go:157",
+              "meaning": "Прочитать вход",
+              "fact": "Ограниченный readRuntimeRequest получает содержимое файла.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_service.go:191",
+              "meaning": "Независимый прогон",
+              "fact": "Проверяет стандарты и источник ревизий.",
+              "result": "checked"
+            },
+            {
+              "word": "Service",
+              "location": "tools/agentctl/attest_service.go:161",
+              "meaning": "Объект службы",
+              "fact": "Декодирует поля объекта, который CLI использует для вызова serve или initKey.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:144#readRuntimeService",
+          "location": "tools/agentctl/attest_service.go:144",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает runtimeService, заполненный JSON-конфигурацией, и nil. При отказе рядом с частичным значением возвращает ошибку.",
+          "object_comparison": {
+            "expected": [
+              "Runtime",
+              "Service"
+            ],
+            "actual": "s",
+            "actual_at": "tools/agentctl/attest_service.go:204",
+            "proof": {
+              "expression": "s",
+              "type": "runtimeService",
+              "words": [
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:204",
+                    "quote": "return s, nil",
+                    "value": "s",
+                    "text": "Объект службы используется как получатель serve после чтения и проверки конфигурации."
+                  }
+                },
+                {
+                  "word": "Service",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:204",
+                    "quote": "return s, nil",
+                    "value": "s",
+                    "text": "Объект службы используется как получатель serve после чтения и проверки конфигурации."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Service",
+            "returned": "s",
+            "return_at": "tools/agentctl/attest_service.go:204",
+            "consumer": "CLI запускает службу вызовом s.serve(ctx) на том же объекте.",
+            "consumer_at": "tools/agentctl/attest_service.go:107",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:52",
+              "call_at": "tools/agentctl/attest_service.go:92",
+              "value": "s",
+              "use_expression": "s"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:144#readRuntimeService",
+          "location": "tools/agentctl/attest_service.go:144",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Обновляет только возвращаемую локальную структуру через decodeRuntimeJSON. Проверка локального зеркала читает метаданные и вызывает git config --file с путём и флагом --no-includes --list --null, то есть читает существующий конфиг без записи."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:281#protectedRuntimePath",
+          "location": "tools/agentctl/attest_service.go:281",
+          "check": "meaning",
+          "result": "violated",
+          "observation": "Проверяет физический абсолютный путь, тип целевого объекта, владельца и права каждого звена. Имя выглядит как значение пути; действие выражает checkProtectedRuntimePath.",
+          "symbol": "protectedRuntimePath",
+          "word_checks": [
+            {
+              "word": "protected",
+              "location": "tools/agentctl/attest_service.go:301",
+              "meaning": "Защита от записи автора",
+              "fact": "Отказывает при неверном владельце, типе и правах.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_service.go:149",
+              "meaning": "Вход службы независимого прогона",
+              "fact": "Проверяется конфигурация службы.",
+              "result": "checked"
+            },
+            {
+              "word": "Path",
+              "location": "tools/agentctl/attest_service.go:282",
+              "meaning": "Возвращаемый путь",
+              "fact": "Путь только проверяется; результатом служит error.",
+              "result": "violated"
+            }
+          ],
+          "heading": "### Имена службы независимой проверки"
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:281#protectedRuntimePath",
+          "location": "tools/agentctl/attest_service.go:281",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Принимает путь и возвращает только error проверки, нормализованный путь вызывающему не передаёт."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:281#protectedRuntimePath",
+          "location": "tools/agentctl/attest_service.go:281",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Использует EvalSymlinks и Lstat для чтения существующих звеньев, никаких файлов или полей не обновляет."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:318#runtimeService.validate",
+          "location": "tools/agentctl/attest_service.go:318",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет назначение на принадлежность проекту проверки, правила для пробы и ограничения по SHA и целям. Имя validate оставляет предмет проверки невыраженным; validateRequest уточняет вход.",
+          "symbol": "validate",
+          "word_checks": [
+            {
+              "word": "validate",
+              "location": "tools/agentctl/attest_service.go:319",
+              "meaning": "Проверить инварианты входа",
+              "fact": "Сравнивает реквизиты запроса, а на строках с 328 по 338 отказывает при неверной задаче, SHA или цели.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:318#runtimeService.validate",
+          "location": "tools/agentctl/attest_service.go:318",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Метод возвращает только ошибку отказа либо nil, назначение передаётся по значению и не возвращается."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:318#runtimeService.validate",
+          "location": "tools/agentctl/attest_service.go:318",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Таблица seen заполняется локально для проверки повторов; запрос, служба, файлы и постоянные данные не изменяются."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:345#runtimeService.observe",
+          "location": "tools/agentctl/attest_service.go:345",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет и регистрирует назначение, готовит одноразовое дерево, получает наблюдения и собирает подписанный ответ для транспорта.",
+          "symbol": "observe",
+          "word_checks": [
+            {
+              "word": "observe",
+              "location": "tools/agentctl/attest_service.go:396",
+              "meaning": "Выполнить независимое наблюдение",
+              "fact": "Вызывает штатный наблюдатель, затем подписывает его пакет и готовит ответ.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:345#runtimeService.observe",
+          "location": "tools/agentctl/attest_service.go:345",
+          "check": "result",
+          "result": "checked",
+          "observation": "Успех возвращает метаданные проекта, задачи, SHA, назначения, роли и сессии вместе с подписанными наблюдениями. Ошибки возвращаются с пустым runtimeResponse.",
+          "object_comparison": {
+            "expected": [
+              "observe"
+            ],
+            "actual": "runtimeResponse",
+            "actual_at": "tools/agentctl/attest_service.go:406",
+            "proof": {
+              "expression": "runtimeResponse{Project: req.Project, Task: req.Task, Commit: req.Commit, Assignment: req.Assignment, Role: req.Role, Session: session, Evidence: signed}",
+              "type": "runtimeResponse",
+              "words": [
+                {
+                  "word": "observe",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:406",
+                    "quote": "return runtimeResponse{",
+                    "value": "runtimeResponse",
+                    "text": "Обёртка содержит метаданные и подписанные наблюдения."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "observe",
+            "returned": "runtimeResponse{Project: req.Project, Task: req.Task, Commit: req.Commit, Assignment: req.Assignment, Role: req.Role, Session: session, Evidence: signed}",
+            "return_at": "tools/agentctl/attest_service.go:406",
+            "consumer": "Тест проверяет отсутствие Evidence в ответе при просроченном контексте. Штатный handle при успешном вызове кодирует reply в JSON.",
+            "consumer_at": "tools/agentctl/attest_service_test.go:365",
+            "flow": {
+              "caller": "tools/agentctl/attest_service_test.go:356",
+              "call_at": "tools/agentctl/attest_service_test.go:364",
+              "value": "reply",
+              "use_expression": "reply.Evidence"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:345#runtimeService.observe",
+          "location": "tools/agentctl/attest_service.go:345",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Создаёт маркер одноразового дерева с режимом 0600; при рестарте removeInterruptedRuns читает этот маркер и удаляет оставшееся дерево.",
+          "object_comparison": {
+            "expected": [
+              "observe"
+            ],
+            "actual": "filepath.Join(dir, runtimeRunMarker)",
+            "actual_at": "tools/agentctl/attest_service.go:360",
+            "proof": {
+              "words": [
+                {
+                  "word": "observe",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:360",
+                    "quote": "os.WriteFile(filepath.Join(dir, runtimeRunMarker), nil, 0600)",
+                    "value": "filepath.Join(dir, runtimeRunMarker)",
+                    "text": "Создаёт маркер одноразового дерева с режимом 0600; при рестарте removeInterruptedRuns читает этот маркер и удаляет оставшееся дерево."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "observe",
+            "target": "filepath.Join(dir, runtimeRunMarker)",
+            "value": "nil",
+            "write_at": "tools/agentctl/attest_service.go:360",
+            "file": {
+              "path": "filepath.Join(dir, runtimeRunMarker)",
+              "role": "destination"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:418#runtimeAssignmentLimit",
+          "location": "tools/agentctl/attest_service.go:418",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Возвращает нормализованный предел количества назначений. Ноль выбирает умолчание, разрешённое положительное число сохраняется.",
+          "symbol": "runtimeAssignmentLimit",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_service.go:419",
+              "meaning": "Лимит службы независимого прогона",
+              "fact": "Проверяет диапазон параметра max_assignments.",
+              "result": "checked"
+            },
+            {
+              "word": "Assignment",
+              "location": "tools/agentctl/attest_service.go:419",
+              "meaning": "Число записей журнала назначений",
+              "fact": "Значение используется при открытии журнала.",
+              "result": "checked"
+            },
+            {
+              "word": "Limit",
+              "location": "tools/agentctl/attest_service.go:423",
+              "meaning": "Фактическая верхняя граница",
+              "fact": "Возвращает defaultRuntimeAssignmentLimit, если значение не задано.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:418#runtimeAssignmentLimit",
+          "location": "tools/agentctl/attest_service.go:418",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает разрешённое положительное число либо 65536 по умолчанию; отрицательное и превышающее максимум даёт ошибку.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Assignment",
+              "Limit"
+            ],
+            "actual": "defaultRuntimeAssignmentLimit",
+            "actual_at": "tools/agentctl/attest_service.go:423",
+            "proof": {
+              "expression": "defaultRuntimeAssignmentLimit",
+              "type": "int",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:423",
+                    "quote": "return defaultRuntimeAssignmentLimit, nil",
+                    "value": "defaultRuntimeAssignmentLimit",
+                    "text": "Константа служит фактическим пределом числа назначений при нулевой настройке."
+                  }
+                },
+                {
+                  "word": "Assignment",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:423",
+                    "quote": "return defaultRuntimeAssignmentLimit, nil",
+                    "value": "defaultRuntimeAssignmentLimit",
+                    "text": "Константа служит фактическим пределом числа назначений при нулевой настройке."
+                  }
+                },
+                {
+                  "word": "Limit",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:423",
+                    "quote": "return defaultRuntimeAssignmentLimit, nil",
+                    "value": "defaultRuntimeAssignmentLimit",
+                    "text": "Константа служит фактическим пределом числа назначений при нулевой настройке."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Limit",
+            "returned": "defaultRuntimeAssignmentLimit",
+            "return_at": "tools/agentctl/attest_service.go:423",
+            "consumer": "Журнал начинает подсчёт свободной ёмкости с limit.",
+            "consumer_at": "tools/agentctl/attest_service.go:442",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:428",
+              "call_at": "tools/agentctl/attest_service.go:429",
+              "value": "limit",
+              "use_expression": "limit"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:418#runtimeAssignmentLimit",
+          "location": "tools/agentctl/attest_service.go:418",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Сравнивает переданное целое и возвращает целое с ошибкой; состояния или файлов у функции нет."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:428#openRuntimeAssignments",
+          "location": "tools/agentctl/attest_service.go:428",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Открывает журнал назначений, создаёт его каталог при необходимости и рассчитывает оставшуюся ёмкость. Возвращает объект для последующей регистрации назначений.",
+          "symbol": "openRuntimeAssignments",
+          "word_checks": [
+            {
+              "word": "open",
+              "location": "tools/agentctl/attest_service.go:437",
+              "meaning": "Открыть журнал",
+              "fact": "Читает каталог без следования по ссылкам.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_service.go:429",
+              "meaning": "Область наблюдателя",
+              "fact": "Применяет лимит назначений этого процесса.",
+              "result": "checked"
+            },
+            {
+              "word": "Assignments",
+              "location": "tools/agentctl/attest_service.go:433",
+              "meaning": "Журнал назначений",
+              "fact": "Имя каталога assignments и число оставшихся записей входят в runtimeAssignments.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:428#openRuntimeAssignments",
+          "location": "tools/agentctl/attest_service.go:428",
+          "check": "result",
+          "result": "checked",
+          "observation": "Указатель хранит каталог журнала и остаток, mutex инициализируется нулём; ошибка чтения не возвращает пригодного журнала.",
+          "object_comparison": {
+            "expected": [
+              "open",
+              "Runtime",
+              "Assignments"
+            ],
+            "actual": "runtimeAssignments",
+            "actual_at": "tools/agentctl/attest_service.go:453",
+            "proof": {
+              "expression": "&runtimeAssignments{dir: dir, remaining: remaining}",
+              "type": "*runtimeAssignments",
+              "words": [
+                {
+                  "word": "open",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:453",
+                    "quote": "return &runtimeAssignments{dir: dir, remaining: remaining}, nil",
+                    "value": "runtimeAssignments",
+                    "text": "Журнал хранит каталог назначений и единую доступную ёмкость."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:453",
+                    "quote": "return &runtimeAssignments{dir: dir, remaining: remaining}, nil",
+                    "value": "runtimeAssignments",
+                    "text": "Журнал хранит каталог назначений и единую доступную ёмкость."
+                  }
+                },
+                {
+                  "word": "Assignments",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:453",
+                    "quote": "return &runtimeAssignments{dir: dir, remaining: remaining}, nil",
+                    "value": "runtimeAssignments",
+                    "text": "Журнал хранит каталог назначений и единую доступную ёмкость."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Assignments",
+            "returned": "&runtimeAssignments{dir: dir, remaining: remaining}",
+            "return_at": "tools/agentctl/attest_service.go:453",
+            "consumer": "Тестовый помощник возвращает тот же объект для проверки claim. Штатный serve передаёт журнал обработчику каждого принятого назначения.",
+            "consumer_at": "tools/agentctl/attest_service_test.go:316",
+            "flow": {
+              "caller": "tools/agentctl/attest_service_test.go:310",
+              "call_at": "tools/agentctl/attest_service_test.go:312",
+              "value": "assignments",
+              "use_expression": "assignments"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:428#openRuntimeAssignments",
+          "location": "tools/agentctl/attest_service.go:428",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Создаёт каталог assignments с 0700 при отсутствии и затем читает его.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:434",
+                "text": "Как связать создание каталога assignments с os.OpenFile и чтением того же каталога до возврата журнала?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:460#runtimeAssignments.claim",
+          "location": "tools/agentctl/attest_service.go:460",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Регистрирует nonce назначения через исключительное создание файла и уменьшает доступный остаток. Журнал блокирует повторное предъявление.",
+          "symbol": "claim",
+          "word_checks": [
+            {
+              "word": "claim",
+              "location": "tools/agentctl/attest_service.go:475",
+              "meaning": "Зарезервировать назначение для одной обработки",
+              "fact": "Использует O_CREATE|O_EXCL и возвращает явный отказ для повторно существующего пути.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:460#runtimeAssignments.claim",
+          "location": "tools/agentctl/attest_service.go:460",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Метод возвращает error для повтора, исчерпания или сбоя; прикладной результат регистрации находится в журнале."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:460#runtimeAssignments.claim",
+          "location": "tools/agentctl/attest_service.go:460",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Регистрирует пустой 0600 файл с именем nonce и уменьшает a.remaining под mutex.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:475",
+                "text": "Как подтвердить создание пустого файла без Write и последующее использование пути для определения повтора, включая ветку полного журнала?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:489#runtimeService.checkout",
+          "location": "tools/agentctl/attest_service.go:489",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Создаёт одноразовое Git-дерево, получает указанную опубликованную вершину и извлекает требуемый SHA с отключённым подключением ветки.",
+          "symbol": "checkout",
+          "word_checks": [
+            {
+              "word": "checkout",
+              "location": "tools/agentctl/attest_service.go:515",
+              "meaning": "Извлечь ревизию в рабочее дерево",
+              "fact": "Вызов git checkout --quiet --detach с req.Commit расположен перед возвратом tree.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:489#runtimeService.checkout",
+          "location": "tools/agentctl/attest_service.go:489",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает путь каталога, в котором успешно извлечён назначенный SHA. На любом отказе возвращает пустой путь.",
+          "object_comparison": {
+            "expected": [
+              "checkout"
+            ],
+            "actual": "tree",
+            "actual_at": "tools/agentctl/attest_service.go:518",
+            "proof": {
+              "expression": "tree",
+              "type": "string",
+              "words": [
+                {
+                  "word": "checkout",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:518",
+                    "quote": "return tree, nil",
+                    "value": "tree",
+                    "text": "Путь одноразового дерева после успешного извлечения."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "checkout",
+            "returned": "tree",
+            "return_at": "tools/agentctl/attest_service.go:518",
+            "consumer": "observe использует tree для проверки истории и целей аудита.",
+            "consumer_at": "tools/agentctl/attest_service.go:385",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:345",
+              "call_at": "tools/agentctl/attest_service.go:381",
+              "value": "tree",
+              "use_expression": "tree"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:489#runtimeService.checkout",
+          "location": "tools/agentctl/attest_service.go:489",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Создаёт пустой каталог tree и извлекает файлы назначенной ревизии в одноразовое дерево.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:515",
+                "text": "Как связать псевдоним git, переданный req.Commit и созданное рабочее дерево с последующей проверкой RuntimeAuditAnchors?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:521#runtimeService.fetchRuntimeRevision",
+          "location": "tools/agentctl/attest_service.go:521",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Получает ветку назначения из настроенного источника с указанной глубиной истории и сверяет FETCH_HEAD с требуемым SHA.",
+          "symbol": "fetchRuntimeRevision",
+          "word_checks": [
+            {
+              "word": "fetch",
+              "location": "tools/agentctl/attest_service.go:523",
+              "meaning": "Получить ветку из источника",
+              "fact": "Запускает git fetch с s.Source и ref.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_service.go:522",
+              "meaning": "Ветка независимой ревизии",
+              "fact": "Формирует refs/heads/ из номера задачи.",
+              "result": "checked"
+            },
+            {
+              "word": "Revision",
+              "location": "tools/agentctl/attest_service.go:530",
+              "meaning": "Ревизия с точным SHA",
+              "fact": "Сравнивает вершину полученной ветки с req.Commit.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:521#runtimeService.fetchRuntimeRevision",
+          "location": "tools/agentctl/attest_service.go:521",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Git stdout при fetch не возвращается, результатом функции служит только error проверки."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:521#runtimeService.fetchRuntimeRevision",
+          "location": "tools/agentctl/attest_service.go:521",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Git fetch пополняет объекты, историю и FETCH_HEAD в дереве проверяющего. Значение FETCH_HEAD читается сразу после fetch.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:523",
+                "text": "Как связать аргументы runtimeSourceGit с изменением FETCH_HEAD именно в tree и последующим сравнением полного SHA?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:536#runtimeService.ensureAuditHistory",
+          "location": "tools/agentctl/attest_service.go:536",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Определяет опорные SHA аудита и при необходимости получает полную историю, если мелкое дерево не содержит нужный путь предков.",
+          "symbol": "ensureAuditHistory",
+          "word_checks": [
+            {
+              "word": "ensure",
+              "location": "tools/agentctl/attest_service.go:550",
+              "meaning": "Обеспечить наличие истории",
+              "fact": "Запускает загрузку с --unshallow при первой отсутствующей связи.",
+              "result": "checked"
+            },
+            {
+              "word": "Audit",
+              "location": "tools/agentctl/attest_service.go:537",
+              "meaning": "Опорные ревизии аудита",
+              "fact": "Читает идентификаторы из карточки аудита задачи.",
+              "result": "checked"
+            },
+            {
+              "word": "History",
+              "location": "tools/agentctl/attest_service.go:549",
+              "meaning": "Достижимость ревизий в истории Git",
+              "fact": "Проверяет merge-base --is-ancestor относительно req.Commit.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:536#runtimeService.ensureAuditHistory",
+          "location": "tools/agentctl/attest_service.go:536",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Метод возвращает только отказ или nil; история остаётся в Git-дереве."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:536#runtimeService.ensureAuditHistory",
+          "location": "tools/agentctl/attest_service.go:536",
+          "check": "writes",
+          "result": "pending",
+          "observation": "В неполном дереве при недостающей связи с опорным SHA инициирует git fetch --unshallow.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:550",
+                "text": "Как подтвердить, какие данные графа меняются при переходе fetchRuntimeRevision и что тот же checkout затем передаёт опорные SHA для CheckManagedRuntimeScope?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:559#runtimeService.prepareSourceGit",
+          "location": "tools/agentctl/attest_service.go:559",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Настраивает отдельный Git-конфиг для локального зеркала, сохраняя safe.directory. Для HTTPS не требуется конфигурация источника.",
+          "symbol": "prepareSourceGit",
+          "word_checks": [
+            {
+              "word": "prepare",
+              "location": "tools/agentctl/attest_service.go:566",
+              "meaning": "Подготовить конфигурацию",
+              "fact": "Выполняет git config --file с точным ключом.",
+              "result": "checked"
+            },
+            {
+              "word": "Source",
+              "location": "tools/agentctl/attest_service.go:560",
+              "meaning": "Сконфигурированный источник ревизий",
+              "fact": "Применяет настройку только для абсолютного пути зеркала.",
+              "result": "checked"
+            },
+            {
+              "word": "Git",
+              "location": "tools/agentctl/attest_service.go:565",
+              "meaning": "Конфигурация процессов Git",
+              "fact": "Создаёт source.gitconfig, который затем используется через GIT_CONFIG_GLOBAL.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:559#runtimeService.prepareSourceGit",
+          "location": "tools/agentctl/attest_service.go:559",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Возвращает только отказ запуска git config либо nil при пропуске или успехе."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:559#runtimeService.prepareSourceGit",
+          "location": "tools/agentctl/attest_service.go:559",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Взывает git config --file config safe.directory s.Source. Последующие вызовы с тем же dir передают config как GIT_CONFIG_GLOBAL.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:566",
+                "text": "Как подтвердить содержимое source.gitconfig после git config и его прочтение дочерним upload-pack, для которого этот файл создаётся?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:572#checkRuntimeTreeSize",
+          "location": "tools/agentctl/attest_service.go:572",
+          "check": "meaning",
+          "result": "violated",
+          "observation": "Проверяет тип каждой записи рабочего дерева и лимит в 128 МиБ. Имя ограничивает обещание размером, хотя функция также отказывает дереву с симлинком или подмодулем; checkRuntimeTreeEntries отражает обе проверки.",
+          "symbol": "checkRuntimeTreeSize",
+          "word_checks": [
+            {
+              "word": "check",
+              "location": "tools/agentctl/attest_service.go:581",
+              "meaning": "Проверить вход",
+              "fact": "Возвращает ошибку на недопустимые метаданные.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_service.go:582",
+              "meaning": "Дерево независимого прогона",
+              "fact": "Вызывается при извлечении ревизии проверяющим.",
+              "result": "checked"
+            },
+            {
+              "word": "Tree",
+              "location": "tools/agentctl/attest_service.go:574",
+              "meaning": "Записи полного дерева Git",
+              "fact": "Разбирает нуль-разделённый результат ls-tree.",
+              "result": "checked"
+            },
+            {
+              "word": "Size",
+              "location": "tools/agentctl/attest_service.go:582",
+              "meaning": "Ограничение только размера",
+              "fact": "Даже малые ссылки или подмодули отвергаются по форме метаданных.",
+              "result": "violated"
+            }
+          ],
+          "heading": "### Имена службы независимой проверки"
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:572#checkRuntimeTreeSize",
+          "location": "tools/agentctl/attest_service.go:572",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Возвращает только ошибку проверки дерева либо nil; подсчитанное число байтов не отдаёт."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:572#checkRuntimeTreeSize",
+          "location": "tools/agentctl/attest_service.go:572",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Размер суммируется только в локальной переменной size, файловых и постоянных изменений нет."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:593#runtimeSourceGit",
+          "location": "tools/agentctl/attest_service.go:593",
+          "check": "meaning",
+          "result": "violated",
+          "observation": "Запускает Git с ограничениями времени, окружения и протоколов и возвращает stdout. Вызовы инициализации и извлечения работают внутри рабочего дерева, поэтому runRuntimeGit описывает общую функцию точнее, чем runtimeSourceGit.",
+          "symbol": "runtimeSourceGit",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_service.go:594",
+              "meaning": "Процесс независимого наблюдателя",
+              "fact": "Контекст ограничен тайм-аутом вызова Git.",
+              "result": "checked"
+            },
+            {
+              "word": "Source",
+              "location": "tools/agentctl/attest_service.go:600",
+              "meaning": "Вызовы только источника",
+              "fact": "cmd.Dir = work, вызывающий передаёт checkout или его служебный каталог.",
+              "result": "violated"
+            },
+            {
+              "word": "Git",
+              "location": "tools/agentctl/attest_service.go:596",
+              "meaning": "Исполняемый Git",
+              "fact": "Запускает /usr/bin/git с переданными подкомандами.",
+              "result": "checked"
+            }
+          ],
+          "heading": "### Имена службы независимой проверки"
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:593#runtimeSourceGit",
+          "location": "tools/agentctl/attest_service.go:593",
+          "check": "result",
+          "result": "checked",
+          "observation": "На успехе возвращаются фактические байты stdout Git. Ошибка или отмена не возвращает частичный stdout как успешный результат.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Source",
+              "Git"
+            ],
+            "actual": "Bytes",
+            "actual_at": "tools/agentctl/attest_service.go:620",
+            "proof": {
+              "expression": "out.body.Bytes()",
+              "type": "[]byte",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:620",
+                    "quote": "return out.body.Bytes(), nil",
+                    "value": "out.body.Bytes()",
+                    "text": "Возвращаемый поток принадлежит запущенной команде Git."
+                  }
+                },
+                {
+                  "word": "Source",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:620",
+                    "quote": "return out.body.Bytes(), nil",
+                    "value": "out.body.Bytes()",
+                    "text": "Возвращаемый поток принадлежит запущенной команде Git."
+                  }
+                },
+                {
+                  "word": "Git",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:620",
+                    "quote": "return out.body.Bytes(), nil",
+                    "value": "out.body.Bytes()",
+                    "text": "Возвращаемый поток принадлежит запущенной команде Git."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Git",
+            "returned": "out.body.Bytes()",
+            "return_at": "tools/agentctl/attest_service.go:620",
+            "consumer": "ensureAuditHistory читает stdout команды rev-parse и проверяет строку true.",
+            "consumer_at": "tools/agentctl/attest_service.go:545",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:536",
+              "call_at": "tools/agentctl/attest_service.go:541",
+              "value": "shallow",
+              "use_expression": "string(shallow)"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:593#runtimeSourceGit",
+          "location": "tools/agentctl/attest_service.go:593",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Запускает команды Git, включая fetch, init, checkout и config; характер файлового изменения зависит от аргументов.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:614",
+                "text": "Как свести аргументы хотя бы одного штатного вызова к операции Git и её наблюдаемому артефакту в том же рабочем каталоге?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:623#runtimeService.sign",
+          "location": "tools/agentctl/attest_service.go:623",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Передаёт байты наблюдения в stdin ssh-keygen и возвращает строковое представление подписи для упаковки квитанции.",
+          "symbol": "sign",
+          "word_checks": [
+            {
+              "word": "sign",
+              "location": "tools/agentctl/attest_service.go:624",
+              "meaning": "Подписать данные ключом службы",
+              "fact": "Операция ssh-keygen -Y sign получает защищённый путь ключа и namespace.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:623#runtimeService.sign",
+          "location": "tools/agentctl/attest_service.go:623",
+          "check": "result",
+          "result": "checked",
+          "observation": "В случае успеха возвращает строку stdout ssh-keygen -Y sign. Она содержит подпись точных байтов data в namespace devkit-style-001.",
+          "object_comparison": {
+            "expected": [],
+            "actual": "string",
+            "actual_at": "tools/agentctl/attest_service.go:632",
+            "no_expectation_reason": "Имя описывает действие, вызывающий получает результат этого действия."
+          },
+          "result_evidence": {
+            "word": "",
+            "returned": "string(sig)",
+            "return_at": "tools/agentctl/attest_service.go:632",
+            "consumer": "Замыкание передаёт подпись в SignManagedRuntime, который присваивает результат вызова полю proof.Signature.",
+            "consumer_at": "tools/agentctl/attest_service.go:402",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:402",
+              "call_at": "tools/agentctl/attest_service.go:402",
+              "value": "",
+              "use_expression": "s.sign(ctx, data)"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:623#runtimeService.sign",
+          "location": "tools/agentctl/attest_service.go:623",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Подписывает через ssh-keygen -Y sign со stdin и получает stdout через cmd.Output; путь файла сообщения не передаётся, ключ только читается."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:635#runtimeService.signers",
+          "location": "tools/agentctl/attest_service.go:635",
+          "check": "meaning",
+          "result": "violated",
+          "observation": "Получает открытый ключ из защищённого закрытого ключа и форматирует единственную строку allowed_signers. Точное имя allowedSignerLine.",
+          "symbol": "signers",
+          "word_checks": [
+            {
+              "word": "signers",
+              "location": "tools/agentctl/attest_service.go:651",
+              "meaning": "Набор подписантов",
+              "fact": "Форматируется ровно одна запись с s.Runner, namespace и одним открытым ключом.",
+              "result": "violated"
+            }
+          ],
+          "heading": "### Имена службы независимой проверки"
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:635#runtimeService.signers",
+          "location": "tools/agentctl/attest_service.go:635",
+          "check": "result",
+          "result": "violated",
+          "observation": "Возвращает одну строку OpenSSH allowed_signers с principal, фиксированным namespace, типом ssh-ed25519 и ключом.",
+          "object_comparison": {
+            "expected": [
+              "signers"
+            ],
+            "actual": "Sprintf",
+            "actual_at": "tools/agentctl/attest_service.go:651"
+          },
+          "result_evidence": {
+            "word": "signers",
+            "returned": "fmt.Sprintf(\"%s namespaces=\\\"devkit-style-001\\\" %s %s\", s.Runner, fields[0], fields[1])",
+            "return_at": "tools/agentctl/attest_service.go:651",
+            "consumer": "CLI печатает одну строку для закрепления открытого ключа, полученную через initKey.",
+            "consumer_at": "tools/agentctl/attest_service.go:103"
+          },
+          "heading": "### Имена службы независимой проверки"
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:635#runtimeService.signers",
+          "location": "tools/agentctl/attest_service.go:635",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Проверяет файл Lstat, читает публичную часть ssh-keygen -y и формирует строку; не публикует файл allowed_signers."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:654#runtimeService.initKey",
+          "location": "tools/agentctl/attest_service.go:654",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Сохраняет существующий закрытый ключ или атомарно устанавливает новый и возвращает строку открытого доверия для клиента.",
+          "symbol": "initKey",
+          "word_checks": [
+            {
+              "word": "init",
+              "location": "tools/agentctl/attest_service.go:670",
+              "meaning": "Инициализировать при отсутствии",
+              "fact": "Конечный путь создаётся исключительной ссылкой, существующий ключ сохраняется.",
+              "result": "checked"
+            },
+            {
+              "word": "Key",
+              "location": "tools/agentctl/attest_service.go:664",
+              "meaning": "Ключ службы",
+              "fact": "Генерирует Ed25519 во временном каталоге.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:654#runtimeService.initKey",
+          "location": "tools/agentctl/attest_service.go:654",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает строку allowed_signers в обоих успешных вариантах. Ключ сохраняется на диске и не возвращается этой функцией.",
+          "object_comparison": {
+            "expected": [
+              "Key"
+            ],
+            "actual": "signers",
+            "actual_at": "tools/agentctl/attest_service.go:673",
+            "proof": {
+              "expression": "s.signers(ctx)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "Key",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:673",
+                    "quote": "return s.signers(ctx)",
+                    "value": "s.signers(ctx)",
+                    "text": "Строка открытой части возвращается после безопасной инициализации закрытого ключа."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Key",
+            "returned": "s.signers(ctx)",
+            "return_at": "tools/agentctl/attest_service.go:673",
+            "consumer": "CLI печатает line. Установщик использует вывод attest-init для подготовки allowed_signers.",
+            "consumer_at": "tools/agentctl/attest_service.go:103",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:52",
+              "call_at": "tools/agentctl/attest_service.go:99",
+              "value": "line",
+              "use_expression": "line"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:654#runtimeService.initKey",
+          "location": "tools/agentctl/attest_service.go:654",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Располагает новый ключ во временном каталоге и публикует его под путём s.key() вызовом os.Link. Существующий путь не замещается.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:670",
+                "text": "Как подтвердить переход байтов нового закрытого ключа от ssh-keygen до конечной публикации и чтения того же файла в signers?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:676#runtimeService.serve",
+          "location": "tools/agentctl/attest_service.go:676",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Запускает службу, открывает журнал и сокет, обрабатывает запросы с ограничением параллелизма, завершает работу при отмене.",
+          "symbol": "serve",
+          "word_checks": [
+            {
+              "word": "serve",
+              "location": "tools/agentctl/attest_service.go:718",
+              "meaning": "Принимать соединения службы",
+              "fact": "Цикл принимает Unix-соединения и передаёт их обработчикам после проверки peer.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:676#runtimeService.serve",
+          "location": "tools/agentctl/attest_service.go:676",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Возвращает только ошибку запуска или выполнения либо nil после отмены контекста."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:676#runtimeService.serve",
+          "location": "tools/agentctl/attest_service.go:676",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Открывает файл блокировки, чистит прерванные прогоны, создаёт журнал, настраивает сокет и через обработчики пишет ответы.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:683",
+                "text": "Как показать создание и использование файла service.lock тем же дескриптором для исключительной блокировки запуска?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:746#runtimeService.removeInterruptedRuns",
+          "location": "tools/agentctl/attest_service.go:746",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Удаляет из каталога состояния только помеченные каталоги прошлых запусков, пока служба удерживает единую блокировку.",
+          "symbol": "removeInterruptedRuns",
+          "word_checks": [
+            {
+              "word": "remove",
+              "location": "tools/agentctl/attest_service.go:775",
+              "meaning": "Удалить каталог",
+              "fact": "Передаёт имя подходящего каталога в state.RemoveAll.",
+              "result": "checked"
+            },
+            {
+              "word": "Interrupted",
+              "location": "tools/agentctl/attest_service.go:764",
+              "meaning": "Остаток прерванного запуска",
+              "fact": "Требует допустимый маркер состояния и проверяет его атрибуты.",
+              "result": "checked"
+            },
+            {
+              "word": "Runs",
+              "location": "tools/agentctl/attest_service.go:757",
+              "meaning": "Каталоги прогонов",
+              "fact": "Отбирает каталоги по префиксу запуска и числовому суффиксу.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:746#runtimeService.removeInterruptedRuns",
+          "location": "tools/agentctl/attest_service.go:746",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Метод сообщает об отказе чтения или удаления через error, список удалённых прогонов не возвращает."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:746#runtimeService.removeInterruptedRuns",
+          "location": "tools/agentctl/attest_service.go:746",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Удаляет через os.Root.RemoveAll только пригодные записи с uid службы и пустым маркером 0600.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:775",
+                "text": "Как связать state.RemoveAll(entry.Name()) в цикле с тем же roots и тем же маркером, чтобы доказательство не приписывало удаление других каталогов?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:782#runtimeService.runtimeListener",
+          "location": "tools/agentctl/attest_service.go:782",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Получает Unix-слушатель для проекта: открывает его на известном пути либо принимает переданный systemd, отдельно возвращая признак активации.",
+          "symbol": "runtimeListener",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_service.go:797",
+              "meaning": "Сокет независимой службы",
+              "fact": "Проверяет соответствие s.Socket полученному UnixListener.",
+              "result": "checked"
+            },
+            {
+              "word": "Listener",
+              "location": "tools/agentctl/attest_service.go:801",
+              "meaning": "Слушатель Unix-сокета",
+              "fact": "На успехе возвращает слушатель и флаг происхождения.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:782#runtimeService.runtimeListener",
+          "location": "tools/agentctl/attest_service.go:782",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает *net.UnixListener, признак передачи от systemd и ошибку. Успех собственной активации возвращает false.",
+          "object_comparison": {
+            "expected": [
+              "runtime",
+              "Listener"
+            ],
+            "actual": "unix",
+            "actual_at": "tools/agentctl/attest_service.go:801",
+            "proof": {
+              "expression": "unix",
+              "type": "*net.UnixListener",
+              "words": [
+                {
+                  "word": "runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:801",
+                    "quote": "return unix, true, nil",
+                    "value": "unix",
+                    "text": "UnixListener уже сверён с адресом службы."
+                  }
+                },
+                {
+                  "word": "Listener",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:801",
+                    "quote": "return unix, true, nil",
+                    "value": "unix",
+                    "text": "UnixListener уже сверён с адресом службы."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Listener",
+            "returned": "unix",
+            "return_at": "tools/agentctl/attest_service.go:801",
+            "consumer": "serve начинает принимать соединения через тот же listener.",
+            "consumer_at": "tools/agentctl/attest_service.go:718",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:676",
+              "call_at": "tools/agentctl/attest_service.go:698",
+              "value": "listener",
+              "use_expression": "listener"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:782#runtimeService.runtimeListener",
+          "location": "tools/agentctl/attest_service.go:782",
+          "check": "writes",
+          "result": "pending",
+          "observation": "В обычном режиме вызывает listenRuntimeSocket и при необходимости заменяет оставшийся сокет.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:784",
+                "text": "Как подтвердить переход к созданию записи Unix-сокета по точно тому же s.Socket, учитывая условие systemd?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:806#listenRuntimeSocket",
+          "location": "tools/agentctl/attest_service.go:806",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Открывает Unix-слушатель. Может удалить собственный устаревший сокет после проверки отказа соединения и повторить открытие.",
+          "symbol": "listenRuntimeSocket",
+          "word_checks": [
+            {
+              "word": "listen",
+              "location": "tools/agentctl/attest_service.go:808",
+              "meaning": "Начать прослушивание",
+              "fact": "Передаёт в ListenUnix адрес, созданный из path.",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "location": "tools/agentctl/attest_service.go:804",
+              "meaning": "Сокет службы под её блокировкой",
+              "fact": "Вызывается по s.Socket, существующая запись должна принадлежать службе.",
+              "result": "checked"
+            },
+            {
+              "word": "Socket",
+              "location": "tools/agentctl/attest_service.go:827",
+              "meaning": "Unix-сокет",
+              "fact": "После удаления старого пути создаёт слушатель по этому же адресу.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:806#listenRuntimeSocket",
+          "location": "tools/agentctl/attest_service.go:806",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает *net.UnixListener и ошибку для первоначального или повторного открытия. Активный чужой адрес не заменяет.",
+          "object_comparison": {
+            "expected": [
+              "listen",
+              "Runtime",
+              "Socket"
+            ],
+            "actual": "ListenUnix",
+            "actual_at": "tools/agentctl/attest_service.go:827",
+            "proof": {
+              "expression": "net.ListenUnix(\"unix\", address)",
+              "type": "*net.UnixListener",
+              "words": [
+                {
+                  "word": "listen",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:827",
+                    "quote": "return net.ListenUnix(\"unix\", address)",
+                    "value": "address",
+                    "text": "Слушатель работает на Unix-адресе, составленном из параметра path."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:827",
+                    "quote": "return net.ListenUnix(\"unix\", address)",
+                    "value": "address",
+                    "text": "Слушатель работает на Unix-адресе, составленном из параметра path."
+                  }
+                },
+                {
+                  "word": "Socket",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:827",
+                    "quote": "return net.ListenUnix(\"unix\", address)",
+                    "value": "address",
+                    "text": "Слушатель работает на Unix-адресе, составленном из параметра path."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Socket",
+            "returned": "net.ListenUnix(\"unix\", address)",
+            "return_at": "tools/agentctl/attest_service.go:827",
+            "consumer": "runtimeListener возвращает полученный слушатель службе и отмечает локальную активацию.",
+            "consumer_at": "tools/agentctl/attest_service.go:785",
+            "flow": {
+              "caller": "tools/agentctl/attest_service.go:782",
+              "call_at": "tools/agentctl/attest_service.go:784",
+              "value": "listener",
+              "use_expression": "listener"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:806#listenRuntimeSocket",
+          "location": "tools/agentctl/attest_service.go:806",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Удаляет устаревшую запись сокета только после проверки типа и владельца файла и получения ECONNREFUSED; следующий ListenUnix использует тот же path.",
+          "object_comparison": {
+            "expected": [
+              "listen",
+              "Runtime",
+              "Socket"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_service.go:824",
+            "proof": {
+              "words": [
+                {
+                  "word": "listen",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:824",
+                    "quote": "os.Remove(path)",
+                    "value": "path",
+                    "text": "Удаляет устаревшую запись сокета только после проверки типа и владельца файла и получения ECONNREFUSED; следующий ListenUnix использует тот же path."
+                  }
+                },
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:824",
+                    "quote": "os.Remove(path)",
+                    "value": "path",
+                    "text": "Удаляет устаревшую запись сокета только после проверки типа и владельца файла и получения ECONNREFUSED; следующий ListenUnix использует тот же path."
+                  }
+                },
+                {
+                  "word": "Socket",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:824",
+                    "quote": "os.Remove(path)",
+                    "value": "path",
+                    "text": "Удаляет устаревшую запись сокета только после проверки типа и владельца файла и получения ECONNREFUSED; следующий ListenUnix использует тот же path."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Socket",
+            "target": "path",
+            "value": "os.Remove(path)",
+            "write_at": "tools/agentctl/attest_service.go:824",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            }
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:830#runtimeService.handle",
+          "location": "tools/agentctl/attest_service.go:830",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Обрабатывает один запрос через Unix-соединение, ограничивает чтение и обработку по времени и пишет ответ либо ошибку. handleRuntimeRequest облегчает поиск роли этого входа.",
+          "symbol": "handle",
+          "word_checks": [
+            {
+              "word": "handle",
+              "location": "tools/agentctl/attest_service.go:845",
+              "meaning": "Обработать запрос",
+              "fact": "Получает один runtimeRequest, вызывает observe и кодирует runtimeResponse в соединение.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:830#runtimeService.handle",
+          "location": "tools/agentctl/attest_service.go:830",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Функция не имеет возвращаемого значения; ответ передаётся через Unix-соединение."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:830#runtimeService.handle",
+          "location": "tools/agentctl/attest_service.go:830",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Кодирует runtimeResponse в conn. Через observe также резервирует назначение и выполняет его во временном дереве.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:857",
+                "text": "Как связать тот же conn с отправкой JSON-ответа и чтением его штатным клиентом с полями назначения и подписанного пакета?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:874#runtimeProxy",
+          "location": "tools/agentctl/attest_service.go:874",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Пересылает ограниченный вход на Unix-сокет и записывает всю полученную строку ответа в output. Ошибку транспорта или записи возвращает вызывающему.",
+          "symbol": "runtimeProxy",
+          "word_checks": [
+            {
+              "word": "runtime",
+              "location": "tools/agentctl/attest_service.go:882",
+              "meaning": "Независимый прогон",
+              "fact": "Применяет тайм-аут протокола службы.",
+              "result": "checked"
+            },
+            {
+              "word": "Proxy",
+              "location": "tools/agentctl/attest_service.go:888",
+              "meaning": "Передать ответ исходному клиенту",
+              "fact": "Пишет ответ сокета в переданный output, CLI передаёт stdout.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:874#runtimeProxy",
+          "location": "tools/agentctl/attest_service.go:874",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Возвращает error либо nil, пакет не возвращает значением Go."
+        },
+        {
+          "object": "tools/agentctl/attest_service.go:874#runtimeProxy",
+          "location": "tools/agentctl/attest_service.go:874",
+          "check": "writes",
+          "result": "pending",
+          "observation": "Вход attest-proxy передаёт осмысленные назначения сокету, копирует байты ответа в os.Stdout и возвращает ошибку записи.",
+          "heading": "### Открытые проверки",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/agentctl/attest_service.go:888",
+                "text": "Как проследить reply через io.Writer output до чтения stdout SSH-клиентом без замены его произвольным writer в доказательстве?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_contract.go:14#checkNameObjectNoWrites",
+          "location": "internal/reviewaudit/naming_contract.go:14",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "checkNameObjectNoWrites",
+          "observation": "Проверяет утверждение об отсутствии записи у объекта аудита имён.",
+          "word_checks": [
+            {
+              "word": "check",
+              "location": "internal/reviewaudit/naming_contract.go:93",
+              "meaning": "Возвращает ошибку при операции, несовместимой с отсутствием записи.",
+              "fact": "Возвращает ошибку при операции, несовместимой с отсутствием записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_contract.go:16",
+              "meaning": "Из записи аудита извлекает имя символа.",
+              "fact": "Из записи аудита извлекает имя символа.",
+              "result": "checked"
+            },
+            {
+              "word": "Object",
+              "location": "internal/reviewaudit/naming_contract.go:23",
+              "meaning": "Ищет объявление объекта в снимке аудита.",
+              "fact": "Ищет объявление объекта в снимке аудита.",
+              "result": "checked"
+            },
+            {
+              "word": "No",
+              "location": "internal/reviewaudit/naming_contract.go:93",
+              "meaning": "Проверяется допустимость статуса not_applicable.",
+              "fact": "Проверяется допустимость статуса not_applicable.",
+              "result": "checked"
+            },
+            {
+              "word": "Writes",
+              "location": "internal/reviewaudit/naming_contract.go:87",
+              "meaning": "Распознаёт файловые операции, включая жёсткую ссылку.",
+              "fact": "Распознаёт файловые операции, включая жёсткую ссылку.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_contract.go:14#checkNameObjectNoWrites",
+          "location": "internal/reviewaudit/naming_contract.go:14",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Прикладного возвращаемого значения нет. Ошибка сообщает несовместимый эффект."
+        },
+        {
+          "object": "internal/reviewaudit/naming_contract.go:14#checkNameObjectNoWrites",
+          "location": "internal/reviewaudit/naming_contract.go:14",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Читает объявления и анализирует AST. Найденные записи принадлежат анализируемому коду, а состояние обхода хранится в памяти."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:13#checkNameFileWrite",
+          "location": "internal/reviewaudit/naming_write.go:13",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "checkNameFileWrite",
+          "observation": "Сверяет свидетельство о файловой операции с фактическим вызовом.",
+          "word_checks": [
+            {
+              "word": "check",
+              "location": "internal/reviewaudit/naming_write.go:136",
+              "meaning": "Отклоняет несовпадающее назначение операции.",
+              "fact": "Отклоняет несовпадающее назначение операции.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_write.go:20",
+              "meaning": "Выбирает объявление символа по имени объекта.",
+              "fact": "Выбирает объявление символа по имени объекта.",
+              "result": "checked"
+            },
+            {
+              "word": "File",
+              "location": "internal/reviewaudit/naming_write.go:15",
+              "meaning": "Читает описание файловой операции из записи аудита.",
+              "fact": "Читает описание файловой операции из записи аудита.",
+              "result": "checked"
+            },
+            {
+              "word": "Write",
+              "location": "internal/reviewaudit/naming_write.go:61",
+              "meaning": "Находит выражение вызова с указанной строкой.",
+              "fact": "Находит выражение вызова с указанной строкой.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:13#checkNameFileWrite",
+          "location": "internal/reviewaudit/naming_write.go:13",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Возвращает только ошибку проверки. Успешная проверка выражена nil."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:13#checkNameFileWrite",
+          "location": "internal/reviewaudit/naming_write.go:13",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Разбирает исходник и сравнивает выражения. Вызовы из проверяемого исходника не выполняются."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_test.go:159#TestNameFileMutationDestination",
+          "location": "internal/reviewaudit/naming_write_test.go:159",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "TestNameFileMutationDestination",
+          "observation": "Проверяет адрес назначения при разных файловых операциях.",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "internal/reviewaudit/naming_write_test.go:181",
+              "meaning": "Отдельный подтест задаёт один вариант входа.",
+              "fact": "Отдельный подтест задаёт один вариант входа.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_write_test.go:209",
+              "meaning": "Вход передаётся проверке имени checkNameEntry.",
+              "fact": "Вход передаётся проверке имени checkNameEntry.",
+              "result": "checked"
+            },
+            {
+              "word": "File",
+              "location": "internal/reviewaudit/naming_write_test.go:207",
+              "meaning": "Путь задаётся в отдельной записи файловой операции.",
+              "fact": "Путь задаётся в отдельной записи файловой операции.",
+              "result": "checked"
+            },
+            {
+              "word": "Mutation",
+              "location": "internal/reviewaudit/naming_write_test.go:169",
+              "meaning": "Один из вариантов создаёт ссылку.",
+              "fact": "Один из вариантов создаёт ссылку.",
+              "result": "checked"
+            },
+            {
+              "word": "Destination",
+              "location": "internal/reviewaudit/naming_write_test.go:170",
+              "meaning": "Подмена конечного пути исходным должна быть отклонена.",
+              "fact": "Подмена конечного пути исходным должна быть отклонена.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_test.go:159#TestNameFileMutationDestination",
+          "location": "internal/reviewaudit/naming_write_test.go:159",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Результат передаётся через testing.T."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_test.go:224#TestNameHardLinkThroughReachableHelper",
+          "location": "internal/reviewaudit/naming_write_test.go:224",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "TestNameHardLinkThroughReachableHelper",
+          "observation": "Проверяет достижимость цепочки до создания жёсткой ссылки.",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "internal/reviewaudit/naming_write_test.go:229",
+              "meaning": "Варианты сравниваются в отдельных подтестах.",
+              "fact": "Варианты сравниваются в отдельных подтестах.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_write_test.go:252",
+              "meaning": "Операция исследуется валидатором имени.",
+              "fact": "Операция исследуется валидатором имени.",
+              "result": "checked"
+            },
+            {
+              "word": "Hard",
+              "location": "internal/reviewaudit/naming_write_test.go:237",
+              "meaning": "В исходнике используется жёсткая ссылка.",
+              "fact": "В исходнике используется жёсткая ссылка.",
+              "result": "checked"
+            },
+            {
+              "word": "Link",
+              "location": "internal/reviewaudit/naming_write_test.go:245",
+              "meaning": "Проверяемое выражение вызывает os.Link.",
+              "fact": "Проверяемое выражение вызывает os.Link.",
+              "result": "checked"
+            },
+            {
+              "word": "Through",
+              "location": "internal/reviewaudit/naming_write_test.go:247",
+              "meaning": "Доказательство включает переход к следующей функции.",
+              "fact": "Доказательство включает переход к следующей функции.",
+              "result": "checked"
+            },
+            {
+              "word": "Reachable",
+              "location": "internal/reviewaudit/naming_write_test.go:227",
+              "meaning": "Проверяется неподходящий вызов в заведомо ложной ветке.",
+              "fact": "Проверяется неподходящий вызов в заведомо ложной ветке.",
+              "result": "checked"
+            },
+            {
+              "word": "Helper",
+              "location": "internal/reviewaudit/naming_write_test.go:236",
+              "meaning": "Отдельная функция publish содержит файловый вызов.",
+              "fact": "Отдельная функция publish содержит файловый вызов.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_test.go:224#TestNameHardLinkThroughReachableHelper",
+          "location": "internal/reviewaudit/naming_write_test.go:224",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Результат передаётся через testing.T."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_test.go:159#TestNameFileMutationDestination",
+          "location": "internal/reviewaudit/naming_write_test.go:159",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Временный исходник sample.go записывается из текста каждой фикстуры. После записи валидатор читает этот же каталог через os.OpenRoot.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Name",
+              "File",
+              "Mutation",
+              "Destination"
+            ],
+            "actual": "p",
+            "actual_at": "internal/reviewaudit/audit_test.go:21",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "File",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "Mutation",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "Destination",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Destination",
+            "target": "p",
+            "value": "[]byte(s)",
+            "write_at": "internal/reviewaudit/audit_test.go:21",
+            "file": {
+              "role": "destination",
+              "path": "p"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write_test.go:186",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:17",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "`package sample\nimport files \"`+tc.pkg+`\"\nvar _ = files.Remove\ntype localFiles struct{}\nfunc (localFiles) RemoveAll(path string) error { return nil }\nfunc (localFiles) Link(old, path string) error { return nil }\nfunc File(old, path string) {\n `+tc.binding+`\n `+body+`\n}\n`"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:19",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:24",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "root",
+                    "argument": "t.TempDir()"
+                  },
+                  {
+                    "parameter": "report",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "code"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:26",
+                "declaration": "internal/reviewaudit/audit_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "filepath.Join(root, \"sample.go\")"
+                  },
+                  {
+                    "parameter": "s",
+                    "argument": "code"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_test.go:224#TestNameHardLinkThroughReachableHelper",
+          "location": "internal/reviewaudit/naming_write_test.go:224",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Временный исходник sample.go записывается из текста каждой фикстуры. После записи валидатор читает этот же каталог через os.OpenRoot.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Name",
+              "Hard",
+              "Link",
+              "Through",
+              "Reachable",
+              "Helper"
+            ],
+            "actual": "p",
+            "actual_at": "internal/reviewaudit/audit_test.go:21",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "Hard",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "Link",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "Through",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "Reachable",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                },
+                {
+                  "word": "Helper",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "p",
+                    "text": "Вспомогательный файл содержит исходник проверяемого примера."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Helper",
+            "target": "p",
+            "value": "[]byte(s)",
+            "write_at": "internal/reviewaudit/audit_test.go:21",
+            "file": {
+              "role": "destination",
+              "path": "p"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write_test.go:230",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:17",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "`package sample\nimport \"os\"\nfunc File(old, path string) error {\n `+tc.call+`\n return nil\n}\nfunc publish(old, path string) error {\n return os.Link(old, path)\n}\n`"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:19",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:24",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "root",
+                    "argument": "t.TempDir()"
+                  },
+                  {
+                    "parameter": "report",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "code"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:26",
+                "declaration": "internal/reviewaudit/audit_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "filepath.Join(root, \"sample.go\")"
+                  },
+                  {
+                    "parameter": "s",
+                    "argument": "code"
+                  }
+                ]
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -22003,6 +24336,12 @@
           ]
         },
         {
+          "path": "internal/reviewaudit/naming_contract.go",
+          "objects": [
+            "internal/reviewaudit/naming_contract.go:14#checkNameObjectNoWrites"
+          ]
+        },
+        {
           "path": "internal/reviewaudit/naming_expected_test.go",
           "objects": [
             "internal/reviewaudit/naming_expected_test.go:99#TestNameExpectationUsesTargetInsteadOfEditedMeaning"
@@ -22021,6 +24360,19 @@
           "path": "internal/reviewaudit/naming_runtime_result.go",
           "objects": [
             "internal/reviewaudit/naming_runtime_result.go:31#checkNameRuntimeResult"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_write.go",
+          "objects": [
+            "internal/reviewaudit/naming_write.go:13#checkNameFileWrite"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_write_test.go",
+          "objects": [
+            "internal/reviewaudit/naming_write_test.go:159#TestNameFileMutationDestination",
+            "internal/reviewaudit/naming_write_test.go:224#TestNameHardLinkThroughReachableHelper"
           ]
         },
         {
@@ -22611,12 +24963,16 @@
         "internal/reviewaudit/coverage_test.go:108#TestNamingRejectsNotApplicableForPromisedObject",
         "internal/reviewaudit/naming.go:111#checkNames",
         "internal/reviewaudit/naming.go:120#checkNameEvidence",
+        "internal/reviewaudit/naming_contract.go:14#checkNameObjectNoWrites",
         "internal/reviewaudit/naming_expected_test.go:99#TestNameExpectationUsesTargetInsteadOfEditedMeaning",
         "internal/reviewaudit/naming_runtime.go:287#checkNameRuntimeSignature",
         "internal/reviewaudit/naming_runtime.go:291#evidenceSource.checkRuntimeSignature",
         "internal/reviewaudit/naming_runtime.go:316#verifyRuntimeSignature",
         "internal/reviewaudit/naming_runtime.go:68#checkNameRuntimeWrite",
         "internal/reviewaudit/naming_runtime_result.go:31#checkNameRuntimeResult",
+        "internal/reviewaudit/naming_write.go:13#checkNameFileWrite",
+        "internal/reviewaudit/naming_write_test.go:159#TestNameFileMutationDestination",
+        "internal/reviewaudit/naming_write_test.go:224#TestNameHardLinkThroughReachableHelper",
         "internal/reviewaudit/runtime_assignment.go:130#CheckManagedRuntimeScope",
         "internal/reviewaudit/runtime_assignment.go:140#SignManagedRuntime",
         "internal/reviewaudit/runtime_assignment.go:24#RuntimeAttestation.valid",
@@ -23082,6 +25438,11 @@
           "location": "internal/reviewaudit/naming.go:120"
         },
         {
+          "object": "internal/reviewaudit/naming_contract.go:14#checkNameObjectNoWrites",
+          "symbol": "checkNameObjectNoWrites",
+          "location": "internal/reviewaudit/naming_contract.go:14"
+        },
+        {
           "object": "internal/reviewaudit/naming_expected_test.go:99#TestNameExpectationUsesTargetInsteadOfEditedMeaning",
           "symbol": "TestNameExpectationUsesTargetInsteadOfEditedMeaning",
           "location": "internal/reviewaudit/naming_expected_test.go:99"
@@ -23110,6 +25471,21 @@
           "object": "internal/reviewaudit/naming_runtime_result.go:31#checkNameRuntimeResult",
           "symbol": "checkNameRuntimeResult",
           "location": "internal/reviewaudit/naming_runtime_result.go:31"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:13#checkNameFileWrite",
+          "symbol": "checkNameFileWrite",
+          "location": "internal/reviewaudit/naming_write.go:13"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_test.go:159#TestNameFileMutationDestination",
+          "symbol": "TestNameFileMutationDestination",
+          "location": "internal/reviewaudit/naming_write_test.go:159"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_test.go:224#TestNameHardLinkThroughReachableHelper",
+          "symbol": "TestNameHardLinkThroughReachableHelper",
+          "location": "internal/reviewaudit/naming_write_test.go:224"
         },
         {
           "object": "internal/reviewaudit/runtime_assignment.go:24#RuntimeAttestation.valid",
@@ -27061,6 +29437,61 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/naming_contract.go:65",
+          "location": "internal/reviewaudit/naming_contract.go:67",
+          "result": "checked",
+          "observation": "При рекурсии обход обнуляет привязки аргументов и распознаёт повтор по ключу посещения.",
+          "comment_quote": "Recursion may change an argument on every call. Check its effects once with unknown arguments instead of enumerating them.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/naming_contract.go:64",
+                "quote": "Recursion may change an argument on every call.",
+                "value": "active",
+                "text": "Условие распознаёт повторный вход активной функции.",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/naming_contract.go:67",
+                "quote": "Check its effects once with unknown arguments instead of enumerating them.",
+                "value": "git.bindings",
+                "text": "Аргументы становятся неизвестными до вычисления ключа посещения.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/naming_contract.go:67",
+                "text": "Комментарий объясняет, как ограничено перечисление аргументов при рекурсии."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:12",
+          "location": "internal/reviewaudit/naming_write.go:139",
+          "result": "checked",
+          "observation": "Проверка пути назначения и проверка утверждения о содержимом выполняются раздельно.",
+          "comment_quote": "checkNameFileWrite verifies the destination and the payload independently.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/naming_write.go:139",
+                "quote": "checkNameFileWrite verifies the destination and the payload independently.",
+                "value": "f.Role",
+                "text": "Разбор роли выбирает проверку назначения либо проверку содержимого.",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/naming_write.go:139",
+                "text": "Комментарий задаёт границу между доказательством пути и содержимого."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -27112,6 +29543,12 @@
           "reason": "Изменены checkNames/checkNameEvidence и evidenceSource; комментариев возле этих участков или отдельного комментария на них нет."
         },
         {
+          "path": "internal/reviewaudit/naming_contract.go",
+          "objects": [
+            "internal/reviewaudit/naming_contract.go:65"
+          ]
+        },
+        {
           "path": "internal/reviewaudit/naming_expected_test.go",
           "reason": "Изменение находится в Go-тексте тестовой фикстуры readLimitValue. Блоков комментариев к изменённому фрагменту нет."
         },
@@ -27124,6 +29561,16 @@
         {
           "path": "internal/reviewaudit/naming_runtime_result.go",
           "reason": "Добавлено служебное поле записи результата и аргумент проверки; возле полей и изменённого вызова поясняющих блоков нет."
+        },
+        {
+          "path": "internal/reviewaudit/naming_write.go",
+          "objects": [
+            "internal/reviewaudit/naming_write.go:12"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_write_test.go",
+          "reason": "Изменённые тесты и их встроенные исходники не содержат поясняющих комментариев."
         },
         {
           "path": "internal/reviewaudit/runtime_assignment.go",
@@ -27388,7 +29835,9 @@
         "internal/reviewaudit/attest.go:32",
         "internal/reviewaudit/committed.go:14",
         "internal/reviewaudit/committed.go:20",
+        "internal/reviewaudit/naming_contract.go:65",
         "internal/reviewaudit/naming_runtime.go:293",
+        "internal/reviewaudit/naming_write.go:12",
         "internal/reviewaudit/runtime_assignment.go:11",
         "internal/reviewaudit/runtime_assignment.go:129",
         "internal/reviewaudit/runtime_assignment.go:138",
@@ -27530,11 +29979,28 @@
           ]
         },
         {
+          "object": "internal/reviewaudit/naming_contract.go:65",
+          "symbol": "checkNameObjectNoWrites",
+          "location": "internal/reviewaudit/naming_contract.go:65",
+          "comment_fragments": [
+            "Recursion may change an argument on every call.",
+            "Check its effects once with unknown arguments instead of enumerating them."
+          ]
+        },
+        {
           "object": "internal/reviewaudit/naming_runtime.go:293",
           "symbol": "evidenceSource.checkRuntimeSignature",
           "location": "internal/reviewaudit/naming_runtime.go:293",
           "comment_fragments": [
             "Only the service's pre-signing validation sets unsignedRun."
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:12",
+          "symbol": "checkNameFileWrite",
+          "location": "internal/reviewaudit/naming_write.go:12",
+          "comment_fragments": [
+            "checkNameFileWrite verifies the destination and the payload independently."
           ]
         },
         {
@@ -28496,6 +30962,12 @@
           "location": "tools/agentctl/attest_client_test.go:62",
           "result": "checked",
           "observation": "Регрессия на 03a7911a3 показала ошибку запуска службы при уже отменённом контексте. На 311fb63b1 сохраняется context.Canceled без пакета; валидный вызов по тому же сокету проходит."
+        },
+        {
+          "object": "Достижимость файловой ссылки",
+          "location": "internal/reviewaudit/naming_write_test.go:224",
+          "result": "checked",
+          "observation": "Раньше корректная ссылка не распознавалась. В промежуточной проверке выявлены ложные выводы при затенении импорта и вызове помощника из if false. На 8b86cd245 контрольные входы разделены. Собранный taskctl принял фактическое свидетельство восстановления, прежний отверг тот же файл."
         }
       ],
       "id": "common-tests:TEST-002",

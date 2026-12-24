@@ -385,7 +385,7 @@ func TestPreparedAnswerBlocksConcurrentSwitch(t *testing.T) {
 
 func TestPreparedAnswerLocksIndexThroughSynchronization(t *testing.T) {
 	root, _, _, answer, input := applyPublicationFixture(t, "исходник")
-	writeHook(t, root, "post-index-change", "#!/bin/sh\nif test -f .git/index.lock; then touch synchronized; fi\n")
+	writeHook(t, root, "post-index-change", "#!/bin/sh\ncase \"$GIT_INDEX_FILE\" in */index.lock) test -f .git/index.lock && touch synchronized;; esac\n")
 	opts := CommitOpts{Msg: "docs(tasks): XR-008 синхронизация индекса"}
 	if _, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts); err != nil {
 		t.Fatal(err)

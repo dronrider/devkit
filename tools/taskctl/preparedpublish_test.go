@@ -144,7 +144,7 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	head := gitOut(t, root, "rev-parse", "HEAD")
-	if head != saved || gitOut(t, remote, "rev-parse", "main") != head || !strings.Contains(out, `"repeated":true`) {
+	if head != saved || gitOut(t, remote, "rev-parse", "main") != head || !strings.Contains(out, `"repeated":true`) || !strings.Contains(out, "запушено в origin/main") {
 		t.Fatalf("publication missing: %s", out)
 	}
 	for _, name := range []string{draftRel(source), draftproposal.PreparedRel(source), boardPath(""), taskFilePath("", view.Assigned["first"]), taskFilePath("", view.Assigned["second"])} {

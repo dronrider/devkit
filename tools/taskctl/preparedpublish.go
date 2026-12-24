@@ -260,7 +260,8 @@ func pushRecoveredBoard(root, branch, revision string) (string, error) {
 	if _, err = gitRun(root, "push", "origin", revision+":"+ref); err != nil {
 		return "", err
 	}
-	return ", запушено в origin/" + branch, nil
+	pushRecoveredBoardMessage := ", запушено в origin/" + branch
+	return pushRecoveredBoardMessage, nil
 }
 
 // Для main и master сам вход CLI обновляет доску через syncSharedBoard.

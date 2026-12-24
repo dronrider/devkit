@@ -11,7 +11,7 @@ func (g *queryGoSource) checkNameUnixSocketWrite(e Evidence, fn queryFunc, write
 	effect := pair.Proof.Effect
 	method, ok := write.Fun.(*ast.SelectorExpr)
 	if !ok || method.Sel.Name != "Write" || len(write.Args) != 1 || write.Ellipsis.IsValid() ||
-		!sameNameExpression(write.Args[0], w.Value) || !g.nameOperationReachable(fn, write) {
+		!sameNameExpression(write.Args[0], w.Value) || !nameSettingStatement(fn, write) || !g.nameOperationReachable(fn, write) {
 		return fmt.Errorf("proof.effect: укажите достижимый вызов Write с точными отправляемыми байтами")
 	}
 	conn, ok := ast.Unparen(method.X).(*ast.Ident)
@@ -35,7 +35,7 @@ func (g *queryGoSource) checkNameUnixSocketWrite(e Evidence, fn queryFunc, write
 	}
 	read, err := g.nameCallExpression(fn, use.At, use.Expression)
 	if err != nil || !g.namePackageSelector(fn, read.Fun, "io", "ReadAll") || len(read.Args) != 1 ||
-		!g.nameOperationReachable(fn, read) || write.End() >= read.Pos() ||
+		!nameSettingStatement(fn, read) || !g.nameOperationReachable(fn, read) || write.End() >= read.Pos() ||
 		!nameValueUnchanged(fn.node.Body, assignment, read, conn.Name) {
 		return fmt.Errorf("proof.effect.use: после отправки прочитайте ответ на том же соединении")
 	}

@@ -12,15 +12,19 @@ func TestNameUnixSocketWrite(t *testing.T) {
 	const delegated = `requestSocket(ctx, profile.Socket, body)`
 	for _, tc := range []struct {
 		name, dial, beforeWrite, read, route, want string
+		conditionalWrite                           bool
 	}{
 		{name: "same socket"},
 		{name: "mode from input", route: `switch profile.Mode { case "local": return ` + delegated + ` }; return nil`},
 		{name: "dead mode", route: `switch "team" { case "local": return ` + delegated + ` }; return nil`, want: "достижимый вызов"},
+		{name: "call after return in case", route: `switch profile.Mode { case "local": return nil; return ` + delegated + ` }; return nil`, want: "достижимый вызов"},
+		{name: "duplicate mode", route: `switch profile.Mode { case "local": return nil; case "local": return ` + delegated + ` }; return nil`, want: "достижимый вызов"},
 		{name: "changed mode", route: `profile.Mode = "team"; switch profile.Mode { case "local": return ` + delegated + ` }; return nil`, want: "достижимый вызов"},
 		{name: "TCP dial", dial: `dialer.DialContext(ctx, "tcp", socket)`, want: "Unix"},
 		{name: "replacement connection", beforeWrite: `conn = unrelated`, want: "том же соединении"},
 		{name: "unrelated reader", read: `io.ReadAll(io.LimitReader(unrelated, 128))`, want: "тот же сокет"},
 		{name: "unreachable write", beforeWrite: "return nil", want: "достижимый вызов Write"},
+		{name: "write only in another branch", conditionalWrite: true, want: "достижимый вызов Write"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			open, receive := dial, read
@@ -29,6 +33,10 @@ func TestNameUnixSocketWrite(t *testing.T) {
 			}
 			if tc.read != "" {
 				receive = tc.read
+			}
+			send := "_, _ = " + write
+			if tc.conditionalWrite {
+				send = "if len(body) != 0 { " + send + " }"
 			}
 			source, at := nameCurrentProofFixture(t, fmt.Sprintf(`package sample
 import ("context"; "io"; "net")
@@ -39,14 +47,14 @@ func requestSocket(ctx context.Context, socket string, body []byte) error {
 	conn, err := %s
 	if err != nil { return err }
 	%s
-	_, _ = %s
+	%s
 	_, err = %s
 	return err
 }
 func exchange(ctx context.Context, profile Profile, body []byte) error {
 	%s
 }
-`, open, tc.beforeWrite, write, receive, tc.route))
+`, open, tc.beforeWrite, send, receive, tc.route))
 			word, symbol, declaration := "Socket", "requestSocket", at("func requestSocket")
 			words := []string{"request", word}
 			var calls []NameWriteCall

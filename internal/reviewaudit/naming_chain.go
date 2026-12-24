@@ -249,6 +249,9 @@ func (g *queryGoSource) nameOperationReachable(fn queryFunc, target ast.Node) bo
 					return false
 				}
 			case *ast.CaseClause:
+				if !g.nameNestedFieldPrefix(fn, &ast.BlockStmt{List: n.Body}, target) {
+					return false
+				}
 			case *ast.AssignStmt, *ast.ExprStmt, *ast.ReturnStmt:
 			default:
 				return false
@@ -271,18 +274,30 @@ func nameInputStringCase(fn queryFunc, branch *ast.SwitchStmt, target ast.Node) 
 	}) {
 		return false
 	}
-	parameter, ok := input.Obj.Decl.(*ast.Field)
-	if !ok || !nameFieldUnchanged(fn.node.Body, parameter, branch, selector) {
-		return false
+	for node := range ast.Preorder(fn.node.Body) {
+		if id, ok := node.(*ast.Ident); ok && id.Obj == input.Obj && id.Pos() < branch.Pos() {
+			return false
+		}
 	}
+	var matching *ast.CaseClause
+	values := map[string]bool{}
 	for _, item := range branch.Body.List {
 		clause, ok := item.(*ast.CaseClause)
-		if !ok || clause.Pos() > target.Pos() || clause.End() < target.End() {
-			continue
+		if !ok {
+			return false
 		}
-		return len(clause.List) == 1 && nameSettingKey(clause.List[0]) != ""
+		for _, condition := range clause.List {
+			value := nameSettingKey(condition)
+			if value == "" || values[value] {
+				return false
+			}
+			values[value] = true
+		}
+		if clause.Pos() <= target.Pos() && target.End() <= clause.End() {
+			matching = clause
+		}
 	}
-	return false
+	return matching != nil && len(matching.List) == 1
 }
 
 func nameValueUnchangedWithin(block ast.Node, from, to ast.Node, value string) bool {

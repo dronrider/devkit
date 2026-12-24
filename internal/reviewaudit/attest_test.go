@@ -59,6 +59,38 @@ func TestAttestRuntimeRecordsBothVersions(t *testing.T) {
 	}
 }
 
+func TestRecordRuntimeAttestationRejectsTamperingAtomically(t *testing.T) {
+	root, path, key, commit, targets, packet := runtimeAttestationFixture(t)
+	before := readRuntimeAudit(t, path)
+	const runner = "independent-reviewer"
+	for i := range packet {
+		proof := packet[i].ObjectComparison.Proof.Runtime
+		proof.Runner = runner
+		proof.Signature = signRuntimePayload(t, key, []byte(proof.Payload))
+	}
+	last := packet[len(packet)-1].ObjectComparison.Proof.Runtime
+	payload := last.Payload
+	last.Payload += " "
+	result, err := RecordRuntimeAttestation(root, "XR-1", commit, runner, targets, encodeRuntimePacket(t, packet))
+	if err != nil || result.Saved || len(result.Issues) != 1 || !bytes.Equal(readRuntimeAudit(t, path), before) {
+		t.Fatalf("подменённый пакет: %+v, %v", result, err)
+	}
+	last.Payload = payload
+	if result, err := RecordRuntimeAttestation(root, "XR-1", commit, runner, targets, encodeRuntimePacket(t, packet[:1])); err == nil || result.Saved {
+		t.Fatalf("неполный пакет: %+v, %v", result, err)
+	}
+	if result, err := RecordRuntimeAttestation(root, "XR-1", commit, "other-runner", targets, encodeRuntimePacket(t, packet)); err == nil || result.Saved {
+		t.Fatalf("подписант вне назначения: %+v, %v", result, err)
+	}
+	result, err = RecordRuntimeAttestation(root, "XR-1", commit, runner, targets, encodeRuntimePacket(t, packet))
+	if err != nil || !result.Saved || result.Submitted != len(packet) {
+		t.Fatalf("полный пакет: %+v, %v", result, err)
+	}
+	if result, err := RecordRuntimeAttestation(root, "XR-1", commit, runner, targets, encodeRuntimePacket(t, packet)); err == nil || result.Saved {
+		t.Fatalf("повтор пакета: %+v, %v", result, err)
+	}
+}
+
 func TestAgentctlAttestRecordsIndependentObservation(t *testing.T) {
 	root, path, key, previous, targets, packet := runtimeAttestationFixture(t)
 	write(t, filepath.Join(root, "docs", "TASKS.md"), `## In progress
@@ -306,6 +338,49 @@ func TestRuntimeTargetsRequiresCleanWorktree(t *testing.T) {
 	write(t, filepath.Join(root, "unexpected.txt"), "another path\n")
 	if _, _, err := RuntimeTargets(root, "XR-1"); err == nil {
 		t.Fatal("незакоммиченный файл не отклонён")
+	}
+}
+
+func TestRuntimeTargetsAfterAuditRefresh(t *testing.T) {
+	root, path, _, _, want, _ := runtimeAttestationFixture(t)
+	previous, err := readReport(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Create(root, path, "XR-1", previous.BaseSHA, true); err != nil {
+		t.Fatal(err)
+	}
+	backups, err := filepath.Glob(path + ".previous-*")
+	if err != nil || len(backups) != 1 {
+		t.Fatalf("резервные копии обновления: %v, %v", backups, err)
+	}
+	refreshed, err := readReport(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*findTargetRule(t, &refreshed, namingRule) = *findTargetRule(t, &previous, namingRule)
+	save(t, path, refreshed)
+	gitT(t, root, "add", path)
+	gitT(t, root, "commit", "-qm", "refresh audit metadata")
+	head := gitT(t, root, "rev-parse", "HEAD")
+	commit, targets, err := RuntimeTargets(root, "XR-1")
+	if err != nil || commit != head || !slices.Equal(targets, want) {
+		t.Fatalf("назначение после audit --refresh: %s, %v, %v", commit, targets, err)
+	}
+	gitT(t, root, "add", backups[0])
+	if _, _, err := RuntimeTargets(root, "XR-1"); err == nil || !strings.Contains(err.Error(), filepath.Base(backups[0])) {
+		t.Fatalf("копия в индексе должна блокировать назначение: %v", err)
+	}
+	gitT(t, root, "reset", "-q", "--", backups[0])
+	archive := filepath.Join(t.TempDir(), "backup.json")
+	if err := os.Rename(backups[0], archive); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(archive, backups[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := RuntimeTargets(root, "XR-1"); err == nil || !strings.Contains(err.Error(), filepath.Base(backups[0])) {
+		t.Fatalf("символическая ссылка должна блокировать назначение: %v", err)
 	}
 }
 

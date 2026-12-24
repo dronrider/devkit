@@ -27,6 +27,10 @@ func TestNameSystemFlock(t *testing.T) {
 		{"descriptor_escaped", scalarOpen, "", "leak(fd)", sink, "fd", "path", "путь должен открываться"},
 		{"descriptor_closed", scalarOpen, "", "file := os.NewFile(uintptr(fd), path); file.Close()", sink, "fd", "path", "путь должен открываться"},
 		{"file_closed", wrappedOpen, "", "fd.Close()", wrappedSink, "int(fd.Fd())", "path", "путь должен открываться"},
+		{"file_deferred_close", wrappedOpen, "", "defer fd.Close()", wrappedSink, "int(fd.Fd())", "path", ""},
+		{"file_deferred_then_closed", wrappedOpen, "", "defer fd.Close(); fd.Close()", wrappedSink, "int(fd.Fd())", "path", "путь должен открываться"},
+		{"file_deferred_then_rebound", wrappedOpen, "", "defer fd.Close(); fd = nil", wrappedSink, "int(fd.Fd())", "path", "путь должен открываться"},
+		{"file_closed_by_nested_defer", wrappedOpen, "", "func() { defer fd.Close() }()", wrappedSink, "int(fd.Fd())", "path", "путь должен открываться"},
 		{"unlock", scalarOpen, "", "", strings.Replace(sink, "LOCK_EX", "LOCK_UN", 1), "fd", "path", "точными аргументами"},
 		{"unreachable_open", scalarOpen, "return", "", sink, "fd", "path", "нужен достижимый"},
 		{"unreachable_flock", scalarOpen, "", "return", sink, "fd", "path", "нужен достижимый"},
@@ -75,9 +79,10 @@ func TestNameFlockAcquire(t *testing.T) {
 	const guardBinding = "g := &Guard{lock: lock}\n"
 	for _, tc := range []struct {
 		name, beforeLoop, before, guard, after, tail, want string
-		guardResult                                        bool
+		guardResult, wrapped                               bool
 	}{
 		{name: "checked_retry", guard: success},
+		{name: "wrapped_lock_cannot_close_on_return", guard: success, wrapped: true, beforeLoop: "defer lock.Close()", want: "путь должен открываться"},
 		{name: "checked_init", guard: "if err := " + flock + "; nil == err { break } else { lock.Close(); return nil, err }"},
 		{name: "unrelated_error", guard: "if other == nil { break }", want: "результат этого Flock"},
 		{name: "break_on_error", guard: "if err != nil { break }", want: "результат этого Flock"},
@@ -100,6 +105,15 @@ func TestNameFlockAcquire(t *testing.T) {
 		{name: "failure_leaves_loop", guard: success, after: "if other != nil { break }", want: "нельзя обойти ветвь успеха Flock"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			opening, flock := opening, flock
+			actual, target := "fd", "fd"
+			lockBinding := `lock := os.NewFile(uintptr(fd), path+".lock")`
+			if tc.wrapped {
+				opening = `lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0600)`
+				actual, target = "lock", "int(lock.Fd())"
+				flock = "syscall.Flock(" + target + ", " + flags + ")"
+				lockBinding = ""
+			}
 			attempt := "err = " + flock
 			retry := "if err != syscall.EAGAIN { lock.Close(); return nil, err }"
 			if tc.name == "checked_init" {
@@ -121,7 +135,7 @@ func (g *Guard) Close() { g.lock.Close() }
 func acquire(path string, other error) (`+resultType+`, error) {
  `+opening+`
  if err != nil { return nil, err }
- lock := os.NewFile(uintptr(fd), path+".lock")
+ `+lockBinding+`
  `+tc.beforeLoop+`
  for {
    `+attempt+`
@@ -136,10 +150,10 @@ func acquire(path string, other error) (`+resultType+`, error) {
 			word := "acquire"
 			e := Evidence{
 				Check: "writes", Result: "checked",
-				ObjectComparison: &NameObjectComparison{Expected: []string{word}, Actual: "fd", ActualAt: at(flock),
+				ObjectComparison: &NameObjectComparison{Expected: []string{word}, Actual: actual, ActualAt: at(flock),
 					Proof: &NameObjectProof{Expression: flock, Effect: &NameSystemWrite{Kind: "flock", OpenAt: at(opening), Path: `path+".lock"`},
 						Words: []NameProofWord{{Word: word, Role: "object", Fact: ReviewFact{Location: at(flock), Quote: flock, Value: "syscall.Flock", Text: "Замок берётся на открытом дескрипторе."}}}}},
-				WriteEvidence: &WriteEvidence{Word: &word, Target: "fd", Value: flags, WriteAt: at(flock)},
+				WriteEvidence: &WriteEvidence{Word: &word, Target: target, Value: flags, WriteAt: at(flock)},
 			}
 			assertTargetCheck(t, checkNameEntry(e, at("func acquire"), []string{word}, source), tc.want)
 		})

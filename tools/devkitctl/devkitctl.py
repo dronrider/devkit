@@ -2,9 +2,14 @@
 """devkitctl: обвязка devkit в проекте одной командой.
 
   devkitctl new --prefix XX [--name "..."] [--no-board] [-C dir]
+      [--runtime-config <файл>] [--runtime-mode local|team]
       подключить проект: AGENTS.md из шаблона, тонкие файлы правил под
       включённые харнесы, git-хуки, доска через taskctl init, болванка
       .devkit/deploy.local для shipctl; --no-board для внешнего трекера
+
+  devkitctl runtime-setup --config <файл> [--mode local|team] [-C dir]
+      подключить независимую проверку: установить личную службу Linux или macOS
+      или открытый профиль команды, затем прогнать пробу готовности
 
   devkitctl corp [--prefix XX] [--name "..."] [--local dir] [-C dir]
       подключить корп-проект: первый прогон спрашивает недостающее сам (префикс
@@ -18,7 +23,7 @@
       Прогон повторяемый: боковая директория не трогается, доводится обвязка
       клона, поэтому он же восстанавливает обвязку после переклонирования
 
-  devkitctl doctor [--fix] [-C dir]
+  devkitctl doctor [--fix] [--layout | --runtime] [--admin-agentctl <файл>] [-C dir]
       проверить обвязку проекта; корень не под git это находка, а не отказ:
       проектная половина (файлы правил, git-хуки, доска, обвязка выката,
       markdown-ссылки) по дереву вниз не идёт, машинный контур ниже
@@ -177,6 +182,8 @@
 Выход 0 всё в порядке, 1 есть находки, 2 ошибка запуска.
 """
 import argparse
+import errno
+import hashlib
 import board
 import build
 import cachekeep
@@ -205,6 +212,7 @@ import runtrees
 import say
 import selfcheck
 import shutil
+import stat
 import subprocess
 import sys
 import testrun
@@ -3080,7 +3088,147 @@ def check_map_freshness(root, fix=False):
     return findings, fixed
 
 
-def doctor(start, fix=False):
+def check_runtime_profile(root, *, probe, agentctl=None, active_only=False):
+    agentctl = agentctl or shutil.which("agentctl")
+    if not agentctl:
+        return ["независимая проверка: agentctl не в PATH, выполните devkitctl update"], ""
+    args = [agentctl, "-C", str(root), "attest-status"]
+    if probe:
+        args.append("--probe")
+    else:
+        args.append("--if-configured")
+    if active_only:
+        args.append("--active-only")
+    try:
+        proc = subprocess.run(args,
+                              cwd=root, capture_output=True, text=True,
+                              timeout=25 if probe else 8)
+    except subprocess.TimeoutExpired as error:
+        return [f"независимая проверка: agentctl attest-status не завершился за {error.timeout} с"], ""
+    except OSError as error:
+        return [f"независимая проверка: не удалось выполнить agentctl attest-status: {error}"], ""
+    if proc.returncode:
+        return [proc.stderr.strip() or "независимая проверка: причина отказа не указана"], ""
+    return [], proc.stdout.strip()
+
+
+def resolve_runtime_path(path, *, strict=True):
+    try:
+        return path.resolve(strict=strict)
+    except (OSError, RuntimeError) as error:
+        # Python до 3.13 сообщает о цикле через RuntimeError.
+        if isinstance(error, OSError) and error.errno != errno.ELOOP:
+            raise
+        raise ValueError(f"циклическая символьная ссылка: {path}") from error
+
+
+def protected_admin_agentctl(path):
+    executable = resolve_runtime_path(Path(path).expanduser())
+    permissions = (p.stat() for p in (executable, *executable.parents))
+    if not executable.is_file() or any(info.st_uid != 0 or info.st_mode & 0o022 for info in permissions):
+        raise ValueError("нужен релизный agentctl из каталога администратора")
+    return executable
+
+
+def repair_runtime_profile(root, admin_agentctl):
+    agentctl = shutil.which("agentctl")
+    if not agentctl:
+        return ["независимая проверка: agentctl не в PATH, выполните devkitctl update"], ""
+    try:
+        plan = subprocess.run([agentctl, "attest-repair-local", "--plan", str(root)],
+                              cwd=root, capture_output=True, text=True, timeout=28)
+        if plan.returncode:
+            return [plan.stderr.strip() or "независимая проверка: проверка восстановления завершилась отказом"], ""
+        project = plan.stdout.strip()
+        if not project:
+            return [], ""
+        if not re.fullmatch(r"[0-9a-f]{64}", project):
+            raise ValueError("agentctl вернул некорректный идентификатор проекта")
+        executable = protected_admin_agentctl(admin_agentctl)
+        args = [str(executable), "attest-repair-local", "--apply", project]
+        if os.geteuid() != 0:
+            args = ["/usr/bin/sudo", "-n", "--"] + args
+        repair = subprocess.run(args, cwd="/", capture_output=True, text=True, timeout=28)
+        if repair.returncode:
+            diagnostic = repair.stderr.strip() or "администратор не подтвердил восстановление"
+            return [f"независимая проверка local: {diagnostic}"], ""
+        return [], repair.stdout.strip()
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return [f"независимая проверка local: восстановление профиля: {e}"], ""
+
+
+def setup_runtime_project(start, mode, config, admin_agentctl):
+    root, in_git = project_root(start)
+    if not in_git:
+        print("независимая проверка требует git-клон проекта", file=sys.stderr)
+        return 2
+    if not mode and sys.stdin.isatty():
+        try:
+            mode = input("Режим независимой проверки [local/team, по умолчанию local]: ").strip() or "local"
+        except EOFError:
+            mode = ""
+    if mode not in ("local", "team"):
+        print("задайте режим независимой проверки local или team", file=sys.stderr)
+        return 2
+    try:
+        executable = protected_admin_agentctl(admin_agentctl)
+        bundle = resolve_runtime_path(Path(config).expanduser())
+        checksum = runtime_setup_bundle_checksum(root, mode, bundle)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        print(f"независимая проверка: {e}", file=sys.stderr)
+        return 1
+
+    command = "attest-setup-local" if mode == "local" else "attest-install"
+    args = [str(executable), command, str(bundle), checksum]
+    if os.geteuid() != 0:
+        action = "создать служебную учётную запись, зарегистрировать службу и установить профиль" if mode == "local" else "установить открытое доверие команды в /etc/devkit"
+        print(f"Для независимой проверки нужны права администратора, чтобы {action}.", flush=True)
+        args = ["/usr/bin/sudo"] + ([] if sys.stdin.isatty() else ["-n"]) + args
+    try:
+        completed = subprocess.run(args, cwd=root, timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"установка независимой проверки: {e}", file=sys.stderr)
+        return 1
+    if completed.returncode or mode == "local":
+        return int(completed.returncode != 0)
+    findings, status = check_runtime_profile(root, probe=True, agentctl=str(executable))
+    for finding in findings:
+        print(finding, file=sys.stderr)
+    if status:
+        print(status)
+    return int(bool(findings))
+
+
+def runtime_setup_bundle_checksum(root, mode, bundle):
+    """Проверить комплект для клона и вернуть SHA-256 принятых байтов."""
+    with open(bundle, "rb", opener=lambda path, flags: os.open(
+            path, flags | os.O_NONBLOCK | os.O_NOFOLLOW)) as source:
+        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+            raise ValueError("комплект независимой проверки должен быть обычным файлом")
+        body = source.read(128 * 1024 + 1)
+    if len(body) > 128 * 1024:
+        raise ValueError("комплект независимой проверки слишком большой")
+    data = json.loads(body)
+    if not isinstance(data, dict) or not isinstance(data.get("origin"), str) or not data["origin"]:
+        raise ValueError("в комплекте укажите origin проекта")
+    proc = subprocess.run(
+        ["/usr/bin/git", "config", "--local", "--no-includes", "--null", "--get-all", "remote.origin.url"],
+        cwd=root, capture_output=True, text=True, timeout=5)
+    if proc.returncode or proc.stdout != data["origin"] + "\0":
+        raise ValueError("origin комплекта не совпадает с origin выбранного клона")
+    if mode == "local":
+        checkout = data.get("checkout", "")
+        if (not isinstance(checkout, str) or not Path(checkout).is_absolute()
+                or resolve_runtime_path(Path(checkout), strict=False) != root.resolve()):
+            raise ValueError("checkout комплекта не совпадает с выбранным клоном")
+    else:
+        profile = data.get("profile")
+        if not isinstance(profile, dict) or profile.get("mode") != "team":
+            raise ValueError("для режима team нужен открытый комплект команды")
+    return hashlib.sha256(body).hexdigest()
+
+
+def doctor(start, fix=False, runtime=False, admin_agentctl="/usr/local/bin/agentctl"):
     findings, fixed = [], []
     root, in_git = project_root(start)
     local = None
@@ -3328,6 +3476,19 @@ def doctor(start, fix=False):
         cf, cd = check_cmdout(root, fix)
         findings += cf
         fixed += cd
+        runtime_root = Path(clone) if clone else root
+        repair_findings, repair_message = [], ""
+        runtime_fix = fix and os.path.lexists("/etc/devkit/style-services")
+        if runtime_fix:
+            repair_findings, repair_message = repair_runtime_profile(runtime_root, admin_agentctl)
+            findings += repair_findings
+            if repair_message:
+                fixed.append(repair_message)
+        if not repair_findings and not repair_message and (runtime or os.path.lexists("/etc/devkit/style-runtime")):
+            profile_findings, status = check_runtime_profile(runtime_root, probe=runtime, active_only=runtime_fix)
+            findings += profile_findings
+            if status:
+                print(status)
     for m in fixed:
         print("починено: %s" % m)
     for f in findings:
@@ -3956,13 +4117,26 @@ def main(argv):
     d.add_argument("-C", dest="dir", default=".", help="директория проекта")
     d.add_argument("--fix", action="store_true",
                    help="доводить обвязку до актуальной (additive, заполненное не трогает)")
-    d.add_argument("--layout", action="store_true",
-                   help="только раскладка devkit, без машинной обвязки (шаг CI)")
+    doctor_mode = d.add_mutually_exclusive_group()
+    doctor_mode.add_argument("--layout", action="store_true",
+                             help="только раскладка devkit, без машинной обвязки (шаг CI)")
+    doctor_mode.add_argument("--runtime", action="store_true",
+                             help="прогнать проверку готовности независимого наблюдателя")
+    d.add_argument("--admin-agentctl", default="/usr/local/bin/agentctl",
+                   help="релизный agentctl администратора для восстановления службы local")
     n = sub.add_parser("new", help="подключить новый проект")
     n.add_argument("-C", dest="dir", default=".", help="директория проекта")
     n.add_argument("--prefix", default="", help="префикс ID задач доски, заглавными (XR)")
     n.add_argument("--name", default="", help="название проекта, по умолчанию имя директории")
     n.add_argument("--no-board", action="store_true", help="без доски, задачи во внешнем трекере")
+    n.add_argument("--runtime-config", help="комплект настройки независимой проверки")
+    n.add_argument("--runtime-mode", choices=("local", "team"), help="режим независимой проверки")
+    n.add_argument("--admin-agentctl", default="/usr/local/bin/agentctl", help="релизный agentctl администратора")
+    runtime_setup = sub.add_parser("runtime-setup", help="установить и проверить независимого наблюдателя")
+    runtime_setup.add_argument("-C", dest="dir", default=".", help="директория проекта")
+    runtime_setup.add_argument("--mode", choices=("local", "team"), help="режим независимой проверки")
+    runtime_setup.add_argument("--config", required=True, help="комплект настройки")
+    runtime_setup.add_argument("--admin-agentctl", default="/usr/local/bin/agentctl", help="релизный agentctl администратора")
     c = sub.add_parser("corp", help="подключить корп-проект (боковая директория и обвязка клона)")
     c.add_argument("-C", dest="dir", default=".", help="директория корп-клона")
     c.add_argument("--prefix", default="",
@@ -4060,11 +4234,17 @@ def main(argv):
         # репозиторий devkit только fetch и checkout в update.run, а их доктор
         # не зовёт: установка бинарей из его --fix идёт без git-команд вовсе.
         update.git_cache(True)
-        rc = layout_only(a.dir) if a.layout else doctor(a.dir, a.fix)
+        rc = layout_only(a.dir) if a.layout else doctor(a.dir, a.fix, a.runtime, a.admin_agentctl)
     elif a.cmd == "map":
         rc = run_map(a.dir, a.write)
     elif a.cmd == "new":
+        if a.runtime_mode and not a.runtime_config:
+            n.error("--runtime-mode требует --runtime-config")
         rc = new(a.dir, a.prefix.upper(), a.name, a.no_board)
+        if rc == 0 and a.runtime_config:
+            rc = setup_runtime_project(a.dir, a.runtime_mode, a.runtime_config, a.admin_agentctl)
+    elif a.cmd == "runtime-setup":
+        rc = setup_runtime_project(a.dir, a.mode, a.config, a.admin_agentctl)
     elif a.cmd == "corp":
         rc = corp_connect(a.dir, a.prefix.upper(), a.name, a.contour, a.key.upper(),
                           a.branch, a.remote, a.local)

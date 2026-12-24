@@ -344,6 +344,30 @@ def return_object(node):
         return ast.unparse(node)
     return None
 
+def return_matches(node, actual, wanted):
+    if isinstance(node, (ast.BoolOp, ast.Compare, ast.UnaryOp, ast.List)):
+        actual = ast.unparse(expression(actual))
+    label = ast.unparse(node) if isinstance(node, ast.List) else return_object(node)
+    return label == actual and shape(node) == shape(wanted)
+
+def assigned_call(stmt, value, result_slot, tuple_length):
+    if not isinstance(stmt, ast.Assign) or len(stmt.targets) != 1:
+        return None
+    target = stmt.targets[0]
+    if tuple_length:
+        if not isinstance(target, (ast.Tuple, ast.List)) or len(target.elts) != tuple_length:
+            return None
+        names = [element.id for element in target.elts if isinstance(element, ast.Name)]
+        if len(names) != tuple_length or names.count(value) != 1 or names[result_slot] != value:
+            return None
+        return stmt.value
+    if not isinstance(target, ast.Name) or target.id != value:
+        return None
+    # Set difference prepares the remaining roots before iteration.
+    if isinstance(stmt.value, ast.BinOp) and isinstance(stmt.value.op, ast.Sub):
+        return stmt.value.left
+    return stmt.value
+
 def matches_use(node, wanted, use_line, reads):
     return node.lineno == use_line and shape(node) == wanted and any(map(reads, evaluated(node)))
 
@@ -383,9 +407,14 @@ def check(request):
     returned = return_stmt.value
     wanted_result = expression(request["expression"])
     actual = request["actual"]
-    if isinstance(returned, (ast.BoolOp, ast.Compare, ast.UnaryOp)):
-        actual = ast.unparse(expression(actual))
-    if return_object(returned) != actual or shape(returned) != shape(wanted_result):
+    result_slot, tuple_length = 0, 0
+    if isinstance(returned, ast.Tuple) and request["value"] and not any(isinstance(item, ast.Starred) for item in returned.elts):
+        matches = [index for index, item in enumerate(returned.elts) if return_matches(item, actual, wanted_result)]
+        if len(matches) != 1:
+            return "expression: укажите однозначный элемент возвращаемой пары или кортежа"
+        result_slot, tuple_length = matches[0], len(returned.elts)
+        returned = returned.elts[result_slot]
+    elif isinstance(returned, ast.List) or not return_matches(returned, actual, wanted_result):
         return "expression: укажите точное выражение возврата и его идентификатор"
     returned_nodes = {(node.lineno, shape(node)) for node in evaluated(returned)}
     if any((word["line"], shape(expression(word["value"]))) not in returned_nodes for word in request["words"]):
@@ -438,14 +467,7 @@ def check(request):
             return call_returns[node]
 
         if value:
-            if (not isinstance(stmt, ast.Assign) or len(stmt.targets) != 1
-                    or not isinstance(stmt.targets[0], ast.Name) or stmt.targets[0].id != value):
-                continue
-            # Set difference prepares the remaining roots before iteration.
-            candidate = stmt.value
-            if isinstance(candidate, ast.BinOp) and isinstance(candidate.op, ast.Sub):
-                candidate = candidate.left
-            if not is_call(candidate):
+            if not is_call(assigned_call(stmt, value, result_slot, tuple_length)):
                 continue
             call_seen = True
             if following is None or following not in sites:

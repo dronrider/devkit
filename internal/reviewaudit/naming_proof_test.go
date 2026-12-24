@@ -119,6 +119,48 @@ func use(row Record) { readUpdateValue(row.Update) }
 	assertTargetCheck(t, checkNameEntry(e, at("func readUpdateValue"), identifierWords("readUpdateValue"), source), "вход функции")
 }
 
+func TestNameProofTracksSliceLiteralToConsumer(t *testing.T) {
+	const expression = `[]File{{Name: "service"}, {Name: "socket"}}`
+	const declaration = "func readSetupFiles"
+	const call = "files := append(existing, readSetupFiles()...)"
+	source, at := nameCurrentProofFixture(t, `package sample
+type File struct{ Name string }
+func readSetupFiles() []File {
+	return `+expression+`
+}
+func install(existing []File) []File {
+	`+call+`
+	return files
+}
+`)
+	word := "Files"
+	returnAt := at("return " + expression)
+	consumerAt := at(call)
+	proof := &NameObjectProof{Expression: expression, Type: "[]File", Words: []NameProofWord{
+		{Word: "Setup", Role: "context", Fact: ReviewFact{Location: returnAt, Value: "File", Quote: expression, Text: "Два файла настройки."}},
+		{Word: word, Role: "object", Fact: ReviewFact{Location: returnAt, Value: "File", Quote: expression, Text: "Возвращается срез файлов службы и сокета."}},
+	}}
+	e := Evidence{Check: "result", Result: "checked",
+		ObjectComparison: &NameObjectComparison{Expected: []string{"Setup", word}, Actual: "File", ActualAt: returnAt, Proof: proof},
+		ResultEvidence: &ResultEvidence{
+			Word: &word, Returned: expression, ReturnAt: returnAt, Consumer: "Добавляет возвращённые файлы к списку установки.",
+			ConsumerAt: consumerAt, Flow: &NameResultFlow{Caller: at("func install"), CallAt: consumerAt, UseExpression: "append(existing, readSetupFiles()...)"},
+		}}
+	check := func(want string) {
+		t.Helper()
+		assertTargetCheck(t, checkNameEntry(e, at(declaration), identifierWords("readSetupFiles"), source), want)
+	}
+	check("")
+	proof.Expression = `[]File{{Name: "socket"}}`
+	check("полное выражение")
+	proof.Expression = expression
+	proof.Type = "File"
+	check("объявленный тип")
+	proof.Type = "[]File"
+	e.ResultEvidence.Flow.UseExpression = "existing"
+	check("однозначно использовать результат")
+}
+
 func TestNameProofPreservesCreatedObjectMismatch(t *testing.T) {
 	source, at := nameProofFixture(t, `package sample
 type File struct { Document string }

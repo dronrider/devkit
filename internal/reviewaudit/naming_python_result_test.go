@@ -122,6 +122,14 @@ func TestNamePythonResultFlow(t *testing.T) {
     for root in sorted(roots):
         report(root)
 `
+	const unpacked = `def consume(item):
+    result, message = produce_value(item)
+    if result:
+        report(message)
+`
+	const pair = `def produce_value(item):
+    return item, format(item)
+`
 	const entry = `import sys
 
 def produce_value():
@@ -132,7 +140,7 @@ if __name__ == "__main__":
 `
 	for _, tc := range []struct {
 		name, body, replace, with, declaration, call, use, value, want string
-		producerCode, result                                           string
+		producerCode, result, returnFragment, useFragment              string
 		crossFile                                                      bool
 	}{
 		{name: "direct condition", body: condition, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)"},
@@ -180,6 +188,20 @@ if __name__ == "__main__":
 		{name: "set difference reaches iteration", body: assigned, crossFile: true, declaration: "def consume(", call: "roots =", use: "sorted(roots)", value: "roots"},
 		{name: "iteration reads another value", body: assigned, crossFile: true, replace: "sorted(roots)", with: "sorted(other)",
 			declaration: "def consume(", call: "roots =", use: "sorted(other)", value: "roots", want: "чтение полученного значения"},
+		{name: "unpacked result reaches condition", body: unpacked, producerCode: pair, result: "item", returnFragment: "return item, format(item)",
+			declaration: "def consume(", call: "result, message =", use: "if result", value: "result"},
+		{name: "unpacked findings reach augmented assignment", body: "def consume(item):\n    findings = []\n    result, message = produce_value(item)\n    findings += result\n    return findings\n",
+			producerCode: "def produce_value(item):\n    return [item], format(item)\n", result: "[item]", returnFragment: "return [item], format(item)",
+			declaration: "def consume(", call: "result, message =", use: "result", useFragment: "findings += result", value: "result"},
+		{name: "different tuple slot", body: unpacked, producerCode: pair, result: "item", returnFragment: "return item, format(item)",
+			replace: "result, message =", with: "message, result =", declaration: "def consume(", call: "message, result =", use: "if result",
+			value: "result", want: "прямое присваивание"},
+		{name: "overwritten tuple binding", body: unpacked, producerCode: pair, result: "item", returnFragment: "return item, format(item)",
+			replace: "result, message =", with: "result, result =", declaration: "def consume(", call: "result, result =", use: "if result",
+			value: "result", want: "прямое присваивание"},
+		{name: "starred tuple binding", body: unpacked, producerCode: pair, result: "item", returnFragment: "return item, format(item)",
+			replace: "result, message =", with: "*result, message =", declaration: "def consume(", call: "*result, message =", use: "if result",
+			value: "result", want: "прямое присваивание"},
 		{name: "entrypoint receives status", body: entry, declaration: "if __name__", call: "sys.exit(", use: "sys.exit(produce_value())"},
 		{name: "status routed elsewhere", body: entry, replace: "sys.exit(", with: "sys.stderr.write(",
 			declaration: "if __name__", call: "sys.stderr.write(", use: "sys.stderr.write(produce_value())", want: "результат которого используется"},
@@ -232,10 +254,19 @@ if __name__ == "__main__":
 				result = "item"
 			}
 			declaration := at(producerFile, producerCode, "def produce_value")
-			ret := at(producerFile, producerCode, "return "+result)
+			returnFragment := tc.returnFragment
+			if returnFragment == "" {
+				returnFragment = "return " + result
+			}
+			ret := at(producerFile, producerCode, returnFragment)
 			caller := at(callerFile, body, tc.declaration)
 			call := at(callerFile, body, tc.call)
-			use := at(callerFile, body, tc.use)
+			useFragment := tc.useFragment
+			if useFragment == "" {
+				useFragment = tc.use
+			}
+			use := at(callerFile, body, useFragment)
+			useExpression := strings.TrimPrefix(tc.use, "if ")
 			word := "value"
 			evidence := Evidence{
 				Object: declaration + "#produce_value", Check: "result", Result: "checked", Location: declaration,
@@ -244,14 +275,14 @@ if __name__ == "__main__":
 					Proof: &NameObjectProof{
 						Expression: result,
 						Words: []NameProofWord{
-							{Word: "produce", Role: "context", Fact: ReviewFact{Location: ret, Quote: "return " + result, Value: result, Text: "The function returns this value."}},
-							{Word: word, Role: "object", Fact: ReviewFact{Location: ret, Quote: "return " + result, Value: result, Text: "The expression supplies the result."}},
+							{Word: "produce", Role: "context", Fact: ReviewFact{Location: ret, Quote: returnFragment, Value: result, Text: "The function returns this value."}},
+							{Word: word, Role: "object", Fact: ReviewFact{Location: ret, Quote: returnFragment, Value: result, Text: "The expression supplies the result."}},
 						},
 					},
 				},
 				ResultEvidence: &ResultEvidence{
 					Word: &word, Returned: "the value", ReturnAt: ret, Consumer: "The caller reads the result.", ConsumerAt: use,
-					Flow: &NameResultFlow{Caller: caller, CallAt: call, Value: tc.value, UseExpression: tc.use},
+					Flow: &NameResultFlow{Caller: caller, CallAt: call, Value: tc.value, UseExpression: useExpression},
 				},
 			}
 			assertTargetCheck(t, checkNameEntry(evidence, declaration, identifierWords("produce_value"), source), tc.want)

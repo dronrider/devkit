@@ -19,9 +19,11 @@ python3 ~/projects/devkit/tools/devkitctl/devkitctl.py <команда>
 
 ```
 new --prefix XX [--name "..."] [--no-board] [-C dir]
+    [--runtime-config <файл>] [--runtime-mode local|team]
 corp [--prefix XX] [--name "..."] [--contour имя] [--key ABC] [--branch tpl]
      [--remote адрес] [--local dir] [-C dir]
-doctor [--fix] [--layout] [-C dir]
+doctor [--fix] [--layout | --runtime] [--admin-agentctl <файл>] [-C dir]
+runtime-setup --config <файл> [--mode local|team] [-C dir]
 map [-C dir] [--write]
 update [--pin] [--check]
 catchup [--hook]
@@ -39,6 +41,21 @@ incidents [--open] [--id ID]
 
 Порядок подключения целиком, оба сценария подряд, лежит в
 [CONNECT.md](../../CONNECT.md); здесь разбор самих команд.
+
+`doctor --runtime -C <клон>` запрашивает у службы одноразовую проверку
+готовности STYLE-001. В неё входят основное наблюдение, отрицательный
+контроль и проверка подписи. Обычный `doctor` читает системный профиль,
+если тот подключён. Порядок развёртывания службы и установки открытого
+профиля описан в [README agentctl](../agentctl/README.md#системный-профиль-проекта).
+
+Если открытое описание установленного профиля `local` пропало, `doctor --fix`
+восстанавливает его по защищённой конфигурации службы и закреплённому ключу.
+На Linux команда проверяет включённый и слушающий сокет systemd, на macOS
+запущенную службу launchd. Затем она проверяет подписанный ответ на пробу
+от прежнего клиента. После успешной пробы `doctor` через `sudo -n` вызывает
+релизный `agentctl`, который повторяет проверку и записывает описание.
+Укажите `--admin-agentctl`, если доверенный бинарник лежит вне
+`/usr/local/bin/agentctl`.
 
 `new` подключает проект и доводит его до рабочего состояния сам: директории нет
 значит заводит её, каталог не под git значит делает `git init` (без него

@@ -20,6 +20,9 @@ func nameReturnedObject(expr ast.Expr) string {
 			return nameReturnedObject(expr.X)
 		}
 	case *ast.CompositeLit:
+		if slice, ok := expr.Type.(*ast.ArrayType); ok && slice.Len == nil {
+			return typeName(slice.Elt)
+		}
 		return typeName(expr.Type)
 	case *ast.CallExpr:
 		return calledName(expr.Fun)

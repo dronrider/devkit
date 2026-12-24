@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -29,6 +30,22 @@ const DefaultTimeout = 30 * time.Second
 // TimeoutEnv поднимает предел там, где канал и правда долгий: большой первый
 // пуш, зеркало через океан, репозиторий с крупными файлами.
 const TimeoutEnv = "DEVKIT_GIT_TIMEOUT"
+
+var inheritProcessGroup atomic.Bool
+
+// UseSupervisedProcessGroup keeps Git commands in the calling worker's group.
+// The caller must be a dedicated worker whose supervisor owns the whole group.
+func UseSupervisedProcessGroup() error {
+	group, err := syscall.Getpgid(0)
+	if err != nil {
+		return err
+	}
+	if group != os.Getpid() {
+		return fmt.Errorf("процесс Git не находится в отдельной группе наблюдателя")
+	}
+	inheritProcessGroup.Store(true)
+	return nil
+}
 
 // remoteCmds это команды, которые ходят в сеть и потому могут упереться в
 // учётку. Локальным командам предел не ставится: коммит в большом дереве
@@ -157,7 +174,8 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 	// Убивается вся группа процессов, а не один git: помощник учётки это его
 	// потомок, и смерть одного git оставила бы висеть спящий помощник вместе с
 	// диалогом связки ключей.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	sharedGroup := inheritProcessGroup.Load()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: !sharedGroup}
 	// Wait после смерти процесса ждёт закрытия труб, и держать их открытыми
 	// может потомок, ушедший из группы своим форком. Секунда отсрочки закрывает
 	// трубы сама, иначе вечное ожидание переезжает с процесса на чтение вывода.
@@ -190,7 +208,11 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 		return out, nil
 	}
 	kill := func() {
-		syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		group := cmd.Process.Pid
+		if sharedGroup {
+			group = os.Getpid()
+		}
+		_ = syscall.Kill(-group, syscall.SIGKILL)
 		<-done
 	}
 	// Нулевой канал в select блокирует навсегда, поэтому снятый предел и

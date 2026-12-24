@@ -23,6 +23,13 @@ const usageText = `agentctl: выбор исполнителя под задач
                           (уровень ниже исполнителя, пол base), --goal режет
                           вердикт потолком уровня из раздела «Бюджет» файла цели
   attest <ID>             запустить доверенного наблюдателя и проверить подписи STYLE-001
+  attest-status          проверить настройку независимого наблюдателя, --probe прогоняет пробу
+  attest-repair-local    восстановить открытый профиль службы local через devkitctl doctor --fix
+  attest-install <файл>   установить открытый профиль независимой проверки
+  attest-setup-local <файл> установить и проверить личную службу на Linux или macOS
+  attest-init <файл>      создать ключ службы и вывести строку allowed_signers
+  attest-serve <файл>     запустить службу независимого наблюдателя
+  attest-proxy <сокет>    передать запрос службе из принудительной команды SSH
   check <ID>              кем прогонять сценарий проверки: те же машинные
                           строки model, effort, tier и via, что у pick, и
                           причина хвостом. Уровень идёт вердиктом роли ревью,
@@ -257,6 +264,9 @@ func main() {
 	if versionRequested() {
 		return
 	}
+	if runtimeObservationWorkerCLI(os.Args[1:]) || runtimeServiceCLI(os.Args[1:]) || runtimeRepairCLI(os.Args[1:]) {
+		return
+	}
 	// Порог свежести снимка настраивается машинным файлом, и подтягивается он
 	// до разбора команды: порог держат и съём, и корректор вердикта, а кривое
 	// значение валит команду с причиной, не съезжая молча на умолчание.
@@ -279,7 +289,7 @@ func main() {
 		return
 	}
 	var signingSocket string
-	if args[0] == "attest" {
+	if args[0] == "attest" || args[0] == "attest-status" {
 		signingSocket = os.Getenv("SSH_AUTH_SOCK")
 		if err := os.Unsetenv("SSH_AUTH_SOCK"); err != nil {
 			fail(err)
@@ -318,6 +328,27 @@ func main() {
 			msg, err = cmdAttest(root, pos[0], signingSocket)
 		} else {
 			msg, err = cmdCheck(root, pos[0])
+		}
+	case "attest-status":
+		fs := flag.NewFlagSet("attest-status", flag.ExitOnError)
+		dir := fs.String("C", gdir, "стартовая директория")
+		optional := fs.Bool("if-configured", false, "проверить только подключённый проект")
+		probe := fs.Bool("probe", false, "прогнать одноразовую проверку готовности через службу")
+		activeOnly := fs.Bool("active-only", false, "для автоматически установленного local требовать активный сокет systemd или службу launchd")
+		pos := frame.ParseArgs(fs, args[1:])
+		needArgs(pos, 0, 0, "attest-status [--if-configured | --probe] [--active-only]")
+		if *probe && *optional {
+			fail(fmt.Errorf("для --probe требуется настроенный проект"))
+		}
+		if *activeOnly {
+			if err := checkInstalledRuntimeActivity(*dir); err != nil {
+				fail(err)
+			}
+		}
+		if *probe {
+			msg, err = probeRuntime(*dir, signingSocket)
+		} else {
+			msg, err = runtimeStatus(*dir, *optional)
 		}
 	case "run":
 		fs := flag.NewFlagSet("run", flag.ExitOnError)

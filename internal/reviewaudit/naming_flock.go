@@ -35,7 +35,8 @@ func (g *queryGoSource) checkNameFlock(e Evidence, fn queryFunc, call *ast.CallE
 	if wrapped {
 		pkg, method, create = "os", "OpenFile", "O_CREATE"
 	}
-	file, stable := g.nameFlockStable(fn, binding, call, fd, wrapped)
+	acquiresLock := slices.EqualFunc(pair.Expected, []string{"acquire"}, strings.EqualFold)
+	file, stable := g.nameFlockStable(fn, binding, call, fd, wrapped, !acquiresLock)
 	if !stable || !g.namePackageSelector(fn, open.Fun, pkg, method) ||
 		!g.namePackageBitFlags(fn, open.Args[1], pkg, []string{create, "O_RDWR"}, []string{"O_NOFOLLOW", "O_CLOEXEC"}) {
 		return fmt.Errorf("proof.effect: путь должен открываться для этого дескриптора до его использования")
@@ -43,7 +44,7 @@ func (g *queryGoSource) checkNameFlock(e Evidence, fn queryFunc, call *ast.CallE
 	if !g.nameFlockChecksOpen(fn, binding, call) {
 		return fmt.Errorf("proof.effect: до Flock нужно вернуть управление при ошибке открытия дескриптора")
 	}
-	if slices.EqualFunc(pair.Expected, []string{"acquire"}, strings.EqualFold) {
+	if acquiresLock {
 		if wrapped {
 			file = fd.Obj
 		}
@@ -380,7 +381,7 @@ func (g *queryGoSource) nameFlockConversion(fn queryFunc, call *ast.CallExpr, na
 	return ok && id.Name == name && id.Obj == nil && g.nameUniverseIdentifier(fn, name)
 }
 
-func (g *queryGoSource) nameFlockStable(fn queryFunc, from, to ast.Node, fd *ast.Ident, wrapped bool) (*ast.Object, bool) {
+func (g *queryGoSource) nameFlockStable(fn queryFunc, from, to ast.Node, fd *ast.Ident, wrapped, allowDeferredClose bool) (*ast.Object, bool) {
 	var wrapper *ast.Object
 	stable := true
 	ast.PreorderStack(fn.node.Body, nil, func(node ast.Node, parents []ast.Node) bool {
@@ -397,6 +398,13 @@ func (g *queryGoSource) nameFlockStable(fn queryFunc, from, to ast.Node, fd *ast
 		}
 		if id.Obj != fd.Obj {
 			return true
+		}
+		// A direct Close deferred in this function cannot run before Flock.
+		if wrapped && allowDeferredClose && len(parents) >= 3 {
+			deferred, ok := parents[len(parents)-3].(*ast.DeferStmt)
+			if ok && slices.Contains(fn.node.Body.List, ast.Stmt(deferred)) && nameFlockCloseReceiver(deferred.Call) == id {
+				return true
+			}
 		}
 		if !wrapped && wrapper == nil && len(parents) >= 3 {
 			cast, castOK := parents[len(parents)-1].(*ast.CallExpr)

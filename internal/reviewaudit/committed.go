@@ -14,6 +14,12 @@ import (
 // ValidateAt assesses the commit being shipped without treating unrelated local
 // work as part of that commit. It does not modify the caller's tree or index.
 func ValidateAt(root, path, id, sha string) error {
+	return ValidateAtFrom(root, root, path, id, sha)
+}
+
+// ValidateAtFrom selects managed runtime trust on the release checkout while
+// validating the candidate's committed report and code in a disposable tree.
+func ValidateAtFrom(root, authority, path, id, sha string) error {
 	top, e := git(root, "rev-parse", "--show-toplevel")
 	if e != nil {
 		return e
@@ -54,9 +60,11 @@ func ValidateAt(root, path, id, sha string) error {
 		return e
 	}
 	if containsRuntimeProof(r) {
-		if _, e = nameRuntimeAllowedSigners(root); e != nil {
-			return e
+		trust, err := loadRuntimeTrust(authority, root)
+		if err != nil {
+			return err
 		}
+		r.runtimeTrust = &trust
 		metadata, e = Path(tree, id, true)
 		if e != nil {
 			return e

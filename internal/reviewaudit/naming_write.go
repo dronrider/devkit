@@ -64,7 +64,7 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 			return false
 		}
 		switch call.Sel.Name {
-		case "Remove", "RemoveAll", "Rename":
+		case "Remove", "RemoveAll", "Rename", "Link":
 			return g.namePackageSelector(fn, call, "os", call.Sel.Name)
 		case "Write", "WriteString":
 			return true
@@ -81,7 +81,7 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 	var path, payload ast.Expr
 	var open *ast.CallExpr
 	switch operation := calledName(write.Fun); operation {
-	case "Remove", "RemoveAll", "Rename":
+	case "Remove", "RemoveAll", "Rename", "Link":
 		for _, parent := range parents {
 			if _, closure := parent.(*ast.FuncLit); closure {
 				return fmt.Errorf("write_evidence.file: вызов внутри неподтверждённого замыкания")
@@ -90,8 +90,25 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 		if !sameNameExpression(write, w.Value) || f.Role != "destination" {
 			return fmt.Errorf("write_evidence.file: укажите полный вызов как value и роль destination")
 		}
+		if operation == "Link" {
+			typed, err := g.nameStateSource(original)
+			if err != nil {
+				return err
+			}
+			linkPath := nameGitPath{g: g, fn: original, typed: typed}
+			for i, hop := range w.Calls {
+				next, err := linkPath.follow(hop)
+				if err != nil {
+					return fmt.Errorf("write_evidence.calls[%d]: %w", i, err)
+				}
+				linkPath = next
+			}
+			if !g.nameOperationReachable(fn, write) || !linkPath.reachable(write, parents) {
+				return fmt.Errorf("write_evidence.file: нужен достижимый вызов Link в проверяемой функции")
+			}
+		}
 		arity := 1
-		if operation == "Rename" {
+		if operation == "Rename" || operation == "Link" {
 			arity = 2
 		}
 		if len(write.Args) == arity {

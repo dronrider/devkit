@@ -2,6 +2,7 @@ package gitrun
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -245,6 +246,44 @@ func TestKillsProcessGroup(t *testing.T) {
 	if alive() {
 		t.Fatalf("помощник %d пережил обрыв", pid)
 	}
+}
+
+func TestSupervisedGitTimeoutKillsWorkerGroup(t *testing.T) {
+	const workerFlag = "DEVKIT_TEST_SUPERVISED_GIT"
+	if os.Getenv(workerFlag) != "" {
+		if err := UseSupervisedProcessGroup(); err != nil {
+			t.Fatal(err)
+		}
+		_, err := RunRaw("", []string{"status"}, 2*time.Second)
+		t.Fatalf("остановившийся Git должен завершить наблюдателя: %v", err)
+	}
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "descendant.pid")
+	script := "#!/bin/sh\n/bin/sleep 30 </dev/null >/dev/null 2>&1 &\necho $! > \"$DEVKIT_TEST_SUPERVISED_GIT\"\nwait\n"
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	worker := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestSupervisedGitTimeoutKillsWorkerGroup$")
+	worker.Env = append(os.Environ(), workerFlag+"="+marker, "PATH="+dir)
+	worker.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	output, err := worker.CombinedOutput()
+	pid := waitFile(t, marker, time.Second)
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	var exit *exec.ExitError
+	if ctx.Err() != nil || !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
+		t.Fatalf("ожидалось завершение группы при тайм-ауте Git: %v (%s)", err, output)
+	}
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		state, _ := exec.Command("/bin/ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
+		if syscall.Kill(pid, 0) != nil || strings.HasPrefix(strings.TrimSpace(string(state)), "Z") {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("потомок Git %d пережил тайм-аут", pid)
 }
 
 func initRepo(t *testing.T) string {

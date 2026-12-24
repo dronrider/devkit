@@ -25,6 +25,7 @@ type nameRuntimeResultRecord struct {
 	Expected    []string             `json:"expected"`
 	Words       []NameProofWord      `json:"words"`
 	Negative    nameRuntimeResultRun `json:"negative"`
+	Assignment  *RuntimeAttestation  `json:"managed_assignment,omitempty"`
 }
 
 func checkNameRuntimeResult(e Evidence, declaration string, words []string, source *evidenceSource) error {
@@ -48,7 +49,7 @@ func checkNameRuntimeResult(e Evidence, declaration string, words []string, sour
 	if err := checkExpectedObject(pair.Expected, *result.Word, words); err != nil {
 		return err
 	}
-	if err := checkNameRuntimeSignature(proof.Runtime, source.root); err != nil {
+	if err := source.checkRuntimeSignature(proof.Runtime); err != nil {
 		return err
 	}
 	var record nameRuntimeGoResultRecord

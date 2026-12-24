@@ -260,3 +260,19 @@ func TestPreparedAnswerPinsContentsBeforeCommit(t *testing.T) {
 		t.Fatalf("external edit was lost: %v", err)
 	}
 }
+
+func TestPreparedAnswerRejectedCommitPreservesIndex(t *testing.T) {
+	root, _, _, answer, input := applyPublicationFixture(t, "исходник")
+	gitOut(t, root, "add", "docs/TASKS.md")
+	before := gitOut(t, root, "write-tree")
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	writeHook(t, root, "pre-commit", "#!/bin/sh\necho denied >&2\nexit 1\n")
+	opts := CommitOpts{Msg: "docs(tasks): XR-008 отказ при коммите"}
+	_, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts)
+	if err == nil || !strings.Contains(err.Error(), "denied") {
+		t.Fatalf("expected pre-commit rejection: %v", err)
+	}
+	if gitOut(t, root, "write-tree") != before || gitOut(t, root, "rev-parse", "HEAD") != head {
+		t.Fatal("rejected publication changed index or HEAD")
+	}
+}

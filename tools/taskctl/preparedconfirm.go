@@ -422,7 +422,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 				return "", fmt.Errorf("ветка сменилась до коммита разбора")
 			}
 			var revision string
-			revision, err = commitRepeatedAnswer(root, opts.Msg, result.Paths, plan.Changes)
+			revision, err = commitRepeatedAnswer(root, opts.Msg, plan.Changes)
 			if err == nil {
 				result.Publication = ", коммит " + revision
 				if opts.Push {

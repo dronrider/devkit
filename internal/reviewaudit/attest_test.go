@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"os"
@@ -308,7 +309,16 @@ func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), us
 	if err := os.Chmod(path, 0400); err != nil {
 		t.Fatal(err)
 	}
-	assertFailure("observation_save_failed", "Не удалось сохранить квитанцию независимого наблюдения.")
+	writable, err := os.OpenFile(path, os.O_RDWR, 0)
+	switch {
+	case errors.Is(err, os.ErrPermission):
+		assertFailure("observation_save_failed", "Не удалось сохранить квитанцию независимого наблюдения.")
+	case err != nil:
+		t.Fatal(err)
+	default:
+		writable.Close()
+		t.Log("режим 0400 не ограничивает запись для пользователя теста")
+	}
 	if err := os.Chmod(path, 0600); err != nil {
 		t.Fatal(err)
 	}

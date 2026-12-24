@@ -281,7 +281,7 @@ func refreshRetryBranch(root, branch string, request draftproposal.ConfirmReques
 
 // Коммит с перечнем путей перечитывает рабочие файлы. Собираем отдельный
 // индекс из проверенных объектов Git, оставляя поздние правки на диске.
-func commitRepeatedAnswer(root, message string, changes []drafttx.Change) (string, error) {
+func commitRepeatedAnswer(root, message, destination string, changes []drafttx.Change) (string, error) {
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return "", err
@@ -292,7 +292,11 @@ func commitRepeatedAnswer(root, message string, changes []drafttx.Change) (strin
 	}
 	defer os.RemoveAll(dir)
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dir, "index")}
-	base, err := gitRun(root, "rev-parse", "HEAD")
+	ref := "HEAD"
+	if destination != "" {
+		ref = "refs/heads/" + destination
+	}
+	base, err := gitRun(root, "rev-parse", ref)
 	if err != nil {
 		return "", err
 	}
@@ -320,10 +324,13 @@ func commitRepeatedAnswer(root, message string, changes []drafttx.Change) (strin
 	if err != nil {
 		return "", err
 	}
+	if destination != "" && headBranch(root) != destination {
+		return "", fmt.Errorf("ветка сменилась до коммита разбора")
+	}
 	if _, err = gitrun.RunRawEnv(root, []string{"commit", "-m", message}, env, limit); err != nil {
 		return "", err
 	}
-	head, err := gitRun(root, "log", "-1", "--format=%H %T %P")
+	head, err := gitRun(root, "log", "-1", "--format=%H %T %P", ref, "--")
 	if err != nil {
 		return "", err
 	}

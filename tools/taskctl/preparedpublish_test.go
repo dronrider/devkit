@@ -299,7 +299,7 @@ func TestCommitRepeatedAnswerDeletionAndMode(t *testing.T) {
 	}
 	board.Mode = 0755
 	changes := []drafttx.Change{{Path: path}, {Path: boardPath(""), After: board}}
-	revision, err := commitRepeatedAnswer(root, "docs(tasks): XR-009 drop", changes)
+	revision, err := commitRepeatedAnswer(root, "docs(tasks): XR-009 drop", "main", changes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,5 +308,54 @@ func TestCommitRepeatedAnswerDeletionAndMode(t *testing.T) {
 	}
 	if gitOut(t, root, "diff", "--cached", "--name-only") != "" {
 		t.Fatal("index differs from commit")
+	}
+}
+
+func TestPreparedAnswerPublishesDrop(t *testing.T) {
+	root, view := conclusionFixture(t)
+	if _, err := cmdDraft(root, "Дубликат", "mid", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	gitSetup(t, root)
+	remote := t.TempDir()
+	gitOut(t, remote, "init", "--bare", "-b", "main")
+	gitOut(t, root, "remote", "add", "origin", remote)
+	gitOut(t, root, "push", "-u", "origin", "main")
+	const target = "XR-009"
+	if gitOut(t, remote, "ls-tree", "main", "--", draftRel(target)) == "" {
+		t.Fatal("missing target in origin")
+	}
+	drop := draftproposal.Proposal{ID: "duplicate", Revision: 1, Outcome: "drop", Target: target, Reason: "Дубликат"}
+	payload, err := json.Marshal(map[string]any{"complete": true, "proposals": []draftproposal.Proposal{drop}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdDraftPreparedSave(root, view.ID, view.Snapshot, payload); err != nil {
+		t.Fatal(err)
+	}
+	data := conclusionRequest(conclusionView(t, root))
+	if _, err = cmdDraftPreparedConfirm(root, data, CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	opts := CommitOpts{Msg: "docs(tasks): XR-008 убрать дубликат", Push: true}
+	if _, err = cmdDraftPreparedConfirm(root, data, opts); err != nil {
+		t.Fatal(err)
+	}
+	if gitOut(t, remote, "ls-tree", "main", "--", draftRel(target)) != "" {
+		t.Fatal("dropped draft still exists in origin")
+	}
+}
+
+func TestPreparedAnswerRefusesPushAfterPreCommitSwitch(t *testing.T) {
+	root, remote, _, answer, input := applyPublicationFixture(t, "исходник")
+	initial := gitOut(t, remote, "rev-parse", "main")
+	gitOut(t, root, "branch", "parallel")
+	writeHook(t, root, "pre-commit", "#!/bin/sh\ngit symbolic-ref HEAD refs/heads/parallel\n")
+	opts := CommitOpts{Msg: "docs(tasks): XR-008 смена ветки", Push: true}
+	if _, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts); err == nil {
+		t.Fatal("expected refusal after unexpected ref change")
+	}
+	if gitOut(t, remote, "rev-parse", "main") != initial {
+		t.Fatal("pushed another branch to origin/main")
 	}
 }

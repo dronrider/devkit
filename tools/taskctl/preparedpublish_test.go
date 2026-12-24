@@ -134,4 +134,14 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 	if _, err = cmdPreparedChatAnswer(root, source, input, opts); err != nil || gitOut(t, root, "rev-parse", "HEAD") != head {
 		t.Fatalf("duplicate: %v", err)
 	}
+
+	// The tracking ref for a non-default branch survived a change of remote.
+	gitOut(t, root, "switch", "-c", "queue")
+	gitOut(t, root, "push", "-u", "origin", "queue")
+	empty := t.TempDir()
+	gitOut(t, empty, "init", "--bare", "-b", "main")
+	gitOut(t, root, "remote", "set-url", "origin", empty)
+	if _, err = cmdPreparedChatAnswer(root, source, input, opts); err == nil {
+		t.Fatal("stale origin/queue accepted")
+	}
 }

@@ -43,7 +43,16 @@ func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest,
 		if branch == "" {
 			return nil, "", fmt.Errorf("для публикации нужна локальная ветка")
 		}
-		pending, err := gitRun(root, "rev-list", "--count", "refs/remotes/origin/"+branch+"..HEAD")
+		tracking := "refs/remotes/origin/" + branch
+		// prepareDraftWriteRoot обновляет штатные main/master перед записью.
+		// На остальных ветках нельзя полагаться на прежнее состояние origin.
+		if branch != "main" && branch != "master" {
+			refspec := "refs/heads/" + branch + ":" + tracking
+			if _, err := gitRun(root, "fetch", "--no-tags", "origin", refspec); err != nil {
+				return nil, "", fmt.Errorf("не удалось обновить origin/%s: %w", branch, err)
+			}
+		}
+		pending, err := gitRun(root, "rev-list", "--count", tracking+"..HEAD")
 		if err != nil {
 			return nil, "", fmt.Errorf("не удалось сверить origin/%s: %w", branch, err)
 		}

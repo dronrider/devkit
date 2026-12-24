@@ -166,6 +166,11 @@ func TestNameFileMutationDestination(t *testing.T) {
 		{name: "literal", pkg: "os", call: `files.RemoveAll("lock")`, path: `"lock"`, role: "destination"},
 		{name: "rename", pkg: "os", call: "files.Rename(old, path)", path: "path", role: "destination"},
 		{name: "rename_source", pkg: "os", call: "files.Rename(old, path)", path: "old", role: "destination", want: "фактический путь"},
+		{name: "hard_link", pkg: "os", call: "files.Link(old, path)", path: "path", role: "destination"},
+		{name: "hard_link_source", pkg: "os", call: "files.Link(old, path)", path: "old", role: "destination", want: "фактический путь"},
+		{name: "hard_link_content", pkg: "os", call: "files.Link(old, path)", path: "path", role: "content", want: "роль destination"},
+		{name: "hard_link_unreachable", pkg: "os", call: "files.Link(old, path)", body: "return; files.Link(old, path)", path: "path", role: "destination", want: "достижимый вызов Link"},
+		{name: "hard_link_shadowed", pkg: "os", binding: "files := localFiles{}", call: "files.Link(old, path)", path: "path", role: "destination", want: "найдено 0"},
 		{name: "other_literal", pkg: "os", call: `files.RemoveAll("lock")`, path: `"other"`, role: "destination", want: "фактический путь"},
 		{name: "content", pkg: "os", call: "files.Rename(old, path)", path: "path", role: "content", want: "роль destination"},
 		{name: "partial_value", pkg: "os", call: "files.Remove(path)", path: "path", value: "path", role: "destination", want: "полный вызов"},
@@ -183,6 +188,7 @@ import files "`+tc.pkg+`"
 var _ = files.Remove
 type localFiles struct{}
 func (localFiles) RemoveAll(path string) error { return nil }
+func (localFiles) Link(old, path string) error { return nil }
 func File(old, path string) {
  `+tc.binding+`
  `+body+`
@@ -201,6 +207,49 @@ func File(old, path string) {
 					File: &NameFileWrite{Path: tc.path, Role: tc.role}},
 			}
 			assertTargetCheck(t, checkNameEntry(e, at("func File"), []string{"File"}, source), tc.want)
+			if tc.name == "hard_link" {
+				decl := at("func File")
+				absent := Evidence{Object: decl + "#File", Check: "writes", Result: "not_applicable", Location: decl}
+				assertTargetCheck(t, checkNameEntry(absent, decl, []string{"File"}, source), "not_applicable запрещён")
+			}
+			if tc.name == "hard_link_shadowed" {
+				decl := at("func File")
+				absent := Evidence{Object: decl + "#File", Check: "writes", Result: "not_applicable", Location: decl}
+				assertTargetCheck(t, checkNameEntry(absent, decl, []string{"File"}, source), "")
+			}
+		})
+	}
+}
+
+func TestNameHardLinkThroughReachableHelper(t *testing.T) {
+	for _, tc := range []struct{ name, call, want string }{
+		{"reachable", "if err := publish(old, path); err != nil { return err }", ""},
+		{"never_called", "if false { return publish(old, path) }", "достижимый вызов объявленной функции"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, at := nameCurrentProofFixture(t, `package sample
+import "os"
+func File(old, path string) error {
+ `+tc.call+`
+ return nil
+}
+func publish(old, path string) error {
+ return os.Link(old, path)
+}
+`)
+			write := at("os.Link")
+			word := "File"
+			e := Evidence{
+				Check: "writes", Result: "checked",
+				ObjectComparison: &NameObjectComparison{Expected: []string{word}, Actual: "path", ActualAt: write},
+				WriteEvidence: &WriteEvidence{Word: &word, Target: "path", Value: "os.Link(old, path)", WriteAt: write,
+					File: &NameFileWrite{Role: "destination", Path: "path"}, Calls: []NameWriteCall{{
+						At: at(tc.call), Declaration: at("func publish"),
+						Bindings: []NameCallBinding{{Parameter: "old", Argument: "old"}, {Parameter: "path", Argument: "path"}},
+					}},
+				},
+			}
+			assertTargetCheck(t, checkNameEntry(e, at("func File"), []string{word}, source), tc.want)
 		})
 	}
 }

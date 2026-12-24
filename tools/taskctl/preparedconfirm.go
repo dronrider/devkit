@@ -336,6 +336,11 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 	if err := dec.Decode(&extra); err != io.EOF {
 		return "", fmt.Errorf("лишние данные после подтверждения")
 	}
+	if opts.Push {
+		if err := refreshRetryBranch(root, request); err != nil {
+			return "", err
+		}
+	}
 	lock, err := drafttx.Acquire(root)
 	if err != nil {
 		return "", err
@@ -344,9 +349,9 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 	if err == nil && opts.receiptOnly && !plan.Repeated {
 		err = fmt.Errorf("подтверждённый разбор изменился до публикации")
 	}
-	var pushed string
+	var pendingRevision string
 	if err == nil && plan.Repeated && opts.Msg != "" {
-		plan.Changes, pushed, err = retryConfirmationPublication(root, request, plan, opts)
+		plan.Changes, pendingRevision, err = retryConfirmationPublication(root, request, plan, opts)
 	}
 	var cloudLocks []*draftmeta.CloudLock
 	var targets []string
@@ -360,7 +365,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		err = lock.Apply(root, plan.Changes)
 	}
 	publication := ""
-	if err == nil && len(plan.Changes) > 0 && opts.Msg != "" {
+	if err == nil && (len(plan.Changes) > 0 || pendingRevision != "") && opts.Msg != "" {
 		publication, err = lock.BeginPublication()
 		if err != nil {
 			err = fmt.Errorf("применено, публикация не начата: %w", err)
@@ -390,7 +395,13 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 			}
 		}()
 	}
-	result := confirmationResult{Key: plan.Key, Results: plan.Results, Repeated: plan.Repeated, Publication: pushed}
+	result := confirmationResult{Key: plan.Key, Results: plan.Results, Repeated: plan.Repeated}
+	if pendingRevision != "" {
+		result.Publication, err = pushRecoveredBoard(root, pendingRevision)
+		if err != nil {
+			return "", fmt.Errorf("коммит не отправлен: %w", err)
+		}
+	}
 	for _, change := range plan.Changes {
 		result.Paths = append(result.Paths, change.Path)
 	}
@@ -410,7 +421,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		result.Publication, err = opts.apply(root, result.Paths)
 		if pushRetry && err == nil {
 			var tail string
-			tail, err = pushRecoveredBoard(root)
+			tail, err = pushRecoveredBoard(root, "HEAD")
 			result.Publication += tail
 		}
 		if err != nil {

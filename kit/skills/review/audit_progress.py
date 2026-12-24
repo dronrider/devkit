@@ -136,7 +136,7 @@ def run_queue(taskctl, executor, cwd, audit_id, request, summary, latest):
             item = "перечень targets"
             work = {"inventory_issues": inventory_issues}
         elif files:
-            raise stalled_files(progress, files)
+            raise stalled_files_error(progress, files)
         else:
             phase = "inventory"
             item = "перечень целей и файлов"
@@ -219,7 +219,7 @@ def accepted_evidence(audit_path, file):
             e.get("object") == goal["object"] and e.get("check") not in open_checks(goal)]
 
 
-def stalled_files(progress, files):
+def stalled_files_error(progress, files):
     diagnostic = {"open_files": files, "issues": progress.get("issues", []),
                   "unassigned": progress.get("unassigned", [])}
     reason = "нет прогресса по незакрытым файлам"

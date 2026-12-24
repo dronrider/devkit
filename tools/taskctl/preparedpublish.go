@@ -21,7 +21,7 @@ func prepareConfirmationPublicationRetry(root string, req draftproposal.ConfirmR
 		return nil, "", err
 	}
 	if opts.originalDraftPath != "" && len(req.Snapshots) != 1 {
-		return nil, "", fmt.Errorf("нужен один исходник для --originalPath-draft")
+		return nil, "", fmt.Errorf("нужен один исходник для --original-draft")
 	}
 	staged, err := newStagingBoard(root)
 	if err != nil {

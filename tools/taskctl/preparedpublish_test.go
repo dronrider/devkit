@@ -109,6 +109,11 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 	if err = os.Remove(reject); err != nil {
 		t.Fatal(err)
 	}
+	// An unrelated upstream already has the commit, origin still does not.
+	alternate := t.TempDir()
+	gitOut(t, alternate, "init", "--bare", "-b", "main")
+	gitOut(t, root, "remote", "add", "alternate", alternate)
+	gitOut(t, root, "push", "-u", "alternate", "main")
 	out, err := cmdPreparedChatAnswer(root, source, input, opts)
 	if err != nil {
 		t.Fatal(err)

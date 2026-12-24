@@ -39,12 +39,13 @@ func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest,
 	committed := status == ""
 	base := "HEAD"
 	if opts.Push {
-		pending, err := gitRun(root, "rev-list", "--count", "@{u}..HEAD")
+		branch := headBranch(root)
+		if branch == "" {
+			return nil, "", fmt.Errorf("для публикации нужна локальная ветка")
+		}
+		pending, err := gitRun(root, "rev-list", "--count", "refs/remotes/origin/"+branch+"..HEAD")
 		if err != nil {
-			pending, err = gitRun(root, "rev-list", "--count", "HEAD", "--not", "--remotes=origin")
-			if err != nil {
-				return nil, "", err
-			}
+			return nil, "", fmt.Errorf("не удалось сверить origin/%s: %w", branch, err)
 		}
 		if committed && pending == "0" {
 			return nil, "", nil
@@ -93,7 +94,7 @@ func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest,
 				return nil, "", fmt.Errorf("посторонний файл в коммите: %s", name)
 			}
 		}
-		tail, err := pushCommit(func(args ...string) (string, error) { return gitRun(root, args...) })
+		tail, err := pushRecoveredBoard(root)
 		return nil, tail, err
 	}
 	if err := checkPublicationIndex(root, changes); err != nil {
@@ -236,4 +237,29 @@ func restoreAcceptedSource(dir, source, key, original string, state draftproposa
 	state.State = "active"
 	state.Receipts = slices.DeleteFunc(state.Receipts, func(r draftproposal.Receipt) bool { return r.Key == key })
 	return draftproposal.SavePrepared(dir, source, state)
+}
+
+// Повтор завершает публикацию именно в origin. Ветка может следить за другим
+// репозиторием, а push.default может выбирать сразу несколько веток.
+func pushRecoveredBoard(root string) (string, error) {
+	branch := headBranch(root)
+	if branch == "" {
+		return "", fmt.Errorf("для публикации нужна локальная ветка")
+	}
+	ref := "refs/heads/" + branch
+	parent, err := gitRun(root, "rev-parse", "HEAD^")
+	if err != nil {
+		return "", err
+	}
+	remote, err := gitRun(root, "rev-parse", "refs/remotes/origin/"+branch)
+	if err != nil {
+		return "", err
+	}
+	if parent != remote {
+		return "", fmt.Errorf("коммит публикации не продолжает origin/%s", branch)
+	}
+	if _, err = gitRun(root, "push", "origin", "HEAD:"+ref); err != nil {
+		return "", err
+	}
+	return ", запушено в origin/" + branch, nil
 }

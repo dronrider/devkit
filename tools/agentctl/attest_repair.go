@@ -178,7 +178,7 @@ func (r localRuntimeRepair) candidate(project string, requester uint32) (*localR
 		return nil, errors.New("повреждена системная настройка службы local, обратитесь к владельцу")
 	}
 	expected := localRuntimeSetupService(project)
-	if s.project() != project || s.Runner != expected.Runner || s.Socket != expected.Socket || s.State != expected.State ||
+	if s.projectID() != project || s.Runner != expected.Runner || s.Socket != expected.Socket || s.State != expected.State ||
 		s.RequesterUID == nil || *s.RequesterUID == 0 {
 		return nil, errors.New("системная настройка службы local отличается от установленных параметров")
 	}
@@ -206,7 +206,7 @@ func (r localRuntimeRepair) candidate(project string, requester uint32) (*localR
 }
 
 func (r localRuntimeRepair) readProtected(path string) ([]byte, error) {
-	if err := protectedRuntimePath(path, false); err != nil {
+	if err := checkProtectedRuntimePath(path, false); err != nil {
 		return nil, fmt.Errorf("системное восстановление: %w", err)
 	}
 	for entry := path; ; entry = filepath.Dir(entry) {
@@ -245,7 +245,7 @@ func (r localRuntimeRepair) applyAsAdministrator(ctx context.Context, project st
 		return "", err
 	}
 	binary, err = filepath.EvalSymlinks(binary)
-	if err != nil || protectedRuntimePath(binary, false) != nil {
+	if err != nil || checkProtectedRuntimePath(binary, false) != nil {
 		return "", errors.New("для восстановления используйте релизный agentctl из каталога администратора")
 	}
 	var requester uint32

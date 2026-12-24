@@ -50,7 +50,7 @@ func TestAttestServiceFetchesOnlyExpectedTaskRevision(t *testing.T) {
 	}
 	s := runtimeService{Prefix: "XR", Origin: "https://example.invalid/project", Source: mirror}
 	req := runtimeRequest{
-		Project: s.project(), Role: roleReview, Task: "XR-42", Commit: commit("first"),
+		Project: s.projectID(), Role: roleReview, Task: "XR-42", Commit: commit("first"),
 		Assignment: "10000000-1111-4111-8111-111111111111",
 		Targets:    []reviewaudit.RuntimeTarget{{Object: "revision.go#ReadRevision", Check: "result"}},
 	}
@@ -137,7 +137,7 @@ func TestAttestServiceDeepensHistoryToAuditBase(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := runtimeSourceGit(ctx, tree, dir, "merge-base", "--is-ancestor", base, req.Commit); err == nil {
+		if _, err := runRuntimeGit(ctx, tree, dir, "merge-base", "--is-ancestor", base, req.Commit); err == nil {
 			t.Fatal("фикстура не воспроизвела отсутствие базы после первого fetch")
 		}
 		return dir, tree
@@ -146,7 +146,7 @@ func TestAttestServiceDeepensHistoryToAuditBase(t *testing.T) {
 	if err := s.ensureAuditHistory(ctx, dir, tree, req); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runtimeSourceGit(ctx, tree, dir, "merge-base", "--is-ancestor", base, req.Commit); err != nil {
+	if _, err := runRuntimeGit(ctx, tree, dir, "merge-base", "--is-ancestor", base, req.Commit); err != nil {
 		t.Fatalf("исходная база не стала предком доступной истории: %v", err)
 	}
 	dir, tree = checkout()
@@ -251,7 +251,7 @@ func TestAttestServiceRemovesInterruptedRunOnRestart(t *testing.T) {
 			t.Errorf("перезапуск затронул %s: %v", filepath.Base(name), err)
 		}
 	}
-	if after, err := s.signers(ctx); err != nil || after != publicKey {
+	if after, err := s.allowedSignerLine(ctx); err != nil || after != publicKey {
 		t.Fatalf("перезапуск изменил ключ: %v", err)
 	}
 }
@@ -346,7 +346,7 @@ func TestAttestServiceNamesInvalidConfigFields(t *testing.T) {
 			if err := os.WriteFile(config, body, 0600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := readRuntimeService(config); err == nil || !strings.HasPrefix(err.Error(), tc.field+":") {
+			if _, err := readRuntimeServiceConfig(config); err == nil || !strings.HasPrefix(err.Error(), tc.field+":") {
 				t.Fatalf("диагностика для %s: %v", tc.field, err)
 			}
 		})
@@ -357,7 +357,7 @@ func TestAttestExpiredObservationLeavesAssignmentAvailable(t *testing.T) {
 	s := runtimeService{Origin: "https://example.invalid/review", State: t.TempDir()}
 	assignments := testRuntimeAssignments(t, s.State, 1)
 	req := runtimeRequest{
-		Project: s.project(), Assignment: "10000000-1111-4111-8111-111111111111", Role: roleReview, Probe: true,
+		Project: s.projectID(), Assignment: "10000000-1111-4111-8111-111111111111", Role: roleReview, Probe: true,
 	}
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancel()
@@ -407,7 +407,7 @@ func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 		done <- err
 	}()
 	req := runtimeRequest{
-		Project: s.project(), Assignment: "10000000-1111-4111-8111-111111111111", Role: roleReview, Probe: true,
+		Project: s.projectID(), Assignment: "10000000-1111-4111-8111-111111111111", Role: roleReview, Probe: true,
 	}
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -428,7 +428,7 @@ func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 		t.Fatalf("ответ реальной службы: %+v", reply)
 	}
 	if err := reviewaudit.CheckRuntimeAttestation(reply.Evidence, reviewaudit.RuntimeAttestation{
-		Project: s.project(), Assignment: req.Assignment, Session: reply.Session, Probe: true,
+		Project: s.projectID(), Assignment: req.Assignment, Session: reply.Session, Probe: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -517,10 +517,10 @@ func TestAttestServiceReplacesStaleSocketAndKeepsActiveListener(t *testing.T) {
 
 func TestAttestServiceRejectsOversizedTreeBeforeCheckout(t *testing.T) {
 	entries := []byte("100644 blob a 134217728\tfirst\x00100755 blob b     1\tsecond\x00")
-	if err := checkRuntimeTreeSize(entries); err == nil || !strings.Contains(err.Error(), "128 МиБ") {
+	if err := checkRuntimeTree(entries); err == nil || !strings.Contains(err.Error(), "128 МиБ") {
 		t.Fatalf("проверка общего размера дерева: %v", err)
 	}
-	if err := checkRuntimeTreeSize(entries[:bytes.IndexByte(entries, 0)+1]); err != nil {
+	if err := checkRuntimeTree(entries[:bytes.IndexByte(entries, 0)+1]); err != nil {
 		t.Fatalf("дерево ровно допустимого размера: %v", err)
 	}
 }

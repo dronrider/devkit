@@ -25,7 +25,7 @@ func TestAttestRepairUsesPinnedKeyBeforePublishing(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			project := service.project()
+			project := service.projectID()
 			originalSocket := service.Socket
 			keyPath := filepath.Join(repair.profileDirectory(), project+".allowed_signers")
 			writeRepairFixture(t, keyPath, []byte(pin+"\n"))
@@ -99,7 +99,7 @@ func TestAttestRepairSkipsProfilesOutsideLocalRecovery(t *testing.T) {
 	for _, condition := range []string{"existing", "team", "no-pin", "external", "wrong-client"} {
 		t.Run(condition, func(t *testing.T) {
 			repair, service, profilePath := runtimeRepairFixture(t)
-			project := service.project()
+			project := service.projectID()
 			pin := filepath.Join(repair.profileDirectory(), project+".allowed_signers")
 			writeRepairFixture(t, pin, []byte(service.Runner+` namespaces="devkit-style-001" ssh-ed25519 test`+"\n"))
 			requester := *service.RequesterUID
@@ -147,7 +147,7 @@ func runtimeRepairFixture(t *testing.T) (localRuntimeRepair, runtimeService, str
 	repair := localRuntimeRepair{settings: filepath.Join(root, "devkit"), owner: uint32(os.Geteuid())}
 	uid := uint32(501)
 	service := runtimeService{Origin: "https://example.invalid/review", Prefix: "XR", RequesterUID: &uid}
-	project := service.project()
+	project := service.projectID()
 	service.Runner = "devkit-rt-" + project[:16]
 	setupRuntimeServicePaths(&service, project)
 	body, err := json.Marshal(service)

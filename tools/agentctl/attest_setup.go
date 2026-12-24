@@ -72,7 +72,7 @@ func setupLocalRuntime(body []byte) error {
 		return err
 	}
 	binary, err = filepath.EvalSymlinks(binary)
-	if err != nil || !validRuntimeSetupExecutable(binary) || protectedRuntimePath(binary, false) != nil {
+	if err != nil || !validRuntimeSetupExecutable(binary) || checkProtectedRuntimePath(binary, false) != nil {
 		return errors.New("для установки используйте релизный agentctl из каталога администратора")
 	}
 	if err := checkRuntimeStandards(setup.Standards); err != nil {
@@ -98,7 +98,7 @@ func setupLocalRuntime(body []byte) error {
 		MaxAssignments: setup.MaxAssignments,
 	}
 	manager, socketDir := setupRuntimeServicePaths(&s, project)
-	if err := protectedRuntimePath(manager, true); err != nil {
+	if err := checkProtectedRuntimePath(manager, true); err != nil {
 		return fmt.Errorf("установка требует защищённого каталога системных служб: %w", err)
 	}
 	etc, err := filepath.EvalSymlinks("/etc")
@@ -111,7 +111,7 @@ func setupLocalRuntime(body []byte) error {
 		if err := os.Mkdir(dir, 0755); err != nil && !errors.Is(err, os.ErrExist) {
 			return err
 		}
-		if err := protectedRuntimePath(dir, true); err != nil {
+		if err := checkProtectedRuntimePath(dir, true); err != nil {
 			return err
 		}
 	}
@@ -231,7 +231,7 @@ func verifyRuntimeSetup(profile reviewaudit.RuntimeClient, signers []byte) error
 
 func checkRuntimeSetupFile(path string, data []byte) (bool, error) {
 	if _, err := os.Lstat(path); err == nil {
-		if err := protectedRuntimePath(path, false); err != nil {
+		if err := checkProtectedRuntimePath(path, false); err != nil {
 			return false, err
 		}
 		current, err := os.ReadFile(path)

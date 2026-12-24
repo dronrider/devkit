@@ -89,7 +89,7 @@ func runtimeServiceCLI(args []string) bool {
 		}
 		return true
 	}
-	s, err := readRuntimeService(args[1])
+	s, err := readRuntimeServiceConfig(args[1])
 	if err != nil {
 		fail(err)
 	}
@@ -138,15 +138,15 @@ var (
 	serviceNonce     = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 )
 
-func (s runtimeService) project() string { return reviewaudit.RuntimeProjectID(s.Origin) }
-func (s runtimeService) key() string     { return filepath.Join(s.State, "signing-key") }
+func (s runtimeService) projectID() string      { return reviewaudit.RuntimeProjectID(s.Origin) }
+func (s runtimeService) signingKeyPath() string { return filepath.Join(s.State, "signing-key") }
 
-func readRuntimeService(path string) (runtimeService, error) {
+func readRuntimeServiceConfig(path string) (runtimeService, error) {
 	var s runtimeService
 	if os.Geteuid() == 0 {
 		return s, errors.New("запускайте службу независимой проверки под отдельной непривилегированной учётной записью")
 	}
-	if err := protectedRuntimePath(path, false); err != nil {
+	if err := checkProtectedRuntimePath(path, false); err != nil {
 		return s, fmt.Errorf("настройка службы: %w", err)
 	}
 	file, err := os.Open(path)
@@ -184,7 +184,7 @@ func readRuntimeService(path string) (runtimeService, error) {
 		{"standards", s.Standards, true},
 		{"socket", filepath.Dir(s.Socket), true},
 	} {
-		if err := protectedRuntimePath(item.path, item.dir); err != nil {
+		if err := checkProtectedRuntimePath(item.path, item.dir); err != nil {
 			return s, fmt.Errorf("%s: %w", item.name, err)
 		}
 	}
@@ -218,7 +218,7 @@ func checkRuntimeSource(source string) error {
 
 func checkRuntimeStandards(root string) error {
 	for _, name := range []string{"RULES.architecture.md", "RULES.style.md", "RULES.md"} {
-		if err := protectedRuntimePath(filepath.Join(root, name), false); err != nil {
+		if err := checkProtectedRuntimePath(filepath.Join(root, name), false); err != nil {
 			return fmt.Errorf("standards: %w", err)
 		}
 	}
@@ -226,7 +226,7 @@ func checkRuntimeStandards(root string) error {
 }
 
 func checkRuntimeMirror(root string) error {
-	if err := protectedRuntimePath(root, true); err != nil {
+	if err := checkProtectedRuntimePath(root, true); err != nil {
 		return err
 	}
 	if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
@@ -278,7 +278,7 @@ func checkRuntimeMirror(root string) error {
 	return nil
 }
 
-func protectedRuntimePath(path string, dir bool) error {
+func checkProtectedRuntimePath(path string, dir bool) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return errors.New("нужен абсолютный путь")
 	}
@@ -316,7 +316,7 @@ func readRuntimeRequest(input io.Reader) ([]byte, error) {
 }
 
 func (s runtimeService) validate(req runtimeRequest) error {
-	if req.Project != s.project() || req.Role != roleReview || !serviceNonce.MatchString(req.Assignment) {
+	if req.Project != s.projectID() || req.Role != roleReview || !serviceNonce.MatchString(req.Assignment) {
 		return errors.New("назначение не относится к проекту и роли review")
 	}
 	if req.Probe {
@@ -365,7 +365,7 @@ func (s runtimeService) observe(ctx context.Context, req runtimeRequest, assignm
 		if err := s.prepareSourceGit(ctx, dir); err != nil {
 			return runtimeResponse{}, err
 		}
-		if _, err := runtimeSourceGit(ctx, dir, dir, "ls-remote", "--", s.Source, "HEAD"); err != nil {
+		if _, err := runRuntimeGit(ctx, dir, dir, "ls-remote", "--", s.Source, "HEAD"); err != nil {
 			return runtimeResponse{}, errors.New("проверка готовности: источник ревизий недоступен службе")
 		}
 		tree = filepath.Join(dir, "tree")
@@ -494,7 +494,7 @@ func (s runtimeService) checkout(ctx context.Context, dir string, req runtimeReq
 	if err := s.prepareSourceGit(ctx, dir); err != nil {
 		return "", err
 	}
-	git := func(args ...string) ([]byte, error) { return runtimeSourceGit(ctx, tree, dir, args...) }
+	git := func(args ...string) ([]byte, error) { return runRuntimeGit(ctx, tree, dir, args...) }
 	format := "sha1"
 	if len(req.Commit) == 64 {
 		format = "sha256"
@@ -509,7 +509,7 @@ func (s runtimeService) checkout(ctx context.Context, dir string, req runtimeReq
 	if err != nil {
 		return "", errors.New("не удалось проверить содержимое ревизии")
 	}
-	if err := checkRuntimeTreeSize(entries); err != nil {
+	if err := checkRuntimeTree(entries); err != nil {
 		return "", err
 	}
 	if _, err := git("checkout", "--quiet", "--detach", req.Commit); err != nil {
@@ -520,13 +520,13 @@ func (s runtimeService) checkout(ctx context.Context, dir string, req runtimeReq
 
 func (s runtimeService) fetchRuntimeRevision(ctx context.Context, dir, tree string, req runtimeRequest, history string) error {
 	ref := "refs/heads/" + strings.ToLower(req.Task)
-	if _, err := runtimeSourceGit(ctx, tree, dir, "fetch", "--quiet", history, "--no-tags", "--no-recurse-submodules", "--", s.Source, ref); err != nil {
+	if _, err := runRuntimeGit(ctx, tree, dir, "fetch", "--quiet", history, "--no-tags", "--no-recurse-submodules", "--", s.Source, ref); err != nil {
 		if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) {
 			return fmt.Errorf("источник службы не успел предоставить историю ветки %s: %w", ref, err)
 		}
 		return fmt.Errorf("источник службы не предоставил ветку %s, проверьте публикацию ревизии, доступ и предел размера", ref)
 	}
-	tip, err := runtimeSourceGit(ctx, tree, dir, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
+	tip, err := runRuntimeGit(ctx, tree, dir, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
 	if err != nil || strings.TrimSpace(string(tip)) != req.Commit {
 		return errors.New("полный SHA назначения не совпал с вершиной ветки в источнике службы")
 	}
@@ -538,7 +538,7 @@ func (s runtimeService) ensureAuditHistory(ctx context.Context, dir, tree string
 	if err != nil {
 		return fmt.Errorf("источник службы не предоставил отчёт назначенной ревизии: %w", err)
 	}
-	shallow, err := runtimeSourceGit(ctx, tree, dir, "rev-parse", "--is-shallow-repository")
+	shallow, err := runRuntimeGit(ctx, tree, dir, "rev-parse", "--is-shallow-repository")
 	if err != nil {
 		return err
 	}
@@ -546,7 +546,7 @@ func (s runtimeService) ensureAuditHistory(ctx context.Context, dir, tree string
 		return nil
 	}
 	for _, anchor := range anchors {
-		if _, err := runtimeSourceGit(ctx, tree, dir, "merge-base", "--is-ancestor", anchor, req.Commit); err != nil {
+		if _, err := runRuntimeGit(ctx, tree, dir, "merge-base", "--is-ancestor", anchor, req.Commit); err != nil {
 			if err := s.fetchRuntimeRevision(ctx, dir, tree, req, "--unshallow"); err != nil {
 				return fmt.Errorf("не удалось получить историю до базы аудита: %w", err)
 			}
@@ -563,13 +563,13 @@ func (s runtimeService) prepareSourceGit(ctx context.Context, dir string) error 
 	// This file applies to the local upload-pack subprocess too. A -c
 	// option to the fetching Git would only apply to the client process.
 	config := filepath.Join(dir, "source.gitconfig")
-	if _, err := runtimeSourceGit(ctx, dir, dir, "config", "--file", config, "safe.directory", s.Source); err != nil {
+	if _, err := runRuntimeGit(ctx, dir, dir, "config", "--file", config, "safe.directory", s.Source); err != nil {
 		return errors.New("не удалось настроить Git для защищённого зеркала службы")
 	}
 	return nil
 }
 
-func checkRuntimeTreeSize(entries []byte) error {
+func checkRuntimeTree(entries []byte) error {
 	var size uint64
 	for _, entry := range bytes.Split(entries, []byte{0}) {
 		if len(entry) == 0 {
@@ -590,7 +590,7 @@ func checkRuntimeTreeSize(entries []byte) error {
 	return nil
 }
 
-func runtimeSourceGit(ctx context.Context, work, home string, args ...string) ([]byte, error) {
+func runRuntimeGit(ctx context.Context, work, home string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, runtimeSourceTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "/usr/bin/git", append([]string{
@@ -621,7 +621,7 @@ func runtimeSourceGit(ctx context.Context, work, home string, args ...string) ([
 }
 
 func (s runtimeService) sign(ctx context.Context, data []byte) (string, error) {
-	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-Y", "sign", "-f", s.key(), "-n", "devkit-style-001")
+	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-Y", "sign", "-f", s.signingKeyPath(), "-n", "devkit-style-001")
 	cmd.Dir = s.State
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
 	cmd.Stdin = bytes.NewReader(data)
@@ -632,15 +632,15 @@ func (s runtimeService) sign(ctx context.Context, data []byte) (string, error) {
 	return string(sig), nil
 }
 
-func (s runtimeService) signers(ctx context.Context) (string, error) {
-	info, err := os.Lstat(s.key())
+func (s runtimeService) allowedSignerLine(ctx context.Context) (string, error) {
+	info, err := os.Lstat(s.signingKeyPath())
 	if err != nil {
 		return "", err
 	}
 	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
 		return "", errors.New("ключ должен принадлежать службе и иметь права 0600")
 	}
-	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-y", "-f", s.key())
+	cmd := exec.CommandContext(ctx, "/usr/bin/ssh-keygen", "-y", "-f", s.signingKeyPath())
 	cmd.Dir = s.State
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
 	pub, err := cmd.Output()
@@ -652,8 +652,8 @@ func (s runtimeService) signers(ctx context.Context) (string, error) {
 }
 
 func (s runtimeService) initKey(ctx context.Context) (string, error) {
-	if _, err := os.Lstat(s.key()); !errors.Is(err, os.ErrNotExist) {
-		return s.signers(ctx)
+	if _, err := os.Lstat(s.signingKeyPath()); !errors.Is(err, os.ErrNotExist) {
+		return s.allowedSignerLine(ctx)
 	}
 	tmp, err := os.MkdirTemp(s.State, "key-")
 	if err != nil {
@@ -667,15 +667,15 @@ func (s runtimeService) initKey(ctx context.Context) (string, error) {
 	if err := cmd.Run(); err != nil {
 		return "", errors.New("не удалось создать ключ службы")
 	}
-	if err := os.Link(key, s.key()); err != nil && !errors.Is(err, os.ErrExist) {
+	if err := os.Link(key, s.signingKeyPath()); err != nil && !errors.Is(err, os.ErrExist) {
 		return "", err
 	}
-	return s.signers(ctx)
+	return s.allowedSignerLine(ctx)
 }
 
 func (s runtimeService) serve(ctx context.Context) error {
 	keyCheck, cancel := context.WithTimeout(ctx, 10*time.Second)
-	_, err := s.signers(keyCheck)
+	_, err := s.allowedSignerLine(keyCheck)
 	cancel()
 	if err != nil {
 		return err

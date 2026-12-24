@@ -14,7 +14,7 @@ import (
 )
 
 type RuntimeClient struct {
-	Project    string `json:"-"`
+	ProjectID  string `json:"-"`
 	KnownHosts string `json:"-"`
 	Mode       string `json:"mode"`
 	Runner     string `json:"runner"`
@@ -56,7 +56,7 @@ func loadRuntimeClient(system string, owner uint32, root string) (*RuntimeClient
 	if err := p.validate(); err != nil {
 		return nil, err
 	}
-	p.Project = project
+	p.ProjectID = project
 	if p.Mode == "team" {
 		name := project + ".known_hosts"
 		if _, err := readRuntimeClientFile(base, name, owner); err != nil {

@@ -15,7 +15,10 @@ import (
 	"github.com/dronrider/devkit/internal/gitrun"
 )
 
-const runtimeObservationWorker = "--runtime-observation-worker"
+const (
+	runtimeObservationWorker   = "--runtime-observation-worker"
+	maxRuntimeObservationInput = 8 * maxRuntimeRequest
+)
 
 func (s runtimeService) runObservationWorker(ctx context.Context, binary, tree string, request runtimeRequest) (runtimeResponse, error) {
 	body, err := json.Marshal(request)
@@ -56,7 +59,7 @@ func (s runtimeService) runObservationWorker(ctx context.Context, binary, tree s
 	}
 	var reply runtimeResponse
 	if err := decodeRuntimeJSON(out.body.Bytes(), &reply); err != nil {
-		return runtimeResponse{}, errors.New("процесс наблюдения вернул некорректный ответ")
+		return runtimeResponse{}, fmt.Errorf("процесс наблюдения вернул некорректный ответ: %w", err)
 	}
 	if reply.Error != "" {
 		return runtimeResponse{}, errors.New(reply.Error)
@@ -86,9 +89,9 @@ func runtimeObservationWorkerCLI(args []string) bool {
 		_, _ = supervisor.Read(unused[:])
 		_ = syscall.Kill(-os.Getpid(), syscall.SIGKILL)
 	}()
-	body, err := io.ReadAll(io.LimitReader(os.Stdin, maxRuntimeResponse+1))
+	body, err := io.ReadAll(io.LimitReader(os.Stdin, maxRuntimeObservationInput+1))
 	var request runtimeRequest
-	if err == nil && len(body) > maxRuntimeResponse {
+	if err == nil && len(body) > maxRuntimeObservationInput {
 		err = errors.New("назначение наблюдателя превышает допустимый размер")
 	}
 	if err == nil {

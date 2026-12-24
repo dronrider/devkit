@@ -12,7 +12,7 @@ import (
 func TestSignManagedRuntimeValidatesControlsBeforeSigning(t *testing.T) {
 	root, report, key, commit, targets, packet := runtimeAttestationFixture(t)
 	binding := RuntimeAttestation{
-		Project:    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		ProjectID:  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		Assignment: "10000000-1111-4111-8111-111111111111",
 		Session:    "20000000-2222-4222-8222-222222222222",
 	}
@@ -55,7 +55,7 @@ func TestSignManagedRuntimeValidatesControlsBeforeSigning(t *testing.T) {
 		t.Fatal(err)
 	}
 	allowed := filepath.Join(os.Getenv("HOME"), ".devkit", "style-runtime.allowed_signers")
-	source := &evidenceSource{runtimeTrust: &runtimeTrust{allowed: allowed, project: binding.Project, managed: true}}
+	source := &evidenceSource{runtimeTrust: &runtimeTrust{allowed: allowed, project: binding.ProjectID, managed: true}}
 	for _, entry := range entries {
 		if err := source.checkRuntimeSignature(entry.ObjectComparison.Proof.Runtime); err != nil {
 			t.Fatal(err)

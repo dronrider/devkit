@@ -163,7 +163,7 @@ func setupLocalRuntime(body []byte) error {
 	if len(key) != 4 || key[0] != name || key[2] != "ssh-ed25519" {
 		return errors.New("служба не вернула открытый ключ Ed25519")
 	}
-	profile := reviewaudit.RuntimeClient{Mode: "local", Runner: name, Socket: s.Socket, Project: project}
+	profile := reviewaudit.RuntimeClient{Mode: "local", Runner: name, Socket: s.Socket, ProjectID: project}
 	bundle, err := json.Marshal(struct {
 		Origin    string                    `json:"origin"`
 		Profile   reviewaudit.RuntimeClient `json:"profile"`

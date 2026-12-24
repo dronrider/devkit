@@ -10,7 +10,7 @@ import (
 
 // RuntimeAttestation is signed inside each managed runtime receipt.
 type RuntimeAttestation struct {
-	Project    string `json:"project"`
+	ProjectID  string `json:"project"`
 	Assignment string `json:"assignment"`
 	Session    string `json:"session"`
 	Probe      bool   `json:"probe,omitempty"`
@@ -22,7 +22,7 @@ var (
 )
 
 func (a RuntimeAttestation) valid() bool {
-	return runtimeProjectID.MatchString(a.Project) && runtimeSessionID.MatchString(a.Assignment) &&
+	return runtimeProjectID.MatchString(a.ProjectID) && runtimeSessionID.MatchString(a.Assignment) &&
 		runtimeSessionID.MatchString(a.Session) && a.Assignment != a.Session
 }
 
@@ -75,7 +75,7 @@ func VerifyManagedRuntimeProbe(root, runner string, packet []byte, expected Runt
 	if err != nil {
 		return err
 	}
-	if !trust.managed || trust.project != expected.Project {
+	if !trust.managed || trust.project != expected.ProjectID {
 		return fmt.Errorf("проверка готовности относится к другому профилю")
 	}
 	return VerifyRuntimeProbeWithSigners(trust.allowed, runner, packet, expected)

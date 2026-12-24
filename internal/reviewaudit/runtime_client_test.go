@@ -27,7 +27,7 @@ func TestManagedRuntimeClientUsesOnlyProtectedProfile(t *testing.T) {
 	}
 	write(t, path+".known_hosts", "fixture")
 	p, err = loadRuntimeClient(system, owner, root)
-	if err != nil || p.Mode != "team" || p.Project != project || p.KnownHosts != path+".known_hosts" {
+	if err != nil || p.Mode != "team" || p.ProjectID != project || p.KnownHosts != path+".known_hosts" {
 		t.Fatalf("командный профиль: %+v, %v", p, err)
 	}
 	write(t, path+".json", `{"mode":"team","runner":"project-review","host":"-F/etc/passwd","user":"review","port":22}`)

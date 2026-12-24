@@ -133,11 +133,11 @@ func localRuntimeSetupService(project string) runtimeService {
 
 func checkInstalledRuntimeActivity(root string) error {
 	profile, err := reviewaudit.ManagedRuntimeClient(root)
-	if err != nil || profile == nil || profile.Mode != "local" || !validRuntimeRepairProject(profile.Project) {
+	if err != nil || profile == nil || profile.Mode != "local" || !validRuntimeRepairProject(profile.ProjectID) {
 		// The status command owns diagnosis of unreadable and missing profiles.
 		return nil
 	}
-	service := localRuntimeSetupService(profile.Project)
+	service := localRuntimeSetupService(profile.ProjectID)
 	if service.Runner != profile.Runner || service.Socket != profile.Socket {
 		return nil
 	}
@@ -201,7 +201,7 @@ func (r localRuntimeRepair) candidate(project string, requester uint32) (*localR
 		fields[2] != "ssh-ed25519" || string(pin) != strings.Join(fields, " ")+"\n" {
 		return nil, errors.New("закреплённое доверие local отличается от начальной настройки, обратитесь к владельцу")
 	}
-	profile := reviewaudit.RuntimeClient{Mode: "local", Runner: s.Runner, Socket: s.Socket, Project: project}
+	profile := reviewaudit.RuntimeClient{Mode: "local", Runner: s.Runner, Socket: s.Socket, ProjectID: project}
 	return &localRuntimeCandidate{service: s, profile: profile, path: path, allowed: allowed, pin: pin}, nil
 }
 

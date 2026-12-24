@@ -415,7 +415,7 @@ func (s runtimeService) finishObservation(ctx context.Context, tree string, req 
 		return runtimeResponse{}, err
 	}
 	signed, err := reviewaudit.SignManagedRuntime(tree, s.Standards, req.Task, req.Commit, s.Runner, req.Targets,
-		reviewaudit.RuntimeAttestation{Project: req.ProjectID, Assignment: req.Assignment, Session: session, Probe: req.Probe},
+		reviewaudit.RuntimeAttestation{ProjectID: req.ProjectID, Assignment: req.Assignment, Session: session, Probe: req.Probe},
 		packet, func(data []byte) (string, error) { return s.sign(ctx, data) })
 	if err != nil {
 		return runtimeResponse{}, err

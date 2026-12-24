@@ -15,7 +15,7 @@ func TestObserveManagedGoRecordsWriteAndConsumedResultOnNewRevision(t *testing.T
 	base := gitT(t, root, "rev-parse", "HEAD")
 	key := nameRuntimeTestKey(t)
 	const runner = "independent-reviewer"
-	binding := RuntimeAttestation{Project: strings.Repeat("a", 64),
+	binding := RuntimeAttestation{ProjectID: strings.Repeat("a", 64),
 		Assignment: "10000000-1111-4111-8111-111111111111", Session: "20000000-2222-4222-8222-222222222222"}
 	for _, attempt := range []struct {
 		replacement string
@@ -115,7 +115,7 @@ func TestRuntimeReadinessReceiptCannotEnterProductAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	binding := RuntimeAttestation{Project: strings.Repeat("a", 64), Probe: true,
+	binding := RuntimeAttestation{ProjectID: strings.Repeat("a", 64), Probe: true,
 		Assignment: "10000000-1111-4111-8111-111111111111", Session: "20000000-2222-4222-8222-222222222222"}
 	const runner = "independent-reviewer"
 	key := nameRuntimeTestKey(t)
@@ -147,7 +147,7 @@ func TestRuntimeReadinessReceiptCannotEnterProductAudit(t *testing.T) {
 	if err := CheckRuntimeAttestation(signed, binding); err == nil {
 		t.Fatal("проверка задачи приняла пакет готовности")
 	}
-	source := evidenceSource{runtimeTrust: &runtimeTrust{managed: true, allowed: list, project: binding.Project}}
+	source := evidenceSource{runtimeTrust: &runtimeTrust{managed: true, allowed: list, project: binding.ProjectID}}
 	for _, e := range evidence {
 		proof := e.ObjectComparison.Proof.Runtime
 		if err := verifyRuntimeSignature(proof, source.runtimeTrust); err != nil {

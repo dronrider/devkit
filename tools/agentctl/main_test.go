@@ -440,6 +440,17 @@ func quotaAgeMinutes(t *testing.T, out string) int {
 }
 
 func TestAttestRequiresIndependentObserver(t *testing.T) {
+	for _, item := range os.Environ() {
+		key, _, _ := strings.Cut(item, "=")
+		if strings.HasPrefix(key, "GIT_") {
+			t.Setenv(key, "")
+			if err := os.Unsetenv(key); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	root := t.TempDir()
 	standards := repoRoot(t)
 	board := filepath.Join(root, "docs", "TASKS.md")

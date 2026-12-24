@@ -158,7 +158,7 @@ func answerRuntimeTestRequest(listener *net.UnixListener, deadline time.Time) er
 	}
 	const session = "20000000-2222-4222-8222-222222222222"
 	binding, err := json.Marshal(reviewaudit.RuntimeAttestation{
-		Project: req.ProjectID, Assignment: req.Assignment, Session: session,
+		ProjectID: req.ProjectID, Assignment: req.Assignment, Session: session,
 	})
 	if err != nil {
 		return err

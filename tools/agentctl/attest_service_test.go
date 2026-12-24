@@ -428,7 +428,7 @@ func TestAttestServiceReadinessThroughProxy(t *testing.T) {
 		t.Fatalf("ответ реальной службы: %+v", reply)
 	}
 	if err := reviewaudit.CheckRuntimeAttestation(reply.Evidence, reviewaudit.RuntimeAttestation{
-		Project: s.projectID(), Assignment: req.Assignment, Session: reply.Session, Probe: true,
+		ProjectID: s.projectID(), Assignment: req.Assignment, Session: reply.Session, Probe: true,
 	}); err != nil {
 		t.Fatal(err)
 	}

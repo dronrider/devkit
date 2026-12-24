@@ -265,7 +265,7 @@ func cmdAttest(root, id, signingSocket string) (string, error) {
 	var result reviewaudit.NameEvidenceBatchResult
 	runner := policy.Runner
 	if client != nil {
-		req.ProjectID, runner = client.Project, client.Runner
+		req.ProjectID, runner = client.ProjectID, client.Runner
 		packet, err := requestManagedRuntime(ctx, *client, signingSocket, req, authors)
 		if err != nil {
 			return "", err

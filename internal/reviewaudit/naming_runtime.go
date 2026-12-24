@@ -307,7 +307,7 @@ func (source *evidenceSource) checkRuntimeSignature(proof *NameRuntimeProof) err
 		return err
 	} else if assignment != nil && assignment.Probe {
 		return fmt.Errorf("proof.runtime: квитанция проверки готовности неприменима к задаче")
-	} else if assignment != nil && (!trust.managed || assignment.Project != trust.project) {
+	} else if assignment != nil && (!trust.managed || assignment.ProjectID != trust.project) {
 		return fmt.Errorf("proof.runtime: подписанное назначение относится к другому проекту")
 	}
 	return verifyRuntimeSignature(proof, trust)

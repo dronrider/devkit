@@ -336,8 +336,10 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 	if err := dec.Decode(&extra); err != io.EOF {
 		return "", fmt.Errorf("лишние данные после подтверждения")
 	}
+	var destination string
 	if opts.Push {
-		if err := refreshRetryBranch(root, request); err != nil {
+		destination = headBranch(root)
+		if err := refreshRetryBranch(root, destination, request); err != nil {
 			return "", err
 		}
 	}
@@ -351,7 +353,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 	}
 	var pendingRevision string
 	if err == nil && plan.Repeated && opts.Msg != "" {
-		plan.Changes, pendingRevision, err = retryConfirmationPublication(root, request, plan, opts)
+		plan.Changes, pendingRevision, err = retryConfirmationPublication(root, request, plan, opts, destination)
 	}
 	var cloudLocks []*draftmeta.CloudLock
 	var targets []string
@@ -397,7 +399,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 	}
 	result := confirmationResult{Key: plan.Key, Results: plan.Results, Repeated: plan.Repeated}
 	if pendingRevision != "" {
-		result.Publication, err = pushRecoveredBoard(root, pendingRevision)
+		result.Publication, err = pushRecoveredBoard(root, destination, pendingRevision)
 		if err != nil {
 			return "", fmt.Errorf("коммит не отправлен: %w", err)
 		}
@@ -416,12 +418,19 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		}
 		pushRetry := plan.Repeated && opts.Push
 		if pushRetry {
+			if headBranch(root) != destination {
+				return "", fmt.Errorf("ветка сменилась до коммита разбора")
+			}
 			opts.Push = false
 		}
 		result.Publication, err = opts.apply(root, result.Paths)
 		if pushRetry && err == nil {
 			var tail string
-			tail, err = pushRecoveredBoard(root, "HEAD")
+			revision, readErr := gitRun(root, "rev-parse", "refs/heads/"+destination)
+			if readErr != nil {
+				return "", readErr
+			}
+			tail, err = pushRecoveredBoard(root, destination, revision)
 			result.Publication += tail
 		}
 		if err != nil {

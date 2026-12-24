@@ -96,12 +96,19 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 	}
 	// Local commit succeeds, but origin rejects the first push.
 	reject := filepath.Join(remote, "hooks", "pre-receive")
-	if err = os.WriteFile(reject, []byte("#!/bin/sh\nexit 1\n"), 0755); err != nil {
+	gitOut(t, root, "push", "origin", "HEAD:refs/heads/parallel")
+	writeHook(t, root, "post-commit", "#!/bin/sh\ngit branch parallel HEAD && git symbolic-ref HEAD refs/heads/parallel\n")
+	if err = os.WriteFile(reject, []byte("#!/bin/sh\ncat > received\nexit 1\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = cmdPreparedChatAnswer(root, source, input, opts); err == nil {
 		t.Fatal("missing push failure")
 	}
+	received, err := os.ReadFile(filepath.Join(remote, "received"))
+	if err != nil || !strings.HasSuffix(strings.TrimSpace(string(received)), " refs/heads/main") || headBranch(root) != "parallel" {
+		t.Fatalf("push destination after checkout: %q %v", received, err)
+	}
+	gitOut(t, root, "switch", "main")
 	saved := gitOut(t, root, "rev-parse", "HEAD")
 	if saved == initial || gitOut(t, remote, "rev-parse", "main") != initial {
 		t.Fatal("expected one local commit")

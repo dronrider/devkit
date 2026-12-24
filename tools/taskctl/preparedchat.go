@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -197,6 +198,28 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 		return "", fmt.Errorf("неверное дерево или адрес вопроса")
 	}
 	req := draftproposal.ConfirmRequest{Snapshots: a.Snapshots, Decisions: a.Decisions}
+	if opts.originalDraft != "" && opts.Msg == "" {
+		return "", fmt.Errorf("--original-draft требует -m")
+	}
+	if opts.Msg != "" || opts.Push {
+		if err := opts.validate(); err != nil {
+			return "", err
+		}
+		if _, repeatErr := preparedChatRepeated(root, req); repeatErr == nil {
+			if !slices.ContainsFunc(req.Snapshots, func(s draftproposal.Snapshot) bool { return s.Source == anchor }) {
+				return "", fmt.Errorf("адрес вопроса не входит в разбор")
+			}
+			data, err := json.Marshal(req)
+			if err != nil {
+				return "", err
+			}
+			opts.receiptOnly = true
+			return cmdDraftPreparedConfirm(root, data, opts)
+		}
+		if opts.originalDraft != "" {
+			return "", fmt.Errorf("--original-draft допустим только при повторе подтверждения")
+		}
+	}
 	ask, ok := chat.ReadAsk(chat.AskPath(stage.MainRoot(root), chat.TaskName(anchor)))
 	if ok {
 		shown := shownPrepared(ask)

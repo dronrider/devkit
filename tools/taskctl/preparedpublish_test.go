@@ -1,0 +1,132 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/dronrider/devkit/internal/draftproposal"
+)
+
+func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	kit, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DEVKIT_HOME", kit)
+	remote := t.TempDir()
+	gitOut(t, remote, "init", "--bare", "-b", "main")
+	gitOut(t, root, "remote", "add", "origin", remote)
+	gitOut(t, root, "push", "-u", "origin", "main")
+	if _, err = cmdDraft(root, "исходник", "mid", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	const source = "XR-008"
+	raw, err := cmdDraftPrepared(root, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view preparedView
+	if err = json.Unmarshal([]byte(raw), &view); err != nil {
+		t.Fatal(err)
+	}
+	card := draftproposal.Proposal{ID: "first", Revision: 1, Outcome: "add", Title: "Первая", Text: fixtureTaskBody, BoardType: "task", Rank: "0+1+1+0+1", Size: "M", Accept: "agent"}
+	second := card
+	second.ID, second.Title, second.After = "second", "Вторая", []string{"first"}
+	payload, err := json.Marshal(map[string]any{"complete": true, "proposals": []draftproposal.Proposal{card, second}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err = cmdDraftPreparedSave(root, source, view.Snapshot, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal([]byte(raw), &view); err != nil {
+		t.Fatal(err)
+	}
+	a := preparedChatAnswer{Tree: root, Snapshots: []draftproposal.Snapshot{{Source: source, Digest: view.Basis, Revision: view.State.PackRevision}}}
+	for _, p := range view.State.Proposals {
+		a.Decisions = append(a.Decisions, draftproposal.Decision{Source: source, Proposal: p.ID, Revision: 1, Action: "accept"})
+	}
+	input, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdPreparedChatAsk(root, source, nil, askDeps{Main: root}, func(string) string { return "" }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdPreparedChatAnswer(root, source, input, CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(root, "other"), []byte("unrelated"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, root, "add", "other")
+	opts := CommitOpts{Msg: "docs(tasks): XR-008 повтор", Push: true}
+	initial := gitOut(t, root, "rev-parse", "HEAD")
+	if _, err = cmdPreparedChatAnswer(root, source, input, CommitOpts{}); err != nil || gitOut(t, root, "rev-parse", "HEAD") != initial {
+		t.Fatalf("read-only: %v", err)
+	}
+	for _, name := range []string{boardPath(root), taskFilePath(root, view.Assigned["first"]), draftPath(root, source), draftproposal.PreparedPath(root, source)} {
+		original, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(name, append(original, []byte("другая работа\n")...), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = cmdPreparedChatAnswer(root, source, input, opts); err == nil || gitOut(t, root, "rev-parse", "HEAD") != initial {
+			t.Fatalf("published unrelated changes: %s", name)
+		}
+		if err = os.WriteFile(name, original, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.Snapshots[0].Digest += "stale"
+	stale, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdPreparedChatAnswer(root, source, stale, opts); err == nil {
+		t.Fatal("stale answer")
+	}
+	// Local commit succeeds, but origin rejects the first push.
+	reject := filepath.Join(remote, "hooks", "pre-receive")
+	if err = os.WriteFile(reject, []byte("#!/bin/sh\nexit 1\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdPreparedChatAnswer(root, source, input, opts); err == nil {
+		t.Fatal("missing push failure")
+	}
+	saved := gitOut(t, root, "rev-parse", "HEAD")
+	if saved == initial || gitOut(t, remote, "rev-parse", "main") != initial {
+		t.Fatal("expected one local commit")
+	}
+	if err = os.Remove(reject); err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmdPreparedChatAnswer(root, source, input, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	if head != saved || gitOut(t, remote, "rev-parse", "main") != head || !strings.Contains(out, `"repeated":true`) {
+		t.Fatalf("publication missing: %s", out)
+	}
+	for _, name := range []string{draftRel(source), draftproposal.PreparedRel(source), boardPath(""), taskFilePath("", view.Assigned["first"]), taskFilePath("", view.Assigned["second"])} {
+		gitOut(t, remote, "cat-file", "-e", "main:"+name)
+	}
+	if !strings.Contains(gitOut(t, remote, "show", "main:"+boardPath("")), "[после "+view.Assigned["first"]+"]") {
+		t.Fatal("dependency missing")
+	}
+	if gitOut(t, root, "diff", "--cached", "--name-only") != "other" {
+		t.Fatal("changed index")
+	}
+	if _, err = cmdPreparedChatAnswer(root, source, input, opts); err != nil || gitOut(t, root, "rev-parse", "HEAD") != head {
+		t.Fatalf("duplicate: %v", err)
+	}
+}

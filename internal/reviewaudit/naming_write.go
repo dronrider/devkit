@@ -91,12 +91,19 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 			return fmt.Errorf("write_evidence.file: укажите полный вызов как value и роль destination")
 		}
 		if operation == "Link" {
-			if len(w.Calls) > 0 {
-				if _, _, err := g.nameFileWriteChain(original, w.Calls); err != nil {
-					return err
-				}
+			typed, err := g.nameStateSource(original)
+			if err != nil {
+				return err
 			}
-			if !g.nameOperationReachable(fn, write) {
+			linkPath := nameGitPath{g: g, fn: original, typed: typed}
+			for i, hop := range w.Calls {
+				next, err := linkPath.follow(hop)
+				if err != nil {
+					return fmt.Errorf("write_evidence.calls[%d]: %w", i, err)
+				}
+				linkPath = next
+			}
+			if !g.nameOperationReachable(fn, write) || !linkPath.reachable(write, parents) {
 				return fmt.Errorf("write_evidence.file: нужен достижимый вызов Link в проверяемой функции")
 			}
 		}

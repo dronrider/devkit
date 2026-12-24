@@ -222,9 +222,10 @@ func File(old, path string) {
 }
 
 func TestNameHardLinkThroughReachableHelper(t *testing.T) {
-	for _, tc := range []struct{ name, call, want string }{
-		{"reachable", "if err := publish(old, path); err != nil { return err }", ""},
-		{"never_called", "if false { return publish(old, path) }", "достижимый вызов объявленной функции"},
+	for _, tc := range []struct{ name, call, enabled, want string }{
+		{"reachable", "if err := publish(true, old, path); err != nil { return err }", "true", ""},
+		{"never_called", "if false { return publish(true, old, path) }", "true", "достижимый"},
+		{"disabled_in_helper", "return publish(false, old, path)", "false", "достижимый вызов Link"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source, at := nameCurrentProofFixture(t, `package sample
@@ -233,8 +234,9 @@ func File(old, path string) error {
  `+tc.call+`
  return nil
 }
-func publish(old, path string) error {
- return os.Link(old, path)
+func publish(enabled bool, old, path string) error {
+ if enabled { return os.Link(old, path) }
+ return nil
 }
 `)
 			write := at("os.Link")
@@ -245,7 +247,7 @@ func publish(old, path string) error {
 				WriteEvidence: &WriteEvidence{Word: &word, Target: "path", Value: "os.Link(old, path)", WriteAt: write,
 					File: &NameFileWrite{Role: "destination", Path: "path"}, Calls: []NameWriteCall{{
 						At: at(tc.call), Declaration: at("func publish"),
-						Bindings: []NameCallBinding{{Parameter: "old", Argument: "old"}, {Parameter: "path", Argument: "path"}},
+						Bindings: []NameCallBinding{{Parameter: "enabled", Argument: tc.enabled}, {Parameter: "old", Argument: "old"}, {Parameter: "path", Argument: "path"}},
 					}},
 				},
 			}

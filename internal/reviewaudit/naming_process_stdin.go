@@ -68,6 +68,13 @@ func (g *queryGoSource) nameProcessStdinStable(fn queryFunc, cmd *ast.Ident, bin
 		if !stable || node.Pos() >= run.Pos() {
 			return false
 		}
+		if stmt, ok := node.(*ast.AssignStmt); ok && stmt.Tok == token.ASSIGN && len(stmt.Lhs) == 1 && len(stmt.Rhs) == 1 {
+			field, _ := ast.Unparen(stmt.Lhs[0]).(*ast.SelectorExpr)
+			if field != nil && field.Sel.Name == "Cancel" && nameUsesObject(field.X, cmd.Obj) {
+				stable = slices.Contains(fn.node.Body.List, ast.Stmt(stmt)) && g.nameProcessStdinGroupCancel(fn, stmt.Rhs[0], cmd)
+				return false
+			}
+		}
 		id, ok := node.(*ast.Ident)
 		if !ok {
 			return true
@@ -109,4 +116,39 @@ func (g *queryGoSource) nameProcessStdinStable(fn queryFunc, cmd *ast.Ident, bin
 		return stable
 	})
 	return stable
+}
+
+func (g *queryGoSource) nameProcessStdinGroupCancel(fn queryFunc, callback ast.Expr, cmd *ast.Ident) bool {
+	const cancel = `func() error {
+		if err := syscall.Kill(-%s.Process.Pid, syscall.SIGKILL); !errors.Is(err, syscall.ESRCH) {
+			return err
+		}
+		return os.ErrProcessDone
+	}`
+	if !sameNameExpression(callback, fmt.Sprintf(cancel, cmd.Name)) || !g.nameUniverseIdentifier(fn, "error") {
+		return false
+	}
+	for node := range ast.Preorder(callback) {
+		if selector, ok := node.(*ast.SelectorExpr); ok {
+			switch selector.Sel.Name {
+			case "Process":
+				if !nameUsesObject(selector.X, cmd.Obj) {
+					return false
+				}
+			case "Kill":
+				if !g.namePackageSelector(fn, selector, "syscall", "Kill") {
+					return false
+				}
+			case "Is":
+				if !g.namePackageSelector(fn, selector, "errors", "Is") {
+					return false
+				}
+			case "ErrProcessDone":
+				if !g.namePackageSelector(fn, selector, "os", "ErrProcessDone") {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }

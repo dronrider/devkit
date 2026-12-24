@@ -16,7 +16,7 @@ import (
 
 // Квитанция доказывает принятие решения. Состав коммита проверяем отдельно.
 // На копии доски повторяем расчёт от версии Git и сверяем результат с диском.
-func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest, done confirmationPlan, opts CommitOpts) ([]drafttx.Change, string, error) {
+func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest, done confirmationPlan, opts CommitOpts, branch string) ([]drafttx.Change, string, error) {
 	if err := boardGuard(root, "draft prepared answer"); err != nil {
 		return nil, "", err
 	}
@@ -39,8 +39,7 @@ func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest,
 	committed := status == ""
 	base := "HEAD"
 	if opts.Push {
-		branch := headBranch(root)
-		if branch == "" {
+		if branch == "" || branch != headBranch(root) {
 			return nil, "", fmt.Errorf("для публикации нужна локальная ветка")
 		}
 		tracking := "refs/remotes/origin/" + branch
@@ -95,7 +94,7 @@ func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest,
 				return nil, "", fmt.Errorf("посторонний файл в коммите: %s", name)
 			}
 		}
-		revision, err := gitRun(root, "rev-parse", "HEAD")
+		revision, err := gitRun(root, "rev-parse", "refs/heads/"+branch)
 		return nil, revision, err
 	}
 	if err := checkPublicationIndex(root, changes); err != nil {
@@ -242,8 +241,7 @@ func restoreAcceptedSource(dir, source, key, original string, state draftproposa
 
 // Повтор завершает публикацию именно в origin. Ветка может следить за другим
 // репозиторием, а push.default может выбирать сразу несколько веток.
-func pushRecoveredBoard(root, revision string) (string, error) {
-	branch := headBranch(root)
+func pushRecoveredBoard(root, branch, revision string) (string, error) {
 	if branch == "" {
 		return "", fmt.Errorf("для публикации нужна локальная ветка")
 	}
@@ -267,8 +265,7 @@ func pushRecoveredBoard(root, revision string) (string, error) {
 
 // Для main и master сам вход CLI обновляет доску через syncSharedBoard.
 // Остальные ветки сверяем до захвата общего замка, только для повтора.
-func refreshRetryBranch(root string, request draftproposal.ConfirmRequest) error {
-	branch := headBranch(root)
+func refreshRetryBranch(root, branch string, request draftproposal.ConfirmRequest) error {
 	if branch == "" || branch == "main" || branch == "master" {
 		return nil
 	}

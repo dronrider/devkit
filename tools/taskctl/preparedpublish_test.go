@@ -359,3 +359,22 @@ func TestPreparedAnswerRefusesPushAfterPreCommitSwitch(t *testing.T) {
 		t.Fatal("pushed another branch to origin/main")
 	}
 }
+
+func TestPreparedAnswerBlocksConcurrentSwitch(t *testing.T) {
+	root, remote, _, answer, input := applyPublicationFixture(t, "исходник")
+	initial := gitOut(t, root, "rev-parse", "HEAD")
+	gitOut(t, root, "branch", "parallel")
+	writeHook(t, root, "pre-commit", "#!/bin/sh\nunset GIT_INDEX_FILE\ngit switch parallel > switch.log 2>&1\nexit 0\n")
+	opts := CommitOpts{Msg: "docs(tasks): XR-008 параллельное переключение", Push: true}
+	if _, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts); err != nil {
+		t.Fatal(err)
+	}
+	log, err := os.ReadFile(filepath.Join(root, "switch.log"))
+	if err != nil || !bytes.Contains(log, []byte("index.lock")) {
+		t.Fatalf("expected switch to encounter index lock: %s %v", log, err)
+	}
+	if gitOut(t, root, "rev-parse", "parallel") != initial || gitOut(t, remote, "rev-parse", "main") == initial {
+		t.Fatal("publication did not update only the destination")
+	}
+	gitOut(t, root, "switch", "parallel")
+}

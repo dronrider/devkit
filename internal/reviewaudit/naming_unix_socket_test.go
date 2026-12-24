@@ -22,6 +22,9 @@ func TestNameUnixSocketWrite(t *testing.T) {
 		{name: "changed mode", route: `profile.Mode = "team"; switch profile.Mode { case "local": return ` + delegated + ` }; return nil`, want: "достижимый вызов"},
 		{name: "TCP dial", dial: `dialer.DialContext(ctx, "tcp", socket)`, want: "Unix"},
 		{name: "replacement connection", beforeWrite: `conn = unrelated`, want: "том же соединении"},
+		{name: "deferred close", beforeWrite: `defer conn.Close()`},
+		{name: "connection closed", beforeWrite: `_ = conn.Close()`, want: "сокет закрывается"},
+		{name: "connection escaped", beforeWrite: `save(conn)`, want: "неизвестной операции"},
 		{name: "unrelated reader", read: `io.ReadAll(io.LimitReader(unrelated, 128))`, want: "тот же сокет"},
 		{name: "unreachable write", beforeWrite: "return nil", want: "достижимый вызов Write"},
 		{name: "write only in another branch", conditionalWrite: true, want: "достижимый вызов Write"},
@@ -41,6 +44,7 @@ func TestNameUnixSocketWrite(t *testing.T) {
 			source, at := nameCurrentProofFixture(t, fmt.Sprintf(`package sample
 import ("context"; "io"; "net")
 var unrelated net.Conn
+func save(net.Conn) {}
 type Profile struct { Mode, Socket string }
 func requestSocket(ctx context.Context, socket string, body []byte) error {
 	dialer := net.Dialer{}

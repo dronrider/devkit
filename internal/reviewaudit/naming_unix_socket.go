@@ -46,6 +46,9 @@ func (g *queryGoSource) checkNameUnixSocketWrite(e Evidence, fn queryFunc, write
 	if !nameUsesObject(response, conn.Obj) {
 		return fmt.Errorf("proof.effect.use: ответ должен читать тот же сокет")
 	}
+	if !g.nameUnixSocketStaysOpen(fn, conn, assignment, write, response) {
+		return fmt.Errorf("proof.effect: сокет закрывается или передаётся неизвестной операции до чтения ответа")
+	}
 	objects := nameProofObjects(pair)
 	if e.Result == "checked" && len(objects) != 0 && !sameObjectName(objects, identifierWords(effect.Path)) {
 		return fmt.Errorf("proof.effect: путь сокета не соответствует объекту в имени")
@@ -53,6 +56,40 @@ func (g *queryGoSource) checkNameUnixSocketWrite(e Evidence, fn queryFunc, write
 	return checkNameWriteWordLinks(pair.Proof.Words, nameWriteLines(e, map[string]bool{
 		w.WriteAt: true, effect.OpenAt: true, use.At: true,
 	}))
+}
+
+func (g *queryGoSource) nameUnixSocketStaysOpen(fn queryFunc, conn *ast.Ident, opened *ast.AssignStmt, write *ast.CallExpr, response ast.Expr) bool {
+	stable := true
+	ast.PreorderStack(fn.node.Body, nil, func(node ast.Node, parents []ast.Node) bool {
+		if !stable || node.End() < opened.End() || node.Pos() >= response.End() {
+			return false
+		}
+		id, ok := node.(*ast.Ident)
+		if !ok || id.Obj != conn.Obj || id == conn || id == response {
+			return true
+		}
+		if len(parents) >= 2 {
+			selector, selected := parents[len(parents)-1].(*ast.SelectorExpr)
+			call, called := parents[len(parents)-2].(*ast.CallExpr)
+			if selected && called && selector.X == id && selector.Sel.Name == "Close" && call.Fun == selector && len(call.Args) == 0 {
+				stable = g.nameJSONStreamCloseDeferred(fn, call, parents)
+				return stable
+			}
+		}
+		if len(parents) >= 3 && id.Pos() > write.End() {
+			assertion, asserted := parents[len(parents)-1].(*ast.TypeAssertExpr)
+			selector, selected := parents[len(parents)-2].(*ast.SelectorExpr)
+			call, called := parents[len(parents)-3].(*ast.CallExpr)
+			if asserted && selected && called && assertion.X == id && selector.X == assertion && selector.Sel.Name == "CloseWrite" && call.Fun == selector && len(call.Args) == 0 {
+				ptr, ok := assertion.Type.(*ast.StarExpr)
+				stable = ok && g.namePackageSelector(fn, ptr.X, "net", "UnixConn")
+				return stable
+			}
+		}
+		stable = false
+		return false
+	})
+	return stable
 }
 
 func (g *queryGoSource) nameStandardSocketDialer(fn queryFunc, call *ast.CallExpr) bool {

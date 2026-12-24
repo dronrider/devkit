@@ -403,7 +403,16 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 				}
 			}
 		}
+		pushRetry := plan.Repeated && opts.Push
+		if pushRetry {
+			opts.Push = false
+		}
 		result.Publication, err = opts.apply(root, result.Paths)
+		if pushRetry && err == nil {
+			var tail string
+			tail, err = pushRecoveredBoard(root)
+			result.Publication += tail
+		}
 		if err != nil {
 			return "", fmt.Errorf("применено, публикация не завершена: %w", err)
 		}

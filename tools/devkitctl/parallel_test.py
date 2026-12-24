@@ -271,13 +271,8 @@ class RunnerDropsPipelineTail(unittest.TestCase):
     """
 
     def test_pipeline_tail_dropped(self):
-        for name in selfcheck.PIPE_ENV_DROP:
-            os.environ[name] = "foreign"
-        try:
+        with mock.patch.dict(os.environ, dict.fromkeys(selfcheck.PIPE_ENV_DROP, "foreign")):
             e = parallel.command_env([sys.executable, "-m", "unittest"])
-        finally:
-            for name in selfcheck.PIPE_ENV_DROP:
-                del os.environ[name]
         leaked = [n for n in selfcheck.PIPE_ENV_DROP if n in e]
         self.assertEqual(leaked, [], "раннер пропустил хвост конвейера")
 

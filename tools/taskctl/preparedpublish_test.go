@@ -240,3 +240,23 @@ func TestRestoreAcceptedSourceTypography(t *testing.T) {
 		}
 	}
 }
+
+func TestPreparedAnswerPinsContentsBeforeCommit(t *testing.T) {
+	root, remote, _, answer, input := applyPublicationFixture(t, "исходник")
+	board, err := os.ReadFile(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeHook(t, root, "post-index-change", "#!/bin/sh\nif test ! -e edited && git ls-files --error-unmatch docs/tasks/XR-009.md >/dev/null 2>&1; then touch edited; echo external >> docs/TASKS.md; fi\n")
+	opts := CommitOpts{Msg: "docs(tasks): XR-008 сохранить подтверждённые файлы", Push: true}
+	if _, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, remote, "show", "main:docs/TASKS.md"); got != strings.TrimSpace(string(board)) {
+		t.Fatal("published external edit")
+	}
+	current, err := os.ReadFile(boardPath(root))
+	if err != nil || !bytes.Equal(current, append(board, []byte("external\n")...)) {
+		t.Fatalf("external edit was lost: %v", err)
+	}
+}

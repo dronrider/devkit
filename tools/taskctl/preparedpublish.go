@@ -278,3 +278,62 @@ func refreshRetryBranch(root, branch string, request draftproposal.ConfirmReques
 	}
 	return nil
 }
+
+// Коммит с перечнем путей перечитывает рабочие файлы. Собираем отдельный
+// индекс из проверенных объектов Git, оставляя поздние правки на диске.
+func commitRepeatedAnswer(root, message string, paths []string, changes []drafttx.Change) (string, error) {
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp("", "taskctl-publication-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dir, "index")}
+	base, err := gitRun(root, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	if _, err = gitRun(root, append([]string{"add", "--"}, paths...)...); err != nil {
+		return "", err
+	}
+	if _, err = gitrun.RunRawEnv(root, []string{"read-tree", base}, env, limit); err != nil {
+		return "", err
+	}
+	for _, change := range changes {
+		hash, err := gitrun.RunInput(root, []string{"hash-object", "--stdin"}, bytes.NewReader(change.After.Data), limit)
+		if err != nil {
+			return "", err
+		}
+		hash = strings.TrimSpace(hash)
+		entry, err := gitRun(root, "ls-files", "--stage", "--", change.Path)
+		if err != nil {
+			return "", err
+		}
+		if !change.After.Exists || entry != "100644 "+hash+" 0\t"+change.Path {
+			return "", fmt.Errorf("содержимое индекса изменилось: %s", change.Path)
+		}
+		args := []string{"update-index", "--add", "--cacheinfo", "100644", hash, change.Path}
+		if _, err = gitrun.RunRawEnv(root, args, env, limit); err != nil {
+			return "", err
+		}
+	}
+	tree, err := gitrun.RunRawEnv(root, []string{"write-tree"}, env, limit)
+	if err != nil {
+		return "", err
+	}
+	if _, err = gitrun.RunRawEnv(root, []string{"commit", "-m", message}, env, limit); err != nil {
+		return "", err
+	}
+	head, err := gitRun(root, "log", "-1", "--format=%H %T %P")
+	if err != nil {
+		return "", err
+	}
+	fields := strings.Fields(head)
+	if len(fields) != 3 || fields[1] != strings.TrimSpace(tree) || fields[2] != base {
+		return "", fmt.Errorf("состав или основание коммита изменились при публикации")
+	}
+	return fields[0], nil
+}

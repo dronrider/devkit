@@ -206,3 +206,37 @@ func TestPreparedAnswerOriginalDraftCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestRestoreAcceptedSourceTypography(t *testing.T) {
+	root := t.TempDir()
+	const source = "XR-008"
+	const original = "1\u20132\n2\u00d73\n"
+	const normalized = "1-2\n2*3\n"
+	path := draftPath(root, source)
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	originalPath := filepath.Join(root, "original.md")
+	if err := os.WriteFile(originalPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, current := range []string{"1-2\n2*4\n", "1-2\n2*3", normalized} {
+		if err := os.WriteFile(path, []byte(current), 0600); err != nil {
+			t.Fatal(err)
+		}
+		err := restoreAcceptedSource(root, source, "key", originalPath, draftproposal.State{Version: 1})
+		want := current
+		if current == normalized {
+			if err != nil {
+				t.Fatal(err)
+			}
+			want = original
+		} else if err == nil {
+			t.Fatalf("accepted changed source %q", current)
+		}
+		got, err := os.ReadFile(path)
+		if err != nil || string(got) != want {
+			t.Fatalf("source after %q: got %q, want %q, err %v", current, got, want, err)
+		}
+	}
+}

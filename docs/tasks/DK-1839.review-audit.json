@@ -22417,6 +22417,197 @@
               "use_expression": "g.assignmentTemplate(fn, entry.Object, words, kind, \u0026source)"
             }
           }
+        },
+        {
+          "object": "tools/agentctl/attest_test.go:64#TestObserverSigningFailureRespectsOverallDeadline",
+          "check": "result",
+          "location": "tools/agentctl/attest_test.go:64",
+          "observation": "Тест возвращает только управление. Код результата классификатора проверяется в условии, ошибка теста печатается через t.Fatalf.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "tools/agentctl/attest.go:321#runAttestBatches",
+          "check": "result",
+          "location": "tools/agentctl/attest.go:359",
+          "observation": "fmt.Sprintf возвращает строку успеха с задачей, подписантом, счётчиком, коммитом и следующим действием. При частичном отказе первый результат пустой, число удачных партий находится в тексте объединённой ошибки.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "run",
+              "Attest",
+              "Batches"
+            ],
+            "actual": "Sprintf",
+            "actual_at": "tools/agentctl/attest.go:359",
+            "proof": {
+              "expression": "fmt.Sprintf(\"%s: проверяющий %s подтвердил %d наблюдений для %s. Дальше taskctl review audit-check %s\", request.Task, runner, confirmed, request.Commit, request.Task)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "run",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest.go:353",
+                    "quote": "confirmed += result.Submitted",
+                    "value": "confirmed",
+                    "text": "Число успехов собирается во время вызовов runner для отдельных партий."
+                  }
+                },
+                {
+                  "word": "Attest",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest.go:359",
+                    "quote": "runner, confirmed",
+                    "value": "confirmed",
+                    "text": "Отчёт сообщает число принятых наблюдений и идентификатор проверяющего."
+                  }
+                },
+                {
+                  "word": "Batches",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest.go:359",
+                    "quote": "runner, confirmed",
+                    "value": "confirmed",
+                    "text": "Строка объединяет число подтверждений всех партий."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Batches",
+            "returned": "fmt.Sprintf возвращает строку успеха с задачей, подписантом, счётчиком, коммитом и следующим действием. При частичном отказе первый результат пустой, число удачных партий находится в тексте объединённой ошибки.",
+            "return_at": "tools/agentctl/attest.go:359",
+            "consumer": "Интеграционная проверка сверяет строчное сообщение с прежним полным выводом команды.",
+            "consumer_at": "tools/agentctl/attest_test.go:165",
+            "flow": {
+              "caller": "tools/agentctl/attest_test.go:151",
+              "call_at": "tools/agentctl/attest_test.go:157",
+              "value": "msg",
+              "use_expression": "msg != want"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:96#publicationAuditFixture",
+          "check": "result",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:152",
+          "observation": "Возвращает корень, путь аудита, HEAD отчёта и candidate. Запись Evidence содержит цель, точку записи, назначение и способ сравнения результата публикации.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "publication",
+              "Audit",
+              "Fixture"
+            ],
+            "actual": "candidate",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:152",
+            "proof": {
+              "expression": "candidate",
+              "type": "Evidence",
+              "words": [
+                {
+                  "word": "publication",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:134",
+                    "quote": "candidate := Evidence{Object: target.Object",
+                    "value": "target.Object",
+                    "text": "Цель на :129 описывает операцию writePath в фикстуре публикации."
+                  }
+                },
+                {
+                  "word": "Audit",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:152",
+                    "quote": "return root, path, report.HeadSHA, candidate",
+                    "value": "candidate",
+                    "text": "Результат Evidence содержит запись для проверки writes в аудите."
+                  }
+                },
+                {
+                  "word": "Fixture",
+                  "role": "source",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:152",
+                    "quote": "return root, path, report.HeadSHA, candidate",
+                    "value": "candidate",
+                    "text": "Возвращаемая запись создана в синтетическом отчёте temp-репозитория."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Audit",
+            "returned": "Возвращает корень, путь аудита, HEAD отчёта и candidate. Запись Evidence содержит цель, точку записи, назначение и способ сравнения результата публикации.",
+            "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:152",
+            "consumer": "В тесте отдельной партии координата из возвращённой записи становится координатой проверки.",
+            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:250",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:235",
+              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:236",
+              "value": "candidate",
+              "use_expression": "candidate.Location"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_template_source.go:12#nameTemplateFromSource",
+          "check": "result",
+          "location": "internal/reviewaudit/naming_template_source.go:12",
+          "observation": "Возвращает заполненное Evidence с признаком пригодности результата. Кандидат для durable JSON проходит проверку checkNameEntry, остальные поддержанные формы подбираются через assignmentTemplate.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Template"
+            ],
+            "actual": "candidate",
+            "actual_at": "internal/reviewaudit/naming_template_source.go:41",
+            "proof": {
+              "expression": "candidate",
+              "type": "Evidence",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_template_source.go:40",
+                    "quote": "candidate, ok := g.durableJSONTemplate(fn, entry.Object, words)",
+                    "value": "entry.Object",
+                    "text": "Имя и объект записи переносятся из исходного шаблона."
+                  }
+                },
+                {
+                  "word": "Template",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_template_source.go:40",
+                    "quote": "candidate, ok := g.durableJSONTemplate(fn, entry.Object, words)",
+                    "value": "g.durableJSONTemplate(fn, entry.Object, words)",
+                    "text": "Возвращает заполненный кандидат для автоматической подстановки."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Template",
+            "returned": "candidate типа Evidence и признак успешной проверки",
+            "return_at": "internal/reviewaudit/naming_template_source.go:41",
+            "consumer": "EvidenceTemplates подменяет пустой шаблон заполненным только при ok.",
+            "consumer_at": "internal/reviewaudit/template.go:68",
+            "flow": {
+              "caller": "internal/reviewaudit/template.go:12",
+              "call_at": "internal/reviewaudit/template.go:67",
+              "value": "candidate",
+              "use_expression": "candidate"
+            }
+          }
         }
       ],
       "files": [

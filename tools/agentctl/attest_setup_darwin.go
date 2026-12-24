@@ -25,7 +25,7 @@ func setupRuntimeServicePaths(s *runtimeService, project string) (string, string
 
 func darwinRuntimeLabel(s runtimeService) string { return "ru.devkit." + s.Runner }
 
-func setupRuntimeFiles(s runtimeService, binary, account, conf, _, manager string) []runtimeSetupFile {
+func runtimeSetupFiles(s runtimeService, binary, account, conf, _, manager string) []runtimeSetupFile {
 	var args bytes.Buffer
 	for _, arg := range []string{binary, "attest-serve", conf} {
 		args.WriteString("<string>")

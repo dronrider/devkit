@@ -63,7 +63,7 @@ func requestManagedRuntime(ctx context.Context, profile reviewaudit.RuntimeClien
 		return nil, err
 	}
 	if err := reviewaudit.CheckRuntimeAttestation(response.Evidence, reviewaudit.RuntimeAttestation{
-		Project: req.Project, Assignment: req.Assignment, Session: response.Session,
+		Project: req.ProjectID, Assignment: req.Assignment, Session: response.Session,
 	}); err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func runtimeProbeExchange(profile reviewaudit.RuntimeClient, identitySocket stri
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)
 	defer cancel()
-	req := runtimeRequest{Project: profile.Project, Assignment: assignment, Role: roleReview, Probe: true}
+	req := runtimeRequest{ProjectID: profile.Project, Assignment: assignment, Role: roleReview, Probe: true}
 	body, err := managedRuntimeExchange(ctx, profile, identitySocket, req)
 	if err != nil {
 		return nil, binding, err
@@ -106,11 +106,11 @@ func runtimeProbeExchange(profile reviewaudit.RuntimeClient, identitySocket stri
 		return nil, binding, err
 	}
 	req.Task, req.Commit = reviewaudit.RuntimeProbeTask, response.Commit
-	if _, err := checkedRuntimeResponse(req, body, nil); err != nil {
+	if err := checkRuntimeResponseBinding(req, response, nil); err != nil {
 		return nil, binding, err
 	}
 	binding = reviewaudit.RuntimeAttestation{
-		Project: req.Project, Assignment: req.Assignment, Session: response.Session, Probe: true,
+		Project: req.ProjectID, Assignment: req.Assignment, Session: response.Session, Probe: true,
 	}
 	return response.Evidence, binding, nil
 }

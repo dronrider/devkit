@@ -334,7 +334,7 @@ func main() {
 		dir := fs.String("C", gdir, "стартовая директория")
 		optional := fs.Bool("if-configured", false, "проверить только подключённый проект")
 		probe := fs.Bool("probe", false, "прогнать одноразовую проверку готовности через службу")
-		activeOnly := fs.Bool("active-only", false, "для профиля local пропустить остановленную службу")
+		activeOnly := fs.Bool("active-only", false, "для автоматически установленного local требовать активный сокет systemd или службу launchd")
 		pos := frame.ParseArgs(fs, args[1:])
 		needArgs(pos, 0, 0, "attest-status [--if-configured | --probe] [--active-only]")
 		if *probe && *optional {

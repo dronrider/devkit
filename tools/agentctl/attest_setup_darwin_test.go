@@ -17,7 +17,7 @@ func TestAttestDarwinLaunchDaemonUsesDedicatedIdentity(t *testing.T) {
 		len(s.Socket) >= 104 || strings.HasPrefix(s.Socket, s.State+"/") {
 		t.Fatalf("каталоги службы: %+v, %s, %s", s, manager, socketDir)
 	}
-	files := setupRuntimeFiles(s, "/path/with & spaces/agentctl", "dkrt-fixture", "/etc/devkit/project.json", "developer", manager)
+	files := runtimeSetupFiles(s, "/path/with & spaces/agentctl", "dkrt-fixture", "/etc/devkit/project.json", "developer", manager)
 	if len(files) != 1 || filepath.Base(files[0].path) != "ru.devkit.devkit-rt-fixture.plist" {
 		t.Fatalf("plist службы: %+v", files)
 	}

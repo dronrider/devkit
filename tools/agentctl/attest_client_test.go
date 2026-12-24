@@ -19,10 +19,10 @@ import (
 
 func TestManagedAttestationBindsResponseToRequest(t *testing.T) {
 	req := runtimeRequest{
-		Project: "project", Assignment: "next", Role: roleReview, Task: "XR-1", Commit: strings.Repeat("a", 40),
+		ProjectID: "project", Assignment: "next", Role: roleReview, Task: "XR-1", Commit: strings.Repeat("a", 40),
 	}
 	reply := runtimeResponse{
-		Project: req.Project, Assignment: req.Assignment, Role: req.Role, Task: req.Task, Commit: req.Commit,
+		ProjectID: req.ProjectID, Assignment: req.Assignment, Role: req.Role, Task: req.Task, Commit: req.Commit,
 		Session: "observer-fixture", Evidence: json.RawMessage(`[{"object":"fixture"}]`),
 	}
 	encode := func(r runtimeResponse) []byte {
@@ -40,7 +40,7 @@ func TestManagedAttestationBindsResponseToRequest(t *testing.T) {
 		name string
 		edit func(*runtimeResponse)
 	}{
-		{"проект", func(r *runtimeResponse) { r.Project = "other-project" }},
+		{"проект", func(r *runtimeResponse) { r.ProjectID = "other-project" }},
 		{"задача", func(r *runtimeResponse) { r.Task = "XR-2" }},
 		{"ревизия", func(r *runtimeResponse) { r.Commit = strings.Repeat("b", 40) }},
 		{"назначение", func(r *runtimeResponse) { r.Assignment = "old" }},
@@ -85,7 +85,7 @@ func TestManagedAttestationUsesLocalSocket(t *testing.T) {
 		finished <- answerRuntimeTestRequest(listener, deadline)
 	}()
 	req := runtimeRequest{
-		Project: strings.Repeat("a", 64), Assignment: "10000000-1111-4111-8111-111111111111",
+		ProjectID: strings.Repeat("a", 64), Assignment: "10000000-1111-4111-8111-111111111111",
 		Role: roleReview, Task: "XR-1", Commit: strings.Repeat("a", 40),
 	}
 	ctx, cancel := context.WithDeadline(context.Background(), deadline)
@@ -158,7 +158,7 @@ func answerRuntimeTestRequest(listener *net.UnixListener, deadline time.Time) er
 	}
 	const session = "20000000-2222-4222-8222-222222222222"
 	binding, err := json.Marshal(reviewaudit.RuntimeAttestation{
-		Project: req.Project, Assignment: req.Assignment, Session: session,
+		Project: req.ProjectID, Assignment: req.Assignment, Session: session,
 	})
 	if err != nil {
 		return err
@@ -166,7 +166,7 @@ func answerRuntimeTestRequest(listener *net.UnixListener, deadline time.Time) er
 	evidence := fmt.Sprintf(`[{"object":"socket-fixture","object_comparison":{"proof":{"runtime":{"payload":%q}}}}]`,
 		`{"managed_assignment":`+string(binding)+"}")
 	return json.NewEncoder(conn).Encode(runtimeResponse{
-		Project: req.Project, Assignment: req.Assignment, Role: req.Role, Task: req.Task, Commit: req.Commit,
+		ProjectID: req.ProjectID, Assignment: req.Assignment, Role: req.Role, Task: req.Task, Commit: req.Commit,
 		Session: session, Evidence: json.RawMessage(evidence),
 	})
 }

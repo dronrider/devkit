@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/reviewaudit"
 )
 
 func TestSpendPeekPreservesGoalCarrier(t *testing.T) {
@@ -437,9 +440,29 @@ func quotaAgeMinutes(t *testing.T, out string) int {
 }
 
 func TestAttestRequiresIndependentObserver(t *testing.T) {
-	root := writeBoard(t)
-	_, err := loadRuntimePolicy(t.TempDir(), root)
-	if err == nil || !strings.Contains(err.Error(), ".devkit/style-runtime.json") {
-		t.Fatalf("ожидали указание на настройку наблюдателя, получено %v", err)
+	root := t.TempDir()
+	standards := repoRoot(t)
+	board := filepath.Join(root, "docs", "TASKS.md")
+	if err := os.MkdirAll(filepath.Dir(board), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(board, []byte(strings.ReplaceAll(sampleBoard, "T-002", reviewaudit.RuntimeProbeTask)), 0644); err != nil {
+		t.Fatal(err)
+	}
+	waitGit(t, root, "init", "--quiet", "--template=")
+	waitGit(t, root, "add", "--", "docs/TASKS.md")
+	if _, _, err := reviewaudit.PrepareRuntimeProbe(root, standards); err != nil {
+		t.Fatal(err)
+	}
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), binary, "--test-command", "-C", root, "attest", reviewaudit.RuntimeProbeTask)
+	cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "DEVKIT_HOME="+standards)
+	out, err := cmd.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 1 || !strings.Contains(string(out), ".devkit/style-runtime.json") {
+		t.Fatalf("ожидали ошибку настройки наблюдателя из CLI, получено %v %s", err, out)
 	}
 }

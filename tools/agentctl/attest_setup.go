@@ -22,7 +22,7 @@ type localRuntimeSetup struct {
 	Origin         string `json:"origin"`
 	Source         string `json:"source"`
 	Standards      string `json:"standards"`
-	Prefix         string `json:"task_prefix"`
+	TaskPrefix     string `json:"task_prefix"`
 	User           string `json:"user"`
 	Checkout       string `json:"checkout"`
 	MaxAssignments int    `json:"max_assignments,omitempty"`
@@ -64,7 +64,7 @@ func setupLocalRuntime(body []byte) error {
 	if !filepath.IsAbs(setup.Checkout) {
 		return errors.New("checkout: укажите абсолютный путь к рабочему клону")
 	}
-	if !servicePrefix.MatchString(setup.Prefix) {
+	if !serviceTaskPrefix.MatchString(setup.TaskPrefix) {
 		return errors.New("task_prefix: начните префикс с заглавной латинской буквы, затем используйте до 15 таких букв или цифр")
 	}
 	binary, err := os.Executable()
@@ -72,7 +72,7 @@ func setupLocalRuntime(body []byte) error {
 		return err
 	}
 	binary, err = filepath.EvalSymlinks(binary)
-	if err != nil || !validRuntimeSetupExecutable(binary) || checkProtectedRuntimePath(binary, false) != nil {
+	if err != nil || !validRuntimeSetupExecutable(binary) || checkProtectedRuntimePath(binary, runtimeRegularFile) != nil {
 		return errors.New("для установки используйте релизный agentctl из каталога администратора")
 	}
 	if err := checkRuntimeStandards(setup.Standards); err != nil {
@@ -93,12 +93,12 @@ func setupLocalRuntime(body []byte) error {
 	name := "devkit-rt-" + project[:16]
 	account := "dkrt-" + project[:16]
 	s := runtimeService{
-		Origin: setup.Origin, Source: setup.Source, Standards: setup.Standards, Prefix: setup.Prefix, Runner: name,
+		Origin: setup.Origin, Source: setup.Source, Standards: setup.Standards, TaskPrefix: setup.TaskPrefix, Runner: name,
 		RequesterUID:   &allowedUID,
 		MaxAssignments: setup.MaxAssignments,
 	}
 	manager, socketDir := setupRuntimeServicePaths(&s, project)
-	if err := checkProtectedRuntimePath(manager, true); err != nil {
+	if err := checkProtectedRuntimePath(manager, runtimeDirectory); err != nil {
 		return fmt.Errorf("установка требует защищённого каталога системных служб: %w", err)
 	}
 	etc, err := filepath.EvalSymlinks("/etc")
@@ -111,7 +111,7 @@ func setupLocalRuntime(body []byte) error {
 		if err := os.Mkdir(dir, 0755); err != nil && !errors.Is(err, os.ErrExist) {
 			return err
 		}
-		if err := checkProtectedRuntimePath(dir, true); err != nil {
+		if err := checkProtectedRuntimePath(dir, runtimeDirectory); err != nil {
 			return err
 		}
 	}
@@ -128,7 +128,7 @@ func setupLocalRuntime(body []byte) error {
 	if err != nil {
 		return err
 	}
-	files := append([]runtimeSetupFile{{configPath, config}}, setupRuntimeFiles(s, binary, account, configPath, setup.User, manager)...)
+	files := append([]runtimeSetupFile{{configPath, config}}, runtimeSetupFiles(s, binary, account, configPath, setup.User, manager)...)
 	for _, file := range files {
 		if _, err := checkRuntimeSetupFile(file.path, file.body); err != nil {
 			return err
@@ -231,7 +231,7 @@ func verifyRuntimeSetup(profile reviewaudit.RuntimeClient, signers []byte) error
 
 func checkRuntimeSetupFile(path string, data []byte) (bool, error) {
 	if _, err := os.Lstat(path); err == nil {
-		if err := checkProtectedRuntimePath(path, false); err != nil {
+		if err := checkProtectedRuntimePath(path, runtimeRegularFile); err != nil {
 			return false, err
 		}
 		current, err := os.ReadFile(path)

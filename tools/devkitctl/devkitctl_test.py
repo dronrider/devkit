@@ -9,6 +9,8 @@ import os
 import platform
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -17,6 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 import devkitctl
+import loadmark
 import selfcheck
 from testenv import (BINARY_STUB, BREW_STUB, GO_STUB, SandboxCase, build, executable,
                      fake_home, git, git_init, go_cache_env, harness, read, rules, run,
@@ -114,12 +117,16 @@ class RuntimeProfileStatusTest(unittest.TestCase):
 
     @mock.patch.object(devkitctl.shutil, "which", return_value="/bin/agentctl")
     @mock.patch.object(devkitctl.subprocess, "run")
-    def test_profile_status_bounds_time(self, run_profile, _):
-        run_profile.side_effect = devkitctl.subprocess.TimeoutExpired("agentctl", 8)
-        findings, status = devkitctl.check_runtime_profile(Path("/project"), probe=True)
-        self.assertEqual(len(findings), 1)
-        self.assertIn("не удалось выполнить", findings[0])
-        self.assertEqual(status, "")
+    def test_profile_status_distinguishes_timeout_from_launch_error(self, run_profile, _):
+        for failure, expected in (
+            (subprocess.TimeoutExpired("agentctl", 25), "agentctl attest-status не завершился за 25 с"),
+            (PermissionError("отказ в запуске"), "не удалось выполнить agentctl attest-status: отказ в запуске"),
+        ):
+            with self.subTest(failure=failure):
+                run_profile.side_effect = failure
+                findings, status = devkitctl.check_runtime_profile(Path("/project"), probe=True)
+                self.assertEqual(findings, [f"независимая проверка: {expected}"])
+                self.assertEqual(status, "")
 
     @mock.patch.object(devkitctl.os, "geteuid", return_value=501)
     @mock.patch.object(devkitctl, "protected_admin_agentctl", return_value=Path("/admin/agentctl"))
@@ -199,7 +206,7 @@ class RuntimeProfileStatusTest(unittest.TestCase):
     @mock.patch.object(devkitctl, "check_runtime_profile", return_value=([], "проба прошла"))
     @mock.patch.object(devkitctl.subprocess, "run")
     @mock.patch.object(devkitctl, "project_root")
-    def test_team_setup_checks_signed_probe_as_developer(self, find_root, run, probe, *_):
+    def test_team_setup_invokes_install_and_requests_probe(self, find_root, run, probe, *_):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             bundle = root / "team.json"
@@ -224,6 +231,36 @@ class RuntimeProfileStatusTest(unittest.TestCase):
             run.return_value = mock.Mock(returncode=0, stdout="current\0")
             self.assertEqual(devkitctl.setup_runtime_project(root, "team", bundle, "/usr/bin/git"), 1)
             self.assertEqual(run.call_count, 1)
+
+    @loadmark.wall_clock
+    def test_runtime_setup_rejects_fifo_without_writer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = git_init(Path(directory) / "project")
+            bundle = root / "bundle.json"
+            os.mkfifo(bundle)
+            completed = subprocess.run(
+                [sys.executable, devkitctl.__file__, "runtime-setup", "-C", str(root), "--mode", "team",
+                 "--config", str(bundle), "--admin-agentctl", "/usr/bin/git"],
+                capture_output=True, text=True, timeout=10)
+            self.assertEqual(completed.returncode, 1, completed.stderr)
+            self.assertIn("комплект независимой проверки должен быть обычным файлом", completed.stderr)
+
+    @mock.patch.object(devkitctl, "log_run")
+    def test_runtime_setup_reports_symlink_loop(self, log_run):
+        with tempfile.TemporaryDirectory() as directory:
+            root = git_init(Path(directory) / "project")
+            loop = root / "loop"
+            loop.symlink_to(loop.name)
+            bundle = root / "bundle.json"
+            bundle.write_text("{}", encoding="utf-8")
+            for config, agentctl in ((loop, "/usr/bin/git"), (bundle, loop)):
+                with self.subTest(config=config, agentctl=agentctl), redirect_stderr(io.StringIO()) as error:
+                    self.assertEqual(devkitctl.main([
+                        "runtime-setup", "-C", str(root), "--mode", "team",
+                        "--config", str(config), "--admin-agentctl", str(agentctl),
+                    ]), 1)
+                    self.assertIn(f"циклическая символьная ссылка: {loop}", error.getvalue())
+                    self.assertNotIn("Traceback", error.getvalue())
 
 
 class NewProjectTest(SandboxCase):

@@ -182,6 +182,7 @@
 Выход 0 всё в порядке, 1 есть находки, 2 ошибка запуска.
 """
 import argparse
+import errno
 import hashlib
 import board
 import build
@@ -211,6 +212,7 @@ import runtrees
 import say
 import selfcheck
 import shutil
+import stat
 import subprocess
 import sys
 import testrun
@@ -3101,15 +3103,27 @@ def check_runtime_profile(root, *, probe, agentctl=None, active_only=False):
         proc = subprocess.run(args,
                               cwd=root, capture_output=True, text=True,
                               timeout=25 if probe else 8)
-    except (OSError, subprocess.TimeoutExpired):
-        return ["независимая проверка: не удалось выполнить agentctl attest-status"], ""
+    except subprocess.TimeoutExpired as error:
+        return [f"независимая проверка: agentctl attest-status не завершился за {error.timeout} с"], ""
+    except OSError as error:
+        return [f"независимая проверка: не удалось выполнить agentctl attest-status: {error}"], ""
     if proc.returncode:
         return [proc.stderr.strip() or "независимая проверка: причина отказа не указана"], ""
     return [], proc.stdout.strip()
 
 
+def resolve_runtime_path(path, *, strict=True):
+    try:
+        return path.resolve(strict=strict)
+    except (OSError, RuntimeError) as error:
+        # Python до 3.13 сообщает о цикле через RuntimeError.
+        if isinstance(error, OSError) and error.errno != errno.ELOOP:
+            raise
+        raise ValueError(f"циклическая символьная ссылка: {path}") from error
+
+
 def protected_admin_agentctl(path):
-    executable = Path(path).expanduser().resolve(strict=True)
+    executable = resolve_runtime_path(Path(path).expanduser())
     permissions = (p.stat() for p in (executable, *executable.parents))
     if not executable.is_file() or any(info.st_uid != 0 or info.st_mode & 0o022 for info in permissions):
         raise ValueError("нужен релизный agentctl из каталога администратора")
@@ -3158,7 +3172,7 @@ def setup_runtime_project(start, mode, config, admin_agentctl):
         return 2
     try:
         executable = protected_admin_agentctl(admin_agentctl)
-        bundle = Path(config).expanduser().resolve(strict=True)
+        bundle = resolve_runtime_path(Path(config).expanduser())
         checksum = runtime_setup_bundle_checksum(root, mode, bundle)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         print(f"независимая проверка: {e}", file=sys.stderr)
@@ -3187,7 +3201,10 @@ def setup_runtime_project(start, mode, config, admin_agentctl):
 
 def runtime_setup_bundle_checksum(root, mode, bundle):
     """Проверить комплект для клона и вернуть SHA-256 принятых байтов."""
-    with bundle.open("rb") as source:
+    with open(bundle, "rb", opener=lambda path, flags: os.open(
+            path, flags | os.O_NONBLOCK | os.O_NOFOLLOW)) as source:
+        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+            raise ValueError("комплект независимой проверки должен быть обычным файлом")
         body = source.read(128 * 1024 + 1)
     if len(body) > 128 * 1024:
         raise ValueError("комплект независимой проверки слишком большой")
@@ -3201,7 +3218,8 @@ def runtime_setup_bundle_checksum(root, mode, bundle):
         raise ValueError("origin комплекта не совпадает с origin выбранного клона")
     if mode == "local":
         checkout = data.get("checkout", "")
-        if not isinstance(checkout, str) or not Path(checkout).is_absolute() or Path(checkout).resolve() != root.resolve():
+        if (not isinstance(checkout, str) or not Path(checkout).is_absolute()
+                or resolve_runtime_path(Path(checkout), strict=False) != root.resolve()):
             raise ValueError("checkout комплекта не совпадает с выбранным клоном")
     else:
         profile = data.get("profile")
@@ -3459,16 +3477,16 @@ def doctor(start, fix=False, runtime=False, admin_agentctl="/usr/local/bin/agent
         findings += cf
         fixed += cd
         runtime_root = Path(clone) if clone else root
-        repair_findings, repaired = [], ""
+        repair_findings, repair_message = [], ""
         runtime_fix = fix and os.path.lexists("/etc/devkit/style-services")
         if runtime_fix:
-            repair_findings, repaired = repair_runtime_profile(runtime_root, admin_agentctl)
+            repair_findings, repair_message = repair_runtime_profile(runtime_root, admin_agentctl)
             findings += repair_findings
-            if repaired:
-                fixed.append(repaired)
-        if not repair_findings and not repaired and (runtime or os.path.lexists("/etc/devkit/style-runtime")):
-            cf, status = check_runtime_profile(runtime_root, probe=runtime, active_only=runtime_fix)
-            findings += cf
+            if repair_message:
+                fixed.append(repair_message)
+        if not repair_findings and not repair_message and (runtime or os.path.lexists("/etc/devkit/style-runtime")):
+            profile_findings, status = check_runtime_profile(runtime_root, probe=runtime, active_only=runtime_fix)
+            findings += profile_findings
             if status:
                 print(status)
     for m in fixed:

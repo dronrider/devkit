@@ -28,7 +28,7 @@ type runtimePolicy struct {
 }
 
 type runtimeRequest struct {
-	Project    string                      `json:"project,omitempty"`
+	ProjectID  string                      `json:"project,omitempty"`
 	Probe      bool                        `json:"probe,omitempty"`
 	Assignment string                      `json:"assignment"`
 	Role       string                      `json:"role"`
@@ -41,7 +41,7 @@ type runtimeRequest struct {
 }
 
 type runtimeResponse struct {
-	Project    string          `json:"project,omitempty"`
+	ProjectID  string          `json:"project,omitempty"`
 	Task       string          `json:"task,omitempty"`
 	Commit     string          `json:"commit,omitempty"`
 	Assignment string          `json:"assignment"`
@@ -167,24 +167,28 @@ func checkedRuntimeResponse(a runtimeRequest, out []byte, authors []stage.Author
 	if err := decodeRuntimeJSON(out, &r); err != nil {
 		return r, err
 	}
-	if r.Error != "" && a.Project != "" {
-		return r, fmt.Errorf("независимая проверка: %s", r.Error)
+	return r, checkRuntimeResponseBinding(a, r, authors)
+}
+
+func checkRuntimeResponseBinding(a runtimeRequest, r runtimeResponse, authors []stage.Author) error {
+	if r.Error != "" && a.ProjectID != "" {
+		return fmt.Errorf("независимая проверка: %s", r.Error)
 	}
 	if a.Role != roleReview || a.Assignment == "" || r.Assignment != a.Assignment || r.Role != roleReview || strings.TrimSpace(r.Session) == "" {
-		return r, errors.New("нет ответа независимой сессии на текущее назначение ревью")
+		return errors.New("нет ответа независимой сессии на текущее назначение ревью")
 	}
-	if a.Project != "" && (r.Project != a.Project || r.Task != a.Task || r.Commit != a.Commit) {
-		return r, errors.New("ответ службы относится к другому проекту, задаче или ревизии")
+	if a.ProjectID != "" && (r.ProjectID != a.ProjectID || r.Task != a.Task || r.Commit != a.Commit) {
+		return errors.New("ответ службы относится к другому проекту, задаче или ревизии")
 	}
 	if r.Session != strings.TrimSpace(r.Session) || r.Session == sessions.Own() {
-		return r, errors.New("необходима отдельная сессия ревью")
+		return errors.New("необходима отдельная сессия ревью")
 	}
 	for _, author := range authors {
 		if author.Session == r.Session {
-			return r, errors.New("автор задачи не может подтвердить собственный прогон")
+			return errors.New("автор задачи не может подтвердить собственный прогон")
 		}
 	}
-	return r, nil
+	return nil
 }
 
 func signRuntimePayload(ctx context.Context, key, socket string, data []byte) (string, error) {
@@ -261,7 +265,7 @@ func cmdAttest(root, id, signingSocket string) (string, error) {
 	var result reviewaudit.NameEvidenceBatchResult
 	runner := policy.Runner
 	if client != nil {
-		req.Project, runner = client.Project, client.Runner
+		req.ProjectID, runner = client.Project, client.Runner
 		packet, err := requestManagedRuntime(ctx, *client, signingSocket, req, authors)
 		if err != nil {
 			return "", err

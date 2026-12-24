@@ -208,11 +208,11 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 		return out, nil
 	}
 	kill := func() {
+		group := cmd.Process.Pid
 		if sharedGroup {
-			_ = cmd.Process.Kill()
-		} else {
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			group = os.Getpid()
 		}
+		_ = syscall.Kill(-group, syscall.SIGKILL)
 		<-done
 	}
 	// Нулевой канал в select блокирует навсегда, поэтому снятый предел и

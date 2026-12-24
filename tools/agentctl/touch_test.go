@@ -28,6 +28,11 @@ import (
 // тест без подмены дома оставлял бы след в боевом каталоге, который при
 // параллельном прогоне пакетов ловил сторож соседа (DK-911).
 func TestMain(m *testing.M) {
+	if len(os.Args) > 1 && os.Args[1] == "--test-command" {
+		os.Args = append(os.Args[:1], os.Args[2:]...)
+		main()
+		os.Exit(0)
+	}
 	if runtimeObservationWorkerCLI(os.Args[1:]) {
 		os.Exit(0)
 	}

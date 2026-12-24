@@ -27,6 +27,7 @@ import (
 
 const (
 	maxRuntimeRequest             = 128 << 10
+	maxRuntimeTargets             = 128
 	runtimeServiceTimeout         = 25 * time.Minute
 	runtimeSourceTimeout          = 30 * time.Second
 	maxRuntimeTreeBytes           = 128 << 20
@@ -40,7 +41,7 @@ type runtimeService struct {
 	Origin         string  `json:"origin"`
 	Source         string  `json:"source"`
 	Standards      string  `json:"standards"`
-	Prefix         string  `json:"task_prefix"`
+	TaskPrefix     string  `json:"task_prefix"`
 	State          string  `json:"state"`
 	Socket         string  `json:"socket"`
 	Runner         string  `json:"runner"`
@@ -131,11 +132,11 @@ func readRuntimeBundle(file string) ([]byte, error) {
 }
 
 var (
-	servicePrincipal = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
-	servicePrefix    = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
-	serviceTask      = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}-[0-9]{1,12}$`)
-	serviceCommit    = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
-	serviceNonce     = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+	servicePrincipal  = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
+	serviceTaskPrefix = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
+	serviceTask       = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}-[0-9]{1,12}$`)
+	serviceCommit     = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
+	serviceNonce      = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 )
 
 func (s runtimeService) projectID() string      { return reviewaudit.RuntimeProjectID(s.Origin) }
@@ -146,7 +147,7 @@ func readRuntimeServiceConfig(path string) (runtimeService, error) {
 	if os.Geteuid() == 0 {
 		return s, errors.New("запускайте службу независимой проверки под отдельной непривилегированной учётной записью")
 	}
-	if err := checkProtectedRuntimePath(path, false); err != nil {
+	if err := checkProtectedRuntimePath(path, runtimeRegularFile); err != nil {
 		return s, fmt.Errorf("настройка службы: %w", err)
 	}
 	file, err := os.Open(path)
@@ -167,7 +168,7 @@ func readRuntimeServiceConfig(path string) (runtimeService, error) {
 	if s.Origin == "" || strings.TrimSpace(s.Origin) != s.Origin || strings.ContainsAny(s.Origin, "\x00\r\n") {
 		return s, errors.New("origin: укажите точное значение origin проекта")
 	}
-	if !servicePrefix.MatchString(s.Prefix) {
+	if !serviceTaskPrefix.MatchString(s.TaskPrefix) {
 		return s, errors.New("task_prefix: начните префикс с заглавной латинской буквы, затем используйте до 15 таких букв или цифр")
 	}
 	if !servicePrincipal.MatchString(s.Runner) {
@@ -178,13 +179,13 @@ func readRuntimeServiceConfig(path string) (runtimeService, error) {
 	}
 	for _, item := range []struct {
 		name, path string
-		dir        bool
+		kind       runtimePathKind
 	}{
-		{"state", s.State, true},
-		{"standards", s.Standards, true},
-		{"socket", filepath.Dir(s.Socket), true},
+		{"state", s.State, runtimeDirectory},
+		{"standards", s.Standards, runtimeDirectory},
+		{"socket", filepath.Dir(s.Socket), runtimeDirectory},
 	} {
-		if err := checkProtectedRuntimePath(item.path, item.dir); err != nil {
+		if err := checkProtectedRuntimePath(item.path, item.kind); err != nil {
 			return s, fmt.Errorf("%s: %w", item.name, err)
 		}
 	}
@@ -218,7 +219,7 @@ func checkRuntimeSource(source string) error {
 
 func checkRuntimeStandards(root string) error {
 	for _, name := range []string{"RULES.architecture.md", "RULES.style.md", "RULES.md"} {
-		if err := checkProtectedRuntimePath(filepath.Join(root, name), false); err != nil {
+		if err := checkProtectedRuntimePath(filepath.Join(root, name), runtimeRegularFile); err != nil {
 			return fmt.Errorf("standards: %w", err)
 		}
 	}
@@ -226,7 +227,7 @@ func checkRuntimeStandards(root string) error {
 }
 
 func checkRuntimeMirror(root string) error {
-	if err := checkProtectedRuntimePath(root, true); err != nil {
+	if err := checkProtectedRuntimePath(root, runtimeDirectory); err != nil {
 		return err
 	}
 	if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
@@ -278,7 +279,14 @@ func checkRuntimeMirror(root string) error {
 	return nil
 }
 
-func checkProtectedRuntimePath(path string, dir bool) error {
+type runtimePathKind os.FileMode
+
+const (
+	runtimeRegularFile runtimePathKind = 0
+	runtimeDirectory   runtimePathKind = runtimePathKind(os.ModeDir)
+)
+
+func checkProtectedRuntimePath(path string, kind runtimePathKind) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return errors.New("нужен абсолютный путь")
 	}
@@ -289,16 +297,15 @@ func checkProtectedRuntimePath(path string, dir bool) error {
 	if path != resolved {
 		return errors.New("используйте физический путь без ссылок")
 	}
-	for name, wantDir := resolved, dir; ; name, wantDir = filepath.Dir(name), true {
+	for name, wantKind := resolved, kind; ; name, wantKind = filepath.Dir(name), runtimeDirectory {
 		info, err := os.Lstat(name)
 		if err != nil {
 			return err
 		}
 		uid := info.Sys().(*syscall.Stat_t).Uid
 		protected := info.Mode().Perm()&0022 == 0 ||
-			(wantDir && name != resolved && uid == 0 && info.Mode()&os.ModeSticky != 0)
-		kind := (wantDir && info.IsDir()) || (!wantDir && info.Mode().IsRegular())
-		if !kind || !protected || (uid != 0 && uid != uint32(os.Geteuid())) {
+			(wantKind == runtimeDirectory && name != resolved && uid == 0 && info.Mode()&os.ModeSticky != 0)
+		if runtimePathKind(info.Mode().Type()) != wantKind || !protected || (uid != 0 && uid != uint32(os.Geteuid())) {
 			return errors.New("файл и каталог должны быть защищены от записи автора")
 		}
 		if name == filepath.Dir(name) {
@@ -316,7 +323,7 @@ func readRuntimeRequest(input io.Reader) ([]byte, error) {
 }
 
 func (s runtimeService) validate(req runtimeRequest) error {
-	if req.Project != s.projectID() || req.Role != roleReview || !serviceNonce.MatchString(req.Assignment) {
+	if req.ProjectID != s.projectID() || req.Role != roleReview || !serviceNonce.MatchString(req.Assignment) {
 		return errors.New("назначение не относится к проекту и роли review")
 	}
 	if req.Probe {
@@ -325,11 +332,11 @@ func (s runtimeService) validate(req runtimeRequest) error {
 		}
 		return nil
 	}
-	if !serviceTask.MatchString(req.Task) || !strings.HasPrefix(req.Task, s.Prefix+"-") || !serviceCommit.MatchString(req.Commit) {
+	if !serviceTask.MatchString(req.Task) || !strings.HasPrefix(req.Task, s.TaskPrefix+"-") || !serviceCommit.MatchString(req.Commit) {
 		return errors.New("неверные задача или полный SHA")
 	}
-	if len(req.Targets) == 0 || len(req.Targets) > 128 {
-		return errors.New("нужны открытые цели writes/result, максимум 128 за прогон")
+	if len(req.Targets) == 0 || len(req.Targets) > maxRuntimeTargets {
+		return fmt.Errorf("нужны открытые цели writes/result, максимум %d за прогон", maxRuntimeTargets)
 	}
 	seen := make(map[reviewaudit.RuntimeTarget]bool, len(req.Targets))
 	for _, target := range req.Targets {
@@ -408,13 +415,13 @@ func (s runtimeService) finishObservation(ctx context.Context, tree string, req 
 		return runtimeResponse{}, err
 	}
 	signed, err := reviewaudit.SignManagedRuntime(tree, s.Standards, req.Task, req.Commit, s.Runner, req.Targets,
-		reviewaudit.RuntimeAttestation{Project: req.Project, Assignment: req.Assignment, Session: session, Probe: req.Probe},
+		reviewaudit.RuntimeAttestation{Project: req.ProjectID, Assignment: req.Assignment, Session: session, Probe: req.Probe},
 		packet, func(data []byte) (string, error) { return s.sign(ctx, data) })
 	if err != nil {
 		return runtimeResponse{}, err
 	}
 	return runtimeResponse{
-		Project: req.Project, Task: req.Task, Commit: req.Commit, Assignment: req.Assignment,
+		ProjectID: req.ProjectID, Task: req.Task, Commit: req.Commit, Assignment: req.Assignment,
 		Role: req.Role, Session: session, Evidence: signed,
 	}, nil
 }

@@ -18,7 +18,7 @@ func setupRuntimeServicePaths(s *runtimeService, project string) (string, string
 	return "/etc/systemd/system", ""
 }
 
-func setupRuntimeFiles(s runtimeService, binary, account, conf, requester, manager string) []runtimeSetupFile {
+func runtimeSetupFiles(s runtimeService, binary, account, conf, requester, manager string) []runtimeSetupFile {
 	service, socket := runtimeLocalUnits(s, binary, account, conf, requester)
 	return []runtimeSetupFile{
 		{filepath.Join(manager, s.Runner+".service"), []byte(service)},

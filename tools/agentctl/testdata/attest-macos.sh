@@ -85,12 +85,12 @@ func CreateNote(value string) string {
     return "note:" + value
 }
 
-func useNote(value string) string {
+func passNote(value string) string {
     return value
 }
 
 func dispatch(input string) string {
-    return useNote(CreateNote(input))
+    return passNote(CreateNote(input))
 }
 EOF
 /usr/bin/git add .

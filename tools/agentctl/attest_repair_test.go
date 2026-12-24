@@ -146,7 +146,7 @@ func runtimeRepairFixture(t *testing.T) (localRuntimeRepair, runtimeService, str
 	}
 	repair := localRuntimeRepair{settings: filepath.Join(root, "devkit"), owner: uint32(os.Geteuid())}
 	uid := uint32(501)
-	service := runtimeService{Origin: "https://example.invalid/review", Prefix: "XR", RequesterUID: &uid}
+	service := runtimeService{Origin: "https://example.invalid/review", TaskPrefix: "XR", RequesterUID: &uid}
 	project := service.projectID()
 	service.Runner = "devkit-rt-" + project[:16]
 	setupRuntimeServicePaths(&service, project)

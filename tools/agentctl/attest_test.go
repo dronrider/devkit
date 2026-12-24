@@ -5,17 +5,20 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/taskstate"
 )
 
 func TestAttestRequiredTargetsExcludeLegacyAndUnrequestedObjects(t *testing.T) {
@@ -29,6 +32,45 @@ func TestAttestRequiredTargetsExcludeLegacyAndUnrequestedObjects(t *testing.T) {
 	if !slices.Equal(all, []reviewaudit.RuntimeTarget{first, second}) ||
 		!slices.Equal(selected, []reviewaudit.RuntimeTarget{first}) || len(missing) != 0 {
 		t.Fatalf("неверная выборка целей: все %v, выбранные %v, неизвестные %v", all, selected, missing)
+	}
+}
+
+func TestObserverFailureKeepsCausesOutOfDiagnostic(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	const id = "XR-1"
+	path, _, err := taskstate.Path(home, root, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(path+".lock", 0700); err != nil {
+		t.Fatal(err)
+	}
+	cause := errors.New("private synthetic observer response")
+	batch := runtimeRequest{Task: id, Targets: []reviewaudit.RuntimeTarget{{Observation: "hard_link_publication"}}}
+	err = recordObserverFailure(home, root, "", batch, reviewaudit.ObserverResponseRejected, cause)
+	if !errors.Is(err, cause) || !errors.Is(err, syscall.EISDIR) {
+		t.Fatalf("не сохранены причины наблюдения и записи диагноза: %v", err)
+	}
+	message := err.Error()
+	if !strings.Contains(message, "Не удалось сохранить исход наблюдения.") ||
+		strings.Contains(message, cause.Error()) || strings.Contains(message, syscall.EISDIR.Error()) {
+		t.Fatalf("неверная диагностика: %s", message)
+	}
+}
+
+func TestObserverSigningFailureRespectsOverallDeadline(t *testing.T) {
+	signing := fmt.Errorf("вызов подписанта: %w", reviewaudit.ErrRuntimeSigning)
+	active := context.Background()
+	if code := observationReceiptFailureCode(active, signing); code != reviewaudit.ObservationSigningFailed {
+		t.Fatalf("отказ подписанта до общего срока: %s", code)
+	}
+	expired, cancel := context.WithDeadline(active, time.Now().Add(-time.Second))
+	defer cancel()
+	if code := observationReceiptFailureCode(expired, signing); code != reviewaudit.ObserverTimeout {
+		t.Fatalf("подпись после общего срока: %s", code)
+	}
+	if code := observationReceiptFailureCode(expired, reviewaudit.ErrRuntimeReceiptSave); code != reviewaudit.ObservationSaveFailed {
+		t.Fatalf("файловый отказ после подписания: %s", code)
 	}
 }
 

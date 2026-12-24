@@ -178,7 +178,7 @@ max = "fixture-max"
 		return cmd.CombinedOutput()
 	}
 	if checkFailures {
-		checkRuntimeFixtureRecovery(t, attest, home, root, path, dir, targets[0], packet, key)
+		checkRuntimeFixtureRecovery(t, attest, func(ready string) { socket = ready }, home, root, path, dir, targets[0], packet, key)
 		return
 	}
 	out, err := attest()
@@ -233,7 +233,7 @@ max = "fixture-max"
 	}
 }
 
-func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), home, root, path, dir string, target RuntimeTarget, packet []Evidence, key string) {
+func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), useSocket func(string), home, root, path, dir string, target RuntimeTarget, packet []Evidence, key string) {
 	t.Helper()
 	before := readRuntimeAudit(t, path)
 	assertFailure := func(code, message string) {
@@ -265,6 +265,21 @@ func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), ho
 			t.Fatalf("статус расходится с audit-progress: %+v", status)
 		}
 	}
+	evidence := filepath.Join(dir, "evidence.json")
+	valid := readRuntimeAudit(t, evidence)
+	write(t, evidence, "[]")
+	assertFailure("observation_rejected", "Квитанция независимого наблюдения отклонена.")
+	write(t, evidence, string(valid))
+
+	testKey := filepath.Join(t.TempDir(), "runner")
+	if err := os.Rename(key, testKey); err != nil {
+		t.Fatal(err)
+	}
+	assertFailure("observation_signing_failed", "Не удалось подписать квитанцию независимого наблюдения.")
+	if err := os.Rename(testKey, key); err != nil {
+		t.Fatal(err)
+	}
+
 	offline := filepath.Join(dir, "offline")
 	write(t, offline, "")
 	assertFailure("observer_unavailable", "Наблюдатель недоступен.")
@@ -280,20 +295,25 @@ func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), ho
 	}
 	bad.Occupied.Attempted = false
 	setPublicationPayload(t, packet[0], bad)
-	evidence := filepath.Join(dir, "evidence.json")
 	write(t, evidence, string(encodeRuntimePacket(t, packet)))
 	assertFailure("negative_control_rejected", "Отрицательный контроль наблюдения отклонён.")
 	proof.Payload = original
+	write(t, evidence, string(valid))
 	const id = "XR-1"
 	commit, stamp, _, err := RuntimeObservationTargets(home, root, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := AttestRuntime(root, id, commit, "independent-reviewer", []RuntimeTarget{target}, encodeRuntimePacket(t, packet), func(payload []byte) (string, error) {
-		return signRuntimePayload(t, key, payload), nil
-	})
-	if err != nil || !result.Saved {
-		t.Fatalf("квитанция восстановления: %+v, %v", result, err)
+	useSocket(startRuntimeFixtureAgent(t, key))
+	if err := os.Chmod(path, 0400); err != nil {
+		t.Fatal(err)
+	}
+	assertFailure("observation_save_failed", "Не удалось сохранить квитанцию независимого наблюдения.")
+	if err := os.Chmod(path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := attest(); err != nil || !strings.Contains(string(out), "подтвердил 1 наблюдений") {
+		t.Fatalf("квитанция восстановления: %v\n%s", err, out)
 	}
 	state, err := taskstate.ReadSnapshot(home, root, id)
 	if err != nil {

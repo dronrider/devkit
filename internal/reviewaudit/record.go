@@ -146,6 +146,9 @@ func recordNameEvidencePacket(root, path, id, object, input string, body []byte,
 	// alone would permit renaming over a read-only report.
 	file, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
+		if guard != nil {
+			err = runtimeAttestationError{stage: ErrRuntimeReceiptSave, cause: err}
+		}
 		return result, nil, err
 	}
 	defer file.Close()
@@ -211,6 +214,9 @@ func recordNameEvidencePacket(root, path, id, object, input string, body []byte,
 		return result, nil, err
 	}
 	if err := replaceAuditFile(path, append(data, '\n'), info.Mode()); err != nil {
+		if guard != nil {
+			err = runtimeAttestationError{stage: ErrRuntimeReceiptSave, cause: err}
+		}
 		return result, nil, err
 	}
 	result.Saved = true

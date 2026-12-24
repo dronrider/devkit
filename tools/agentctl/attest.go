@@ -228,7 +228,7 @@ func cmdAttest(root, id, signingSocket string, required bool, objects []string) 
 	request := runtimeRequest{Role: roleReview, Task: id, Commit: commit, Model: v.Model, Harness: v.Via, Effort: v.Effort, Targets: targets}
 	if observerUnavailable {
 		return runAttestBatches(request, policy.Runner, func(_ context.Context, batch runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
-			return reviewaudit.NameEvidenceBatchResult{}, recordObserverFailure(home, root, stamp, batch, reviewaudit.ObserverUnavailable)
+			return reviewaudit.NameEvidenceBatchResult{}, recordObserverFailure(home, root, stamp, batch, reviewaudit.ObserverUnavailable, policyErr)
 		})
 	}
 	record, err := stage.Load(stage.Path(stage.Home(), policy.Root, id))
@@ -259,7 +259,7 @@ func attestRuntimeBatch(ctx context.Context, home, root, stamp string, policy ru
 			case errors.Is(err, errRuntimeObserverUnavailable):
 				code = reviewaudit.ObserverUnavailable
 			}
-			err = recordObserverFailure(home, root, stamp, batch, code)
+			err = recordObserverFailure(home, root, stamp, batch, code, err)
 		}
 		return reviewaudit.NameEvidenceBatchResult{}, err
 	}
@@ -272,20 +272,42 @@ func attestRuntimeBatch(ctx context.Context, home, root, stamp string, policy ru
 		_ = reviewaudit.RecordObservationFailure(home, root, batch.Task, stamp, batch.Targets[0], "")
 		return result, nil
 	}
-	code := reviewaudit.ObservationRejected
-	if errors.Is(err, reviewaudit.ErrRuntimeNegativeControl) {
-		code = reviewaudit.NegativeControlRejected
-	}
-	return result, recordObserverFailure(home, root, stamp, batch, code)
+	code := observationReceiptFailureCode(ctx, err)
+	return result, recordObserverFailure(home, root, stamp, batch, code, err)
 }
 
-func recordObserverFailure(home, root, stamp string, batch runtimeRequest, code string) error {
+func observationReceiptFailureCode(ctx context.Context, err error) string {
+	switch {
+	case errors.Is(err, reviewaudit.ErrRuntimeSigning):
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return reviewaudit.ObserverTimeout
+		}
+		return reviewaudit.ObservationSigningFailed
+	case errors.Is(err, reviewaudit.ErrRuntimeReceiptSave):
+		return reviewaudit.ObservationSaveFailed
+	case errors.Is(err, reviewaudit.ErrRuntimeNegativeControl):
+		return reviewaudit.NegativeControlRejected
+	default:
+		return reviewaudit.ObservationRejected
+	}
+}
+
+type runtimeObservationFailure struct {
+	message string
+	cause   error
+}
+
+func (err runtimeObservationFailure) Error() string { return err.message }
+func (err runtimeObservationFailure) Unwrap() error { return err.cause }
+
+func recordObserverFailure(home, root, stamp string, batch runtimeRequest, code string, cause error) error {
 	target := batch.Targets[0]
 	reason := reviewaudit.ObservationFailure(batch.Task, target, code)
+	message := reason.Message + " " + reason.Next
 	if err := reviewaudit.RecordObservationFailure(home, root, batch.Task, stamp, target, code); err != nil {
-		return fmt.Errorf("%s %s Не удалось сохранить исход наблюдения.", reason.Message, reason.Next)
+		return runtimeObservationFailure{message: message + " Не удалось сохранить исход наблюдения.", cause: errors.Join(cause, err)}
 	}
-	return errors.New(reason.Message + " " + reason.Next)
+	return runtimeObservationFailure{message: message, cause: cause}
 }
 
 func requiredRuntimeTargets(targets []reviewaudit.RuntimeTarget, objects []string) []reviewaudit.RuntimeTarget {

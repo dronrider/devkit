@@ -34,7 +34,7 @@ func (g *queryGoSource) checkNameDurableJSON(e Evidence, entry queryFunc) error 
 		return fmt.Errorf("durable JSON: подтвердите путь назначения JSON, построенный из исходного корня")
 	}
 
-	fn := entry
+	writer := entry
 	body = body[2:]
 	operations := make(map[string][]ast.Node)
 	var forward *ast.CallExpr
@@ -43,33 +43,33 @@ func (g *queryGoSource) checkNameDurableJSON(e Evidence, entry queryFunc) error 
 		if forward == nil || !scope.nameDurableForwardSignature(entry) {
 			return fmt.Errorf("durable JSON: верните ошибку непосредственно из вызова помощника")
 		}
-		fn, operations, err = g.nameFileWriteChain(entry, w.Calls)
+		writer, operations, err = g.nameFileWriteChain(entry, w.Calls)
 		if err != nil {
 			return err
 		}
 		calls := operations[w.Calls[0].At]
-		body = fn.node.Body.List
-		if len(calls) != 1 || calls[0] != forward || scope.localFunction(forward.Fun) != fn ||
-			!scope.nameDurableForwardSignature(fn) || len(body) != writerSteps {
+		body = writer.node.Body.List
+		if len(calls) != 1 || calls[0] != forward || scope.localFunction(forward.Fun) != writer ||
+			!scope.nameDurableForwardSignature(writer) || len(body) != writerSteps {
 			return fmt.Errorf("durable JSON: нужен возвращаемый вызов проверенного помощника того же пакета")
 		}
 	}
 
 	marshal, data, marshalErr := nameDurableBinding(body[0])
-	if !g.nameDurableCall(fn, marshal, "encoding/json", "Marshal", 1) || marshalErr == nil ||
-		direct && marshalErr != pathErr || !g.nameFileErrorExit(fn, body[1], nil, marshalErr) {
+	if !g.nameDurableCall(writer, marshal, "encoding/json", "Marshal", 1) || marshalErr == nil ||
+		direct && marshalErr != pathErr || !g.nameFileErrorExit(writer, body[1], nil, marshalErr) {
 		return fmt.Errorf("durable JSON: нужен json.Marshal с проверкой ошибки")
 	}
 	marshalInput := marshal.Args[0]
 	origin := marshalInput
 	if forwarded {
-		origin = scope.argument(fn, forward, scope.object(marshalInput))
+		origin = scope.argument(writer, forward, scope.object(marshalInput))
 	}
 	payload := nameFileParameter(entry, origin)
-	input := nameFileParameter(fn, marshalInput)
+	input := nameFileParameter(writer, marshalInput)
 	if payload == nil || input == nil || pair.Actual != input.Name || w.Value != data.Name ||
 		f.PayloadAt != nameRef(entry, g.fset.Position(payload.Decl.(*ast.Field).Pos()).Line) ||
-		pair.ActualAt != f.EncodeAt || f.EncodeAt != nameRef(fn, g.fset.Position(marshal.Pos()).Line) ||
+		pair.ActualAt != f.EncodeAt || f.EncodeAt != nameRef(writer, g.fset.Position(marshal.Pos()).Line) ||
 		pair.Proof != nil && !sameNameExpression(marshal, pair.Proof.Expression) {
 		return fmt.Errorf("durable JSON: подтвердите исходный параметр и байты json.Marshal")
 	}
@@ -78,47 +78,47 @@ func (g *queryGoSource) checkNameDurableJSON(e Evidence, entry queryFunc) error 
 	}
 
 	directory, dir, extraDir := nameDurableBinding(body[2])
-	if !g.nameDurableCall(fn, directory, "path/filepath", "Dir", 1) || extraDir != nil {
+	if !g.nameDurableCall(writer, directory, "path/filepath", "Dir", 1) || extraDir != nil {
 		return fmt.Errorf("durable JSON: нужен каталог назначения")
 	}
 	dirPath := directory.Args[0]
 	if forwarded {
-		if !nameUsesObject(scope.argument(fn, forward, scope.object(dirPath)), path) {
+		if !nameUsesObject(scope.argument(writer, forward, scope.object(dirPath)), path) {
 			return fmt.Errorf("durable JSON: передайте в помощник исходный путь назначения")
 		}
-		path = nameFileParameter(fn, dirPath)
+		path = nameFileParameter(writer, dirPath)
 	}
-	mkdir := g.nameDurableGuard(fn, body[3], 1, nil, marshalErr)
+	mkdir := g.nameDurableGuard(writer, body[3], 1, nil, marshalErr)
 	if path == nil || !nameUsesObject(dirPath, path) || !sameNameExpression(ast.NewIdent(path.Name), f.Path) ||
-		!g.nameDurableCall(fn, mkdir, "os", "MkdirAll", 2) ||
+		!g.nameDurableCall(writer, mkdir, "os", "MkdirAll", 2) ||
 		!nameUsesObject(mkdir.Args[0], dir) || !sameNameExpression(mkdir.Args[1], "0755") {
 		return fmt.Errorf("durable JSON: нужен каталог назначения и проверка ошибки его создания")
 	}
 	create, file, createErr := nameDurableBinding(body[4])
-	if !g.nameDurableCall(fn, create, "os", "CreateTemp", 2) || file == nil || createErr != marshalErr ||
+	if !g.nameDurableCall(writer, create, "os", "CreateTemp", 2) || file == nil || createErr != marshalErr ||
 		!nameUsesObject(create.Args[0], dir) || !nameDurableTempPattern(create.Args[1]) ||
-		f.TemporaryAt != nameRef(fn, g.fset.Position(create.Pos()).Line) ||
-		!g.nameFileErrorExit(fn, body[5], nil, createErr) || !g.nameFileDeferredRemoval(fn, body[6], file) {
+		f.TemporaryAt != nameRef(writer, g.fset.Position(create.Pos()).Line) ||
+		!g.nameFileErrorExit(writer, body[5], nil, createErr) || !g.nameFileDeferredRemoval(writer, body[6], file) {
 		return fmt.Errorf("durable JSON: нужен временный файл в том же каталоге с проверкой ошибки и отложенным удалением")
 	}
-	write := g.nameDurableGuard(fn, body[7], 2, file, marshalErr)
+	write := g.nameDurableGuard(writer, body[7], 2, file, marshalErr)
 	if !nameDurableMethod(write, "Write", file, 1) || !nameUsesObject(write.Args[0], data) {
 		return fmt.Errorf("durable JSON: запишите те же байты в тот же временный файл с проверкой ошибки")
 	}
-	sync := g.nameDurableGuard(fn, body[8], 1, file, marshalErr)
-	closeFile := g.nameDurableGuard(fn, body[9], 1, nil, marshalErr)
+	sync := g.nameDurableGuard(writer, body[8], 1, file, marshalErr)
+	closeFile := g.nameDurableGuard(writer, body[9], 1, nil, marshalErr)
 	if !nameDurableMethod(sync, "Sync", file, 0) || !nameDurableMethod(closeFile, "Close", file, 0) {
 		return fmt.Errorf("durable JSON: проверьте Sync и Close того же временного файла до Rename")
 	}
-	rename := g.nameDurableGuard(fn, body[10], 1, nil, marshalErr)
-	if !g.nameDurableCall(fn, rename, "os", "Rename", 2) || !nameFileMethod(rename.Args[0], "Name", file) ||
-		!nameUsesObject(rename.Args[1], path) || w.WriteAt != nameRef(fn, g.fset.Position(rename.Pos()).Line) {
+	rename := g.nameDurableGuard(writer, body[10], 1, nil, marshalErr)
+	if !g.nameDurableCall(writer, rename, "os", "Rename", 2) || !nameFileMethod(rename.Args[0], "Name", file) ||
+		!nameUsesObject(rename.Args[1], path) || w.WriteAt != nameRef(writer, g.fset.Position(rename.Pos()).Line) {
 		return fmt.Errorf("durable JSON: проверьте Rename того же файла на исходный путь назначения")
 	}
 	open, handle, openErr := nameDurableBinding(body[11])
 	closeDir, _ := body[13].(*ast.DeferStmt)
-	if !g.nameDurableCall(fn, open, "os", "Open", 1) || !nameUsesObject(open.Args[0], dir) || handle == nil ||
-		openErr != marshalErr || !g.nameFileErrorExit(fn, body[12], nil, openErr) ||
+	if !g.nameDurableCall(writer, open, "os", "Open", 1) || !nameUsesObject(open.Args[0], dir) || handle == nil ||
+		openErr != marshalErr || !g.nameFileErrorExit(writer, body[12], nil, openErr) ||
 		closeDir == nil || !nameFileMethod(closeDir.Call, "Close", handle) ||
 		!nameFileMethod(nameFileReturn(body[14]), "Sync", handle) {
 		return fmt.Errorf("durable JSON: откройте тот же каталог и верните ошибку его Sync после Rename")

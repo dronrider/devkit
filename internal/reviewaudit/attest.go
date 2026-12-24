@@ -14,6 +14,22 @@ import (
 	"unicode/utf8"
 )
 
+var (
+	ErrRuntimeSigning     = errors.New("не удалось подписать результат независимого наблюдения")
+	ErrRuntimeReceiptSave = errors.New("не удалось сохранить квитанцию независимого наблюдения")
+)
+
+type runtimeAttestationError struct {
+	stage error
+	cause error
+}
+
+func (err runtimeAttestationError) Error() string { return err.cause.Error() }
+func (err runtimeAttestationError) Unwrap() error { return err.cause }
+func (err runtimeAttestationError) Is(target error) bool {
+	return err.stage == target
+}
+
 type RuntimeTarget struct {
 	Object      string `json:"object"`
 	Check       string `json:"check"`
@@ -257,10 +273,12 @@ func AttestRuntime(root, id, commit, runner string, targets []RuntimeTarget, uns
 		proof := entry.ObjectComparison.Proof.Runtime
 		signature, err := sign([]byte(proof.Payload))
 		if err != nil {
-			return result, fmt.Errorf("%s / %s: подпись прогона: %w", entry.Object, entry.Check, err)
+			return result, runtimeAttestationError{stage: ErrRuntimeSigning,
+				cause: fmt.Errorf("%s / %s: подпись прогона: %w", entry.Object, entry.Check, err)}
 		}
 		if strings.TrimSpace(signature) == "" {
-			return result, fmt.Errorf("%s / %s: получена пустая подпись прогона", entry.Object, entry.Check)
+			return result, runtimeAttestationError{stage: ErrRuntimeSigning,
+				cause: fmt.Errorf("%s / %s: получена пустая подпись прогона", entry.Object, entry.Check)}
 		}
 		proof.Runner, proof.Signature = runner, signature
 	}

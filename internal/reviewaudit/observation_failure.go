@@ -15,6 +15,8 @@ const (
 	ObserverResponseRejected = "observer_response_rejected"
 	NegativeControlRejected  = "negative_control_rejected"
 	ObservationRejected      = "observation_rejected"
+	ObservationSigningFailed = "observation_signing_failed"
+	ObservationSaveFailed    = "observation_save_failed"
 )
 
 // RuntimeObservationTargets captures both the assignment and the conditions
@@ -128,6 +130,12 @@ func ObservationFailure(id string, target RuntimeTarget, code string) Observatio
 	case ObservationRejected:
 		message = "Квитанция независимого наблюдения отклонена."
 		action = "Проверьте назначение, доказательство и настройки подписи"
+	case ObservationSigningFailed:
+		message = "Не удалось подписать квитанцию независимого наблюдения."
+		action = "Проверьте SSH-агент доверенного диспетчера и загруженный в него ключ"
+	case ObservationSaveFailed:
+		message = "Не удалось сохранить квитанцию независимого наблюдения."
+		action = "Проверьте доступ на запись к отчёту аудита и его каталогу"
 	default:
 		return ObservationNeed{}
 	}

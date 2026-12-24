@@ -23,7 +23,8 @@ type confirmationPlan struct {
 }
 
 // prepareConfirmation builds all images before a caller performs live writes.
-// Caller must hold the shared lock throughout validation and installation.
+// Hold the shared lock for validation and installation. After an external check,
+// guardOutsideLock reacquires it and verifies the inputs before installation.
 func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (confirmationPlan, error) {
 	return projectConfirmation(root, root, request)
 }
@@ -348,7 +349,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		return "", err
 	}
 	plan, err := prepareConfirmation(root, request)
-	if err == nil && opts.receiptOnly && !plan.Repeated {
+	if err == nil && opts.requireRepeated && !plan.Repeated {
 		err = fmt.Errorf("подтверждённый разбор изменился до публикации")
 	}
 	var pendingRevision string

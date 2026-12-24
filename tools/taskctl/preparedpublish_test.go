@@ -55,6 +55,13 @@ func applyPublicationFixture(t *testing.T, title string) (string, string, prepar
 	for _, p := range view.State.Proposals {
 		a.Decisions = append(a.Decisions, draftproposal.Decision{Source: source, Proposal: p.ID, Revision: 1, Action: "accept"})
 	}
+	request, err := json.Marshal(draftproposal.ConfirmRequest{Snapshots: a.Snapshots, Decisions: a.Decisions})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdDraftPreparedConfirm(root, request, CommitOpts{requireRepeated: true}); err == nil || !strings.Contains(err.Error(), "разбор изменился до публикации") {
+		t.Fatalf("expected retry to reject an unapplied decision: %v", err)
+	}
 	input, err := json.Marshal(a)
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +74,7 @@ func applyPublicationFixture(t *testing.T, title string) (string, string, prepar
 	}
 	return root, remote, view, a, input
 }
+
 func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 	root, remote, view, a, input := applyPublicationFixture(t, "исходник")
 	source := a.Snapshots[0].Source

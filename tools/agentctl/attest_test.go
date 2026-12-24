@@ -26,9 +26,12 @@ func TestAttestRequiredTargetsExcludeLegacyAndUnrequestedObjects(t *testing.T) {
 	second := reviewaudit.RuntimeTarget{Object: "code.go:7#publishAgain", Check: "writes", Observation: "hard_link_publication", Location: "code.go:9"}
 	legacy := reviewaudit.RuntimeTarget{Object: first.Object, Check: "result"}
 	targets := []reviewaudit.RuntimeTarget{legacy, first, second}
-	all := requiredRuntimeTargets(slices.Clone(targets), nil)
-	selected := requiredRuntimeTargets(slices.Clone(targets), []string{first.Object})
-	missing := requiredRuntimeTargets(slices.Clone(targets), []string{"unknown"})
+	all := requiredRuntimeTargets(targets, nil)
+	if !slices.Equal(targets, []reviewaudit.RuntimeTarget{legacy, first, second}) {
+		t.Fatalf("отбор изменил входные цели: %v", targets)
+	}
+	selected := requiredRuntimeTargets(targets, []string{first.Object})
+	missing := requiredRuntimeTargets(targets, []string{"unknown"})
 	if !slices.Equal(all, []reviewaudit.RuntimeTarget{first, second}) ||
 		!slices.Equal(selected, []reviewaudit.RuntimeTarget{first}) || len(missing) != 0 {
 		t.Fatalf("неверная выборка целей: все %v, выбранные %v, неизвестные %v", all, selected, missing)

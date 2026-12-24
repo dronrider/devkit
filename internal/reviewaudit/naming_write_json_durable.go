@@ -30,7 +30,7 @@ func (g *queryGoSource) checkNameDurableJSON(e Evidence, entry queryFunc) error 
 		return err
 	}
 	words := nameContentWords(pair)
-	if !scope.nameDurablePath(pathCall, words, e.Result == "checked") {
+	if !scope.isDurableJSONPathBuilder(pathCall, words, e.Result == "checked") {
 		return fmt.Errorf("durable JSON: подтвердите путь назначения JSON, построенный из исходного корня")
 	}
 

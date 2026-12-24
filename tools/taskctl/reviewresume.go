@@ -16,12 +16,10 @@ import (
 )
 
 type reviewResume struct {
-	Order               string                        `json:"order,omitempty"`
-	Stop                bool                          `json:"stop,omitempty"`
-	Wait                bool                          `json:"wait,omitempty"`
-	ObservationNeeds    []reviewaudit.ObservationNeed `json:"observation_needs,omitempty"`
-	ObservationFailures []reviewaudit.ObservationNeed `json:"observation_failures,omitempty"`
-	failureStatus       *taskstate.AuditWait
+	Order         string `json:"order,omitempty"`
+	Stop          bool   `json:"stop,omitempty"`
+	Wait          bool   `json:"wait,omitempty"`
+	failureStatus *taskstate.AuditWait
 }
 
 func cmdReviewResume(root, start, id string) (string, error) {
@@ -195,7 +193,7 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 			requests = slices.DeleteFunc(requests, func(need reviewaudit.ObservationNeed) bool { return len(need.Targets) == 0 })
 		}
 	}
-	result := reviewResume{ObservationNeeds: audit.Observations, ObservationFailures: audit.ObservationFailures}
+	result := reviewResume{}
 	if p := audit.WaitProgress; p != nil && len(p.ObservationFailures) != 0 {
 		result.failureStatus = &taskstate.AuditWait{
 			Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport, Status: reviewaudit.ObservationFailureStatus(*p),

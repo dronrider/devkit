@@ -311,7 +311,7 @@ func recordObserverFailure(home, root, stamp string, batch runtimeRequest, code 
 }
 
 func requiredRuntimeTargets(targets []reviewaudit.RuntimeTarget, objects []string) []reviewaudit.RuntimeTarget {
-	return slices.DeleteFunc(targets, func(target reviewaudit.RuntimeTarget) bool {
+	return slices.DeleteFunc(slices.Clone(targets), func(target reviewaudit.RuntimeTarget) bool {
 		return target.Observation == "" || len(objects) != 0 && !slices.Contains(objects, target.Object)
 	})
 }

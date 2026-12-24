@@ -395,6 +395,18 @@ func writePath(temp, path string) {
 		}
 		return out
 	}
+	auditProgress := func() reviewaudit.NameProgressState {
+		t.Helper()
+		body, err := cmdReviewAuditProgress(root, root, id, "", "", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var progress reviewaudit.NameProgressState
+		if err := json.Unmarshal([]byte(body), &progress); err != nil {
+			t.Fatal(err)
+		}
+		return progress
+	}
 	assertReserved := func(waiting bool) {
 		t.Helper()
 		state, err := taskstate.Acquire(home, main, id)
@@ -414,9 +426,9 @@ func writePath(temp, path string) {
 			}
 			return
 		}
-		progress, err := reviewaudit.NameProgress(root, path, id, "", "")
-		if err != nil || len(progress.ObservationNeeds) != 1 {
-			t.Fatalf("audit-progress: %+v, %v", progress, err)
+		progress := auditProgress()
+		if len(progress.ObservationNeeds) != 1 || len(progress.ObservationFailures) != 1 {
+			t.Fatalf("audit-progress: %+v", progress)
 		}
 		want := taskstate.AuditWaitStatus{
 			Rule: "STYLE-001", Object: object, Check: "writes",
@@ -445,7 +457,7 @@ func writePath(temp, path string) {
 	for range 2 {
 		again := resume()
 		if !again.Wait || again.Stop || !strings.Contains(again.Order, object) ||
-			!strings.Contains(again.Order, "Наблюдатель недоступен") || len(again.ObservationFailures) != 1 {
+			!strings.Contains(again.Order, "Наблюдатель недоступен") {
 			t.Fatalf("повтор без новых условий назначил работу: %+v", again)
 		}
 		assertReserved(true)
@@ -456,8 +468,11 @@ func writePath(temp, path string) {
 	}
 	configured := resume()
 	if configured.Wait || configured.Stop || !strings.Contains(configured.Order, "agentctl attest XR-005 --required") ||
-		len(configured.ObservationFailures) != 0 {
+		strings.Contains(configured.Order, "Наблюдатель недоступен") {
 		t.Fatalf("изменение настроек не обновило назначение: %+v", configured)
+	}
+	if progress := auditProgress(); len(progress.ObservationNeeds) != 1 || len(progress.ObservationFailures) != 0 {
+		t.Fatalf("после изменения настроек audit-progress сохранил прежний отказ: %+v", progress)
 	}
 	assertReserved(false)
 	report.Architecture.Result = "pending"
@@ -475,7 +490,7 @@ func writePath(temp, path string) {
 		t.Fatal(err)
 	}
 	withFailure := resume()
-	if withFailure.Wait || len(withFailure.ObservationFailures) != 1 ||
+	if withFailure.Wait || !strings.Contains(withFailure.Order, "Отрицательный контроль наблюдения отклонён") ||
 		!strings.Contains(withFailure.Order, "архитектурная оценка не завершена") ||
 		strings.Contains(withFailure.Order, "agentctl attest XR-005 --required") {
 		t.Fatalf("отказ наблюдения остановил независимую работу или выдал повтор: %+v", withFailure)
@@ -483,8 +498,11 @@ func writePath(temp, path string) {
 	gitOut(t, root, "commit", "--allow-empty", "-m", "новый SHA для наблюдения")
 	changed := resume()
 	if changed.Wait || changed.Stop || !strings.Contains(changed.Order, "agentctl attest XR-005 --required") ||
-		len(changed.ObservationNeeds) != 1 || len(changed.ObservationFailures) != 0 {
+		strings.Contains(changed.Order, "Отрицательный контроль наблюдения отклонён") {
 		t.Fatalf("новый SHA не привёл к свежему назначению: %+v", changed)
+	}
+	if progress := auditProgress(); len(progress.ObservationNeeds) != 1 || len(progress.ObservationFailures) != 0 {
+		t.Fatalf("после нового SHA audit-progress сохранил прежний отказ: %+v", progress)
 	}
 }
 

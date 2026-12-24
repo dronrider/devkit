@@ -22,8 +22,8 @@ write_check_log() {
 }
 
 write_check_log before sh docs/tasks/DK-1839-repro.sh
-write_check_log validator devkitctl test internal -v -run '^Test(AgentctlAttestRecordsPublication|RuntimePublication|NameHardLink|NameAssignmentHandler|NameNew|NameDurableJSON|NameAtomicJSON|NameApplicability|Refresh)'
-write_check_log observer devkitctl test tools/agentctl -v -run '^TestAttestBatches'
+write_check_log validator devkitctl test internal -v -run '^Test(AgentctlAttestRecordsPublication|RuntimePublication|ObservationFailureWait|NameHardLink|NameAssignmentHandler|NameNew|NameDurableJSON|NameAtomicJSON|NameApplicability|Refresh)'
+write_check_log observer devkitctl test tools/agentctl -v -run '^Test(AttestBatches|AttestRequiredTargets)'
 write_check_log resume devkitctl test tools/taskctl -v -run '^Test(ReviewResume|ReviewCleanCLI|ReviewCleanRequires)'
 write_check_log gate devkitctl test tools/shipctl -v -run '^Test(PushAudit|MergeAuditRefuses)'
 write_check_log dashboard devkitctl test tools/dashboard -v -run '^TestTaskAuditWait'

@@ -175,8 +175,8 @@ func loadObservationFailures(home, root, id, stamp string, needs []ObservationNe
 	return observationFailures(home, root, id, stamp, needs, state.ObservationFailures)
 }
 
-// ObservationFailureWait checks the cached card projection against lightweight
-// stamps. Forming a fresh projection requires the same analysis as audit-progress.
+// ObservationFailureWait reuses the cached status while the report is unchanged.
+// After a report update, it checks the saved failures against current targets.
 func ObservationFailureWait(home, tree, id, head string, saved *taskstate.ReviewObservationFailures) (taskstate.AuditWaitStatus, bool) {
 	if saved == nil || saved.Tree != canonicalPath(tree) || saved.Head != head || saved.Policy != observerPolicyStamp(home) {
 		return taskstate.AuditWaitStatus{}, false
@@ -186,14 +186,31 @@ func ObservationFailureWait(home, tree, id, head string, saved *taskstate.Review
 		return taskstate.AuditWaitStatus{}, false
 	}
 	report, err := readReport(path)
-	if err != nil || report.ID != id || auditReportDigest(report) != saved.Report {
+	if err != nil || report.ID != id {
 		return taskstate.AuditWaitStatus{}, false
 	}
-	var current Report
-	if err := current.loadTask(path, ""); err != nil || current.TaskHash != report.TaskHash {
+	if auditReportDigest(report) == saved.Report {
+		var current Report
+		if err := current.loadTask(path, ""); err != nil || current.TaskHash != report.TaskHash {
+			return taskstate.AuditWaitStatus{}, false
+		}
+		return saved.Status, true
+	}
+	root, report, snapshot, err := currentSnapshot(saved.Tree, path, id, "")
+	if err != nil || snapshot.HeadSHA != head {
 		return taskstate.AuditWaitStatus{}, false
 	}
-	return saved.Status, true
+	checked, err := nameProgressForSnapshot(root, path, id, "", report, snapshot)
+	if err != nil {
+		return taskstate.AuditWaitStatus{}, false
+	}
+	progress := checked.state
+	stamp := observationFailureScope(snapshot)
+	applyObservationFailures(&progress, observationFailures(home, root, id, stamp, progress.ObservationNeeds, saved))
+	if len(progress.ObservationFailures) == 0 {
+		return taskstate.AuditWaitStatus{}, false
+	}
+	return ObservationFailureStatus(progress), true
 }
 
 // ObservationFailureStatus projects the first current failure and shared counters.

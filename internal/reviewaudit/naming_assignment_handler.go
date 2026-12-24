@@ -37,7 +37,7 @@ func (g *queryGoSource) checkNameAssignmentHandler(fn, reader queryFunc, write *
 			scope.Selections[ref] != nil && scope.Selections[ref].Obj() == selected.Obj() &&
 			!nameIsAssignmentTarget(reader, ref) && scope.reachable(reader, ref)
 	})
-	if err != nil || !handlerLinearScope(reader.node.Body) {
+	if err != nil || !handlerHasSupportedControlFlow(reader.node.Body) {
 		return assignmentHandlerError("покажите чтение записанного поля в обработчике")
 	}
 
@@ -142,7 +142,7 @@ func (s *nameStateSource) assignmentHandlerCallback(fn, reader queryFunc, source
 	}
 	next := nameHTTPParameter(wrapper, 0)
 	callback, ok := nameFileReturn(wrapper.node.Body.List[0]).(*ast.FuncLit)
-	if next == nil || next.Obj == nil || !ok || len(callback.Body.List) == 0 || !handlerLinearScope(callback.Body) {
+	if next == nil || next.Obj == nil || !ok || len(callback.Body.List) == 0 || !handlerHasSupportedControlFlow(callback.Body) {
 		return false
 	}
 	handler := nameProofCallback(wrapper, callback)
@@ -211,7 +211,7 @@ func (s *nameStateSource) assignmentHandlerReturn(fn queryFunc, receiver *ast.Id
 	body := fn.node.Body
 	end, ok := body.List[len(body.List)-1].(*ast.ReturnStmt)
 	if !ok || len(end.Results) == 0 || !nameUsesObject(end.Results[0], receiver.Obj) ||
-		!s.reachable(fn, end) || !handlerLinearScope(body) {
+		!s.reachable(fn, end) || !handlerHasSupportedControlFlow(body) {
 		return nil
 	}
 	valid := true
@@ -231,7 +231,7 @@ func (s *nameStateSource) assignmentHandlerReturn(fn queryFunc, receiver *ast.Id
 	return end
 }
 
-func handlerLinearScope(body *ast.BlockStmt) bool {
+func handlerHasSupportedControlFlow(body *ast.BlockStmt) bool {
 	for node := range ast.Preorder(body) {
 		switch x := node.(type) {
 		case *ast.BranchStmt:

@@ -220,7 +220,7 @@ func reuseStaticReview(root, reportPath string, old Report, current *Report) str
 	if err != nil {
 		next.Evidence = []Evidence{}
 	} else {
-		checkStaticRefreshEvidence(strings.TrimSpace(top), reportPath, current, next)
+		retainValidStaticRefreshEvidence(strings.TrimSpace(top), reportPath, current, next)
 	}
 	var message strings.Builder
 	fmt.Fprintf(&message, "STYLE-001: перенесено %d из %d прежних проверок. Список решений есть в audit-progress --json.", len(next.Evidence), len(previous.Evidence))
@@ -308,7 +308,7 @@ func staticReviewResetReason(root, reportPath string, old, current Report, previ
 	return ""
 }
 
-func checkStaticRefreshEvidence(root, reportPath string, report *Report, rule *Rule) {
+func retainValidStaticRefreshEvidence(root, reportPath string, report *Report, rule *Rule) {
 	bad := map[evidenceKey]bool{}
 	eachAuditIssue(checkNameEvidence(root, reportPath, "", report.BaseSHA, report.ID, *rule), func(err error) {
 		if i, ok := err.(*objectIssue); ok {

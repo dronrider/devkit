@@ -43,9 +43,9 @@ func (s *nameStateSource) nameDurablePathSignature(fn queryFunc, parameters int)
 	return signature
 }
 
-func (s *nameStateSource) nameDurablePath(call *ast.CallExpr, words []string, checkName bool) bool {
+func (s *nameStateSource) isDurableJSONPathBuilder(call *ast.CallExpr, words []string, checkName bool) bool {
 	if len(call.Args) == 2 {
-		return s.nameDurableSharedPath(call, words, checkName)
+		return s.isDurableJSONSharedPathBuilder(call, words, checkName)
 	}
 	builder := s.localFunction(call.Fun)
 	signature := s.nameDurablePathSignature(builder, 1)
@@ -58,7 +58,7 @@ func (s *nameStateSource) nameDurablePath(call *ast.CallExpr, words []string, ch
 	if len(body) == 1 {
 		if delegate, ok := nameFileReturn(body[0]).(*ast.CallExpr); ok {
 			return len(delegate.Args) == 2 && s.object(delegate.Args[0]) == root &&
-				s.nameDurableSharedPath(delegate, words, checkName)
+				s.isDurableJSONSharedPathBuilder(delegate, words, checkName)
 		}
 		value, err := nameDurableReturn(body[0])
 		join, _ := value.(*ast.CallExpr)
@@ -69,13 +69,13 @@ func (s *nameStateSource) nameDurablePath(call *ast.CallExpr, words []string, ch
 		return ok && s.object(join.Args[0]) == root && nameDurableFilename(filename, words, checkName) &&
 			s.namePointerBuiltin(builder, err, "nil")
 	}
-	return len(body) == 4 && s.nameDurableGitPath(builder, root, func(argument ast.Expr) bool {
+	return len(body) == 4 && s.isDurableJSONGitPathBuilder(builder, root, func(argument ast.Expr) bool {
 		filename, ok := nameLiteralString(argument)
 		return ok && nameDurableFilename(filename, words, checkName)
 	})
 }
 
-func (s *nameStateSource) nameDurableSharedPath(call *ast.CallExpr, words []string, checkName bool) bool {
+func (s *nameStateSource) isDurableJSONSharedPathBuilder(call *ast.CallExpr, words []string, checkName bool) bool {
 	builder := s.localFunction(call.Fun)
 	signature := s.nameDurablePathSignature(builder, 2)
 	if signature == nil || call.Ellipsis.IsValid() || len(builder.node.Body.List) != 4 {
@@ -86,7 +86,7 @@ func (s *nameStateSource) nameDurableSharedPath(call *ast.CallExpr, words []stri
 		return false
 	}
 	root, name := signature.Params().At(0), signature.Params().At(1)
-	return s.nameDurableGitPath(builder, root, func(argument ast.Expr) bool {
+	return s.isDurableJSONGitPathBuilder(builder, root, func(argument ast.Expr) bool {
 		if s.object(argument) == name {
 			return true
 		}
@@ -108,7 +108,7 @@ func (s *nameStateSource) nameDurableStringConstant(expr ast.Expr) (string, bool
 	return constant.StringVal(value), true
 }
 
-func (s *nameStateSource) nameDurableGitPath(builder queryFunc, root types.Object, checkArgument func(ast.Expr) bool) bool {
+func (s *nameStateSource) isDurableJSONGitPathBuilder(builder queryFunc, root types.Object, checkArgument func(ast.Expr) bool) bool {
 	body := builder.node.Body.List
 	git, destination, resolveErr := nameDurableBinding(body[0])
 	if git == nil || resolveErr == nil || len(git.Args) != 4 || git.Ellipsis.IsValid() ||

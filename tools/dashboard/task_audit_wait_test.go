@@ -125,6 +125,22 @@ func TestTaskAuditWaitDetail(t *testing.T) {
 	}
 }
 
+func TestTaskDetailReportsUnreadableFile(t *testing.T) {
+	e, client, _ := tasksEnv(t)
+	path := filepath.Join(e.proj, taskFileRel("XR-002"))
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	note := getTask(t, client, e, "XR-002")["note"]
+	if note != "не удалось прочитать файл задачи docs/tasks/XR-002.md" {
+		t.Fatalf("причина ошибки чтения: %q", note)
+	}
+}
+
 func TestTaskAuditWaitBrowser(t *testing.T) {
 	chrome := findChrome()
 	node, err := exec.LookPath("node")

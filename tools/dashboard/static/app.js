@@ -1292,8 +1292,8 @@ function stageColumn(row, narrow) {
 // круг с возрастом стоят шапкой, а восемь этапов подписаны в степпере под
 // ней. «Кто ведёт» из макета сюда не попал: модель и определение исполнителя
 // за этапом не входят в поля row.stage* (stage, stage_since, stage_round,
-// stage_session, stage_at), заводить его значило бы выдумывать знание.
-function stageFormBlocks(row) {
+// stage_session, stage_at). При ожидании наблюдения рядом видна его причина.
+function taskStatusFormBlocks(row) {
   const auditWait = row.audit_wait;
   let audit = null;
   if (auditWait) {
@@ -6419,7 +6419,7 @@ async function renderTask(project, works, id, pre) {
 
   const view = taskForm({
     project, id, detail, row, chips, tailChips: tail, top,
-    afterChips: [stageFormBlocks(row)],
+    afterChips: [taskStatusFormBlocks(row)],
     capabilities: { work: true, ownChat: true },
     actions: taskActions(project, id, row),
     edit: taskDraft.id === id && taskDraft.edit,

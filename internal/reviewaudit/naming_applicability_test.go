@@ -67,6 +67,19 @@ func inBranch(c *cache, local bool) { if local { c = &cache{}; c.hits++ } }
 func imported(c *os.File) { *c = os.File{} }
 func indirect(c *cache) { alias := c; alias.hits++ }
 func updateNested(w struct{ p *cache }) { w.p.hits++ }
+func updateThroughNewWrapper(input *cache) {
+	wrapper := &struct{ p *cache }{p: input}
+	wrapper.p.hits++
+}
+func updateLocalWrapper() {
+	wrapper := &struct{ p *cache }{p: new(cache)}
+	wrapper.p.hits++
+}
+func updateWrapperThroughHelper(input *cache) { updateNested(struct{ p *cache }{p: input}) }
+func updateCopiedCounter(input int) {
+	wrapper := &struct{ hits int }{hits: input}
+	wrapper.hits++
+}
 type embeddedPointer struct { *cache }
 type embeddedValue struct { cache }
 func updatePromotedPointer(input embeddedPointer) { input.hits++ }
@@ -187,6 +200,10 @@ func verifyFixture() error { return fixture() }
 		{"func imported", "imported", "writes", "Переданный объект не изменяется.", "изменение состояния"},
 		{"func indirect", "indirect", "writes", "Копия указателя меняет только локальные данные.", "изменение состояния"},
 		{"func updateNested", "updateNested", "writes", "По значению передана копия структуры.", "изменение состояния"},
+		{"func updateThroughNewWrapper", "updateThroughNewWrapper", "writes", "Новая структура изолирует запись.", "изменение состояния"},
+		{"func updateLocalWrapper", "updateLocalWrapper", "writes", "Структура хранит ссылку на новый локальный объект.", ""},
+		{"func updateWrapperThroughHelper", "updateWrapperThroughHelper", "writes", "Копия структуры изолирует запись помощника.", "изменение состояния"},
+		{"func updateCopiedCounter", "updateCopiedCounter", "writes", "Поле хранит копию числа.", ""},
 		{"func updatePromotedPointer", "updatePromotedPointer", "writes", "Счётчик меняется в копии входной структуры.", "изменение состояния"},
 		{"func updatePromotedValue", "updatePromotedValue", "writes", "Вложенный счётчик скопирован вместе со структурой.", ""},
 		{"func wrap(c", "wrap", "writes", "Обёртка не меняет вход.", "изменение состояния"},

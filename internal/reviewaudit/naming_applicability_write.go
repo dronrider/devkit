@@ -227,7 +227,7 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 		case *ast.RangeStmt:
 			walk(loop.X)
 			// Read the possible source of the range values before rebinding them.
-			incoming := s.external(bindings, s.variable(loop.X), parents)
+			incoming := s.externalValue(bindings, loop.X, parents)
 			repeat(func() {
 				walk(loop.Key)
 				walk(loop.Value)
@@ -345,8 +345,9 @@ func (s *nameWriteScope) bind(bindings nameWriteBindings, lhs, rhs []ast.Expr, p
 			value := ast.Unparen(rhs[i])
 			change.callables = s.callables(bindings, value, parents)
 			// Keep possible incoming provenance if the new value is opaque.
-			change.external = change.external || s.external(bindings, s.variable(value), parents)
-			if trackFresh && s.freshValue(bindings, value, parents) {
+			incoming := s.externalValue(bindings, value, parents)
+			change.external = change.external || incoming
+			if trackFresh && !incoming && s.freshValue(bindings, value, parents) {
 				change.local = block
 			}
 		}
@@ -398,14 +399,7 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 	}
 	args := make([]bool, len(call.Args))
 	for i, arg := range call.Args {
-		variable := s.variable(arg)
-		if address, ok := ast.Unparen(arg).(*ast.UnaryExpr); ok && address.Op == token.AND {
-			if _, id := ast.Unparen(address.X).(*ast.Ident); id &&
-				variable != nil && !namePackageVariable(variable) && nameWriteValueWithoutReferences(variable.Type()) {
-				continue
-			}
-		}
-		args[i] = s.external(bindings, variable, argScope)
+		args[i] = s.externalValue(bindings, arg, argScope)
 	}
 	callables := s.callables(bindings, call.Fun, argScope)
 	var entry nameWriteBindings
@@ -515,6 +509,35 @@ func namePackageVariable(variable *types.Var) bool {
 
 func (s *nameWriteScope) external(bindings nameWriteBindings, variable *types.Var, parents []ast.Node) bool {
 	return namePackageVariable(variable) || variable != nil && bindings.input[variable] && !nameWriteFresh(bindings, variable, parents)
+}
+
+// A new aggregate can still carry references to storage supplied by a caller.
+func (s *nameWriteScope) externalValue(bindings nameWriteBindings, expr ast.Expr, parents []ast.Node) bool {
+	expr = ast.Unparen(expr)
+	switch value := expr.(type) {
+	case *ast.UnaryExpr:
+		if value.Op == token.AND {
+			target := ast.Unparen(value.X)
+			if _, literal := target.(*ast.CompositeLit); literal {
+				return s.externalValue(bindings, target, parents)
+			}
+			variable := s.variable(target)
+			if _, id := target.(*ast.Ident); id && variable != nil &&
+				!namePackageVariable(variable) && nameWriteValueWithoutReferences(variable.Type()) {
+				return false
+			}
+			return s.external(bindings, variable, parents)
+		}
+	case *ast.CompositeLit:
+		return slices.ContainsFunc(value.Elts, func(element ast.Expr) bool {
+			if entry, keyed := element.(*ast.KeyValueExpr); keyed {
+				return s.externalValue(bindings, entry.Key, parents) || s.externalValue(bindings, entry.Value, parents)
+			}
+			return s.externalValue(bindings, element, parents)
+		})
+	}
+	kind := s.source.TypeOf(expr)
+	return (kind == nil || !nameWriteValueWithoutReferences(kind)) && s.external(bindings, s.variable(expr), parents)
 }
 
 func nameWriteFresh(bindings nameWriteBindings, variable *types.Var, parents []ast.Node) bool {

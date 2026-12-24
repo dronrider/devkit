@@ -175,6 +175,7 @@ class ComponentEnvTest(unittest.TestCase):
     """
 
     POISON = {
+        "CODEX_THREAD_ID": "aaaaaaaa-1111-2222-3333-444444444444",
         "DEVKIT_CHAT_SESSION_ID": "parent-chat-session",
         "DEVKIT_EFFORT": "high",
         "DEVKIT_TASK": "DK-1",

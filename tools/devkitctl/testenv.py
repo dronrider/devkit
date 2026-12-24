@@ -35,6 +35,7 @@ PY = sys.executable
 # запуска, воронка снимала голову кодом 2. Хвост снимается с песочницы
 # целиком: тест, которому он нужен, передаёт свои значения поверх.
 PIPE_ENV_DROP = (
+    "CODEX_THREAD_ID",
     "DEVKIT_CHAT_SESSION_ID",
     "DEVKIT_EFFORT",
     "DEVKIT_TASK",

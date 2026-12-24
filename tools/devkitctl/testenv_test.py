@@ -34,18 +34,20 @@ class SandboxDropsPipelineTail(unittest.TestCase):
                     self.assertEqual(out, want + "\n")
             self.assertEqual(os.environ["DEVKIT_EFFORT"], "high")
 
+    def test_codex_thread_is_local_to_sandbox(self):
+        with mock.patch.dict(os.environ, CODEX_THREAD_ID="parent"):
+            self.assertNotIn("CODEX_THREAD_ID", testenv.sandbox_env())
+            local = testenv.sandbox_env(env={"CODEX_THREAD_ID": "stand"})
+            self.assertEqual(local["CODEX_THREAD_ID"], "stand")
+            self.assertEqual(os.environ["CODEX_THREAD_ID"], "parent")
+
     def test_pipeline_tail_dropped(self):
         # Сюиты зовут и из живой сессии задачи, и песочница обязана снимать
         # её хвост с окружения команд (DK-1694): чужой DEVKIT_TASK_RUN_ID
         # ронял стендовому task-run подтверждение запуска, воронка снимала
         # голову кодом 2.
-        for name in selfcheck.PIPE_ENV_DROP:
-            os.environ[name] = "foreign"
-        try:
+        with mock.patch.dict(os.environ, dict.fromkeys(selfcheck.PIPE_ENV_DROP, "foreign")):
             e = testenv.sandbox_env()
-        finally:
-            for name in selfcheck.PIPE_ENV_DROP:
-                del os.environ[name]
         leaked = [n for n in selfcheck.PIPE_ENV_DROP if n in e]
         self.assertEqual(leaked, [], "песочница пропустила хвост конвейера")
 

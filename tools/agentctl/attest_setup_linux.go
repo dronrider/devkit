@@ -15,7 +15,8 @@ var unitPath = regexp.MustCompile(`^/[A-Za-z0-9/_.-]+$`)
 func setupRuntimeServicePaths(s *runtimeService, project string) (string, string) {
 	s.State = filepath.Join("/var/lib/devkit-style", project)
 	s.Socket = filepath.Join("/run", s.Runner+".sock")
-	return "/etc/systemd/system", ""
+	const managerDir, socketDir = "/etc/systemd/system", ""
+	return managerDir, socketDir
 }
 
 func runtimeSetupFiles(s runtimeService, binary, account, conf, requester, manager string) []runtimeSetupFile {

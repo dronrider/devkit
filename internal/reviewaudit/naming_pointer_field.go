@@ -9,6 +9,9 @@ import (
 )
 
 func (g *queryGoSource) namePointerFieldUse(writer, reader queryFunc, write *ast.AssignStmt, field, read *ast.SelectorExpr, callAt, fieldAt string) bool {
+	if writer.node.Recv == nil {
+		return g.namePathPointerUse(writer, reader, write, field, read, callAt, fieldAt)
+	}
 	parameter, ok := field.X.(*ast.Ident)
 	local, localOK := read.X.(*ast.Ident)
 	if !ok || !localOK || parameter.Obj == nil || local.Obj == nil || nameMethodReceiver(writer) == nil ||

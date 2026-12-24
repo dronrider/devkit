@@ -577,16 +577,169 @@
           }
         },
         {
-          "object": "Назначение оставшихся новых операций и совместимость с существующими реализациями",
+          "object": "internal/reviewaudit/naming_write_json_payload.go:43#newDurableTypeImports",
           "location": "internal/reviewaudit/naming_write_json_payload.go:43",
-          "observation": "Загрузчик типов долговечного JSON, схема выбора источника и другие мелкие новые помощники уже сверены со своими вызывающими местами?",
-          "result": "pending",
-          "heading": "### Остаток независимого аудита",
+          "symbol": "newDurableTypeImports",
+          "result": "checked",
+          "observation": "Переиспользуются queryGoSource, разрешение модуля снимка и go/types. Этот обход включается при недостатке общей типовой информации и обслуживает проверку сериализуемой записи.",
           "facts": {
-            "question": [
+            "implementation": [
               {
                 "location": "internal/reviewaudit/naming_write_json_payload.go:43",
-                "text": "Загрузчик типов долговечного JSON, схема выбора источника и другие мелкие новые помощники уже сверены со своими вызывающими местами?"
+                "text": "Объявление операции.",
+                "quote": "func newDurableTypeImports(g *queryGoSource, fn queryFunc) *durableTypeImports {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_payload.go:22",
+                "text": "Потребитель операции в анализаторе."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_payload.go:43",
+                "text": "Загрузка типов конкретного поля для durable_json. Общий nameStateSource использует заглушки импортов, а этот маршрут сверяет поля импортированных структур, replace в снимке и идентичность time.Time.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_payload.go:43",
+                "text": "Загрузка типов конкретного поля для durable_json. Общий nameStateSource использует заглушки импортов, а этот маршрут сверяет поля импортированных структур, replace в снимке и идентичность time.Time."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_payload.go:43",
+                "text": "Переиспользуются queryGoSource, разрешение модуля снимка и go/types. Этот обход включается при недостатке общей типовой информации и обслуживает проверку сериализуемой записи.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_handler.go:17#checkNameAssignmentHandler",
+          "location": "internal/reviewaudit/naming_assignment_handler.go:17",
+          "symbol": "checkNameAssignmentHandler",
+          "result": "checked",
+          "observation": "Ветка регистрации выделена в отдельный файл пакета аудита и использует ту же типовую информацию, что и проверка присваивания.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_assignment_handler.go:17",
+                "text": "Объявление операции.",
+                "quote": "func (g *queryGoSource) checkNameAssignmentHandler(fn, reader queryFunc, write *ast.AssignStmt, field *ast.SelectorExpr, proof *NameAssignmentWrite) error {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/naming_effect.go:303",
+                "text": "Потребитель операции в анализаторе."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_assignment_handler.go:17",
+                "text": "Проверка New делегирует маршрут с http.ServeMux одной функции. Она связывает потребителя с этим экземпляром и тем же полем.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/naming_assignment_handler.go:17",
+                "text": "Проверка New делегирует маршрут с http.ServeMux одной функции. Она связывает потребителя с этим экземпляром и тем же полем."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/naming_assignment_handler.go:17",
+                "text": "Ветка регистрации выделена в отдельный файл пакета аудита и использует ту же типовую информацию, что и проверка присваивания.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/refresh_static.go:99#staticPackageHash",
+          "location": "internal/reviewaudit/refresh_static.go:99",
+          "symbol": "staticPackageHash",
+          "result": "checked",
+          "observation": "Общая контрольная сумма снимка учитывает весь дифф и служит допуску выпуска. Оптимизация повторной проверки использует контрольную сумму локального пакета и сохраняет этот допуск.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/refresh_static.go:99",
+                "text": "Объявление операции.",
+                "quote": "func staticPackageHash(files *os.Root, dir string) string {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/refresh_static.go:301",
+                "text": "Потребитель операции в анализаторе."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/refresh_static.go:99",
+                "text": "Отпечаток Go-пакета обслуживает захват и сравнение статических выводов независимо от других файлов.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/refresh_static.go:99",
+                "text": "Отпечаток Go-пакета обслуживает захват и сравнение статических выводов независимо от других файлов."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/refresh_static.go:99",
+                "text": "Общая контрольная сумма снимка учитывает весь дифф и служит допуску выпуска. Оптимизация повторной проверки использует контрольную сумму локального пакета и сохраняет этот допуск.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_durable_source.go:12#nameDurableSignature",
+          "location": "internal/reviewaudit/naming_write_json_durable_source.go:12",
+          "symbol": "nameDurableSignature",
+          "result": "checked",
+          "observation": "Подготовка доказательства и проверка исходника используют один разбор сигнатуры. Условие привязано к контракту сериализации и остаётся в модуле исходных доказательств.",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_source.go:12",
+                "text": "Объявление операции.",
+                "quote": "func (s *nameStateSource) nameDurableSignature(fn queryFunc, parameters, results int) *types.Signature {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_source.go:30",
+                "text": "Потребитель операции в анализаторе."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_source.go:12",
+                "text": "Вспомогательная проверка числа параметров и результатов общая для пути назначения и вызова durable_json.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_source.go:12",
+                "text": "Вспомогательная проверка числа параметров и результатов общая для пути назначения и вызова durable_json."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/naming_write_json_durable_source.go:12",
+                "text": "Подготовка доказательства и проверка исходника используют один разбор сигнатуры. Условие привязано к контракту сериализации и остаётся в модуле исходных доказательств.",
+                "value": "internal/reviewaudit"
               }
             ]
           }
@@ -605,10 +758,13 @@
         "tools/agentctl/attest.go:291#requiredRuntimeTargets",
         "tools/dashboard/task_audit_wait.go:34#taskAuditTreeHead",
         "tools/taskctl/reviewresume.go:288#reserveReviewObservations",
-        "Назначение оставшихся новых операций и совместимость с существующими реализациями"
+        "internal/reviewaudit/naming_write_json_payload.go:43#newDurableTypeImports",
+        "internal/reviewaudit/naming_assignment_handler.go:17#checkNameAssignmentHandler",
+        "internal/reviewaudit/refresh_static.go:99#staticPackageHash",
+        "internal/reviewaudit/naming_write_json_durable_source.go:12#nameDurableSignature"
       ],
-      "reason": "Назначение оставшихся новых операций и совместимость с существующими реализациями. Загрузчик типов долговечного JSON, схема выбора источника и другие мелкие новые помощники уже сверены со своими вызывающими местами?",
-      "result": "pending",
+      "reason": "Размещение и переиспользование проверены у загрузки типов, регистрации обработчика, статического снимка, пакетного наблюдения и потребителей состояния.",
+      "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией."
     },

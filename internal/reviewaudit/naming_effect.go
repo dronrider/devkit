@@ -43,8 +43,9 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 	p := e.ObjectComparison.Proof
 	original := fn
 	gitTag := p.Effect != nil && p.Effect.Kind == "git_tag"
+	fastForward := p.Effect != nil && p.Effect.Kind == "git_fast_forward"
 	var err error
-	if !gitTag {
+	if !gitTag && !fastForward {
 		requireReachable := p.Effect != nil && (p.Effect.Kind == "unix_socket_write" || p.Effect.Kind == "process_stdin")
 		fn, err = g.nameFollowWriteCalls(fn, e.WriteEvidence.Calls, requireReachable)
 		if err != nil {
@@ -65,6 +66,9 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 		return errors.Join(conclusion, fmt.Errorf("writes: выберите proof.assignment, proof.api, proof.cli, proof.sql, proof.setting, proof.effect или proof.reference по фактической операции"))
 	}
 	if effect := p.Effect; effect != nil {
+		if (effect.FastForward != nil) != fastForward {
+			return errors.Join(conclusion, fmt.Errorf("proof.effect.fast_forward: укажите описание операции fast-forward"))
+		}
 		if (effect.Remote != "") != gitTag {
 			return errors.Join(conclusion, fmt.Errorf("proof.effect.remote: укажите удалённый репозиторий только для git_tag"))
 		}
@@ -85,6 +89,8 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 		}
 	}
 	switch {
+	case fastForward:
+		err = g.checkNameFastForward(e, original)
 	case gitTag:
 		err = g.checkNameGitTagWrite(e, original)
 	case p.Assignment != nil:

@@ -6,16 +6,17 @@ import (
 )
 
 type NameSystemWrite struct {
-	Kind    string            `json:"kind"`
-	Remote  string            `json:"remote,omitempty"`
-	Status  string            `json:"status,omitempty"`
-	OpenAt  string            `json:"open_at,omitempty"`
-	Path    string            `json:"path,omitempty"`
-	Stream  *NameEventStream  `json:"stream,omitempty"`
-	Stdin   *NameProcessInput `json:"stdin,omitempty"`
-	StdinAt string            `json:"stdin_at,omitempty"`
-	Use     *NameCodeUse      `json:"use,omitempty"`
-	Group   *NameSignalGroup  `json:"group,omitempty"`
+	Kind        string            `json:"kind"`
+	Remote      string            `json:"remote,omitempty"`
+	Status      string            `json:"status,omitempty"`
+	OpenAt      string            `json:"open_at,omitempty"`
+	Path        string            `json:"path,omitempty"`
+	Stream      *NameEventStream  `json:"stream,omitempty"`
+	Stdin       *NameProcessInput `json:"stdin,omitempty"`
+	StdinAt     string            `json:"stdin_at,omitempty"`
+	Use         *NameCodeUse      `json:"use,omitempty"`
+	Group       *NameSignalGroup  `json:"group,omitempty"`
+	FastForward *NameFastForward  `json:"fast_forward,omitempty"`
 }
 
 func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
@@ -61,12 +62,14 @@ func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
 		return g.checkNameAtomicBool(e, fn, call)
 	case "unix_socket_write":
 		return g.checkNameUnixSocketWrite(e, fn, call)
+	case "json_stream":
+		return g.checkNameJSONStream(e, fn, call)
 	case "process_stdin":
 		return g.checkNameProcessStdin(e, fn, call)
 	case "flock":
 		return g.checkNameFlock(e, fn, call)
 	default:
-		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, signal_group, flock, atomic_bool, unix_socket_write, process_stdin, http_json, http_html, http_redirect, http_sse, stdin_jsonl или git_tag")
+		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, signal_group, flock, atomic_bool, unix_socket_write, json_stream, process_stdin, git_fast_forward, http_json, http_html, http_redirect, http_sse, stdin_jsonl или git_tag")
 	}
 	if objects := nameProofObjects(pair); e.Result == "checked" && len(objects) != 0 && !sameObjectName(objects, identifierWords(pair.Actual)) {
 		return fmt.Errorf("proof.effect: цель системного вызова не соответствует объекту в имени")

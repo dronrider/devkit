@@ -213,7 +213,7 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 			if err != nil {
 				return "", err
 			}
-			opts.receiptOnly = true
+			opts.requireRepeated = true
 			return cmdDraftPreparedConfirm(root, data, opts)
 		}
 		if opts.originalDraftPath != "" {

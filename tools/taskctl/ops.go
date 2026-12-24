@@ -323,7 +323,7 @@ type CommitOpts struct {
 	Push              bool
 	uiCapture         *uiCaptureCommit
 	originalDraftPath string
-	receiptOnly       bool
+	requireRepeated   bool
 }
 
 // validate зовётся до первой записи на диск, чтобы кривая пара флагов не

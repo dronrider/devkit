@@ -106,7 +106,7 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 	if saved == initial || gitOut(t, remote, "rev-parse", "main") != initial {
 		t.Fatal("expected one local commit")
 	}
-	if err = os.Remove(reject); err != nil {
+	if err = os.WriteFile(reject, []byte("#!/bin/sh\n"+boardLockProbe(t, root)+"exit 0\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	// An unrelated upstream already has the commit, origin still does not.

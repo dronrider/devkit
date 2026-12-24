@@ -44,14 +44,6 @@ func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest,
 			return nil, "", fmt.Errorf("для публикации нужна локальная ветка")
 		}
 		tracking := "refs/remotes/origin/" + branch
-		// prepareDraftWriteRoot обновляет штатные main/master перед записью.
-		// На остальных ветках нельзя полагаться на прежнее состояние origin.
-		if branch != "main" && branch != "master" {
-			refspec := "refs/heads/" + branch + ":" + tracking
-			if _, err := gitRun(root, "fetch", "--no-tags", "origin", refspec); err != nil {
-				return nil, "", fmt.Errorf("не удалось обновить origin/%s: %w", branch, err)
-			}
-		}
 		pending, err := gitRun(root, "rev-list", "--count", tracking+"..HEAD")
 		if err != nil {
 			return nil, "", fmt.Errorf("не удалось сверить origin/%s: %w", branch, err)
@@ -103,8 +95,8 @@ func retryConfirmationPublication(root string, req draftproposal.ConfirmRequest,
 				return nil, "", fmt.Errorf("посторонний файл в коммите: %s", name)
 			}
 		}
-		tail, err := pushRecoveredBoard(root)
-		return nil, tail, err
+		revision, err := gitRun(root, "rev-parse", "HEAD")
+		return nil, revision, err
 	}
 	if err := checkPublicationIndex(root, changes); err != nil {
 		return nil, "", err
@@ -250,13 +242,13 @@ func restoreAcceptedSource(dir, source, key, original string, state draftproposa
 
 // Повтор завершает публикацию именно в origin. Ветка может следить за другим
 // репозиторием, а push.default может выбирать сразу несколько веток.
-func pushRecoveredBoard(root string) (string, error) {
+func pushRecoveredBoard(root, revision string) (string, error) {
 	branch := headBranch(root)
 	if branch == "" {
 		return "", fmt.Errorf("для публикации нужна локальная ветка")
 	}
 	ref := "refs/heads/" + branch
-	parent, err := gitRun(root, "rev-parse", "HEAD^")
+	parent, err := gitRun(root, "rev-parse", revision+"^")
 	if err != nil {
 		return "", err
 	}
@@ -267,8 +259,25 @@ func pushRecoveredBoard(root string) (string, error) {
 	if parent != remote {
 		return "", fmt.Errorf("коммит публикации не продолжает origin/%s", branch)
 	}
-	if _, err = gitRun(root, "push", "origin", "HEAD:"+ref); err != nil {
+	if _, err = gitRun(root, "push", "origin", revision+":"+ref); err != nil {
 		return "", err
 	}
 	return ", запушено в origin/" + branch, nil
+}
+
+// Для main и master сам вход CLI обновляет доску через syncSharedBoard.
+// Остальные ветки сверяем до захвата общего замка, только для повтора.
+func refreshRetryBranch(root string, request draftproposal.ConfirmRequest) error {
+	branch := headBranch(root)
+	if branch == "" || branch == "main" || branch == "master" {
+		return nil
+	}
+	if _, err := preparedChatRepeated(root, request); err != nil {
+		return nil
+	}
+	refspec := "refs/heads/" + branch + ":refs/remotes/origin/" + branch
+	if _, err := gitRun(root, "fetch", "--no-tags", "origin", refspec); err != nil {
+		return fmt.Errorf("не удалось обновить origin/%s: %w", branch, err)
+	}
+	return nil
 }

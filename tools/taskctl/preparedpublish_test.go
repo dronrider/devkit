@@ -382,3 +382,18 @@ func TestPreparedAnswerBlocksConcurrentSwitch(t *testing.T) {
 		})
 	}
 }
+
+func TestPreparedAnswerLocksIndexThroughSynchronization(t *testing.T) {
+	root, _, _, answer, input := applyPublicationFixture(t, "исходник")
+	writeHook(t, root, "post-index-change", "#!/bin/sh\nif test -f .git/index.lock; then touch synchronized; fi\n")
+	opts := CommitOpts{Msg: "docs(tasks): XR-008 синхронизация индекса"}
+	if _, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "synchronized")); err != nil {
+		t.Fatal("index synchronization was not protected by the worktree lock")
+	}
+	if gitOut(t, root, "status", "--porcelain", "--", "docs") != "" {
+		t.Fatal("index differs from committed files")
+	}
+}

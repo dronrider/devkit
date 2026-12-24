@@ -281,7 +281,7 @@ func refreshRetryBranch(root, branch string, request draftproposal.ConfirmReques
 
 // Коммит с перечнем путей перечитывает рабочие файлы. Собираем отдельный
 // индекс из проверенных объектов Git, оставляя поздние правки на диске.
-func commitRepeatedAnswer(root, message string, paths []string, changes []drafttx.Change) (string, error) {
+func commitRepeatedAnswer(root, message string, changes []drafttx.Change) (string, error) {
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return "", err
@@ -296,24 +296,17 @@ func commitRepeatedAnswer(root, message string, paths []string, changes []draftt
 	if err != nil {
 		return "", err
 	}
-	if _, err = gitRun(root, append([]string{"add", "--"}, paths...)...); err != nil {
-		return "", err
-	}
 	if _, err = gitrun.RunRawEnv(root, []string{"read-tree", base}, env, limit); err != nil {
 		return "", err
 	}
 	for _, change := range changes {
-		hash, err := gitrun.RunInput(root, []string{"hash-object", "--stdin"}, bytes.NewReader(change.After.Data), limit)
+		hash, err := gitrun.RunInput(root, []string{"hash-object", "-w", "--stdin"}, bytes.NewReader(change.After.Data), limit)
 		if err != nil {
 			return "", err
 		}
 		hash = strings.TrimSpace(hash)
-		entry, err := gitRun(root, "ls-files", "--stage", "--", change.Path)
-		if err != nil {
-			return "", err
-		}
-		if !change.After.Exists || entry != "100644 "+hash+" 0\t"+change.Path {
-			return "", fmt.Errorf("содержимое индекса изменилось: %s", change.Path)
+		if !change.After.Exists {
+			return "", fmt.Errorf("нет подтверждённого файла %s", change.Path)
 		}
 		args := []string{"update-index", "--add", "--cacheinfo", "100644", hash, change.Path}
 		if _, err = gitrun.RunRawEnv(root, args, env, limit); err != nil {
@@ -334,6 +327,10 @@ func commitRepeatedAnswer(root, message string, paths []string, changes []draftt
 	fields := strings.Fields(head)
 	if len(fields) != 3 || fields[1] != strings.TrimSpace(tree) || fields[2] != base {
 		return "", fmt.Errorf("состав или основание коммита изменились при публикации")
+	}
+	// Two-tree merge updates matching entries and rejects conflicting staged edits.
+	if _, err := gitRun(root, "read-tree", "-m", base, fields[0]); err != nil {
+		return "", fmt.Errorf("коммит %s создан, индекс не обновлён: %w", fields[0], err)
 	}
 	return fields[0], nil
 }

@@ -165,6 +165,12 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 func TestPreparedAnswerOriginalDraftCLI(t *testing.T) {
 	root, _, _, answer, input := applyPublicationFixture(t, "диапазон 1\u20132, площадь 2\u00d73")
 	source := answer.Snapshots[0].Source
+	req := draftproposal.ConfirmRequest{}
+	req.Snapshots = append(req.Snapshots, answer.Snapshots[0], answer.Snapshots[0])
+	_, _, flagErr := prepareConfirmationPublicationRetry(root, req, confirmationPlan{}, CommitOpts{originalDraftPath: "original.md"}, "main")
+	if flagErr == nil || !strings.Contains(flagErr.Error(), "--original-draft") {
+		t.Fatalf("expected single-source diagnostic: %v", flagErr)
+	}
 	path := draftPath(root, source)
 	raw, err := os.ReadFile(path)
 	if err != nil {

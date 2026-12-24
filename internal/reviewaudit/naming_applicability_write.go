@@ -159,7 +159,7 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 				continue
 			}
 			writesThroughPointer := called || s.writeThroughReference(target)
-			if namePackageVariable(variable) || writesThroughPointer && s.external(bindings, variable, parents) {
+			if namePackageVariable(variable) || writesThroughPointer && nameWriteExternal(bindings, variable, parents) {
 				at := nameRef(fn, s.source.fset.Position(target.Pos()).Line)
 				issue = fmt.Errorf("not_applicable запрещён: изменение состояния %s в %s; заполните write_evidence", variable.Name(), at)
 				return
@@ -447,7 +447,7 @@ func (s *nameWriteScope) callables(bindings nameWriteBindings, expr ast.Expr, pa
 	case *ast.SelectorExpr:
 		if method := s.source.Selections[value]; method != nil && method.Kind() == types.MethodVal {
 			if _, known := s.funcs[method.Obj()]; known {
-				return []nameWriteCallable{{callee: method.Obj(), receiver: s.external(bindings, s.variable(value.X), parents)}}
+				return []nameWriteCallable{{callee: method.Obj(), receiver: nameWriteExternal(bindings, s.variable(value.X), parents)}}
 			}
 		}
 	}
@@ -507,7 +507,7 @@ func namePackageVariable(variable *types.Var) bool {
 	return variable != nil && variable.Pkg() != nil && variable.Parent() == variable.Pkg().Scope()
 }
 
-func (s *nameWriteScope) external(bindings nameWriteBindings, variable *types.Var, parents []ast.Node) bool {
+func nameWriteExternal(bindings nameWriteBindings, variable *types.Var, parents []ast.Node) bool {
 	return namePackageVariable(variable) || variable != nil && bindings.input[variable] && !nameWriteFresh(bindings, variable, parents)
 }
 
@@ -526,7 +526,7 @@ func (s *nameWriteScope) externalValue(bindings nameWriteBindings, expr ast.Expr
 				!namePackageVariable(variable) && nameWriteValueWithoutReferences(variable.Type()) {
 				return false
 			}
-			return s.external(bindings, variable, parents)
+			return nameWriteExternal(bindings, variable, parents)
 		}
 	case *ast.CompositeLit:
 		return slices.ContainsFunc(value.Elts, func(element ast.Expr) bool {
@@ -537,7 +537,7 @@ func (s *nameWriteScope) externalValue(bindings nameWriteBindings, expr ast.Expr
 		})
 	}
 	kind := s.source.TypeOf(expr)
-	return (kind == nil || !nameWriteValueWithoutReferences(kind)) && s.external(bindings, s.variable(expr), parents)
+	return (kind == nil || !nameWriteValueWithoutReferences(kind)) && nameWriteExternal(bindings, s.variable(expr), parents)
 }
 
 func nameWriteFresh(bindings nameWriteBindings, variable *types.Var, parents []ast.Node) bool {

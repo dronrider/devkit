@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/dronrider/devkit/internal/draftproposal"
+	"github.com/dronrider/devkit/internal/drafttx"
 )
 
 func applyPublicationFixture(t *testing.T, title string) (string, string, preparedView, preparedChatAnswer, []byte) {
@@ -274,5 +275,38 @@ func TestPreparedAnswerRejectedCommitPreservesIndex(t *testing.T) {
 	}
 	if gitOut(t, root, "write-tree") != before || gitOut(t, root, "rev-parse", "HEAD") != head {
 		t.Fatal("rejected publication changed index or HEAD")
+	}
+}
+
+func TestCommitRepeatedAnswerDeletionAndMode(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	path := draftRel("XR-009")
+	if err := os.MkdirAll(draftsDir(root), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, path), []byte("duplicate"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, root, "add", path)
+	gitOut(t, root, "commit", "-m", "docs(tasks): XR-009 duplicate")
+	if err := os.Remove(filepath.Join(root, path)); err != nil {
+		t.Fatal(err)
+	}
+	board, err := drafttx.Read(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	board.Mode = 0755
+	changes := []drafttx.Change{{Path: path}, {Path: boardPath(""), After: board}}
+	revision, err := commitRepeatedAnswer(root, "docs(tasks): XR-009 drop", changes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gitOut(t, root, "ls-tree", revision, "--", path) != "" || !strings.HasPrefix(gitOut(t, root, "ls-tree", revision, "--", boardPath("")), "100755 ") {
+		t.Fatal("expected deletion and executable mode in commit")
+	}
+	if gitOut(t, root, "diff", "--cached", "--name-only") != "" {
+		t.Fatal("index differs from commit")
 	}
 }

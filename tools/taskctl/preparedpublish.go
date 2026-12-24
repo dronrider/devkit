@@ -300,15 +300,18 @@ func commitRepeatedAnswer(root, message string, changes []drafttx.Change) (strin
 		return "", err
 	}
 	for _, change := range changes {
-		hash, err := gitrun.RunInput(root, []string{"hash-object", "-w", "--stdin"}, bytes.NewReader(change.After.Data), limit)
-		if err != nil {
-			return "", err
+		args := []string{"update-index", "--force-remove", "--", change.Path}
+		if change.After.Exists {
+			hash, err := gitrun.RunInput(root, []string{"hash-object", "-w", "--stdin"}, bytes.NewReader(change.After.Data), limit)
+			if err != nil {
+				return "", err
+			}
+			mode := "100644"
+			if change.After.Mode&0100 != 0 {
+				mode = "100755"
+			}
+			args = []string{"update-index", "--add", "--cacheinfo", mode, strings.TrimSpace(hash), change.Path}
 		}
-		hash = strings.TrimSpace(hash)
-		if !change.After.Exists {
-			return "", fmt.Errorf("нет подтверждённого файла %s", change.Path)
-		}
-		args := []string{"update-index", "--add", "--cacheinfo", "100644", hash, change.Path}
 		if _, err = gitrun.RunRawEnv(root, args, env, limit); err != nil {
 			return "", err
 		}
@@ -329,7 +332,7 @@ func commitRepeatedAnswer(root, message string, changes []drafttx.Change) (strin
 		return "", fmt.Errorf("состав или основание коммита изменились при публикации")
 	}
 	// Two-tree merge updates matching entries and rejects conflicting staged edits.
-	if _, err := gitRun(root, "read-tree", "-m", base, fields[0]); err != nil {
+	if _, err := gitRun(root, "read-tree", "-i", "-m", base, fields[0]); err != nil {
 		return "", fmt.Errorf("коммит %s создан, индекс не обновлён: %w", fields[0], err)
 	}
 	return fields[0], nil

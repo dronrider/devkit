@@ -408,6 +408,10 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 		args[i] = s.external(bindings, variable, argScope)
 	}
 	callables := s.callables(bindings, call.Fun, argScope)
+	var entry nameWriteBindings
+	if len(callables) > 1 && len(argScope) == len(parents) {
+		entry = bindings.clone()
+	}
 	for _, callable := range callables {
 		if callable.closure == nil {
 			if err := s.checkNamedCall(callable, args); err != nil {
@@ -421,13 +425,16 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 		}
 		captured := bindings
 		if len(callables) > 1 {
-			// A conditional call cannot establish the caller's binding on
-			// the current control-flow path.
-			captured = bindings.clone()
+			// Each alternative starts before the call. Its effect can still
+			// change a binding used after the call.
+			captured = entry.clone()
 		}
 		s.bindArguments(captured, callable.closure.Type.Params, args)
 		if err := s.check(fn, callable.closure.Body, captured, parents); err != nil {
 			return err
+		}
+		if len(callables) > 1 {
+			bindings.join(captured)
 		}
 	}
 	return nil
@@ -520,10 +527,8 @@ func (s *nameWriteScope) writeThroughReference(expr ast.Expr) bool {
 	case *ast.StarExpr:
 		return true
 	case *ast.SelectorExpr:
-		if kind := s.source.TypeOf(operand.X); kind != nil {
-			if _, pointer := kind.Underlying().(*types.Pointer); pointer {
-				return true
-			}
+		if selection := s.source.Selections[operand]; selection != nil && selection.Indirect() {
+			return true
 		}
 		return s.writeThroughReference(operand.X)
 	case *ast.IndexExpr:

@@ -67,6 +67,10 @@ func inBranch(c *cache, local bool) { if local { c = &cache{}; c.hits++ } }
 func imported(c *os.File) { *c = os.File{} }
 func indirect(c *cache) { alias := c; alias.hits++ }
 func updateNested(w struct{ p *cache }) { w.p.hits++ }
+type embeddedPointer struct { *cache }
+type embeddedValue struct { cache }
+func updatePromotedPointer(input embeddedPointer) { input.hits++ }
+func updatePromotedValue(input embeddedValue) { input.hits++ }
 func wrap(c *cache) { mutate(c) }
 func wrapLocal() { c := &cache{}; mutate(c) }
 func (c *cache) bump() { c.hits++ }
@@ -92,6 +96,20 @@ func conditionalClosure(c *cache, suppress bool) {
 	run := func() { c.hits++ }
 	if suppress { run = func() {} }
 	run()
+}
+func conditionalClosureRebind(c *cache, suppress bool) {
+	p := new(cache)
+	run := func() { p = c }
+	if suppress { run = func() {} }
+	run()
+	p.hits++
+}
+func conditionalClosureLocal(suppress bool) {
+	p := new(cache)
+	run := func() { p = new(cache) }
+	if suppress { run = func() {} }
+	run()
+	p.hits++
 }
 func afterDeferredRebind(c *cache) {
 	defer func() { c = &cache{} }()
@@ -169,6 +187,8 @@ func verifyFixture() error { return fixture() }
 		{"func imported", "imported", "writes", "Переданный объект не изменяется.", "изменение состояния"},
 		{"func indirect", "indirect", "writes", "Копия указателя меняет только локальные данные.", "изменение состояния"},
 		{"func updateNested", "updateNested", "writes", "По значению передана копия структуры.", "изменение состояния"},
+		{"func updatePromotedPointer", "updatePromotedPointer", "writes", "Счётчик меняется в копии входной структуры.", "изменение состояния"},
+		{"func updatePromotedValue", "updatePromotedValue", "writes", "Вложенный счётчик скопирован вместе со структурой.", ""},
 		{"func wrap(c", "wrap", "writes", "Обёртка не меняет вход.", "изменение состояния"},
 		{"func wrapLocal", "wrapLocal", "writes", "Помощник меняет созданный локально объект.", ""},
 		{"func wrapMethod", "wrapMethod", "writes", "Обёртка не меняет вход.", "изменение состояния"},
@@ -180,6 +200,8 @@ func verifyFixture() error { return fixture() }
 		{"func copiedAddress", "copiedAddress", "writes", "Помощник меняет копию аргумента.", ""},
 		{"func forcedFreshJump", "forcedFreshJump", "writes", "Указатель заменён до перехода.", ""},
 		{"func conditionalClosure", "conditionalClosure", "writes", "Замыкание с записью заменяется.", "изменение состояния"},
+		{"func conditionalClosureRebind", "conditionalClosureRebind", "writes", "Запись затрагивает только новый объект.", "изменение состояния"},
+		{"func conditionalClosureLocal", "conditionalClosureLocal", "writes", "Оба варианта вызова оставляют указатель на локальный объект.", ""},
 		{"func reset", "reset", "writes", "Входная карта не меняется.", "изменение состояния"},
 		{"func previousIteration", "previousIteration", "writes", "В цикле меняется локальное значение.", "изменение состояния"},
 		{"func previousRangeIteration", "previousRangeIteration", "writes", "В цикле меняется локальное значение.", "изменение состояния"},

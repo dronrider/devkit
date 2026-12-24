@@ -9,23 +9,24 @@ cd "$root"
 printf 'Проверяемый коммит %s\n' "$(git rev-parse HEAD)"
 go version
 
-run() {
+write_check_log() {
     name=$1
     shift
-    if "$@" > "$logs/$name.log" 2>&1; then
+    check_log="$logs/$name.log"
+    if "$@" > "$check_log" 2>&1; then
         printf 'Проверка %s прошла\n' "$name"
     else
-        tail -n 80 "$logs/$name.log"
+        tail -n 80 "$check_log"
         return 1
     fi
 }
 
-run before sh docs/tasks/DK-1839-repro.sh
-run validator devkitctl test internal -v -run '^Test(AgentctlAttestRecordsPublication|RuntimePublication|NameHardLink|NameAssignmentHandler|NameNew|NameDurableJSON|NameAtomicJSON|NameApplicability|Refresh)'
-run observer devkitctl test tools/agentctl -v -run '^TestAttestBatches'
-run resume devkitctl test tools/taskctl -v -run '^Test(ReviewResume|ReviewCleanCLI|ReviewCleanRequires)'
-run gate devkitctl test tools/shipctl -v -run '^Test(PushAudit|MergeAuditRefuses)'
-run dashboard devkitctl test tools/dashboard -v -run '^TestTaskAuditWait'
+write_check_log before sh docs/tasks/DK-1839-repro.sh
+write_check_log validator devkitctl test internal -v -run '^Test(AgentctlAttestRecordsPublication|RuntimePublication|NameHardLink|NameAssignmentHandler|NameNew|NameDurableJSON|NameAtomicJSON|NameApplicability|Refresh)'
+write_check_log observer devkitctl test tools/agentctl -v -run '^TestAttestBatches'
+write_check_log resume devkitctl test tools/taskctl -v -run '^Test(ReviewResume|ReviewCleanCLI|ReviewCleanRequires)'
+write_check_log gate devkitctl test tools/shipctl -v -run '^Test(PushAudit|MergeAuditRefuses)'
+write_check_log dashboard devkitctl test tools/dashboard -v -run '^TestTaskAuditWait'
 if ! grep -Eq '^--- PASS: TestTaskAuditWaitBrowser([[:space:]]|$)' "$logs/dashboard.log"; then
     printf 'Проверка в браузере пропущена. Нужны Chrome, Node.js и Playwright.\n' >&2
     exit 1

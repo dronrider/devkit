@@ -324,10 +324,7 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if err != nil {
 		return "", err
 	}
-	if destination != "" && headBranch(root) != destination {
-		return "", fmt.Errorf("ветка сменилась до коммита разбора")
-	}
-	if _, err = gitrun.RunRawEnv(root, []string{"commit", "-m", message}, env, limit); err != nil {
+	if err := commitPublicationIndex(root, message, destination, env); err != nil {
 		return "", err
 	}
 	head, err := gitRun(root, "log", "-1", "--format=%H %T %P", ref, "--")
@@ -343,4 +340,35 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 		return "", fmt.Errorf("коммит %s создан, индекс не обновлён: %w", fields[0], err)
 	}
 	return fields[0], nil
+}
+
+// При частном индексе git commit не держит замок рабочего индекса.
+// Занимаем его на время коммита, чтобы параллельный git switch не сменил ветку.
+func commitPublicationIndex(root, message, destination string, env []string) (err error) {
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return err
+	}
+	index, err := gitRun(root, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	if err != nil {
+		return err
+	}
+	path := index + ".lock"
+	lock, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if releaseErr := os.Remove(path); releaseErr != nil && err == nil {
+			err = releaseErr
+		}
+	}()
+	if err = lock.Close(); err != nil {
+		return err
+	}
+	if destination != "" && headBranch(root) != destination {
+		return fmt.Errorf("ветка сменилась до коммита разбора")
+	}
+	_, err = gitrun.RunRawEnv(root, []string{"commit", "-m", message}, env, limit)
+	return err
 }

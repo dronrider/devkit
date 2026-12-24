@@ -53,6 +53,7 @@ func TestAttestBatchesContinueAfterFailure(t *testing.T) {
 	var prior context.Context
 	var sharedDeadline time.Time
 	calls, confirmed := 0, 0
+	started := time.Now()
 	msg, err := runAttestBatches(request, "runner", func(ctx context.Context, req runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
 		index := calls
 		calls++
@@ -72,6 +73,9 @@ func TestAttestBatchesContinueAfterFailure(t *testing.T) {
 			t.Fatalf("неверный срок партии %d", calls)
 		}
 		if prior == nil {
+			if deadline.Before(started.Add(30*time.Minute)) || deadline.After(time.Now().Add(30*time.Minute)) {
+				t.Fatalf("первой партии назначен неверный общий срок: %v", deadline.Sub(started))
+			}
 			sharedDeadline = deadline
 		} else if !deadline.Equal(sharedDeadline) {
 			t.Fatalf("партия %d продлила общий срок наблюдения", calls)

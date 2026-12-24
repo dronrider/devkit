@@ -928,49 +928,176 @@
           }
         },
         {
-          "object": "Полная матрица внешних форм протокола наблюдения",
-          "location": "internal/reviewaudit/attest.go:313",
-          "observation": "Проверены ли допустимые формы пустого пакета, полей V1, V2 и V3 и ошибки для каждого потребителя?",
-          "result": "pending",
-          "heading": "### Остаток независимого аудита",
+          "object": "Формы пакета и версии наблюдения",
           "check": "schema",
+          "result": "checked",
+          "location": "internal/reviewaudit/attest.go:313",
+          "observation": "Проверены три поддерживаемых формата пакета, пустой пакет и противоречие назначения его версии.",
           "facts": {
-            "question": [
+            "schema": [
               {
-                "location": "internal/reviewaudit/attest.go:313",
-                "text": "Проверены ли допустимые формы пустого пакета, полей V1, V2 и V3 и ошибки для каждого потребителя?"
+                "location": "internal/reviewaudit/naming_runtime.go:32",
+                "quote": "json:\"version\"",
+                "forms": [
+                  "saved"
+                ],
+                "case": "Запись V1",
+                "text": "Квитанция содержит write, read и отдельный negative с нулём целевых записей."
+              },
+              {
+                "location": "internal/reviewaudit/naming_runtime_result.go:19",
+                "quote": "json:\"version\"",
+                "forms": [
+                  "saved"
+                ],
+                "case": "Результат V2",
+                "text": "Квитанция результата содержит returned, read и различающий negative."
+              },
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication.go:28",
+                "quote": "json:\"version\"",
+                "forms": [
+                  "saved"
+                ],
+                "case": "Публикация V3",
+                "text": "Публикация требует адресного назначения, published и occupied."
+              },
+              {
+                "location": "internal/reviewaudit/attest.go:321",
+                "quote": "if len(rows) != len(scope.targets) {",
+                "forms": [
+                  "error"
+                ],
+                "case": "Пустая партия",
+                "text": "В составе партии должна быть одна строка на каждую назначенную цель. Неполный набор запрещён."
+              },
+              {
+                "location": "internal/reviewaudit/attest.go:364",
+                "quote": "квитанция публикации требует отдельное назначение os.Link",
+                "forms": [
+                  "error"
+                ],
+                "case": "Версия противоречит назначению",
+                "text": "V3 проверяется только для назначения публикации, а для обычного результата требуется V2."
               }
             ]
           }
         },
         {
-          "object": "Полная матрица внешних форм протокола наблюдения",
-          "location": "internal/reviewaudit/attest.go:313",
-          "observation": "Проверены ли допустимые формы пустого пакета, полей V1, V2 и V3 и ошибки для каждого потребителя?",
-          "result": "pending",
-          "heading": "### Остаток независимого аудита",
+          "object": "Формы пакета и версии наблюдения",
           "check": "output",
+          "result": "checked",
+          "location": "internal/reviewaudit/attest.go:313",
+          "observation": "Проверены три поддерживаемых формата пакета, пустой пакет и противоречие назначения его версии.",
           "facts": {
-            "question": [
+            "input": [
               {
-                "location": "internal/reviewaudit/attest.go:313",
-                "text": "Проверены ли допустимые формы пустого пакета, полей V1, V2 и V3 и ошибки для каждого потребителя?"
+                "location": "internal/reviewaudit/attest_test.go:493",
+                "case": "Запись V1",
+                "text": "Прежнее назначение записи SetActivity с квитанцией V1."
+              },
+              {
+                "location": "internal/reviewaudit/attest_test.go:489",
+                "case": "Результат V2",
+                "text": "Прежнее назначение результата readRevision с квитанцией V2 в общей партии."
+              },
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:284",
+                "case": "Публикация V3",
+                "text": "Отдельное назначение os.Link с двумя наблюдениями по одному конечному пути."
+              },
+              {
+                "location": "internal/reviewaudit/attest_test.go:369",
+                "case": "Пустая партия",
+                "text": "Неполный массив из теста и отдельный контроль с [] и непустым назначением."
+              },
+              {
+                "location": "internal/reviewaudit/attest_test.go:384",
+                "case": "Версия противоречит назначению",
+                "text": "Квитанция с изменённой версией при неизменном назначении результата."
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/reviewaudit/attest_test.go:67",
+                "case": "Запись V1",
+                "forms": [
+                  "saved"
+                ],
+                "text": "Квитанция записи сохраняется вместе с остальными проверками партии."
+              },
+              {
+                "location": "internal/reviewaudit/attest_test.go:67",
+                "case": "Результат V2",
+                "forms": [
+                  "saved"
+                ],
+                "text": "Запись результата сохраняется вместе с квитанцией записи. Оба формата подписываются в прежнем виде."
+              },
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:287",
+                "case": "Публикация V3",
+                "forms": [
+                  "saved"
+                ],
+                "text": "Подписанная квитанция принята аудитом. Gate принимает её и отдельно отклоняет открытый ARCH-013."
+              },
+              {
+                "location": "internal/reviewaudit/attest.go:322",
+                "case": "Пустая партия",
+                "forms": [
+                  "error"
+                ],
+                "text": "Пустой или неполный массив отклоняется до подписания и оставляет отчёт прежним."
+              },
+              {
+                "location": "internal/reviewaudit/attest_test.go:396",
+                "case": "Версия противоречит назначению",
+                "forms": [
+                  "error"
+                ],
+                "text": "Пакет отклоняется до подписания. Другие ранее сохранённые записи отчёта остаются на месте."
               }
             ]
           }
         },
         {
-          "object": "Полная матрица внешних форм протокола наблюдения",
-          "location": "internal/reviewaudit/attest.go:313",
-          "observation": "Проверены ли допустимые формы пустого пакета, полей V1, V2 и V3 и ошибки для каждого потребителя?",
-          "result": "pending",
-          "heading": "### Остаток независимого аудита",
+          "object": "Формы пакета и версии наблюдения",
           "check": "consumer",
+          "result": "checked",
+          "location": "internal/reviewaudit/attest.go:313",
+          "observation": "Проверены три поддерживаемых формата пакета, пустой пакет и противоречие назначения его версии.",
           "facts": {
-            "question": [
+            "contract": [
               {
-                "location": "internal/reviewaudit/attest.go:313",
-                "text": "Проверены ли допустимые формы пустого пакета, полей V1, V2 и V3 и ошибки для каждого потребителя?"
+                "location": "task:15",
+                "quote": "Засчитывать только доказанные свойства.",
+                "case": "Запись V1",
+                "text": "Потребитель записи видит закрытую подпроверку и больше не получает повторное назначение."
+              },
+              {
+                "location": "task:15",
+                "quote": "Засчитывать только доказанные свойства.",
+                "case": "Результат V2",
+                "text": "Потребитель результата закрывает подпроверку по тому же экземпляру, который передан в аудит."
+              },
+              {
+                "location": "task:15",
+                "quote": "Засчитывать только доказанные свойства.",
+                "case": "Публикация V3",
+                "text": "Потребитель принимает наблюдение файловой публикации после отличившегося отрицательного контроля."
+              },
+              {
+                "location": "task:15",
+                "quote": "Засчитывать только доказанные свойства.",
+                "case": "Пустая партия",
+                "text": "Потребитель получает отказ, подтверждений для целей партии нет."
+              },
+              {
+                "location": "task:15",
+                "quote": "Засчитывать только доказанные свойства.",
+                "case": "Версия противоречит назначению",
+                "text": "Потребитель не может засчитать квитанцию от другой категории проверки."
               }
             ]
           }
@@ -981,10 +1108,10 @@
         "Деталь задачи / audit_wait",
         "Продолжение ревью / wait",
         "Прогресс аудита / refresh",
-        "Полная матрица внешних форм протокола наблюдения"
+        "Формы пакета и версии наблюдения"
       ],
-      "reason": "Полная матрица внешних форм протокола наблюдения. Проверены ли допустимые формы пустого пакета, полей V1, V2 и V3 и ошибки для каждого потребителя?",
-      "result": "pending",
+      "reason": "Сверены объявленные формы JSON, результаты фактических прогонов и потребители ожидания, прогресса и независимой квитанции.",
+      "result": "checked",
       "source": "common-architecture",
       "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа."
     },
@@ -1385,6 +1512,606 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/record.go:115",
+          "location": "internal/reviewaudit/record.go:115",
+          "result": "checked",
+          "observation": "Отказ замка оборачивается причиной записи аудита и завершает пакет.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/record.go:115",
+                "text": "Отказ замка оборачивается причиной записи аудита и завершает пакет."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/record.go:117",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return result, nil, fmt.Errorf(\"запись аудита %s: %w\", path, err)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/record.go:116",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if err != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/record.go:117",
+                "text": "Отказ замка оборачивается причиной записи аудита и завершает пакет.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/record.go:117",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/record.go:117",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/record.go:121",
+          "location": "internal/reviewaudit/record.go:121",
+          "result": "checked",
+          "observation": "Отказ загрузки снимка возвращается до разбора и записи доказательств.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/record.go:121",
+                "text": "Отказ загрузки снимка возвращается до разбора и записи доказательств."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/record.go:123",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return result, nil, err",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/record.go:122",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if err != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/record.go:123",
+                "text": "Отказ загрузки снимка возвращается до разбора и записи доказательств.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/record.go:123",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/record.go:123",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/record.go:173",
+          "location": "internal/reviewaudit/record.go:173",
+          "result": "checked",
+          "observation": "Ошибка разбора прежнего списка или сериализации останавливает сборку пакета.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/record.go:173",
+                "text": "Ошибка разбора прежнего списка или сериализации останавливает сборку пакета."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/record.go:175",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return result, nil, err",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/record.go:174",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if err != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/record.go:175",
+                "text": "Ошибка разбора прежнего списка или сериализации останавливает сборку пакета.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/record.go:175",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/record.go:175",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/record.go:177",
+          "location": "internal/reviewaudit/record.go:177",
+          "result": "checked",
+          "observation": "Сбой проверки снимка прерывает запись и возвращается вызывающему.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/record.go:177",
+                "text": "Сбой проверки снимка прерывает запись и возвращается вызывающему."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/record.go:179",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return result, nil, err",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/record.go:178",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if err != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/record.go:179",
+                "text": "Сбой проверки снимка прерывает запись и возвращается вызывающему.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/record.go:179",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/record.go:179",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/record.go:188",
+          "location": "internal/reviewaudit/record.go:188",
+          "result": "checked",
+          "observation": "Ошибка чтения актуального HEAD отличима от отставания снимка.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/record.go:188",
+                "text": "Ошибка чтения актуального HEAD отличима от отставания снимка."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/record.go:190",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return result, nil, err",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/record.go:189",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if err != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/record.go:190",
+                "text": "Ошибка чтения актуального HEAD отличима от отставания снимка.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/record.go:190",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/record.go:190",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/record.go:213",
+          "location": "internal/reviewaudit/record.go:213",
+          "result": "checked",
+          "observation": "Неуспешная замена файла оставляет прежний отчёт и возвращает ошибку.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/record.go:213",
+                "text": "Неуспешная замена файла оставляет прежний отчёт и возвращает ошибку."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/record.go:214",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return result, nil, err",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/record.go:213",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if err := replaceAuditFile(path, append(data, '\\n'), info.Mode()); err != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/record.go:214",
+                "text": "Неуспешная замена файла оставляет прежний отчёт и возвращает ошибку.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/record.go:214",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/record.go:214",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:165",
+          "location": "internal/reviewaudit/audit.go:165",
+          "result": "checked",
+          "observation": "Ошибка замка прерывает обновление до чтения прежнего отчёта.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/audit.go:165",
+                "text": "Ошибка замка прерывает обновление до чтения прежнего отчёта."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/audit.go:167",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return \"\", err",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/audit.go:166",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if err != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/audit.go:167",
+                "text": "Ошибка замка прерывает обновление до чтения прежнего отчёта.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/audit.go:167",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/audit.go:167",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:193",
+          "location": "internal/reviewaudit/audit.go:193",
+          "result": "checked",
+          "observation": "Отказ построения снимка останавливает обновление, пока прежний отчёт ещё на месте.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/audit.go:193",
+                "text": "Отказ построения снимка останавливает обновление, пока прежний отчёт ещё на месте."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/audit.go:195",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return \"\", e",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/audit.go:194",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if e != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/audit.go:195",
+                "text": "Отказ построения снимка останавливает обновление, пока прежний отчёт ещё на месте.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/audit.go:195",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/audit.go:195",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:215",
+          "location": "internal/reviewaudit/audit.go:215",
+          "result": "checked",
+          "observation": "Ошибка сериализации прекращает обновление до архивации и замены.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/audit.go:215",
+                "text": "Ошибка сериализации прекращает обновление до архивации и замены."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/audit.go:217",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return \"\", e",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/audit.go:216",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if e != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/audit.go:217",
+                "text": "Ошибка сериализации прекращает обновление до архивации и замены.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/audit.go:217",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/audit.go:217",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:222",
+          "location": "internal/reviewaudit/audit.go:222",
+          "result": "checked",
+          "observation": "Ошибка чтения прежнего отчёта возвращается до изменения этого файла.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/audit.go:222",
+                "text": "Ошибка чтения прежнего отчёта возвращается до изменения этого файла."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/audit.go:224",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return \"\", e",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/audit.go:223",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if e != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/audit.go:224",
+                "text": "Ошибка чтения прежнего отчёта возвращается до изменения этого файла.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/audit.go:224",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/audit.go:224",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:226",
+          "location": "internal/reviewaudit/audit.go:226",
+          "result": "checked",
+          "observation": "Отказ архивации оставляет прежний документ на месте.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/audit.go:226",
+                "text": "Отказ архивации оставляет прежний документ на месте."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/audit.go:228",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return \"\", e",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/audit.go:227",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if e != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/audit.go:228",
+                "text": "Отказ архивации оставляет прежний документ на месте.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/audit.go:228",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/audit.go:228",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:231",
+          "location": "internal/reviewaudit/audit.go:231",
+          "result": "checked",
+          "observation": "Ошибка замены возвращается вызывающему после создания отдельной резервной копии.",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/audit.go:231",
+                "text": "Ошибка замены возвращается вызывающему после создания отдельной резервной копии."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/audit.go:232",
+                "text": "Ошибку возвращает штатная граница функции.",
+                "quote": "return \"\", e",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/audit.go:231",
+                "text": "Проверяется ошибка той же операции.",
+                "quote": "if e = replaceAuditFile(path, data, 0600); e != nil {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/audit.go:232",
+                "text": "Ошибка замены возвращается вызывающему после создания отдельной резервной копии.",
+                "value": "Отказ текущей операции, вызывающий получает исходную ошибку."
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/audit.go:232",
+                "text": "Та же ошибка сохраняет исходную причину.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/audit.go:232",
+                "text": "Граница передаёт текст причины один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
         }
       ],
       "id": "common-architecture:ARCH-014",
@@ -1392,7 +2119,19 @@
         "tools/agentctl/attest.go:306",
         "tools/agentctl/attest.go:312",
         "tools/agentctl/attest.go:319",
-        "tools/agentctl/attest.go:266"
+        "tools/agentctl/attest.go:266",
+        "internal/reviewaudit/record.go:115",
+        "internal/reviewaudit/record.go:121",
+        "internal/reviewaudit/record.go:173",
+        "internal/reviewaudit/record.go:177",
+        "internal/reviewaudit/record.go:188",
+        "internal/reviewaudit/record.go:213",
+        "internal/reviewaudit/audit.go:165",
+        "internal/reviewaudit/audit.go:193",
+        "internal/reviewaudit/audit.go:215",
+        "internal/reviewaudit/audit.go:222",
+        "internal/reviewaudit/audit.go:226",
+        "internal/reviewaudit/audit.go:231"
       ],
       "reason": "Отказы записи и подписи на границе обязательного наблюдения. Как безопасно отличить для потребителя ошибку сохранения, ошибки подписи и отклонение формата квитанции?",
       "result": "pending",
@@ -2166,10 +2905,10 @@
               "Wait",
               "Current"
             ],
-            "actual": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
+            "actual": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
             "actual_at": "internal/reviewaudit/resume.go:99",
             "proof": {
-              "expression": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
+              "expression": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
               "type": "bool",
               "words": [
                 {
@@ -2207,7 +2946,7 @@
           },
           "result_evidence": {
             "word": "Current",
-            "returned": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
+            "returned": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
             "return_at": "internal/reviewaudit/resume.go:99",
             "consumer": "taskAuditWait",
             "consumer_at": "tools/dashboard/task_audit_wait.go:27",
@@ -2691,7 +3430,7 @@
             "flow": {
               "caller": "tools/taskctl/reviewresume.go:160",
               "call_at": "tools/taskctl/reviewresume.go:201",
-              "use_expression": "\u0026taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport, Status: reviewaudit.ObservationFailureStatus(*p),}"
+              "use_expression": "&taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport, Status: reviewaudit.ObservationFailureStatus(*p),}"
             }
           }
         },
@@ -3485,7 +4224,7 @@
               "caller": "internal/reviewaudit/naming_write_json_payload.go:16",
               "call_at": "internal/reviewaudit/naming_write_json_payload.go:28",
               "value": "config",
-              "use_expression": "config.Check(loader.rootModule.name, s.fset, files, \u0026info)"
+              "use_expression": "config.Check(loader.rootModule.name, s.fset, files, &info)"
             }
           }
         },
@@ -3652,7 +4391,7 @@
               "caller": "tools/dashboard/task_audit_wait.go:11",
               "call_at": "tools/dashboard/task_audit_wait.go:18",
               "value": "status",
-              "use_expression": "\u0026status"
+              "use_expression": "&status"
             }
           }
         },
@@ -7698,10 +8437,10 @@
               "Without",
               "References"
             ],
-            "actual": "value.Kind() != types.Invalid \u0026\u0026 value.Kind() != types.UnsafePointer",
+            "actual": "value.Kind() != types.Invalid && value.Kind() != types.UnsafePointer",
             "actual_at": "internal/reviewaudit/naming_applicability_write.go:473",
             "proof": {
-              "expression": "value.Kind() != types.Invalid \u0026\u0026 value.Kind() != types.UnsafePointer",
+              "expression": "value.Kind() != types.Invalid && value.Kind() != types.UnsafePointer",
               "type": "bool",
               "words": [
                 {
@@ -7759,7 +8498,7 @@
           },
           "result_evidence": {
             "word": "References",
-            "returned": "value.Kind() != types.Invalid \u0026\u0026 value.Kind() != types.UnsafePointer",
+            "returned": "value.Kind() != types.Invalid && value.Kind() != types.UnsafePointer",
             "return_at": "internal/reviewaudit/naming_applicability_write.go:473",
             "consumer": "externalValue",
             "consumer_at": "internal/reviewaudit/naming_applicability_write.go:525",
@@ -7768,7 +8507,7 @@
               "call_at": "internal/reviewaudit/naming_applicability_write.go:526",
               "value": "",
               "consumer": "",
-              "use_expression": "id \u0026\u0026 variable != nil \u0026\u0026 !namePackageVariable(variable) \u0026\u0026 nameWriteValueWithoutReferences(variable.Type())"
+              "use_expression": "id && variable != nil && !namePackageVariable(variable) && nameWriteValueWithoutReferences(variable.Type())"
             }
           }
         },
@@ -7846,10 +8585,10 @@
               "Package",
               "Variable"
             ],
-            "actual": "variable != nil \u0026\u0026 variable.Pkg() != nil \u0026\u0026 variable.Parent() == variable.Pkg().Scope()",
+            "actual": "variable != nil && variable.Pkg() != nil && variable.Parent() == variable.Pkg().Scope()",
             "actual_at": "internal/reviewaudit/naming_applicability_write.go:507",
             "proof": {
-              "expression": "variable != nil \u0026\u0026 variable.Pkg() != nil \u0026\u0026 variable.Parent() == variable.Pkg().Scope()",
+              "expression": "variable != nil && variable.Pkg() != nil && variable.Parent() == variable.Pkg().Scope()",
               "type": "bool",
               "words": [
                 {
@@ -7887,7 +8626,7 @@
           },
           "result_evidence": {
             "word": "Variable",
-            "returned": "variable != nil \u0026\u0026 variable.Pkg() != nil \u0026\u0026 variable.Parent() == variable.Pkg().Scope()",
+            "returned": "variable != nil && variable.Pkg() != nil && variable.Parent() == variable.Pkg().Scope()",
             "return_at": "internal/reviewaudit/naming_applicability_write.go:507",
             "consumer": "externalValue",
             "consumer_at": "internal/reviewaudit/naming_applicability_write.go:525",
@@ -7896,7 +8635,7 @@
               "call_at": "internal/reviewaudit/naming_applicability_write.go:526",
               "value": "",
               "consumer": "",
-              "use_expression": "id \u0026\u0026 variable != nil \u0026\u0026 !namePackageVariable(variable) \u0026\u0026 nameWriteValueWithoutReferences(variable.Type())"
+              "use_expression": "id && variable != nil && !namePackageVariable(variable) && nameWriteValueWithoutReferences(variable.Type())"
             }
           }
         },
@@ -8323,10 +9062,10 @@
               "Write",
               "External"
             ],
-            "actual": "namePackageVariable(variable) || variable != nil \u0026\u0026 bindings.input[variable] \u0026\u0026 !nameWriteFresh(bindings, variable, parents)",
+            "actual": "namePackageVariable(variable) || variable != nil && bindings.input[variable] && !nameWriteFresh(bindings, variable, parents)",
             "actual_at": "internal/reviewaudit/naming_applicability_write.go:511",
             "proof": {
-              "expression": "namePackageVariable(variable) || variable != nil \u0026\u0026 bindings.input[variable] \u0026\u0026 !nameWriteFresh(bindings, variable, parents)",
+              "expression": "namePackageVariable(variable) || variable != nil && bindings.input[variable] && !nameWriteFresh(bindings, variable, parents)",
               "type": "bool",
               "words": [
                 {
@@ -8364,7 +9103,7 @@
           },
           "result_evidence": {
             "word": "External",
-            "returned": "namePackageVariable(variable) || variable != nil \u0026\u0026 bindings.input[variable] \u0026\u0026 !nameWriteFresh(bindings, variable, parents)",
+            "returned": "namePackageVariable(variable) || variable != nil && bindings.input[variable] && !nameWriteFresh(bindings, variable, parents)",
             "return_at": "internal/reviewaudit/naming_applicability_write.go:511",
             "consumer": "check",
             "consumer_at": "internal/reviewaudit/naming_applicability_write.go:162",
@@ -8373,7 +9112,7 @@
               "call_at": "internal/reviewaudit/naming_applicability_write.go:162",
               "value": "",
               "consumer": "",
-              "use_expression": "namePackageVariable(variable) || writesThroughPointer \u0026\u0026 nameWriteExternal(bindings, variable, parents)"
+              "use_expression": "namePackageVariable(variable) || writesThroughPointer && nameWriteExternal(bindings, variable, parents)"
             }
           }
         },
@@ -13265,16 +14004,309 @@
           }
         },
         {
-          "object": "Порядок работы пакетной записи и обновления снимка",
+          "object": "Пакетная запись доказательств",
           "location": "internal/reviewaudit/record.go:99",
-          "observation": "Какие ещё отказы выпускают или прекращают работу по записи и обновлению отчёта и что использует каждый результат?",
-          "result": "pending",
-          "heading": "### Остаток независимого аудита",
+          "result": "checked",
+          "observation": "Пакет сверяется под замком. Отказ отдельной строки не переписывает отчёт. Пакет с ограничением анализатора сохраняет доступные результаты и показывает причину ожидания.",
           "facts": {
-            "question": [
+            "entry": [
               {
                 "location": "internal/reviewaudit/record.go:99",
-                "text": "Какие ещё отказы выпускают или прекращают работу по записи и обновлению отчёта и что использует каждый результат?"
+                "text": "Пакетная запись доказательств"
+              }
+            ],
+            "condition": [
+              {
+                "location": "internal/reviewaudit/record.go:105",
+                "text": "Пустой массив считается ошибкой формата. Для пакетного вызова ошибка передаётся через Issues."
+              },
+              {
+                "location": "internal/reviewaudit/record.go:182",
+                "text": "Пакетная ветка отвергает строки с противоречащими доказательствами. Статическое ограничение новой записи сохраняется отдельно от замены подписанной записи."
+              }
+            ],
+            "step": [
+              {
+                "location": "internal/reviewaudit/record.go:115",
+                "text": "Замок сериализует обновления в одном каталоге аудита.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/record.go:121",
+                "text": "Снимок и входы загружаются под замком.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/record.go:164",
+                "text": "Запоминаются подписанные записи прежнего снимка.",
+                "failure": false
+              },
+              {
+                "location": "internal/reviewaudit/record.go:173",
+                "text": "Новые записи заменяют соответствующие пары в памяти.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/record.go:177",
+                "text": "Подсчитываются покрытие и диагностические причины на актуальном снимке.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/record.go:183",
+                "text": "Ошибки представленных записей добавляются в Issues. Предел анализатора остаётся в Progress.",
+                "failure": false
+              },
+              {
+                "location": "internal/reviewaudit/record.go:188",
+                "text": "Перед завершением пакетного сохранения Git возвращает текущее состояние HEAD.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/record.go:213",
+                "text": "Отчёт заменяется во время удержания замка.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "internal/reviewaudit/record.go:119",
+                "text": "Замок удерживается до выхода.",
+                "related": "internal/reviewaudit/record.go:115",
+                "value": "lock",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/record.go:177",
+                "text": "По снимку валидируется пакет.",
+                "related": "internal/reviewaudit/record.go:121",
+                "value": "report, snapshot",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/record.go:183",
+                "text": "Отказ анализатора не может затереть подписанную запись.",
+                "related": "internal/reviewaudit/record.go:164",
+                "value": "previousRuntime",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/record.go:177",
+                "text": "Обновлённый набор проходит валидацию перед записью.",
+                "related": "internal/reviewaudit/record.go:173",
+                "value": "rules[i] и rule.Evidence",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/record.go:181",
+                "text": "Клиент получает текущее покрытие из результата.",
+                "related": "internal/reviewaudit/record.go:177",
+                "value": "checked.state",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/record.go:186",
+                "text": "Ошибочные строки завершают пакет без записи.",
+                "related": "internal/reviewaudit/record.go:183",
+                "value": "result.Issues",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/record.go:192",
+                "text": "Смена HEAD даёт отдельный отказ записи.",
+                "related": "internal/reviewaudit/record.go:188",
+                "value": "head",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/record.go:216",
+                "text": "Признак сохранения выставляется только после успешной замены.",
+                "related": "internal/reviewaudit/record.go:213",
+                "value": "result.Saved",
+                "verdict": "effect"
+              }
+            ],
+            "control": [
+              {
+                "location": "internal/reviewaudit/record.go:186",
+                "text": "Наличие Issues завершает обработку до записи."
+              },
+              {
+                "location": "internal/reviewaudit/record.go:193",
+                "text": "Изменение HEAD во время проверки даёт ошибку и исключает сохранение."
+              }
+            ],
+            "outcome": [
+              {
+                "location": "internal/reviewaudit/record.go:216",
+                "text": "Подтверждённые результаты записаны. Ограничения анализатора остаются видимы в Progress."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "internal/reviewaudit/record.go:217",
+                "text": "Результат содержит число переданных строк, признаки и покрытие.",
+                "value": "Пакет, записанные доказательства и успешный исход"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "internal/reviewaudit/record.go:214",
+                "text": "Сбой дисковой записи остаётся ошибкой.",
+                "value": "Ошибка замены файла отчёта"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Обновление снимка аудита",
+          "location": "internal/reviewaudit/audit.go:161",
+          "result": "checked",
+          "observation": "Создание и обновление сериализованы. Перед заменой отчёта архивируется прежний снимок. Статические выводы повторно проверяются, а действующий запрос публикации получает текущую ревизию.",
+          "facts": {
+            "entry": [
+              {
+                "location": "internal/reviewaudit/audit.go:161",
+                "text": "Обновление снимка аудита"
+              }
+            ],
+            "condition": [
+              {
+                "location": "internal/reviewaudit/audit.go:178",
+                "text": "Существующий отчёт требует явно запрошенного обновления."
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:209",
+                "text": "Для существующего отчёта сначала проверяется перенос статической части и переоткрытие публикации."
+              }
+            ],
+            "step": [
+              {
+                "location": "internal/reviewaudit/audit.go:165",
+                "text": "Обновление получает замок того же каталога, что и пакетная запись.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:193",
+                "text": "Снимок собирается с актуальными Git и постановкой.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:210",
+                "text": "Сопоставляются прежние и текущие статические факты.",
+                "failure": false
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:211",
+                "text": "Для поддерживаемой публикации формируется запрос новой квитанции.",
+                "failure": false
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:215",
+                "text": "Новый отчёт сериализуется перед чтением прежних байтов.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:222",
+                "text": "Прежний отчёт читается до любых изменений его пути.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:226",
+                "text": "Прежний отчёт сохраняется в архиве, исключённом из дерева задачи.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:231",
+                "text": "Новый отчёт заменяет файл после успешного сохранения архива.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "internal/reviewaudit/audit.go:169",
+                "text": "Замок удерживается до завершения обновления.",
+                "related": "internal/reviewaudit/audit.go:165",
+                "value": "lock",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:207",
+                "text": "Снимок служит основой отпечатков статической части.",
+                "related": "internal/reviewaudit/audit.go:193",
+                "value": "r",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:235",
+                "text": "Причина переноса или повторной проверки передаётся клиенту.",
+                "related": "internal/reviewaudit/audit.go:210",
+                "value": "refreshMessages",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:212",
+                "text": "Пользователь получает список открытых наблюдений.",
+                "related": "internal/reviewaudit/audit.go:211",
+                "value": "reopened",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:231",
+                "text": "Подготовленные данные передаются на замену.",
+                "related": "internal/reviewaudit/audit.go:215",
+                "value": "data",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:226",
+                "text": "Прочитанные байты передаются для архивации.",
+                "related": "internal/reviewaudit/audit.go:222",
+                "value": "previous",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:236",
+                "text": "Путь к архиву возвращается при успехе.",
+                "related": "internal/reviewaudit/audit.go:226",
+                "value": "backup",
+                "verdict": "effect"
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:234",
+                "text": "После замены формируется сообщение об актуальном снимке.",
+                "related": "internal/reviewaudit/audit.go:231",
+                "value": "замена отчёта",
+                "verdict": "effect"
+              }
+            ],
+            "control": [
+              {
+                "location": "internal/reviewaudit/audit.go:182",
+                "text": "Несуществующий отчёт нельзя обновить."
+              },
+              {
+                "location": "internal/reviewaudit/audit.go:228",
+                "text": "Операция прекращается при ошибке архивации."
+              }
+            ],
+            "outcome": [
+              {
+                "location": "internal/reviewaudit/audit.go:243",
+                "text": "Клиент получает результат обновления снимка и причины повторных проверок."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "internal/reviewaudit/audit.go:243",
+                "text": "Успешный ответ собирается после замены отчёта.",
+                "value": "Путь отчёта, архив и пояснения для продолжения"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "internal/reviewaudit/audit.go:232",
+                "text": "Ошибка операции возвращается непосредственно вызывающему.",
+                "value": "Ошибка замены после сохранения архива"
               }
             ]
           }
@@ -13283,10 +14315,11 @@
       "id": "common-style:STYLE-011",
       "objects": [
         "Выполнение партий независимого наблюдения",
-        "Порядок работы пакетной записи и обновления снимка"
+        "Пакетная запись доказательств",
+        "Обновление снимка аудита"
       ],
-      "reason": "Порядок работы пакетной записи и обновления снимка. Какие ещё отказы выпускают или прекращают работу по записи и обновлению отчёта и что использует каждый результат?",
-      "result": "pending",
+      "reason": "Прослежены последовательность партий и раздельные пути пакетной записи и обновления отчёта. Для шагов с отказами приведены отдельные записи ARCH-014.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему."
     },
@@ -13537,7 +14570,7 @@
             "claim": [
               {
                 "location": "internal/reviewaudit/naming_applicability_write.go:356",
-                "text": "При c, c.hits = \u0026cache{}, 1 сначала идёт проверка целей записи, а изменения, вычисленные из RHS, применяются отдельным проходом после сбора всех значений.",
+                "text": "При c, c.hits = &cache{}, 1 сначала идёт проверка целей записи, а изменения, вычисленные из RHS, применяются отдельным проходом после сбора всех значений.",
                 "quote": "Go evaluates the locations of the left-hand operands and the right-hand values before any rebinding takes effect.",
                 "value": "range changes",
                 "verdict": "checked"
@@ -13769,7 +14802,7 @@
                 "location": "internal/reviewaudit/naming_template_source.go:41",
                 "text": "Для durable_json кандидат принимается только после checkNameEntry. Ветка присваивания также проверяет составленное доказательство перед возвратом.",
                 "quote": "nameTemplateFromSource fills a candidate only if the regular validator accepts it.",
-                "value": "checkNameEntry(candidate, declaration, words, \u0026source)",
+                "value": "checkNameEntry(candidate, declaration, words, &source)",
                 "verdict": "checked"
               },
               {
@@ -13824,7 +14857,7 @@
                 "location": "internal/reviewaudit/naming_write_json_durable.go:20",
                 "text": "Вход может быть одной прямой последовательностью или оболочкой из трёх инструкций с одним возвратом вызова. Дальнейшая проверка выбирает шаги по позициям, включая одну JSON-сериализацию и отдельный выход по её ошибке.",
                 "quote": "Фиксированный порядок шагов позволяет проследить значения без анализа произвольных ветвлений и повторных присваиваний.",
-                "value": "!direct \u0026\u0026 !forwarded",
+                "value": "!direct && !forwarded",
                 "verdict": "checked"
               }
             ],
@@ -13917,7 +14950,7 @@
                 "location": "internal/reviewaudit/record.go:181",
                 "text": "Progress вычисляется по всему текущему STYLE-001. Записи с распознанным ограничением сохраняются открытыми, а отсутствующие или отклонённые строки вне партии остаются в том же прогрессе.",
                 "quote": "Rows requiring independent observation remain open in Progress alongside missing or rejected evidence outside the submission.",
-                "value": "result.Progress = \u0026checked.state",
+                "value": "result.Progress = &checked.state",
                 "verdict": "checked"
               }
             ],
@@ -14120,7 +15153,7 @@
                 "location": "internal/reviewaudit/template.go:56",
                 "text": "Для проверок, требующих факты, используется штатная структура Evidence с теми же ролями, что потребует читатель аудита.",
                 "quote": "EvidenceTemplates returns examples that use the same types as the audit reader.",
-                "value": "fillFactTemplate(id, \u0026entry, entryKind)",
+                "value": "fillFactTemplate(id, &entry, entryKind)",
                 "verdict": "checked"
               },
               {
@@ -14522,7 +15555,7 @@
                 "location": "tools/agentctl/main.go:592",
                 "text": "Четыре позиции для другого условия дают отказ с лишним аргументом. Для hour оставшиеся части склеиваются на строке 595 до разбора срока.",
                 "quote": "Четвёртое слово бывает только у часа: дату и время человек пишет через пробел и без кавычек.",
-                "value": "len(pos) == 4 \u0026\u0026 pos[1] != waitHour",
+                "value": "len(pos) == 4 && pos[1] != waitHour",
                 "verdict": "checked"
               }
             ],
@@ -14632,7 +15665,7 @@
                 "location": "tools/dashboard/tasks.go:828",
                 "text": "На непосредственной исторической базе до исправления 374b8dd10 любой отказ dep list приводил к 502 перед веткой закрытия. В базе DK-1839 этот старый дефект уже исправлен.",
                 "quote": "Прежде такой рассинхрон бинарей отдавал 502 (ревью).",
-                "value": "err != nil \u0026\u0026 row.Closed == \"\"",
+                "value": "err != nil && row.Closed == \"\"",
                 "verdict": "checked"
               }
             ],
@@ -14735,7 +15768,7 @@
                 "location": "tools/dashboard/tasks.go:892",
                 "text": "Хендлер получает w через waitLookup и выдаёт его в JSON строки. Клиент использует row.waiting для условия и вопроса в чипе, панель сохраняет то же поле в st.wait.",
                 "quote": "Ожидание человека едет и сюда: врезка панели чата берёт вопрос и срок с той же строки, что и чип на карточке, а не вторым разбором признака.",
-                "value": "row.Waiting = \u0026w",
+                "value": "row.Waiting = &w",
                 "verdict": "checked"
               }
             ],
@@ -14907,7 +15940,7 @@
                 "location": "tools/dashboard/static/app.js:1348",
                 "text": "Ветка закрытого этапа с отсутствующей головой использует тот же слот под степпером и то же действие. При наличии AuditWait политика этого места отдаёт приоритет статусу наблюдения.",
                 "quote": "Подсказка под степпером у обоих одна.",
-                "value": "stageClosed(row) \u0026\u0026 row.stage_head",
+                "value": "stageClosed(row) && row.stage_head",
                 "verdict": "checked"
               }
             ],
@@ -14931,7 +15964,7 @@
                 "location": "tools/dashboard/task_audit_wait.go:31",
                 "text": "Из служебной записи wait берётся только публичная часть Status.",
                 "quote": "AuditWaitStatus is the part of the wait state shown on the task screen.",
-                "value": "\u0026wait.Status",
+                "value": "&wait.Status",
                 "verdict": "checked"
               }
             ],
@@ -14986,7 +16019,7 @@
                 "location": "internal/reviewaudit/naming_runtime_publication.go:181",
                 "text": "Исходник из Git помещён в frozen.cache и разбирается как body; слова сверяются по этому же cache.",
                 "quote": "Parse and check the words against the same immutable blob.",
-                "value": "\u0026frozen",
+                "value": "&frozen",
                 "verdict": "checked"
               }
             ],
@@ -15467,7 +16500,7 @@
                 "location": "internal/reviewaudit/observation_failure.go:61",
                 "text": "Новый отказ записывается только для открытого назначения с тем же снимком и политикой.",
                 "quote": "RecordObservationFailure updates local diagnostics for an open assignment.",
-                "value": "code != \"\" \u0026\u0026 !current",
+                "value": "code != \"\" && !current",
                 "verdict": "checked"
               },
               {
@@ -16902,16 +17935,64 @@
           }
         },
         {
-          "object": "Оставшиеся примеры протокола и счётчиков",
-          "location": "tools/taskctl/README.md:1820",
-          "observation": "Сверены ли все оставшиеся примеры выходов V1, V2, V3 и числовых счётчиков с тем же входом и фактической выдачей?",
-          "result": "pending",
-          "heading": "### Остаток независимого аудита",
+          "object": "Прежние квитанции V1 и V2",
+          "location": "tools/taskctl/README.md:2334",
+          "result": "checked",
+          "observation": "Запись V1 и результат V2 совместимы в общей партии. Пустая партия отклоняется.",
           "facts": {
-            "question": [
+            "statement": [
+              {
+                "location": "tools/taskctl/README.md:2334",
+                "text": "Для V1 описаны write, read и negative. Для V2 в этой же документации описаны returned и контроль.",
+                "quote": "Подготовьте `receipt.json`. Укажите `version: 1`, `task`, `commit`, `object`,"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/attest_test.go:67",
+                "text": "Тест заполняет V1 и V2, проверяет фактические байты перед подписью и сохранение обеих квитанций."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Отдельная квитанция публикации V3",
+          "location": "tools/agentctl/README.md:2808",
+          "result": "checked",
+          "observation": "В квитанции V3 подтверждаются удаление временного пути и сохранность занятого файла.",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/agentctl/README.md:2808",
+                "text": "Адаптер возвращает V3 с published и occupied для одного вызова os.Link.",
+                "quote": "В `proof.runtime.payload` для этой проверки передаются `version: 3`,"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:286",
+                "text": "Синтетический адаптер успешно проходит цепочку назначения, принятия и чтения воротами. Контроли подмены результатов отклоняются отдельно."
+              }
+            ]
+          }
+        },
+        {
+          "object": "Отдельные счётчики целей и подпроверок",
+          "location": "tools/taskctl/README.md:1820",
+          "result": "checked",
+          "observation": "Счётчики ограничений и отказов различают подпроверки. Счётчик rejected считает цели.",
+          "facts": {
+            "statement": [
               {
                 "location": "tools/taskctl/README.md:1820",
-                "text": "Сверены ли все оставшиеся примеры выходов V1, V2, V3 и числовых счётчиков с тем же входом и фактической выдачей?"
+                "text": "Ограничение анализатора увеличивает rejected один раз для цели и analyzer_limited_checks для каждой ограниченной подпроверки. Отказ наблюдателя учитывается отдельно.",
+                "quote": "результат на занятом пути. `analyzer_limited_checks` показывает число"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/attest_test.go:249",
+                "text": "Сценарий отказа проверяет оба счётчика и открытость цели. После успешной записи число отказов наблюдения становится нулём."
               }
             ]
           }
@@ -16928,10 +18009,12 @@
         "Причина отказа наблюдения",
         "Возврат ожидания наблюдения",
         "Форма исходного доказательства",
-        "Оставшиеся примеры протокола и счётчиков"
+        "Прежние квитанции V1 и V2",
+        "Отдельная квитанция публикации V3",
+        "Отдельные счётчики целей и подпроверок"
       ],
-      "reason": "Оставшиеся примеры протокола и счётчиков. Сверены ли все оставшиеся примеры выходов V1, V2, V3 и числовых счётчиков с тем же входом и фактической выдачей?",
-      "result": "pending",
+      "reason": "Публичные примеры и ограничения сверены с результатами поддерживаемых квитанций, отказом пакета и фактическими счётчиками.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях."
     },
@@ -17019,7 +18102,7 @@
       "reason": "Исправления подтверждены красными и зелёными прогонами на различающих входах.",
       "result": "checked",
       "source": "common-tests",
-      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
     },
     {
       "applicability": "applicable",
@@ -17897,7 +18980,7 @@
               {
                 "location": "internal/reviewaudit/refresh_test.go:214",
                 "text": "Утверждение к проверяемому исходу.",
-                "quote": "if clean := findTargetRule(t, \u0026cleanReport, namingRule); !reflect.DeepEqual(clean.Evidence, rule.Evidence) {"
+                "quote": "if clean := findTargetRule(t, &cleanReport, namingRule); !reflect.DeepEqual(clean.Evidence, rule.Evidence) {"
               }
             ],
             "boundary": [
@@ -17926,7 +19009,7 @@
               {
                 "location": "internal/reviewaudit/refresh_test.go:214",
                 "text": "Единственное утверждение этого контрпримера.",
-                "quote": "if clean := findTargetRule(t, \u0026cleanReport, namingRule); !reflect.DeepEqual(clean.Evidence, rule.Evidence) {",
+                "quote": "if clean := findTargetRule(t, &cleanReport, namingRule); !reflect.DeepEqual(clean.Evidence, rule.Evidence) {",
                 "related": "internal/reviewaudit/refresh_test.go:173"
               }
             ],
@@ -18317,7 +19400,7 @@
       "reason": "Новая проекция включается в существующий ответ карточки.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -\u003e runProc (`tools/dashboard/tasks.go`)."
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
     },
     {
       "applicability": "not_applicable",
@@ -18466,7 +19549,7 @@
       "reason": "Перенос нового домена не требуется, расширен существующий статус задач.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
     },
     {
       "applicability": "not_applicable",
@@ -18600,7 +19683,7 @@
       "reason": "Тесты размещены у соответствующих модулей.",
       "result": "checked",
       "source": "project-style",
-      "text": "- Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
     },
     {
       "applicability": "applicable",

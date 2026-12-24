@@ -70,33 +70,7 @@ cat > docs/TASKS.md <<'EOF'
 ## Blocked
 EOF
 printf '# Проверка записи и результата\n\n## DoD\n\nОбе цели подтверждены.\n' > docs/tasks/RX-937.md
-cat > sample.go <<'EOF'
-package fixture
-
-var memo = "empty"
-
-func SetMemo(value string, enabled bool) {
-    if enabled {
-        memo = value
-    }
-}
-
-func ReadMemo() string {
-    return memo
-}
-
-func CreateNote(value string) string {
-    return "note:" + value
-}
-
-func passNote(value string) string {
-    return value
-}
-
-func dispatch(input string) string {
-    return passNote(CreateNote(input))
-}
-EOF
+cp "$root/tools/agentctl/testdata/attestfixture/sample.go" sample.go
 /usr/bin/git add .
 /usr/bin/git commit -qm 'RX-937 add fixture code'
 
@@ -213,7 +187,7 @@ import sys
 path = Path(sys.argv[1])
 report = json.loads(path.read_text())
 rule = next(item for item in report["rules"] if item["id"].endswith(":STYLE-001"))
-checks = {"SetMemo": "writes", "CreateNote": "result"}
+checks = {"SetMemo": "writes", "FormatNote": "result"}
 rule["applicability"] = "applicable"
 rule["evidence"] = [
     dict(object=t["object"], check=checks[t["symbol"]], result="pending", location=t["location"],
@@ -237,7 +211,7 @@ prepare_audit
 agentctl attest RX-937
 cp "$audit" "$work/previous-audit.json"
 /usr/bin/git restore -- "$audit"
-sed -i '' 's/"note:" + value/value + ":updated"/' sample.go
+sed -i '' 's/"note:" + note/note + ":updated"/' sample.go
 /usr/bin/git add sample.go
 /usr/bin/git commit -qm 'RX-937 change result'
 prepare_audit --refresh

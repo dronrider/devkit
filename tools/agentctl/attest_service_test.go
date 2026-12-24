@@ -612,7 +612,7 @@ func TestAttestObservePreservesTemporaryDirectoryFailure(t *testing.T) {
 }
 
 func TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "private-state")
+	const path = "/private-state/run"
 	for _, input := range []error{
 		&os.PathError{Op: "write", Path: path, Err: os.ErrPermission},
 		os.ErrPermission,

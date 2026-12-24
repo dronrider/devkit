@@ -128,6 +128,7 @@ type File struct{ Name string }
 func readSetupFiles() []File {
 	return `+expression+`
 }
+
 func install(existing []File) []File {
 	`+call+`
 	return files
@@ -159,6 +160,39 @@ func install(existing []File) []File {
 	proof.Type = "[]File"
 	e.ResultEvidence.Flow.UseExpression = "existing"
 	check("однозначно использовать результат")
+}
+
+func TestNameProofTracksStringAffixToConsumer(t *testing.T) {
+	const expression = `"note:" + note`
+	const call = `publish(formatNote(input))`
+	source, at := nameCurrentProofFixture(t, `package sample
+func formatNote(note string) string {
+	return `+expression+`
+}
+func use(input string) { `+call+` }
+func publish(note string) {}
+`)
+	word := "Note"
+	returnAt := at("return " + expression)
+	useAt := at(call)
+	proof := &NameObjectProof{Expression: expression, Type: "string", Words: []NameProofWord{
+		{Word: word, Role: "object", Fact: ReviewFact{Location: returnAt, Value: expression, Quote: expression, Text: "Возвращает заметку с префиксом."}},
+	}}
+	evidence := Evidence{Check: "result", Result: "checked",
+		ObjectComparison: &NameObjectComparison{Expected: []string{word}, Actual: "note", ActualAt: returnAt, Proof: proof},
+		ResultEvidence: &ResultEvidence{Word: &word, Returned: expression, ReturnAt: returnAt,
+			Consumer: "Передаёт отформатированную заметку в publish.", ConsumerAt: useAt,
+			Flow: &NameResultFlow{Caller: at("func use"), CallAt: useAt, UseExpression: call}}}
+	check := func(want string) {
+		t.Helper()
+		assertTargetCheck(t, checkNameEntry(evidence, at("func formatNote"), identifierWords("formatNote"), source), want)
+	}
+	check("")
+	proof.Expression = "note"
+	check("полное выражение")
+	proof.Expression = expression
+	proof.Type = "int"
+	check("объявленный тип")
 }
 
 func TestNameProofPreservesCreatedObjectMismatch(t *testing.T) {

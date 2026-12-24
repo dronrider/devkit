@@ -19,6 +19,15 @@ func nameReturnedObject(expr ast.Expr) string {
 		if expr.Op == token.AND {
 			return nameReturnedObject(expr.X)
 		}
+	case *ast.BinaryExpr:
+		if expr.Op == token.ADD {
+			if prefix, ok := ast.Unparen(expr.X).(*ast.BasicLit); ok && prefix.Kind == token.STRING {
+				return calledName(ast.Unparen(expr.Y))
+			}
+			if suffix, ok := ast.Unparen(expr.Y).(*ast.BasicLit); ok && suffix.Kind == token.STRING {
+				return calledName(ast.Unparen(expr.X))
+			}
+		}
 	case *ast.CompositeLit:
 		if slice, ok := expr.Type.(*ast.ArrayType); ok && slice.Len == nil {
 			return typeName(slice.Elt)

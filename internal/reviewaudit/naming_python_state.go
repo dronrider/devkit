@@ -14,11 +14,8 @@ type NamePythonWrite struct {
 }
 
 func isNamePythonStateWriteKind(kind string) bool {
-	switch kind {
-	case "imported_stage_close", "attached_stage", "context_exit", "path_fixture", "path_operation":
-		return true
-	}
-	return false
+	return kind == "imported_stage_close" || kind == "attached_stage" || kind == "context_exit" ||
+		kind == "path_fixture" || kind == "path_operation"
 }
 
 type pythonStateWriteRequest struct {
@@ -81,7 +78,7 @@ func checkNamePythonStateWrite(e Evidence, declaration string, words []string, s
 		Actual: pair.Actual, Expression: p.Expression, Target: w.Target, Value: w.Value, Read: w.Python.Read,
 	}
 	if !isNamePythonStateWriteKind(req.Kind) {
-		return fmt.Errorf("write_evidence.python.kind: укажите imported_stage_close, attached_stage, context_exit path_fixture или path_operation")
+		return fmt.Errorf("write_evidence.python.kind: укажите imported_stage_close, attached_stage, context_exit, path_fixture или path_operation")
 	}
 	switch req.Kind {
 	case "imported_stage_close", "attached_stage":

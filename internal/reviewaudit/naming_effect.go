@@ -45,7 +45,8 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 	gitTag := p.Effect != nil && p.Effect.Kind == "git_tag"
 	var err error
 	if !gitTag {
-		fn, err = g.nameWriteFunction(fn, e.WriteEvidence.Calls)
+		requireReachable := p.Effect != nil && (p.Effect.Kind == "unix_socket_write" || p.Effect.Kind == "process_stdin")
+		fn, err = g.nameFollowWriteCalls(fn, e.WriteEvidence.Calls, requireReachable)
 		if err != nil {
 			return err
 		}
@@ -66,6 +67,9 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 	if effect := p.Effect; effect != nil {
 		if (effect.Remote != "") != gitTag {
 			return errors.Join(conclusion, fmt.Errorf("proof.effect.remote: укажите удалённый репозиторий только для git_tag"))
+		}
+		if (effect.StdinAt != "") != (effect.Kind == "process_stdin") {
+			return errors.Join(conclusion, fmt.Errorf("proof.effect.stdin_at: укажите строку присваивания только для process_stdin"))
 		}
 		if (effect.Stdin != nil) != (effect.Kind == "stdin_jsonl") {
 			return errors.Join(conclusion, fmt.Errorf("proof.effect.stdin: укажите описание входа только для stdin_jsonl"))

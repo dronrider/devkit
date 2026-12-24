@@ -244,6 +244,11 @@ func (g *queryGoSource) nameOperationReachable(fn queryFunc, target ast.Node) bo
 				if n.Init != nil || n.Cond != nil || n.Post != nil {
 					return false
 				}
+			case *ast.SwitchStmt:
+				if !nameInputStringCase(fn, n, target) {
+					return false
+				}
+			case *ast.CaseClause:
 			case *ast.AssignStmt, *ast.ExprStmt, *ast.ReturnStmt:
 			default:
 				return false
@@ -253,6 +258,31 @@ func (g *queryGoSource) nameOperationReachable(fn queryFunc, target ast.Node) bo
 		return false
 	})
 	return reaches
+}
+
+func nameInputStringCase(fn queryFunc, branch *ast.SwitchStmt, target ast.Node) bool {
+	selector, ok := branch.Tag.(*ast.SelectorExpr)
+	if !ok || branch.Init != nil {
+		return false
+	}
+	input, ok := selector.X.(*ast.Ident)
+	if !ok || input.Obj == nil || !slices.ContainsFunc(fn.node.Type.Params.List, func(field *ast.Field) bool {
+		return slices.ContainsFunc(field.Names, func(name *ast.Ident) bool { return name.Obj == input.Obj })
+	}) {
+		return false
+	}
+	parameter, ok := input.Obj.Decl.(*ast.Field)
+	if !ok || !nameFieldUnchanged(fn.node.Body, parameter, branch, selector) {
+		return false
+	}
+	for _, item := range branch.Body.List {
+		clause, ok := item.(*ast.CaseClause)
+		if !ok || clause.Pos() > target.Pos() || clause.End() < target.End() {
+			continue
+		}
+		return len(clause.List) == 1 && nameSettingKey(clause.List[0]) != ""
+	}
+	return false
 }
 
 func nameValueUnchangedWithin(block ast.Node, from, to ast.Node, value string) bool {

@@ -356,7 +356,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "atomic_bool", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "atomic_bool", "unix_socket_write", "signal_group", "process_stdin", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
@@ -372,6 +372,15 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 				case "atomic_bool":
 					p.Expression = "полный вызов Store"
 					p.Effect = &NameSystemWrite{Kind: kind, Use: &NameCodeUse{}}
+				case "unix_socket_write":
+					p.Expression = "conn.Write(body)"
+					p.Effect = &NameSystemWrite{Kind: kind, OpenAt: "файл:строка DialContext", Path: "socket", Use: &NameCodeUse{}}
+				case "signal_group":
+					p.Expression = "syscall.Kill(-group, syscall.SIGKILL)"
+					p.Effect = &NameSystemWrite{Kind: kind, Group: &NameSignalGroup{Calls: []string{"файл:строка вызова замыкания"}}}
+				case "process_stdin":
+					p.Expression = "cmd.Run()"
+					p.Effect = &NameSystemWrite{Kind: kind, OpenAt: "файл:строка CommandContext", Path: "исполнимая команда", StdinAt: "файл:строка присваивания Stdin"}
 				case "effect":
 					p.Expression = "полный вызов системной операции"
 					p.Effect = &NameSystemWrite{Kind: "unsetenv или signal"}

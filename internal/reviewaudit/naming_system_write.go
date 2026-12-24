@@ -6,28 +6,41 @@ import (
 )
 
 type NameSystemWrite struct {
-	Kind   string            `json:"kind"`
-	Remote string            `json:"remote,omitempty"`
-	Status string            `json:"status,omitempty"`
-	OpenAt string            `json:"open_at,omitempty"`
-	Path   string            `json:"path,omitempty"`
-	Stream *NameEventStream  `json:"stream,omitempty"`
-	Stdin  *NameProcessInput `json:"stdin,omitempty"`
-	Use    *NameCodeUse      `json:"use,omitempty"`
+	Kind    string            `json:"kind"`
+	Remote  string            `json:"remote,omitempty"`
+	Status  string            `json:"status,omitempty"`
+	OpenAt  string            `json:"open_at,omitempty"`
+	Path    string            `json:"path,omitempty"`
+	Stream  *NameEventStream  `json:"stream,omitempty"`
+	Stdin   *NameProcessInput `json:"stdin,omitempty"`
+	StdinAt string            `json:"stdin_at,omitempty"`
+	Use     *NameCodeUse      `json:"use,omitempty"`
+	Group   *NameSignalGroup  `json:"group,omitempty"`
 }
 
 func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
 	pair, w := e.ObjectComparison, e.WriteEvidence
 	p := pair.Proof
-	if pair.ActualAt != w.WriteAt {
+	if p.Effect.Kind == "process_stdin" {
+		if pair.ActualAt != p.Effect.StdinAt {
+			return fmt.Errorf("proof.effect: actual_at должен указывать на присваивание Stdin")
+		}
+	} else if pair.ActualAt != w.WriteAt {
 		return fmt.Errorf("proof.effect: actual_at и write_at должны указывать на один вызов")
+	}
+	needsUse := p.Effect.Kind == "atomic_bool" || p.Effect.Kind == "unix_socket_write"
+	if (p.Effect.Use != nil) != needsUse {
+		return fmt.Errorf("proof.effect.use: укажите чтение для atomic_bool или unix_socket_write")
+	}
+	if (p.Effect.Group != nil) != (p.Effect.Kind == "signal_group") {
+		return fmt.Errorf("proof.effect.group: укажите замыкание и вызовы для signal_group")
+	}
+	if p.Effect.Kind == "signal_group" {
+		return g.checkNameSignalGroup(e, fn)
 	}
 	call, err := g.nameCallExpression(fn, w.WriteAt, p.Expression)
 	if err != nil {
 		return fmt.Errorf("proof.effect: %w", err)
-	}
-	if (p.Effect.Use != nil) != (p.Effect.Kind == "atomic_bool") {
-		return fmt.Errorf("proof.effect.use: укажите чтение для atomic_bool")
 	}
 	switch p.Effect.Kind {
 	case "unsetenv":
@@ -46,10 +59,14 @@ func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
 		}
 	case "atomic_bool":
 		return g.checkNameAtomicBool(e, fn, call)
+	case "unix_socket_write":
+		return g.checkNameUnixSocketWrite(e, fn, call)
+	case "process_stdin":
+		return g.checkNameProcessStdin(e, fn, call)
 	case "flock":
 		return g.checkNameFlock(e, fn, call)
 	default:
-		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, flock, atomic_bool, http_json, http_html, http_redirect, http_sse, stdin_jsonl или git_tag")
+		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, signal_group, flock, atomic_bool, unix_socket_write, process_stdin, http_json, http_html, http_redirect, http_sse, stdin_jsonl или git_tag")
 	}
 	if objects := nameProofObjects(pair); e.Result == "checked" && len(objects) != 0 && !sameObjectName(objects, identifierWords(pair.Actual)) {
 		return fmt.Errorf("proof.effect: цель системного вызова не соответствует объекту в имени")

@@ -338,8 +338,10 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		return "", fmt.Errorf("лишние данные после подтверждения")
 	}
 	var destination string
-	if opts.Push {
+	if opts.Msg != "" {
 		destination = headBranch(root)
+	}
+	if opts.Push {
 		if err := refreshRetryBranch(root, destination, request); err != nil {
 			return "", err
 		}

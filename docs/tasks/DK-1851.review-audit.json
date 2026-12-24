@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1851",
   "base_sha": "18ae6b13ed5ab2ae55b65eb9ac8ba2bb46eb9ac9",
-  "head_sha": "0d6c045843ef0189e61eb9e60153374f841aa9af",
-  "code_hash": "4d69c4b06f1a89a0267363be6793acbf1b70fa3bd286975173e58346104d1638",
+  "head_sha": "d0e3d3d5c83146b97b01a25f1e9329389ccb9b46",
+  "code_hash": "68b883d75a7baa385b68e030a14c6f33069c689a212c51f29efad7f716307e20",
   "task_hash": "f05e32e8c4df5d64e03873451c524b57a0909dc8ae156b335e6c9b333a34a246",
   "sources": [
     {
@@ -40,8 +40,8 @@
   "architecture": {
     "goal": "Один запрос из уже открытой нити даёт видимую привязку или объяснимый частичный успех и возможность повторной привязки.",
     "decision": "Обработчик сохраняет корневой ход по первой подходящей реплике. При start команда bind подтверждает сохранённую сессию. Клиент сверяет ответ с состоянием владельца задачи.",
-    "boundaries": "agentctl отвечает за события, ID хода, вопросы и локальную запись чата. continuation хранит запуск под замком задачи. shipctl сообщает об исходе после создания дерева. plannext выбирает очередное поручение по подтверждённому результату.",
-    "alternative": "Одного кода завершения agentctl недостаточно. В базе ответ ignored приходил с нулём. Параллельное хранение этапов в shipctl разошлось бы с проектным шаблоном.",
+    "boundaries": "agentctl отвечает за события, ID хода, вопросы и локальную запись чата. continuation хранит запуск под замком задачи. shipctl сообщает об исходе после создания дерева. plannext выбирает очередное поручение по подтверждённому результату. Среда дочерних процессов принадлежит конкретному временному проекту. Регистрацию реального запуска не следует переносить в дочернюю доску через унаследованный ID.",
+    "alternative": "Одного кода завершения agentctl недостаточно. В базе ответ ignored приходил с нулём. Параллельное хранение этапов в shipctl разошлось бы с проектным шаблоном. Ослаблять проверку в shipctl при отсутствии обработчика нельзя. Это вернуло бы успешный код в чате без привязки.",
     "justification": "Сверка сессии отсеивает соседнюю нить, а сравнение запуска исключает устаревшую выдачу. Блокировка по ID задачи защищает одного владельца. Для двух задач одного чата нужна отдельная блокировка по нити.",
     "result": "checked",
     "evidence": [
@@ -52,7 +52,12 @@
       "tools/shipctl/codex.go:39 Повторное чтение владельца из проекта.",
       "tools/shipctl/main.go:254 Отдельное завершение CLI с уже сохранённым планом.",
       "internal/continuation/codex.go:21 Сохранена защита выдачи от повтора на одной отметке.",
-      "RULES.board.core.md:17 Сверена независимая сессия. AGENTS.md:32 Сгенерированный блок побайтно совпадает с исходником, восстановлен контракт kit/skills/check-skills.py:282."
+      "RULES.board.core.md:17 Сверена независимая сессия. AGENTS.md:32 Сгенерированный блок побайтно совпадает с исходником, восстановлен контракт kit/skills/check-skills.py:282.",
+      "internal/freshtree/freshtree.go:103 Прогон получает собственные HOME и PATH. Идентификатор нити родительского чата исключён из списка переменных.",
+      "tools/devkitctl/parallel.py:293 Компоненты Go и Python получают отдельный словарь.",
+      "tools/devkitctl/selfcheck.py:176 У команд временного проекта удаляется унаследованная нить.",
+      "tools/devkitctl/testenv.py:237 Внутри стенда можно задать свой идентификатор после очистки.",
+      "kit/skills/board-task/SKILL.md:87 Отработка кода 3 сохранена по проверенной ссылке на kit/skills/board-ship/SKILL.md:28."
     ]
   },
   "rules": [
@@ -81,7 +86,16 @@
           "location": "internal/continuation/run.go:297",
           "observation": "Проверка владельца и живого управляемого запуска предшествует созданию записи.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree.go:112",
+          "location": "internal/freshtree/freshtree.go:112",
+          "observation": "Правило очистки живой нити остаётся в сборщике окружения временного дерева. Обычная привязка читает значение как прежде.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree.go:112"
       ]
     },
     {
@@ -103,7 +117,16 @@
           "location": "tools/agentctl/codex.go:233",
           "observation": "Тип квитанции один у обеих CLI.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/parallel.py:293",
+          "location": "tools/devkitctl/parallel.py:293",
+          "observation": "Компоненты получают копию среды через command_env. Источник чата в адаптере остаётся прежним.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/parallel.py:293"
       ]
     },
     {
@@ -112,7 +135,7 @@
       "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Критерий подтверждения используется у издателя и получателя. Привязка клиента и файловая синхронизация нужны только адаптеру.",
+      "reason": "Критерий подтверждения используется у издателя и получателя. Привязка клиента и файловая синхронизация нужны только адаптеру. Общий слой Go и самостоятельные входы Python сохраняют прежние границы. Явно переданный тестовый ID принадлежит фикстуре. Процесс run не меняет титульное право задачи.",
       "evidence": [
         {
           "object": "CodexBound",
@@ -407,6 +430,48 @@
               }
             ]
           }
+        },
+        {
+          "object": "Env",
+          "location": "internal/freshtree/freshtree.go:103",
+          "observation": "Фильтр исключает состояние родительской беседы для любого вызова сборщика. Помещение в общий freshtree покрывает оба сценария.",
+          "result": "checked",
+          "symbol": "Env",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/freshtree/freshtree.go:103",
+                "text": "Фильтр исключает состояние родительской беседы для любого вызова сборщика. Помещение в общий freshtree покрывает оба сценария.",
+                "quote": "func Env(home, tmpHome, bin string) []string {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/freshtree/freshtree.go:74",
+                "text": "Здесь вызывается Env."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/freshtree/freshtree.go:103",
+                "text": "Окружение одноразового рабочего дерева нужно и merge, и rehearse. Git и CLI задачи остаются в потребителях.",
+                "verdict": "shared"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/freshtree/freshtree.go:74",
+                "text": "Фильтр исключает состояние родительской беседы для любого вызова сборщика. Помещение в общий freshtree покрывает оба сценария."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/freshtree/freshtree.go:103",
+                "text": "Окружение одноразового рабочего дерева нужно и merge, и rehearse. Git и CLI задачи остаются в потребителях.",
+                "value": "internal/freshtree"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -416,7 +481,8 @@
         "lockCodexSession",
         "codexAttach",
         "bindCodexStart",
-        "verifyCodexStart"
+        "verifyCodexStart",
+        "Env"
       ]
     },
     {
@@ -711,7 +777,16 @@
           "location": "tools/agentctl/codex.go:289",
           "observation": "Повтор того же хода обходит обработку ответа.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/testenv.py:237",
+          "location": "tools/devkitctl/testenv.py:237",
+          "observation": "Начальное значение убирается до наложения переменных стенда, поэтому родительский процесс не диктует владельца.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/testenv.py:237"
       ]
     },
     {
@@ -733,7 +808,16 @@
           "location": "tools/shipctl/main.go:249",
           "observation": "Для корневого Codex появился код 3 при сохранённом плане. Переход указан в README и обеих инструкциях.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/testenv.py:243",
+          "location": "tools/devkitctl/testenv.py:243",
+          "observation": "Явный ID для собственной нити сохраняется. Остальные параметры временного проекта наследуются по прежним условиям.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/testenv.py:243"
       ]
     },
     {
@@ -755,7 +839,16 @@
           "location": "tools/shipctl/codex.go:44",
           "observation": "Сверяются оба ID из локального проекта.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree.go:109",
+          "location": "internal/freshtree/freshtree.go:109",
+          "observation": "Список ключей читается для каждого входа из родительского процесса. Сессия владельца не меняется.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree.go:109"
       ]
     },
     {
@@ -777,7 +870,23 @@
           "location": "tools/shipctl/codex.go:22",
           "observation": "Синхронный запуск agentctl ждёт завершения процесса и забирает stderr при отказе.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree_test.go:20",
+          "location": "internal/freshtree/freshtree_test.go:20",
+          "observation": "Go восстанавливает значение после теста. Проверка стенда selfcheck применяет временное окружение через mock.patch.dict.",
+          "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/parallel_test.py:274",
+          "location": "tools/devkitctl/parallel_test.py:274",
+          "observation": "Восстановление исходного идентификатора теперь охватывает и тест равенства наборов. На промежуточной версии наблюдал удаление значения parent после успешного теста. Финальная версия возвращает прежнее значение.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree_test.go:20",
+        "Среда проверки / tools/devkitctl/parallel_test.py:274"
       ]
     },
     {
@@ -805,7 +914,16 @@
           "location": "internal/continuation/run.go:237",
           "observation": "У каждого запуска отдельный замок для bind, stop и event.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/selfcheck.py:176",
+          "location": "tools/devkitctl/selfcheck.py:176",
+          "observation": "selfcheck меняет только собственную копию словаря. При параллельном запуске другой компонент получает свой снимок.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/selfcheck.py:176"
       ]
     },
     {
@@ -833,7 +951,16 @@
           "location": "tools/shipctl/codex.go:40",
           "observation": "Чужие задача, нить или ID владельца исключают подтверждение при старте.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/shipctl/codex.go:15",
+          "location": "tools/shipctl/codex.go:15",
+          "observation": "Любой непустой ID root активировал бы привязку на временной доске. Все четыре общих входа теперь убирают указатель на нить.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/shipctl/codex.go:15"
       ]
     },
     {
@@ -855,7 +982,16 @@
           "location": "tools/agentctl/codex.go:215",
           "observation": "После отказа второй записи пользователь получает команду восстановления. Повтор bind возвращает тот же запуск.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree_test.go:36",
+          "location": "internal/freshtree/freshtree_test.go:36",
+          "observation": "Протечка определяется по присутствию имени переменной. Денежные данные и ID из исходного чата в протокол испытания не выводятся.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree_test.go:36"
       ]
     },
     {
@@ -864,7 +1000,7 @@
       "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Повтор команды с тем же запуском не сбрасывает вопрос и код ответа. Профиль и состояние проверяются заново.",
+      "reason": "Повтор команды с тем же запуском не сбрасывает вопрос и код ответа. Профиль и состояние проверяются заново. Снятие служебного идентификатора на копии идемпотентно. Повторный запуск не удалит одноимённый ключ из родительского процесса.",
       "evidence": [
         {
           "object": "session.Task != task || session.Binding",
@@ -1702,7 +1838,16 @@
           "location": "tools/agentctl/codex_bind_test.go:96",
           "observation": "При отказе записи в JSON после сохранения владельца проверяется восстановление исходного запуска.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/testenv.py:232",
+          "location": "tools/devkitctl/testenv.py:232",
+          "observation": "Сборка окружения происходит полностью в памяти перед запуском. Изъятия не меняют словарь вызывающего.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/testenv.py:232"
       ]
     },
     {
@@ -1743,6 +1888,14 @@
           "reason": "Здесь нет коллекции ключей и обращения к драйверу БД. Путь касается обработчика, движка локальных файлов или испытания."
         },
         {
+          "path": "internal/freshtree/freshtree.go",
+          "reason": "Здесь изменён список имён полей окружения либо проверка состава локального процесса. Драйверов БД нет."
+        },
+        {
+          "path": "internal/freshtree/freshtree_test.go",
+          "reason": "Здесь изменён список имён полей окружения либо проверка состава локального процесса. Драйверов БД нет."
+        },
+        {
           "path": "kit/skills/board-ship/SKILL.md",
           "reason": "Здесь нет коллекции ключей и обращения к драйверу БД. Файл содержит инструкции."
         },
@@ -1775,8 +1928,32 @@
           "reason": "Здесь нет коллекции ключей и обращения к драйверу БД. Путь касается обработчика, движка локальных файлов или испытания."
         },
         {
+          "path": "tools/devkitctl/parallel.py",
+          "reason": "Здесь изменён список имён полей окружения либо проверка состава локального процесса. Драйверов БД нет."
+        },
+        {
+          "path": "tools/devkitctl/parallel_test.py",
+          "reason": "Здесь изменён список имён полей окружения либо проверка состава локального процесса. Драйверов БД нет."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck.py",
+          "reason": "Здесь изменён список имён полей окружения либо проверка состава локального процесса. Драйверов БД нет."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck_test.py",
+          "reason": "Здесь изменён список имён полей окружения либо проверка состава локального процесса. Драйверов БД нет."
+        },
+        {
           "path": "tools/devkitctl/testdata/codex-continuation.py",
           "reason": "Здесь нет коллекции ключей и обращения к драйверу БД. Путь касается обработчика, движка локальных файлов или испытания."
+        },
+        {
+          "path": "tools/devkitctl/testenv.py",
+          "reason": "Здесь изменён список имён полей окружения либо проверка состава локального процесса. Драйверов БД нет."
+        },
+        {
+          "path": "tools/devkitctl/testenv_test.py",
+          "reason": "Здесь изменён список имён полей окружения либо проверка состава локального процесса. Драйверов БД нет."
         },
         {
           "path": "tools/obeycheck/scenarios/1851-codex-bind.md",
@@ -1840,7 +2017,7 @@
       "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Разрешение адаптера проверяется до регистрации хода. Пустой список профилей исключает создание записи.",
+      "reason": "Разрешение адаптера проверяется до регистрации хода. Пустой список профилей исключает создание записи. Отдельно сопоставлены пути временной доски и сохранение родительского значения в тестовом процессе.",
       "evidence": [
         {
           "object": "Supported(root",
@@ -1853,11 +2030,46 @@
           "location": "internal/continuation/run.go:264",
           "observation": "Проверка на bind и каждом Stop защищает от отключения в период ожидания.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/testenv.py:248",
+          "location": "tools/devkitctl/testenv.py:248",
+          "observation": "Временный стенд принимает явно заданное локальное значение, а при отсутствии локального указания ID чужой сессии отбрасывается.",
+          "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree.go:87",
+          "location": "internal/freshtree/freshtree.go:87",
+          "observation": "У временного Go-дерева в итоговом окружении один новый HOME. Подтверждение internal/freshtree/freshtree_test.go:18.",
+          "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/parallel.py:255",
+          "location": "tools/devkitctl/parallel.py:255",
+          "observation": "Ожидается фильтрация для команды Go и Python. Подтверждение tools/devkitctl/parallel_test.py:168.",
+          "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/selfcheck.py:59",
+          "location": "tools/devkitctl/selfcheck.py:59",
+          "observation": "Запущенная дочерняя команда должна прочитать уже отфильтрованный набор. Подтверждение tools/devkitctl/selfcheck_test.py:267.",
+          "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/testenv.py:38",
+          "location": "tools/devkitctl/testenv.py:38",
+          "observation": "Явно заданный ID временного профиля допустим. Подтверждение tools/devkitctl/testenv_test.py:11.",
+          "result": "checked"
         }
       ],
       "objects": [
         "Supported(root",
-        "e.Supported(root"
+        "e.Supported(root",
+        "Среда проверки / tools/devkitctl/testenv.py:248",
+        "Среда проверки / internal/freshtree/freshtree.go:87",
+        "Среда проверки / tools/devkitctl/parallel.py:255",
+        "Среда проверки / tools/devkitctl/selfcheck.py:59",
+        "Среда проверки / tools/devkitctl/testenv.py:38"
       ]
     },
     {
@@ -1866,7 +2078,7 @@
       "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным.",
       "applicability": "not_applicable",
       "result": "checked",
-      "reason": "Дифф не вводит ключи профиля или списки пользовательских данных. Флаги стенда управляют только выбором испытания.",
+      "reason": "Дифф не вводит ключи профиля или списки пользовательских данных. Флаги стенда управляют только выбором испытания. Сведения о нити относятся к источнику события, список исключений фиксирует контракт отдельной среды. Параметр включения фильтра отсутствует. internal/freshtree/freshtree.go:112",
       "checks": [
         "behavior",
         "basis"
@@ -1879,7 +2091,7 @@
       "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами.",
       "applicability": "not_applicable",
       "result": "checked",
-      "reason": "Способ хранения профиля и политика обновления параметров пользователем не меняются. Запись нити относится к состоянию запуска.",
+      "reason": "Способ хранения профиля и политика обновления параметров пользователем не меняются. Запись нити относится к состоянию запуска. Унаследованный ID относится к конкретному процессу и нити. Параметр окружения удаляется в границах временного дерева без изменения профиля. internal/freshtree/freshtree.go:112",
       "evidence": []
     },
     {
@@ -1888,7 +2100,7 @@
       "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
       "applicability": "not_applicable",
       "result": "checked",
-      "reason": "Новых значений и источников настройки нет. Переменные вложенности и ID нити уже использовались на базе.",
+      "reason": "Новых значений и источников настройки нет. Переменные вложенности и ID нити уже использовались на базе. Порядок источников проверен. Предыдущий ID очищается. Явное значение испытания устанавливается последним. Флаг профиля отсутствует. tools/devkitctl/testenv.py:243",
       "evidence": []
     },
     {
@@ -1897,7 +2109,7 @@
       "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно.",
       "applicability": "not_applicable",
       "result": "checked",
-      "reason": "Новый источник настроек, псевдоним или приоритет не вводится. --json выбирает форму разового ответа команды.",
+      "reason": "Новый источник настроек, псевдоним или приоритет не вводится. --json выбирает форму разового ответа команды. Способ задания идентификатора CODEX_THREAD_ID остаётся единственным. Компонент меняет границу наследования. tools/devkitctl/parallel.py:293",
       "evidence": []
     },
     {
@@ -1913,7 +2125,16 @@
           "location": "internal/continuation/run.go:271",
           "observation": "Ошибка чтения профиля сохраняет причину и предложение проверить профиль. Решение с пустой привязкой не проходит CodexBound.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/shipctl/codex.go:15",
+          "location": "tools/shipctl/codex.go:15",
+          "observation": "Если унаследованная строка синтаксически неверна, она всё равно удаляется в дочерней временной доске. Настоящий владелец видит код 3 при неподходящем идентификаторе.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/shipctl/codex.go:15"
       ]
     },
     {
@@ -1941,7 +2162,16 @@
           "location": "internal/continuation/run.go:268",
           "observation": "При расхождении адаптера и профиля возвращается причина остановки.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/testenv_test.py:41",
+          "location": "tools/devkitctl/testenv_test.py:41",
+          "observation": "Для пустого, явно заданного и унаследованного состояния проверены соответствующие исходы. Значение parent сохраняется после вызова.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/testenv_test.py:41"
       ]
     },
     {
@@ -1987,6 +2217,18 @@
           "path": "internal/continuation/run.go",
           "objects": [
             "internal/continuation/run.go:295#Engine.apply"
+          ]
+        },
+        {
+          "path": "internal/freshtree/freshtree.go",
+          "objects": [
+            "internal/freshtree/freshtree.go:103#Env"
+          ]
+        },
+        {
+          "path": "internal/freshtree/freshtree_test.go",
+          "objects": [
+            "internal/freshtree/freshtree_test.go:18#TestEnv"
           ]
         },
         {
@@ -2044,8 +2286,32 @@
           ]
         },
         {
+          "path": "tools/devkitctl/parallel.py",
+          "reason": "В Python неизменные имена PIPE_ENV_DROP, sandbox_env и command_env продолжают обозначать список изъятий и выдачу окружения. Проверены по строке отбрасывания CODEX_THREAD_ID. Соглашения тестовых имён расписаны в итоге."
+        },
+        {
+          "path": "tools/devkitctl/parallel_test.py",
+          "reason": "В Python неизменные имена PIPE_ENV_DROP, sandbox_env и command_env продолжают обозначать список изъятий и выдачу окружения. Проверены по строке отбрасывания CODEX_THREAD_ID. Соглашения тестовых имён расписаны в итоге."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck.py",
+          "reason": "В Python неизменные имена PIPE_ENV_DROP, sandbox_env и command_env продолжают обозначать список изъятий и выдачу окружения. Проверены по строке отбрасывания CODEX_THREAD_ID. Соглашения тестовых имён расписаны в итоге."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck_test.py",
+          "reason": "В Python неизменные имена PIPE_ENV_DROP, sandbox_env и command_env продолжают обозначать список изъятий и выдачу окружения. Проверены по строке отбрасывания CODEX_THREAD_ID. Соглашения тестовых имён расписаны в итоге."
+        },
+        {
           "path": "tools/devkitctl/testdata/codex-continuation.py",
           "reason": "Дифф не меняет объявление именованной операции в этом файле. Сценарий разобран в письменной части."
+        },
+        {
+          "path": "tools/devkitctl/testenv.py",
+          "reason": "В Python неизменные имена PIPE_ENV_DROP, sandbox_env и command_env продолжают обозначать список изъятий и выдачу окружения. Проверены по строке отбрасывания CODEX_THREAD_ID. Соглашения тестовых имён расписаны в итоге."
+        },
+        {
+          "path": "tools/devkitctl/testenv_test.py",
+          "reason": "Новый метод test_codex_thread_is_local_to_sandbox именует свойство внешнего ID, не переопределяет рабочую переменную. Факты о входе и восстановлении перечислены в дополнении. Функции выдачи окружений имеют прежние имена."
         },
         {
           "path": "tools/obeycheck/scenarios/1851-codex-bind.md",
@@ -2102,6 +2368,16 @@
           "object": "internal/continuation/run.go:295#Engine.apply",
           "symbol": "apply",
           "location": "internal/continuation/run.go:295"
+        },
+        {
+          "object": "internal/freshtree/freshtree.go:103#Env",
+          "symbol": "Env",
+          "location": "internal/freshtree/freshtree.go:103"
+        },
+        {
+          "object": "internal/freshtree/freshtree_test.go:18#TestEnv",
+          "symbol": "TestEnv",
+          "location": "internal/freshtree/freshtree_test.go:18"
         },
         {
           "object": "tools/agentctl/codex.go:66#lockCodexSession",
@@ -2253,7 +2529,9 @@
         "tools/shipctl/codex_test.go:15#TestCodexStartRejectsFalseSuccess",
         "tools/shipctl/codex_test.go:33#TestCodexSkipsNestedStart",
         "tools/shipctl/codex_test.go:51#TestCodexStartRejectsStaleRun",
-        "tools/shipctl/main.go:203#main"
+        "tools/shipctl/main.go:203#main",
+        "internal/freshtree/freshtree.go:103#Env",
+        "internal/freshtree/freshtree_test.go:18#TestEnv"
       ],
       "evidence": [
         {
@@ -4084,6 +4362,95 @@
           },
           "heading": "### Подпроверки имени",
           "check": "writes"
+        },
+        {
+          "object": "internal/freshtree/freshtree.go:103#Env",
+          "location": "internal/freshtree/freshtree.go:103",
+          "observation": "Выдаёт окружение изолированного дерева, с подменённым домом, отфильтрованным путём и без чужой нити.",
+          "result": "checked",
+          "symbol": "Env",
+          "word_checks": [
+            {
+              "word": "Env",
+              "meaning": "Окружение временного дерева",
+              "fact": "Выдаёт окружение изолированного дерева, с подменённым домом, отфильтрованным путём и без чужой нити. case name == \"HOME\" || strings.HasPrefix(name, \"CLAUDE\") || name == \"CODEX_THREAD_ID\" ||",
+              "location": "internal/freshtree/freshtree.go:112",
+              "result": "checked"
+            }
+          ],
+          "check": "meaning"
+        },
+        {
+          "object": "internal/freshtree/freshtree.go:103#Env",
+          "location": "internal/freshtree/freshtree.go:112",
+          "observation": "Функция создаёт локальный срез. Собранные строки уходят владельцу объекта Run. Процесс родителя и его файлы сохраняют прежнее состояние.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "internal/freshtree/freshtree.go:103#Env",
+          "location": "internal/freshtree/freshtree.go:122",
+          "observation": "Результат []string собран из отфильтрованных строк, HOME и доступных каталогов инструментов. Вызов Start передаёт этот список в Run.Env на internal/freshtree/freshtree.go:74.",
+          "result": "pending",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "internal/freshtree/freshtree.go:122",
+                "text": "Как описать единой формой результата Env отфильтрованные строки и условное добавление каталогов инструментов для Run.Env?"
+              }
+            ]
+          },
+          "heading": "### Подпроверки имени",
+          "check": "result"
+        },
+        {
+          "object": "internal/freshtree/freshtree_test.go:18#TestEnv",
+          "location": "internal/freshtree/freshtree_test.go:18",
+          "observation": "Тест проверяет, что сборка набора дочерней команды исключает родительский ID и сохраняет собственные параметры.",
+          "result": "checked",
+          "symbol": "TestEnv",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Проверка поведения через testing.T",
+              "fact": "Тест проверяет, что сборка набора дочерней команды исключает родительский ID и сохраняет собственные параметры. t.Fatal(\"temporary board inherited the parent Codex thread\")",
+              "location": "internal/freshtree/freshtree_test.go:36",
+              "result": "checked"
+            },
+            {
+              "word": "Env",
+              "meaning": "Окружение временного дерева",
+              "fact": "Тест проверяет, что сборка набора дочерней команды исключает родительский ID и сохраняет собственные параметры. t.Fatal(\"temporary board inherited the parent Codex thread\")",
+              "location": "internal/freshtree/freshtree_test.go:36",
+              "result": "checked"
+            }
+          ],
+          "check": "meaning"
+        },
+        {
+          "object": "internal/freshtree/freshtree_test.go:18#TestEnv",
+          "location": "internal/freshtree/freshtree_test.go:36",
+          "observation": "У функции тестового раннера нет возвращаемого значения. При обнаружении ключа вызывается Fatal.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "internal/freshtree/freshtree_test.go:18#TestEnv",
+          "location": "internal/freshtree/freshtree_test.go:20",
+          "observation": "TestEnv временно подменяет CODEX_THREAD_ID через t.Setenv. По окончании теста testing.T восстанавливает прежнее значение. Env видит подмену через os.Environ, а итог сверяется до возврата.",
+          "result": "pending",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:20",
+                "text": "Как выразить связь TestEnv с временными переменными окружения и их автоматическим восстановлением одним машинным доказательством записи?"
+              }
+            ]
+          },
+          "heading": "### Подпроверки имени",
+          "check": "writes"
         }
       ]
     },
@@ -4112,7 +4479,16 @@
           "location": "tools/shipctl/codex.go:39",
           "observation": "Проверка выполняет запрос status без изменения владения.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree.go:103",
+          "location": "internal/freshtree/freshtree.go:103",
+          "observation": "Env строит список строк для дочерней команды. Процесс здесь не запускается.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree.go:103"
       ]
     },
     {
@@ -4140,7 +4516,16 @@
           "location": "tools/shipctl/codex.go:50",
           "observation": "Клиент использует аналогичное сравнение.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/parallel.py:293",
+          "location": "tools/devkitctl/parallel.py:293",
+          "observation": "Во всех трёх коллекциях Python один и тот же ключ CODEX_THREAD_ID. Сверено равенство с фильтром Go.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/parallel.py:293"
       ]
     },
     {
@@ -4184,7 +4569,16 @@
           "location": "tools/agentctl/codex.go:224",
           "observation": "Отдельное saved обозначает повторно прочитанный снимок.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/testenv_test.py:40",
+          "location": "tools/devkitctl/testenv_test.py:40",
+          "observation": "Локальное имя local используется для единственного набора с вручную назначенным идентификатором.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/testenv_test.py:40"
       ]
     },
     {
@@ -4206,7 +4600,16 @@
           "location": "tools/shipctl/codex.go:39",
           "observation": "root и id адресуют задачу, client задаёт источник, receipt содержит проверяемые утверждения.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree.go:116",
+          "location": "internal/freshtree/freshtree.go:116",
+          "observation": "Оба дома и bin влияют на PATH и итоговый HOME. Отдельный параметр для потока не нужен.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree.go:116"
       ]
     },
     {
@@ -4234,7 +4637,16 @@
           "location": "tools/agentctl/codex.go:155",
           "observation": "Закрытие дескриптора снимает замок. Содержимого в файл замка не записывают.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree.go:74",
+          "location": "internal/freshtree/freshtree.go:74",
+          "observation": "Результат Env получает Run.Env, в тесте тот же список проверяется на утечку.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree.go:74"
       ]
     },
     {
@@ -4256,7 +4668,16 @@
           "location": "tools/agentctl/codex.go:137",
           "observation": "Операции status, resume и bind проходят через cmdCodex. Для старого bind остаётся текстовый ответ.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/selfcheck_test.py:285",
+          "location": "tools/devkitctl/selfcheck_test.py:285",
+          "observation": "Вместо удаления ключей в finally контекст восстанавливает предыдущие значения. Контракт run сохранён.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/selfcheck_test.py:285"
       ]
     },
     {
@@ -4278,7 +4699,16 @@
           "location": "tools/shipctl/codex.go:14",
           "observation": "Запуск внешней команды и сверка ответа разделены.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/parallel.py:269",
+          "location": "tools/devkitctl/parallel.py:269",
+          "observation": "Отбор полей выполняется единожды до ветки GOWORK. Исключения по имени применены ко всем компонентам.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/parallel.py:269"
       ]
     },
     {
@@ -4306,7 +4736,16 @@
           "location": "internal/continuation/codex.go:55",
           "observation": "Белый список описывает исходы движка. Имена этапов шаблона туда не входят.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree.go:112",
+          "location": "internal/freshtree/freshtree.go:112",
+          "observation": "Полное строковое имя отличает переменную корневой нити от настроек остальных частей Codex.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree.go:112"
       ]
     },
     {
@@ -4315,7 +4754,7 @@
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Сверены выделенные вычисления запуска, регистрация события и возврат привязки. Квитанция идёт наружу только после сверки диска и запуска.",
+      "reason": "Сверены выделенные вычисления запуска, регистрация события и возврат привязки. Квитанция идёт наружу только после сверки диска и запуска. После фильтра обычные шаги теряют признак корневого чата и пропускают bind. Восстановление для реального пользователя остаётся в исходной нити. При отсутствии значения нет нового отказа из фильтра.",
       "evidence": [
         {
           "object": "Ответ корневого start",
@@ -4673,7 +5112,16 @@
           "location": "tools/shipctl/codex.go:29",
           "observation": "Неполный ответ дополнительно проверяется на пустые обязательные поля.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/testenv_test.py:15",
+          "location": "tools/devkitctl/testenv_test.py:15",
+          "observation": "В Python сохранение профиля выполняется контекстным менеджером. В Go t.Setenv привязывает восстановление к тесту.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/testenv_test.py:15"
       ]
     },
     {
@@ -4695,7 +5143,16 @@
           "location": "tools/agentctl/codex.go:215",
           "observation": "При отказе сохранения видно, какой запуск уже создан.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/selfcheck.py:176",
+          "location": "tools/devkitctl/selfcheck.py:176",
+          "observation": "После фильтра subprocess.run сохраняет прежний код выхода команды, причину отказа можно прочитать в объединённом потоке.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/selfcheck.py:176"
       ]
     },
     {
@@ -4704,7 +5161,7 @@
       "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Указаны причина, чат и повторяемая команда. Для чужого клиента дано указание вернуться в исходный чат.",
+      "reason": "Указаны причина, чат и повторяемая команда. Для чужого клиента дано указание вернуться в исходный чат. Сервисные сообщения для человека сохранили код 3 и ID для восстановления. После смены оператора списка текст никуда не печатается.",
       "evidence": [
         {
           "object": "нет отметки корневого хода",
@@ -4717,7 +5174,16 @@
           "location": "tools/shipctl/codex.go:36",
           "observation": "При сохранённой ветке показаны проверка плана и восстановление связи.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree_test.go:36",
+          "location": "internal/freshtree/freshtree_test.go:36",
+          "observation": "Диагностика называет протечку из родительской нити. Она не включает само значение идентификатора.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree_test.go:36"
       ]
     },
     {
@@ -4726,7 +5192,7 @@
       "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Сверены комментарии о ходе и запуске, блокировке, восстановлении и диагностике. Причина разделения замков подтверждается различными ID задач и заменой inode.",
+      "reason": "Сверены комментарии о ходе и запуске, блокировке, восстановлении и диагностике. Причина разделения замков подтверждается различными ID задач и заменой inode. Отдельно проверены все фрагменты комментариев Run.Env, его теста и случая общей подстроки /fake/homework.",
       "files": [
         {
           "path": "AGENTS.md",
@@ -4754,6 +5220,19 @@
           "path": "internal/continuation/run.go",
           "objects": [
             "internal/continuation/run.go:366"
+          ]
+        },
+        {
+          "path": "internal/freshtree/freshtree.go",
+          "objects": [
+            "internal/freshtree/freshtree.go:86"
+          ]
+        },
+        {
+          "path": "internal/freshtree/freshtree_test.go",
+          "objects": [
+            "internal/freshtree/freshtree_test.go:15",
+            "internal/freshtree/freshtree_test.go:25"
           ]
         },
         {
@@ -4795,8 +5274,32 @@
           "reason": "В изменённой области файла отсутствует блок комментария с утверждением о новом поведении."
         },
         {
+          "path": "tools/devkitctl/parallel.py",
+          "reason": "Изменены данные фильтра или проверка среды. Соседние комментарии описывают хвост запуска в целом и допускают явную локальную подстановку."
+        },
+        {
+          "path": "tools/devkitctl/parallel_test.py",
+          "reason": "Изменены данные фильтра или проверка среды. Соседние комментарии описывают хвост запуска в целом и допускают явную локальную подстановку."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck.py",
+          "reason": "Изменены данные фильтра или проверка среды. Соседние комментарии описывают хвост запуска в целом и допускают явную локальную подстановку."
+        },
+        {
+          "path": "tools/devkitctl/selfcheck_test.py",
+          "reason": "Изменены данные фильтра или проверка среды. Соседние комментарии описывают хвост запуска в целом и допускают явную локальную подстановку."
+        },
+        {
           "path": "tools/devkitctl/testdata/codex-continuation.py",
           "reason": "В изменённой области файла отсутствует блок комментария с утверждением о новом поведении."
+        },
+        {
+          "path": "tools/devkitctl/testenv.py",
+          "reason": "Изменены данные фильтра или проверка среды. Соседние комментарии описывают хвост запуска в целом и допускают явную локальную подстановку."
+        },
+        {
+          "path": "tools/devkitctl/testenv_test.py",
+          "reason": "Изменены данные фильтра или проверка среды. Соседние комментарии описывают хвост запуска в целом и допускают явную локальную подстановку."
         },
         {
           "path": "tools/obeycheck/scenarios/1851-codex-bind.md",
@@ -4838,6 +5341,38 @@
           "comment_fragments": [
             "A restored client can release a lost initial turn.",
             "A previous dispatch still needs a verified result or delivery evidence."
+          ]
+        },
+        {
+          "object": "internal/freshtree/freshtree.go:86",
+          "symbol": "Env",
+          "location": "internal/freshtree/freshtree.go:86",
+          "comment_fragments": [
+            "Env собирает окружение прогона.",
+            "Живой HOME сессии подменяется временным, каталоги из-под него уходят из PATH, переменные CLAUDE* и CODEX_THREAD_ID уходят: прогон обязан зеленеть на чужой машине, а не на прогретой раскладке дома исполнителя.",
+            "Тем же правилом уносится хвост конвейера DEVKIT_* (задача, глубина прогона, замок): ручной merge и обкатка из живой сессии задачи гонят прогоны в неведении о ней, официальному тику эти переменные и так не заданы, а стенды, которым имя нужно, ставят его себе сами.",
+            "Уносятся и указатели внутрь дома (GOPATH, GOMODCACHE, PYTHONPATH, VIRTUAL_ENV): формально это не HOME и не PATH, но живую раскладку они возвращают в прогон тем же путём.",
+            "У devkit нет внешних зависимостей, и GOMODCACHE снятым остаётся.",
+            "Кеш сборки Go (GOCACHE) снят не так: под временным домом он каждый раз пустой, и указатель на настоящий каталог возвращается рядом с тулчейнами, тем же правилом.",
+            "Тулчейны вне дома (/usr/bin, /opt/homebrew) остаются, иначе команде нечем работать, а тулчейны под домом возвращаются названным списком.",
+            "Каталог bin с утилитами проверяемого дерева встаёт в начало PATH и перекрывает одноимённые установленные: под проверку идёт код ветки."
+          ]
+        },
+        {
+          "object": "internal/freshtree/freshtree_test.go:15",
+          "symbol": "TestEnv",
+          "location": "internal/freshtree/freshtree_test.go:15",
+          "comment_fragments": [
+            "TestEnv: окружение прогона собрано явно.",
+            "Живой HOME подменён временным, каталоги из-под него ушли из PATH, переменные харнеса CLAUDE* унесены, а тулчейны вне дома и прочие переменные остались."
+          ]
+        },
+        {
+          "object": "internal/freshtree/freshtree_test.go:25",
+          "symbol": "TestEnv",
+          "location": "internal/freshtree/freshtree_test.go:25",
+          "comment_fragments": [
+            "/fake/homework проверяет границу: общий префикс строки это не вложенность."
           ]
         },
         {
@@ -4899,7 +5434,10 @@
         "tools/agentctl/codex.go:298",
         "tools/agentctl/codex_bind_test.go:65",
         "tools/shipctl/main.go:347",
-        "tools/shipctl/main.go:399"
+        "tools/shipctl/main.go:399",
+        "internal/freshtree/freshtree.go:86",
+        "internal/freshtree/freshtree_test.go:15",
+        "internal/freshtree/freshtree_test.go:25"
       ],
       "evidence": [
         {
@@ -5114,6 +5652,134 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/freshtree/freshtree.go:86",
+          "location": "internal/freshtree/freshtree.go:74",
+          "observation": "Готовая среда передаётся объекту запуска. Имя нити, префикс помощника и HOME вырезаются. Путь фильтруется перед добавлением bin и нового HOME. Любое имя с префиксом конвейера проходит через continue. Карта содержит пути к инструментам и указатели внутри домашнего каталога. Ключ удалён и отсутствует в списке возврата toolchainVars. Сверено расположение go.mod в корневом модуле. Пропущенное значение кеша восстанавливается по каталогу, только если он есть на машине. Фильтр выкидывает путь только в пределах дома и за пределами списка инструментов. Сборка PATH возвращает bin первым и сохраняет порядок остальных каталогов.",
+          "result": "checked",
+          "comment_quote": "Env собирает окружение прогона.",
+          "facts": {
+            "purpose": [
+              {
+                "location": "internal/freshtree/freshtree.go:74",
+                "text": "Готовая среда передаётся объекту запуска."
+              }
+            ],
+            "claim": [
+              {
+                "location": "internal/freshtree/freshtree.go:74",
+                "text": "Готовая среда передаётся объекту запуска.",
+                "quote": "Env собирает окружение прогона.",
+                "value": "Env",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/freshtree/freshtree.go:112",
+                "text": "Имя нити, префикс помощника и HOME вырезаются. Путь фильтруется перед добавлением bin и нового HOME.",
+                "quote": "Живой HOME сессии подменяется временным, каталоги из-под него уходят из PATH, переменные CLAUDE* и CODEX_THREAD_ID уходят: прогон обязан зеленеть на чужой машине, а не на прогретой раскладке дома исполнителя.",
+                "value": "CODEX_THREAD_ID",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/freshtree/freshtree.go:113",
+                "text": "Любое имя с префиксом конвейера проходит через continue.",
+                "quote": "Тем же правилом уносится хвост конвейера DEVKIT_* (задача, глубина прогона, замок): ручной merge и обкатка из живой сессии задачи гонят прогоны в неведении о ней, официальному тику эти переменные и так не заданы, а стенды, которым имя нужно, ставят его себе сами.",
+                "value": "strings.HasPrefix",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/freshtree/freshtree.go:105",
+                "text": "Карта содержит пути к инструментам и указатели внутри домашнего каталога.",
+                "quote": "Уносятся и указатели внутрь дома (GOPATH, GOMODCACHE, PYTHONPATH, VIRTUAL_ENV): формально это не HOME и не PATH, но живую раскладку они возвращают в прогон тем же путём.",
+                "value": "GOPATH",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/freshtree/freshtree.go:105",
+                "text": "Ключ удалён и отсутствует в списке возврата toolchainVars. Сверено расположение go.mod в корневом модуле.",
+                "quote": "У devkit нет внешних зависимостей, и GOMODCACHE снятым остаётся.",
+                "value": "GOMODCACHE",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/freshtree/freshtree.go:194",
+                "text": "Пропущенное значение кеша восстанавливается по каталогу, только если он есть на машине.",
+                "quote": "Кеш сборки Go (GOCACHE) снят не так: под временным домом он каждый раз пустой, и указатель на настоящий каталог возвращается рядом с тулчейнами, тем же правилом.",
+                "value": "GOCACHE",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/freshtree/freshtree.go:147",
+                "text": "Ветвь продолжает цикл при каталоге внутри HOME вне списка тулчейнов, сохраняя разрешённые пути и внешние инструменты.",
+                "quote": "Тулчейны вне дома (/usr/bin, /opt/homebrew) остаются, иначе команде нечем работать, а тулчейны под домом возвращаются названным списком.",
+                "value": "toolchainDir",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/freshtree/freshtree.go:116",
+                "text": "Сборка PATH возвращает bin первым и сохраняет порядок остальных каталогов.",
+                "quote": "Каталог bin с утилитами проверяемого дерева встаёт в начало PATH и перекрывает одноимённые установленные: под проверку идёт код ветки.",
+                "value": "prependBin",
+                "verdict": "checked"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/freshtree/freshtree_test.go:15",
+          "location": "internal/freshtree/freshtree_test.go:27",
+          "observation": "Тест вызывает штатную сборку с заведомо разными домами. Проверены HOME, исчезновение обеих служебных переменных и сохранность посторонней. Путь проверен полным значением.",
+          "result": "checked",
+          "comment_quote": "TestEnv: окружение прогона собрано явно.",
+          "facts": {
+            "purpose": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:27",
+                "text": "Тест вызывает штатную сборку с заведомо разными домами."
+              }
+            ],
+            "claim": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:27",
+                "text": "Тест вызывает штатную сборку с заведомо разными домами.",
+                "quote": "TestEnv: окружение прогона собрано явно.",
+                "value": "Env",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/freshtree/freshtree_test.go:44",
+                "text": "Проверены HOME, исчезновение обеих служебных переменных и сохранность посторонней. Путь проверен полным значением.",
+                "quote": "Живой HOME подменён временным, каталоги из-под него ушли из PATH, переменные харнеса CLAUDE* унесены, а тулчейны вне дома и прочие переменные остались.",
+                "value": "joined",
+                "verdict": "checked"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/freshtree/freshtree_test.go:25",
+          "location": "internal/freshtree/freshtree_test.go:47",
+          "observation": "Строка /fake/homework сохранена. Название home как общий префикс само по себе не означает вложение.",
+          "result": "checked",
+          "comment_quote": "/fake/homework проверяет границу: общий префикс строки это не вложенность.",
+          "facts": {
+            "purpose": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:47",
+                "text": "Строка /fake/homework сохранена. Название home как общий префикс само по себе не означает вложение."
+              }
+            ],
+            "claim": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:47",
+                "text": "Строка /fake/homework сохранена. Название home как общий префикс само по себе не означает вложение.",
+                "quote": "/fake/homework проверяет границу: общий префикс строки это не вложенность.",
+                "value": "joined",
+                "verdict": "checked"
+              }
+            ]
+          }
         }
       ]
     },
@@ -5123,7 +5789,7 @@
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Сопоставлены примеры установки доверия, восстановления и диагностики с обработчиками команд.",
+      "reason": "Сопоставлены примеры установки доверия, восстановления и диагностики с обработчиками команд. Отдельно сопоставлены пути временной доски и сохранение родительского значения в тестовом процессе.",
       "evidence": [
         {
           "object": "README.md / можно зарегистрировать ход",
@@ -5253,21 +5919,25 @@
         },
         {
           "object": "kit/skills/board-task/SKILL.md / agentctl codex status",
-          "location": "kit/skills/board-task/SKILL.md:92",
+          "location": "kit/skills/board-task/SKILL.md:87",
           "observation": "После новой реплики можно сверить запуск из исходного чата.",
           "result": "checked",
           "facts": {
             "statement": [
               {
-                "location": "kit/skills/board-task/SKILL.md:92",
-                "text": "Указание читателю.",
-                "quote": "`agentctl codex bind <ID>` и сверь запуск через `agentctl codex status <ID>`."
+                "location": "kit/skills/board-task/SKILL.md:87",
+                "text": "При частичном успехе указан переход в тот же установленный набор навыков.",
+                "quote": "При коде 3 [сам восстанови связь](../board-ship/SKILL.md#нужна-ли-ветка)."
               }
             ],
             "implementation": [
               {
                 "location": "tools/agentctl/codex.go:228",
                 "text": "После новой реплики можно сверить запуск из исходного чата."
+              },
+              {
+                "location": "kit/skills/board-ship/SKILL.md:33",
+                "text": "Сверка запуска по ID указана в конце процедуры восстановления."
               }
             ]
           }
@@ -5363,6 +6033,69 @@
               }
             ]
           }
+        },
+        {
+          "object": "kit/skills/board-task/SKILL.md / При коде 3",
+          "location": "kit/skills/board-task/SKILL.md:87",
+          "observation": "Относительная ссылка ведёт к существующему заголовку соседнего навыка. Сохранились название причины, пропуск повторного старта, действие владельца, исходная нить, bind и сверка по status.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "kit/skills/board-task/SKILL.md:87",
+                "text": "Указание читателю.",
+                "quote": "При коде 3 [сам восстанови связь](../board-ship/SKILL.md#нужна-ли-ветка)."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "kit/skills/board-ship/SKILL.md:28",
+                "text": "Относительная ссылка ведёт к существующему заголовку соседнего навыка. Сохранились название причины, пропуск повторного старта, действие владельца, исходная нить, bind и сверка по status."
+              }
+            ]
+          }
+        },
+        {
+          "object": "kit/skills/board-task/SKILL.md / При наличии origin",
+          "location": "kit/skills/board-task/SKILL.md:85",
+          "observation": "Взятие выполняют после проверки допуска. Для изменения доски сохраняется условие наличия origin, для start также учитывается флаг autonomous.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "kit/skills/board-task/SKILL.md:85",
+                "text": "Указание читателю.",
+                "quote": "При наличии origin добавь `--push` к `taskctl move`, а к `shipctl start`"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "kit/skills/board-ship/SKILL.md:24",
+                "text": "Взятие выполняют после проверки допуска. Для изменения доски сохраняется условие наличия origin, для start также учитывается флаг autonomous."
+              }
+            ]
+          }
+        },
+        {
+          "object": "kit/skills/board-task/SKILL.md / после каждого результата",
+          "location": "kit/skills/board-task/SKILL.md:89",
+          "observation": "При ожидании выбирается имеющееся действие. Для проверки этапа после частичного успеха инструкция также даёт plan next.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "kit/skills/board-task/SKILL.md:89",
+                "text": "Указание читателю.",
+                "quote": "и после каждого результата. Продолжай с названного этапа. При ожидании"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "kit/skills/board-ship/SKILL.md:29",
+                "text": "При ожидании выбирается имеющееся действие. Для проверки этапа после частичного успеха инструкция также даёт plan next."
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -5376,7 +6109,10 @@
         "tools/agentctl/main.go / codex bind <ID>",
         "tools/shipctl/main.go / agentctl codex status",
         "RULES.board.core.md / независимая приёмка",
-        "AGENTS.md / независимая приёмка"
+        "AGENTS.md / независимая приёмка",
+        "kit/skills/board-task/SKILL.md / При коде 3",
+        "kit/skills/board-task/SKILL.md / При наличии origin",
+        "kit/skills/board-task/SKILL.md / после каждого результата"
       ]
     },
     {
@@ -5404,7 +6140,16 @@
           "location": "tools/shipctl/codex_test.go:15",
           "observation": "Отдельно проверена граница внешнего процесса.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree_test.go:36",
+          "location": "internal/freshtree/freshtree_test.go:36",
+          "observation": "Код фильтра и проверка Go находятся в одном коммите. Списки Python меняются вместе с тестами всех трёх вызовов.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree_test.go:36"
       ]
     },
     {
@@ -5432,7 +6177,16 @@
           "location": "kit/skills/check-skills.py:307",
           "observation": "Проверена строка на 45041fdfa. В ядре и проекции отсутствовало обязательное вхождение. На проверяемой версии в каждом по одному. Самопроверка в отдельном запуске завершилась кодом 0 по 20 навыкам.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree_test.go:36",
+          "location": "internal/freshtree/freshtree_test.go:36",
+          "observation": "Сверен истинный отказ старого фильтра в go test -overlay. Тот же TestEnv на актуальном фильтре проходит.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree_test.go:36"
       ]
     },
     {
@@ -5460,7 +6214,16 @@
           "location": "tools/agentctl/codex_bind_test.go:87",
           "observation": "Промежуток между двумя долговечными записями проверяется с отказом.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/selfcheck_test.py:286",
+          "location": "tools/devkitctl/selfcheck_test.py:286",
+          "observation": "Проверка фактического дочернего процесса дополняет независимые проверки словарей параллельного запуска и стенда.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/selfcheck_test.py:286"
       ]
     },
     {
@@ -5469,7 +6232,7 @@
       "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Отбор проведён по зависимостям. Предикат и ветка со снятой привязкой запускаются без дочерней команды. Git, shell, файловые блокировки и app-server требуют отдельного запуска.",
+      "reason": "Отбор проведён по зависимостям. Предикат и ветка со снятой привязкой запускаются без дочерней команды. Git, shell, файловые блокировки и app-server требуют отдельного запуска. Отдельно сопоставлены пути временной доски и сохранение родительского значения в тестовом процессе.",
       "evidence": [
         {
           "object": "TestCodexBound",
@@ -5918,6 +6681,198 @@
               }
             ]
           }
+        },
+        {
+          "object": "TestEnv",
+          "location": "internal/freshtree/freshtree_test.go:18",
+          "observation": "Проверка набора строк при внешнем UUID и временном HOME.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:18",
+                "text": "TestEnv"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:18",
+                "text": "Проверка набора строк при внешнем UUID и временном HOME."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:18",
+                "text": "Самостоятельная проверка без дочернего процесса. go -C internal test ./freshtree -run ^TestEnv$ -count=1"
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:18",
+                "text": "Для живой проверки содержимого окружения под дочерним процессом из tools/devkitctl выбирается python3 -B -m unittest selfcheck_test.RunDropsPipelineTail. Для этого сценария отдельно выполняется go -C internal test ./freshtree -run ^TestEnv$ -count=1"
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_tail_leaves_every_component",
+          "location": "tools/devkitctl/parallel_test.py:210",
+          "observation": "Для двух входов через список имён проверена выдача словаря Go и Python.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:210",
+                "text": "test_tail_leaves_every_component"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:210",
+                "text": "Для двух входов через список имён проверена выдача словаря Go и Python."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:210",
+                "text": "Самостоятельная проверка без дочернего процесса. python3 -B -m unittest parallel_test.ComponentEnvTest.test_tail_leaves_every_component"
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:210",
+                "text": "Для живой проверки содержимого окружения под дочерним процессом из tools/devkitctl выбирается python3 -B -m unittest selfcheck_test.RunDropsPipelineTail. Для этого сценария отдельно выполняется python3 -B -m unittest parallel_test.ComponentEnvTest.test_tail_leaves_every_component"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/parallel_test.py#test_pipeline_tail_dropped",
+          "location": "tools/devkitctl/parallel_test.py:273",
+          "observation": "При добавлении ключа в самостоятельный прогон раннер обязан убирать его тоже.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:273",
+                "text": "test_pipeline_tail_dropped"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:273",
+                "text": "При добавлении ключа в самостоятельный прогон раннер обязан убирать его тоже."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:273",
+                "text": "Самостоятельная проверка без дочернего процесса. python3 -B -m unittest parallel_test.RunnerDropsPipelineTail"
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:273",
+                "text": "Для живой проверки содержимого окружения под дочерним процессом из tools/devkitctl выбирается python3 -B -m unittest selfcheck_test.RunDropsPipelineTail. Для этого сценария отдельно выполняется python3 -B -m unittest parallel_test.RunnerDropsPipelineTail"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py#test_pipeline_tail_dropped",
+          "location": "tools/devkitctl/selfcheck_test.py:270",
+          "observation": "Дочерний Python читает os.environ после штатного вызова selfcheck.run.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:270",
+                "text": "test_pipeline_tail_dropped"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:270",
+                "text": "Дочерний Python читает os.environ после штатного вызова selfcheck.run."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:270",
+                "text": "Запуск дочерней команды исключён из точечного запуска TestEnv и проверок словаря. python3 -B -m unittest selfcheck_test.RunDropsPipelineTail"
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:270",
+                "text": "Для живой проверки содержимого окружения под дочерним процессом из tools/devkitctl выбирается python3 -B -m unittest selfcheck_test.RunDropsPipelineTail. Для этого сценария отдельно выполняется python3 -B -m unittest selfcheck_test.RunDropsPipelineTail"
+              }
+            ]
+          }
+        },
+        {
+          "object": "test_codex_thread_is_local_to_sandbox",
+          "location": "tools/devkitctl/testenv_test.py:37",
+          "observation": "Перед явной настройкой проверена очистка. После задания локальной нити родительская запись остаётся действующей.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:37",
+                "text": "test_codex_thread_is_local_to_sandbox"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:37",
+                "text": "Перед явной настройкой проверена очистка. После задания локальной нити родительская запись остаётся действующей."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:37",
+                "text": "Самостоятельная проверка без дочернего процесса. python3 -B -m unittest testenv_test.SandboxDropsPipelineTail.test_codex_thread_is_local_to_sandbox"
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:37",
+                "text": "Для живой проверки содержимого окружения под дочерним процессом из tools/devkitctl выбирается python3 -B -m unittest selfcheck_test.RunDropsPipelineTail. Для этого сценария отдельно выполняется python3 -B -m unittest testenv_test.SandboxDropsPipelineTail.test_codex_thread_is_local_to_sandbox"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/testenv_test.py#test_pipeline_tail_dropped",
+          "location": "tools/devkitctl/testenv_test.py:44",
+          "observation": "Сверка всего контракта selfcheck с песочницей. Она дополняет отдельную проверку права подстановки.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:44",
+                "text": "test_pipeline_tail_dropped"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:44",
+                "text": "Сверка всего контракта selfcheck с песочницей. Она дополняет отдельную проверку права подстановки."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:44",
+                "text": "Самостоятельная проверка без дочернего процесса. python3 -B -m unittest testenv_test.SandboxDropsPipelineTail.test_pipeline_tail_dropped"
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:44",
+                "text": "Для живой проверки содержимого окружения под дочерним процессом из tools/devkitctl выбирается python3 -B -m unittest selfcheck_test.RunDropsPipelineTail. Для этого сценария отдельно выполняется python3 -B -m unittest testenv_test.SandboxDropsPipelineTail.test_pipeline_tail_dropped"
+              }
+            ]
+          }
         }
       ],
       "objects": [
@@ -5934,7 +6889,13 @@
         "TestCodexStartRejectsStaleRun",
         "TestCodexBindRejectsReplacedGeneration",
         "verify",
-        "verify_missing_prompt"
+        "verify_missing_prompt",
+        "TestEnv",
+        "test_tail_leaves_every_component",
+        "test_codex_thread_is_local_to_sandbox",
+        "tools/devkitctl/parallel_test.py#test_pipeline_tail_dropped",
+        "tools/devkitctl/selfcheck_test.py#test_pipeline_tail_dropped",
+        "tools/devkitctl/testenv_test.py#test_pipeline_tail_dropped"
       ]
     },
     {
@@ -5943,7 +6904,7 @@
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Приведены точки наблюдения и конкретные мутации. В CLI проверяется смена ID, на стенде ещё и фактическая доставка после завершения реплики.",
+      "reason": "Приведены точки наблюдения и конкретные мутации. В CLI проверяется смена ID, на стенде ещё и фактическая доставка после завершения реплики. Отдельно сопоставлены пути временной доски и сохранение родительского значения в тестовом процессе.",
       "checks": [
         "strength",
         "overlap"
@@ -7191,6 +8152,366 @@
             ]
           },
           "check": "overlap"
+        },
+        {
+          "object": "TestEnv",
+          "location": "internal/freshtree/freshtree_test.go:36",
+          "observation": "Прежний код сохранял номер родительской беседы, что видно по падению на этой ветке теста при наложении исходника.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:36",
+                "text": "Проверка набора строк при внешнем UUID и временном HOME.",
+                "quote": "t.Fatal(\"temporary board inherited the parent Codex thread\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:18",
+                "text": "Проверка набора строк при внешнем UUID и временном HOME."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:36",
+                "text": "Прежний код сохранял номер родительской беседы, что видно по падению на этой ветке теста при наложении исходника."
+              }
+            ]
+          },
+          "check": "strength"
+        },
+        {
+          "object": "TestEnv",
+          "location": "internal/freshtree/freshtree_test.go:36",
+          "observation": "Проверка набора строк при внешнем UUID и временном HOME. Прежний код сохранял номер родительской беседы, что видно по падению на этой ветке теста при наложении исходника.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:36",
+                "text": "Проверка набора строк при внешнем UUID и временном HOME.",
+                "quote": "t.Fatal(\"temporary board inherited the parent Codex thread\")",
+                "related": "internal/freshtree/freshtree_test.go:18"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "internal/freshtree/freshtree_test.go:18",
+                "text": "Проверка набора строк при внешнем UUID и временном HOME.",
+                "value": "unit"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/testdata/codex-continuation.py:368",
+                "text": "Сверены реальные команды обработчика, которые используют собственный профиль. Только эта проверка изолирует данный сборщик среды. go -C internal test ./freshtree -run ^TestEnv$ -count=1",
+                "value": "system"
+              }
+            ]
+          },
+          "check": "overlap"
+        },
+        {
+          "object": "test_tail_leaves_every_component",
+          "location": "tools/devkitctl/parallel_test.py:220",
+          "observation": "Если оставить чужую нить в command_env, она попадёт в словарь обоих компонентов.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:220",
+                "text": "Для двух входов через список имён проверена выдача словаря Go и Python.",
+                "quote": "self.assertNotIn(name, env, \"%s уехал в %s\" % (name, argv[0]))"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:210",
+                "text": "Для двух входов через список имён проверена выдача словаря Go и Python."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:220",
+                "text": "Если оставить чужую нить в command_env, она попадёт в словарь обоих компонентов."
+              }
+            ]
+          },
+          "check": "strength"
+        },
+        {
+          "object": "test_tail_leaves_every_component",
+          "location": "tools/devkitctl/parallel_test.py:220",
+          "observation": "Для двух входов через список имён проверена выдача словаря Go и Python. Если оставить чужую нить в command_env, она попадёт в словарь обоих компонентов.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:220",
+                "text": "Для двух входов через список имён проверена выдача словаря Go и Python.",
+                "quote": "self.assertNotIn(name, env, \"%s уехал в %s\" % (name, argv[0]))",
+                "related": "tools/devkitctl/parallel_test.py:210"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:210",
+                "text": "Для двух входов через список имён проверена выдача словаря Go и Python.",
+                "value": "unit"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/testdata/codex-continuation.py:368",
+                "text": "Сверены реальные команды обработчика, которые используют собственный профиль. Только эта проверка изолирует данный сборщик среды. python3 -B -m unittest parallel_test.ComponentEnvTest.test_tail_leaves_every_component",
+                "value": "system"
+              }
+            ]
+          },
+          "check": "overlap"
+        },
+        {
+          "object": "tools/devkitctl/parallel_test.py#test_pipeline_tail_dropped",
+          "location": "tools/devkitctl/parallel_test.py:277",
+          "observation": "Расхождение списков selfcheck и parallel проявится в множестве пропущенных имён.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:277",
+                "text": "При добавлении ключа в самостоятельный прогон раннер обязан убирать его тоже.",
+                "quote": "self.assertEqual(leaked, [], \"раннер пропустил хвост конвейера\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:273",
+                "text": "При добавлении ключа в самостоятельный прогон раннер обязан убирать его тоже."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:277",
+                "text": "Расхождение списков selfcheck и parallel проявится в множестве пропущенных имён."
+              }
+            ]
+          },
+          "check": "strength"
+        },
+        {
+          "object": "tools/devkitctl/parallel_test.py#test_pipeline_tail_dropped",
+          "location": "tools/devkitctl/parallel_test.py:277",
+          "observation": "При добавлении ключа в самостоятельный прогон раннер обязан убирать его тоже. Расхождение списков selfcheck и parallel проявится в множестве пропущенных имён.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:277",
+                "text": "При добавлении ключа в самостоятельный прогон раннер обязан убирать его тоже.",
+                "quote": "self.assertEqual(leaked, [], \"раннер пропустил хвост конвейера\")",
+                "related": "tools/devkitctl/parallel_test.py:273"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/parallel_test.py:273",
+                "text": "При добавлении ключа в самостоятельный прогон раннер обязан убирать его тоже.",
+                "value": "unit"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/testdata/codex-continuation.py:368",
+                "text": "Сверены реальные команды обработчика, которые используют собственный профиль. Только эта проверка изолирует данный сборщик среды. python3 -B -m unittest parallel_test.RunnerDropsPipelineTail",
+                "value": "system"
+              }
+            ]
+          },
+          "check": "overlap"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py#test_pipeline_tail_dropped",
+          "location": "tools/devkitctl/selfcheck_test.py:291",
+          "observation": "Если снять фильтр, дочерняя команда напечатает родительское имя.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:291",
+                "text": "Дочерний Python читает os.environ после штатного вызова selfcheck.run.",
+                "quote": "self.assertEqual(out, \"\", \"хвост конвейера доехал до команды стенда\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:270",
+                "text": "Дочерний Python читает os.environ после штатного вызова selfcheck.run."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:291",
+                "text": "Если снять фильтр, дочерняя команда напечатает родительское имя."
+              }
+            ]
+          },
+          "check": "strength"
+        },
+        {
+          "object": "tools/devkitctl/selfcheck_test.py#test_pipeline_tail_dropped",
+          "location": "tools/devkitctl/selfcheck_test.py:291",
+          "observation": "Дочерний Python читает os.environ после штатного вызова selfcheck.run. Если снять фильтр, дочерняя команда напечатает родительское имя.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:291",
+                "text": "Дочерний Python читает os.environ после штатного вызова selfcheck.run.",
+                "quote": "self.assertEqual(out, \"\", \"хвост конвейера доехал до команды стенда\")",
+                "related": "tools/devkitctl/selfcheck_test.py:270"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/selfcheck_test.py:270",
+                "text": "Дочерний Python читает os.environ после штатного вызова selfcheck.run.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/testdata/codex-continuation.py:368",
+                "text": "Сверены реальные команды обработчика, которые используют собственный профиль. Только эта проверка изолирует данный сборщик среды. python3 -B -m unittest selfcheck_test.RunDropsPipelineTail",
+                "value": "system"
+              }
+            ]
+          },
+          "check": "overlap"
+        },
+        {
+          "object": "test_codex_thread_is_local_to_sandbox",
+          "location": "tools/devkitctl/testenv_test.py:41",
+          "observation": "Если удалить очистку, первый assertNotIn обнаружит утечку. Если фильтровать после подстановки, потеряется значение stand.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:41",
+                "text": "Перед явной настройкой проверена очистка. После задания локальной нити родительская запись остаётся действующей.",
+                "quote": "self.assertEqual(local[\"CODEX_THREAD_ID\"], \"stand\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:37",
+                "text": "Перед явной настройкой проверена очистка. После задания локальной нити родительская запись остаётся действующей."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:41",
+                "text": "Если удалить очистку, первый assertNotIn обнаружит утечку. Если фильтровать после подстановки, потеряется значение stand."
+              }
+            ]
+          },
+          "check": "strength"
+        },
+        {
+          "object": "test_codex_thread_is_local_to_sandbox",
+          "location": "tools/devkitctl/testenv_test.py:41",
+          "observation": "Перед явной настройкой проверена очистка. После задания локальной нити родительская запись остаётся действующей. Если удалить очистку, первый assertNotIn обнаружит утечку. Если фильтровать после подстановки, потеряется значение stand.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:41",
+                "text": "Перед явной настройкой проверена очистка. После задания локальной нити родительская запись остаётся действующей.",
+                "quote": "self.assertEqual(local[\"CODEX_THREAD_ID\"], \"stand\")",
+                "related": "tools/devkitctl/testenv_test.py:37"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:37",
+                "text": "Перед явной настройкой проверена очистка. После задания локальной нити родительская запись остаётся действующей.",
+                "value": "unit"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/testdata/codex-continuation.py:368",
+                "text": "Сверены реальные команды обработчика, которые используют собственный профиль. Только эта проверка изолирует данный сборщик среды. python3 -B -m unittest testenv_test.SandboxDropsPipelineTail.test_codex_thread_is_local_to_sandbox",
+                "value": "system"
+              }
+            ]
+          },
+          "check": "overlap"
+        },
+        {
+          "object": "tools/devkitctl/testenv_test.py#test_pipeline_tail_dropped",
+          "location": "tools/devkitctl/testenv_test.py:52",
+          "observation": "Пропущенное имя из согласованного списка обнаружится в leaked.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:52",
+                "text": "Сверка всего контракта selfcheck с песочницей. Она дополняет отдельную проверку права подстановки.",
+                "quote": "self.assertEqual(leaked, [], \"песочница пропустила хвост конвейера\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:44",
+                "text": "Сверка всего контракта selfcheck с песочницей. Она дополняет отдельную проверку права подстановки."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:52",
+                "text": "Пропущенное имя из согласованного списка обнаружится в leaked."
+              }
+            ]
+          },
+          "check": "strength"
+        },
+        {
+          "object": "tools/devkitctl/testenv_test.py#test_pipeline_tail_dropped",
+          "location": "tools/devkitctl/testenv_test.py:52",
+          "observation": "Сверка всего контракта selfcheck с песочницей. Она дополняет отдельную проверку права подстановки. Пропущенное имя из согласованного списка обнаружится в leaked.",
+          "result": "checked",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:52",
+                "text": "Сверка всего контракта selfcheck с песочницей. Она дополняет отдельную проверку права подстановки.",
+                "quote": "self.assertEqual(leaked, [], \"песочница пропустила хвост конвейера\")",
+                "related": "tools/devkitctl/testenv_test.py:44"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/testenv_test.py:44",
+                "text": "Сверка всего контракта selfcheck с песочницей. Она дополняет отдельную проверку права подстановки.",
+                "value": "unit"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/testdata/codex-continuation.py:368",
+                "text": "Сверены реальные команды обработчика, которые используют собственный профиль. Только эта проверка изолирует данный сборщик среды. python3 -B -m unittest testenv_test.SandboxDropsPipelineTail.test_pipeline_tail_dropped",
+                "value": "system"
+              }
+            ]
+          },
+          "check": "overlap"
         }
       ],
       "objects": [
@@ -7207,7 +8528,13 @@
         "TestCodexStartRejectsStaleRun",
         "TestCodexBindRejectsReplacedGeneration",
         "verify",
-        "verify_missing_prompt"
+        "verify_missing_prompt",
+        "TestEnv",
+        "test_tail_leaves_every_component",
+        "test_codex_thread_is_local_to_sandbox",
+        "tools/devkitctl/parallel_test.py#test_pipeline_tail_dropped",
+        "tools/devkitctl/selfcheck_test.py#test_pipeline_tail_dropped",
+        "tools/devkitctl/testenv_test.py#test_pipeline_tail_dropped"
       ]
     },
     {
@@ -7229,7 +8556,16 @@
           "location": "internal/continuation/codex_test.go:172",
           "observation": "Проверяется пустая привязка и отсутствие каждого из двух идентификаторов.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/testenv_test.py:39",
+          "location": "tools/devkitctl/testenv_test.py:39",
+          "observation": "При подстановке кода прежней версии значение родителя доехало во все три входа Python. Явное stand сохранилось на обоих вариантах.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/testenv_test.py:39"
       ]
     },
     {
@@ -7251,7 +8587,23 @@
           "location": "tools/devkitctl/testdata/codex-continuation.py:439",
           "observation": "Стенд дожидается подтверждённого события клиента. Итог сверяется по журналу и ID.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/parallel_test.py:210",
+          "location": "tools/devkitctl/parallel_test.py:210",
+          "observation": "Условие проверено на входах Go и Python прямым наблюдением состава словаря без ожидания по таймеру.",
+          "result": "checked"
+        },
+        {
+          "object": "Среда проверки / tools/devkitctl/parallel_test.py:274",
+          "location": "tools/devkitctl/parallel_test.py:274",
+          "observation": "Восстановление зависит от выхода из контекста и проверено по словарю процесса до и после запуска. Планировщик и задержки не участвуют.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / tools/devkitctl/parallel_test.py:210",
+        "Среда проверки / tools/devkitctl/parallel_test.py:274"
       ]
     },
     {
@@ -7269,7 +8621,7 @@
       "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "TestMain изолирует идентификаторы и проверяет домашний каталог прогонов.",
+      "reason": "TestMain изолирует идентификаторы и проверяет домашний каталог прогонов. В инструментах Python очистка локальна. Подмена через mock.patch.dict вместо безусловного del проверена с уже заданным ID.",
       "evidence": [
         {
           "object": "runsguard.Guard",
@@ -7294,7 +8646,16 @@
           "location": "tools/devkitctl/testdata/codex-continuation.py:536",
           "observation": "Для клиента создан отдельный дом и временная доска.",
           "result": "checked"
+        },
+        {
+          "object": "Среда проверки / internal/freshtree/freshtree_test.go:20",
+          "location": "internal/freshtree/freshtree_test.go:20",
+          "observation": "Имитация внешнего ID включается локально в TestEnv. Боевой каталог прогонов этот вход не открывает.",
+          "result": "checked"
         }
+      ],
+      "objects": [
+        "Среда проверки / internal/freshtree/freshtree_test.go:20"
       ]
     },
     {

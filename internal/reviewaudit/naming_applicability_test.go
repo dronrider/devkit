@@ -170,6 +170,30 @@ func updateVariadicSecond(input *cache) { updateVariadic(1, new(cache), input) }
 func updateVariadicSpread(inputs []*cache) { updateVariadic(0, inputs...) }
 func updateVariadicLocalSpread() { updateVariadic(0, []*cache{new(cache)}...) }
 func updateVariadicEmpty() { updateVariadic(0) }
+func replaceVariadicSlot(inputs ...*cache) { inputs[0] = nil }
+func replaceLocalVariadicSlot(input *cache) { replaceVariadicSlot(new(cache), input) }
+func replaceSpreadVariadicSlot(inputs []*cache) { replaceVariadicSlot(inputs...) }
+func replaceVariadicSlotAfterLocalCall(inputs []*cache) {
+	replaceVariadicSlot(inputs[0])
+	replaceVariadicSlot(inputs...)
+}
+func rebindVariadicSlice(external []*cache, inputs ...*cache) {
+	inputs = external
+	inputs[0] = nil
+}
+func replaceReboundVariadicSlot(inputs []*cache) { rebindVariadicSlice(inputs, new(cache)) }
+func rebindVariadicSliceInLoop(external []*cache, inputs ...*cache) {
+	for i := 0; i < 2; i++ {
+		inputs[0] = nil
+		inputs = external
+	}
+}
+func replaceLoopReboundVariadicSlot(inputs []*cache) { rebindVariadicSliceInLoop(inputs, new(cache)) }
+func storeVariadicElement(external *cache, inputs ...*cache) {
+	inputs[0] = external
+	inputs[0].hits++
+}
+func writeStoredVariadicElement(input *cache) { storeVariadicElement(input, new(cache)) }
 func TestLen(t *testing.T) { _ = length("fixed") }
 func fixture() error { return os.WriteFile("fixture", nil, 0o600) }
 func verifyFixture() error { return fixture() }
@@ -237,6 +261,12 @@ func verifyFixture() error { return fixture() }
 		{"func updateVariadicSpread", "updateVariadicSpread", "writes", "Помощник меняет только локальный срез.", "изменение состояния"},
 		{"func updateVariadicLocalSpread", "updateVariadicLocalSpread", "writes", "Меняется объект из локального среза.", ""},
 		{"func updateVariadicEmpty", "updateVariadicEmpty", "writes", "Вариадические аргументы отсутствуют.", ""},
+		{"func replaceLocalVariadicSlot", "replaceLocalVariadicSlot", "writes", "Замена слота изменяет только срез, созданный вызовом.", ""},
+		{"func replaceSpreadVariadicSlot", "replaceSpreadVariadicSlot", "writes", "Замена слота не достигает исходного среза.", "изменение состояния"},
+		{"func replaceVariadicSlotAfterLocalCall", "replaceVariadicSlotAfterLocalCall", "writes", "Оба вызова заменяют слоты локального среза.", "изменение состояния"},
+		{"func replaceReboundVariadicSlot", "replaceReboundVariadicSlot", "writes", "Первоначальный вариадический срез остаётся локальным.", "изменение состояния"},
+		{"func replaceLoopReboundVariadicSlot", "replaceLoopReboundVariadicSlot", "writes", "Ни одна итерация не пишет в исходный срез.", "изменение состояния"},
+		{"func writeStoredVariadicElement", "writeStoredVariadicElement", "writes", "Изменения ограничены локальным слотом.", "изменение состояния"},
 		{"func TestLen", "TestLen", "result", "У теста нет возвращаемых значений.", ""},
 		{"func TestLen", "TestLen", "writes", "Тест сравнивает вычисление без записи.", ""},
 		{"func fixture()", "fixture", "writes", "Фикстура не записывает файл.", "WriteFile"},

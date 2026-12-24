@@ -20,12 +20,14 @@ type nameWriteCall struct {
 	body     *ast.BlockStmt
 	inputs   string
 	receiver bool
+	spread   bool
 }
 
 type nameWriteBindings struct {
-	input     map[types.Object]bool
-	fresh     map[types.Object]*ast.BlockStmt
-	callables map[types.Object]nameWriteCallables
+	input               map[types.Object]bool
+	fresh               map[types.Object]*ast.BlockStmt
+	callables           map[types.Object]nameWriteCallables
+	localVariadicSlices map[types.Object]bool
 }
 
 type nameWriteCallables struct {
@@ -43,18 +45,25 @@ type nameWriteDelayedClosure struct {
 	closure   *ast.FuncLit
 	arguments []bool
 	parents   []ast.Node
+	spread    bool
 }
 
 func newNameWriteBindings() nameWriteBindings {
 	return nameWriteBindings{
-		input:     make(map[types.Object]bool),
-		fresh:     make(map[types.Object]*ast.BlockStmt),
-		callables: make(map[types.Object]nameWriteCallables),
+		input:               make(map[types.Object]bool),
+		fresh:               make(map[types.Object]*ast.BlockStmt),
+		callables:           make(map[types.Object]nameWriteCallables),
+		localVariadicSlices: make(map[types.Object]bool),
 	}
 }
 
 func (b nameWriteBindings) clone() nameWriteBindings {
-	return nameWriteBindings{input: maps.Clone(b.input), fresh: maps.Clone(b.fresh), callables: maps.Clone(b.callables)}
+	return nameWriteBindings{
+		input:               maps.Clone(b.input),
+		fresh:               maps.Clone(b.fresh),
+		callables:           maps.Clone(b.callables),
+		localVariadicSlices: maps.Clone(b.localVariadicSlices),
+	}
 }
 
 // A loop can be skipped or entered again. Keep an external source or
@@ -69,6 +78,12 @@ func (b nameWriteBindings) join(other nameWriteBindings) bool {
 	for variable, block := range b.fresh {
 		if block != other.fresh[variable] {
 			delete(b.fresh, variable)
+			changed = true
+		}
+	}
+	for variable := range b.localVariadicSlices {
+		if !other.localVariadicSlices[variable] {
+			delete(b.localVariadicSlices, variable)
 			changed = true
 		}
 	}
@@ -95,6 +110,20 @@ func (b nameWriteBindings) restore(entry nameWriteBindings) {
 	maps.Copy(b.fresh, entry.fresh)
 	clear(b.callables)
 	maps.Copy(b.callables, entry.callables)
+	clear(b.localVariadicSlices)
+	maps.Copy(b.localVariadicSlices, entry.localVariadicSlices)
+}
+
+func (b nameWriteBindings) isLocalVariadicSlot(variable *types.Var, target ast.Expr) bool {
+	if !b.localVariadicSlices[variable] {
+		return false
+	}
+	index, ok := ast.Unparen(target).(*ast.IndexExpr)
+	if !ok {
+		return false
+	}
+	_, ok = ast.Unparen(index.X).(*ast.Ident)
+	return ok
 }
 
 // A value parameter can contain a reference. Whether a particular assignment
@@ -117,14 +146,14 @@ func checkNameExternalWrites(fn queryFunc, source *nameStateSource) error {
 	}
 	bindings := newNameWriteBindings()
 	for _, fields := range []*ast.FieldList{fn.node.Recv, fn.node.Type.Params} {
-		scope.bindArguments(bindings, fields, nil)
+		scope.bindArguments(bindings, fields, nil, false)
 	}
 	return scope.check(fn, fn.node.Body, bindings, nil)
 }
 
-// With no arguments, fields describe the inputs of the function under review.
+// A nil argument slice describes the inputs of the function under review.
 // Unnamed parameters still occupy a slot in a call's argument list.
-func (s *nameWriteScope) bindArguments(bindings nameWriteBindings, fields *ast.FieldList, args []bool) {
+func (s *nameWriteScope) bindArguments(bindings nameWriteBindings, fields *ast.FieldList, args []bool, spread bool) {
 	if fields == nil {
 		return
 	}
@@ -141,6 +170,15 @@ func (s *nameWriteScope) bindArguments(bindings nameWriteBindings, fields *ast.F
 					}
 				}
 				bindings.input[variable] = external
+				if variadic {
+					// The synthesized slice has local slots; its elements
+					// can still refer to storage owned by the caller.
+					if args != nil && !spread {
+						bindings.localVariadicSlices[variable] = true
+					} else {
+						delete(bindings.localVariadicSlices, variable)
+					}
+				}
 			}
 			slot++
 		}
@@ -163,7 +201,7 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 	checkTargets := func(targets []ast.Expr, called bool) {
 		for _, target := range targets {
 			variable := s.variable(target)
-			if variable == nil {
+			if variable == nil || !called && bindings.isLocalVariadicSlot(variable, target) {
 				continue
 			}
 			writesThroughPointer := called || s.writeThroughReference(target)
@@ -214,6 +252,12 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 				issue = s.checkCall(fn, assignment, bindings, parents, &delayed)
 			}
 			return true
+		}
+		if address, ok := node.(*ast.UnaryExpr); ok && address.Op == token.AND {
+			if id, ok := ast.Unparen(address.X).(*ast.Ident); ok {
+				// The slice variable can now be rebound through its address.
+				delete(bindings.localVariadicSlices, s.source.ObjectOf(id))
+			}
 		}
 		targets := nameWriteTargets(node)
 		_, called := node.(*ast.CallExpr)
@@ -270,7 +314,7 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 		changed = false
 		for _, call := range slices.Backward(delayed) {
 			captured := bindings.clone()
-			s.bindArguments(captured, call.closure.Type.Params, call.arguments)
+			s.bindArguments(captured, call.closure.Type.Params, call.arguments, call.spread)
 			if err := s.check(fn, call.closure.Body, captured, call.parents); err != nil {
 				return err
 			}
@@ -338,10 +382,16 @@ func (s *nameWriteScope) bind(bindings nameWriteBindings, lhs, rhs []ast.Expr, p
 		callables []nameWriteCallable
 	}
 	var changes []binding
+	var externalElements []*types.Var
 	block := nameWriteBlock(parents)
 	for i, target := range lhs {
 		id, ok := ast.Unparen(target).(*ast.Ident)
 		if !ok {
+			variable := s.variable(target)
+			if bindings.isLocalVariadicSlot(variable, target) &&
+				(len(lhs) != len(rhs) || s.externalValue(bindings, rhs[i], parents)) {
+				externalElements = append(externalElements, variable)
+			}
 			continue
 		}
 		variable := s.source.ObjectOf(id)
@@ -364,6 +414,7 @@ func (s *nameWriteScope) bind(bindings nameWriteBindings, lhs, rhs []ast.Expr, p
 	for _, change := range changes {
 		bindings.input[change.variable] = change.external
 		bindings.fresh[change.variable] = change.local
+		delete(bindings.localVariadicSlices, change.variable)
 		known := bindings.callables[change.variable]
 		if known.block == nil || trackFresh && block == known.block {
 			known = nameWriteCallables{block: block}
@@ -374,6 +425,10 @@ func (s *nameWriteScope) bind(bindings nameWriteBindings, lhs, rhs []ast.Expr, p
 			}
 		}
 		bindings.callables[change.variable] = known
+	}
+	for _, variable := range externalElements {
+		// Replacing a local slot can introduce a reference to caller storage.
+		bindings.input[variable] = true
 	}
 }
 
@@ -406,6 +461,7 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 		argScope = parents[:len(parents)-1]
 	}
 	args := make([]bool, len(call.Args))
+	spread := call.Ellipsis.IsValid()
 	for i, arg := range call.Args {
 		args[i] = s.externalValue(bindings, arg, argScope)
 	}
@@ -416,13 +472,15 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 	}
 	for _, callable := range callables {
 		if callable.closure == nil {
-			if err := s.checkNamedCall(callable, args); err != nil {
+			if err := s.checkNamedCall(callable, args, spread); err != nil {
 				return err
 			}
 			continue
 		}
 		if len(argScope) < len(parents) {
-			*delayed = append(*delayed, nameWriteDelayedClosure{closure: callable.closure, arguments: args, parents: slices.Clone(parents)})
+			*delayed = append(*delayed, nameWriteDelayedClosure{
+				closure: callable.closure, arguments: args, parents: slices.Clone(parents), spread: spread,
+			})
 			continue
 		}
 		captured := bindings
@@ -431,7 +489,7 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 			// change a binding used after the call.
 			captured = entry.clone()
 		}
-		s.bindArguments(captured, callable.closure.Type.Params, args)
+		s.bindArguments(captured, callable.closure.Type.Params, args, spread)
 		if err := s.check(fn, callable.closure.Body, captured, parents); err != nil {
 			return err
 		}
@@ -462,16 +520,16 @@ func (s *nameWriteScope) callables(bindings nameWriteBindings, expr ast.Expr, pa
 	return nil
 }
 
-func (s *nameWriteScope) checkNamedCall(callable nameWriteCallable, args []bool) error {
+func (s *nameWriteScope) checkNamedCall(callable nameWriteCallable, args []bool, spread bool) error {
 	callee := s.funcs[callable.callee]
-	key := nameWriteCall{body: callee.node.Body, inputs: fmt.Sprint(args), receiver: callable.receiver}
+	key := nameWriteCall{body: callee.node.Body, inputs: fmt.Sprint(args), receiver: callable.receiver, spread: spread}
 	if s.checked[key] {
 		return nil
 	}
 	s.checked[key] = true
 	inputs := newNameWriteBindings()
-	s.bindArguments(inputs, callee.node.Recv, []bool{callable.receiver})
-	s.bindArguments(inputs, callee.node.Type.Params, args)
+	s.bindArguments(inputs, callee.node.Recv, []bool{callable.receiver}, false)
+	s.bindArguments(inputs, callee.node.Type.Params, args, spread)
 	return s.check(callee, callee.node.Body, inputs, nil)
 }
 

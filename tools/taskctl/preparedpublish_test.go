@@ -435,8 +435,8 @@ func TestCommitRepeatedAnswerInterruptWorker(t *testing.T) {
 		t.Fatal(err)
 	}
 	board.Data = append(board.Data, []byte("\ninterrupt probe\n")...)
-	if _, err := commitRepeatedAnswer(root, "probe", "main", []drafttx.Change{{Path: boardPath(""), After: board}}); err == nil {
-		t.Fatal("expected interruption")
+	if _, err := commitRepeatedAnswer(root, "probe", "main", []drafttx.Change{{Path: boardPath(""), After: board}}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation, got %v", err)
 	}
 }
 
@@ -454,9 +454,9 @@ func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
 			root := setup(t)
 			gitSetup(t, root)
 			marker := filepath.Join(root, ".git", "probe-ready")
-			writeHook(t, root, "pre-commit", "#!/bin/sh\ntouch .git/probe-ready\nsleep 30\n")
+			writeHook(t, root, "pre-commit", "#!/bin/sh\ntouch .git/probe-ready\nwhile test -f .git/probe-ready; do sleep 1; done\n")
 			cmd := exec.Command(os.Args[0], "-test.run=^TestCommitRepeatedAnswerInterruptWorker$")
-			cmd.Env = append(os.Environ(), "DK1843_PROBE_ROOT="+root)
+			cmd.Env = append(os.Environ(), "DK1843_PROBE_ROOT="+root, "DEVKIT_GIT_TIMEOUT=15s")
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			scratch := t.TempDir()
 			cmd.Env = append(cmd.Env, "TMPDIR="+scratch)
@@ -470,12 +470,12 @@ func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
 if [ "$3" = %q ] && { [ "$3" = hash-object ] || [ "$4" = -i ]; }; then
     if [ "$3" = read-tree ]; then %q "$@" || exit 1; fi
     touch %q
-    sleep 8
+    while test -f %q; do sleep 1; done
     touch %q
     exit 1
 fi
 exec %q "$@"
-`, tc.prepare, realGit, marker, marker+".continued", realGit)
+`, tc.prepare, realGit, marker, marker, marker+".continued", realGit)
 				if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0755); err != nil {
 					t.Fatal(err)
 				}
@@ -552,7 +552,7 @@ func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 			gitOut(t, root, "add", "unrelated.txt")
 			originalPath := os.Getenv("PATH")
 			if mode == "timeout" {
-				writeHook(t, root, "post-commit", "#!/bin/sh\nsleep 3\n")
+				writeHook(t, root, "post-commit", "#!/bin/sh\nwhile :; do sleep 1; done\n")
 				t.Setenv("DEVKIT_GIT_TIMEOUT", "1s")
 			} else {
 				gitPath, err := exec.LookPath("git")
@@ -563,7 +563,7 @@ func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 				marker := filepath.Join(bindir, "failed")
 				script := "#!/bin/sh\nif [ \"$1\" = -C ] && [ \"$3\" = log ] && [ ! -e '" + marker + "' ]; then touch '" + marker + "'; echo transient-log-failure >&2; exit 1; fi\nexec '" + gitPath + "' \"$@\"\n"
 				if mode == "log-timeout" {
-					script = strings.Replace(script, "echo transient-log-failure >&2; exit 1;", "sleep 3;", 1)
+					script = strings.Replace(script, "echo transient-log-failure >&2; exit 1;", "while :; do sleep 1; done;", 1)
 					t.Setenv("DEVKIT_GIT_TIMEOUT", "1s")
 				}
 				if mode == "cancel" {

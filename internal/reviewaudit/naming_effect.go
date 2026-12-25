@@ -283,6 +283,11 @@ func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) err
 		if !ok || !sameNameExpression(x, a.Use.Expression) || nameIsAssignmentTarget(consumer, x) {
 			return false
 		}
+		if call, ok := x.(*ast.CallExpr); ok && pair.Actual == "Env" && !pointerCall && !nextCall && len(a.Writes) == 1 &&
+			a.Writes[0].Target == e.WriteEvidence.Target && a.Writes[0].Value == e.WriteEvidence.Value &&
+			consumer.node.Body == fn.node.Body && g.commandEnvironmentUse(entry, fn, writeStmt, call, e.WriteEvidence.Calls) {
+			return true
+		}
 		for node := range ast.Preorder(x) {
 			if field, ok := node.(*ast.SelectorExpr); ok && field.Sel.Name == pair.Actual {
 				if pointerCall {
@@ -772,4 +777,107 @@ func checkNameWriteWordLinks(words []NameProofWord, lines map[string]bool) error
 		}
 	}
 	return nil
+}
+
+// exec.Cmd.Start reads Cmd.Env inside os/exec. Accept only an unescaped local
+// command with a direct environment assignment followed by its own Start.
+func (g *queryGoSource) commandEnvironmentUse(entry, fn queryFunc, write *ast.AssignStmt, use *ast.CallExpr, calls []NameWriteCall) bool {
+	if write == nil || write.Tok != token.ASSIGN || len(write.Lhs) != 1 || len(use.Args) != 0 || write.End() >= use.Pos() || !slices.Contains(fn.node.Body.List, ast.Stmt(write)) {
+		return false
+	}
+	field, ok := write.Lhs[0].(*ast.SelectorExpr)
+	if !ok || field.Sel.Name != "Env" {
+		return false
+	}
+	id, ok := field.X.(*ast.Ident)
+	if !ok || id.Obj == nil {
+		return false
+	}
+	start, ok := use.Fun.(*ast.SelectorExpr)
+	if !ok || start.Sel.Name != "Start" || !nameUsesObject(start.X, id.Obj) {
+		return false
+	}
+	decl, ok := id.Obj.Decl.(*ast.AssignStmt)
+	if !ok || decl.Tok != token.DEFINE || len(decl.Lhs) != 1 || len(decl.Rhs) != 1 || decl.End() >= write.Pos() || !slices.Contains(fn.node.Body.List, ast.Stmt(decl)) {
+		return false
+	}
+	ctor, ok := decl.Rhs[0].(*ast.CallExpr)
+	if !ok || !g.namePackageSelector(fn, ctor.Fun, "os/exec", "Command") || len(ctor.Args) == 0 {
+		return false
+	}
+	for _, hop := range calls {
+		next, err := g.declaration(hop.Declaration)
+		if err != nil {
+			return false
+		}
+		call, parents, err := g.call(entry, hop.At, func(x ast.Expr) bool { return calledName(x) == next.node.Name.Name })
+		if err != nil || !g.nameLocalFileCall(entry, next, call) || (nameGitPath{g: g, fn: entry}).checkCallPath(call, parents) != nil {
+			return false
+		}
+		entry = next
+	}
+	site := nameFieldStatement(fn.node.Body, use)
+	if branch, ok := site.(*ast.IfStmt); ok {
+		site = branch.Init
+	}
+	switch stmt := site.(type) {
+	case *ast.AssignStmt:
+		if len(stmt.Rhs) != 1 || stmt.Rhs[0] != use {
+			return false
+		}
+	case *ast.ExprStmt:
+		if stmt.X != use {
+			return false
+		}
+	default:
+		return false
+	}
+	// Before Start the only permitted references to cmd are direct assignments
+	// to its fields. No indirect mutation of the environment may intervene.
+	valid := true
+	ast.PreorderStack(fn.node.Body, nil, func(n ast.Node, parents []ast.Node) bool {
+		if n == use && valid {
+			valid = (nameGitPath{g: g, fn: fn}).checkCallPath(use, parents) == nil
+			return false
+		}
+		if !valid || n.Pos() <= decl.End() || n.Pos() >= use.Pos() {
+			return valid
+		}
+		if n == write {
+			return true
+		}
+		switch x := n.(type) {
+		case *ast.Ident:
+			if x.Obj == id.Obj {
+				if len(parents) < 2 {
+					valid = false
+					return false
+				}
+				sel, fieldOK := parents[len(parents)-1].(*ast.SelectorExpr)
+				assign, assigned := parents[len(parents)-2].(*ast.AssignStmt)
+				valid = fieldOK && sel.X == x && assigned && assign.Tok == token.ASSIGN && slices.Contains(assign.Lhs, ast.Expr(sel)) && (sel == field || sel.Sel.Name != "Env")
+			}
+		case *ast.BranchStmt, *ast.FuncLit, *ast.ForStmt, *ast.RangeStmt:
+			valid = false
+		case *ast.ReturnStmt:
+			valid = false
+		case *ast.CallExpr:
+			if x.Pos() > write.End() || g.namePackageSelector(fn, x.Fun, "os", "Exit") || nameIdentifier(x.Fun) == "panic" {
+				valid = false
+			}
+		case *ast.AssignStmt:
+			if x.Pos() > write.End() && x.End() < use.Pos() && x.Tok != token.DEFINE {
+				for _, lhs := range x.Lhs {
+					sel, ok := lhs.(*ast.SelectorExpr)
+					if !ok || !nameUsesObject(sel.X, id.Obj) {
+						valid = false
+					}
+				}
+			}
+		case *ast.IncDecStmt, *ast.GoStmt, *ast.SendStmt:
+			valid = false
+		}
+		return valid
+	})
+	return valid
 }

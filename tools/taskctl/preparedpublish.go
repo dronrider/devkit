@@ -291,6 +291,8 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if err != nil {
 		return "", err
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	dir, err := os.MkdirTemp("", "taskctl-publication-")
 	if err != nil {
 		return "", err
@@ -301,17 +303,18 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if destination != "" {
 		ref = "refs/heads/" + destination
 	}
-	base, err := gitRun(root, "rev-parse", ref)
+	base, err := gitrun.RunRawEnvContext(ctx, root, []string{"rev-parse", ref}, nil, limit)
+	base = strings.TrimSpace(base)
 	if err != nil {
 		return "", err
 	}
-	if _, err = gitrun.RunRawEnv(root, []string{"read-tree", base}, env, limit); err != nil {
+	if _, err = gitrun.RunRawEnvContext(ctx, root, []string{"read-tree", base}, env, limit); err != nil {
 		return "", err
 	}
 	for _, change := range changes {
 		args := []string{"update-index", "--force-remove", "--", change.Path}
 		if change.After.Exists {
-			hash, err := gitrun.RunInput(root, []string{"hash-object", "-w", "--stdin"}, bytes.NewReader(change.After.Data), limit)
+			hash, err := gitrun.RunInputContext(ctx, root, []string{"hash-object", "-w", "--stdin"}, bytes.NewReader(change.After.Data), limit)
 			if err != nil {
 				return "", err
 			}
@@ -321,17 +324,18 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 			}
 			args = []string{"update-index", "--add", "--cacheinfo", mode, strings.TrimSpace(hash), change.Path}
 		}
-		if _, err = gitrun.RunRawEnv(root, args, env, limit); err != nil {
+		if _, err = gitrun.RunRawEnvContext(ctx, root, args, env, limit); err != nil {
 			return "", err
 		}
 	}
-	tree, err := gitrun.RunRawEnv(root, []string{"write-tree"}, env, limit)
+	tree, err := gitrun.RunRawEnvContext(ctx, root, []string{"write-tree"}, env, limit)
 	if err != nil {
 		return "", err
 	}
 	// Keep git switch out until the real index is installed. Prepare its
 	// two-tree merge before committing, so conflicting staged edits abort early.
-	index, err := gitRun(root, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	index, err := gitrun.RunRawEnvContext(ctx, root, []string{"rev-parse", "--path-format=absolute", "--git-path", "index"}, nil, limit)
+	index = strings.TrimSuffix(index, "\n")
 	if err != nil {
 		return "", err
 	}
@@ -339,8 +343,6 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if err != nil {
 		return "", err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	path := index + ".lock"
 	lock, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
 	if err != nil {
@@ -371,8 +373,14 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if err := lock.Close(); err != nil {
 		return "", err
 	}
-	if destination != "" && headBranch(root) != destination {
-		return "", fmt.Errorf("ветка сменилась до коммита разбора")
+	if destination != "" {
+		branch, err := gitrun.RunRawEnvContext(ctx, root, []string{"symbolic-ref", "-q", "--short", "HEAD"}, nil, limit)
+		if err != nil {
+			return "", err
+		}
+		if strings.TrimSpace(branch) != destination {
+			return "", fmt.Errorf("ветка сменилась до коммита разбора")
+		}
 	}
 	current, err := os.ReadFile(index)
 	if err != nil {

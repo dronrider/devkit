@@ -138,7 +138,15 @@ func RunRawEnvContext(ctx context.Context, root string, args, env []string, limi
 // RunInput выполняет локальную Git-команду с входом и тем же пределом,
 // что у RunRaw. Вывод и диагностика остаются в отдельных потоках.
 func RunInput(root string, args []string, input io.Reader, limit time.Duration) (string, error) {
-	return runContext(context.Background(), root, args, limit, true, input)
+	return RunInputContext(context.Background(), root, args, input, limit)
+}
+
+// RunInputContext cancels Git while it processes a prepared input stream.
+func RunInputContext(ctx context.Context, root string, args []string, input io.Reader, limit time.Duration) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("Git отменён до запуска: %w", err)
+	}
+	return runContext(ctx, root, args, limit, true, input)
 }
 
 func runContext(ctx context.Context, root string, args []string, limit time.Duration, raw bool, input io.Reader, extraEnv ...string) (string, error) {

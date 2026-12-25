@@ -376,6 +376,44 @@ def fixed_arguments(function, call, unchanged):
     bound.update((kw.arg, kw.value) for kw in call.keywords if kw.arg not in posonly)
     return {name: value.value for name, value in bound.items() if name in unchanged and isinstance(value, ast.Constant)}
 
+def local_names_at(function, target):
+    args = function.args
+    parameters = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+
+    def before(body, bound):
+        for stmt in body:
+            if stmt is target:
+                return bound
+            if stmt.lineno <= target.lineno <= stmt.end_lineno:
+                for field in ("body", "orelse"):
+                    branch = getattr(stmt, field, ())
+                    if any(child.lineno <= target.lineno <= child.end_lineno for child in branch):
+                        return before(branch, bound)
+                return set()
+            if isinstance(stmt, ast.Assign):
+                bound = bound | {expr.id for expr in stmt.targets if isinstance(expr, ast.Name)}
+            else:
+                bound = {name for name in bound if not any(binds(node, name) for node in scope_nodes((stmt,)))}
+        return set()
+
+    return before(function.body, parameters)
+
+def direct_raise_reads_result(producer, caller, statement, call):
+    if caller is None or statement.exc is not call:
+        return False
+    params = producer.args
+    if params.defaults or params.kwonlyargs or params.vararg or params.kwarg:
+        return False
+    positional = (*params.posonlyargs, *params.args)
+    keywords = {kw.arg for kw in call.keywords}
+    if (len(call.args) < len(params.posonlyargs) or len(call.args) > len(positional)
+            or len(keywords) != len(call.keywords)
+            or keywords != {arg.arg for arg in positional[len(call.args):]}):
+        return False
+    available = local_names_at(caller, statement)
+    args = [*call.args, *(kw.value for kw in call.keywords)]
+    return all(isinstance(arg, ast.Constant) or isinstance(arg, ast.Name) and arg.id in available for arg in args)
+
 def check(request):
     module = ast.parse(request["source"])
     symbol = request["symbol"]
@@ -440,6 +478,8 @@ def check(request):
             else:
                 matches = isinstance(target, ast.Name) and target.id == symbol
             if not matches:
+                return False
+            if isinstance(stmt, ast.Raise) and not direct_raise_reads_result(producer, caller, stmt, node):
                 return False
             if node not in call_returns:
                 values = fixed_arguments(producer, node, unchanged)

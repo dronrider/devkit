@@ -90,3 +90,45 @@ CODEX_BIN="$(command -v codex)" OPENCODE_BIN="$(command -v opencode)" taskctl re
 Переменные выбирают исполняемые файлы клиентов. Обкатка и стенд
 создают свои настройки. Протоколы локального запуска хранятся за
 пределами дерева исходников.
+
+## Как воспроизвести возврат ветки
+
+Укажите каталог со свежими локальными сборками agentctl, taskctl и shipctl.
+У каждого прогона свои каталоги проекта и домашний каталог. Вопрос о коде
+проверяется на локальном приёмнике Git. События исходной нити подаются
+прямо в `agentctl codex hook`.
+
+```sh
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --control
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --linked
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --contention
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --ask
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --repeat-ask
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --receipt
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --offered
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --retry
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --faults
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --race
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --foreign
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --publication
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --interrupt
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --composition
+python3 -B tools/devkitctl/testdata/continuation/clone_return.py --bin "$bin" --destination
+```
+
+В контроле и после возврата ожидается одно поручение на вычитку за два
+Stop. Для открытого запроса ожидается ноль попыток отправки кода до
+согласия и одна после ответа и его повтора. Режим `--git-only` показывает
+разрыв на старых утилитах. После переноса только средствами Git в A
+нет местных результатов B и сравнение этапов завершается ошибкой.
+
+Для проверки из корня проекта задайте в `base` хеш коммита до исправления.
+Стенд соберёт три утилиты отдельно в каждом дереве. Если у команды старта
+в справке есть `--from`, стенд свяжет клоны и вернёт запуск в A. На старой
+версии он перенесёт ветку средствами Git и сверит следующий этап в обеих
+копиях. В B ожидается вычитка, а A снова требует план.
+
+```sh
+scenario=tools/devkitctl/testdata/continuation/clone_return.py
+regcheck --base "$base" --tests "$scenario" -- python3 -B "$scenario" --regression
+```

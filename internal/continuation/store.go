@@ -15,6 +15,7 @@ import (
 )
 
 type run struct {
+	Launch           string            `json:"launch,omitempty"`
 	QuestionBoundary *questionBoundary `json:"question_boundary,omitempty"`
 	Retired          bool              `json:"retired,omitempty"`
 	WaitID           string            `json:"wait_id,omitempty"`

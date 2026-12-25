@@ -7,6 +7,7 @@ import (
 	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/taskhead"
+	"github.com/dronrider/devkit/internal/tasklink"
 	"github.com/dronrider/devkit/internal/taskstate"
 )
 
@@ -206,6 +207,9 @@ func instruction(d plannext.Decision) string {
 	step := d.Instruction
 	order := fmt.Sprintf("Продолжи задачу %s в исходной рабочей сессии. Этап [%s] «%s», исполнитель: %s. %s",
 		d.Task, *d.StepKey, step.Title, step.By, d.Reason.Message)
+	if d.WorkRoot != "" {
+		order += fmt.Sprintf(" Рабочая копия задачи: %q.", d.WorkRoot)
+	}
 	if step.Agent != "" {
 		order += " Определение исполнителя: " + step.Agent + "."
 	}
@@ -230,18 +234,36 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 		return Response{}, err
 	}
 	root, id = plans.BoardRoot(root), strings.ToUpper(strings.TrimSpace(id))
-	path, err := location(root, id)
-	if err != nil {
-		return Response{}, err
-	}
 	guard, err := taskstate.Acquire(e.Home, root, id)
 	if err != nil {
 		return Response{}, err
 	}
 	defer guard.Close()
+	link, err := tasklink.Lookup(root, id)
+	if err != nil {
+		return Response{}, err
+	}
+	if link != nil {
+		root, err = tasklink.Canonical(root)
+		if err != nil {
+			return Response{}, err
+		}
+	}
+	if link != nil && (root != link.Chat.Root || !link.Accepts(q.Source.Adapter, q.Source.Mode, q.Source.SessionID)) {
+		return ignored("Владельцем остаётся исходный чат."), nil
+	}
+	path, err := location(root, id)
+	if err != nil {
+		return Response{}, err
+	}
 	r, err := read(path)
 	if err != nil {
 		return Response{}, err
+	}
+	if link != nil {
+		if (r.RunID != "" && (r.Launch != link.RunID || r.Owner != q.Source)) || (r.RunID == "" && q.Op != "bind") {
+			return ignored("Сверьте владельца и номер запуска в исходной копии."), nil
+		}
 	}
 	owner := r.RunID != "" && r.Owner == q.Source
 	if (q.Op == "event" || q.Op == "stop") && (!owner || r.Binding != *q.Binding) ||
@@ -279,7 +301,53 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 			}
 		}
 	}
+	// Stop can race the first receipt before an adapter ever reports unknown.
+	// Settle that attempt without executing the normal retry path while paused.
+	awaitingReceipt := r.Delivery != nil && (r.Delivery.State == "offered" || r.Delivery.State == "unknown")
+	if link != nil && guard.State.Stopped && q.Op == "event" && q.Event.Kind == "delivery" && !q.Event.Deferred {
+		ev := q.Event
+		if !awaitingReceipt || !r.matches(ev) || ev.BeginDelivery || !r.remember("event", ev.ID) {
+			return ignored("Сверка относится к другому поручению или уже записана."), nil
+		}
+		if ev.DeliveryState == "unknown" {
+			r.Delivery.State, r.Delivery.EvidenceID = ev.DeliveryState, ev.EvidenceID
+		} else {
+			if ev.DeliveryState == "accepted" {
+				r.Retired = true
+			} else {
+				r.Progress = ""
+			}
+			r.Active, r.Delivery, r.Dispatch, r.Turn = false, nil, nil, nil
+		}
+		if err := write(path, r); err != nil {
+			return Response{}, err
+		}
+		return r.view(d), nil
+	}
+	if link != nil && !guard.State.Stopped && r.Delivery != nil && (r.Delivery.State == "unknown" || r.Delivery.ClaimPending) &&
+		q.Op != "stop" && (q.Op != "event" || q.Event.Kind != "delivery") {
+		res := r.view(d)
+		res.Outcome, res.ReasonCode, res.Reason, res.Resume = "wait", "delivery_uncertain", "Приём поручения не подтверждён.", "Сверить приём в исходном чате до повторной выдачи."
+		return res, nil
+	}
+	if link != nil && guard.State.Stopped && q.Op == "resume" && awaitingReceipt {
+		res := r.view(d)
+		res.Resume = fmt.Sprintf("Сверьте доставку %s. Запишите accepted или not_delivered с доказательством и явно возобновите работу.", r.Delivery.AssignmentID)
+		return res, nil
+	}
+	if link != nil && q.Op == "resume" && r.Delivery != nil && (r.Turn == nil || !r.Turn.Completed) {
+		return r.view(d), nil
+	}
 	res, err := e.apply(root, id, q, d, &r, guard)
+	if link != nil && r.RunID != "" && r.Launch == "" {
+		if q.Op == "bind" {
+			r.RunID = link.RunID
+		}
+		r.Launch = link.RunID
+		if res.Binding != nil {
+			res.Binding = &r.Binding
+		}
+	}
 	if err != nil {
 		return Response{}, err
 	}

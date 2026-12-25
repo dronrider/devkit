@@ -20,6 +20,7 @@ import (
 	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/tasklink"
 	"github.com/dronrider/devkit/internal/trace"
 )
 
@@ -755,6 +756,9 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if err := c.validate(); err != nil {
 		return "", err
 	}
+	if err := tasklink.AdmitMove(taskMainRoot(root), id, os.Getenv("DEVKIT_CLONE_TOKEN")); err != nil {
+		return "", err
+	}
 	if err := boardGuard(root, "move"); err != nil {
 		return "", err
 	}
@@ -776,6 +780,15 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if target == SectInProgress {
 		if err := taskReady(root, row); err != nil {
 			return "", err
+		}
+	}
+	if row.Sect == target && target == SectInProgress && os.Getenv("DEVKIT_CLONE_TOKEN") == "" {
+		registered, err := tasklink.Exists(taskMainRoot(root), strings.ToUpper(id))
+		if err != nil {
+			return "", err
+		}
+		if registered {
+			return "", fmt.Errorf("запуск %s уже в работе. Сверьте agentctl plan next %s", id, id)
 		}
 	}
 	if row.Sect == target && target != SectInProgress {

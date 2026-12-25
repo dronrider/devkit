@@ -410,6 +410,7 @@ type Option struct {
 
 // Pack это пачка вопросов, как её принимает stdin.
 type Pack struct {
+	Instance  string     `json:"instance,omitempty"`
 	Questions []Question `json:"questions"`
 }
 
@@ -472,6 +473,8 @@ func ParsePack(data []byte) ([]Question, error) {
 // отсчёт. Признак цели и старые записи с настоящим сроком читаются тем же
 // полем: срок либо есть, либо признан вечным, третьего не дано.
 type Ask struct {
+	// Instance отличает повтор той же формулировки от повторной доставки.
+	Instance string
 	// Tree задаёт дерево документа. Файл ожидания и вход могут лежать в основном чекауте.
 	Tree      string
 	Until     time.Time
@@ -513,7 +516,9 @@ const (
 	askTreeKey    = "дерево "
 )
 
-// Text собирает тело признака.
+// Text включает Instance в запись вопроса связанного запуска. По этой
+// записи сверяют ответ перед удалением файла. Если за это время задали
+// новый вопрос с тем же текстом, прежний ответ оставит его открытым.
 func (a Ask) Text() string {
 	until := AskForever
 	if !a.Until.IsZero() {
@@ -533,7 +538,7 @@ func (a Ask) Text() string {
 		out = append(out, askFromKey+a.From)
 	}
 	if len(a.Questions) > 0 {
-		if data, err := json.Marshal(Pack{Questions: a.Questions}); err == nil {
+		if data, err := json.Marshal(Pack{Instance: a.Instance, Questions: a.Questions}); err == nil {
 			out = append(out, string(data))
 		}
 	}
@@ -578,7 +583,7 @@ func ParseAsk(text string) (Ask, bool) {
 	if len(body) > 0 {
 		var pack Pack
 		if err := json.Unmarshal([]byte(strings.Join(body, "\n")), &pack); err == nil {
-			a.Questions = pack.Questions
+			a.Instance, a.Questions = pack.Instance, pack.Questions
 		}
 	}
 	return a, true

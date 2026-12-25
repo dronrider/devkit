@@ -20,6 +20,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/tasklink"
 )
 
 // Словарь видов деятельности (DK-911, принят развилкой «словарь этапов» цели
@@ -615,8 +616,12 @@ func Slug(root string) string {
 	return strings.Trim(b.String(), "-")
 }
 
-// Path это путь записи задачи.
+// Path сохраняет одну запись этапов на весь связанный запуск. Этап,
+// открытый в клоне, после возврата закрывают в проекте исходного чата.
 func Path(home, root, id string) string {
+	if link, err := tasklink.Lookup(root, id); err == nil && link != nil {
+		root = link.Chat.Root
+	}
 	return filepath.Join(Dir(home), id+"-"+Slug(root)+".run")
 }
 
@@ -684,6 +689,12 @@ func closeLiveWait(home, root, id string, now time.Time) {
 // не назвал. Слова прежнего словаря не принимаются: старые записи читаются, а
 // новые пишутся нынешними словами.
 func Put(home, root, id string, s Stage) error {
+	release, err := tasklink.Writer(root, id)
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	if home == "" {
 		return fmt.Errorf("домашней директории не видно, этап записывать некуда")
 	}
@@ -722,6 +733,12 @@ func Close(home, root, id, kind string, now time.Time, extra string) (bool, erro
 }
 
 func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (bool, error) {
+	release, err := tasklink.Writer(root, id)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+
 	if home == "" {
 		return false, nil
 	}
@@ -855,6 +872,12 @@ func parseStage(val string) (Stage, bool) {
 // задачи, и оставленная запись выдавала бы уже закрытый этап за живой. Пустой
 // возврат значит, что записывать нечего.
 func Flush(home, root, id string) ([]Stage, error) {
+	release, err := tasklink.Writer(root, id)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+
 	if home == "" {
 		return nil, nil
 	}

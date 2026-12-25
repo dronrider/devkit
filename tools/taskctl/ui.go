@@ -16,6 +16,7 @@ import (
 	"github.com/dronrider/devkit/internal/frame"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/taskhead"
+	"github.com/dronrider/devkit/internal/tasklink"
 	"github.com/dronrider/devkit/internal/uigate"
 )
 
@@ -349,6 +350,11 @@ func saveMove(root, id string, board *Board, plan *plans.Snapshot, admission uig
 		if err != nil {
 			return "", err
 		}
+		if key := os.Getenv("DEVKIT_CLONE_TOKEN"); key != "" {
+			if err := tasklink.Expect(root, id, key, change.After.Data); err != nil {
+				return "", err
+			}
+		}
 		changes = append([]drafttx.Change{change}, changes...)
 	}
 	if err := admission.Confirm(); err != nil {
@@ -368,6 +374,9 @@ func saveMove(root, id string, board *Board, plan *plans.Snapshot, admission uig
 				return "", err
 			}
 			defer lock.Close()
+		}
+		if err := tasklink.AdmitMove(taskMainRoot(root), id, os.Getenv("DEVKIT_CLONE_TOKEN")); err != nil {
+			return "", err
 		}
 		if err := lock.Apply(root, changes); err != nil {
 			return "", err

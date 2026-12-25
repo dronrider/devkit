@@ -11,10 +11,14 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/tasklink"
 	"github.com/dronrider/devkit/internal/trace"
 )
 
 func (s *task) testScope(step plans.Stage) string {
+	if s.scope != "" {
+		return digest(s.scope, s.id, s.track(), step.Key)
+	}
 	if step.Trace == trace.WordRegcheck {
 		count := 0
 		for _, stage := range s.snapshot.Current().Template.Stages {
@@ -39,6 +43,11 @@ func RunTests(root, id, key string, argv []string, out, stderr io.Writer) error 
 	if err != nil {
 		return err
 	}
+	if s.scope != "" {
+		if err := tasklink.RequireActive(plans.BoardRoot(root), id); err != nil {
+			return err
+		}
+	}
 	d := s.evaluate()
 	if d.State != Ready || d.StepKey == nil || *d.StepKey != key ||
 		!s.hasTaskTree || (d.Instruction.Trace != trace.WordTests && d.Instruction.Trace != trace.WordRegcheck) {
@@ -53,7 +62,21 @@ func RunTests(root, id, key string, argv []string, out, stderr io.Writer) error 
 	if runErr != nil {
 		result = trace.RunFailed
 	}
-	if err := trace.StoreScopedRunResult(s.ctx.LogRoot, step.Trace, s.testScope(step), s.subject, result); err != nil {
+	release, err := tasklink.Writer(plans.BoardRoot(root), id)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if s.scope != "" {
+		current, err := load(root, id)
+		if err != nil {
+			return err
+		}
+		if current.scope != s.scope || current.root != s.root || current.subject != s.subject || current.snapshot == nil || current.track() != s.track() {
+			return fmt.Errorf("передача, снимок или версия изменились во время теста. Сверьте результат и повторите тест")
+		}
+	}
+	if err := trace.StoreScopedRunResultAt(s.authority, s.ctx.LogRoot, step.Trace, s.testScope(step), s.subject, result); err != nil {
 		return err
 	}
 	if runErr != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/dronrider/devkit/internal/frame"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskhead"
+	"github.com/dronrider/devkit/internal/tasklink"
 )
 
 const usageText = `taskctl: механика канбан-доски docs/TASKS.md
@@ -813,6 +814,21 @@ func main() {
 		commitFlags(fs, &c)
 		pos := frame.ParseArgs(fs, args[1:])
 		needArgs(pos, 2, 2, "move <ID> <статус> [--reason ...] [--dry-run]")
+		if !*dry {
+			location, err := findRoot(*dir)
+			if err != nil {
+				fail(err)
+			}
+			main := stage.MainRoot(location)
+			release, err := tasklink.BoardFence(main)
+			if err != nil {
+				fail(err)
+			}
+			defer release()
+			if err := tasklink.AdmitMove(main, pos[0], os.Getenv("DEVKIT_CLONE_TOKEN")); err != nil {
+				fail(err)
+			}
+		}
 		if *dry {
 			msg, err = moveDry(root(*dir), *dir, pos[0], pos[1])
 		} else {

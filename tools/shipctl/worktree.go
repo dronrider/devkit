@@ -9,6 +9,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/tasklink"
 	"github.com/dronrider/devkit/internal/uigate"
 )
 
@@ -259,9 +260,10 @@ func removeWorktree(root, wt, branch string) string {
 }
 
 type StartParams struct {
-	ID   string
-	Slug string // хвост имени ветки: dk-005-<slug>; без него ветка по ID
-	Push bool   // запушить коммит доски после перевода в In progress
+	CloneToken string
+	ID         string
+	Slug       string // хвост имени ветки: dk-005-<slug>; без него ветка по ID
+	Push       bool   // запушить коммит доски после перевода в In progress
 	// Tree это готовое дерево, в которое кладётся ветка задачи: копия окна
 	// (shipctl code). Пустое значит обычный путь, своё одноразовое дерево на
 	// задачу. Ветка при этом заводится одинаково, различается только место: у
@@ -344,6 +346,11 @@ func cmdStart(root string, p StartParams) (string, error) {
 		return "", fmt.Errorf("start запускается из основного чекаута, а не из worktree %s", wt)
 	}
 	root = primary
+	if p.CloneToken == "" {
+		if err := tasklink.OrdinaryStart(root, p.ID); err != nil {
+			return "", err
+		}
+	}
 	// Замок берётся и здесь: start единственный из четырёх команд пишет и
 	// коммитит доску в основном дереве, и его taskctl move с пушем посреди
 	// чужого слияния бьёт в тот же зазор, что и второе слияние.
@@ -352,6 +359,13 @@ func cmdStart(root string, p StartParams) (string, error) {
 		return "", err
 	}
 	defer unlock()
+	if p.CloneToken == "" {
+		if err := tasklink.OrdinaryStart(root, p.ID); err != nil {
+			return "", err
+		}
+	} else if err := tasklink.AdmitMove(root, p.ID, p.CloneToken); err != nil {
+		return "", err
+	}
 	b, err := loadBoard(root)
 	if err != nil {
 		return "", err
@@ -529,7 +543,7 @@ func cmdStart(root string, p StartParams) (string, error) {
 			return "", err
 		}
 		mvArgs = []string{"-C", root, "move", p.ID, "in-progress", "-m", "docs(tasks): " + p.ID + " в работу"}
-		if p.Push || plan.autonomous {
+		if (p.Push || plan.autonomous) && p.CloneToken == "" {
 			mvArgs = append(mvArgs, "--push")
 		}
 	}
@@ -537,7 +551,11 @@ func cmdStart(root string, p StartParams) (string, error) {
 		return "", err
 	}
 	if mvArgs != nil {
-		out, err := exec.Command("taskctl", mvArgs...).CombinedOutput()
+		move := exec.Command("taskctl", mvArgs...)
+		if p.CloneToken != "" {
+			move.Env = append(os.Environ(), "DEVKIT_CLONE_TOKEN="+p.CloneToken)
+		}
+		out, err := move.CombinedOutput()
 		if err != nil {
 			return "", fmt.Errorf("taskctl move: %v (%s)", err, strings.TrimSpace(string(out)))
 		}

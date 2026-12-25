@@ -51,6 +51,7 @@ type Skipped struct {
 }
 
 type Decision struct {
+	WorkRoot     string       `json:"work_root,omitempty"`
 	Version      int          `json:"version"`
 	ProjectID    string       `json:"project_id"`
 	Task         string       `json:"task"`
@@ -73,6 +74,9 @@ func (d Decision) Text() string {
 	out := fmt.Sprintf("%s: %s (%s)", label, d.Reason.Message, d.State)
 	if d.Resume != nil && *d.Resume != d.Reason.Message {
 		out += "\n" + *d.Resume
+	}
+	if d.WorkRoot != "" {
+		out += fmt.Sprintf("\nРабочее дерево задачи: %q", d.WorkRoot)
 	}
 	return out
 }
@@ -244,6 +248,12 @@ func (s *task) decision(step plans.Stage, result outcome, summary []Skipped) Dec
 		}
 	}
 	d.Progress = digest(d, s.subject, summary, result.subject)
+	if s.scope != "" {
+		d.WorkRoot = s.root
+		if s.hasTaskTree {
+			d.WorkRoot = s.ctx.LogRoot
+		}
+	}
 	return d
 }
 

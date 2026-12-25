@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/dronrider/devkit/internal/tasklink"
 )
 
 type Run struct {
@@ -222,6 +224,16 @@ func (g *Guard) Save() error {
 }
 
 func SetStopped(home, root, task string, stopped bool) error {
+	link, err := tasklink.Lookup(root, task)
+	if err != nil {
+		return err
+	}
+	if link != nil {
+		if !stopped {
+			return fmt.Errorf("возобновите %s в исходном чате", task)
+		}
+		root = link.Chat.Root
+	}
 	g, err := Acquire(home, root, task)
 	if err != nil {
 		return err
@@ -242,6 +254,13 @@ func (g *Guard) Start(id, harness, model, attempt string) error {
 }
 
 func (g *Guard) StartRun(run Run) error {
+	link, err := tasklink.Lookup(g.State.Root, g.State.Task)
+	if err != nil {
+		return err
+	}
+	if link != nil {
+		return fmt.Errorf("поручение %s ведёт исходный чат. Сверьте его в %s", g.State.Task, link.Chat.Root)
+	}
 	if g.State.Stopped {
 		return fmt.Errorf("задача остановлена пользователем; требуется явное продолжение")
 	}

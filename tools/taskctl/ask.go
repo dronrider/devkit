@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"github.com/dronrider/devkit/internal/chat"
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/tasklink"
 )
 
 // Внутренний писатель признака ожидания: `taskctl ask` это не команда агента,
@@ -70,9 +72,10 @@ type AskParams struct {
 // уведомитель и настоящую парковку прогон тестов не может, а проверять надо
 // именно порядок шагов.
 type askDeps struct {
-	Notify func(reason, id, title, body string) string
-	Stage  func(id, note string)
-	Park   func(id, reason string) (string, error)
+	Instance string
+	Notify   func(reason, id, title, body string) string
+	Stage    func(id, note string)
+	Park     func(id, reason string) (string, error)
 	// Main это основной чекаут. Поле тут потому, что считает его git по
 	// рабочей директории, а тест гоняет писателя на временных корнях, где
 	// git-дерева нет вовсе.
@@ -176,12 +179,35 @@ func askSession(p AskParams, home string, env func(string) string) (sid, note st
 
 // cmdAsk это боевой вход команды.
 func cmdAsk(root string, p AskParams) (string, error) {
-	return runAsk(root, p, liveDeps(root), os.Getenv)
+	d := liveDeps(root)
+	key := strings.ToUpper(strings.TrimSpace(p.ID))
+	l, err := tasklink.Lookup(taskMainRoot(root), key)
+	if err != nil {
+		return "", err
+	}
+	if l != nil {
+		if err := tasklink.RequireActive(taskMainRoot(root), key); err != nil {
+			return "", err
+		}
+		if p.Session != "" && p.Session != l.Session {
+			return "", fmt.Errorf("у вопроса %s другой адресат. Сверьте исходный чат", key)
+		}
+		if p.Draft {
+			return "", fmt.Errorf("%s уже в работе. Задайте вопрос по исходному запуску", key)
+		}
+		p.Session = l.Session
+		d.Instance = rand.Text()
+		d.Main, root = l.Chat.Root, l.Chat.Root
+		d.Park = nil
+		d.IsDraft = nil
+		d.Notify = liveDeps(l.Chat.Root).Notify
+	}
+	return runAsk(root, p, d, os.Getenv)
 }
 
-// runAsk кладёт вопрос признаком без срока и паркует задачу. Ждать тут
-// нечего: живая сессия, поднявшая вопрос, уже кончила ход хуком, и ответ
-// доедет реплике, а не этому вызову.
+// runAsk сохраняет вопрос до ответа. Для связанного запуска Park отключён.
+// Ответ приходит в исходный чат. Парковка в клоне оставила бы там задачу
+// заблокированной, а в исходном проекте пришлось бы брать её второй раз.
 func runAsk(root string, p AskParams, d askDeps, env func(string) string) (string, error) {
 	p.ID = strings.ToUpper(strings.TrimSpace(p.ID))
 	if p.ID == "" {
@@ -239,7 +265,7 @@ func runAsk(root string, p AskParams, d askDeps, env func(string) string) (strin
 			from = row.Sect
 		}
 	}
-	if err := chat.WriteAsk(main, name, chat.Ask{Tree: root, Session: sid, Task: p.ID, From: from, Questions: qs}); err != nil {
+	if err := chat.WriteAsk(main, name, chat.Ask{Instance: d.Instance, Tree: root, Session: sid, Task: p.ID, From: from, Questions: qs}); err != nil {
 		return "", err
 	}
 	// Уведомитель зовётся сразу: человек узнаёт про вопрос немедленно, а не

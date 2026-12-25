@@ -120,7 +120,7 @@ func cmdCodex(start string, args []string, in io.Reader) (string, error) {
 	if asJSON {
 		args = args[:2]
 	}
-	if len(args) != 2 || args[0] != "bind" && args[0] != "resume" && args[0] != "status" {
+	if len(args) != 2 || args[0] != "check-link" && args[0] != "bind" && args[0] != "resume" && args[0] != "status" {
 		return "", fmt.Errorf("ожидалось codex bind <ID> [--json], codex resume|status <ID> или codex hook")
 	}
 	msg, err := codexAttach(start, args[0], strings.ToUpper(args[1]), asJSON, continuationEngine())
@@ -163,7 +163,7 @@ func codexAttach(start, op, task string, asJSON bool, engine continuation.Engine
 	}
 	if op != "status" && session.Client != 0 {
 		client := codexClientPID(root)
-		if client == 0 && op == "bind" {
+		if client == 0 && (op == "bind" || op == "check-link") {
 			return "", fmt.Errorf("не удалось проверить процесс Codex через ps. В исходном чате разрешите проверку клиента для agentctl codex bind %s и повторите привязку", task)
 		}
 		if client != 0 && client != session.Client {
@@ -189,6 +189,16 @@ func codexAttach(start, op, task string, asJSON bool, engine continuation.Engine
 			if res.Outcome != "done" && res.Outcome != "stopped" && res.Outcome != "ignored" {
 				return "", fmt.Errorf("у чата уже есть активная задача %s. Проверьте agentctl codex status %s и восстановите связь через agentctl codex bind %s", previous, previous, previous)
 			}
+		}
+		if op == "check-link" {
+			ok, err := engine.Supported(root, codexRequest(id, "bind", nil).Source)
+			if err != nil {
+				return "", err
+			}
+			if !ok {
+				return "", fmt.Errorf("проверьте профиль и текущий ход Codex в исходном проекте")
+			}
+			return session.Turn, nil
 		}
 		if session.Task != task || session.Binding == nil {
 			if err := drafttx.WriteLocal(pending, []byte(task)); err != nil {

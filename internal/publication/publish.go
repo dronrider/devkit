@@ -106,6 +106,14 @@ func Publish(root, ref string, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if request != nil {
+		if err := checkWriter(root, request.Tasks); err != nil {
+			return Result{}, err
+		}
+	}
+	if err := checkWriter(root, s.Tasks); err != nil {
+		return Result{}, err
+	}
 	if opts.Renew {
 		if request == nil || request.Answer != "no" || !request.Snapshot.same(s) {
 			return Result{}, fmt.Errorf("возобновление нужно для отклонённого запроса на тот же состав; иначе повторите shipctl push")
@@ -215,6 +223,9 @@ func Reply(root, id, messageID, answer string) error {
 	}
 	if request == nil || request.Invalidated || request.ID != id {
 		return fmt.Errorf("ответ относится к прежнему составу публикации")
+	}
+	if err := checkWriter(root, request.Tasks); err != nil {
+		return err
 	}
 	if !request.Matches(root) {
 		return fmt.Errorf("состав публикации изменился, повторить shipctl push для нового запроса")

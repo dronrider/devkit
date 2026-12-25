@@ -13,6 +13,21 @@ func ValidateAssignmentEvidence(root, auditPath string, scope DelegationScope, e
 	return sources.validate(evidence, nil, DelegationCheck{})
 }
 
+func TransferAssignmentEvidence(root, auditPath string, old, current DelegationScope, evidence DelegationEvidence) (DelegationEvidence, error) {
+	sources := delegationEvidenceSources{root: root, auditPath: auditPath, recorded: old, current: current}
+	if err := sources.validate(evidence, nil, DelegationCheck{}); err != nil {
+		return evidence, err
+	}
+	if strings.HasPrefix(evidence.Source, "base:") {
+		if old.BaseSHA != current.BaseSHA {
+			return evidence, fmt.Errorf("сменилась база доказательства %s", evidence.Source)
+		}
+	} else if evidence.Version == old.HeadSHA {
+		evidence.Version = current.HeadSHA
+	}
+	return evidence, ValidateAssignmentEvidence(root, auditPath, current, evidence)
+}
+
 type delegationEvidenceSources struct {
 	root, auditPath   string
 	recorded, current DelegationScope

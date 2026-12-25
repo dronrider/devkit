@@ -19,8 +19,23 @@ type DelegationRecord struct {
 }
 
 type DelegationCompletion struct {
-	Hash    string             `json:"hash"`
-	Results []DelegationResult `json:"results"`
+	Hash      string               `json:"hash"`
+	Results   []DelegationResult   `json:"results"`
+	FollowUps []DelegationFollowUp `json:"follow_ups,omitempty"`
+}
+
+type DelegationFollowUp struct {
+	Attempt string                   `json:"attempt"`
+	Goal    string                   `json:"goal"`
+	HeadSHA string                   `json:"head_sha"`
+	Items   []DelegationFollowUpItem `json:"items"`
+}
+
+type DelegationFollowUpItem struct {
+	Kind       string               `json:"kind"`
+	Text       string               `json:"text"`
+	Evidence   []DelegationEvidence `json:"evidence,omitempty"`
+	Resolution []DelegationEvidence `json:"resolution,omitempty"`
 }
 
 type DelegationEvidence struct {
@@ -36,14 +51,15 @@ type DelegationResult struct {
 	Resolution string               `json:"resolution,omitempty"`
 }
 
-func (r Report) delegationHash(results []DelegationResult) (string, error) {
+func (r Report) delegationHash(results []DelegationResult, followUps ...DelegationFollowUp) (string, error) {
 	marker := *r.Delegation
 	marker.Completion = nil
 	r.Delegation = &marker
 	body, err := json.Marshal(struct {
-		Audit   Report
-		Results []DelegationResult
-	}{r, results})
+		Audit     Report
+		Results   []DelegationResult
+		FollowUps []DelegationFollowUp `json:",omitempty"`
+	}{r, results, followUps})
 	if err != nil {
 		return "", err
 	}
@@ -77,7 +93,7 @@ func CheckDelegationOpen(path, id, round string) error {
 	return nil
 }
 
-func SealDelegation(root, path, id string, scope DelegationScope, round string, results []DelegationResult) error {
+func SealDelegation(root, path, id string, scope DelegationScope, round string, results []DelegationResult, followUps ...DelegationFollowUp) error {
 	return changeDelegation(path, id, scope, func(r *Report) error {
 		if r.Delegation == nil || r.Delegation.Round != round {
 			return fmt.Errorf("в актуальном аудите нет отметки круга распределения %s; используйте review-work refresh", round)
@@ -95,11 +111,11 @@ func SealDelegation(root, path, id string, scope DelegationScope, round string, 
 		if err := validateSnapshot(root, path, path, *r, now, id); err != nil {
 			return err
 		}
-		hash, err := r.delegationHash(results)
+		hash, err := r.delegationHash(results, followUps...)
 		if err != nil {
 			return err
 		}
-		r.Delegation.Completion = &DelegationCompletion{Hash: hash, Results: results}
+		r.Delegation.Completion = &DelegationCompletion{Hash: hash, Results: results, FollowUps: followUps}
 		return verifyDelegationCompletion(root, path, *r, now)
 	})
 }
@@ -161,7 +177,7 @@ func verifyDelegationCompletion(root, path string, r, now Report) error {
 	if err != nil {
 		return err
 	}
-	hash, err := r.delegationHash(d.Completion.Results)
+	hash, err := r.delegationHash(d.Completion.Results, d.Completion.FollowUps...)
 	if err != nil {
 		return err
 	}
@@ -191,6 +207,25 @@ func verifyDelegationCompletion(root, path string, r, now Report) error {
 		for _, check := range goal.Checks {
 			if checks[check.Key()] != "" {
 				return fmt.Errorf("в запечатанном аудите не завершена подпроверка %v", check)
+			}
+		}
+	}
+	seen := make(map[string]bool)
+	for _, followUp := range d.Completion.FollowUps {
+		if !safeID.MatchString(followUp.Attempt) || seen[followUp.Attempt] || !safeID.MatchString(followUp.Goal) ||
+			followUp.HeadSHA == "" || len(followUp.Items) == 0 {
+			return fmt.Errorf("некорректная запись о дополнительной проверке %s", followUp.Attempt)
+		}
+		seen[followUp.Attempt] = true
+		for i, item := range followUp.Items {
+			if strings.TrimSpace(item.Text) == "" || (item.Kind != "finding" && item.Kind != "gap") ||
+				(item.Kind == "finding" && len(item.Evidence) == 0) || len(item.Resolution) == 0 {
+				return fmt.Errorf("дополнительная проверка %s, пункт %d, не завершена", followUp.Attempt, i+1)
+			}
+			for _, e := range item.Resolution {
+				if err := sources.validate(e, &r, DelegationCheck{}); err != nil {
+					return fmt.Errorf("решение по пункту %d поручения %s: %w", i+1, followUp.Attempt, err)
+				}
 			}
 		}
 	}

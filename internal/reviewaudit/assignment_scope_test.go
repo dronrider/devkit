@@ -159,3 +159,76 @@ func TestDelegationRegistrationSurvivesAuditRefresh(t *testing.T) {
 		})
 	}
 }
+
+func TestUnassignedAuditChecksKeepsAmbiguousShortRulesOpen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.json")
+	report := Report{Version: 1, Rules: []Rule{
+		{ID: "common-architecture:ARCH-101", Result: "pending"},
+		{ID: "project-architecture:ARCH-101", Result: "pending"},
+		{ID: "common-tests:TEST-010", Result: "pending"},
+	}}
+	save(t, path, report)
+	remainder, err := UnassignedAuditChecks(path, []DelegationCheck{
+		{Rule: "ARCH-101"}, {Rule: "TEST-010"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(remainder.Checks) != 2 ||
+		remainder.Checks[0].Rule != "common-architecture:ARCH-101" ||
+		remainder.Checks[1].Rule != "project-architecture:ARCH-101" {
+		t.Fatalf("короткий ключ ARCH-101 неоднозначен, а TEST-010 однозначен: %+v", remainder)
+	}
+}
+
+func TestAuditIncludesResolutionOfEachFollowUpInCommit(t *testing.T) {
+	root, path := fixture(t)
+	report := completed(t, root, path)
+	const round = "round-fixture"
+	check := DelegationCheck{Rule: "common-architecture:ARCH-001", Object: "операция"}
+	goals := []DelegationGoal{{ID: "limits", Checks: []DelegationCheck{check}}}
+	scope := scopeOf(report)
+	if err := SetDelegation(path, report.ID, scope, round, goals); err != nil {
+		t.Fatal(err)
+	}
+	evidence := []DelegationEvidence{{"code.go:1", scope.HeadSHA, "объявление пакета"}}
+	results := []DelegationResult{{DelegationCheck: check, Outcome: "pass", Evidence: evidence}}
+	followUp := DelegationFollowUp{Attempt: "attempt-fixture", Goal: "limits", HeadSHA: scope.HeadSHA,
+		Items: []DelegationFollowUpItem{
+			{Kind: "finding", Text: "Пакет объявлен в первой строке", Evidence: evidence, Resolution: evidence},
+			{Kind: "gap", Text: "Установить имя пакета в потребителе"},
+		}}
+	if err := SealDelegation(root, path, report.ID, scope, round, results, followUp); err == nil ||
+		!strings.Contains(err.Error(), "пункт 2") {
+		t.Fatalf("запечатана квитанция с одним из двух решений: %v", err)
+	}
+	followUp.Items[1].Resolution = evidence
+	if err := SealDelegation(root, path, report.ID, scope, round, results, followUp); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, root, "add", path)
+	gitT(t, root, "commit", "-qm", "seal follow up")
+	checkout, cleanup, err := auditCheckout(root, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	clonedPath, _ := Path(checkout, report.ID, true)
+	if err := ValidateAt(checkout, clonedPath, report.ID, "HEAD"); err != nil {
+		t.Fatalf("решения не прошли проверку в отдельном чекауте: %v", err)
+	}
+	sealed, err := readReport(clonedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := sealed.Delegation.Completion.FollowUps
+	if len(records) != 1 || len(records[0].Items) != 2 || records[0].Items[1].Text != followUp.Items[1].Text ||
+		len(records[0].Items[1].Resolution) != 1 {
+		t.Fatalf("решения не зафиксированы в коммите: %+v", records)
+	}
+	records[0].Items[1].Resolution = nil
+	if err := verifyDelegationCompletion(checkout, clonedPath, sealed, report); err == nil ||
+		!strings.Contains(err.Error(), "изменились после запечатывания") {
+		t.Fatalf("смысл квитанции изменился без пересчёта хеша: %v", err)
+	}
+}

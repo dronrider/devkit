@@ -30,6 +30,11 @@ func reviewGit(t *testing.T, tree string, args ...string) string {
 
 func reviewWorkFixture(t *testing.T) (reviewStore, reviewWorkPlan, string) {
 	t.Helper()
+	return reviewWorkFixtureWithPlan(t, nil)
+}
+
+func reviewWorkFixtureWithPlan(t *testing.T, plan *reviewWorkPlan) (reviewStore, reviewWorkPlan, string) {
+	t.Helper()
 	kit := fakeKit(t)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
@@ -66,6 +71,9 @@ func reviewWorkFixture(t *testing.T) (reviewStore, reviewWorkPlan, string) {
 		goal("consumer", []string{"contract"}, reviewCheck{Rule: "ARCH-001", Object: "consumer"}),
 		goal("test", nil, reviewCheck{Rule: "TEST-001", Object: "test"}),
 	}}
+	if plan != nil {
+		p = *plan
+	}
 	if _, err := reviewaudit.Create(s.tree, s.audit, s.id, base, false); err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +232,13 @@ func TestReviewWorkConflictAndUnknownDependencyReopen(t *testing.T) {
 func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 	s, p, base := reviewWorkFixture(t)
 	first := startReviewJob(t, s, "contract", "first", "")
-	replyReviewJob(t, s, first, reviewReply{Results: []reviewFinding{reviewResult(first, 0, "pass"), reviewResult(first, 1, "pass")}})
+	if err := writeReviewJSON(s.replyPath(first.Review.Attempt), map[string]any{
+		"attempt":   first.Review.Attempt,
+		"results":   []reviewFinding{reviewResult(first, 0, "pass"), reviewResult(first, 1, "pass")},
+		"remaining": "Осталось проверить сообщение о выходе за границу",
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.accept(first, "editor", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -279,6 +293,11 @@ func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 	putReceipt()
 	if _, err := s.refresh("editor", base, nil); err != nil {
 		t.Fatal(err)
+	}
+	resumed, err := cmdReviewWork([]string{"resume", s.id, "--owner", "editor"}, s.tree)
+	if err != nil || !strings.Contains(resumed, "Осталось проверить сообщение о выходе за границу") ||
+		!strings.Contains(resumed, first.Review.Scope.HeadSHA) {
+		t.Fatalf("изменение ревизии скрыло открытый вопрос ведущего: %s %v", resumed, err)
 	}
 	reopen := startReviewJob(t, s, "contract", "third", "")
 	if len(reopen.Review.Checks) != 1 || reopen.Review.Checks[0] != first.Review.Checks[1] ||
@@ -494,5 +513,115 @@ func TestReviewWorkSealRefusesAcceptedDefect(t *testing.T) {
 	if _, err := cmdReviewWork([]string{"seal", s.id, "--owner", "editor"}, s.tree); err == nil ||
 		!strings.Contains(err.Error(), "дефект") {
 		t.Fatalf("запечатывание пропустило дефект: %v", err)
+	}
+}
+
+func singleReviewQuestion(t *testing.T) (reviewStore, reviewAssignment, string) {
+	t.Helper()
+	plan := reviewWorkPlan{Owner: "editor", Author: "author", Goals: []reviewGoal{{
+		ID: "page-size", Question: "Как передаётся размер страницы от настройки до выдачи списка?",
+		Read: []string{"code.go"}, Verification: []string{"Проследить размер до потребителя списка"},
+		ReturnIf: []string{"Неясно, кто задаёт верхнюю границу"},
+		Checks:   []reviewCheck{{Rule: "TEST-001"}},
+	}}}
+	s, _, base := reviewWorkFixtureWithPlan(t, &plan)
+	return s, startReviewJob(t, s, "page-size", "helper", ""), base
+}
+
+func TestReviewWorkReportsFindingsAndGapsFromReadOnlyAnswer(t *testing.T) {
+	s, job, _ := singleReviewQuestion(t)
+	result := reviewResult(job, 0, "pass")
+	answer := map[string]any{
+		"attempt":    job.Review.Attempt,
+		"assessment": "Значение по умолчанию объявлено, верхняя граница в вызывающем коде не проверена.",
+		"results":    []reviewFinding{result},
+		"findings": []map[string]any{{
+			"finding":  "Операция объявляет значение по умолчанию как константу.",
+			"evidence": result.Evidence,
+		}},
+		"gaps": []string{"Проверить, где вызывающий код ограничивает размер."},
+	}
+	resultPath := job.Assignment.Write[0]
+	if err := writeReviewJSON(resultPath, answer); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.finish(job, "получен ответ из сессии с доступом на чтение"); err != nil {
+		t.Fatal(err)
+	}
+	jobPath := s.jobPath(job.Review.Attempt)
+	if _, err := cmdReviewWork([]string{"accept", jobPath, "--owner", "editor"}, s.tree); err != nil {
+		t.Fatal(err)
+	}
+
+	body, err := cmdReviewWork([]string{"resume", s.id, "--owner", "editor"}, s.tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"common-architecture:ARCH-001", "Операция объявляет значение",
+		"Проверить, где вызывающий код ограничивает размер.", job.Review.Scope.HeadSHA} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("resume не содержит %q: %s", want, body)
+		}
+	}
+	if strings.Contains(body, "common-tests:TEST-001") {
+		t.Fatalf("порученное по уникальному короткому ключу правило попало в остаток: %s", body)
+	}
+	reply, err := os.ReadFile(filepath.Join(s.dir, job.Review.Attempt+".collected.json"))
+	if err != nil || !strings.Contains(string(reply), "Значение по умолчанию объявлено") {
+		t.Fatalf("ответ на вопрос потерян: %s %v", reply, err)
+	}
+	progress, err := s.resume("editor")
+	if err != nil || len(progress.Goals[0].Accepted) != 1 || len(progress.Goals[0].Open) != 0 {
+		t.Fatalf("формальная проверка должна сохраниться: %+v %v", progress, err)
+	}
+	if err := reviewaudit.CheckDelegatedReview(s.tree, s.id, job.Review.Scope); err == nil ||
+		!strings.Contains(err.Error(), "остались находки или вопросы") {
+		t.Fatalf("неразобранные находки должны удерживать итог: %v", err)
+	}
+	resolve := func(owner, item, source, reason string) error {
+		_, err := cmdReviewWork([]string{"resolve", jobPath, "--owner", owner,
+			"--item", item, "--source", source, "--reason", reason}, s.tree)
+		return err
+	}
+	if err := resolve("helper", "1", "code.go:3", "Подтверждено объявление константы"); err == nil {
+		t.Fatal("помощник не должен закрывать разбор ведущего")
+	}
+	if _, err := cmdReviewWork([]string{"resolve", jobPath, "--owner", "editor", "--reason", "ок"}, s.tree); err == nil {
+		t.Fatal("требуются отдельный пункт и свидетельство")
+	}
+	if err := resolve("editor", "1", "code.go:40", "Подтверждено объявление константы"); err == nil {
+		t.Fatal("несуществующий источник не подтверждает решение")
+	}
+	if err := resolve("editor", "1", "code.go:3", "Подтверждено объявление константы"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reviewaudit.CheckDelegatedReview(s.tree, s.id, job.Review.Scope); err == nil ||
+		!strings.Contains(err.Error(), "пункт 2") {
+		t.Fatalf("закрытие находки скрыло открытый вопрос: %v", err)
+	}
+	if err := resolve("editor", "2", "code.go:3", "Объявление константы ограничивает значение"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reviewaudit.CheckDelegatedReview(s.tree, s.id, job.Review.Scope); err != nil {
+		t.Fatalf("разбор закрыт без повторной проверки принятого результата: %v", err)
+	}
+}
+
+func TestReviewWorkKeepsRemainingAfterAllFormalResults(t *testing.T) {
+	s, job, _ := singleReviewQuestion(t)
+	replyReviewJob(t, s, job, reviewReply{
+		Results:   []reviewFinding{reviewResult(job, 0, "pass")},
+		Remaining: "Не сверены верхняя граница и вызывающий код.",
+	})
+	if _, err := s.accept(job, "editor", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := reviewaudit.CheckDelegatedReview(s.tree, s.id, job.Review.Scope); err == nil ||
+		!strings.Contains(err.Error(), "остались находки или вопросы") {
+		t.Fatalf("полный список results скрыл открытый остаток: %v", err)
+	}
+	if _, err := s.assign("page-size", "editor", "helper", ""); err == nil ||
+		!strings.Contains(err.Error(), "нет подходящих подпроверок") {
+		t.Fatalf("уже доказанная подпроверка назначена повторно: %v", err)
 	}
 }

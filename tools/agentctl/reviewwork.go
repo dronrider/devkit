@@ -66,11 +66,25 @@ type reviewFinding struct {
 	Evidence []assignmentInput `json:"evidence"`
 }
 
+type reviewObservation struct {
+	Finding  string            `json:"finding"`
+	Evidence []assignmentInput `json:"evidence"`
+}
+
 type reviewReply struct {
-	Attempt             string          `json:"attempt"`
-	Results             []reviewFinding `json:"results"`
-	Remaining           string          `json:"remaining,omitempty"`
-	UnknownDependencies []string        `json:"unknown_dependencies,omitempty"`
+	Attempt             string              `json:"attempt"`
+	Assessment          string              `json:"assessment,omitempty"`
+	Results             []reviewFinding     `json:"results"`
+	Remaining           string              `json:"remaining,omitempty"`
+	UnknownDependencies []string            `json:"unknown_dependencies,omitempty"`
+	Findings            []reviewObservation `json:"findings,omitempty"`
+	Gaps                []string            `json:"gaps,omitempty"`
+}
+
+type reviewFollowUp struct {
+	reviewaudit.DelegationFollowUp
+	Assignment string `json:"assignment"`
+	Reply      string `json:"reply"`
 }
 
 type acceptedCheck struct {
@@ -97,6 +111,7 @@ type reviewWorkState struct {
 	Accepted  map[string]acceptedCheck    `json:"accepted"`
 	Open      map[string]string           `json:"open"`
 	Conflicts map[string][]acceptedCheck  `json:"conflicts"`
+	FollowUps map[string]reviewFollowUp   `json:"follow_ups,omitempty"`
 }
 
 type reviewStore struct {
@@ -431,7 +446,8 @@ func (s reviewStore) assign(goalID, owner, worker, recheck string) (string, erro
 			for _, check := range dep.Checks {
 				e := state.Accepted[check.Key()]
 				dependencies = append(dependencies, assignmentInput{
-					Source: e.Source, Version: state.Scope.HeadSHA, Observation: dep.Question,
+					Source: e.Source, Version: state.Scope.HeadSHA,
+					Observation: fmt.Sprintf("Принята подпроверка %v, исход %s", check, e.Outcome),
 				})
 			}
 		}
@@ -556,18 +572,24 @@ func reviewHelperPrompt(job reviewAssignment) (string, error) {
 	return reviewAssignmentPrompt + "\n" + string(body), err
 }
 
-const reviewAssignmentPrompt = `Выполни поручение помощника ревью. Назначенные подпроверки перечислены в review.checks.
-Сверь общий факт с источником, если от него зависит вывод. Заключение автора не является свидетельством.
-Открой смежный код, правила и постановку по необходимости. Для общих правил common: указывает на чекаут devkit,
-для project: используй дерево из review.worktree.
-Проверяй достаточную глубину. Если сведений мало, расширь чтение и сообщи о зависимости, проверка которой осталась открыта.
-При доступной записи пиши только в файл из assignment.write. При запуске без записи верни тот же JSON в финальном ответе:
-ответственный сохранит его по этому пути перед приёмом.
-Поля ответа: attempt (review.attempt), results, remaining, unknown_dependencies.
-В results на каждую проверенную цель укажи rule, object и check из review.checks, outcome (pass, defect, not-applicable)
-и evidence. У каждого элемента evidence нужны source (путь:строка), version (полный SHA из review.scope.head_sha)
-и observation (фактическое наблюдение и его связь с выводом). Для ссылки на базу добавь префикс base:
-и используй review.scope.base_sha. Для правила можно указать точный source из assignment.inputs и его версию.
-Для проверки укажи участок теста по строке или ссылку на сохранённый в ревизии протокол и опиши наблюдаемый исход.
-Незавершённые проверки пропусти в results и объясни в remaining. Неизвестные зависимости перечисли в unknown_dependencies.
-О блокирующей находке сразу сообщи ответственному и сохрани проверенные результаты. Итог ревью и общий отчёт ведёт ответственный.`
+const reviewAssignmentPrompt = `Ответь на вопрос из assignment.objective по постановке, правилам, коду и фактическим результатам проверок.
+Проверь обещанное поведение на затронутых путях от входа до результата у потребителя. Сверь условия, последствия отказа
+и стыки частей, от которых зависит ответ. Начни с assignment.read и открой связанные источники по необходимости.
+Сверь выданные факты с их источниками. Общие правила common: ищи в чекауте devkit, project: в review.worktree.
+Учитывай принятые проверки из assignment.evidence и открытые вопросы из assignment.remaining.
+Запиши в assessment, что установлено по вопросу и где проходит граница проверенного. После первой находки
+доведи остальные независимые части вопроса. Если есть канал связи с ведущим, сразу передай ему
+блокирующий дефект и сохрани его в ответе.
+В review.checks перечислены ключи формальных свидетельств. В results укажи проверенные ключи rule, object и check
+из этого списка, outcome (pass, defect, not-applicable) и evidence. Для каждой попутной находки вне results
+добавь элемент findings с полями finding (условие и последствие) и evidence.
+В evidence укажи source (путь:строка), version (полный review.scope.head_sha) и observation (проверенный факт).
+Ссылку на базу начни с base: и укажи review.scope.base_sha. Для правила возьми точный путь и версию из assignment.inputs.
+При ссылке на тест или сохранённый в ревизии протокол укажи строку и фактический исход.
+В remaining запиши строку с причиной пропуска назначенных проверок. В gaps перечисли открытые части
+вопроса за пределами этих проверок, назови недостающий факт или проверку. В unknown_dependencies перечисли
+зависимости, из-за которых нужно заново оценить выданные выводы.
+При доступной записи сохрани JSON только по адресу из assignment.write. Если доступ ограничен чтением,
+верни один объект JSON в финальном ответе, ведущий сохранит его перед приёмом.
+Форма ответа с пустыми списками и строками. Подставь review.attempt и результаты своей работы.
+{"attempt":"ID поручения","assessment":"","results":[],"remaining":"","unknown_dependencies":[],"findings":[],"gaps":[]}`

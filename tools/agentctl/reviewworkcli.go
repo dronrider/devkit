@@ -12,7 +12,7 @@ import (
 
 func cmdReviewWork(args []string, dir string) (string, error) {
 	if len(args) == 0 {
-		return "", fmt.Errorf("review-work init|assign|prompt|finish|accept|cancel|resume|refresh|seal")
+		return "", fmt.Errorf("review-work init|assign|prompt|finish|accept|resolve|cancel|resume|refresh|seal")
 	}
 	command := args[0]
 	fs := flag.NewFlagSet("review-work "+command, flag.ExitOnError)
@@ -23,6 +23,12 @@ func cmdReviewWork(args []string, dir string) (string, error) {
 	worker := fs.String("worker", "", "исполнитель поручения")
 	reason := fs.String("reason", "", "причина возврата, отмены или разрешения противоречия")
 	recheck := fs.String("recheck", "", "основание независимой перепроверки")
+	item := fs.Int("item", 0, "номер пункта в follow_ups")
+	var sources []string
+	fs.Func("source", "проверенный источник решения", func(value string) error {
+		sources = append(sources, value)
+		return nil
+	})
 	pos := frame.ParseArgs(fs, args[1:])
 	count := 1
 	if command == "assign" {
@@ -37,6 +43,12 @@ func cmdReviewWork(args []string, dir string) (string, error) {
 	switch command {
 	case "prompt", "finish", "accept", "cancel":
 		return reviewWorkAssignmentCommand(command, pos[0], *owner, *reason)
+	case "resolve":
+		s, job, err := openReviewAssignment(pos[0])
+		if err != nil {
+			return "", err
+		}
+		return "Решение ведущего сохранено", s.resolve(job, *owner, *item, sources, *reason)
 	case "init", "assign", "resume", "refresh", "seal":
 	default:
 		return "", fmt.Errorf("неизвестная команда review-work %q", command)

@@ -3,9 +3,11 @@ package reviewaudit
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -71,14 +73,74 @@ type DelegationCheck struct {
 
 func (c DelegationCheck) Key() string { return c.Rule + "\x00" + c.Object + "\x00" + c.Check }
 
+type DelegationRemainder struct {
+	Architecture string            `json:"architecture"`
+	Checks       []DelegationCheck `json:"checks"`
+}
+
+func UnassignedAuditChecks(path string, assigned []DelegationCheck) (DelegationRemainder, error) {
+	result := DelegationRemainder{Checks: []DelegationCheck{}}
+	report, err := readReport(path)
+	if err != nil {
+		return result, err
+	}
+	result.Architecture = report.Architecture.Result
+	ids := make(map[string]string, len(report.Rules))
+	for _, rule := range report.Rules {
+		_, short, ok := strings.Cut(rule.ID, ":")
+		if !ok {
+			continue
+		}
+		if _, exists := ids[short]; exists {
+			ids[short] = ""
+		} else {
+			ids[short] = rule.ID
+		}
+	}
+	delegated := make(map[string]bool, len(assigned))
+	for _, check := range assigned {
+		if id := ids[check.Rule]; id != "" {
+			check.Rule = id
+		}
+		delegated[check.Key()] = true
+	}
+	for _, rule := range report.Rules {
+		whole := DelegationCheck{Rule: rule.ID}
+		if (rule.Result == "" || rule.Result == "pending") && !delegated[whole.Key()] {
+			result.Checks = append(result.Checks, whole)
+		}
+		if rule.Applicability == "not_applicable" {
+			continue
+		}
+		checks := objectChecks(rule.ID)
+		if len(checks) == 0 && tracksObjects(rule.ID) {
+			checks = []string{""}
+		}
+		known := make(map[evidenceKey]bool, len(rule.Evidence))
+		for _, e := range rule.Evidence {
+			known[evidenceKey{e.Object, e.Check}] = e.Result == "checked" || e.Result == "not_applicable" || e.Result == "violated"
+		}
+		for _, object := range rule.Objects {
+			for _, name := range checks {
+				check := DelegationCheck{Rule: rule.ID, Object: object, Check: name}
+				if !delegated[check.Key()] && !known[evidenceKey{object, name}] {
+					result.Checks = append(result.Checks, check)
+				}
+			}
+		}
+	}
+	return result, nil
+}
+
 type delegationLedger struct {
-	Version   int                          `json:"version"`
-	Task      string                       `json:"task"`
-	Round     string                       `json:"round"`
-	Scope     DelegationScope              `json:"scope"`
-	Active    map[string]json.RawMessage   `json:"active"`
-	Accepted  map[string]*DelegationResult `json:"accepted"`
-	Conflicts map[string]json.RawMessage   `json:"conflicts"`
+	Version   int                           `json:"version"`
+	Task      string                        `json:"task"`
+	Round     string                        `json:"round"`
+	Scope     DelegationScope               `json:"scope"`
+	Active    map[string]json.RawMessage    `json:"active"`
+	Accepted  map[string]*DelegationResult  `json:"accepted"`
+	Conflicts map[string]json.RawMessage    `json:"conflicts"`
+	FollowUps map[string]DelegationFollowUp `json:"follow_ups"`
 	Plan      struct {
 		Goals []DelegationGoal `json:"goals"`
 	} `json:"plan"`
@@ -122,6 +184,15 @@ func CheckDelegatedReview(root, id string, current DelegationScope) error {
 func (s *delegationLedger) ready(root, path string, current DelegationScope) error {
 	if err := checkDelegationScope(root, path, s.Task, s.Scope, current); err != nil {
 		return err
+	}
+	for _, attempt := range slices.Sorted(maps.Keys(s.FollowUps)) {
+		followUp := s.FollowUps[attempt]
+		for i, item := range followUp.Items {
+			if len(item.Resolution) == 0 {
+				return fmt.Errorf("по цели %s остались находки или вопросы ведущего, пункт %d; используйте agentctl review-work resume %s",
+					followUp.Goal, i+1, s.Task)
+			}
+		}
 	}
 	var open []string
 	for _, goal := range s.Plan.Goals {
@@ -175,6 +246,15 @@ func checkDelegationGate(ledgerRoot, code, path string, r, now Report) error {
 		}
 		if r.Delegation == nil || r.Delegation.Round != state.Round || !reflect.DeepEqual(r.Delegation.Goals, state.Plan.Goals) {
 			return fmt.Errorf("аудит не содержит отметку текущего круга распределения ревью")
+		}
+		if completion := r.Delegation.Completion; completion != nil {
+			var followUps []DelegationFollowUp
+			for _, attempt := range slices.Sorted(maps.Keys(state.FollowUps)) {
+				followUps = append(followUps, state.FollowUps[attempt])
+			}
+			if !reflect.DeepEqual(followUps, completion.FollowUps) {
+				return fmt.Errorf("запечатанный аудит не содержит всех решений ведущего")
+			}
 		}
 	}
 	if r.Delegation == nil {

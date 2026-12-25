@@ -75,6 +75,7 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 		next := reviewWorkState{
 			Version: 1, Task: s.id, Scope: scope, BaseRef: base, Plan: state.Plan, Active: map[string]activeReview{},
 			Accepted: map[string]acceptedCheck{}, Open: map[string]string{}, Conflicts: map[string][]acceptedCheck{},
+			FollowUps: state.FollowUps,
 		}
 		if plan != nil {
 			if err := plan.validate(); err != nil {
@@ -97,6 +98,7 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 			return err
 		}
 		applyReviewTransfer(state, &next, receipt)
+		s.refreshFollowUps(&next, state.Scope)
 		if err := s.register(&next); err != nil {
 			return err
 		}
@@ -105,6 +107,23 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 		return writeReviewJSON(s.statePath(), next)
 	})
 	return message, err
+}
+
+func (s reviewStore) refreshFollowUps(state *reviewWorkState, previous reviewaudit.DelegationScope) {
+	for _, followUp := range state.FollowUps {
+		for i, item := range followUp.Items {
+			var proof []reviewaudit.DelegationEvidence
+			for _, e := range item.Resolution {
+				next, err := reviewaudit.TransferAssignmentEvidence(s.tree, s.audit, previous, state.Scope, e)
+				if err != nil || previous.TaskHash != state.Scope.TaskHash {
+					proof = nil
+					break
+				}
+				proof = append(proof, next)
+			}
+			followUp.Items[i].Resolution = proof
+		}
+	}
 }
 
 func applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt reviewaudit.IncrementalResult) {

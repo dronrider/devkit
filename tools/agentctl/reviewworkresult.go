@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -94,6 +95,21 @@ func (r *reviewReply) validate(s reviewStore, job reviewAssignment) error {
 			}
 		}
 	}
+	for _, f := range r.Findings {
+		if strings.TrimSpace(f.Finding) == "" || len(f.Evidence) == 0 {
+			return fmt.Errorf("для попутной находки нужны описание и доказательство")
+		}
+		for _, e := range f.Evidence {
+			if err := reviewaudit.ValidateAssignmentEvidence(s.tree, s.audit, job.Review.Scope, reviewaudit.DelegationEvidence(e)); err != nil {
+				return fmt.Errorf("находка %q: %w", f.Finding, err)
+			}
+		}
+	}
+	for _, gap := range r.Gaps {
+		if strings.TrimSpace(gap) == "" {
+			return fmt.Errorf("открытый вопрос требует описания")
+		}
+	}
 	if len(r.Results) < len(job.Review.Checks) && strings.TrimSpace(r.Remaining) == "" && len(r.UnknownDependencies) == 0 {
 		return fmt.Errorf("укажите остаток для незавершённых подпроверок")
 	}
@@ -129,6 +145,33 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 			return err
 		}
 		path = filepath.Join(s.dir, job.Review.Attempt+".collected.json")
+		gaps := r.Gaps
+		if len(r.Results) == len(job.Review.Checks) && strings.TrimSpace(r.Remaining) != "" {
+			gaps = append(slices.Clone(gaps), r.Remaining)
+		}
+		followUp := len(r.Findings) > 0 || len(gaps) > 0
+		if followUp {
+			if state.FollowUps == nil {
+				state.FollowUps = make(map[string]reviewFollowUp)
+			}
+			item := reviewFollowUp{
+				DelegationFollowUp: reviewaudit.DelegationFollowUp{
+					Attempt: job.Review.Attempt, Goal: job.Review.Goal, HeadSHA: job.Review.Scope.HeadSHA,
+				},
+				Assignment: s.jobPath(job.Review.Attempt), Reply: path,
+			}
+			for _, finding := range r.Findings {
+				entry := reviewaudit.DelegationFollowUpItem{Kind: "finding", Text: finding.Finding}
+				for _, e := range finding.Evidence {
+					entry.Evidence = append(entry.Evidence, reviewaudit.DelegationEvidence(e))
+				}
+				item.Items = append(item.Items, entry)
+			}
+			for _, gap := range gaps {
+				item.Items = append(item.Items, reviewaudit.DelegationFollowUpItem{Kind: "gap", Text: gap})
+			}
+			state.FollowUps[job.Review.Attempt] = item
+		}
 		if len(r.UnknownDependencies) != 0 {
 			if err := writeReviewJSON(path, r); err != nil {
 				return err
@@ -187,15 +230,67 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 		}
 		message = fmt.Sprintf("Цель %s: принято %d, осталось %d, новых противоречий %d. Ответ: %s",
 			goal.ID, accepted, len(job.Review.Checks)-accepted, conflicts, path)
+		if followUp {
+			message += ". Находки и открытые вопросы ведущего перечислены в review-work resume"
+		}
 		return writeReviewJSON(s.statePath(), state)
 	})
 	return message, err
 }
 
+func (s reviewStore) resolve(job reviewAssignment, owner string, number int, sources []string, reason string) error {
+	if number < 1 || len(sources) == 0 || strings.TrimSpace(reason) == "" {
+		return fmt.Errorf("укажите номер пункта (--item), проверенный источник (--source) и вывод (--reason)")
+	}
+	return s.locked(func() error {
+		state, err := s.load()
+		if err != nil {
+			return err
+		}
+		if err := state.requireOwner(owner); err != nil {
+			return err
+		}
+		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
+			return err
+		}
+		if err := reviewaudit.CheckDelegationOpen(s.audit, s.id, state.Round); err != nil {
+			return err
+		}
+		followUp := state.FollowUps[job.Review.Attempt]
+		if number > len(followUp.Items) || len(followUp.Items[number-1].Resolution) > 0 {
+			return fmt.Errorf("у поручения %s нет открытого пункта %d", job.Review.Attempt, number)
+		}
+		var proof []reviewaudit.DelegationEvidence
+		for _, source := range sources {
+			version := state.Scope.HeadSHA
+			if strings.HasPrefix(source, "base:") {
+				version = state.Scope.BaseSHA
+			}
+			for _, rule := range state.Scope.Sources {
+				if rule.Path == source {
+					version = rule.Hash
+					break
+				}
+			}
+			e := reviewaudit.DelegationEvidence{Source: source, Version: version, Observation: reason}
+			if err := reviewaudit.ValidateAssignmentEvidence(s.tree, s.audit, state.Scope, e); err != nil {
+				return fmt.Errorf("решение по пункту %d: %w", number, err)
+			}
+			proof = append(proof, e)
+		}
+		followUp.Items[number-1].Resolution = proof
+		state.FollowUps[job.Review.Attempt] = followUp
+		return writeReviewJSON(s.statePath(), state)
+	})
+}
+
 type reviewProgress struct {
-	Scope reviewaudit.DelegationScope `json:"scope"`
-	Owner string                      `json:"owner"`
-	Goals []reviewGoalProgress        `json:"goals"`
+	Scope     reviewaudit.DelegationScope     `json:"scope"`
+	Owner     string                          `json:"owner"`
+	Audit     string                          `json:"audit"`
+	Lead      reviewaudit.DelegationRemainder `json:"lead"`
+	Goals     []reviewGoalProgress            `json:"goals"`
+	FollowUps []reviewFollowUp                `json:"follow_ups,omitempty"`
 }
 
 type reviewGoalProgress struct {
@@ -228,8 +323,13 @@ func (s reviewStore) resume(owner string) (reviewProgress, error) {
 		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
 			return err
 		}
-		out.Scope, out.Owner = state.Scope, state.Plan.Owner
+		out.Scope, out.Owner, out.Audit = state.Scope, state.Plan.Owner, s.audit
+		for _, attempt := range slices.Sorted(maps.Keys(state.FollowUps)) {
+			out.FollowUps = append(out.FollowUps, state.FollowUps[attempt])
+		}
+		var assigned []reviewCheck
 		for _, goal := range state.Plan.Goals {
+			assigned = append(assigned, goal.Checks...)
 			current := reviewGoalProgress{ID: goal.ID, Question: goal.Question, Dependencies: goal.Depends, Contracts: goal.Contracts}
 			if a, ok := state.Active[goal.ID]; ok {
 				current.Assignment = s.jobPath(a.Job.Review.Attempt)
@@ -248,7 +348,8 @@ func (s reviewStore) resume(owner string) (reviewProgress, error) {
 			}
 			out.Goals = append(out.Goals, current)
 		}
-		return nil
+		out.Lead, err = reviewaudit.UnassignedAuditChecks(s.audit, assigned)
+		return err
 	})
 	return out, err
 }
@@ -279,6 +380,10 @@ func (s reviewStore) seal(owner string) error {
 				results = append(results, result)
 			}
 		}
-		return reviewaudit.SealDelegation(s.tree, s.audit, s.id, state.Scope, state.Round, results)
+		var followUps []reviewaudit.DelegationFollowUp
+		for _, attempt := range slices.Sorted(maps.Keys(state.FollowUps)) {
+			followUps = append(followUps, state.FollowUps[attempt].DelegationFollowUp)
+		}
+		return reviewaudit.SealDelegation(s.tree, s.audit, s.id, state.Scope, state.Round, results, followUps...)
 	})
 }

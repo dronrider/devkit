@@ -2,12 +2,18 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/drafttx"
@@ -282,7 +288,7 @@ func refreshRetryBranch(root, branch string, request draftproposal.ConfirmReques
 
 // Коммит с перечнем путей перечитывает рабочие файлы. Собираем отдельный
 // индекс из проверенных объектов Git, оставляя поздние правки на диске.
-func commitRepeatedAnswer(root, message, destination string, changes []drafttx.Change) (string, error) {
+func commitRepeatedAnswer(root, message, destination string, changes []drafttx.Change) (revision string, finalErr error) {
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return "", err
@@ -335,15 +341,34 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if err != nil {
 		return "", err
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 	path := index + ".lock"
 	lock, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
 	if err != nil {
 		return "", err
 	}
 	installed := false
+	owned, err := lock.Stat()
+	if err != nil {
+		lock.Close()
+		return "", err
+	}
 	defer func() {
-		if !installed {
-			os.Remove(path)
+		if installed {
+			return
+		}
+		current, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			return
+		}
+		if err == nil && !os.SameFile(owned, current) {
+			err = fmt.Errorf("файл блокировки заменён, не удалён")
+		} else if err == nil {
+			err = os.Remove(path)
+		}
+		if err != nil {
+			finalErr = errors.Join(finalErr, fmt.Errorf("не удалось снять блокировку индекса %s: %w", path, err))
 		}
 	}()
 	if err := lock.Close(); err != nil {
@@ -360,23 +385,82 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 		return "", err
 	}
 	args := []string{"read-tree", "-i", "-m", base, strings.TrimSpace(tree)}
-	if _, err = gitrun.RunRawEnv(root, args, []string{"GIT_INDEX_FILE=" + path}, limit); err != nil {
-		return "", err
+	_, mergeErr := gitrun.RunRawEnv(root, args, []string{"GIT_INDEX_FILE=" + path}, limit)
+	// read-tree replaces the lock with its own result via rename.
+	if mergeErr != nil {
+		return "", mergeErr
 	}
-	if _, err = gitrun.RunRawEnv(root, []string{"commit", "-m", message}, env, limit); err != nil {
-		return "", err
-	}
-	head, err := gitRun(root, "log", "-1", "--format=%H %T %P", ref, "--")
+	mergedLock, err := os.Lstat(path)
 	if err != nil {
 		return "", err
 	}
+	owned = mergedLock
+	commitErr := runPublicationCommit(ctx, root, message, env, limit)
+	// Even an interrupted commit or a failed query can have advanced the ref.
+	// Inspect the pinned branch independently, before releasing the index lock.
+	head, logErr := gitRun(root, "log", "-1", "--format=%H %T %P", ref, "--")
 	fields := strings.Fields(head)
+	if logErr != nil {
+		id, idErr := gitRun(root, "rev-parse", ref)
+		actualTree, treeErr := gitRun(root, "rev-parse", ref+"^{tree}")
+		parent, parentErr := gitRun(root, "rev-parse", ref+"^")
+		if idErr == nil && treeErr == nil && parentErr == nil {
+			fields = []string{id, actualTree, parent}
+		}
+	}
 	if len(fields) != 3 || fields[1] != strings.TrimSpace(tree) || fields[2] != base {
-		return "", fmt.Errorf("состав или основание коммита изменились при публикации")
+		if commitErr != nil {
+			return "", commitErr
+		}
+		return "", fmt.Errorf("состав или основание коммита изменились при публикации: %v", logErr)
+	}
+	currentLock, err := os.Lstat(path)
+	if err != nil || !os.SameFile(owned, currentLock) {
+		return "", fmt.Errorf("коммит %s создан, блокировка индекса изменилась", fields[0])
 	}
 	if err := os.Rename(path, index); err != nil {
 		return "", fmt.Errorf("коммит %s создан, индекс не обновлён: %w", fields[0], err)
 	}
 	installed = true
+	if commitErr != nil || logErr != nil {
+		return "", fmt.Errorf("коммит %s создан, индекс обновлён; повторите публикацию: %w", fields[0], errors.Join(commitErr, logErr))
+	}
 	return fields[0], nil
+}
+
+// A signal cancels the whole Git process group, including hooks, while our
+// caller retains control long enough to reconcile the ref and its index lock.
+func runPublicationCommit(ctx context.Context, root, message string, env []string, limit time.Duration) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("коммит прерван: %w", err)
+	}
+	args := []string{"commit", "-m", message}
+	cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+	cmd.Env = append(gitrun.Env(args), env...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.WaitDelay = time.Second
+	var output bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &output, &output
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("git commit: %w", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("git commit: %w (%s)", err, strings.TrimSpace(output.String()))
+		}
+		return nil
+	case <-ctx.Done():
+		syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		<-done
+		return fmt.Errorf("коммит прерван: %w", ctx.Err())
+	case <-timer.C:
+		syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		<-done
+		return fmt.Errorf("коммит прерван по истечении %s", limit)
+	}
 }

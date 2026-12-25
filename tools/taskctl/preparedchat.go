@@ -201,43 +201,60 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 	if opts.originalDraftPath != "" && opts.Msg == "" {
 		return "", fmt.Errorf("--original-draft требует -m")
 	}
-	if opts.Msg != "" || opts.Push {
-		if err := opts.validate(); err != nil {
-			return "", err
+	if err := opts.validate(); err != nil {
+		return "", err
+	}
+	// Every successful receipt recovery follows the same publication path,
+	// including a confirmation that completes concurrently with this answer.
+	repeat := func() (string, bool, error) {
+		out, err := preparedChatRepeated(root, req)
+		if err != nil {
+			return "", false, err
 		}
-		if _, repeatErr := preparedChatRepeated(root, req); repeatErr == nil {
-			if !slices.ContainsFunc(req.Snapshots, func(s draftproposal.Snapshot) bool { return s.Source == anchor }) {
-				return "", fmt.Errorf("адрес вопроса не входит в разбор")
-			}
-			data, err := json.Marshal(req)
-			if err != nil {
-				return "", err
-			}
-			opts.requireRepeated = true
-			return cmdDraftPreparedConfirm(root, data, opts)
+		if opts.Msg == "" {
+			return out, true, nil
 		}
-		if opts.originalDraftPath != "" {
-			return "", fmt.Errorf("--original-draft допустим только при повторе подтверждения")
+		if !slices.ContainsFunc(req.Snapshots, func(s draftproposal.Snapshot) bool { return s.Source == anchor }) {
+			return "", true, fmt.Errorf("адрес вопроса не входит в разбор")
+		}
+		data, err := json.Marshal(req)
+		if err != nil {
+			return "", true, err
+		}
+		opts.requireRepeated = true
+		out, err = cmdDraftPreparedConfirm(root, data, opts)
+		return out, true, err
+	}
+	if opts.Msg != "" {
+		if out, found, repeatErr := repeat(); found {
+			return out, repeatErr
+		} else if opts.originalDraftPath != "" {
+			return "", fmt.Errorf("--original-draft допустим только при повторе подтверждения: %w", repeatErr)
 		}
 	}
+
 	ask, ok := chat.ReadAsk(chat.AskPath(stage.MainRoot(root), chat.TaskName(anchor)))
 	if ok {
 		shown := shownPrepared(ask)
 		if ask.Task != anchor || shown == nil || shown.Anchor != anchor {
-			return preparedChatRepeated(root, req)
+			out, _, err := repeat()
+			return out, err
 		}
 		if err := chat.CheckPreparedAnswer(*shown, root, req); err != nil {
-			if repeated, retryErr := preparedChatRepeated(root, req); retryErr == nil {
-				return repeated, nil
+			if repeated, found, retryErr := repeat(); found {
+				return repeated, retryErr
 			}
 			return "", err
 		}
 		// A generic Ask may contain a forged task. Verify the displayed fields
 		// against the saved source without replacing the displayed snapshot.
-		if repeated, err := preparedChatRepeated(root, req); err == nil {
-			return repeated, nil
+		if repeated, found, err := repeat(); found {
+			return repeated, err
 		}
 		if err := checkPreparedChatShown(root, *shown); err != nil {
+			if repeated, found, retryErr := repeat(); found {
+				return repeated, retryErr
+			}
 			return "", err
 		}
 		data, err := json.Marshal(req)
@@ -250,7 +267,8 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 		}
 		return dropAnswerAsk(root, anchor, ask, out)
 	}
-	return preparedChatRepeated(root, req)
+	out, _, err := repeat()
+	return out, err
 }
 
 type preparedChatAnswerResult struct {

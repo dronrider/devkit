@@ -795,3 +795,60 @@ func TestReviewWorkRefreshChecksOriginalFindingSource(t *testing.T) {
 		})
 	}
 }
+
+func TestReviewWorkRetriesAnInvalidCitationWithoutLosingOriginalReply(t *testing.T) {
+	s, _, _ := reviewWorkFixture(t)
+	job := startReviewJob(t, s, "contract", "helper", "")
+	draft := filepath.Join(s.dir, "draft.go")
+	writeFile(t, s.dir, "draft.go", "package draft\n")
+	rel, err := filepath.Rel(s.tree, draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply := reviewReply{Assessment: "Проверены две границы операции.",
+		Results: []reviewFinding{reviewResult(job, 0, "pass"), reviewResult(job, 1, "pass")}}
+	const rule = "common:RULES.architecture.md:3"
+	reply.Results[0].Evidence[0] = assignmentInput{
+		Source: rule, Version: reviewaudit.AssignmentEvidenceVersion(job.Review.Scope, rule), Observation: "Граница из общего правила.",
+	}
+	reply.Results[1].Evidence[0].Source = filepath.ToSlash(rel) + ":1"
+	replyReviewJob(t, s, job, reply)
+	replyPath := s.replyPath(job.Review.Attempt)
+	original, err := os.ReadFile(replyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.accept(job, "editor", ""); err == nil || !strings.Contains(err.Error(), "draft.go") {
+		t.Fatalf("незакоммиченный источник принят: %v", err)
+	}
+	progress, err := s.resume("editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := progress.Goals[0]
+	if g.Reply != replyPath || g.Assignment == "" || g.RejectedReply == "" || !strings.Contains(g.ReplyError, "draft.go") {
+		t.Fatalf("адрес исправления ответа потерян: %+v", g)
+	}
+	saved, err := os.ReadFile(g.RejectedReply)
+	if err != nil || !bytes.Equal(saved, original) {
+		t.Fatalf("архив не сохранил первоначальный ответ: %s %v", saved, err)
+	}
+	reply.Results[1].Evidence[0] = reviewResult(job, 1, "pass").Evidence[0]
+	replyReviewJob(t, s, job, reply)
+	if _, err := s.accept(job, "editor", ""); err != nil {
+		t.Fatal(err)
+	}
+	progress, err = s.resume("editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g = progress.Goals[0]
+	if len(g.Accepted) != 2 || g.Accepted[0].Evidence[0].Source != rule ||
+		g.Accepted[0].Evidence[0].RuleLineHash == "" || g.Accepted[1].Evidence[0].Source != "code.go:3" {
+		t.Fatalf("повторная подача потеряла корректные свидетельства: %+v", g)
+	}
+	var collected reviewReply
+	if err := readReviewJSON(g.Accepted[0].Source, &collected); err != nil || collected.Assessment != reply.Assessment {
+		t.Fatalf("потерян ответ на общий вопрос: %+v %v", collected, err)
+	}
+}

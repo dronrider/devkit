@@ -46,9 +46,10 @@ type DelegationFollowUpItem struct {
 }
 
 type DelegationEvidence struct {
-	Source      string `json:"source"`
-	Version     string `json:"version"`
-	Observation string `json:"observation"`
+	Source       string `json:"source"`
+	Version      string `json:"version"`
+	Observation  string `json:"observation"`
+	RuleLineHash string `json:"rule_line_hash,omitempty"`
 }
 
 type DelegationResult struct {
@@ -124,7 +125,7 @@ func SealDelegation(root, path, id string, scope DelegationScope, round string, 
 			return err
 		}
 		r.Delegation.Completion = &DelegationCompletion{Hash: hash, Results: results, FollowUps: followUps}
-		return verifyDelegationCompletion(root, path, *r, now)
+		return verifyDelegationCompletion(root, path, root, *r, now)
 	})
 }
 
@@ -176,7 +177,7 @@ func delegationChecks(round string, goals []DelegationGoal, aliases DelegationRu
 	return checks, nil
 }
 
-func verifyDelegationCompletion(root, path string, r, now Report) error {
+func verifyDelegationCompletion(root, path, standardsStart string, r, now Report) error {
 	d := r.Delegation
 	if d == nil {
 		return nil
@@ -196,7 +197,7 @@ func verifyDelegationCompletion(root, path string, r, now Report) error {
 	if hash != d.Completion.Hash {
 		return fmt.Errorf("аудит или результаты изменились после запечатывания распределения")
 	}
-	sources := delegationEvidenceSources{root: root, auditPath: path, recorded: scopeOf(r), current: scopeOf(now)}
+	sources := delegationEvidenceSources{root: root, auditPath: path, standardsStart: standardsStart, recorded: scopeOf(r), current: scopeOf(now)}
 	for _, result := range d.Completion.Results {
 		check := aliases.Normalize(result.DelegationCheck)
 		key := check.Key()
@@ -237,6 +238,13 @@ func verifyDelegationCompletion(root, path string, r, now Report) error {
 			}
 			if err := checkFollowUpResolution(r, followUp, i+1); err != nil {
 				return err
+			}
+			if followUp.HeadSHA == r.HeadSHA {
+				for _, e := range item.Evidence {
+					if err := sources.validate(e, &r, DelegationCheck{}); err != nil {
+						return fmt.Errorf("доказательство находки в пункте %d поручения %s: %w", i+1, followUp.Attempt, err)
+					}
+				}
 			}
 			for _, e := range item.Resolution {
 				if err := sources.validate(e, &r, DelegationCheck{}); err != nil {

@@ -449,6 +449,8 @@ func taskContent(text string) string {
 	return strings.TrimSpace(strings.Join(out, "\n"))
 }
 
+const testsRuleSection = "Тесты обязательны"
+
 func inventory(root, standards string) ([]Source, []Rule, error) {
 	home, _ := os.UserHomeDir()
 	dk := standards
@@ -464,7 +466,7 @@ func inventory(root, standards string) ([]Source, []Rule, error) {
 	}{
 		{"common-architecture", filepath.Join(dk, "RULES.architecture.md"), "", true},
 		{"common-style", filepath.Join(dk, "RULES.style.md"), "", true},
-		{"common-tests", filepath.Join(dk, "RULES.md"), "Тесты обязательны", true},
+		{"common-tests", filepath.Join(dk, "RULES.md"), testsRuleSection, true},
 		{"project-architecture", filepath.Join(root, "docs", "ARCHITECTURE.md"), "", false},
 		{"project-style", filepath.Join(root, "docs", "STYLEGUIDE.md"), "", false}}
 	pairs, err := kvconf.Read(filepath.Join(root, ".devkit", "review.conf"))
@@ -549,9 +551,17 @@ func inventory(root, standards string) ([]Source, []Rule, error) {
 }
 func section(text, name string) (string, error) {
 	lines := strings.Split(text, "\n")
+	start, end, err := sectionBounds(lines, name)
+	if err != nil || start < 0 {
+		return "", err
+	}
+	return strings.Join(lines[start:end], "\n"), nil
+}
+
+func sectionBounds(lines []string, name string) (int, int, error) {
 	mask, unclosed := taskform.FenceMask(lines)
 	if unclosed > 0 {
-		return "", fmt.Errorf("незакрытый блок кода, строка %d", unclosed)
+		return -1, 0, fmt.Errorf("незакрытый блок кода, строка %d", unclosed)
 	}
 	start := -1
 	for i, l := range lines {
@@ -563,13 +573,10 @@ func section(text, name string) (string, error) {
 			continue
 		}
 		if start >= 0 && strings.HasPrefix(l, "## ") {
-			return strings.Join(lines[start:i], "\n"), nil
+			return start, i, nil
 		}
 	}
-	if start >= 0 {
-		return strings.Join(lines[start:], "\n"), nil
-	}
-	return "", nil
+	return start, len(lines), nil
 }
 
 var listBlock = regexp.MustCompile(`^(?:[-*+] |[0-9]+[.)] )`)

@@ -105,7 +105,7 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 		if err := s.checkScope(next.Scope, next.BaseRef); err != nil {
 			return err
 		}
-		applyReviewTransfer(state, &next, receipt, aliases)
+		s.applyReviewTransfer(state, &next, receipt, aliases)
 		s.refreshFollowUps(&next, state.Scope)
 		if err := s.register(&next); err != nil {
 			return err
@@ -144,7 +144,7 @@ func (s reviewStore) refreshFollowUps(state *reviewWorkState, previous reviewaud
 	}
 }
 
-func applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt reviewaudit.IncrementalResult, aliases reviewaudit.DelegationRuleAliases) {
+func (s reviewStore) applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt reviewaudit.IncrementalResult, aliases reviewaudit.DelegationRuleAliases) {
 	identity := func(check reviewCheck) string { return aliases.Normalize(check).Key() }
 	retained := make(map[string]reviewaudit.IncrementalGoal, len(receipt.Retained))
 	for _, item := range receipt.Retained {
@@ -178,16 +178,30 @@ func applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt rev
 				oldKey := oldKeys[identity(from)]
 				e, accepted := old.Accepted[oldKey]
 				if ok && accepted && e.Outcome != "defect" && len(old.Conflicts[oldKey]) == 0 {
-					e.reviewCheck = check
-					e.Source = receipt.AuditPath
-					e.Evidence = []assignmentInput{{
+					proof := []assignmentInput{{
 						Source: "audit", Version: next.Scope.HeadSHA,
 						Observation: "Действительность доказательства сверена при переносе аудита. " + item.Reason,
 					}}
-					next.Accepted[key] = e
-					continue
+					for _, prior := range e.Evidence {
+						if prior.RuleLineHash == "" {
+							continue
+						}
+						verified, err := reviewaudit.TransferAssignmentEvidence(s.tree, s.audit, old.Scope, next.Scope, reviewaudit.DelegationEvidence(prior))
+						if err != nil {
+							why = err.Error()
+							break
+						}
+						proof = append(proof, assignmentInput(verified))
+					}
+					if why == "" {
+						e.reviewCheck, e.Source, e.Evidence = check, receipt.AuditPath, proof
+						next.Accepted[key] = e
+						continue
+					}
 				}
-				why = open[identity(check)]
+				if why == "" {
+					why = open[identity(check)]
+				}
 				if why == "" {
 					why = "нет принятого доказательства с подтверждённым переносом"
 				}

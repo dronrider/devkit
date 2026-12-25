@@ -42,7 +42,7 @@ func TestAuditDoesNotAdmitUnfinishedDelegatedReview(t *testing.T) {
 		t.Fatalf("полный аудит приняли при открытой цели: %v", err)
 	}
 	result := DelegationResult{DelegationCheck: check, Outcome: "defect",
-		Evidence: []DelegationEvidence{{"code.go:1", report.HeadSHA, "проверено объявление пакета"}}}
+		Evidence: []DelegationEvidence{{Source: "code.go:1", Version: report.HeadSHA, Observation: "проверено объявление пакета"}}}
 	state["accepted"] = map[string]DelegationResult{check.Key(): result}
 	saveState()
 	if err := Validate(root, path, report.ID); err == nil || !strings.Contains(err.Error(), "дефект") {
@@ -78,7 +78,7 @@ func TestAuditCommitRequiresPortableDelegationProof(t *testing.T) {
 		t.Fatalf("приняли незакоммиченный аудит распределения: %v", err)
 	}
 	result := DelegationResult{DelegationCheck: check, Outcome: "pass",
-		Evidence: []DelegationEvidence{{"code.go:1", report.HeadSHA, "объявление пакета"}}}
+		Evidence: []DelegationEvidence{{Source: "code.go:1", Version: report.HeadSHA, Observation: "объявление пакета"}}}
 	if err := SealDelegation(root, path, report.ID, scopeOf(report), round, []DelegationResult{result}); err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestDelegationRegistrationSurvivesAuditRefresh(t *testing.T) {
 				t.Fatal(err)
 			}
 			result := DelegationResult{DelegationCheck: check, Outcome: "pass",
-				Evidence: []DelegationEvidence{{"code.go:1", report.HeadSHA, "объявление пакета"}}}
+				Evidence: []DelegationEvidence{{Source: "code.go:1", Version: report.HeadSHA, Observation: "объявление пакета"}}}
 			if err := SealDelegation(root, path, report.ID, scopeOf(report), round, []DelegationResult{result}); err != nil {
 				t.Fatal(err)
 			}
@@ -191,7 +191,7 @@ func TestAuditIncludesResolutionOfEachFollowUpInCommit(t *testing.T) {
 	if err := SetDelegation(path, report.ID, scope, round, goals); err != nil {
 		t.Fatal(err)
 	}
-	evidence := []DelegationEvidence{{"code.go:1", scope.HeadSHA, "объявление пакета"}}
+	evidence := []DelegationEvidence{{Source: "code.go:1", Version: scope.HeadSHA, Observation: "объявление пакета"}}
 	results := []DelegationResult{{DelegationCheck: check, Outcome: "pass", Evidence: evidence}}
 	followUp := DelegationFollowUp{Attempt: "attempt-fixture", Goal: "limits", HeadSHA: scope.HeadSHA,
 		Items: []DelegationFollowUpItem{
@@ -239,7 +239,7 @@ func TestAuditIncludesResolutionOfEachFollowUpInCommit(t *testing.T) {
 		t.Fatalf("решения не зафиксированы в коммите: %+v", records)
 	}
 	records[0].Items[1].Resolution = nil
-	if err := verifyDelegationCompletion(checkout, clonedPath, sealed, report); err == nil ||
+	if err := verifyDelegationCompletion(checkout, clonedPath, root, sealed, report); err == nil ||
 		!strings.Contains(err.Error(), "изменились после запечатывания") {
 		t.Fatalf("смысл квитанции изменился без пересчёта хеша: %v", err)
 	}
@@ -261,5 +261,86 @@ func TestUnassignedAuditChecksKeepsPendingObjectInViolatedRule(t *testing.T) {
 	}
 	if len(remainder.Checks) != 1 || remainder.Checks[0] != (DelegationCheck{Rule: rule.ID, Object: "чтение"}) {
 		t.Fatalf("открытая проверка чтения потерялась из-за дефекта записи: %+v", remainder.Checks)
+	}
+}
+
+func TestDelegationRuleLineProofAndCommit(t *testing.T) {
+	root, path := fixture(t)
+	report := completed(t, root, path)
+	scope := scopeOf(report)
+	const ref = "common:RULES.md:3"
+	for _, source := range []string{
+		"common:RULES.architecture.md:3", "project:docs/ARCHITECTURE.md:3", ref,
+	} {
+		evidence, err := CaptureAssignmentEvidence(root, path, scope, DelegationEvidence{
+			Source: source, Version: AssignmentEvidenceVersion(scope, source), Observation: "Проверено правило.",
+		})
+		if err != nil || evidence.RuleLineHash == "" {
+			t.Fatalf("строка подтверждённого источника %s отклонена: %+v %v", source, evidence, err)
+		}
+	}
+	for _, tc := range []struct{ source, version string }{
+		{"common:RULES.architecture.md:99", AssignmentEvidenceVersion(scope, "common:RULES.architecture.md")},
+		{"common:RULES.architecture.md:3", scope.HeadSHA},
+		{"common:RULES.md:5", AssignmentEvidenceVersion(scope, ref)},
+		{"project:docs/STYLEGUIDE.md:1", scope.HeadSHA},
+		{"project:docs/ARCHITECTURE.md:", AssignmentEvidenceVersion(scope, "project:docs/ARCHITECTURE.md")},
+		{"project:docs/ARCHITECTURE.md:0", AssignmentEvidenceVersion(scope, "project:docs/ARCHITECTURE.md")},
+	} {
+		e := DelegationEvidence{Source: tc.source, Version: tc.version, Observation: "Проверено правило."}
+		if err := ValidateAssignmentEvidence(root, path, scope, e); err == nil {
+			t.Fatalf("принята недействительная ссылка %s с версией %s", e.Source, e.Version)
+		}
+	}
+
+	e, err := CaptureAssignmentEvidence(root, path, scope, DelegationEvidence{
+		Source: ref, Version: AssignmentEvidenceVersion(scope, ref), Observation: "Проверена строка правила тестов.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const round = "rule-line"
+	check := DelegationCheck{Rule: "common-tests:TEST-001", Object: "операция"}
+	goals := []DelegationGoal{{ID: "tests", Checks: []DelegationCheck{check}}}
+	if err := SetDelegation(path, report.ID, scope, round, goals); err != nil {
+		t.Fatal(err)
+	}
+	results := []DelegationResult{{DelegationCheck: check, Outcome: "pass", Evidence: []DelegationEvidence{e}}}
+	if err := SealDelegation(root, path, report.ID, scope, round, results); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, root, "add", path)
+	gitT(t, root, "commit", "-qm", "commit review with source line")
+	if err := ValidateAt(root, path, report.ID, "HEAD"); err != nil {
+		t.Fatalf("коммитная проверка потеряла строку правила: %v", err)
+	}
+	current, err := AssignmentScope(root, path, report.ID, scope.BaseSHA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := TransferAssignmentEvidence(root, path, scope, current, e); err != nil || got != e {
+		t.Fatalf("перенос поменял хеш или строку неизменного источника: %+v %v", got, err)
+	}
+
+	file := filepath.Join(os.Getenv("DEVKIT_HOME"), "RULES.md")
+	body, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, file, "# Введение\n"+string(body))
+	shifted, err := AssignmentScope(root, path, report.ID, scope.BaseSHA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if AssignmentEvidenceVersion(shifted, ref) != e.Version {
+		t.Fatal("подготовка изменила хеш раздела правил")
+	}
+	if _, err := TransferAssignmentEvidence(root, path, scope, shifted, e); err == nil ||
+		!strings.Contains(err.Error(), "не подтверждён текст строки") {
+		t.Fatalf("перенос принял сместившуюся строку при прежнем хеше раздела: %v", err)
+	}
+	if err := ValidateAt(root, path, report.ID, "HEAD"); err == nil ||
+		!strings.Contains(err.Error(), "не подтверждён текст строки") {
+		t.Fatalf("коммитная проверка приняла сместившуюся строку: %v", err)
 	}
 }

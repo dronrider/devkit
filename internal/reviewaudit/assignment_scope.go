@@ -303,5 +303,5 @@ func checkDelegationGate(ledgerRoot, code, path string, r, now Report) error {
 	if err := checkDelegationScope(code, path, r.ID, scopeOf(r), scopeOf(now)); err != nil {
 		return err
 	}
-	return verifyDelegationCompletion(code, path, r, now)
+	return verifyDelegationCompletion(code, path, ledgerRoot, r, now)
 }

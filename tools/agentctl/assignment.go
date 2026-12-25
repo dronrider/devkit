@@ -17,7 +17,8 @@ type workAssignment struct {
 }
 
 type assignmentInput struct {
-	Source      string `json:"source"`
-	Version     string `json:"version"`
-	Observation string `json:"observation,omitempty"`
+	Source       string `json:"source"`
+	Version      string `json:"version"`
+	Observation  string `json:"observation,omitempty"`
+	RuleLineHash string `json:"rule_line_hash,omitempty"`
 }

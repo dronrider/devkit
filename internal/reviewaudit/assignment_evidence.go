@@ -2,19 +2,29 @@ package reviewaudit
 
 import (
 	"fmt"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/dronrider/devkit/internal/taskhead"
 )
 
 func ValidateAssignmentEvidence(root, auditPath string, scope DelegationScope, evidence DelegationEvidence) error {
-	sources := delegationEvidenceSources{root: root, auditPath: auditPath, recorded: scope, current: scope}
-	return sources.validate(evidence, nil, DelegationCheck{})
+	_, err := CaptureAssignmentEvidence(root, auditPath, scope, evidence)
+	return err
+}
+
+func CaptureAssignmentEvidence(root, auditPath string, scope DelegationScope, evidence DelegationEvidence) (DelegationEvidence, error) {
+	sources := delegationEvidenceSources{root: root, auditPath: auditPath, standardsStart: root, recorded: scope, current: scope}
+	err := sources.validateEvidence(&evidence, nil, DelegationCheck{}, true)
+	return evidence, err
 }
 
 func TransferAssignmentEvidence(root, auditPath string, old, current DelegationScope, evidence DelegationEvidence) (DelegationEvidence, error) {
-	sources := delegationEvidenceSources{root: root, auditPath: auditPath, recorded: old, current: current}
+	sources := delegationEvidenceSources{root: root, auditPath: auditPath, standardsStart: root, recorded: old, current: current}
 	if err := sources.validate(evidence, nil, DelegationCheck{}); err != nil {
 		return evidence, err
 	}
@@ -22,10 +32,11 @@ func TransferAssignmentEvidence(root, auditPath string, old, current DelegationS
 		if old.BaseSHA != current.BaseSHA {
 			return evidence, fmt.Errorf("сменилась база доказательства %s", evidence.Source)
 		}
-	} else if evidence.Version == old.HeadSHA {
+	} else if !isRuleReference(evidence.Source) && evidence.Version == old.HeadSHA {
 		evidence.Version = current.HeadSHA
 	}
-	return evidence, ValidateAssignmentEvidence(root, auditPath, current, evidence)
+	sources.recorded = current
+	return evidence, sources.validate(evidence, nil, DelegationCheck{})
 }
 
 func FollowUpInputsUnchanged(root string, old, current DelegationScope, evidence []DelegationEvidence) bool {
@@ -33,9 +44,14 @@ func FollowUpInputsUnchanged(root string, old, current DelegationScope, evidence
 		return false
 	}
 	for _, e := range evidence {
-		if strings.HasPrefix(e.Source, "base:") || slices.ContainsFunc(old.Sources, func(source Source) bool {
-			return source.Status == "present" && source.Path == e.Source
-		}) {
+		if strings.HasPrefix(e.Source, "base:") {
+			continue
+		}
+		if isRuleReference(e.Source) {
+			sources := delegationEvidenceSources{root: root, standardsStart: root, recorded: old, current: current}
+			if sources.validate(e, nil, DelegationCheck{}) != nil {
+				return false
+			}
 			continue
 		}
 		sep := strings.LastIndexByte(e.Source, ':')
@@ -51,12 +67,16 @@ func FollowUpInputsUnchanged(root string, old, current DelegationScope, evidence
 }
 
 type delegationEvidenceSources struct {
-	root, auditPath   string
-	recorded, current DelegationScope
-	dirty             map[string]bool
+	root, auditPath, standardsStart string
+	recorded, current               DelegationScope
+	dirty                           map[string]bool
 }
 
 func (s *delegationEvidenceSources) validate(e DelegationEvidence, r *Report, check DelegationCheck) error {
+	return s.validateEvidence(&e, r, check, false)
+}
+
+func (s *delegationEvidenceSources) validateEvidence(e *DelegationEvidence, r *Report, check DelegationCheck, capture bool) error {
 	if strings.TrimSpace(e.Observation) == "" {
 		return fmt.Errorf("нет наблюдения для источника %s", e.Source)
 	}
@@ -75,10 +95,11 @@ func (s *delegationEvidenceSources) validate(e DelegationEvidence, r *Report, ch
 		}
 		return fmt.Errorf("в актуальном отчёте %s нет перенесённого доказательства %v", s.auditPath, check)
 	}
-	for _, source := range s.recorded.Sources {
-		if e.Source == source.Path && source.Status == "present" && e.Version == source.Hash {
-			return nil
-		}
+	if isRuleReference(e.Source) {
+		return s.validateRuleReference(e, capture)
+	}
+	if e.RuleLineHash != "" {
+		return fmt.Errorf("хеш строки допустим у ссылки на источник правил: %s", e.Source)
 	}
 
 	reference, fromBase := strings.CutPrefix(e.Source, "base:")
@@ -113,6 +134,100 @@ func (s *delegationEvidenceSources) validate(e DelegationEvidence, r *Report, ch
 		return nil
 	}
 	return s.checkCurrentFile(e.Source, name, line, mode, blob)
+}
+
+func isRuleReference(ref string) bool {
+	return strings.HasPrefix(ref, "common:") || strings.HasPrefix(ref, "project:")
+}
+
+func assignmentRuleSource(sources []Source, ref string) (Source, string) {
+	for _, source := range sources {
+		if source.Path == ref {
+			return source, ""
+		}
+	}
+	if split := strings.LastIndexByte(ref, ':'); split >= 0 {
+		for _, source := range sources {
+			if source.Path == ref[:split] {
+				return source, ref[split+1:]
+			}
+		}
+	}
+	return Source{}, ""
+}
+
+func AssignmentEvidenceVersion(scope DelegationScope, ref string) string {
+	if strings.HasPrefix(ref, "base:") {
+		return scope.BaseSHA
+	}
+	if source, _ := assignmentRuleSource(scope.Sources, ref); source.Path != "" {
+		return source.Hash
+	}
+	return scope.HeadSHA
+}
+
+func (s *delegationEvidenceSources) validateRuleReference(e *DelegationEvidence, capture bool) error {
+	source, lineText := assignmentRuleSource(s.recorded.Sources, e.Source)
+	if source.Status != "present" || source.Hash != e.Version || !slices.Contains(s.current.Sources, source) {
+		return fmt.Errorf("источник правил %s и его версия отсутствуют среди входов поручения", e.Source)
+	}
+	if source.Path == e.Source {
+		if e.RuleLineHash != "" {
+			return fmt.Errorf("укажите номер строки для хеша строки в %s", e.Source)
+		}
+		return nil
+	}
+	line, err := strconv.Atoi(lineText)
+	if err != nil || line < 1 {
+		return fmt.Errorf("недопустимый номер строки в источнике правил %s", e.Source)
+	}
+	text, err := s.ruleSourceText(source)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(text, "\n")
+	start, end := 0, len(lines)
+	if source.Name == "common-tests" {
+		start, end, err = sectionBounds(lines, testsRuleSection)
+		if err != nil {
+			return err
+		}
+	}
+	if start < 0 || digest(strings.Join(lines[start:end], "\n")) != source.Hash {
+		return fmt.Errorf("текст источника правил %s изменился после поручения", source.Path)
+	}
+	if line <= start || line > end || (line == len(lines) && lines[line-1] == "") {
+		return fmt.Errorf("строка %d вне подтверждённого текста источника %s", line, source.Path)
+	}
+	hash := digest(lines[line-1])
+	if capture && e.RuleLineHash == "" {
+		e.RuleLineHash = hash
+	}
+	if e.RuleLineHash != hash {
+		return fmt.Errorf("не подтверждён текст строки %s", e.Source)
+	}
+	return nil
+}
+
+func (s *delegationEvidenceSources) ruleSourceText(source Source) (string, error) {
+	kind, name, _ := strings.Cut(source.Path, ":")
+	if kind == "project" {
+		_, text, err := nameRuntimeBlob(s.root, s.current.HeadSHA, name)
+		if err != nil {
+			return "", fmt.Errorf("источник правил %s отсутствует в ревизии %s: %w", source.Path, s.current.HeadSHA, err)
+		}
+		return text, nil
+	}
+	home, _ := os.UserHomeDir()
+	standards := taskhead.Devkit(s.standardsStart, home)
+	if standards == "" {
+		return "", fmt.Errorf("не найден чекаут источника правил %s", source.Path)
+	}
+	body, err := os.ReadFile(filepath.Join(standards, filepath.FromSlash(name)))
+	if err != nil {
+		return "", fmt.Errorf("прочитать источник правил %s: %w", source.Path, err)
+	}
+	return string(body), nil
 }
 
 func (s *delegationEvidenceSources) checkCurrentFile(ref, name string, line int, mode, original string) error {

@@ -95,9 +95,11 @@ type acceptedCheck struct {
 }
 
 type activeReview struct {
-	Job     reviewAssignment `json:"job"`
-	Started bool             `json:"started"`
-	Exited  string           `json:"exited,omitempty"`
+	Job           reviewAssignment `json:"job"`
+	Started       bool             `json:"started"`
+	Exited        string           `json:"exited,omitempty"`
+	RejectedReply string           `json:"rejected_reply,omitempty"`
+	ReplyError    string           `json:"reply_error,omitempty"`
 }
 
 type reviewWorkState struct {
@@ -183,7 +185,11 @@ func readReviewJSON(path string, dst any) error {
 		return err
 	}
 	defer f.Close()
-	d := json.NewDecoder(f)
+	return decodeReviewJSON(f, path, dst)
+}
+
+func decodeReviewJSON(r io.Reader, path string, dst any) error {
+	d := json.NewDecoder(r)
 	d.DisallowUnknownFields()
 	if err := d.Decode(dst); err != nil {
 		return fmt.Errorf("%s: %w", path, err)
@@ -195,14 +201,20 @@ func readReviewJSON(path string, dst any) error {
 }
 
 func writeReviewJSON(path string, src any) error {
+	return writeReviewFile(path, func(w io.Writer) error {
+		writer := json.NewEncoder(w)
+		writer.SetIndent("", "  ")
+		return writer.Encode(src)
+	})
+}
+
+func writeReviewFile(path string, write func(io.Writer) error) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".pending-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	writer := json.NewEncoder(f)
-	writer.SetIndent("", "  ")
-	err = errors.Join(writer.Encode(src), f.Close())
+	err = errors.Join(write(f), f.Close())
 	if err != nil {
 		return err
 	}

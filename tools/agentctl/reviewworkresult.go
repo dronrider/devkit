@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -89,20 +93,24 @@ func (r *reviewReply) validate(s reviewStore, job reviewAssignment) error {
 		if len(result.Evidence) == 0 {
 			return fmt.Errorf("нет доказательства по подпроверке %v", result.reviewCheck)
 		}
-		for _, evidence := range result.Evidence {
-			if err := reviewaudit.ValidateAssignmentEvidence(s.tree, s.audit, job.Review.Scope, reviewaudit.DelegationEvidence(evidence)); err != nil {
+		for i, evidence := range result.Evidence {
+			e, err := reviewaudit.CaptureAssignmentEvidence(s.tree, s.audit, job.Review.Scope, reviewaudit.DelegationEvidence(evidence))
+			if err != nil {
 				return fmt.Errorf("подпроверка %v: %w", result.reviewCheck, err)
 			}
+			result.Evidence[i] = assignmentInput(e)
 		}
 	}
 	for _, f := range r.Findings {
 		if strings.TrimSpace(f.Finding) == "" || len(f.Evidence) == 0 {
 			return fmt.Errorf("для попутной находки нужны описание и доказательство")
 		}
-		for _, e := range f.Evidence {
-			if err := reviewaudit.ValidateAssignmentEvidence(s.tree, s.audit, job.Review.Scope, reviewaudit.DelegationEvidence(e)); err != nil {
+		for i, evidence := range f.Evidence {
+			e, err := reviewaudit.CaptureAssignmentEvidence(s.tree, s.audit, job.Review.Scope, reviewaudit.DelegationEvidence(evidence))
+			if err != nil {
 				return fmt.Errorf("находка %q: %w", f.Finding, err)
 			}
+			f.Evidence[i] = assignmentInput(e)
 		}
 	}
 	for _, gap := range r.Gaps {
@@ -141,11 +149,15 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 		}
 		var r reviewReply
 		path := s.replyPath(job.Review.Attempt)
-		if err := readReviewJSON(path, &r); err != nil {
+		raw, err := os.ReadFile(path)
+		if err != nil {
 			return err
 		}
+		if err := decodeReviewJSON(bytes.NewReader(raw), path, &r); err != nil {
+			return s.saveRejectedReply(&state, a, raw, err)
+		}
 		if err := r.validate(s, job); err != nil {
-			return err
+			return s.saveRejectedReply(&state, a, raw, err)
 		}
 		path = filepath.Join(s.dir, job.Review.Attempt+".collected.json")
 		gaps := r.Gaps
@@ -241,6 +253,20 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 	return message, err
 }
 
+func (s reviewStore) saveRejectedReply(state *reviewWorkState, active activeReview, raw []byte, replyErr error) error {
+	name := fmt.Sprintf("%s.rejected-%x.json", active.Job.Review.Attempt, sha256.Sum256(raw))
+	path := filepath.Join(s.dir, name)
+	if err := writeReviewFile(path, func(w io.Writer) error {
+		_, err := w.Write(raw)
+		return err
+	}); err != nil {
+		return errors.Join(replyErr, fmt.Errorf("сохранить отклонённый ответ: %w", err))
+	}
+	active.RejectedReply, active.ReplyError = path, replyErr.Error()
+	state.Active[active.Job.Review.Goal] = active
+	return errors.Join(replyErr, writeReviewJSON(s.statePath(), state))
+}
+
 func (s reviewStore) resolve(job reviewAssignment, owner string, number int, sources []string, reason string) error {
 	if number < 1 || len(sources) == 0 || strings.TrimSpace(reason) == "" {
 		return fmt.Errorf("укажите номер пункта (--item), проверенный источник (--source) и вывод (--reason)")
@@ -266,21 +292,12 @@ func (s reviewStore) resolve(job reviewAssignment, owner string, number int, sou
 		}
 		var proof []reviewaudit.DelegationEvidence
 		for _, source := range sources {
-			version := state.Scope.HeadSHA
-			if strings.HasPrefix(source, "base:") {
-				version = state.Scope.BaseSHA
-			}
-			for _, rule := range state.Scope.Sources {
-				if rule.Path == source {
-					version = rule.Hash
-					break
-				}
-			}
-			e := reviewaudit.DelegationEvidence{Source: source, Version: version, Observation: reason}
-			if err := reviewaudit.ValidateAssignmentEvidence(s.tree, s.audit, state.Scope, e); err != nil {
+			e := reviewaudit.DelegationEvidence{Source: source, Version: reviewaudit.AssignmentEvidenceVersion(state.Scope, source), Observation: reason}
+			verified, err := reviewaudit.CaptureAssignmentEvidence(s.tree, s.audit, state.Scope, e)
+			if err != nil {
 				return fmt.Errorf("решение по пункту %d: %w", number, err)
 			}
-			proof = append(proof, e)
+			proof = append(proof, verified)
 		}
 		followUp.Items[number-1].Resolution = proof
 		if err := reviewaudit.CheckFollowUpResolution(s.audit, followUp.DelegationFollowUp, number); err != nil {
@@ -301,14 +318,17 @@ type reviewProgress struct {
 }
 
 type reviewGoalProgress struct {
-	ID           string                `json:"id"`
-	Question     string                `json:"question"`
-	Dependencies []string              `json:"dependencies,omitempty"`
-	Contracts    []assignmentInput     `json:"contracts,omitempty"`
-	Open         []reviewCheckProgress `json:"open"`
-	Accepted     []acceptedCheck       `json:"accepted"`
-	Assignment   string                `json:"assignment,omitempty"`
-	Event        string                `json:"event,omitempty"`
+	ID            string                `json:"id"`
+	Question      string                `json:"question"`
+	Dependencies  []string              `json:"dependencies,omitempty"`
+	Contracts     []assignmentInput     `json:"contracts,omitempty"`
+	Open          []reviewCheckProgress `json:"open"`
+	Accepted      []acceptedCheck       `json:"accepted"`
+	Assignment    string                `json:"assignment,omitempty"`
+	Event         string                `json:"event,omitempty"`
+	Reply         string                `json:"reply,omitempty"`
+	RejectedReply string                `json:"rejected_reply,omitempty"`
+	ReplyError    string                `json:"reply_error,omitempty"`
 }
 
 type reviewCheckProgress struct {
@@ -341,6 +361,8 @@ func (s reviewStore) resume(owner string) (reviewProgress, error) {
 			if a, ok := state.Active[goal.ID]; ok {
 				current.Assignment = s.jobPath(a.Job.Review.Attempt)
 				current.Event = a.Exited
+				current.Reply = s.replyPath(a.Job.Review.Attempt)
+				current.RejectedReply, current.ReplyError = a.RejectedReply, a.ReplyError
 			}
 			for _, c := range goal.Checks {
 				if e, ok := state.Accepted[c.Key()]; ok {

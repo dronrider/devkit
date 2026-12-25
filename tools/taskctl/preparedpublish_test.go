@@ -820,3 +820,31 @@ func TestPreparedAnswerRejectsMissingReceiptBeforeStaging(t *testing.T) {
 func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (confirmationPlan, error) {
 	return projectConfirmation(root, root, request, false)
 }
+
+func TestDiscardPartialStage(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "partial")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	cause := errors.New("copy failed")
+	if os.Geteuid() != 0 {
+		if err := os.Chmod(parent, 0500); err != nil {
+			t.Fatal(err)
+		}
+		defer os.Chmod(parent, 0700)
+		err := discardPartialStage(dir, cause)
+		if !errors.Is(err, cause) || !errors.Is(err, os.ErrPermission) || !strings.Contains(err.Error(), dir) {
+			t.Fatalf("lost cause or cleanup error: %v", err)
+		}
+		if err := os.Chmod(parent, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := discardPartialStage(dir, cause); err != cause {
+		t.Fatalf("changed cause: %v", err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("partial stage remains: %v", err)
+	}
+}

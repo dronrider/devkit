@@ -248,32 +248,16 @@ def visit(body, imports, sites, values=None, consumer=False):
                 return False
         elif isinstance(stmt, ast.Try):
             if stmt.finalbody:
-                if stmt.handlers or stmt.orelse:
-                    return False
-                # Cleanup can replace a pending return. For the successor,
-                # require ordinary completion of the protected code and
-                # exclude cleanup that can transfer control.
-                protected = {}
-                completes = visit(stmt.body, imports, protected, values, consumer)
-                if consumer:
+                # A use in the try body is evaluated before cleanup. Cleanup can
+                # replace a return or stop execution before the next statement.
+                if consumer and not stmt.handlers and not stmt.orelse:
+                    protected = {}
+                    visit(stmt.body, imports, protected, values, consumer)
                     sites.update((site, context) for site, context in protected.items()
                                  if not isinstance(site, ast.Return))
-                if (not completes
-                        or any(isinstance(site, (ast.Return, ast.Raise, ast.Break, ast.Continue))
-                               for site in scope_nodes(stmt.finalbody))
-                        or not visit(stmt.finalbody, imports, {}, values)):
-                    return False
-            else:
-                completes = visit(stmt.body, imports, sites, values, consumer)
-                # A direct call in a protected return can raise before the
-                # return takes effect. A sole handler has no earlier handler
-                # that could catch the failure first.
-                if consumer and len(stmt.handlers) == 1 and len(stmt.body) == 1:
-                    protected = stmt.body[0]
-                    if isinstance(protected, ast.Return) and isinstance(protected.value, ast.Call):
-                        visit(stmt.handlers[0].body, imports, sites, values, consumer)
-                if not completes or not visit(stmt.orelse, imports, sites, values, consumer):
-                    return False
+                return False
+            if not visit(stmt.body, imports, sites, values, consumer) or not visit(stmt.orelse, imports, sites, values, consumer):
+                return False
         elif isinstance(stmt, ast.For):
             if not iterable_empty(stmt.iter):
                 visit(stmt.body, imports, sites, values, consumer)
@@ -316,9 +300,14 @@ def evaluated(node):
         children = [node.left, node.comparators[0]]
     elif isinstance(node, ast.Call):
         children = [node.func, *node.args, *(kw.value for kw in node.keywords)]
+    elif isinstance(node, ast.JoinedStr):
+        fields = [part for part in node.values if isinstance(part, ast.FormattedValue)]
+        if (len(fields) != 1 or not isinstance(fields[0].value, ast.Name)
+                or fields[0].conversion != -1 or fields[0].format_spec is not None):
+            return
+        children = [fields[0].value]
     elif isinstance(node, (ast.UnaryOp, ast.Attribute, ast.BinOp, ast.Subscript, ast.Slice,
-                           ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred,
-                           ast.JoinedStr, ast.FormattedValue)):
+                           ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred)):
         children = [child for child in ast.iter_child_nodes(node) if isinstance(child, ast.expr)]
     else:
         return
@@ -332,8 +321,12 @@ def consumes(stmt, bound_result=""):
         return [(stmt.test, False)]
     if isinstance(stmt, ast.For):
         return [(stmt.iter, False)]
-    if isinstance(stmt, ast.Raise) and stmt.exc is not None:
-        return [(stmt.exc, False)]
+    if isinstance(stmt, ast.Raise) and stmt.cause is None and isinstance(stmt.exc, ast.Call):
+        call = stmt.exc
+        if (all(kw.arg is not None for kw in call.keywords)
+                and all(isinstance(arg, (ast.Name, ast.Constant))
+                        for arg in [*call.args, *(kw.value for kw in call.keywords)])):
+            return [(call, False)]
     if isinstance(stmt, (ast.Return, ast.AugAssign)) and stmt.value is not None:
         return [(stmt.value, False)]
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):
@@ -382,6 +375,44 @@ def fixed_arguments(function, call, unchanged):
     posonly = {param.arg for param in function.args.posonlyargs}
     bound.update((kw.arg, kw.value) for kw in call.keywords if kw.arg not in posonly)
     return {name: value.value for name, value in bound.items() if name in unchanged and isinstance(value, ast.Constant)}
+
+def local_names_at(function, target):
+    args = function.args
+    parameters = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+
+    def before(body, bound):
+        for stmt in body:
+            if stmt is target:
+                return bound
+            if stmt.lineno <= target.lineno <= stmt.end_lineno:
+                for field in ("body", "orelse"):
+                    branch = getattr(stmt, field, ())
+                    if any(child.lineno <= target.lineno <= child.end_lineno for child in branch):
+                        return before(branch, bound)
+                return set()
+            if isinstance(stmt, ast.Assign):
+                bound = bound | {expr.id for expr in stmt.targets if isinstance(expr, ast.Name)}
+            else:
+                bound = {name for name in bound if not any(binds(node, name) for node in scope_nodes((stmt,)))}
+        return set()
+
+    return before(function.body, parameters)
+
+def direct_raise_reads_result(producer, caller, statement, call):
+    if caller is None or statement.exc is not call:
+        return False
+    params = producer.args
+    if params.defaults or params.kwonlyargs or params.vararg or params.kwarg:
+        return False
+    positional = (*params.posonlyargs, *params.args)
+    keywords = {kw.arg for kw in call.keywords}
+    if (len(call.args) < len(params.posonlyargs) or len(call.args) > len(positional)
+            or len(keywords) != len(call.keywords)
+            or keywords != {arg.arg for arg in positional[len(call.args):]}):
+        return False
+    available = local_names_at(caller, statement)
+    args = [*call.args, *(kw.value for kw in call.keywords)]
+    return all(isinstance(arg, ast.Constant) or isinstance(arg, ast.Name) and arg.id in available for arg in args)
 
 def check(request):
     module = ast.parse(request["source"])
@@ -447,6 +478,8 @@ def check(request):
             else:
                 matches = isinstance(target, ast.Name) and target.id == symbol
             if not matches:
+                return False
+            if isinstance(stmt, ast.Raise) and not direct_raise_reads_result(producer, caller, stmt, node):
                 return False
             if node not in call_returns:
                 values = fixed_arguments(producer, node, unchanged)

@@ -17,11 +17,15 @@ def review(taskctl, executor, cwd, audit_id, request, summary):
         return run_queue(taskctl, executor, cwd, audit_id, request, summary, latest)
     except (OSError, RuntimeError, subprocess.CalledProcessError, ValueError, KeyError, KeyboardInterrupt) as err:
         try:
-            saved = save_partial(taskctl, cwd, audit_id, request, summary, latest, err)
-            print(f"Частичный итог сохранён: {saved}", file=sys.stderr)
+            publish_partial_summary(taskctl, cwd, audit_id, request, summary, latest, err)
         except (OSError, ValueError, KeyError) as save_error:
             print(f"Не удалось сохранить частичный итог: {save_error}", file=sys.stderr)
         raise
+
+
+def publish_partial_summary(taskctl, cwd, audit_id, request, summary, latest, error):
+    saved = save_partial(taskctl, cwd, audit_id, request, summary, latest, error)
+    print(f"Частичный итог сохранён: {saved}", file=sys.stderr)
 
 
 def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
@@ -70,6 +74,11 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
                                                        'observation_needs', 'observation_failures')},
                         ensure_ascii=False, indent=2), "```", ""]
     destination = summary if not summary.exists() else summary.with_name(summary.stem + '.partial' + summary.suffix)
+    write_partial_summary(destination, text)
+    return destination
+
+
+def write_partial_summary(destination, text):
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
@@ -80,7 +89,6 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
     finally:
         if temporary and temporary.exists():
             temporary.unlink()
-    return destination
 
 
 def run_queue(taskctl, executor, cwd, audit_id, request, summary, latest):

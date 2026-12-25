@@ -21,7 +21,7 @@ func publish(root, branch, revision string) error {
 		{"git_branch_fetch", `spec := "refs/heads/" + branch + ":refs/remotes/origin/" + branch`, `run(root, "fetch", "--no-tags", "origin", spec)`, `"refs/remotes/origin/" + branch`, `"refs/heads/" + branch`, "spec"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
-			for _, bad := range []string{"", "direct", "wrapper", "import", "dead", "namespace", "remote", "changed", "command", "target", "source", "extra", "alias", "operation", "shadow", "guard", "mode", "tracking", "suffix", "forced", "extra metadata", "revision", "argument write", "same parameter", "timeout write"} {
+			for _, bad := range []string{"", "direct", "wrapper", "import", "dead", "namespace", "remote", "changed", "command", "target", "source", "extra", "force option", "alias", "operation", "shadow", "guard", "mode", "tracking", "suffix", "forced", "extra metadata", "revision", "argument write", "same parameter", "timeout write"} {
 				code := wrapper + tc.init + "\nif _, err := " + tc.command + "; err != nil { return err }\nreturn nil\n}"
 				command := tc.command
 				word := "publish"
@@ -85,6 +85,9 @@ func publish(root, branch, revision string) error {
 					w.Target = "revision"
 				case "source":
 					w.Value = "branch"
+				case "force option":
+					command = strings.Replace(command, " \"origin\"", " \"--force\", \"origin\"", 1)
+					code = strings.Replace(code, tc.command, command, 1)
 				case "extra":
 					command = strings.Replace(command, `"origin"`, `"origin", "other"`, 1)
 					code = strings.Replace(code, tc.command, command, 1)

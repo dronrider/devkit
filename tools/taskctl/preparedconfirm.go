@@ -393,7 +393,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		defer func() {
 			if err := drafttx.FinishPublication(root, publication); err != nil {
 				if finalErr != nil {
-					finalErr = fmt.Errorf("%v; журнал публикации не снят: %w", finalErr, err)
+					finalErr = fmt.Errorf("%w; журнал публикации не снят: %w", finalErr, err)
 				} else {
 					finalErr = fmt.Errorf("применено, журнал публикации не снят: %w", err)
 				}

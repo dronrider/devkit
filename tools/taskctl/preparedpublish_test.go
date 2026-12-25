@@ -439,8 +439,15 @@ func TestCommitRepeatedAnswerInterruptWorker(t *testing.T) {
 }
 
 func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
-	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
-		t.Run(sig.String(), func(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		sig     syscall.Signal
+		prepare bool
+	}{
+		{"interrupt", syscall.SIGINT, false}, {"terminate", syscall.SIGTERM, false}, {"prepare", syscall.SIGTERM, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sig := tc.sig
 			root := setup(t)
 			gitSetup(t, root)
 			marker := filepath.Join(root, ".git", "probe-ready")
@@ -448,6 +455,28 @@ func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
 			cmd := exec.Command(os.Args[0], "-test.run=^TestCommitRepeatedAnswerInterruptWorker$")
 			cmd.Env = append(os.Environ(), "DK1843_PROBE_ROOT="+root)
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			scratch := t.TempDir()
+			cmd.Env = append(cmd.Env, "TMPDIR="+scratch)
+			if tc.prepare {
+				realGit, err := exec.LookPath("git")
+				if err != nil {
+					t.Fatal(err)
+				}
+				bin := t.TempDir()
+				script := fmt.Sprintf(`#!/bin/sh
+if [ "$3" = hash-object ]; then
+    touch %q
+    sleep 8
+    touch %q
+    exit 1
+fi
+exec %q "$@"
+`, marker, marker+".continued", realGit)
+				if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0755); err != nil {
+					t.Fatal(err)
+				}
+				cmd.Env = append(cmd.Env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			}
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
 			}
@@ -472,6 +501,12 @@ func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
 			}
 			if err := cmd.Wait(); err != nil {
 				t.Fatal(err)
+			}
+			if _, err := os.Stat(marker + ".continued"); !os.IsNotExist(err) {
+				t.Fatal("preparation continued after cancellation")
+			}
+			if dirs, err := filepath.Glob(filepath.Join(scratch, "taskctl-publication-*")); err != nil || len(dirs) != 0 {
+				t.Fatalf("temporary index left: %v, %v", dirs, err)
 			}
 			if _, err := os.Stat(filepath.Join(root, ".git", "index.lock")); !os.IsNotExist(err) {
 				t.Fatalf("lock remains: %v", err)

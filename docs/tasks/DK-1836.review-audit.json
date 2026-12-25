@@ -55,8 +55,8 @@
     ]
   },
   "base_sha": "7a540264b835acb76507372697d8f64b9c572f04",
-  "code_hash": "03082900322aa6b1f74a7598b751ca9121eba2b0be8f76e0519bdcd0b82bb0e0",
-  "head_sha": "c2016572302b65186985a1c0084ad9a7857c6021",
+  "code_hash": "1abbca28d8d97110035030bce7daea26022d00926653ad60a20d2e0e5abc03cd",
+  "head_sha": "04b43affb6e2b315e2e0e700c5a336883b342abb",
   "id": "DK-1836",
   "rules": [
     {
@@ -2344,6 +2344,14 @@
           "reason": "Файл добавляет проверку статических выражений или тестовую фикстуру наблюдения. SQL-запросов и вызовов драйвера нет."
         },
         {
+          "path": "internal/reviewaudit/naming_git_init.go",
+          "reason": "Файл добавляет проверку статических выражений или тестовую фикстуру наблюдения. SQL-запросов и вызовов драйвера нет."
+        },
+        {
+          "path": "internal/reviewaudit/naming_git_init_test.go",
+          "reason": "Файл добавляет проверку статических выражений или тестовую фикстуру наблюдения. SQL-запросов и вызовов драйвера нет."
+        },
+        {
           "path": "internal/reviewaudit/naming_json_stream.go",
           "reason": "Файл добавляет проверку статических выражений или тестовую фикстуру наблюдения. SQL-запросов и вызовов драйвера нет."
         },
@@ -2434,6 +2442,14 @@
         {
           "path": "internal/reviewaudit/naming_write.go",
           "reason": "Проверяются вызовы в синтаксическом дереве Go и локальные тестовые файлы. Операций с драйвером БД нет."
+        },
+        {
+          "path": "internal/reviewaudit/naming_write_root_removal.go",
+          "reason": "Файл добавляет проверку статических выражений или тестовую фикстуру наблюдения. SQL-запросов и вызовов драйвера нет."
+        },
+        {
+          "path": "internal/reviewaudit/naming_write_root_removal_test.go",
+          "reason": "Файл добавляет проверку статических выражений или тестовую фикстуру наблюдения. SQL-запросов и вызовов драйвера нет."
         },
         {
           "path": "internal/reviewaudit/naming_write_test.go",
@@ -22572,17 +22588,50 @@
           "object": "tools/agentctl/attest_service.go:774#runtimeService.removeInterruptedRuns",
           "location": "tools/agentctl/attest_service.go:774",
           "check": "writes",
-          "result": "pending",
-          "observation": "Удаляет через os.Root.RemoveAll только пригодные записи с uid службы и пустым маркером 0600.",
-          "heading": "### Открытые проверки",
-          "kind": "contract",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/agentctl/attest_service.go:803",
-                "text": "Как связать state.RemoveAll(entry.Name()) в цикле с тем же roots и тем же маркером, чтобы доказательство не приписывало удаление других каталогов?"
-              }
-            ]
+          "result": "checked",
+          "observation": "Метод отбирает каталоги с префиксом прогона и числовым суффиксом. Проверяет через Lstat пустой обычный файл-маркер с режимом 0600 и UID службы, затем удаляет ту же запись из открытого корня.",
+          "object_comparison": {
+            "expected": [
+              "Interrupted",
+              "Runs"
+            ],
+            "actual": "entry.Name()",
+            "actual_at": "tools/agentctl/attest_service.go:803",
+            "proof": {
+              "expression": "state.RemoveAll(entry.Name())",
+              "words": [
+                {
+                  "word": "Interrupted",
+                  "role": "condition",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:792",
+                    "quote": "state.Lstat(filepath.Join(entry.Name(), runtimeRunMarker))",
+                    "value": "state.Lstat(filepath.Join(entry.Name(), runtimeRunMarker))",
+                    "text": "Проверяется маркер прогона в том же каталоге, который метод удалит после проверки его атрибутов."
+                  }
+                },
+                {
+                  "word": "Runs",
+                  "role": "object",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:785",
+                    "quote": "strings.CutPrefix(entry.Name(), runtimeRunPrefix)",
+                    "value": "strings.CutPrefix(entry.Name(), runtimeRunPrefix)",
+                    "text": "Имя удаляемой записи имеет префикс прогона, остаток проверяется как беззнаковое число."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Runs",
+            "target": "entry.Name()",
+            "value": "state.RemoveAll(entry.Name())",
+            "write_at": "tools/agentctl/attest_service.go:803",
+            "file": {
+              "role": "destination",
+              "path": "entry.Name()"
+            }
           }
         },
         {
@@ -23118,7 +23167,7 @@
           "word_checks": [
             {
               "word": "check",
-              "location": "internal/reviewaudit/naming_write.go:171",
+              "location": "internal/reviewaudit/naming_write.go:176",
               "meaning": "Отклоняет несовпадающее назначение операции.",
               "fact": "Отклоняет несовпадающее назначение операции.",
               "result": "checked"
@@ -26334,7 +26383,7 @@
               "Mirror"
             ],
             "actual": "path",
-            "actual_at": "tools/agentctl/attest_service_test.go:587",
+            "actual_at": "tools/agentctl/attest_service_test.go:591",
             "proof": {
               "expression": "path",
               "type": "string",
@@ -26343,7 +26392,7 @@
                   "word": "Runtime",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:587",
+                    "location": "tools/agentctl/attest_service_test.go:591",
                     "quote": "return path",
                     "value": "path",
                     "text": "Возвращает физический путь тестового bare-источника после успешного git init."
@@ -26353,7 +26402,7 @@
                   "word": "Mirror",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:587",
+                    "location": "tools/agentctl/attest_service_test.go:591",
                     "quote": "return path",
                     "value": "path",
                     "text": "Возвращает физический путь тестового bare-источника после успешного git init."
@@ -26365,7 +26414,7 @@
           "result_evidence": {
             "word": "Mirror",
             "returned": "path",
-            "return_at": "tools/agentctl/attest_service_test.go:587",
+            "return_at": "tools/agentctl/attest_service_test.go:591",
             "consumer": "Путь передаётся проверке защищённого источника службы.",
             "consumer_at": "tools/agentctl/attest_service_test.go:565",
             "flow": {
@@ -26380,22 +26429,61 @@
           "object": "tools/agentctl/attest_service_test.go:576#initRuntimeMirror",
           "location": "tools/agentctl/attest_service_test.go:576",
           "check": "writes",
-          "result": "pending",
-          "observation": "Исполняет git init --bare в каноническом временном каталоге и возвращает этот путь.",
-          "heading": "### Открытые проверки",
-          "kind": "contract",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/agentctl/attest_service_test.go:582",
-                "text": "Какие файлы bare-репозитория появляются по path после успешного git init и какие из них читает checkRuntimeMirror?"
+          "result": "checked",
+          "observation": "Системный Git создаёт bare-зеркало во временном каталоге. Тест проверяет результат того же запуска, читает HEAD из этого каталога и сверяет префикс символической ссылки перед возвратом пути.",
+          "object_comparison": {
+            "expected": [
+              "Runtime",
+              "Mirror"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_service_test.go:582",
+            "proof": {
+              "expression": "exec.Command(\"/usr/bin/git\", \"init\", \"-q\", \"--bare\", \"--template=\", \"--\", path)",
+              "words": [
+                {
+                  "word": "Runtime",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service_test.go:582",
+                    "quote": "cmd := exec.Command(\"/usr/bin/git\", \"init\", \"-q\", \"--bare\", \"--template=\", \"--\", path)",
+                    "value": "path",
+                    "text": "Системный Git создаёт bare-зеркало во временном каталоге. Тест проверяет результат того же запуска, читает HEAD из этого каталога и сверяет префикс символической ссылки перед возвратом пути."
+                  }
+                },
+                {
+                  "word": "Mirror",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service_test.go:582",
+                    "quote": "cmd := exec.Command(\"/usr/bin/git\", \"init\", \"-q\", \"--bare\", \"--template=\", \"--\", path)",
+                    "value": "path",
+                    "text": "Системный Git создаёт bare-зеркало во временном каталоге. Тест проверяет результат того же запуска, читает HEAD из этого каталога и сверяет префикс символической ссылки перед возвратом пути."
+                  }
+                }
+              ],
+              "effect": {
+                "kind": "git_bare_init",
+                "open_at": "tools/agentctl/attest_service_test.go:584",
+                "path": "path",
+                "use": {
+                  "declaration": "tools/agentctl/attest_service_test.go:576",
+                  "at": "tools/agentctl/attest_service_test.go:587",
+                  "expression": "os.ReadFile(filepath.Join(path, \"HEAD\"))"
+                }
               }
-            ]
+            }
+          },
+          "write_evidence": {
+            "word": "Mirror",
+            "target": "path",
+            "value": "\"--bare\"",
+            "write_at": "tools/agentctl/attest_service_test.go:582"
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
-          "location": "tools/agentctl/attest_service_test.go:590",
+          "object": "tools/agentctl/attest_service_test.go:594#TestAttestSetupKeepsExistingAdministratorFile",
+          "location": "tools/agentctl/attest_service_test.go:594",
           "check": "meaning",
           "result": "checked",
           "observation": "Проверяет создание согласованной настройки, идемпотентный повтор и отказ замены другими байтами.",
@@ -26403,49 +26491,49 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:590",
+              "location": "tools/agentctl/attest_service_test.go:594",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:590",
+              "location": "tools/agentctl/attest_service_test.go:594",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Setup",
-              "location": "tools/agentctl/attest_service_test.go:609",
+              "location": "tools/agentctl/attest_service_test.go:613",
               "meaning": "Сохранение ранее созданной настройки",
               "fact": "Попытка записать replacement отклоняется.",
               "result": "checked"
             },
             {
               "word": "Keeps",
-              "location": "tools/agentctl/attest_service_test.go:609",
+              "location": "tools/agentctl/attest_service_test.go:613",
               "meaning": "Сохранение ранее созданной настройки",
               "fact": "Попытка записать replacement отклоняется.",
               "result": "checked"
             },
             {
               "word": "Existing",
-              "location": "tools/agentctl/attest_service_test.go:612",
+              "location": "tools/agentctl/attest_service_test.go:616",
               "meaning": "Существующий административный файл настройки",
               "fact": "После отказа файл local.service читается с прежним содержимым approved.",
               "result": "checked"
             },
             {
               "word": "Administrator",
-              "location": "tools/agentctl/attest_service_test.go:612",
+              "location": "tools/agentctl/attest_service_test.go:616",
               "meaning": "Существующий административный файл настройки",
               "fact": "После отказа файл local.service читается с прежним содержимым approved.",
               "result": "checked"
             },
             {
               "word": "File",
-              "location": "tools/agentctl/attest_service_test.go:612",
+              "location": "tools/agentctl/attest_service_test.go:616",
               "meaning": "Существующий административный файл настройки",
               "fact": "После отказа файл local.service читается с прежним содержимым approved.",
               "result": "checked"
@@ -26453,15 +26541,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
-          "location": "tools/agentctl/attest_service_test.go:590",
+          "object": "tools/agentctl/attest_service_test.go:594#TestAttestSetupKeepsExistingAdministratorFile",
+          "location": "tools/agentctl/attest_service_test.go:594",
           "check": "result",
           "result": "not_applicable",
           "observation": "Точка запуска Go-теста имеет сигнатуру без возвращаемых значений. Проверяемые утверждения сообщаются через testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
-          "location": "tools/agentctl/attest_service_test.go:590",
+          "object": "tools/agentctl/attest_service_test.go:594#TestAttestSetupKeepsExistingAdministratorFile",
+          "location": "tools/agentctl/attest_service_test.go:594",
           "check": "writes",
           "result": "checked",
           "observation": "Первая установка публикует local.service через os.Link. Тест проверяет идентичность файла сразу после повтора с теми же байтами, а затем проверяет исходные байты и идентичность после отказа заменить настройку.",
@@ -26563,7 +26651,7 @@
             },
             "calls": [
               {
-                "at": "tools/agentctl/attest_service_test.go:596",
+                "at": "tools/agentctl/attest_service_test.go:600",
                 "declaration": "tools/agentctl/attest_setup.go:251",
                 "bindings": [
                   {
@@ -37282,18 +37370,18 @@
             "returned": "fmt.Errorf(\"не удалось %s, проверьте каталог состояния службы: %w\", action, err)",
             "return_at": "tools/agentctl/attest_service.go:403",
             "consumer": "Формирует ошибку файловой операции наблюдателя с контекстом и причиной без внутреннего пути. Тест читает её через errors.Is.",
-            "consumer_at": "tools/agentctl/attest_service_test.go:658",
+            "consumer_at": "tools/agentctl/attest_service_test.go:662",
             "flow": {
-              "caller": "tools/agentctl/attest_service_test.go:651",
-              "call_at": "tools/agentctl/attest_service_test.go:657",
+              "caller": "tools/agentctl/attest_service_test.go:655",
+              "call_at": "tools/agentctl/attest_service_test.go:661",
               "value": "err",
               "use_expression": "errors.Is(err, os.ErrPermission)"
             }
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
-          "location": "tools/agentctl/attest_service_test.go:621",
+          "object": "tools/agentctl/attest_service_test.go:625#TestAttestObservePreservesTemporaryDirectoryFailure",
+          "location": "tools/agentctl/attest_service_test.go:625",
           "check": "meaning",
           "result": "checked",
           "observation": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
@@ -37301,49 +37389,49 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:637",
+              "location": "tools/agentctl/attest_service_test.go:641",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:637",
+              "location": "tools/agentctl/attest_service_test.go:641",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Observe",
-              "location": "tools/agentctl/attest_service_test.go:637",
+              "location": "tools/agentctl/attest_service_test.go:641",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Preserves",
-              "location": "tools/agentctl/attest_service_test.go:637",
+              "location": "tools/agentctl/attest_service_test.go:641",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Temporary",
-              "location": "tools/agentctl/attest_service_test.go:637",
+              "location": "tools/agentctl/attest_service_test.go:641",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Directory",
-              "location": "tools/agentctl/attest_service_test.go:637",
+              "location": "tools/agentctl/attest_service_test.go:641",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Failure",
-              "location": "tools/agentctl/attest_service_test.go:637",
+              "location": "tools/agentctl/attest_service_test.go:641",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
@@ -37351,15 +37439,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
-          "location": "tools/agentctl/attest_service_test.go:621",
+          "object": "tools/agentctl/attest_service_test.go:625#TestAttestObservePreservesTemporaryDirectoryFailure",
+          "location": "tools/agentctl/attest_service_test.go:625",
           "check": "result",
           "result": "not_applicable",
           "observation": "Go-тест не возвращает значения. Итог проверки передаётся в testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
-          "location": "tools/agentctl/attest_service_test.go:621",
+          "object": "tools/agentctl/attest_service_test.go:625#TestAttestObservePreservesTemporaryDirectoryFailure",
+          "location": "tools/agentctl/attest_service_test.go:625",
           "check": "writes",
           "result": "checked",
           "observation": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются.",
@@ -37374,14 +37462,14 @@
               "Failure"
             ],
             "actual": "brokenState",
-            "actual_at": "tools/agentctl/attest_service_test.go:628",
+            "actual_at": "tools/agentctl/attest_service_test.go:632",
             "proof": {
               "words": [
                 {
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:628",
+                    "location": "tools/agentctl/attest_service_test.go:632",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37391,7 +37479,7 @@
                   "word": "Attest",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:628",
+                    "location": "tools/agentctl/attest_service_test.go:632",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37401,7 +37489,7 @@
                   "word": "Observe",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:628",
+                    "location": "tools/agentctl/attest_service_test.go:632",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37411,7 +37499,7 @@
                   "word": "Preserves",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:628",
+                    "location": "tools/agentctl/attest_service_test.go:632",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37421,7 +37509,7 @@
                   "word": "Temporary",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:628",
+                    "location": "tools/agentctl/attest_service_test.go:632",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37431,7 +37519,7 @@
                   "word": "Directory",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:628",
+                    "location": "tools/agentctl/attest_service_test.go:632",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37441,7 +37529,7 @@
                   "word": "Failure",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:628",
+                    "location": "tools/agentctl/attest_service_test.go:632",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37454,7 +37542,7 @@
             "word": "Failure",
             "target": "brokenState",
             "value": "nil",
-            "write_at": "tools/agentctl/attest_service_test.go:628",
+            "write_at": "tools/agentctl/attest_service_test.go:632",
             "calls": [],
             "file": {
               "path": "brokenState",
@@ -37463,8 +37551,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
-          "location": "tools/agentctl/attest_service_test.go:651",
+          "object": "tools/agentctl/attest_service_test.go:655#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+          "location": "tools/agentctl/attest_service_test.go:655",
           "check": "meaning",
           "result": "checked",
           "observation": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
@@ -37472,63 +37560,63 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:654",
+              "location": "tools/agentctl/attest_service_test.go:658",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Runtime",
-              "location": "tools/agentctl/attest_service_test.go:654",
+              "location": "tools/agentctl/attest_service_test.go:658",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Run",
-              "location": "tools/agentctl/attest_service_test.go:654",
+              "location": "tools/agentctl/attest_service_test.go:658",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Filesystem",
-              "location": "tools/agentctl/attest_service_test.go:654",
+              "location": "tools/agentctl/attest_service_test.go:658",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Error",
-              "location": "tools/agentctl/attest_service_test.go:654",
+              "location": "tools/agentctl/attest_service_test.go:658",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Preserves",
-              "location": "tools/agentctl/attest_service_test.go:654",
+              "location": "tools/agentctl/attest_service_test.go:658",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Cause",
-              "location": "tools/agentctl/attest_service_test.go:654",
+              "location": "tools/agentctl/attest_service_test.go:658",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Without",
-              "location": "tools/agentctl/attest_service_test.go:654",
+              "location": "tools/agentctl/attest_service_test.go:658",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Path",
-              "location": "tools/agentctl/attest_service_test.go:654",
+              "location": "tools/agentctl/attest_service_test.go:658",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
@@ -37536,15 +37624,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
-          "location": "tools/agentctl/attest_service_test.go:651",
+          "object": "tools/agentctl/attest_service_test.go:655#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+          "location": "tools/agentctl/attest_service_test.go:655",
           "check": "result",
           "result": "not_applicable",
           "observation": "Go-тест не возвращает значения. Итог проверки передаётся в testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
-          "location": "tools/agentctl/attest_service_test.go:651",
+          "object": "tools/agentctl/attest_service_test.go:655#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+          "location": "tools/agentctl/attest_service_test.go:655",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Тест передаёт строковый литерал как синтетический путь. Временные файлы, каталоги и процессы ему не нужны."
@@ -38604,8 +38692,8 @@
           "observation": "Меняет локальную ссылку fn на следующий узел AST. Исходник и отчёт только читаются."
         },
         {
-          "object": "internal/reviewaudit/naming_write.go:255#nameCreatedDirectory",
-          "location": "internal/reviewaudit/naming_write.go:255",
+          "object": "internal/reviewaudit/naming_write.go:260#nameCreatedDirectory",
+          "location": "internal/reviewaudit/naming_write.go:260",
           "check": "meaning",
           "result": "checked",
           "observation": "Выбирает из присваивания локальное имя пути, возвращённого os.MkdirTemp.",
@@ -38613,21 +38701,21 @@
           "word_checks": [
             {
               "word": "name",
-              "location": "internal/reviewaudit/naming_write.go:263",
+              "location": "internal/reviewaudit/naming_write.go:268",
               "meaning": "Берёт имя из первого результата присваивания.",
               "fact": "Берёт имя из первого результата присваивания.",
               "result": "checked"
             },
             {
               "word": "Created",
-              "location": "internal/reviewaudit/naming_write.go:260",
+              "location": "internal/reviewaudit/naming_write.go:265",
               "meaning": "Проверяет, что результат приходит из приложенного вызова создания.",
               "fact": "Проверяет, что результат приходит из приложенного вызова создания.",
               "result": "checked"
             },
             {
               "word": "Directory",
-              "location": "internal/reviewaudit/naming_write.go:264",
+              "location": "internal/reviewaudit/naming_write.go:269",
               "meaning": "Путь созданного каталога должен быть сохранён в именованную переменную.",
               "fact": "Путь созданного каталога должен быть сохранён в именованную переменную.",
               "result": "checked"
@@ -38635,8 +38723,8 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_write.go:255#nameCreatedDirectory",
-          "location": "internal/reviewaudit/naming_write.go:255",
+          "object": "internal/reviewaudit/naming_write.go:260#nameCreatedDirectory",
+          "location": "internal/reviewaudit/naming_write.go:260",
           "check": "result",
           "result": "checked",
           "observation": "Возвращает AST-идентификатор пути из первого результата назначения os.MkdirTemp. Если путь отброшен или вызов не является прямой правой частью объявления, возвращает nil.",
@@ -38647,7 +38735,7 @@
               "Directory"
             ],
             "actual": "dir",
-            "actual_at": "internal/reviewaudit/naming_write.go:267",
+            "actual_at": "internal/reviewaudit/naming_write.go:272",
             "proof": {
               "expression": "dir",
               "type": "ast.Expr",
@@ -38656,7 +38744,7 @@
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_write.go:267",
+                    "location": "internal/reviewaudit/naming_write.go:272",
                     "quote": "return dir",
                     "value": "dir",
                     "text": "Возвращает AST-идентификатор пути из первого результата назначения os.MkdirTemp. Если путь отброшен или вызов не является прямой правой частью объявления, возвращает nil."
@@ -38666,7 +38754,7 @@
                   "word": "Created",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_write.go:267",
+                    "location": "internal/reviewaudit/naming_write.go:272",
                     "quote": "return dir",
                     "value": "dir",
                     "text": "Возвращает AST-идентификатор пути из первого результата назначения os.MkdirTemp. Если путь отброшен или вызов не является прямой правой частью объявления, возвращает nil."
@@ -38676,7 +38764,7 @@
                   "word": "Directory",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_write.go:267",
+                    "location": "internal/reviewaudit/naming_write.go:272",
                     "quote": "return dir",
                     "value": "dir",
                     "text": "Возвращает AST-идентификатор пути из первого результата назначения os.MkdirTemp. Если путь отброшен или вызов не является прямой правой частью объявления, возвращает nil."
@@ -38688,27 +38776,27 @@
           "result_evidence": {
             "word": "Directory",
             "returned": "dir. Возвращает AST-идентификатор пути из первого результата назначения os.MkdirTemp. Если путь отброшен или вызов не является прямой правой частью объявления, возвращает nil.",
-            "return_at": "internal/reviewaudit/naming_write.go:267",
+            "return_at": "internal/reviewaudit/naming_write.go:272",
             "consumer": "Проверка принимает путь как фактический аргумент цели, отвергая ссылку на родительский каталог.",
-            "consumer_at": "internal/reviewaudit/naming_write.go:129",
+            "consumer_at": "internal/reviewaudit/naming_write.go:134",
             "flow": {
               "caller": "internal/reviewaudit/naming_write.go:13",
-              "call_at": "internal/reviewaudit/naming_write.go:128",
+              "call_at": "internal/reviewaudit/naming_write.go:133",
               "value": "path",
               "use_expression": "path"
             }
           }
         },
         {
-          "object": "internal/reviewaudit/naming_write.go:255#nameCreatedDirectory",
-          "location": "internal/reviewaudit/naming_write.go:255",
+          "object": "internal/reviewaudit/naming_write.go:260#nameCreatedDirectory",
+          "location": "internal/reviewaudit/naming_write.go:260",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Только читает уже разобранное присваивание и возвращает его идентификатор."
         },
         {
-          "object": "internal/reviewaudit/naming_write.go:270#queryGoSource.nameExclusiveFileCreation",
-          "location": "internal/reviewaudit/naming_write.go:270",
+          "object": "internal/reviewaudit/naming_write.go:275#queryGoSource.nameExclusiveFileCreation",
+          "location": "internal/reviewaudit/naming_write.go:275",
           "check": "meaning",
           "result": "checked",
           "observation": "Подтверждает открытие только нового файла в режиме записи.",
@@ -38716,28 +38804,28 @@
           "word_checks": [
             {
               "word": "name",
-              "location": "internal/reviewaudit/naming_write.go:272",
+              "location": "internal/reviewaudit/naming_write.go:277",
               "meaning": "Проверяет набор флагов стандартного пакета os в переданном выражении.",
               "fact": "Проверяет набор флагов стандартного пакета os в переданном выражении.",
               "result": "checked"
             },
             {
               "word": "Exclusive",
-              "location": "internal/reviewaudit/naming_write.go:272",
+              "location": "internal/reviewaudit/naming_write.go:277",
               "meaning": "Требует флаг эксклюзивного создания O_EXCL.",
               "fact": "Требует флаг эксклюзивного создания O_EXCL.",
               "result": "checked"
             },
             {
               "word": "File",
-              "location": "internal/reviewaudit/naming_write.go:271",
+              "location": "internal/reviewaudit/naming_write.go:276",
               "meaning": "Поддерживает оба режима записи файлового дескриптора.",
               "fact": "Поддерживает оба режима записи файлового дескриптора.",
               "result": "checked"
             },
             {
               "word": "Creation",
-              "location": "internal/reviewaudit/naming_write.go:270",
+              "location": "internal/reviewaudit/naming_write.go:275",
               "meaning": "Операция проверяет пару O_CREATE и O_EXCL, обязательную для создания нового файла.",
               "fact": "Операция проверяет пару O_CREATE и O_EXCL, обязательную для создания нового файла.",
               "result": "checked"
@@ -38745,8 +38833,8 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_write.go:270#queryGoSource.nameExclusiveFileCreation",
-          "location": "internal/reviewaudit/naming_write.go:270",
+          "object": "internal/reviewaudit/naming_write.go:275#queryGoSource.nameExclusiveFileCreation",
+          "location": "internal/reviewaudit/naming_write.go:275",
           "check": "result",
           "result": "checked",
           "observation": "Возвращает true, когда одному набору флагов соответствует режим O_WRONLY или O_RDWR с O_CREATE и O_EXCL. Для остальных выражений возвращает false.",
@@ -38758,7 +38846,7 @@
               "Creation"
             ],
             "actual": "true",
-            "actual_at": "internal/reviewaudit/naming_write.go:273",
+            "actual_at": "internal/reviewaudit/naming_write.go:278",
             "proof": {
               "expression": "true",
               "type": "bool",
@@ -38767,7 +38855,7 @@
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_write.go:272",
+                    "location": "internal/reviewaudit/naming_write.go:277",
                     "quote": "if g.namePackageBitFlags(fn, flags, \"os\", []string{\"O_CREATE\", \"O_EXCL\", mode}, nil) {",
                     "value": "g.namePackageBitFlags(fn, flags, \"os\", []string{\"O_CREATE\", \"O_EXCL\", mode}, nil)",
                     "text": "Возвращает true, когда одному набору флагов соответствует режим O_WRONLY или O_RDWR с O_CREATE и O_EXCL. Для остальных выражений возвращает false."
@@ -38777,7 +38865,7 @@
                   "word": "Exclusive",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_write.go:272",
+                    "location": "internal/reviewaudit/naming_write.go:277",
                     "quote": "if g.namePackageBitFlags(fn, flags, \"os\", []string{\"O_CREATE\", \"O_EXCL\", mode}, nil) {",
                     "value": "g.namePackageBitFlags(fn, flags, \"os\", []string{\"O_CREATE\", \"O_EXCL\", mode}, nil)",
                     "text": "Возвращает true, когда одному набору флагов соответствует режим O_WRONLY или O_RDWR с O_CREATE и O_EXCL. Для остальных выражений возвращает false."
@@ -38787,7 +38875,7 @@
                   "word": "File",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_write.go:272",
+                    "location": "internal/reviewaudit/naming_write.go:277",
                     "quote": "if g.namePackageBitFlags(fn, flags, \"os\", []string{\"O_CREATE\", \"O_EXCL\", mode}, nil) {",
                     "value": "g.namePackageBitFlags(fn, flags, \"os\", []string{\"O_CREATE\", \"O_EXCL\", mode}, nil)",
                     "text": "Возвращает true, когда одному набору флагов соответствует режим O_WRONLY или O_RDWR с O_CREATE и O_EXCL. Для остальных выражений возвращает false."
@@ -38797,7 +38885,7 @@
                   "word": "Creation",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_write.go:272",
+                    "location": "internal/reviewaudit/naming_write.go:277",
                     "quote": "if g.namePackageBitFlags(fn, flags, \"os\", []string{\"O_CREATE\", \"O_EXCL\", mode}, nil) {",
                     "value": "g.namePackageBitFlags(fn, flags, \"os\", []string{\"O_CREATE\", \"O_EXCL\", mode}, nil)",
                     "text": "Возвращает true, когда одному набору флагов соответствует режим O_WRONLY или O_RDWR с O_CREATE и O_EXCL. Для остальных выражений возвращает false."
@@ -38809,20 +38897,20 @@
           "result_evidence": {
             "word": "Creation",
             "returned": "true. Возвращает true, когда одному набору флагов соответствует режим O_WRONLY или O_RDWR с O_CREATE и O_EXCL. Для остальных выражений возвращает false.",
-            "return_at": "internal/reviewaudit/naming_write.go:273",
+            "return_at": "internal/reviewaudit/naming_write.go:278",
             "consumer": "Проверка запрещает засчитывать обычное открытие файла как создание маркера.",
-            "consumer_at": "internal/reviewaudit/naming_write.go:142",
+            "consumer_at": "internal/reviewaudit/naming_write.go:147",
             "flow": {
               "caller": "internal/reviewaudit/naming_write.go:13",
-              "call_at": "internal/reviewaudit/naming_write.go:142",
+              "call_at": "internal/reviewaudit/naming_write.go:147",
               "value": "",
               "use_expression": "operation == \"OpenFile\" \u0026\u0026 (path == nil || !g.nameExclusiveFileCreation(fn, write.Args[1]))"
             }
           }
         },
         {
-          "object": "internal/reviewaudit/naming_write.go:270#queryGoSource.nameExclusiveFileCreation",
-          "location": "internal/reviewaudit/naming_write.go:270",
+          "object": "internal/reviewaudit/naming_write.go:275#queryGoSource.nameExclusiveFileCreation",
+          "location": "internal/reviewaudit/naming_write.go:275",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Вычисляет только логическое условие для выражения AST. Файл не открывает."
@@ -39641,7 +39729,7 @@
             },
             {
               "word": "Name",
-              "location": "internal/reviewaudit/naming_system_write.go:74",
+              "location": "internal/reviewaudit/naming_system_write.go:76",
               "meaning": "Сверяет объект операции со словами проверяемого имени.",
               "fact": "Сверяет объект операции со словами проверяемого имени.",
               "result": "checked"
@@ -48767,6 +48855,2046 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:10#queryGoSource.checkNameBareGitInit",
+          "location": "internal/reviewaudit/naming_git_init.go:10",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+          "symbol": "checkNameBareGitInit",
+          "word_checks": [
+            {
+              "word": "check",
+              "location": "internal/reviewaudit/naming_git_init.go:10",
+              "meaning": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "fact": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_git_init.go:10",
+              "meaning": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "fact": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "result": "checked"
+            },
+            {
+              "word": "Bare",
+              "location": "internal/reviewaudit/naming_git_init.go:10",
+              "meaning": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "fact": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "result": "checked"
+            },
+            {
+              "word": "Git",
+              "location": "internal/reviewaudit/naming_git_init.go:10",
+              "meaning": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "fact": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "result": "checked"
+            },
+            {
+              "word": "Init",
+              "location": "internal/reviewaudit/naming_git_init.go:10",
+              "meaning": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "fact": "Проверяет создание bare-зеркала системным Git во временном каталоге. Связывает аргумент директории, запуск и чтение HEAD перед возвратом того же пути.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:10#queryGoSource.checkNameBareGitInit",
+          "location": "internal/reviewaudit/naming_git_init.go:10",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Функция возвращает техническую ошибку проверки."
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:10#queryGoSource.checkNameBareGitInit",
+          "location": "internal/reviewaudit/naming_git_init.go:10",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Валидатор читает синтаксическое дерево. Команда Git анализируется как исходный текст."
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:75#queryGoSource.nameBareGitRoot",
+          "location": "internal/reviewaudit/naming_git_init.go:75",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+          "symbol": "nameBareGitRoot",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_git_init.go:75",
+              "meaning": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+              "fact": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+              "result": "checked"
+            },
+            {
+              "word": "Bare",
+              "location": "internal/reviewaudit/naming_git_init.go:75",
+              "meaning": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+              "fact": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+              "result": "checked"
+            },
+            {
+              "word": "Git",
+              "location": "internal/reviewaudit/naming_git_init.go:75",
+              "meaning": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+              "fact": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_git_init.go:75",
+              "meaning": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+              "fact": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:75#queryGoSource.nameBareGitRoot",
+          "location": "internal/reviewaudit/naming_git_init.go:75",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Булев признак вычисляется чтением узлов синтаксического дерева."
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:75#queryGoSource.nameBareGitRoot",
+          "location": "internal/reviewaudit/naming_git_init.go:75",
+          "check": "result",
+          "result": "checked",
+          "observation": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Bare",
+              "Git",
+              "Root"
+            ],
+            "actual": "ok \u0026\u0026 check.Init == nil \u0026\u0026 named \u0026\u0026 g.nameFlockNilComparison(fn, check.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(check, tester)",
+            "actual_at": "internal/reviewaudit/naming_git_init.go:104",
+            "proof": {
+              "expression": "ok \u0026\u0026 check.Init == nil \u0026\u0026 named \u0026\u0026 g.nameFlockNilComparison(fn, check.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(check, tester)",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:104",
+                    "quote": "return ok \u0026\u0026 check.Init == nil \u0026\u0026 named \u0026\u0026 g.nameFlockNilComparison(fn, check.Cond, errID.Obj, token.NEQ) \u0026\u0026",
+                    "value": "ok",
+                    "text": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды."
+                  }
+                },
+                {
+                  "word": "Bare",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:104",
+                    "quote": "return ok \u0026\u0026 check.Init == nil \u0026\u0026 named \u0026\u0026 g.nameFlockNilComparison(fn, check.Cond, errID.Obj, token.NEQ) \u0026\u0026",
+                    "value": "ok",
+                    "text": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды."
+                  }
+                },
+                {
+                  "word": "Git",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:104",
+                    "quote": "return ok \u0026\u0026 check.Init == nil \u0026\u0026 named \u0026\u0026 g.nameFlockNilComparison(fn, check.Cond, errID.Obj, token.NEQ) \u0026\u0026",
+                    "value": "ok",
+                    "text": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:104",
+                    "quote": "return ok \u0026\u0026 check.Init == nil \u0026\u0026 named \u0026\u0026 g.nameFlockNilComparison(fn, check.Cond, errID.Obj, token.NEQ) \u0026\u0026",
+                    "value": "ok",
+                    "text": "Новый корень должен происходить из TempDir того же теста. Проверка ошибки непосредственно предшествует созданию команды."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Root",
+            "returned": "ok \u0026\u0026 check.Init == nil \u0026\u0026 named \u0026\u0026 g.nameFlockNilComparison(fn, check.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(check, tester)",
+            "return_at": "internal/reviewaudit/naming_git_init.go:104",
+            "consumer": "checkNameBareGitInit",
+            "consumer_at": "internal/reviewaudit/naming_git_init.go:45",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_git_init.go:10",
+              "call_at": "internal/reviewaudit/naming_git_init.go:45",
+              "use_expression": "!g.nameBareGitRoot(fn, bind, root, tester)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:108#queryGoSource.nameBareGitRun",
+          "location": "internal/reviewaudit/naming_git_init.go:108",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+          "symbol": "nameBareGitRun",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_git_init.go:108",
+              "meaning": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+              "fact": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+              "result": "checked"
+            },
+            {
+              "word": "Bare",
+              "location": "internal/reviewaudit/naming_git_init.go:108",
+              "meaning": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+              "fact": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+              "result": "checked"
+            },
+            {
+              "word": "Git",
+              "location": "internal/reviewaudit/naming_git_init.go:108",
+              "meaning": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+              "fact": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+              "result": "checked"
+            },
+            {
+              "word": "Run",
+              "location": "internal/reviewaudit/naming_git_init.go:108",
+              "meaning": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+              "fact": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:108#queryGoSource.nameBareGitRun",
+          "location": "internal/reviewaudit/naming_git_init.go:108",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Булев признак вычисляется чтением узлов синтаксического дерева."
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:108#queryGoSource.nameBareGitRun",
+          "location": "internal/reviewaudit/naming_git_init.go:108",
+          "check": "result",
+          "result": "checked",
+          "observation": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Bare",
+              "Git",
+              "Run"
+            ],
+            "actual": "ok \u0026\u0026 g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(guard, tester)",
+            "actual_at": "internal/reviewaudit/naming_git_init.go:119",
+            "proof": {
+              "expression": "ok \u0026\u0026 g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(guard, tester)",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:119",
+                    "quote": "return ok \u0026\u0026 g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(guard, tester)",
+                    "value": "ok",
+                    "text": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput."
+                  }
+                },
+                {
+                  "word": "Bare",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:119",
+                    "quote": "return ok \u0026\u0026 g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(guard, tester)",
+                    "value": "ok",
+                    "text": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput."
+                  }
+                },
+                {
+                  "word": "Git",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:119",
+                    "quote": "return ok \u0026\u0026 g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(guard, tester)",
+                    "value": "ok",
+                    "text": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput."
+                  }
+                },
+                {
+                  "word": "Run",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:119",
+                    "quote": "return ok \u0026\u0026 g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(guard, tester)",
+                    "value": "ok",
+                    "text": "Проверяет запуск того же объекта команды и обязательную остановку теста при ошибке CombinedOutput."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Run",
+            "returned": "ok \u0026\u0026 g.nameFlockNilComparison(fn, guard.Cond, errID.Obj, token.NEQ) \u0026\u0026 nameBareGitTestStops(guard, tester)",
+            "return_at": "internal/reviewaudit/naming_git_init.go:119",
+            "consumer": "checkNameBareGitInit",
+            "consumer_at": "internal/reviewaudit/naming_git_init.go:49",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_git_init.go:10",
+              "call_at": "internal/reviewaudit/naming_git_init.go:49",
+              "use_expression": "!ok || !g.nameBareGitRun(fn, start, bind.Lhs[0], tester, effect.OpenAt)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:122#queryGoSource.nameBareGitHeadCheck",
+          "location": "internal/reviewaudit/naming_git_init.go:122",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+          "symbol": "nameBareGitHeadCheck",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_git_init.go:122",
+              "meaning": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "fact": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "result": "checked"
+            },
+            {
+              "word": "Bare",
+              "location": "internal/reviewaudit/naming_git_init.go:122",
+              "meaning": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "fact": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "result": "checked"
+            },
+            {
+              "word": "Git",
+              "location": "internal/reviewaudit/naming_git_init.go:122",
+              "meaning": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "fact": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "result": "checked"
+            },
+            {
+              "word": "Head",
+              "location": "internal/reviewaudit/naming_git_init.go:122",
+              "meaning": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "fact": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "result": "checked"
+            },
+            {
+              "word": "Check",
+              "location": "internal/reviewaudit/naming_git_init.go:122",
+              "meaning": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "fact": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:122#queryGoSource.nameBareGitHeadCheck",
+          "location": "internal/reviewaudit/naming_git_init.go:122",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Булев признак вычисляется чтением узлов синтаксического дерева."
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:122#queryGoSource.nameBareGitHeadCheck",
+          "location": "internal/reviewaudit/naming_git_init.go:122",
+          "check": "result",
+          "result": "checked",
+          "observation": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Bare",
+              "Git",
+              "Head",
+              "Check"
+            ],
+            "actual": "ok \u0026\u0026 builtin.Name == \"string\" \u0026\u0026 builtin.Obj == nil \u0026\u0026 g.nameUniverseIdentifier(fn, \"string\")",
+            "actual_at": "internal/reviewaudit/naming_git_init.go:143",
+            "proof": {
+              "expression": "ok \u0026\u0026 builtin.Name == \"string\" \u0026\u0026 builtin.Obj == nil \u0026\u0026 g.nameUniverseIdentifier(fn, \"string\")",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:143",
+                    "quote": "return ok \u0026\u0026 builtin.Name == \"string\" \u0026\u0026 builtin.Obj == nil \u0026\u0026 g.nameUniverseIdentifier(fn, \"string\")",
+                    "value": "ok",
+                    "text": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string."
+                  }
+                },
+                {
+                  "word": "Bare",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:143",
+                    "quote": "return ok \u0026\u0026 builtin.Name == \"string\" \u0026\u0026 builtin.Obj == nil \u0026\u0026 g.nameUniverseIdentifier(fn, \"string\")",
+                    "value": "ok",
+                    "text": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string."
+                  }
+                },
+                {
+                  "word": "Git",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:143",
+                    "quote": "return ok \u0026\u0026 builtin.Name == \"string\" \u0026\u0026 builtin.Obj == nil \u0026\u0026 g.nameUniverseIdentifier(fn, \"string\")",
+                    "value": "ok",
+                    "text": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string."
+                  }
+                },
+                {
+                  "word": "Head",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:143",
+                    "quote": "return ok \u0026\u0026 builtin.Name == \"string\" \u0026\u0026 builtin.Obj == nil \u0026\u0026 g.nameUniverseIdentifier(fn, \"string\")",
+                    "value": "ok",
+                    "text": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string."
+                  }
+                },
+                {
+                  "word": "Check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:143",
+                    "quote": "return ok \u0026\u0026 builtin.Name == \"string\" \u0026\u0026 builtin.Obj == nil \u0026\u0026 g.nameUniverseIdentifier(fn, \"string\")",
+                    "value": "ok",
+                    "text": "Проверяет, что проверка префикса HEAD использует данные из чтения и встроенное преобразование string."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Check",
+            "returned": "ok \u0026\u0026 builtin.Name == \"string\" \u0026\u0026 builtin.Obj == nil \u0026\u0026 g.nameUniverseIdentifier(fn, \"string\")",
+            "return_at": "internal/reviewaudit/naming_git_init.go:143",
+            "consumer": "checkNameBareGitInit",
+            "consumer_at": "internal/reviewaudit/naming_git_init.go:66",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_git_init.go:10",
+              "call_at": "internal/reviewaudit/naming_git_init.go:66",
+              "use_expression": "!ok || !g.nameBareGitHeadCheck(fn, check, readout, tester) || !returned || len(result.Results) != 1 || !nameUsesObject(result.Results[0], root.Obj)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:146#nameBareGitTestStops",
+          "location": "internal/reviewaudit/naming_git_init.go:146",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+          "symbol": "nameBareGitTestStops",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_git_init.go:146",
+              "meaning": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "fact": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "result": "checked"
+            },
+            {
+              "word": "Bare",
+              "location": "internal/reviewaudit/naming_git_init.go:146",
+              "meaning": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "fact": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "result": "checked"
+            },
+            {
+              "word": "Git",
+              "location": "internal/reviewaudit/naming_git_init.go:146",
+              "meaning": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "fact": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "result": "checked"
+            },
+            {
+              "word": "Test",
+              "location": "internal/reviewaudit/naming_git_init.go:146",
+              "meaning": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "fact": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "result": "checked"
+            },
+            {
+              "word": "Stops",
+              "location": "internal/reviewaudit/naming_git_init.go:146",
+              "meaning": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "fact": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:146#nameBareGitTestStops",
+          "location": "internal/reviewaudit/naming_git_init.go:146",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Булев признак вычисляется чтением узлов синтаксического дерева."
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:146#nameBareGitTestStops",
+          "location": "internal/reviewaudit/naming_git_init.go:146",
+          "check": "result",
+          "result": "checked",
+          "observation": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Bare",
+              "Git",
+              "Test",
+              "Stops"
+            ],
+            "actual": "call != nil \u0026\u0026 slices.Contains([]string{\"Fatal\", \"Fatalf\"}, nameTestingMethod(call, tester))",
+            "actual_at": "internal/reviewaudit/naming_git_init.go:151",
+            "proof": {
+              "expression": "call != nil \u0026\u0026 slices.Contains([]string{\"Fatal\", \"Fatalf\"}, nameTestingMethod(call, tester))",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:151",
+                    "quote": "return call != nil \u0026\u0026 slices.Contains([]string{\"Fatal\", \"Fatalf\"}, nameTestingMethod(call, tester))",
+                    "value": "call",
+                    "text": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки."
+                  }
+                },
+                {
+                  "word": "Bare",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:151",
+                    "quote": "return call != nil \u0026\u0026 slices.Contains([]string{\"Fatal\", \"Fatalf\"}, nameTestingMethod(call, tester))",
+                    "value": "call",
+                    "text": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки."
+                  }
+                },
+                {
+                  "word": "Git",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:151",
+                    "quote": "return call != nil \u0026\u0026 slices.Contains([]string{\"Fatal\", \"Fatalf\"}, nameTestingMethod(call, tester))",
+                    "value": "call",
+                    "text": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки."
+                  }
+                },
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:151",
+                    "quote": "return call != nil \u0026\u0026 slices.Contains([]string{\"Fatal\", \"Fatalf\"}, nameTestingMethod(call, tester))",
+                    "value": "call",
+                    "text": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки."
+                  }
+                },
+                {
+                  "word": "Stops",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_git_init.go:151",
+                    "quote": "return call != nil \u0026\u0026 slices.Contains([]string{\"Fatal\", \"Fatalf\"}, nameTestingMethod(call, tester))",
+                    "value": "call",
+                    "text": "Распознаёт остановку того же теста вызовом Fatal или Fatalf в ветке ошибки."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Stops",
+            "returned": "call != nil \u0026\u0026 slices.Contains([]string{\"Fatal\", \"Fatalf\"}, nameTestingMethod(call, tester))",
+            "return_at": "internal/reviewaudit/naming_git_init.go:151",
+            "consumer": "nameBareGitHeadCheck",
+            "consumer_at": "internal/reviewaudit/naming_git_init.go:125",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_git_init.go:122",
+              "call_at": "internal/reviewaudit/naming_git_init.go:126",
+              "use_expression": "guard.Init != nil || !ok || or.Op != token.LOR || !named || !g.nameFlockNilComparison(fn, or.X, errID.Obj, token.NEQ) || !nameBareGitTestStops(guard, tester)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init_test.go:8#TestNameBareGitInit",
+          "location": "internal/reviewaudit/naming_git_init_test.go:8",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+          "symbol": "TestNameBareGitInit",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "internal/reviewaudit/naming_git_init_test.go:8",
+              "meaning": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "fact": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_git_init_test.go:8",
+              "meaning": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "fact": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "result": "checked"
+            },
+            {
+              "word": "Bare",
+              "location": "internal/reviewaudit/naming_git_init_test.go:8",
+              "meaning": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "fact": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "result": "checked"
+            },
+            {
+              "word": "Git",
+              "location": "internal/reviewaudit/naming_git_init_test.go:8",
+              "meaning": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "fact": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "result": "checked"
+            },
+            {
+              "word": "Init",
+              "location": "internal/reviewaudit/naming_git_init_test.go:8",
+              "meaning": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "fact": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init_test.go:8#TestNameBareGitInit",
+          "location": "internal/reviewaudit/naming_git_init_test.go:8",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Тест сообщает результат через testing.T."
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init_test.go:8#TestNameBareGitInit",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_git_init_test.go:8",
+          "result": "checked",
+          "observation": "Фикстура исходника проверяет, что доказательство принимает создание и чтение того же bare-зеркала. Подмена бинарника, окружения, каталога, команды и проверок отклоняется.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Name",
+              "Bare",
+              "Git",
+              "Init"
+            ],
+            "actual": "p",
+            "actual_at": "internal/reviewaudit/audit_test.go:21",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Bare",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Git",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Init",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Init",
+            "target": "p",
+            "value": "[]byte(s)",
+            "write_at": "internal/reviewaudit/audit_test.go:21",
+            "file": {
+              "path": "p",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_git_init_test.go:54",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:17",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "code"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:19",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:24",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "root",
+                    "argument": "t.TempDir()"
+                  },
+                  {
+                    "parameter": "report",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "code"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:26",
+                "declaration": "internal/reviewaudit/audit_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "filepath.Join(root, \"sample.go\")"
+                  },
+                  {
+                    "parameter": "s",
+                    "argument": "code"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:12#queryGoSource.checkNameRootRemoval",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:12",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Сопоставляет доказательство записи с удалением текущей подходящей записи из того же os.Root.",
+          "symbol": "checkNameRootRemoval",
+          "word_checks": [
+            {
+              "word": "check",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:81",
+              "meaning": "Проверка доказательства",
+              "fact": "Проверяет привязку фактов обо всех словах к операциям.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:81",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:72",
+              "meaning": "Открытый файловый корень",
+              "fact": "Вызов RemoveAll требуется на локальной переменной, полученной из OpenRoot.",
+              "result": "checked"
+            },
+            {
+              "word": "Removal",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:72",
+              "meaning": "Удаление текущей записи",
+              "fact": "Запись RemoveAll использует имя той же записи, которую проверяли.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:12#queryGoSource.checkNameRootRemoval",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:12",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Функция сообщает ошибку проверки или nil. При успехе отдельного прикладного значения не возвращает."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:12#queryGoSource.checkNameRootRemoval",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:12",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:87#nameRootContinue",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:87",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Возвращает условие ветви с единственным continue для проверки отбора в обходе корня.",
+          "symbol": "nameRootContinue",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:88",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:88",
+              "meaning": "Операция, ограниченная открытым корнем",
+              "fact": "Вызывающий передаёт оператор из обхода os.Root.",
+              "result": "checked"
+            },
+            {
+              "word": "Continue",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:92",
+              "meaning": "Пропуск текущей записи",
+              "fact": "Оператор ветви требуется безымянный continue.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:87#nameRootContinue",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:87",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает условие ветви с единственным continue для проверки отбора в обходе корня.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Root",
+              "Continue"
+            ],
+            "actual": "Cond",
+            "actual_at": "internal/reviewaudit/naming_write_root_removal.go:96",
+            "proof": {
+              "type": "ast.Expr",
+              "expression": "branch.Cond",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:88",
+                    "quote": "stmt",
+                    "value": "stmt",
+                    "text": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:88",
+                    "quote": "stmt",
+                    "value": "stmt",
+                    "text": "Вызывающий передаёт оператор из обхода os.Root."
+                  }
+                },
+                {
+                  "word": "Continue",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:92",
+                    "quote": "branch.Body.List[0].(*ast.BranchStmt)",
+                    "value": "branch.Body.List[0].(*ast.BranchStmt)",
+                    "text": "Оператор ветви требуется безымянный continue."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Continue",
+            "returned": "branch.Cond",
+            "return_at": "internal/reviewaudit/naming_write_root_removal.go:96",
+            "consumer": "checkNameRootRemoval",
+            "consumer_at": "internal/reviewaudit/naming_write_root_removal.go:59",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_root_removal.go:12",
+              "call_at": "internal/reviewaudit/naming_write_root_removal.go:59",
+              "use_expression": "g.nameRootMarkerMissing(fn, nameRootContinue(steps[4], nil), statErr)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:87#nameRootContinue",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:87",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:99#nameRootNegation",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:99",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Возвращает операнд логического отрицания в проверяемом условии обхода корня.",
+          "symbol": "nameRootNegation",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:100",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:100",
+              "meaning": "Операция, ограниченная открытым корнем",
+              "fact": "Вызывающий передаёт условие в обходе os.Root.",
+              "result": "checked"
+            },
+            {
+              "word": "Negation",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:101",
+              "meaning": "Отрицание предиката",
+              "fact": "Проверяет оператор логического отрицания token.NOT.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:99#nameRootNegation",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:99",
+          "check": "result",
+          "result": "checked",
+          "observation": "Возвращает операнд логического отрицания в проверяемом условии обхода корня.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Root",
+              "Negation"
+            ],
+            "actual": "X",
+            "actual_at": "internal/reviewaudit/naming_write_root_removal.go:102",
+            "proof": {
+              "type": "ast.Expr",
+              "expression": "not.X",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:100",
+                    "quote": "expr",
+                    "value": "expr",
+                    "text": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:100",
+                    "quote": "expr",
+                    "value": "expr",
+                    "text": "Вызывающий передаёт условие в обходе os.Root."
+                  }
+                },
+                {
+                  "word": "Negation",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:101",
+                    "quote": "not.Op",
+                    "value": "not.Op",
+                    "text": "Проверяет оператор логического отрицания token.NOT."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Negation",
+            "returned": "not.X",
+            "return_at": "internal/reviewaudit/naming_write_root_removal.go:102",
+            "consumer": "checkNameRootRemoval",
+            "consumer_at": "internal/reviewaudit/naming_write_root_removal.go:52",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_root_removal.go:12",
+              "call_at": "internal/reviewaudit/naming_write_root_removal.go:52",
+              "use_expression": "nameFileMethod(nameRootNegation(isRun.X), \"IsDir\", entry.Obj)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:99#nameRootNegation",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:99",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:107#queryGoSource.nameRootParsedSuffix",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:107",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Распознаёт проверку десятичного 32-битного суффикса текущего имени с пропуском записи при ошибке.",
+          "symbol": "nameRootParsedSuffix",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:115",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:116",
+              "meaning": "Операция, ограниченная открытым корнем",
+              "fact": "Остаток имени передан из отбора текущей записи fs.ReadDir.",
+              "result": "checked"
+            },
+            {
+              "word": "Parsed",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:115",
+              "meaning": "Числовой разбор",
+              "fact": "Требуется strconv.ParseUint; ошибка в условии ведёт к continue.",
+              "result": "checked"
+            },
+            {
+              "word": "Suffix",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:116",
+              "meaning": "Суффикс имени",
+              "fact": "В ParseUint передаётся тот же остаток имени после удаления префикса.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:107#queryGoSource.nameRootParsedSuffix",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:107",
+          "check": "result",
+          "result": "checked",
+          "observation": "Распознаёт проверку десятичного 32-битного суффикса текущего имени с пропуском записи при ошибке.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Root",
+              "Parsed",
+              "Suffix"
+            ],
+            "actual": "err != nil \u0026\u0026 err.Obj != nil \u0026\u0026 err.Obj.Decl == init \u0026\u0026 g.nameDurableCall(fn, call, \"strconv\", \"ParseUint\", 3) \u0026\u0026 nameUsesObject(call.Args[0], suffix) \u0026\u0026 sameNameExpression(call.Args[1], \"10\") \u0026\u0026 sameNameExpression(call.Args[2], \"32\") \u0026\u0026 checked \u0026\u0026 cond.Op == token.NEQ \u0026\u0026 nameUsesObject(cond.X, err.Obj) \u0026\u0026 g.namePointerBuiltin(fn, cond.Y, \"nil\")",
+            "actual_at": "internal/reviewaudit/naming_write_root_removal.go:115",
+            "proof": {
+              "type": "bool",
+              "expression": "err != nil \u0026\u0026 err.Obj != nil \u0026\u0026 err.Obj.Decl == init \u0026\u0026 g.nameDurableCall(fn, call, \"strconv\", \"ParseUint\", 3) \u0026\u0026 nameUsesObject(call.Args[0], suffix) \u0026\u0026 sameNameExpression(call.Args[1], \"10\") \u0026\u0026 sameNameExpression(call.Args[2], \"32\") \u0026\u0026 checked \u0026\u0026 cond.Op == token.NEQ \u0026\u0026 nameUsesObject(cond.X, err.Obj) \u0026\u0026 g.namePointerBuiltin(fn, cond.Y, \"nil\")",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:115",
+                    "quote": "g.nameDurableCall(fn, call, \"strconv\", \"ParseUint\", 3)",
+                    "value": "g.nameDurableCall(fn, call, \"strconv\", \"ParseUint\", 3)",
+                    "text": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:116",
+                    "quote": "suffix",
+                    "value": "suffix",
+                    "text": "Остаток имени передан из отбора текущей записи fs.ReadDir."
+                  }
+                },
+                {
+                  "word": "Parsed",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:115",
+                    "quote": "g.nameDurableCall(fn, call, \"strconv\", \"ParseUint\", 3)",
+                    "value": "g.nameDurableCall(fn, call, \"strconv\", \"ParseUint\", 3)",
+                    "text": "Требуется strconv.ParseUint; ошибка в условии ведёт к continue."
+                  }
+                },
+                {
+                  "word": "Suffix",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:116",
+                    "quote": "nameUsesObject(call.Args[0], suffix)",
+                    "value": "nameUsesObject(call.Args[0], suffix)",
+                    "text": "В ParseUint передаётся тот же остаток имени после удаления префикса."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Suffix",
+            "returned": "err != nil \u0026\u0026 err.Obj != nil \u0026\u0026 err.Obj.Decl == init \u0026\u0026 g.nameDurableCall(fn, call, \"strconv\", \"ParseUint\", 3) \u0026\u0026 nameUsesObject(call.Args[0], suffix) \u0026\u0026 sameNameExpression(call.Args[1], \"10\") \u0026\u0026 sameNameExpression(call.Args[2], \"32\") \u0026\u0026 checked \u0026\u0026 cond.Op == token.NEQ \u0026\u0026 nameUsesObject(cond.X, err.Obj) \u0026\u0026 g.namePointerBuiltin(fn, cond.Y, \"nil\")",
+            "return_at": "internal/reviewaudit/naming_write_root_removal.go:115",
+            "consumer": "checkNameRootRemoval",
+            "consumer_at": "internal/reviewaudit/naming_write_root_removal.go:50",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_root_removal.go:12",
+              "call_at": "internal/reviewaudit/naming_write_root_removal.go:54",
+              "use_expression": "!g.nameDurableCall(fn, cut, \"strings\", \"CutPrefix\", 2) || tail == nil || found == nil || !nameFileMethod(cut.Args[0], \"Name\", entry.Obj) || !guarded || isRun.Op != token.LOR || !nameFileMethod(nameRootNegation(isRun.X), \"IsDir\", entry.Obj) || !nameUsesObject(nameRootNegation(isRun.Y), found) || !parseGuard || !g.nameRootParsedSuffix(fn, parsed, tail)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:107#queryGoSource.nameRootParsedSuffix",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:107",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:120#queryGoSource.nameRootMarkerMissing",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:120",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Распознаёт проверку ошибки отсутствия маркера, который проверялся через Lstat.",
+          "symbol": "nameRootMarkerMissing",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:121",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:121",
+              "meaning": "Операция, ограниченная открытым корнем",
+              "fact": "Проверяемая ветвь находится в обходе os.Root.",
+              "result": "checked"
+            },
+            {
+              "word": "Marker",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:123",
+              "meaning": "Маркер записи",
+              "fact": "Проверяется та же ошибка, которую вернул Lstat маркера.",
+              "result": "checked"
+            },
+            {
+              "word": "Missing",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:123",
+              "meaning": "Отсутствие маркера",
+              "fact": "Распознаёт errors.Is на os.ErrNotExist.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:120#queryGoSource.nameRootMarkerMissing",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:120",
+          "check": "result",
+          "result": "checked",
+          "observation": "Распознаёт проверку ошибки отсутствия маркера, который проверялся через Lstat.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Root",
+              "Marker",
+              "Missing"
+            ],
+            "actual": "g.nameDurableCall(fn, call, \"errors\", \"Is\", 2) \u0026\u0026 nameUsesObject(call.Args[0], err) \u0026\u0026 g.namePackageSelector(fn, call.Args[1], \"os\", \"ErrNotExist\")",
+            "actual_at": "internal/reviewaudit/naming_write_root_removal.go:122",
+            "proof": {
+              "type": "bool",
+              "expression": "g.nameDurableCall(fn, call, \"errors\", \"Is\", 2) \u0026\u0026 nameUsesObject(call.Args[0], err) \u0026\u0026 g.namePackageSelector(fn, call.Args[1], \"os\", \"ErrNotExist\")",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:121",
+                    "quote": "cond",
+                    "value": "cond",
+                    "text": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:121",
+                    "quote": "cond",
+                    "value": "cond",
+                    "text": "Проверяемая ветвь находится в обходе os.Root."
+                  }
+                },
+                {
+                  "word": "Marker",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:123",
+                    "quote": "nameUsesObject(call.Args[0], err)",
+                    "value": "nameUsesObject(call.Args[0], err)",
+                    "text": "Проверяется та же ошибка, которую вернул Lstat маркера."
+                  }
+                },
+                {
+                  "word": "Missing",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:123",
+                    "quote": "g.namePackageSelector(fn, call.Args[1], \"os\", \"ErrNotExist\")",
+                    "value": "g.namePackageSelector(fn, call.Args[1], \"os\", \"ErrNotExist\")",
+                    "text": "Распознаёт errors.Is на os.ErrNotExist."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Missing",
+            "returned": "g.nameDurableCall(fn, call, \"errors\", \"Is\", 2) \u0026\u0026 nameUsesObject(call.Args[0], err) \u0026\u0026 g.namePackageSelector(fn, call.Args[1], \"os\", \"ErrNotExist\")",
+            "return_at": "internal/reviewaudit/naming_write_root_removal.go:122",
+            "consumer": "checkNameRootRemoval",
+            "consumer_at": "internal/reviewaudit/naming_write_root_removal.go:58",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_root_removal.go:12",
+              "call_at": "internal/reviewaudit/naming_write_root_removal.go:59",
+              "use_expression": "!nameDurableMethod(stat, \"Lstat\", root, 1) || marker == nil || statErr == nil || !g.nameRootMarkerMissing(fn, nameRootContinue(steps[4], nil), statErr) || !g.nameFileErrorExit(fn, steps[5], nil, statErr)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:120#queryGoSource.nameRootMarkerMissing",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:120",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:126#nameRootPathComponent",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:126",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет, что префикс или маркер представляет один непустой компонент пути без разделителя и NUL.",
+          "symbol": "nameRootPathComponent",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:127",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:127",
+              "meaning": "Операция, ограниченная открытым корнем",
+              "fact": "Проверяются компоненты имени и пути маркера в обходе os.Root.",
+              "result": "checked"
+            },
+            {
+              "word": "Path",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:133",
+              "meaning": "Файловый путь",
+              "fact": "Отклоняет обе формы разделителя пути и NUL.",
+              "result": "checked"
+            },
+            {
+              "word": "Component",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:133",
+              "meaning": "Один обычный компонент",
+              "fact": "Отклоняет пустую строку, точку и двойную точку.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:126#nameRootPathComponent",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:126",
+          "check": "result",
+          "result": "checked",
+          "observation": "Проверяет, что префикс или маркер представляет один непустой компонент пути без разделителя и NUL.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Root",
+              "Path",
+              "Component"
+            ],
+            "actual": "value != \"\" \u0026\u0026 value != \".\" \u0026\u0026 value != \"..\" \u0026\u0026 !strings.ContainsAny(value, \"/\\\\\\x00\")",
+            "actual_at": "internal/reviewaudit/naming_write_root_removal.go:133",
+            "proof": {
+              "type": "bool",
+              "expression": "value != \"\" \u0026\u0026 value != \".\" \u0026\u0026 value != \"..\" \u0026\u0026 !strings.ContainsAny(value, \"/\\\\\\x00\")",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:127",
+                    "quote": "expr",
+                    "value": "expr",
+                    "text": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:127",
+                    "quote": "expr",
+                    "value": "expr",
+                    "text": "Проверяются компоненты имени и пути маркера в обходе os.Root."
+                  }
+                },
+                {
+                  "word": "Path",
+                  "role": "source",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:133",
+                    "quote": "!strings.ContainsAny(value, \"/\\\\\\x00\")",
+                    "value": "!strings.ContainsAny(value, \"/\\\\\\x00\")",
+                    "text": "Отклоняет обе формы разделителя пути и NUL."
+                  }
+                },
+                {
+                  "word": "Component",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:133",
+                    "quote": "value != \".\"",
+                    "value": "value != \".\"",
+                    "text": "Отклоняет пустую строку, точку и двойную точку."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Component",
+            "returned": "value != \"\" \u0026\u0026 value != \".\" \u0026\u0026 value != \"..\" \u0026\u0026 !strings.ContainsAny(value, \"/\\\\\\x00\")",
+            "return_at": "internal/reviewaudit/naming_write_root_removal.go:133",
+            "consumer": "checkNameRootRemoval",
+            "consumer_at": "internal/reviewaudit/naming_write_root_removal.go:64",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_root_removal.go:12",
+              "call_at": "internal/reviewaudit/naming_write_root_removal.go:66",
+              "use_expression": "!joined || !g.nameDurableCall(fn, join, \"path/filepath\", \"Join\", 2) || !nameFileMethod(join.Args[0], \"Name\", entry.Obj) || !nameRootPathComponent(cut.Args[1]) || !nameRootPathComponent(join.Args[1])"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:126#nameRootPathComponent",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:126",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:136#queryGoSource.nameRootMarkerGuard",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:136",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Распознаёт условие, которое пропускает запись, если маркер чужой, непустой, небезопасного режима или не обычный файл.",
+          "symbol": "nameRootMarkerGuard",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:149",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:149",
+              "meaning": "Операция, ограниченная открытым корнем",
+              "fact": "Вызов анализирует файловую информацию маркера, полученную из того же os.Root.",
+              "result": "checked"
+            },
+            {
+              "word": "Marker",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:149",
+              "meaning": "Файл-маркер",
+              "fact": "Проверки привязаны к одному результату Lstat маркера.",
+              "result": "checked"
+            },
+            {
+              "word": "Guard",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:145",
+              "meaning": "Условие пропуска",
+              "fact": "Проверяет дизъюнкцию предикатов о владельце, размере, правах и типе.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:136#queryGoSource.nameRootMarkerGuard",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:136",
+          "check": "result",
+          "result": "checked",
+          "observation": "Распознаёт условие, которое пропускает запись, если маркер чужой, непустой, небезопасного режима или не обычный файл.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Root",
+              "Marker",
+              "Guard"
+            ],
+            "actual": "nameRootMarkerMethod",
+            "actual_at": "internal/reviewaudit/naming_write_root_removal.go:149",
+            "proof": {
+              "type": "bool",
+              "expression": "nameRootMarkerMethod(nameRootNegation(modeCheck.X), \"IsRegular\", \"Mode\", marker)",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:149",
+                    "quote": "nameRootMarkerMethod",
+                    "value": "nameRootMarkerMethod",
+                    "text": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:149",
+                    "quote": "marker",
+                    "value": "marker",
+                    "text": "Вызов анализирует файловую информацию маркера, полученную из того же os.Root."
+                  }
+                },
+                {
+                  "word": "Marker",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:149",
+                    "quote": "marker",
+                    "value": "marker",
+                    "text": "Проверки привязаны к одному результату Lstat маркера."
+                  }
+                },
+                {
+                  "word": "Guard",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:145",
+                    "quote": "sizeCheck.X",
+                    "value": "sizeCheck.X",
+                    "text": "Проверяет дизъюнкцию предикатов о владельце, размере, правах и типе."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Guard",
+            "returned": "nameRootMarkerMethod(nameRootNegation(modeCheck.X), \"IsRegular\", \"Mode\", marker)",
+            "return_at": "internal/reviewaudit/naming_write_root_removal.go:149",
+            "consumer": "checkNameRootRemoval",
+            "consumer_at": "internal/reviewaudit/naming_write_root_removal.go:69",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_root_removal.go:12",
+              "call_at": "internal/reviewaudit/naming_write_root_removal.go:69",
+              "use_expression": "!g.nameRootMarkerGuard(fn, nameRootContinue(steps[6], nil), marker)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:136#queryGoSource.nameRootMarkerGuard",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:136",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:152#nameRootMarkerProperty",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:152",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Распознаёт сравнение свойства того же маркера с требуемым значением.",
+          "symbol": "nameRootMarkerProperty",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:160",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:160",
+              "meaning": "Операция, ограниченная открытым корнем",
+              "fact": "Проверка относится к маркеру из того же os.Root.",
+              "result": "checked"
+            },
+            {
+              "word": "Marker",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:160",
+              "meaning": "Файл-маркер",
+              "fact": "Получатель проверяемого свойства связан с результатом Lstat маркера.",
+              "result": "checked"
+            },
+            {
+              "word": "Property",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:160",
+              "meaning": "Свойство метаданных",
+              "fact": "Проверяет метод с нужным именем; вызывающий задаёт Perm или Size.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:152#nameRootMarkerProperty",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:152",
+          "check": "result",
+          "result": "checked",
+          "observation": "Распознаёт сравнение свойства того же маркера с требуемым значением.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Root",
+              "Marker",
+              "Property"
+            ],
+            "actual": "nameRootMarkerMethod",
+            "actual_at": "internal/reviewaudit/naming_write_root_removal.go:160",
+            "proof": {
+              "type": "bool",
+              "expression": "nameRootMarkerMethod(cond.X, method, receiver, marker)",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:160",
+                    "quote": "nameRootMarkerMethod",
+                    "value": "nameRootMarkerMethod",
+                    "text": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:160",
+                    "quote": "marker",
+                    "value": "marker",
+                    "text": "Проверка относится к маркеру из того же os.Root."
+                  }
+                },
+                {
+                  "word": "Marker",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:160",
+                    "quote": "marker",
+                    "value": "marker",
+                    "text": "Получатель проверяемого свойства связан с результатом Lstat маркера."
+                  }
+                },
+                {
+                  "word": "Property",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:160",
+                    "quote": "method",
+                    "value": "method",
+                    "text": "Проверяет метод с нужным именем; вызывающий задаёт Perm или Size."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Property",
+            "returned": "nameRootMarkerMethod(cond.X, method, receiver, marker)",
+            "return_at": "internal/reviewaudit/naming_write_root_removal.go:160",
+            "consumer": "nameRootMarkerGuard",
+            "consumer_at": "internal/reviewaudit/naming_write_root_removal.go:142",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_root_removal.go:136",
+              "call_at": "internal/reviewaudit/naming_write_root_removal.go:142",
+              "use_expression": "!ok || sizeCheck.Op != token.LOR || !nameRootMarkerProperty(sizeCheck.Y, \"Size\", \"\", \"0\", marker)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:152#nameRootMarkerProperty",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:152",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:163#nameRootMarkerMethod",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:163",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Распознаёт вызов метода метаданных через вложенный вызов на том же маркере.",
+          "symbol": "nameRootMarkerMethod",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:169",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:169",
+              "meaning": "Операция, ограниченная открытым корнем",
+              "fact": "Проверка относится к маркеру из того же os.Root.",
+              "result": "checked"
+            },
+            {
+              "word": "Marker",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:169",
+              "meaning": "Файл-маркер",
+              "fact": "Исходный получатель цепочки должен быть связан с Lstat маркера.",
+              "result": "checked"
+            },
+            {
+              "word": "Method",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:169",
+              "meaning": "Целевой метод",
+              "fact": "Селектор требует указанное имя; вызов не принимает аргументы.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:163#nameRootMarkerMethod",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:163",
+          "check": "result",
+          "result": "checked",
+          "observation": "Распознаёт вызов метода метаданных через вложенный вызов на том же маркере.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Root",
+              "Marker",
+              "Method"
+            ],
+            "actual": "ok \u0026\u0026 sel.Sel.Name == method \u0026\u0026 nameFileMethod(sel.X, receiver, marker)",
+            "actual_at": "internal/reviewaudit/naming_write_root_removal.go:169",
+            "proof": {
+              "type": "bool",
+              "expression": "ok \u0026\u0026 sel.Sel.Name == method \u0026\u0026 nameFileMethod(sel.X, receiver, marker)",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:169",
+                    "quote": "method",
+                    "value": "method",
+                    "text": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:169",
+                    "quote": "marker",
+                    "value": "marker",
+                    "text": "Проверка относится к маркеру из того же os.Root."
+                  }
+                },
+                {
+                  "word": "Marker",
+                  "role": "source",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:169",
+                    "quote": "marker",
+                    "value": "marker",
+                    "text": "Исходный получатель цепочки должен быть связан с Lstat маркера."
+                  }
+                },
+                {
+                  "word": "Method",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:169",
+                    "quote": "sel.Sel.Name == method",
+                    "value": "sel.Sel.Name == method",
+                    "text": "Селектор требует указанное имя; вызов не принимает аргументы."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Method",
+            "returned": "ok \u0026\u0026 sel.Sel.Name == method \u0026\u0026 nameFileMethod(sel.X, receiver, marker)",
+            "return_at": "internal/reviewaudit/naming_write_root_removal.go:169",
+            "consumer": "checkNameRootRemoval",
+            "consumer_at": "internal/reviewaudit/naming_write_root_removal.go:69",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_root_removal.go:136",
+              "call_at": "internal/reviewaudit/naming_write_root_removal.go:149",
+              "use_expression": "!g.nameRootMarkerGuard(fn, nameRootContinue(steps[6], nil), marker)",
+              "forward": [
+                {
+                  "caller": "internal/reviewaudit/naming_write_root_removal.go:12",
+                  "call_at": "internal/reviewaudit/naming_write_root_removal.go:69",
+                  "return_at": "internal/reviewaudit/naming_write_root_removal.go:149"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:163#nameRootMarkerMethod",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:163",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:172#queryGoSource.nameRootMarkerOwner",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:172",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Распознаёт сравнение Uid того же маркера с эффективным идентификатором пользователя процесса.",
+          "symbol": "nameRootMarkerOwner",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:173",
+              "meaning": "Принадлежность к валидатору имён",
+              "fact": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:188",
+              "meaning": "Операция, ограниченная открытым корнем",
+              "fact": "Тип syscall.Stat_t подтверждает чтение Uid из файловых метаданных.",
+              "result": "checked"
+            },
+            {
+              "word": "Marker",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:182",
+              "meaning": "Файл-маркер",
+              "fact": "Левая сторона сравнения ранее привязана к Sys того же маркера.",
+              "result": "checked"
+            },
+            {
+              "word": "Owner",
+              "location": "internal/reviewaudit/naming_write_root_removal.go:189",
+              "meaning": "Владелец файла",
+              "fact": "Правая сторона условия использует эффективный UID процесса.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:172#queryGoSource.nameRootMarkerOwner",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:172",
+          "check": "result",
+          "result": "checked",
+          "observation": "Распознаёт сравнение Uid того же маркера с эффективным идентификатором пользователя процесса.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Root",
+              "Marker",
+              "Owner"
+            ],
+            "actual": "ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"syscall\", \"Stat_t\") \u0026\u0026 call \u0026\u0026 g.nameDurableCall(fn, geteuid, \"os\", \"Geteuid\", 0)",
+            "actual_at": "internal/reviewaudit/naming_write_root_removal.go:188",
+            "proof": {
+              "type": "bool",
+              "expression": "ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"syscall\", \"Stat_t\") \u0026\u0026 call \u0026\u0026 g.nameDurableCall(fn, geteuid, \"os\", \"Geteuid\", 0)",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:173",
+                    "quote": "expr",
+                    "value": "expr",
+                    "text": "Сопоставление проверяемого фрагмента Go с нативным доказательством записи."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:188",
+                    "quote": "pointer.X",
+                    "value": "pointer.X",
+                    "text": "Тип syscall.Stat_t подтверждает чтение Uid из файловых метаданных."
+                  }
+                },
+                {
+                  "word": "Marker",
+                  "role": "source",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:182",
+                    "quote": "uid.X",
+                    "value": "uid.X",
+                    "text": "Левая сторона сравнения ранее привязана к Sys того же маркера."
+                  }
+                },
+                {
+                  "word": "Owner",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_root_removal.go:189",
+                    "quote": "g.nameDurableCall(fn, geteuid, \"os\", \"Geteuid\", 0)",
+                    "value": "g.nameDurableCall(fn, geteuid, \"os\", \"Geteuid\", 0)",
+                    "text": "Правая сторона условия использует эффективный UID процесса."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Owner",
+            "returned": "ok \u0026\u0026 g.namePackageSelector(fn, pointer.X, \"syscall\", \"Stat_t\") \u0026\u0026 call \u0026\u0026 g.nameDurableCall(fn, geteuid, \"os\", \"Geteuid\", 0)",
+            "return_at": "internal/reviewaudit/naming_write_root_removal.go:188",
+            "consumer": "nameRootMarkerGuard",
+            "consumer_at": "internal/reviewaudit/naming_write_root_removal.go:138",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_write_root_removal.go:136",
+              "call_at": "internal/reviewaudit/naming_write_root_removal.go:138",
+              "use_expression": "!ok || ownerCheck.Op != token.LOR || !g.nameRootMarkerOwner(fn, ownerCheck.Y, marker)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:172#queryGoSource.nameRootMarkerOwner",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:172",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Функция анализирует AST, а не выполняет представленные в нём операции. Возвращает результат проверки, изменения ограничены локальными переменными."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal_test.go:8#TestNameRootRemoval",
+          "location": "internal/reviewaudit/naming_write_root_removal_test.go:8",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Табличный Go-тест проверяет принятие цепочки удаления из одного os.Root и отказы при подменах источника, записи и маркера.",
+          "symbol": "TestNameRootRemoval",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "internal/reviewaudit/naming_write_root_removal_test.go:68",
+              "meaning": "Табличный Go-тест",
+              "fact": "Выполняет подтест для каждого варианта исходника.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_write_root_removal_test.go:90",
+              "meaning": "Аудит имени",
+              "fact": "Проверяет нативную подпроверку writes записи аудита имён.",
+              "result": "checked"
+            },
+            {
+              "word": "Root",
+              "location": "internal/reviewaudit/naming_write_root_removal_test.go:29",
+              "meaning": "Файловый корень",
+              "fact": "Фикстура открывает один os.Root и использует его для обхода.",
+              "result": "checked"
+            },
+            {
+              "word": "Removal",
+              "location": "internal/reviewaudit/naming_write_root_removal_test.go:43",
+              "meaning": "Удаление записи",
+              "fact": "Позитивный сценарий удаляет именно ту запись каталога, чей маркер проверялся.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal_test.go:8#TestNameRootRemoval",
+          "location": "internal/reviewaudit/naming_write_root_removal_test.go:8",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Тест передаёт результат в testing.T и не возвращает значения."
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal_test.go:8#TestNameRootRemoval",
+          "location": "internal/reviewaudit/naming_write_root_removal_test.go:8",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Тест записывает сгенерированный вариант Go-кода в sample.go через nameCurrentProofFixture и передаёт этот источник в checkNameEntry.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Name",
+              "Root",
+              "Removal"
+            ],
+            "actual": "p",
+            "actual_at": "internal/reviewaudit/audit_test.go:21",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Массив байтов сценария записывается во временный sample.go, который читает проверка writes."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Массив байтов сценария записывается во временный sample.go, который читает проверка writes."
+                  }
+                },
+                {
+                  "word": "Root",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Массив байтов сценария записывается во временный sample.go, который читает проверка writes."
+                  }
+                },
+                {
+                  "word": "Removal",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Массив байтов сценария записывается во временный sample.go, который читает проверка writes."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Removal",
+            "target": "p",
+            "value": "[]byte(s)",
+            "write_at": "internal/reviewaudit/audit_test.go:21",
+            "file": {
+              "path": "p",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write_root_removal_test.go:70",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:17",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "code"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:19",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:24",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "root",
+                    "argument": "t.TempDir()"
+                  },
+                  {
+                    "parameter": "report",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "code"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:26",
+                "declaration": "internal/reviewaudit/audit_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "filepath.Join(root, \"sample.go\")"
+                  },
+                  {
+                    "parameter": "s",
+                    "argument": "code"
+                  }
+                ]
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -48952,6 +51080,22 @@
           ]
         },
         {
+          "path": "internal/reviewaudit/naming_git_init.go",
+          "objects": [
+            "internal/reviewaudit/naming_git_init.go:10#queryGoSource.checkNameBareGitInit",
+            "internal/reviewaudit/naming_git_init.go:108#queryGoSource.nameBareGitRun",
+            "internal/reviewaudit/naming_git_init.go:122#queryGoSource.nameBareGitHeadCheck",
+            "internal/reviewaudit/naming_git_init.go:146#nameBareGitTestStops",
+            "internal/reviewaudit/naming_git_init.go:75#queryGoSource.nameBareGitRoot"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_git_init_test.go",
+          "objects": [
+            "internal/reviewaudit/naming_git_init_test.go:8#TestNameBareGitInit"
+          ]
+        },
+        {
           "path": "internal/reviewaudit/naming_json_stream.go",
           "objects": [
             "internal/reviewaudit/naming_json_stream.go:10#queryGoSource.checkNameJSONStream",
@@ -49104,8 +51248,29 @@
           "path": "internal/reviewaudit/naming_write.go",
           "objects": [
             "internal/reviewaudit/naming_write.go:13#checkNameFileWrite",
-            "internal/reviewaudit/naming_write.go:255#nameCreatedDirectory",
-            "internal/reviewaudit/naming_write.go:270#queryGoSource.nameExclusiveFileCreation"
+            "internal/reviewaudit/naming_write.go:260#nameCreatedDirectory",
+            "internal/reviewaudit/naming_write.go:275#queryGoSource.nameExclusiveFileCreation"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_write_root_removal.go",
+          "objects": [
+            "internal/reviewaudit/naming_write_root_removal.go:107#queryGoSource.nameRootParsedSuffix",
+            "internal/reviewaudit/naming_write_root_removal.go:12#queryGoSource.checkNameRootRemoval",
+            "internal/reviewaudit/naming_write_root_removal.go:120#queryGoSource.nameRootMarkerMissing",
+            "internal/reviewaudit/naming_write_root_removal.go:126#nameRootPathComponent",
+            "internal/reviewaudit/naming_write_root_removal.go:136#queryGoSource.nameRootMarkerGuard",
+            "internal/reviewaudit/naming_write_root_removal.go:152#nameRootMarkerProperty",
+            "internal/reviewaudit/naming_write_root_removal.go:163#nameRootMarkerMethod",
+            "internal/reviewaudit/naming_write_root_removal.go:172#queryGoSource.nameRootMarkerOwner",
+            "internal/reviewaudit/naming_write_root_removal.go:87#nameRootContinue",
+            "internal/reviewaudit/naming_write_root_removal.go:99#nameRootNegation"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_write_root_removal_test.go",
+          "objects": [
+            "internal/reviewaudit/naming_write_root_removal_test.go:8#TestNameRootRemoval"
           ]
         },
         {
@@ -49361,9 +51526,9 @@
             "tools/agentctl/attest_service_test.go:545#TestAttestRuntimeTreeSizeLimit",
             "tools/agentctl/attest_service_test.go:555#TestAttestServiceChecksProtectedBareMirrorFiles",
             "tools/agentctl/attest_service_test.go:576#initRuntimeMirror",
-            "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
-            "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
-            "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+            "tools/agentctl/attest_service_test.go:594#TestAttestSetupKeepsExistingAdministratorFile",
+            "tools/agentctl/attest_service_test.go:625#TestAttestObservePreservesTemporaryDirectoryFailure",
+            "tools/agentctl/attest_service_test.go:655#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
             "tools/agentctl/attest_service_test.go:93#TestAttestServiceDeepensHistoryToAuditBase"
           ]
         },
@@ -49811,6 +51976,12 @@
         "internal/reviewaudit/naming_git_fast_forward.go:18#queryGoSource.checkNameFastForward",
         "internal/reviewaudit/naming_git_fast_forward.go:82#queryGoSource.nameFastForwardRunner",
         "internal/reviewaudit/naming_git_fast_forward_test.go:8#TestNameGitFastForward",
+        "internal/reviewaudit/naming_git_init.go:10#queryGoSource.checkNameBareGitInit",
+        "internal/reviewaudit/naming_git_init.go:108#queryGoSource.nameBareGitRun",
+        "internal/reviewaudit/naming_git_init.go:122#queryGoSource.nameBareGitHeadCheck",
+        "internal/reviewaudit/naming_git_init.go:146#nameBareGitTestStops",
+        "internal/reviewaudit/naming_git_init.go:75#queryGoSource.nameBareGitRoot",
+        "internal/reviewaudit/naming_git_init_test.go:8#TestNameBareGitInit",
         "internal/reviewaudit/naming_json_stream.go:10#queryGoSource.checkNameJSONStream",
         "internal/reviewaudit/naming_json_stream.go:128#queryGoSource.nameJSONStreamCloseDeferred",
         "internal/reviewaudit/naming_json_stream.go:146#queryGoSource.nameJSONStreamRead",
@@ -49851,8 +52022,19 @@
         "internal/reviewaudit/naming_unix_socket.go:95#queryGoSource.nameStandardSocketDialer",
         "internal/reviewaudit/naming_unix_socket_test.go:8#TestNameUnixSocketWrite",
         "internal/reviewaudit/naming_write.go:13#checkNameFileWrite",
-        "internal/reviewaudit/naming_write.go:255#nameCreatedDirectory",
-        "internal/reviewaudit/naming_write.go:270#queryGoSource.nameExclusiveFileCreation",
+        "internal/reviewaudit/naming_write.go:260#nameCreatedDirectory",
+        "internal/reviewaudit/naming_write.go:275#queryGoSource.nameExclusiveFileCreation",
+        "internal/reviewaudit/naming_write_root_removal.go:107#queryGoSource.nameRootParsedSuffix",
+        "internal/reviewaudit/naming_write_root_removal.go:12#queryGoSource.checkNameRootRemoval",
+        "internal/reviewaudit/naming_write_root_removal.go:120#queryGoSource.nameRootMarkerMissing",
+        "internal/reviewaudit/naming_write_root_removal.go:126#nameRootPathComponent",
+        "internal/reviewaudit/naming_write_root_removal.go:136#queryGoSource.nameRootMarkerGuard",
+        "internal/reviewaudit/naming_write_root_removal.go:152#nameRootMarkerProperty",
+        "internal/reviewaudit/naming_write_root_removal.go:163#nameRootMarkerMethod",
+        "internal/reviewaudit/naming_write_root_removal.go:172#queryGoSource.nameRootMarkerOwner",
+        "internal/reviewaudit/naming_write_root_removal.go:87#nameRootContinue",
+        "internal/reviewaudit/naming_write_root_removal.go:99#nameRootNegation",
+        "internal/reviewaudit/naming_write_root_removal_test.go:8#TestNameRootRemoval",
         "internal/reviewaudit/naming_write_test.go:159#TestNameFileMutationDestination",
         "internal/reviewaudit/naming_write_test.go:224#TestNameHardLinkThroughReachableHelper",
         "internal/reviewaudit/naming_write_test.go:307#TestNameFilesystemCreationDestination",
@@ -49988,9 +52170,9 @@
         "tools/agentctl/attest_service_test.go:545#TestAttestRuntimeTreeSizeLimit",
         "tools/agentctl/attest_service_test.go:555#TestAttestServiceChecksProtectedBareMirrorFiles",
         "tools/agentctl/attest_service_test.go:576#initRuntimeMirror",
-        "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
-        "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
-        "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+        "tools/agentctl/attest_service_test.go:594#TestAttestSetupKeepsExistingAdministratorFile",
+        "tools/agentctl/attest_service_test.go:625#TestAttestObservePreservesTemporaryDirectoryFailure",
+        "tools/agentctl/attest_service_test.go:655#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
         "tools/agentctl/attest_service_test.go:93#TestAttestServiceDeepensHistoryToAuditBase",
         "tools/agentctl/attest_setup.go:194#setupRuntimeOwnedDir",
         "tools/agentctl/attest_setup.go:215#verifyRuntimeSetup",
@@ -50506,6 +52688,36 @@
           "location": "internal/reviewaudit/naming_git_fast_forward_test.go:8"
         },
         {
+          "object": "internal/reviewaudit/naming_git_init.go:10#queryGoSource.checkNameBareGitInit",
+          "symbol": "checkNameBareGitInit",
+          "location": "internal/reviewaudit/naming_git_init.go:10"
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:75#queryGoSource.nameBareGitRoot",
+          "symbol": "nameBareGitRoot",
+          "location": "internal/reviewaudit/naming_git_init.go:75"
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:108#queryGoSource.nameBareGitRun",
+          "symbol": "nameBareGitRun",
+          "location": "internal/reviewaudit/naming_git_init.go:108"
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:122#queryGoSource.nameBareGitHeadCheck",
+          "symbol": "nameBareGitHeadCheck",
+          "location": "internal/reviewaudit/naming_git_init.go:122"
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init.go:146#nameBareGitTestStops",
+          "symbol": "nameBareGitTestStops",
+          "location": "internal/reviewaudit/naming_git_init.go:146"
+        },
+        {
+          "object": "internal/reviewaudit/naming_git_init_test.go:8#TestNameBareGitInit",
+          "symbol": "TestNameBareGitInit",
+          "location": "internal/reviewaudit/naming_git_init_test.go:8"
+        },
+        {
           "object": "internal/reviewaudit/naming_json_stream.go:10#queryGoSource.checkNameJSONStream",
           "symbol": "checkNameJSONStream",
           "location": "internal/reviewaudit/naming_json_stream.go:10"
@@ -50696,14 +52908,69 @@
           "location": "internal/reviewaudit/naming_write.go:13"
         },
         {
-          "object": "internal/reviewaudit/naming_write.go:255#nameCreatedDirectory",
+          "object": "internal/reviewaudit/naming_write.go:260#nameCreatedDirectory",
           "symbol": "nameCreatedDirectory",
-          "location": "internal/reviewaudit/naming_write.go:255"
+          "location": "internal/reviewaudit/naming_write.go:260"
         },
         {
-          "object": "internal/reviewaudit/naming_write.go:270#queryGoSource.nameExclusiveFileCreation",
+          "object": "internal/reviewaudit/naming_write.go:275#queryGoSource.nameExclusiveFileCreation",
           "symbol": "nameExclusiveFileCreation",
-          "location": "internal/reviewaudit/naming_write.go:270"
+          "location": "internal/reviewaudit/naming_write.go:275"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:12#queryGoSource.checkNameRootRemoval",
+          "symbol": "checkNameRootRemoval",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:12"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:87#nameRootContinue",
+          "symbol": "nameRootContinue",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:87"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:99#nameRootNegation",
+          "symbol": "nameRootNegation",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:99"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:107#queryGoSource.nameRootParsedSuffix",
+          "symbol": "nameRootParsedSuffix",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:107"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:120#queryGoSource.nameRootMarkerMissing",
+          "symbol": "nameRootMarkerMissing",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:120"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:126#nameRootPathComponent",
+          "symbol": "nameRootPathComponent",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:126"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:136#queryGoSource.nameRootMarkerGuard",
+          "symbol": "nameRootMarkerGuard",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:136"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:152#nameRootMarkerProperty",
+          "symbol": "nameRootMarkerProperty",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:152"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:163#nameRootMarkerMethod",
+          "symbol": "nameRootMarkerMethod",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:163"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:172#queryGoSource.nameRootMarkerOwner",
+          "symbol": "nameRootMarkerOwner",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:172"
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal_test.go:8#TestNameRootRemoval",
+          "symbol": "TestNameRootRemoval",
+          "location": "internal/reviewaudit/naming_write_root_removal_test.go:8"
         },
         {
           "object": "internal/reviewaudit/naming_write_test.go:159#TestNameFileMutationDestination",
@@ -51386,19 +53653,19 @@
           "location": "tools/agentctl/attest_service_test.go:576"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
+          "object": "tools/agentctl/attest_service_test.go:594#TestAttestSetupKeepsExistingAdministratorFile",
           "symbol": "TestAttestSetupKeepsExistingAdministratorFile",
-          "location": "tools/agentctl/attest_service_test.go:590"
+          "location": "tools/agentctl/attest_service_test.go:594"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
+          "object": "tools/agentctl/attest_service_test.go:625#TestAttestObservePreservesTemporaryDirectoryFailure",
           "symbol": "TestAttestObservePreservesTemporaryDirectoryFailure",
-          "location": "tools/agentctl/attest_service_test.go:621"
+          "location": "tools/agentctl/attest_service_test.go:625"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+          "object": "tools/agentctl/attest_service_test.go:655#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
           "symbol": "TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
-          "location": "tools/agentctl/attest_service_test.go:651"
+          "location": "tools/agentctl/attest_service_test.go:655"
         },
         {
           "object": "tools/agentctl/attest_setup.go:36#setupLocalRuntime",
@@ -51696,7 +53963,7 @@
         },
         {
           "object": "Статическая проверка записи Link и WriteString",
-          "location": "internal/reviewaudit/naming_write.go:94",
+          "location": "internal/reviewaudit/naming_write.go:99",
           "observation": "Ветка Link строит цепочку AST и проверяет достижимость. Проверка дескриптора и режима WriteString читает разобранный Go. Эти операции не вызывают Link, WriteString или внешний процесс.",
           "result": "checked"
         }
@@ -51914,13 +54181,13 @@
         },
         {
           "object": "AST и цепочка вызовов Link",
-          "location": "internal/reviewaudit/naming_write.go:94",
+          "location": "internal/reviewaudit/naming_write.go:99",
           "observation": "Типизированный источник передаётся в nameGitPath для проверки идентичности вызовов. next из follow заменяет текущую цепочку, err прерывает текущий hop, reachable управляет принятием факта. Положительный и отрицательные контроли TestNameHardLinkThroughReachableHelper прошли.",
           "result": "checked"
         },
         {
           "object": "AST и режим записи WriteString",
-          "location": "internal/reviewaudit/naming_write.go:155",
+          "location": "internal/reviewaudit/naming_write.go:160",
           "observation": "Результат nameOpenFileForWrite даёт OpenFile и его путь, nameOpenFileWriteMode проверяет флаги, nameFileReadyForStringWrite допускает только достижимый живой дескриптор. Отрицательный контроль неизвестного режима прошёл.",
           "result": "checked"
         },
@@ -55560,14 +57827,14 @@
         },
         {
           "object": "internal/reviewaudit/naming_write.go:12",
-          "location": "internal/reviewaudit/naming_write.go:174",
+          "location": "internal/reviewaudit/naming_write.go:179",
           "result": "checked",
           "observation": "Проверка пути назначения и проверка утверждения о содержимом выполняются раздельно.",
           "comment_quote": "checkNameFileWrite verifies the destination and the payload independently.",
           "facts": {
             "claim": [
               {
-                "location": "internal/reviewaudit/naming_write.go:174",
+                "location": "internal/reviewaudit/naming_write.go:179",
                 "quote": "checkNameFileWrite verifies the destination and the payload independently.",
                 "value": "f.Role",
                 "text": "Разбор роли выбирает проверку назначения либо проверку содержимого.",
@@ -55576,7 +57843,7 @@
             ],
             "purpose": [
               {
-                "location": "internal/reviewaudit/naming_write.go:174",
+                "location": "internal/reviewaudit/naming_write.go:179",
                 "text": "Комментарий задаёт границу между доказательством пути и содержимого."
               }
             ]
@@ -55867,6 +58134,30 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:10",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:39",
+          "result": "checked",
+          "observation": "Комментарий объясняет проверку всей последовательности обхода и ограничение формы тела цикла.",
+          "comment_quote": "Match the whole straight-line traversal so neither a root nor an entry can be rebound and neither the selection nor the marker checks can be bypassed.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/naming_write_root_removal.go:39",
+                "quote": "Match the whole straight-line traversal so neither a root nor an entry can be rebound and neither the selection nor the marker checks can be bypassed.",
+                "value": "len(loop.Body.List) != 8",
+                "verdict": "checked",
+                "text": "Комментарий объясняет проверку всей последовательности обхода и ограничение формы тела цикла."
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/naming_write_root_removal.go:39",
+                "text": "Комментарий объясняет проверку всей последовательности обхода и ограничение формы тела цикла."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -55995,6 +58286,16 @@
           "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
         },
         {
+          "path": "internal/reviewaudit/naming_git_init.go",
+          "objects": [],
+          "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
+        },
+        {
+          "path": "internal/reviewaudit/naming_git_init_test.go",
+          "objects": [],
+          "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
+        },
+        {
           "path": "internal/reviewaudit/naming_json_stream.go",
           "objects": [],
           "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
@@ -56111,6 +58412,17 @@
           "objects": [
             "internal/reviewaudit/naming_write.go:12"
           ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_write_root_removal.go",
+          "objects": [
+            "internal/reviewaudit/naming_write_root_removal.go:10"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_write_root_removal_test.go",
+          "objects": [],
+          "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
         },
         {
           "path": "internal/reviewaudit/naming_write_test.go",
@@ -56439,6 +58751,7 @@
         "internal/reviewaudit/naming_python_state.go:112",
         "internal/reviewaudit/naming_runtime.go:293",
         "internal/reviewaudit/naming_write.go:12",
+        "internal/reviewaudit/naming_write_root_removal.go:10",
         "internal/reviewaudit/runtime_assignment.go:11",
         "internal/reviewaudit/runtime_assignment.go:129",
         "internal/reviewaudit/runtime_assignment.go:138",
@@ -56662,6 +58975,14 @@
           "location": "internal/reviewaudit/naming_write.go:12",
           "comment_fragments": [
             "checkNameFileWrite verifies the destination and the payload independently."
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_root_removal.go:10",
+          "symbol": "queryGoSource.checkNameRootRemoval",
+          "location": "internal/reviewaudit/naming_write_root_removal.go:10",
+          "comment_fragments": [
+            "Match the whole straight-line traversal so neither a root nor an entry can be rebound and neither the selection nor the marker checks can be bypassed."
           ]
         },
         {

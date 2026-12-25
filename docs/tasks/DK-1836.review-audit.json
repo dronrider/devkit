@@ -55,8 +55,8 @@
     ]
   },
   "base_sha": "7a540264b835acb76507372697d8f64b9c572f04",
-  "code_hash": "df40b5456671d0b3cd13f32a928e630a168e80e64a58efc6860249d72563e281",
-  "head_sha": "7b5660b6b2da879db82b76c5b30ea00ff9e442b3",
+  "code_hash": "03082900322aa6b1f74a7598b751ca9121eba2b0be8f76e0519bdcd0b82bb0e0",
+  "head_sha": "c2016572302b65186985a1c0084ad9a7857c6021",
   "id": "DK-1836",
   "rules": [
     {
@@ -844,7 +844,7 @@
         },
         {
           "object": "Просроченное назначение остаётся свободным",
-          "location": "tools/agentctl/attest_service_test.go:357",
+          "location": "tools/agentctl/attest_service_test.go:383",
           "result": "checked",
           "observation": "На прежнем коде тест получил ошибку источника и занятую запись журнала. На 64b9d881d служба вернула context deadline exceeded без наблюдения и позволила предъявить это назначение. Отменённый Go-наблюдатель также вернул пустой пакет. Обработчик заменяет весь ответ ошибкой, если его контекст истёк до отправки."
         },
@@ -6012,10 +6012,10 @@
             "returned": "fmt.Errorf(\"ключ узла службы %s не подтверждён, сверьте закреплённый ключ с владельцем\", host)",
             "return_at": "tools/agentctl/attest_client.go:204",
             "consumer": "TestAttestRuntimeDistinguishesSSHSetupFailures сверяет опубликованную диагностику",
-            "consumer_at": "tools/agentctl/attest_service_test.go:487",
+            "consumer_at": "tools/agentctl/attest_service_test.go:513",
             "flow": {
-              "caller": "tools/agentctl/attest_service_test.go:479",
-              "call_at": "tools/agentctl/attest_service_test.go:486",
+              "caller": "tools/agentctl/attest_service_test.go:505",
+              "call_at": "tools/agentctl/attest_service_test.go:512",
               "value": "got",
               "use_expression": "!strings.Contains(got.Error(), test.expected) || strings.Contains(got.Error(), test.diagnostic)"
             }
@@ -17138,8 +17138,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:320#TestAttestServiceNamesInvalidConfigFields",
-          "location": "tools/agentctl/attest_service_test.go:320",
+          "object": "tools/agentctl/attest_service_test.go:346#TestAttestServiceNamesInvalidConfigFields",
+          "location": "tools/agentctl/attest_service_test.go:346",
           "check": "meaning",
           "result": "checked",
           "observation": "Под непривилегированной учётной записью проверяет имена четырёх неверных полей на штатном чтении service.json.",
@@ -17147,49 +17147,49 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:337",
+              "location": "tools/agentctl/attest_service_test.go:363",
               "meaning": "Табличный интеграционный тест",
               "fact": "У каждого неверного поля отдельный подтест.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:350",
+              "location": "tools/agentctl/attest_service_test.go:376",
               "meaning": "Конфигурация независимой службы",
               "fact": "Вызывается тот же readRuntimeServiceConfig, который обслуживает runtime CLI.",
               "result": "checked"
             },
             {
               "word": "Service",
-              "location": "tools/agentctl/attest_service_test.go:328",
+              "location": "tools/agentctl/attest_service_test.go:354",
               "meaning": "Файл службы",
               "fact": "Конфигурация создаётся как service.json с правами владельца.",
               "result": "checked"
             },
             {
               "word": "Names",
-              "location": "tools/agentctl/attest_service_test.go:350",
+              "location": "tools/agentctl/attest_service_test.go:376",
               "meaning": "Указывает имя поля",
               "fact": "Диагностика должна начинаться с имени поля и двоеточия.",
               "result": "checked"
             },
             {
               "word": "Invalid",
-              "location": "tools/agentctl/attest_service_test.go:342",
+              "location": "tools/agentctl/attest_service_test.go:368",
               "meaning": "По одному неверному значению",
               "fact": "Подтест меняет только выбранное поле JSON.",
               "result": "checked"
             },
             {
               "word": "Config",
-              "location": "tools/agentctl/attest_service_test.go:347",
+              "location": "tools/agentctl/attest_service_test.go:373",
               "meaning": "Фактический конфигурационный JSON",
               "fact": "Временные настройки записываются в тот же файл, который читает штатный загрузчик.",
               "result": "checked"
             },
             {
               "word": "Fields",
-              "location": "tools/agentctl/attest_service_test.go:332",
+              "location": "tools/agentctl/attest_service_test.go:358",
               "meaning": "Конкретные поля",
               "fact": "Проверены origin, task_prefix, runner и socket.",
               "result": "checked"
@@ -17197,15 +17197,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:320#TestAttestServiceNamesInvalidConfigFields",
-          "location": "tools/agentctl/attest_service_test.go:320",
+          "object": "tools/agentctl/attest_service_test.go:346#TestAttestServiceNamesInvalidConfigFields",
+          "location": "tools/agentctl/attest_service_test.go:346",
           "check": "result",
           "result": "not_applicable",
           "observation": "Go-тест принимает *testing.T и сообщает итог через утверждения. Возвращаемого прикладного значения у теста нет."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:320#TestAttestServiceNamesInvalidConfigFields",
-          "location": "tools/agentctl/attest_service_test.go:320",
+          "object": "tools/agentctl/attest_service_test.go:346#TestAttestServiceNamesInvalidConfigFields",
+          "location": "tools/agentctl/attest_service_test.go:346",
           "check": "writes",
           "result": "checked",
           "observation": "Каждый подтест сохраняет JSON настройки с одним изменённым полем в тот же временный файл service.json с правами 0600. Следующее чтение проверяет префикс ошибки.",
@@ -17220,14 +17220,14 @@
               "Fields"
             ],
             "actual": "config",
-            "actual_at": "tools/agentctl/attest_service_test.go:347",
+            "actual_at": "tools/agentctl/attest_service_test.go:373",
             "proof": {
               "words": [
                 {
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:347",
+                    "location": "tools/agentctl/attest_service_test.go:373",
                     "quote": "os.WriteFile(config, body, 0600)",
                     "value": "config",
                     "text": "Эта запись подготавливает или проверяет временную фикстуру сценария."
@@ -17237,7 +17237,7 @@
                   "word": "Attest",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:347",
+                    "location": "tools/agentctl/attest_service_test.go:373",
                     "quote": "os.WriteFile(config, body, 0600)",
                     "value": "config",
                     "text": "Эта запись подготавливает или проверяет временную фикстуру сценария."
@@ -17247,7 +17247,7 @@
                   "word": "Service",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:347",
+                    "location": "tools/agentctl/attest_service_test.go:373",
                     "quote": "os.WriteFile(config, body, 0600)",
                     "value": "config",
                     "text": "Эта запись подготавливает или проверяет временную фикстуру сценария."
@@ -17257,7 +17257,7 @@
                   "word": "Names",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:347",
+                    "location": "tools/agentctl/attest_service_test.go:373",
                     "quote": "os.WriteFile(config, body, 0600)",
                     "value": "config",
                     "text": "Эта запись подготавливает или проверяет временную фикстуру сценария."
@@ -17267,7 +17267,7 @@
                   "word": "Invalid",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:347",
+                    "location": "tools/agentctl/attest_service_test.go:373",
                     "quote": "os.WriteFile(config, body, 0600)",
                     "value": "config",
                     "text": "Эта запись подготавливает или проверяет временную фикстуру сценария."
@@ -17277,7 +17277,7 @@
                   "word": "Config",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:347",
+                    "location": "tools/agentctl/attest_service_test.go:373",
                     "quote": "os.WriteFile(config, body, 0600)",
                     "value": "config",
                     "text": "Эта запись подготавливает или проверяет временную фикстуру сценария."
@@ -17287,7 +17287,7 @@
                   "word": "Fields",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:347",
+                    "location": "tools/agentctl/attest_service_test.go:373",
                     "quote": "os.WriteFile(config, body, 0600)",
                     "value": "config",
                     "text": "Эта запись подготавливает или проверяет временную фикстуру сценария."
@@ -17300,7 +17300,7 @@
             "word": "Fields",
             "target": "config",
             "value": "body",
-            "write_at": "tools/agentctl/attest_service_test.go:347",
+            "write_at": "tools/agentctl/attest_service_test.go:373",
             "file": {
               "role": "destination",
               "path": "config"
@@ -17309,8 +17309,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:357#TestAttestExpiredObservationLeavesAssignmentAvailable",
-          "location": "tools/agentctl/attest_service_test.go:357",
+          "object": "tools/agentctl/attest_service_test.go:383#TestAttestExpiredObservationLeavesAssignmentAvailable",
+          "location": "tools/agentctl/attest_service_test.go:383",
           "check": "meaning",
           "result": "checked",
           "observation": "Проверяет, что просроченный до старта observe возвращает ошибку без квитанций и не расходует единственное доступное назначение.",
@@ -17318,49 +17318,49 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:365",
+              "location": "tools/agentctl/attest_service_test.go:391",
               "meaning": "Тест штатного наблюдения",
               "fact": "Вызывает observe с реальным временным журналом.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:365",
+              "location": "tools/agentctl/attest_service_test.go:391",
               "meaning": "Операция независимой проверки",
               "fact": "Валидация идёт в методе runtimeService.observe.",
               "result": "checked"
             },
             {
               "word": "Expired",
-              "location": "tools/agentctl/attest_service_test.go:363",
+              "location": "tools/agentctl/attest_service_test.go:389",
               "meaning": "Контекст истёк до запуска",
               "fact": "Крайний срок установлен на секунду раньше текущего времени.",
               "result": "checked"
             },
             {
               "word": "Observation",
-              "location": "tools/agentctl/attest_service_test.go:366",
+              "location": "tools/agentctl/attest_service_test.go:392",
               "meaning": "Отсутствие пакета наблюдения",
               "fact": "Тест требует DeadlineExceeded и нулевой Evidence.",
               "result": "checked"
             },
             {
               "word": "Leaves",
-              "location": "tools/agentctl/attest_service_test.go:369",
+              "location": "tools/agentctl/attest_service_test.go:395",
               "meaning": "Не занимает идентификатор",
               "fact": "После отказа тот же идентификатор можно взять штатным claim.",
               "result": "checked"
             },
             {
               "word": "Assignment",
-              "location": "tools/agentctl/attest_service_test.go:361",
+              "location": "tools/agentctl/attest_service_test.go:387",
               "meaning": "Конкретное назначение",
               "fact": "Используется фиксированный номер одного назначения готовности.",
               "result": "checked"
             },
             {
               "word": "Available",
-              "location": "tools/agentctl/attest_service_test.go:369",
+              "location": "tools/agentctl/attest_service_test.go:395",
               "meaning": "Взятие остаётся возможным",
               "fact": "В журнале с одним местом claim должен вернуть nil для того же assignment.",
               "result": "checked"
@@ -17368,15 +17368,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:357#TestAttestExpiredObservationLeavesAssignmentAvailable",
-          "location": "tools/agentctl/attest_service_test.go:357",
+          "object": "tools/agentctl/attest_service_test.go:383#TestAttestExpiredObservationLeavesAssignmentAvailable",
+          "location": "tools/agentctl/attest_service_test.go:383",
           "check": "result",
           "result": "not_applicable",
           "observation": "Go-тест принимает *testing.T и сообщает итог через утверждения. Возвращаемого прикладного значения у теста нет."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:357#TestAttestExpiredObservationLeavesAssignmentAvailable",
-          "location": "tools/agentctl/attest_service_test.go:357",
+          "object": "tools/agentctl/attest_service_test.go:383#TestAttestExpiredObservationLeavesAssignmentAvailable",
+          "location": "tools/agentctl/attest_service_test.go:383",
           "check": "writes",
           "result": "checked",
           "observation": "После истечения первого запроса тест вызывает claim. Повтор достижим и создаёт маркер именно первого назначения, поскольку отказ по контексту произошёл до резервирования.",
@@ -17474,7 +17474,7 @@
             "write_at": "tools/agentctl/attest_service.go:500",
             "calls": [
               {
-                "at": "tools/agentctl/attest_service_test.go:369",
+                "at": "tools/agentctl/attest_service_test.go:395",
                 "declaration": "tools/agentctl/attest_service.go:485",
                 "bindings": [
                   {
@@ -21664,10 +21664,10 @@
             "returned": "s.runObservationWorker(ctx, binary, tree, req)",
             "return_at": "tools/agentctl/attest_service.go:395",
             "consumer": "Тест просроченного назначения проверяет отсутствие Evidence в возвращённом объекте.",
-            "consumer_at": "tools/agentctl/attest_service_test.go:366",
+            "consumer_at": "tools/agentctl/attest_service_test.go:392",
             "flow": {
-              "caller": "tools/agentctl/attest_service_test.go:357",
-              "call_at": "tools/agentctl/attest_service_test.go:365",
+              "caller": "tools/agentctl/attest_service_test.go:383",
+              "call_at": "tools/agentctl/attest_service_test.go:391",
               "value": "reply",
               "use_expression": "reply.Evidence"
             },
@@ -21913,10 +21913,10 @@
             "returned": "\u0026runtimeAssignments{dir: dir, remaining: remaining}",
             "return_at": "tools/agentctl/attest_service.go:478",
             "consumer": "Тестовый помощник возвращает тот же объект для проверки claim. Штатный serve передаёт журнал обработчику каждого принятого назначения.",
-            "consumer_at": "tools/agentctl/attest_service_test.go:317",
+            "consumer_at": "tools/agentctl/attest_service_test.go:343",
             "flow": {
-              "caller": "tools/agentctl/attest_service_test.go:311",
-              "call_at": "tools/agentctl/attest_service_test.go:313",
+              "caller": "tools/agentctl/attest_service_test.go:337",
+              "call_at": "tools/agentctl/attest_service_test.go:339",
               "value": "assignments",
               "use_expression": "assignments"
             }
@@ -24903,35 +24903,35 @@
             },
             {
               "word": "Assignment",
-              "location": "tools/agentctl/attest_service_test.go:266",
+              "location": "tools/agentctl/attest_service_test.go:267",
               "meaning": "Лимит журнала назначений",
               "fact": "Повторно открывает журнал с пределом 2 после одной записи.",
               "result": "checked"
             },
             {
               "word": "Limit",
-              "location": "tools/agentctl/attest_service_test.go:266",
+              "location": "tools/agentctl/attest_service_test.go:267",
               "meaning": "Лимит журнала назначений",
               "fact": "Повторно открывает журнал с пределом 2 после одной записи.",
               "result": "checked"
             },
             {
               "word": "Persists",
-              "location": "tools/agentctl/attest_service_test.go:284",
+              "location": "tools/agentctl/attest_service_test.go:306",
               "meaning": "Предел сохраняется при открытии того же состояния",
               "fact": "Третий nonce отклонён как новый, прежний nonce различается как повтор.",
               "result": "checked"
             },
             {
               "word": "Across",
-              "location": "tools/agentctl/attest_service_test.go:284",
+              "location": "tools/agentctl/attest_service_test.go:306",
               "meaning": "Предел сохраняется при открытии того же состояния",
               "fact": "Третий nonce отклонён как новый, прежний nonce различается как повтор.",
               "result": "checked"
             },
             {
               "word": "Restarts",
-              "location": "tools/agentctl/attest_service_test.go:284",
+              "location": "tools/agentctl/attest_service_test.go:306",
               "meaning": "Предел сохраняется при открытии того же состояния",
               "fact": "Третий nonce отклонён как новый, прежний nonce различается как повтор.",
               "result": "checked"
@@ -24949,22 +24949,121 @@
           "object": "tools/agentctl/attest_service_test.go:260#TestAttestAssignmentLimitPersistsAcrossRestarts",
           "location": "tools/agentctl/attest_service_test.go:260",
           "check": "writes",
-          "result": "pending",
-          "observation": "Два параллельных claim конкурируют за одно место; одна запись принята, другая отклонена по пределу.",
-          "heading": "### Открытые проверки",
-          "kind": "contract",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "observation": "Вызов initial.claim(existing) создаёт исходный маркер. Тест после повторного открытия журнала сверяет имя и тип файла с ID принятого конкурентного запроса и подтверждает сохранение исходного маркера. После повышения лимита он читает пустой маркер next.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Attest",
+              "Assignment",
+              "Limit",
+              "Persists",
+              "Across",
+              "Restarts"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_service.go:500",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:500",
+                    "quote": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)",
+                    "value": "path",
+                    "text": "Вызов initial.claim(existing) создаёт исходный маркер. Тест после повторного открытия журнала сверяет имя и тип файла с ID принятого конкурентного запроса и подтверждает сохранение исходного маркера. После повышения лимита он читает пустой маркер next."
+                  }
+                },
+                {
+                  "word": "Attest",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:500",
+                    "quote": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)",
+                    "value": "path",
+                    "text": "Вызов initial.claim(existing) создаёт исходный маркер. Тест после повторного открытия журнала сверяет имя и тип файла с ID принятого конкурентного запроса и подтверждает сохранение исходного маркера. После повышения лимита он читает пустой маркер next."
+                  }
+                },
+                {
+                  "word": "Assignment",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:500",
+                    "quote": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)",
+                    "value": "path",
+                    "text": "Вызов initial.claim(existing) создаёт исходный маркер. Тест после повторного открытия журнала сверяет имя и тип файла с ID принятого конкурентного запроса и подтверждает сохранение исходного маркера. После повышения лимита он читает пустой маркер next."
+                  }
+                },
+                {
+                  "word": "Limit",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:500",
+                    "quote": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)",
+                    "value": "path",
+                    "text": "Вызов initial.claim(existing) создаёт исходный маркер. Тест после повторного открытия журнала сверяет имя и тип файла с ID принятого конкурентного запроса и подтверждает сохранение исходного маркера. После повышения лимита он читает пустой маркер next."
+                  }
+                },
+                {
+                  "word": "Persists",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:500",
+                    "quote": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)",
+                    "value": "path",
+                    "text": "Вызов initial.claim(existing) создаёт исходный маркер. Тест после повторного открытия журнала сверяет имя и тип файла с ID принятого конкурентного запроса и подтверждает сохранение исходного маркера. После повышения лимита он читает пустой маркер next."
+                  }
+                },
+                {
+                  "word": "Across",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:500",
+                    "quote": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)",
+                    "value": "path",
+                    "text": "Вызов initial.claim(existing) создаёт исходный маркер. Тест после повторного открытия журнала сверяет имя и тип файла с ID принятого конкурентного запроса и подтверждает сохранение исходного маркера. После повышения лимита он читает пустой маркер next."
+                  }
+                },
+                {
+                  "word": "Restarts",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_service.go:500",
+                    "quote": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)",
+                    "value": "path",
+                    "text": "Вызов initial.claim(existing) создаёт исходный маркер. Тест после повторного открытия журнала сверяет имя и тип файла с ID принятого конкурентного запроса и подтверждает сохранение исходного маркера. После повышения лимита он читает пустой маркер next."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Restarts",
+            "target": "path",
+            "value": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)",
+            "write_at": "tools/agentctl/attest_service.go:500",
+            "file": {
+              "role": "destination",
+              "path": "path"
+            },
+            "calls": [
               {
-                "location": "tools/agentctl/attest_service_test.go:269",
-                "text": "Как связать единственный новый файл регистрации в повторно открытом журнале с проверками accepted и последующего отказа в полном журнале?"
+                "at": "tools/agentctl/attest_service_test.go:264",
+                "declaration": "tools/agentctl/attest_service.go:485",
+                "bindings": [
+                  {
+                    "parameter": "assignment",
+                    "argument": "existing"
+                  }
+                ]
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:298#TestAttestAssignmentReportsUnavailableFullJournal",
-          "location": "tools/agentctl/attest_service_test.go:298",
+          "object": "tools/agentctl/attest_service_test.go:324#TestAttestAssignmentReportsUnavailableFullJournal",
+          "location": "tools/agentctl/attest_service_test.go:324",
           "check": "meaning",
           "result": "checked",
           "observation": "Проверяет отдельный отказ чтения журнала при исчерпанном остатке и пути, указывающем на обычный файл.",
@@ -24972,49 +25071,49 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:298",
+              "location": "tools/agentctl/attest_service_test.go:324",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:298",
+              "location": "tools/agentctl/attest_service_test.go:324",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Assignment",
-              "location": "tools/agentctl/attest_service_test.go:305",
+              "location": "tools/agentctl/attest_service_test.go:331",
               "meaning": "Регистрация назначения",
               "fact": "Пытается предъявить новый nonce.",
               "result": "checked"
             },
             {
               "word": "Reports",
-              "location": "tools/agentctl/attest_service_test.go:306",
+              "location": "tools/agentctl/attest_service_test.go:332",
               "meaning": "Явный отказ чтения журнала",
               "fact": "Сравнивает ошибку с диагностикой невозможности прочитать журнал.",
               "result": "checked"
             },
             {
               "word": "Unavailable",
-              "location": "tools/agentctl/attest_service_test.go:306",
+              "location": "tools/agentctl/attest_service_test.go:332",
               "meaning": "Явный отказ чтения журнала",
               "fact": "Сравнивает ошибку с диагностикой невозможности прочитать журнал.",
               "result": "checked"
             },
             {
               "word": "Full",
-              "location": "tools/agentctl/attest_service_test.go:304",
+              "location": "tools/agentctl/attest_service_test.go:330",
               "meaning": "Ветка нулевой ёмкости журнала",
               "fact": "Создаёт runtimeAssignments с remaining по умолчанию 0 и dir, указывающим на файл.",
               "result": "checked"
             },
             {
               "word": "Journal",
-              "location": "tools/agentctl/attest_service_test.go:304",
+              "location": "tools/agentctl/attest_service_test.go:330",
               "meaning": "Ветка нулевой ёмкости журнала",
               "fact": "Создаёт runtimeAssignments с remaining по умолчанию 0 и dir, указывающим на файл.",
               "result": "checked"
@@ -25022,15 +25121,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:298#TestAttestAssignmentReportsUnavailableFullJournal",
-          "location": "tools/agentctl/attest_service_test.go:298",
+          "object": "tools/agentctl/attest_service_test.go:324#TestAttestAssignmentReportsUnavailableFullJournal",
+          "location": "tools/agentctl/attest_service_test.go:324",
           "check": "result",
           "result": "not_applicable",
           "observation": "Точка запуска Go-теста имеет сигнатуру без возвращаемых значений. Проверяемые утверждения сообщаются через testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:298#TestAttestAssignmentReportsUnavailableFullJournal",
-          "location": "tools/agentctl/attest_service_test.go:298",
+          "object": "tools/agentctl/attest_service_test.go:324#TestAttestAssignmentReportsUnavailableFullJournal",
+          "location": "tools/agentctl/attest_service_test.go:324",
           "check": "writes",
           "result": "checked",
           "observation": "Создаёт пустой обычный файл по пути, на котором claim ожидает каталог журнала.",
@@ -25045,14 +25144,14 @@
               "Journal"
             ],
             "actual": "journal",
-            "actual_at": "tools/agentctl/attest_service_test.go:301",
+            "actual_at": "tools/agentctl/attest_service_test.go:327",
             "proof": {
               "words": [
                 {
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:301",
+                    "location": "tools/agentctl/attest_service_test.go:327",
                     "quote": "if err := os.WriteFile(journal, nil, 0600); err != nil {",
                     "value": "journal",
                     "text": "Создаёт пустой обычный файл по пути, на котором claim ожидает каталог журнала."
@@ -25062,7 +25161,7 @@
                   "word": "Attest",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:301",
+                    "location": "tools/agentctl/attest_service_test.go:327",
                     "quote": "if err := os.WriteFile(journal, nil, 0600); err != nil {",
                     "value": "journal",
                     "text": "Создаёт пустой обычный файл по пути, на котором claim ожидает каталог журнала."
@@ -25072,7 +25171,7 @@
                   "word": "Assignment",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:301",
+                    "location": "tools/agentctl/attest_service_test.go:327",
                     "quote": "if err := os.WriteFile(journal, nil, 0600); err != nil {",
                     "value": "journal",
                     "text": "Создаёт пустой обычный файл по пути, на котором claim ожидает каталог журнала."
@@ -25082,7 +25181,7 @@
                   "word": "Reports",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:301",
+                    "location": "tools/agentctl/attest_service_test.go:327",
                     "quote": "if err := os.WriteFile(journal, nil, 0600); err != nil {",
                     "value": "journal",
                     "text": "Создаёт пустой обычный файл по пути, на котором claim ожидает каталог журнала."
@@ -25092,7 +25191,7 @@
                   "word": "Unavailable",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:301",
+                    "location": "tools/agentctl/attest_service_test.go:327",
                     "quote": "if err := os.WriteFile(journal, nil, 0600); err != nil {",
                     "value": "journal",
                     "text": "Создаёт пустой обычный файл по пути, на котором claim ожидает каталог журнала."
@@ -25102,7 +25201,7 @@
                   "word": "Full",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:301",
+                    "location": "tools/agentctl/attest_service_test.go:327",
                     "quote": "if err := os.WriteFile(journal, nil, 0600); err != nil {",
                     "value": "journal",
                     "text": "Создаёт пустой обычный файл по пути, на котором claim ожидает каталог журнала."
@@ -25112,7 +25211,7 @@
                   "word": "Journal",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:301",
+                    "location": "tools/agentctl/attest_service_test.go:327",
                     "quote": "if err := os.WriteFile(journal, nil, 0600); err != nil {",
                     "value": "journal",
                     "text": "Создаёт пустой обычный файл по пути, на котором claim ожидает каталог журнала."
@@ -25125,7 +25224,7 @@
             "word": "Journal",
             "target": "journal",
             "value": "nil",
-            "write_at": "tools/agentctl/attest_service_test.go:301",
+            "write_at": "tools/agentctl/attest_service_test.go:327",
             "file": {
               "path": "journal",
               "role": "destination"
@@ -25133,8 +25232,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:311#testRuntimeAssignments",
-          "location": "tools/agentctl/attest_service_test.go:311",
+          "object": "tools/agentctl/attest_service_test.go:337#testRuntimeAssignments",
+          "location": "tools/agentctl/attest_service_test.go:337",
           "check": "meaning",
           "result": "checked",
           "observation": "Открывает журнал назначений для теста с указанным лимитом и завершает тест, если открыть его не удалось.",
@@ -25142,21 +25241,21 @@
           "word_checks": [
             {
               "word": "test",
-              "location": "tools/agentctl/attest_service_test.go:315",
+              "location": "tools/agentctl/attest_service_test.go:341",
               "meaning": "Тестовая обёртка",
               "fact": "Остановка через t.Fatal при ошибке фикстуры.",
               "result": "checked"
             },
             {
               "word": "Runtime",
-              "location": "tools/agentctl/attest_service_test.go:313",
+              "location": "tools/agentctl/attest_service_test.go:339",
               "meaning": "Журнал назначений независимой проверки",
               "fact": "Открывает журнал из state с указанным limit.",
               "result": "checked"
             },
             {
               "word": "Assignments",
-              "location": "tools/agentctl/attest_service_test.go:313",
+              "location": "tools/agentctl/attest_service_test.go:339",
               "meaning": "Журнал назначений независимой проверки",
               "fact": "Открывает журнал из state с указанным limit.",
               "result": "checked"
@@ -25164,8 +25263,8 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:311#testRuntimeAssignments",
-          "location": "tools/agentctl/attest_service_test.go:311",
+          "object": "tools/agentctl/attest_service_test.go:337#testRuntimeAssignments",
+          "location": "tools/agentctl/attest_service_test.go:337",
           "check": "result",
           "result": "checked",
           "observation": "Возвращает указатель на открытый журнал назначений.",
@@ -25176,7 +25275,7 @@
               "Assignments"
             ],
             "actual": "assignments",
-            "actual_at": "tools/agentctl/attest_service_test.go:317",
+            "actual_at": "tools/agentctl/attest_service_test.go:343",
             "proof": {
               "expression": "assignments",
               "type": "*runtimeAssignments",
@@ -25185,7 +25284,7 @@
                   "word": "test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:317",
+                    "location": "tools/agentctl/attest_service_test.go:343",
                     "quote": "return assignments",
                     "value": "assignments",
                     "text": "Возвращает указатель на открытый журнал назначений."
@@ -25195,7 +25294,7 @@
                   "word": "Runtime",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:317",
+                    "location": "tools/agentctl/attest_service_test.go:343",
                     "quote": "return assignments",
                     "value": "assignments",
                     "text": "Возвращает указатель на открытый журнал назначений."
@@ -25205,7 +25304,7 @@
                   "word": "Assignments",
                   "role": "object",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:313",
+                    "location": "tools/agentctl/attest_service_test.go:339",
                     "quote": "assignments, err := openRuntimeAssignments(state, limit)",
                     "value": "openRuntimeAssignments(state, limit)",
                     "text": "Журнал открывается с переданными состоянием и лимитом."
@@ -25217,7 +25316,7 @@
           "result_evidence": {
             "word": "Assignments",
             "returned": "assignments",
-            "return_at": "tools/agentctl/attest_service_test.go:317",
+            "return_at": "tools/agentctl/attest_service_test.go:343",
             "consumer": "Тест вызывает claim на полученном указателе.",
             "consumer_at": "tools/agentctl/attest_service_test.go:176",
             "flow": {
@@ -25229,8 +25328,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:311#testRuntimeAssignments",
-          "location": "tools/agentctl/attest_service_test.go:311",
+          "object": "tools/agentctl/attest_service_test.go:337#testRuntimeAssignments",
+          "location": "tools/agentctl/attest_service_test.go:337",
           "check": "writes",
           "result": "checked",
           "observation": "При первом вызове создаёт закрытый каталог журнала назначений. Повтор допускает существующий каталог и открывает его тем же путём с O_DIRECTORY|O_NOFOLLOW.",
@@ -25284,7 +25383,7 @@
             "write_at": "tools/agentctl/attest_service.go:459",
             "calls": [
               {
-                "at": "tools/agentctl/attest_service_test.go:313",
+                "at": "tools/agentctl/attest_service_test.go:339",
                 "declaration": "tools/agentctl/attest_service.go:453",
                 "bindings": [
                   {
@@ -25305,8 +25404,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:374#TestAttestServiceReadinessThroughProxy",
-          "location": "tools/agentctl/attest_service_test.go:374",
+          "object": "tools/agentctl/attest_service_test.go:400#TestAttestServiceReadinessThroughProxy",
+          "location": "tools/agentctl/attest_service_test.go:400",
           "check": "meaning",
           "result": "checked",
           "observation": "Ведёт назначение пробы через Unix-прокси и настоящий обработчик до ответа с аттестацией, затем сверяет отдельные отказные исходы.",
@@ -25314,42 +25413,42 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:374",
+              "location": "tools/agentctl/attest_service_test.go:400",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:374",
+              "location": "tools/agentctl/attest_service_test.go:400",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Service",
-              "location": "tools/agentctl/attest_service_test.go:431",
+              "location": "tools/agentctl/attest_service_test.go:457",
               "meaning": "Прикладная проба готовности службы",
               "fact": "Проверяет привязку ответа к назначению, проекту, сессии и режиму Probe.",
               "result": "checked"
             },
             {
               "word": "Readiness",
-              "location": "tools/agentctl/attest_service_test.go:431",
+              "location": "tools/agentctl/attest_service_test.go:457",
               "meaning": "Прикладная проба готовности службы",
               "fact": "Проверяет привязку ответа к назначению, проекту, сессии и режиму Probe.",
               "result": "checked"
             },
             {
               "word": "Through",
-              "location": "tools/agentctl/attest_service_test.go:418",
+              "location": "tools/agentctl/attest_service_test.go:444",
               "meaning": "Через штатный Unix-прокси",
               "fact": "Отправляет сериализованный запрос в runtimeProxy и читает ответ из out.",
               "result": "checked"
             },
             {
               "word": "Proxy",
-              "location": "tools/agentctl/attest_service_test.go:418",
+              "location": "tools/agentctl/attest_service_test.go:444",
               "meaning": "Через штатный Unix-прокси",
               "fact": "Отправляет сериализованный запрос в runtimeProxy и читает ответ из out.",
               "result": "checked"
@@ -25357,15 +25456,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:374#TestAttestServiceReadinessThroughProxy",
-          "location": "tools/agentctl/attest_service_test.go:374",
+          "object": "tools/agentctl/attest_service_test.go:400#TestAttestServiceReadinessThroughProxy",
+          "location": "tools/agentctl/attest_service_test.go:400",
           "check": "result",
           "result": "not_applicable",
           "observation": "Точка запуска Go-теста имеет сигнатуру без возвращаемых значений. Проверяемые утверждения сообщаются через testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:374#TestAttestServiceReadinessThroughProxy",
-          "location": "tools/agentctl/attest_service_test.go:374",
+          "object": "tools/agentctl/attest_service_test.go:400#TestAttestServiceReadinessThroughProxy",
+          "location": "tools/agentctl/attest_service_test.go:400",
           "check": "writes",
           "result": "checked",
           "observation": "Создаёт временный каталог для Unix-сокета в коротком пути, чтобы ограничения sockaddr_un не зависели от пути системного TempDir. В этом каталоге тест запускает службу и проходит подписанную пробу через proxy.",
@@ -25379,14 +25478,14 @@
               "Proxy"
             ],
             "actual": "dir",
-            "actual_at": "tools/agentctl/attest_service_test.go:375",
+            "actual_at": "tools/agentctl/attest_service_test.go:401",
             "proof": {
               "words": [
                 {
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:375",
+                    "location": "tools/agentctl/attest_service_test.go:401",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-probe-\")",
                     "value": "dir",
                     "text": "Создаёт временный каталог для Unix-сокета в коротком пути, чтобы ограничения sockaddr_un не зависели от пути системного TempDir. В этом каталоге тест запускает службу и проходит подписанную пробу через proxy."
@@ -25396,7 +25495,7 @@
                   "word": "Attest",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:375",
+                    "location": "tools/agentctl/attest_service_test.go:401",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-probe-\")",
                     "value": "dir",
                     "text": "Создаёт временный каталог для Unix-сокета в коротком пути, чтобы ограничения sockaddr_un не зависели от пути системного TempDir. В этом каталоге тест запускает службу и проходит подписанную пробу через proxy."
@@ -25406,7 +25505,7 @@
                   "word": "Service",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:375",
+                    "location": "tools/agentctl/attest_service_test.go:401",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-probe-\")",
                     "value": "dir",
                     "text": "Создаёт временный каталог для Unix-сокета в коротком пути, чтобы ограничения sockaddr_un не зависели от пути системного TempDir. В этом каталоге тест запускает службу и проходит подписанную пробу через proxy."
@@ -25416,7 +25515,7 @@
                   "word": "Readiness",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:375",
+                    "location": "tools/agentctl/attest_service_test.go:401",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-probe-\")",
                     "value": "dir",
                     "text": "Создаёт временный каталог для Unix-сокета в коротком пути, чтобы ограничения sockaddr_un не зависели от пути системного TempDir. В этом каталоге тест запускает службу и проходит подписанную пробу через proxy."
@@ -25426,7 +25525,7 @@
                   "word": "Through",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:375",
+                    "location": "tools/agentctl/attest_service_test.go:401",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-probe-\")",
                     "value": "dir",
                     "text": "Создаёт временный каталог для Unix-сокета в коротком пути, чтобы ограничения sockaddr_un не зависели от пути системного TempDir. В этом каталоге тест запускает службу и проходит подписанную пробу через proxy."
@@ -25436,7 +25535,7 @@
                   "word": "Proxy",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:375",
+                    "location": "tools/agentctl/attest_service_test.go:401",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-probe-\")",
                     "value": "dir",
                     "text": "Создаёт временный каталог для Unix-сокета в коротком пути, чтобы ограничения sockaddr_un не зависели от пути системного TempDir. В этом каталоге тест запускает службу и проходит подписанную пробу через proxy."
@@ -25449,7 +25548,7 @@
             "word": "Proxy",
             "target": "dir",
             "value": "os.MkdirTemp(\"/tmp\", \"dk-probe-\")",
-            "write_at": "tools/agentctl/attest_service_test.go:375",
+            "write_at": "tools/agentctl/attest_service_test.go:401",
             "calls": [],
             "file": {
               "path": "dir",
@@ -25458,8 +25557,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:447#TestAttestServiceRejectsAnotherSocketUID",
-          "location": "tools/agentctl/attest_service_test.go:447",
+          "object": "tools/agentctl/attest_service_test.go:473#TestAttestServiceRejectsAnotherSocketUID",
+          "location": "tools/agentctl/attest_service_test.go:473",
           "check": "meaning",
           "result": "checked",
           "observation": "Проверяет отказ реальному Unix-peer с текущим UID, когда настройка разрешает другой UID.",
@@ -25467,49 +25566,49 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:447",
+              "location": "tools/agentctl/attest_service_test.go:473",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:447",
+              "location": "tools/agentctl/attest_service_test.go:473",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Service",
-              "location": "tools/agentctl/attest_service_test.go:474",
+              "location": "tools/agentctl/attest_service_test.go:500",
               "meaning": "Отказ проверки Linux/macOS Unix-peer",
               "fact": "Вызов checkRuntimePeer должен дать предметную ошибку допуска.",
               "result": "checked"
             },
             {
               "word": "Rejects",
-              "location": "tools/agentctl/attest_service_test.go:474",
+              "location": "tools/agentctl/attest_service_test.go:500",
               "meaning": "Отказ проверки Linux/macOS Unix-peer",
               "fact": "Вызов checkRuntimePeer должен дать предметную ошибку допуска.",
               "result": "checked"
             },
             {
               "word": "Another",
-              "location": "tools/agentctl/attest_service_test.go:472",
+              "location": "tools/agentctl/attest_service_test.go:498",
               "meaning": "UID клиента отличается от настроенного",
               "fact": "В конфигурацию передаётся текущий UID плюс один.",
               "result": "checked"
             },
             {
               "word": "Socket",
-              "location": "tools/agentctl/attest_service_test.go:472",
+              "location": "tools/agentctl/attest_service_test.go:498",
               "meaning": "UID клиента отличается от настроенного",
               "fact": "В конфигурацию передаётся текущий UID плюс один.",
               "result": "checked"
             },
             {
               "word": "UID",
-              "location": "tools/agentctl/attest_service_test.go:472",
+              "location": "tools/agentctl/attest_service_test.go:498",
               "meaning": "UID клиента отличается от настроенного",
               "fact": "В конфигурацию передаётся текущий UID плюс один.",
               "result": "checked"
@@ -25517,15 +25616,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:447#TestAttestServiceRejectsAnotherSocketUID",
-          "location": "tools/agentctl/attest_service_test.go:447",
+          "object": "tools/agentctl/attest_service_test.go:473#TestAttestServiceRejectsAnotherSocketUID",
+          "location": "tools/agentctl/attest_service_test.go:473",
           "check": "result",
           "result": "not_applicable",
           "observation": "Точка запуска Go-теста имеет сигнатуру без возвращаемых значений. Проверяемые утверждения сообщаются через testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:447#TestAttestServiceRejectsAnotherSocketUID",
-          "location": "tools/agentctl/attest_service_test.go:447",
+          "object": "tools/agentctl/attest_service_test.go:473#TestAttestServiceRejectsAnotherSocketUID",
+          "location": "tools/agentctl/attest_service_test.go:473",
           "check": "writes",
           "result": "checked",
           "observation": "Создаёт каталог временного Unix-сокета. Тест запускает службу с чужим разрешённым UID и подтверждает отказ принятому соединению.",
@@ -25540,14 +25639,14 @@
               "UID"
             ],
             "actual": "dir",
-            "actual_at": "tools/agentctl/attest_service_test.go:451",
+            "actual_at": "tools/agentctl/attest_service_test.go:477",
             "proof": {
               "words": [
                 {
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:451",
+                    "location": "tools/agentctl/attest_service_test.go:477",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-peer-\")",
                     "value": "dir",
                     "text": "Создаёт каталог временного Unix-сокета. Тест запускает службу с чужим разрешённым UID и подтверждает отказ принятому соединению."
@@ -25557,7 +25656,7 @@
                   "word": "Attest",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:451",
+                    "location": "tools/agentctl/attest_service_test.go:477",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-peer-\")",
                     "value": "dir",
                     "text": "Создаёт каталог временного Unix-сокета. Тест запускает службу с чужим разрешённым UID и подтверждает отказ принятому соединению."
@@ -25567,7 +25666,7 @@
                   "word": "Service",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:451",
+                    "location": "tools/agentctl/attest_service_test.go:477",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-peer-\")",
                     "value": "dir",
                     "text": "Создаёт каталог временного Unix-сокета. Тест запускает службу с чужим разрешённым UID и подтверждает отказ принятому соединению."
@@ -25577,7 +25676,7 @@
                   "word": "Rejects",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:451",
+                    "location": "tools/agentctl/attest_service_test.go:477",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-peer-\")",
                     "value": "dir",
                     "text": "Создаёт каталог временного Unix-сокета. Тест запускает службу с чужим разрешённым UID и подтверждает отказ принятому соединению."
@@ -25587,7 +25686,7 @@
                   "word": "Another",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:451",
+                    "location": "tools/agentctl/attest_service_test.go:477",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-peer-\")",
                     "value": "dir",
                     "text": "Создаёт каталог временного Unix-сокета. Тест запускает службу с чужим разрешённым UID и подтверждает отказ принятому соединению."
@@ -25597,7 +25696,7 @@
                   "word": "Socket",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:451",
+                    "location": "tools/agentctl/attest_service_test.go:477",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-peer-\")",
                     "value": "dir",
                     "text": "Создаёт каталог временного Unix-сокета. Тест запускает службу с чужим разрешённым UID и подтверждает отказ принятому соединению."
@@ -25607,7 +25706,7 @@
                   "word": "UID",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:451",
+                    "location": "tools/agentctl/attest_service_test.go:477",
                     "quote": "dir, err := os.MkdirTemp(\"/tmp\", \"dk-peer-\")",
                     "value": "dir",
                     "text": "Создаёт каталог временного Unix-сокета. Тест запускает службу с чужим разрешённым UID и подтверждает отказ принятому соединению."
@@ -25620,7 +25719,7 @@
             "word": "UID",
             "target": "dir",
             "value": "os.MkdirTemp(\"/tmp\", \"dk-peer-\")",
-            "write_at": "tools/agentctl/attest_service_test.go:451",
+            "write_at": "tools/agentctl/attest_service_test.go:477",
             "calls": [],
             "file": {
               "path": "dir",
@@ -25629,8 +25728,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:479#TestAttestRuntimeDistinguishesSSHSetupFailures",
-          "location": "tools/agentctl/attest_service_test.go:479",
+          "object": "tools/agentctl/attest_service_test.go:505#TestAttestRuntimeDistinguishesSSHSetupFailures",
+          "location": "tools/agentctl/attest_service_test.go:505",
           "check": "meaning",
           "result": "checked",
           "observation": "Проверяет различение четырёх диагностик SSH подключения к командной службе.",
@@ -25638,49 +25737,49 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:479",
+              "location": "tools/agentctl/attest_service_test.go:505",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:479",
+              "location": "tools/agentctl/attest_service_test.go:505",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Runtime",
-              "location": "tools/agentctl/attest_service_test.go:487",
+              "location": "tools/agentctl/attest_service_test.go:513",
               "meaning": "Разные исходы удалённого входа",
               "fact": "Для каждого входного сообщения проверяет отдельную предметную ошибку.",
               "result": "checked"
             },
             {
               "word": "Distinguishes",
-              "location": "tools/agentctl/attest_service_test.go:487",
+              "location": "tools/agentctl/attest_service_test.go:513",
               "meaning": "Разные исходы удалённого входа",
               "fact": "Для каждого входного сообщения проверяет отдельную предметную ошибку.",
               "result": "checked"
             },
             {
               "word": "SSH",
-              "location": "tools/agentctl/attest_service_test.go:481",
+              "location": "tools/agentctl/attest_service_test.go:507",
               "meaning": "Ошибки установления и использования SSH соединения",
               "fact": "Набор включает ключ узла, авторизацию, недоступность и обрыв без ответа.",
               "result": "checked"
             },
             {
               "word": "Setup",
-              "location": "tools/agentctl/attest_service_test.go:481",
+              "location": "tools/agentctl/attest_service_test.go:507",
               "meaning": "Ошибки установления и использования SSH соединения",
               "fact": "Набор включает ключ узла, авторизацию, недоступность и обрыв без ответа.",
               "result": "checked"
             },
             {
               "word": "Failures",
-              "location": "tools/agentctl/attest_service_test.go:481",
+              "location": "tools/agentctl/attest_service_test.go:507",
               "meaning": "Ошибки установления и использования SSH соединения",
               "fact": "Набор включает ключ узла, авторизацию, недоступность и обрыв без ответа.",
               "result": "checked"
@@ -25688,22 +25787,22 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:479#TestAttestRuntimeDistinguishesSSHSetupFailures",
-          "location": "tools/agentctl/attest_service_test.go:479",
+          "object": "tools/agentctl/attest_service_test.go:505#TestAttestRuntimeDistinguishesSSHSetupFailures",
+          "location": "tools/agentctl/attest_service_test.go:505",
           "check": "result",
           "result": "not_applicable",
           "observation": "Точка запуска Go-теста имеет сигнатуру без возвращаемых значений. Проверяемые утверждения сообщаются через testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:479#TestAttestRuntimeDistinguishesSSHSetupFailures",
-          "location": "tools/agentctl/attest_service_test.go:479",
+          "object": "tools/agentctl/attest_service_test.go:505#TestAttestRuntimeDistinguishesSSHSetupFailures",
+          "location": "tools/agentctl/attest_service_test.go:505",
           "check": "writes",
           "result": "not_applicable",
           "observation": "runtimeSSHFailure классифицирует переданное сообщение; сценарий использует только литералы и сравнивает ошибку."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:493#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
-          "location": "tools/agentctl/attest_service_test.go:493",
+          "object": "tools/agentctl/attest_service_test.go:519#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
+          "location": "tools/agentctl/attest_service_test.go:519",
           "check": "meaning",
           "result": "checked",
           "observation": "Проверяет повторное открытие Unix-сокета после оставшейся записи и отказ замены действующего слушателя.",
@@ -25711,70 +25810,70 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:493",
+              "location": "tools/agentctl/attest_service_test.go:519",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:493",
+              "location": "tools/agentctl/attest_service_test.go:519",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Service",
-              "location": "tools/agentctl/attest_service_test.go:508",
+              "location": "tools/agentctl/attest_service_test.go:534",
               "meaning": "Повторно слушает после закрытого сокета",
               "fact": "Первый listener закрыт с SetUnlinkOnClose(false), второй должен открыться.",
               "result": "checked"
             },
             {
               "word": "Replaces",
-              "location": "tools/agentctl/attest_service_test.go:508",
+              "location": "tools/agentctl/attest_service_test.go:534",
               "meaning": "Повторно слушает после закрытого сокета",
               "fact": "Первый listener закрыт с SetUnlinkOnClose(false), второй должен открыться.",
               "result": "checked"
             },
             {
               "word": "Stale",
-              "location": "tools/agentctl/attest_service_test.go:508",
+              "location": "tools/agentctl/attest_service_test.go:534",
               "meaning": "Повторно слушает после закрытого сокета",
               "fact": "Первый listener закрыт с SetUnlinkOnClose(false), второй должен открыться.",
               "result": "checked"
             },
             {
               "word": "Socket",
-              "location": "tools/agentctl/attest_service_test.go:508",
+              "location": "tools/agentctl/attest_service_test.go:534",
               "meaning": "Повторно слушает после закрытого сокета",
               "fact": "Первый listener закрыт с SetUnlinkOnClose(false), второй должен открыться.",
               "result": "checked"
             },
             {
               "word": "And",
-              "location": "tools/agentctl/attest_service_test.go:513",
+              "location": "tools/agentctl/attest_service_test.go:539",
               "meaning": "Активный слушатель защищён от замены",
               "fact": "Третье открытие того же пути должно окончиться отказом.",
               "result": "checked"
             },
             {
               "word": "Keeps",
-              "location": "tools/agentctl/attest_service_test.go:513",
+              "location": "tools/agentctl/attest_service_test.go:539",
               "meaning": "Активный слушатель защищён от замены",
               "fact": "Третье открытие того же пути должно окончиться отказом.",
               "result": "checked"
             },
             {
               "word": "Active",
-              "location": "tools/agentctl/attest_service_test.go:513",
+              "location": "tools/agentctl/attest_service_test.go:539",
               "meaning": "Активный слушатель защищён от замены",
               "fact": "Третье открытие того же пути должно окончиться отказом.",
               "result": "checked"
             },
             {
               "word": "Listener",
-              "location": "tools/agentctl/attest_service_test.go:513",
+              "location": "tools/agentctl/attest_service_test.go:539",
               "meaning": "Активный слушатель защищён от замены",
               "fact": "Третье открытие того же пути должно окончиться отказом.",
               "result": "checked"
@@ -25782,17 +25881,17 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:493#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
-          "location": "tools/agentctl/attest_service_test.go:493",
+          "object": "tools/agentctl/attest_service_test.go:519#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
+          "location": "tools/agentctl/attest_service_test.go:519",
           "check": "result",
           "result": "not_applicable",
           "observation": "Точка запуска Go-теста имеет сигнатуру без возвращаемых значений. Проверяемые утверждения сообщаются через testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:493#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
+          "object": "tools/agentctl/attest_service_test.go:519#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
           "check": "writes",
           "result": "checked",
-          "location": "tools/agentctl/attest_service_test.go:493",
+          "location": "tools/agentctl/attest_service_test.go:519",
           "observation": "Тест оставляет файл первого unix-сокета после закрытия слушателя. Второй вызов слушает по тому же пути после удаления старого узла. Третий вызов получает отказ, пока второй слушатель работает.",
           "object_comparison": {
             "expected": [
@@ -25816,7 +25915,7 @@
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Тест открывает unix-сокет в одноразовом каталоге."
@@ -25826,7 +25925,7 @@
                   "word": "Attest",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Фикстура использует штатный listenRuntimeSocket службы проверки."
@@ -25836,7 +25935,7 @@
                   "word": "Service",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Функция создаёт слушателя, который служба использует для своих запросов."
@@ -25846,7 +25945,7 @@
                   "word": "Replaces",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Второй listenRuntimeSocket удаляет отказавший старый узел и открывает слушателя на том же path."
@@ -25856,7 +25955,7 @@
                   "word": "Stale",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Первый слушатель перед закрытием оставляет файл через SetUnlinkOnClose(false) на строке 503."
@@ -25866,7 +25965,7 @@
                   "word": "Socket",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Старый узел проверяется как os.ModeSocket и сопоставляется с path."
@@ -25876,7 +25975,7 @@
                   "word": "And",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Второй и третий вызовы проверяют разные состояния одного path."
@@ -25886,7 +25985,7 @@
                   "word": "Keeps",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Третий вызов должен отказать, пока второй слушатель открыт."
@@ -25896,7 +25995,7 @@
                   "word": "Active",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Второй слушатель закрывается только в defer после проверки третьего вызова."
@@ -25906,7 +26005,7 @@
                   "word": "Listener",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:508",
+                    "location": "tools/agentctl/attest_service_test.go:534",
                     "quote": "second, err := listenRuntimeSocket(path)",
                     "value": "path",
                     "text": "Успех второго и отказ третьего подтверждаются по err на строках 508 и 512."
@@ -25926,7 +26025,7 @@
             },
             "calls": [
               {
-                "at": "tools/agentctl/attest_service_test.go:508",
+                "at": "tools/agentctl/attest_service_test.go:534",
                 "declaration": "tools/agentctl/attest_service.go:834",
                 "bindings": [
                   {
@@ -25939,8 +26038,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:519#TestAttestRuntimeTreeSizeLimit",
-          "location": "tools/agentctl/attest_service_test.go:519",
+          "object": "tools/agentctl/attest_service_test.go:545#TestAttestRuntimeTreeSizeLimit",
+          "location": "tools/agentctl/attest_service_test.go:545",
           "check": "meaning",
           "result": "checked",
           "observation": "Проверяет предел общего размера Git-дерева: 128 МиБ пропускаются, превышение на один байт отклоняется.",
@@ -25948,42 +26047,42 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:519",
+              "location": "tools/agentctl/attest_service_test.go:545",
               "meaning": "Точка запуска Go-теста",
               "fact": "Принимает *testing.T и сверяет результаты через тестовый API.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:521",
+              "location": "tools/agentctl/attest_service_test.go:547",
               "meaning": "Проверка независимого наблюдения",
               "fact": "Вызов checkRuntimeTree на представлении Git-дерева.",
               "result": "checked"
             },
             {
               "word": "Runtime",
-              "location": "tools/agentctl/attest_service_test.go:521",
+              "location": "tools/agentctl/attest_service_test.go:547",
               "meaning": "Проверка независимого наблюдения",
               "fact": "Вызов checkRuntimeTree на представлении Git-дерева.",
               "result": "checked"
             },
             {
               "word": "Tree",
-              "location": "tools/agentctl/attest_service_test.go:524",
+              "location": "tools/agentctl/attest_service_test.go:550",
               "meaning": "Граница суммы размеров",
               "fact": "Сравнивает превышение порога и отдельный вход ровно допустимого размера.",
               "result": "checked"
             },
             {
               "word": "Size",
-              "location": "tools/agentctl/attest_service_test.go:524",
+              "location": "tools/agentctl/attest_service_test.go:550",
               "meaning": "Граница суммы размеров",
               "fact": "Сравнивает превышение порога и отдельный вход ровно допустимого размера.",
               "result": "checked"
             },
             {
               "word": "Limit",
-              "location": "tools/agentctl/attest_service_test.go:524",
+              "location": "tools/agentctl/attest_service_test.go:550",
               "meaning": "Граница суммы размеров",
               "fact": "Сравнивает превышение порога и отдельный вход ровно допустимого размера.",
               "result": "checked"
@@ -25991,22 +26090,22 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:519#TestAttestRuntimeTreeSizeLimit",
-          "location": "tools/agentctl/attest_service_test.go:519",
+          "object": "tools/agentctl/attest_service_test.go:545#TestAttestRuntimeTreeSizeLimit",
+          "location": "tools/agentctl/attest_service_test.go:545",
           "check": "result",
           "result": "not_applicable",
           "observation": "Go-тест не возвращает значение. Успех или отказ определяется вызовами testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:519#TestAttestRuntimeTreeSizeLimit",
-          "location": "tools/agentctl/attest_service_test.go:519",
+          "object": "tools/agentctl/attest_service_test.go:545#TestAttestRuntimeTreeSizeLimit",
+          "location": "tools/agentctl/attest_service_test.go:545",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Работает с байтовым листингом в памяти. Сканер checkRuntimeTree считает размеры и не создаёт checkout."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:529#TestAttestServiceChecksProtectedBareMirrorFiles",
-          "location": "tools/agentctl/attest_service_test.go:529",
+          "object": "tools/agentctl/attest_service_test.go:555#TestAttestServiceChecksProtectedBareMirrorFiles",
+          "location": "tools/agentctl/attest_service_test.go:555",
           "check": "meaning",
           "result": "checked",
           "observation": "Проверяет защищённость конфига bare-репозитория и независимость его проверки от исчезнувшего рабочего каталога.",
@@ -26014,56 +26113,56 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:529",
+              "location": "tools/agentctl/attest_service_test.go:555",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:529",
+              "location": "tools/agentctl/attest_service_test.go:555",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Service",
-              "location": "tools/agentctl/attest_service_test.go:539",
+              "location": "tools/agentctl/attest_service_test.go:565",
               "meaning": "Проверка источника службой",
               "fact": "Вызывает checkRuntimeMirror после удаления рабочего каталога.",
               "result": "checked"
             },
             {
               "word": "Checks",
-              "location": "tools/agentctl/attest_service_test.go:539",
+              "location": "tools/agentctl/attest_service_test.go:565",
               "meaning": "Проверка источника службой",
               "fact": "Вызывает checkRuntimeMirror после удаления рабочего каталога.",
               "result": "checked"
             },
             {
               "word": "Protected",
-              "location": "tools/agentctl/attest_service_test.go:545",
+              "location": "tools/agentctl/attest_service_test.go:571",
               "meaning": "Защищённость файлов bare-источника",
               "fact": "После chmod 0664 конфига зеркала проверка обязана отказать.",
               "result": "checked"
             },
             {
               "word": "Bare",
-              "location": "tools/agentctl/attest_service_test.go:545",
+              "location": "tools/agentctl/attest_service_test.go:571",
               "meaning": "Защищённость файлов bare-источника",
               "fact": "После chmod 0664 конфига зеркала проверка обязана отказать.",
               "result": "checked"
             },
             {
               "word": "Mirror",
-              "location": "tools/agentctl/attest_service_test.go:545",
+              "location": "tools/agentctl/attest_service_test.go:571",
               "meaning": "Защищённость файлов bare-источника",
               "fact": "После chmod 0664 конфига зеркала проверка обязана отказать.",
               "result": "checked"
             },
             {
               "word": "Files",
-              "location": "tools/agentctl/attest_service_test.go:545",
+              "location": "tools/agentctl/attest_service_test.go:571",
               "meaning": "Защищённость файлов bare-источника",
               "fact": "После chmod 0664 конфига зеркала проверка обязана отказать.",
               "result": "checked"
@@ -26071,15 +26170,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:529#TestAttestServiceChecksProtectedBareMirrorFiles",
-          "location": "tools/agentctl/attest_service_test.go:529",
+          "object": "tools/agentctl/attest_service_test.go:555#TestAttestServiceChecksProtectedBareMirrorFiles",
+          "location": "tools/agentctl/attest_service_test.go:555",
           "check": "result",
           "result": "not_applicable",
           "observation": "Точка запуска Go-теста имеет сигнатуру без возвращаемых значений. Проверяемые утверждения сообщаются через testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:529#TestAttestServiceChecksProtectedBareMirrorFiles",
-          "location": "tools/agentctl/attest_service_test.go:529",
+          "object": "tools/agentctl/attest_service_test.go:555#TestAttestServiceChecksProtectedBareMirrorFiles",
+          "location": "tools/agentctl/attest_service_test.go:555",
           "check": "writes",
           "result": "checked",
           "observation": "Удаляет временный рабочий каталог тестового процесса и проверяет, что проверка bare-источника его не требует.",
@@ -26095,14 +26194,14 @@
               "Files"
             ],
             "actual": "workingDirectory",
-            "actual_at": "tools/agentctl/attest_service_test.go:536",
+            "actual_at": "tools/agentctl/attest_service_test.go:562",
             "proof": {
               "words": [
                 {
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:536",
+                    "location": "tools/agentctl/attest_service_test.go:562",
                     "quote": "if err := os.Remove(workingDirectory); err != nil {",
                     "value": "workingDirectory",
                     "text": "Удаляет временный рабочий каталог тестового процесса и проверяет, что проверка bare-источника его не требует."
@@ -26112,7 +26211,7 @@
                   "word": "Attest",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:536",
+                    "location": "tools/agentctl/attest_service_test.go:562",
                     "quote": "if err := os.Remove(workingDirectory); err != nil {",
                     "value": "workingDirectory",
                     "text": "Удаляет временный рабочий каталог тестового процесса и проверяет, что проверка bare-источника его не требует."
@@ -26122,7 +26221,7 @@
                   "word": "Service",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:536",
+                    "location": "tools/agentctl/attest_service_test.go:562",
                     "quote": "if err := os.Remove(workingDirectory); err != nil {",
                     "value": "workingDirectory",
                     "text": "Удаляет временный рабочий каталог тестового процесса и проверяет, что проверка bare-источника его не требует."
@@ -26132,7 +26231,7 @@
                   "word": "Checks",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:536",
+                    "location": "tools/agentctl/attest_service_test.go:562",
                     "quote": "if err := os.Remove(workingDirectory); err != nil {",
                     "value": "workingDirectory",
                     "text": "Удаляет временный рабочий каталог тестового процесса и проверяет, что проверка bare-источника его не требует."
@@ -26142,7 +26241,7 @@
                   "word": "Protected",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:536",
+                    "location": "tools/agentctl/attest_service_test.go:562",
                     "quote": "if err := os.Remove(workingDirectory); err != nil {",
                     "value": "workingDirectory",
                     "text": "Удаляет временный рабочий каталог тестового процесса и проверяет, что проверка bare-источника его не требует."
@@ -26152,7 +26251,7 @@
                   "word": "Bare",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:536",
+                    "location": "tools/agentctl/attest_service_test.go:562",
                     "quote": "if err := os.Remove(workingDirectory); err != nil {",
                     "value": "workingDirectory",
                     "text": "Удаляет временный рабочий каталог тестового процесса и проверяет, что проверка bare-источника его не требует."
@@ -26162,7 +26261,7 @@
                   "word": "Mirror",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:536",
+                    "location": "tools/agentctl/attest_service_test.go:562",
                     "quote": "if err := os.Remove(workingDirectory); err != nil {",
                     "value": "workingDirectory",
                     "text": "Удаляет временный рабочий каталог тестового процесса и проверяет, что проверка bare-источника его не требует."
@@ -26172,7 +26271,7 @@
                   "word": "Files",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:536",
+                    "location": "tools/agentctl/attest_service_test.go:562",
                     "quote": "if err := os.Remove(workingDirectory); err != nil {",
                     "value": "workingDirectory",
                     "text": "Удаляет временный рабочий каталог тестового процесса и проверяет, что проверка bare-источника его не требует."
@@ -26185,7 +26284,7 @@
             "word": "Files",
             "target": "workingDirectory",
             "value": "os.Remove(workingDirectory)",
-            "write_at": "tools/agentctl/attest_service_test.go:536",
+            "write_at": "tools/agentctl/attest_service_test.go:562",
             "file": {
               "path": "workingDirectory",
               "role": "destination"
@@ -26193,8 +26292,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:550#initRuntimeMirror",
-          "location": "tools/agentctl/attest_service_test.go:550",
+          "object": "tools/agentctl/attest_service_test.go:576#initRuntimeMirror",
+          "location": "tools/agentctl/attest_service_test.go:576",
           "check": "meaning",
           "result": "checked",
           "observation": "Инициализирует пустой bare-репозиторий для использования в тестах как источник службы и возвращает его физический путь.",
@@ -26202,21 +26301,21 @@
           "word_checks": [
             {
               "word": "init",
-              "location": "tools/agentctl/attest_service_test.go:556",
+              "location": "tools/agentctl/attest_service_test.go:582",
               "meaning": "Инициализировать Git-репозиторий",
               "fact": "Вызов git init --bare без шаблона.",
               "result": "checked"
             },
             {
               "word": "Runtime",
-              "location": "tools/agentctl/attest_service_test.go:556",
+              "location": "tools/agentctl/attest_service_test.go:582",
               "meaning": "Bare-источник службы в тесте",
               "fact": "Тесты используют пустое исходное bare-хранилище как замену зеркалу.",
               "result": "checked"
             },
             {
               "word": "Mirror",
-              "location": "tools/agentctl/attest_service_test.go:556",
+              "location": "tools/agentctl/attest_service_test.go:582",
               "meaning": "Bare-источник службы в тесте",
               "fact": "Тесты используют пустое исходное bare-хранилище как замену зеркалу.",
               "result": "checked"
@@ -26224,8 +26323,8 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:550#initRuntimeMirror",
-          "location": "tools/agentctl/attest_service_test.go:550",
+          "object": "tools/agentctl/attest_service_test.go:576#initRuntimeMirror",
+          "location": "tools/agentctl/attest_service_test.go:576",
           "check": "result",
           "result": "checked",
           "observation": "Возвращает физический путь тестового bare-источника после успешного git init.",
@@ -26235,7 +26334,7 @@
               "Mirror"
             ],
             "actual": "path",
-            "actual_at": "tools/agentctl/attest_service_test.go:561",
+            "actual_at": "tools/agentctl/attest_service_test.go:587",
             "proof": {
               "expression": "path",
               "type": "string",
@@ -26244,7 +26343,7 @@
                   "word": "Runtime",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:561",
+                    "location": "tools/agentctl/attest_service_test.go:587",
                     "quote": "return path",
                     "value": "path",
                     "text": "Возвращает физический путь тестового bare-источника после успешного git init."
@@ -26254,7 +26353,7 @@
                   "word": "Mirror",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:561",
+                    "location": "tools/agentctl/attest_service_test.go:587",
                     "quote": "return path",
                     "value": "path",
                     "text": "Возвращает физический путь тестового bare-источника после успешного git init."
@@ -26266,20 +26365,20 @@
           "result_evidence": {
             "word": "Mirror",
             "returned": "path",
-            "return_at": "tools/agentctl/attest_service_test.go:561",
+            "return_at": "tools/agentctl/attest_service_test.go:587",
             "consumer": "Путь передаётся проверке защищённого источника службы.",
-            "consumer_at": "tools/agentctl/attest_service_test.go:539",
+            "consumer_at": "tools/agentctl/attest_service_test.go:565",
             "flow": {
-              "caller": "tools/agentctl/attest_service_test.go:529",
-              "call_at": "tools/agentctl/attest_service_test.go:530",
+              "caller": "tools/agentctl/attest_service_test.go:555",
+              "call_at": "tools/agentctl/attest_service_test.go:556",
               "value": "path",
               "use_expression": "checkRuntimeMirror(path)"
             }
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:550#initRuntimeMirror",
-          "location": "tools/agentctl/attest_service_test.go:550",
+          "object": "tools/agentctl/attest_service_test.go:576#initRuntimeMirror",
+          "location": "tools/agentctl/attest_service_test.go:576",
           "check": "writes",
           "result": "pending",
           "observation": "Исполняет git init --bare в каноническом временном каталоге и возвращает этот путь.",
@@ -26288,15 +26387,15 @@
           "facts": {
             "question": [
               {
-                "location": "tools/agentctl/attest_service_test.go:556",
+                "location": "tools/agentctl/attest_service_test.go:582",
                 "text": "Какие файлы bare-репозитория появляются по path после успешного git init и какие из них читает checkRuntimeMirror?"
               }
             ]
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:564#TestAttestSetupKeepsExistingAdministratorFile",
-          "location": "tools/agentctl/attest_service_test.go:564",
+          "object": "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
+          "location": "tools/agentctl/attest_service_test.go:590",
           "check": "meaning",
           "result": "checked",
           "observation": "Проверяет создание согласованной настройки, идемпотентный повтор и отказ замены другими байтами.",
@@ -26304,49 +26403,49 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:564",
+              "location": "tools/agentctl/attest_service_test.go:590",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:564",
+              "location": "tools/agentctl/attest_service_test.go:590",
               "meaning": "Go-тест поведения независимой проверки",
               "fact": "Объявлена точка запуска теста с *testing.T.",
               "result": "checked"
             },
             {
               "word": "Setup",
-              "location": "tools/agentctl/attest_service_test.go:575",
+              "location": "tools/agentctl/attest_service_test.go:609",
               "meaning": "Сохранение ранее созданной настройки",
               "fact": "Попытка записать replacement отклоняется.",
               "result": "checked"
             },
             {
               "word": "Keeps",
-              "location": "tools/agentctl/attest_service_test.go:575",
+              "location": "tools/agentctl/attest_service_test.go:609",
               "meaning": "Сохранение ранее созданной настройки",
               "fact": "Попытка записать replacement отклоняется.",
               "result": "checked"
             },
             {
               "word": "Existing",
-              "location": "tools/agentctl/attest_service_test.go:578",
+              "location": "tools/agentctl/attest_service_test.go:612",
               "meaning": "Существующий административный файл настройки",
               "fact": "После отказа файл local.service читается с прежним содержимым approved.",
               "result": "checked"
             },
             {
               "word": "Administrator",
-              "location": "tools/agentctl/attest_service_test.go:578",
+              "location": "tools/agentctl/attest_service_test.go:612",
               "meaning": "Существующий административный файл настройки",
               "fact": "После отказа файл local.service читается с прежним содержимым approved.",
               "result": "checked"
             },
             {
               "word": "File",
-              "location": "tools/agentctl/attest_service_test.go:578",
+              "location": "tools/agentctl/attest_service_test.go:612",
               "meaning": "Существующий административный файл настройки",
               "fact": "После отказа файл local.service читается с прежним содержимым approved.",
               "result": "checked"
@@ -26354,25 +26453,128 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:564#TestAttestSetupKeepsExistingAdministratorFile",
-          "location": "tools/agentctl/attest_service_test.go:564",
+          "object": "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
+          "location": "tools/agentctl/attest_service_test.go:590",
           "check": "result",
           "result": "not_applicable",
           "observation": "Точка запуска Go-теста имеет сигнатуру без возвращаемых значений. Проверяемые утверждения сообщаются через testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:564#TestAttestSetupKeepsExistingAdministratorFile",
-          "location": "tools/agentctl/attest_service_test.go:564",
+          "object": "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
+          "location": "tools/agentctl/attest_service_test.go:590",
           "check": "writes",
-          "result": "pending",
-          "observation": "Публикует через os.Link содержимое approved по local.service. Тест читает конечный файл после двух успешных записей и отказа замены.",
-          "heading": "### Открытые проверки",
-          "kind": "contract",
-          "facts": {
-            "question": [
+          "result": "checked",
+          "observation": "Первая установка публикует local.service через os.Link. Тест проверяет идентичность файла сразу после повтора с теми же байтами, а затем проверяет исходные байты и идентичность после отказа заменить настройку.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Attest",
+              "Setup",
+              "Keeps",
+              "Existing",
+              "Administrator",
+              "File"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_setup.go:266",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_setup.go:266",
+                    "quote": "os.Link(f.Name(), path)",
+                    "value": "path",
+                    "text": "Первая установка публикует local.service через os.Link. Тест проверяет идентичность файла сразу после повтора с теми же байтами, а затем проверяет исходные байты и идентичность после отказа заменить настройку."
+                  }
+                },
+                {
+                  "word": "Attest",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_setup.go:266",
+                    "quote": "os.Link(f.Name(), path)",
+                    "value": "path",
+                    "text": "Первая установка публикует local.service через os.Link. Тест проверяет идентичность файла сразу после повтора с теми же байтами, а затем проверяет исходные байты и идентичность после отказа заменить настройку."
+                  }
+                },
+                {
+                  "word": "Setup",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_setup.go:266",
+                    "quote": "os.Link(f.Name(), path)",
+                    "value": "path",
+                    "text": "Первая установка публикует local.service через os.Link. Тест проверяет идентичность файла сразу после повтора с теми же байтами, а затем проверяет исходные байты и идентичность после отказа заменить настройку."
+                  }
+                },
+                {
+                  "word": "Keeps",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_setup.go:266",
+                    "quote": "os.Link(f.Name(), path)",
+                    "value": "path",
+                    "text": "Первая установка публикует local.service через os.Link. Тест проверяет идентичность файла сразу после повтора с теми же байтами, а затем проверяет исходные байты и идентичность после отказа заменить настройку."
+                  }
+                },
+                {
+                  "word": "Existing",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_setup.go:266",
+                    "quote": "os.Link(f.Name(), path)",
+                    "value": "path",
+                    "text": "Первая установка публикует local.service через os.Link. Тест проверяет идентичность файла сразу после повтора с теми же байтами, а затем проверяет исходные байты и идентичность после отказа заменить настройку."
+                  }
+                },
+                {
+                  "word": "Administrator",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_setup.go:266",
+                    "quote": "os.Link(f.Name(), path)",
+                    "value": "path",
+                    "text": "Первая установка публикует local.service через os.Link. Тест проверяет идентичность файла сразу после повтора с теми же байтами, а затем проверяет исходные байты и идентичность после отказа заменить настройку."
+                  }
+                },
+                {
+                  "word": "File",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/attest_setup.go:266",
+                    "quote": "os.Link(f.Name(), path)",
+                    "value": "path",
+                    "text": "Первая установка публикует local.service через os.Link. Тест проверяет идентичность файла сразу после повтора с теми же байтами, а затем проверяет исходные байты и идентичность после отказа заменить настройку."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "File",
+            "target": "path",
+            "value": "os.Link(f.Name(), path)",
+            "write_at": "tools/agentctl/attest_setup.go:266",
+            "file": {
+              "role": "destination",
+              "path": "path"
+            },
+            "calls": [
               {
-                "location": "tools/agentctl/attest_service_test.go:571",
-                "text": "Как связать успешную итерацию цикла writeRuntimeSetupFile(path, []byte(contents)) с публикацией закрытого файла и последующим чтением пути в строке 577?"
+                "at": "tools/agentctl/attest_service_test.go:596",
+                "declaration": "tools/agentctl/attest_setup.go:251",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "data",
+                    "argument": "[]byte(\"approved\")"
+                  }
+                ]
               }
             ]
           }
@@ -37080,18 +37282,18 @@
             "returned": "fmt.Errorf(\"не удалось %s, проверьте каталог состояния службы: %w\", action, err)",
             "return_at": "tools/agentctl/attest_service.go:403",
             "consumer": "Формирует ошибку файловой операции наблюдателя с контекстом и причиной без внутреннего пути. Тест читает её через errors.Is.",
-            "consumer_at": "tools/agentctl/attest_service_test.go:621",
+            "consumer_at": "tools/agentctl/attest_service_test.go:658",
             "flow": {
-              "caller": "tools/agentctl/attest_service_test.go:614",
-              "call_at": "tools/agentctl/attest_service_test.go:620",
+              "caller": "tools/agentctl/attest_service_test.go:651",
+              "call_at": "tools/agentctl/attest_service_test.go:657",
               "value": "err",
               "use_expression": "errors.Is(err, os.ErrPermission)"
             }
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:584#TestAttestObservePreservesTemporaryDirectoryFailure",
-          "location": "tools/agentctl/attest_service_test.go:584",
+          "object": "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
+          "location": "tools/agentctl/attest_service_test.go:621",
           "check": "meaning",
           "result": "checked",
           "observation": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
@@ -37099,49 +37301,49 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:600",
+              "location": "tools/agentctl/attest_service_test.go:637",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Attest",
-              "location": "tools/agentctl/attest_service_test.go:600",
+              "location": "tools/agentctl/attest_service_test.go:637",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Observe",
-              "location": "tools/agentctl/attest_service_test.go:600",
+              "location": "tools/agentctl/attest_service_test.go:637",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Preserves",
-              "location": "tools/agentctl/attest_service_test.go:600",
+              "location": "tools/agentctl/attest_service_test.go:637",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Temporary",
-              "location": "tools/agentctl/attest_service_test.go:600",
+              "location": "tools/agentctl/attest_service_test.go:637",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Directory",
-              "location": "tools/agentctl/attest_service_test.go:600",
+              "location": "tools/agentctl/attest_service_test.go:637",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
             },
             {
               "word": "Failure",
-              "location": "tools/agentctl/attest_service_test.go:600",
+              "location": "tools/agentctl/attest_service_test.go:637",
               "meaning": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "fact": "Go-тест проходит через принятие назначения к ошибке создания каталога, требует причину ENOTDIR и проверяет отсутствие служебного пути и квитанции.",
               "result": "checked"
@@ -37149,15 +37351,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:584#TestAttestObservePreservesTemporaryDirectoryFailure",
-          "location": "tools/agentctl/attest_service_test.go:584",
+          "object": "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
+          "location": "tools/agentctl/attest_service_test.go:621",
           "check": "result",
           "result": "not_applicable",
           "observation": "Go-тест не возвращает значения. Итог проверки передаётся в testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:584#TestAttestObservePreservesTemporaryDirectoryFailure",
-          "location": "tools/agentctl/attest_service_test.go:584",
+          "object": "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
+          "location": "tools/agentctl/attest_service_test.go:621",
           "check": "writes",
           "result": "checked",
           "observation": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются.",
@@ -37172,14 +37374,14 @@
               "Failure"
             ],
             "actual": "brokenState",
-            "actual_at": "tools/agentctl/attest_service_test.go:591",
+            "actual_at": "tools/agentctl/attest_service_test.go:628",
             "proof": {
               "words": [
                 {
                   "word": "Test",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:591",
+                    "location": "tools/agentctl/attest_service_test.go:628",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37189,7 +37391,7 @@
                   "word": "Attest",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:591",
+                    "location": "tools/agentctl/attest_service_test.go:628",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37199,7 +37401,7 @@
                   "word": "Observe",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:591",
+                    "location": "tools/agentctl/attest_service_test.go:628",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37209,7 +37411,7 @@
                   "word": "Preserves",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:591",
+                    "location": "tools/agentctl/attest_service_test.go:628",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37219,7 +37421,7 @@
                   "word": "Temporary",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:591",
+                    "location": "tools/agentctl/attest_service_test.go:628",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37229,7 +37431,7 @@
                   "word": "Directory",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:591",
+                    "location": "tools/agentctl/attest_service_test.go:628",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37239,7 +37441,7 @@
                   "word": "Failure",
                   "role": "context",
                   "fact": {
-                    "location": "tools/agentctl/attest_service_test.go:591",
+                    "location": "tools/agentctl/attest_service_test.go:628",
                     "quote": "if err := os.WriteFile(brokenState, nil, 0600); err != nil {",
                     "value": "brokenState",
                     "text": "Временный обычный файл назначается вместо каталога состояния. Подготовка прогона возвращает ENOTDIR, сообщение не содержит путь и квитанции не выдаются."
@@ -37252,7 +37454,7 @@
             "word": "Failure",
             "target": "brokenState",
             "value": "nil",
-            "write_at": "tools/agentctl/attest_service_test.go:591",
+            "write_at": "tools/agentctl/attest_service_test.go:628",
             "calls": [],
             "file": {
               "path": "brokenState",
@@ -37261,8 +37463,8 @@
           }
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:614#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
-          "location": "tools/agentctl/attest_service_test.go:614",
+          "object": "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+          "location": "tools/agentctl/attest_service_test.go:651",
           "check": "meaning",
           "result": "checked",
           "observation": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
@@ -37270,63 +37472,63 @@
           "word_checks": [
             {
               "word": "Test",
-              "location": "tools/agentctl/attest_service_test.go:617",
+              "location": "tools/agentctl/attest_service_test.go:654",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Runtime",
-              "location": "tools/agentctl/attest_service_test.go:617",
+              "location": "tools/agentctl/attest_service_test.go:654",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Run",
-              "location": "tools/agentctl/attest_service_test.go:617",
+              "location": "tools/agentctl/attest_service_test.go:654",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Filesystem",
-              "location": "tools/agentctl/attest_service_test.go:617",
+              "location": "tools/agentctl/attest_service_test.go:654",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Error",
-              "location": "tools/agentctl/attest_service_test.go:617",
+              "location": "tools/agentctl/attest_service_test.go:654",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Preserves",
-              "location": "tools/agentctl/attest_service_test.go:617",
+              "location": "tools/agentctl/attest_service_test.go:654",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Cause",
-              "location": "tools/agentctl/attest_service_test.go:617",
+              "location": "tools/agentctl/attest_service_test.go:654",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Without",
-              "location": "tools/agentctl/attest_service_test.go:617",
+              "location": "tools/agentctl/attest_service_test.go:654",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
             },
             {
               "word": "Path",
-              "location": "tools/agentctl/attest_service_test.go:617",
+              "location": "tools/agentctl/attest_service_test.go:654",
               "meaning": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "fact": "Go-тест проверяет сохранение причины файлового отказа и исключение внутреннего пути из текста для клиента.",
               "result": "checked"
@@ -37334,15 +37536,15 @@
           ]
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:614#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
-          "location": "tools/agentctl/attest_service_test.go:614",
+          "object": "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+          "location": "tools/agentctl/attest_service_test.go:651",
           "check": "result",
           "result": "not_applicable",
           "observation": "Go-тест не возвращает значения. Итог проверки передаётся в testing.T."
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:614#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
-          "location": "tools/agentctl/attest_service_test.go:614",
+          "object": "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+          "location": "tools/agentctl/attest_service_test.go:651",
           "check": "writes",
           "result": "not_applicable",
           "observation": "Тест передаёт строковый литерал как синтетический путь. Временные файлы, каталоги и процессы ему не нужны."
@@ -49148,20 +49350,20 @@
             "tools/agentctl/attest_service_test.go:184#TestAttestServiceRemovesInterruptedRunOnRestart",
             "tools/agentctl/attest_service_test.go:21#TestAttestServiceFetchesOnlyExpectedTaskRevision",
             "tools/agentctl/attest_service_test.go:260#TestAttestAssignmentLimitPersistsAcrossRestarts",
-            "tools/agentctl/attest_service_test.go:298#TestAttestAssignmentReportsUnavailableFullJournal",
-            "tools/agentctl/attest_service_test.go:311#testRuntimeAssignments",
-            "tools/agentctl/attest_service_test.go:320#TestAttestServiceNamesInvalidConfigFields",
-            "tools/agentctl/attest_service_test.go:357#TestAttestExpiredObservationLeavesAssignmentAvailable",
-            "tools/agentctl/attest_service_test.go:374#TestAttestServiceReadinessThroughProxy",
-            "tools/agentctl/attest_service_test.go:447#TestAttestServiceRejectsAnotherSocketUID",
-            "tools/agentctl/attest_service_test.go:479#TestAttestRuntimeDistinguishesSSHSetupFailures",
-            "tools/agentctl/attest_service_test.go:493#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
-            "tools/agentctl/attest_service_test.go:519#TestAttestRuntimeTreeSizeLimit",
-            "tools/agentctl/attest_service_test.go:529#TestAttestServiceChecksProtectedBareMirrorFiles",
-            "tools/agentctl/attest_service_test.go:550#initRuntimeMirror",
-            "tools/agentctl/attest_service_test.go:564#TestAttestSetupKeepsExistingAdministratorFile",
-            "tools/agentctl/attest_service_test.go:584#TestAttestObservePreservesTemporaryDirectoryFailure",
-            "tools/agentctl/attest_service_test.go:614#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+            "tools/agentctl/attest_service_test.go:324#TestAttestAssignmentReportsUnavailableFullJournal",
+            "tools/agentctl/attest_service_test.go:337#testRuntimeAssignments",
+            "tools/agentctl/attest_service_test.go:346#TestAttestServiceNamesInvalidConfigFields",
+            "tools/agentctl/attest_service_test.go:383#TestAttestExpiredObservationLeavesAssignmentAvailable",
+            "tools/agentctl/attest_service_test.go:400#TestAttestServiceReadinessThroughProxy",
+            "tools/agentctl/attest_service_test.go:473#TestAttestServiceRejectsAnotherSocketUID",
+            "tools/agentctl/attest_service_test.go:505#TestAttestRuntimeDistinguishesSSHSetupFailures",
+            "tools/agentctl/attest_service_test.go:519#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
+            "tools/agentctl/attest_service_test.go:545#TestAttestRuntimeTreeSizeLimit",
+            "tools/agentctl/attest_service_test.go:555#TestAttestServiceChecksProtectedBareMirrorFiles",
+            "tools/agentctl/attest_service_test.go:576#initRuntimeMirror",
+            "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
+            "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
+            "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
             "tools/agentctl/attest_service_test.go:93#TestAttestServiceDeepensHistoryToAuditBase"
           ]
         },
@@ -49775,20 +49977,20 @@
         "tools/agentctl/attest_service_test.go:184#TestAttestServiceRemovesInterruptedRunOnRestart",
         "tools/agentctl/attest_service_test.go:21#TestAttestServiceFetchesOnlyExpectedTaskRevision",
         "tools/agentctl/attest_service_test.go:260#TestAttestAssignmentLimitPersistsAcrossRestarts",
-        "tools/agentctl/attest_service_test.go:298#TestAttestAssignmentReportsUnavailableFullJournal",
-        "tools/agentctl/attest_service_test.go:311#testRuntimeAssignments",
-        "tools/agentctl/attest_service_test.go:320#TestAttestServiceNamesInvalidConfigFields",
-        "tools/agentctl/attest_service_test.go:357#TestAttestExpiredObservationLeavesAssignmentAvailable",
-        "tools/agentctl/attest_service_test.go:374#TestAttestServiceReadinessThroughProxy",
-        "tools/agentctl/attest_service_test.go:447#TestAttestServiceRejectsAnotherSocketUID",
-        "tools/agentctl/attest_service_test.go:479#TestAttestRuntimeDistinguishesSSHSetupFailures",
-        "tools/agentctl/attest_service_test.go:493#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
-        "tools/agentctl/attest_service_test.go:519#TestAttestRuntimeTreeSizeLimit",
-        "tools/agentctl/attest_service_test.go:529#TestAttestServiceChecksProtectedBareMirrorFiles",
-        "tools/agentctl/attest_service_test.go:550#initRuntimeMirror",
-        "tools/agentctl/attest_service_test.go:564#TestAttestSetupKeepsExistingAdministratorFile",
-        "tools/agentctl/attest_service_test.go:584#TestAttestObservePreservesTemporaryDirectoryFailure",
-        "tools/agentctl/attest_service_test.go:614#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+        "tools/agentctl/attest_service_test.go:324#TestAttestAssignmentReportsUnavailableFullJournal",
+        "tools/agentctl/attest_service_test.go:337#testRuntimeAssignments",
+        "tools/agentctl/attest_service_test.go:346#TestAttestServiceNamesInvalidConfigFields",
+        "tools/agentctl/attest_service_test.go:383#TestAttestExpiredObservationLeavesAssignmentAvailable",
+        "tools/agentctl/attest_service_test.go:400#TestAttestServiceReadinessThroughProxy",
+        "tools/agentctl/attest_service_test.go:473#TestAttestServiceRejectsAnotherSocketUID",
+        "tools/agentctl/attest_service_test.go:505#TestAttestRuntimeDistinguishesSSHSetupFailures",
+        "tools/agentctl/attest_service_test.go:519#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
+        "tools/agentctl/attest_service_test.go:545#TestAttestRuntimeTreeSizeLimit",
+        "tools/agentctl/attest_service_test.go:555#TestAttestServiceChecksProtectedBareMirrorFiles",
+        "tools/agentctl/attest_service_test.go:576#initRuntimeMirror",
+        "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
+        "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
+        "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
         "tools/agentctl/attest_service_test.go:93#TestAttestServiceDeepensHistoryToAuditBase",
         "tools/agentctl/attest_setup.go:194#setupRuntimeOwnedDir",
         "tools/agentctl/attest_setup.go:215#verifyRuntimeSetup",
@@ -51129,74 +51331,74 @@
           "location": "tools/agentctl/attest_service_test.go:260"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:298#TestAttestAssignmentReportsUnavailableFullJournal",
+          "object": "tools/agentctl/attest_service_test.go:324#TestAttestAssignmentReportsUnavailableFullJournal",
           "symbol": "TestAttestAssignmentReportsUnavailableFullJournal",
-          "location": "tools/agentctl/attest_service_test.go:298"
+          "location": "tools/agentctl/attest_service_test.go:324"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:311#testRuntimeAssignments",
+          "object": "tools/agentctl/attest_service_test.go:337#testRuntimeAssignments",
           "symbol": "testRuntimeAssignments",
-          "location": "tools/agentctl/attest_service_test.go:311"
+          "location": "tools/agentctl/attest_service_test.go:337"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:320#TestAttestServiceNamesInvalidConfigFields",
+          "object": "tools/agentctl/attest_service_test.go:346#TestAttestServiceNamesInvalidConfigFields",
           "symbol": "TestAttestServiceNamesInvalidConfigFields",
-          "location": "tools/agentctl/attest_service_test.go:320"
+          "location": "tools/agentctl/attest_service_test.go:346"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:357#TestAttestExpiredObservationLeavesAssignmentAvailable",
+          "object": "tools/agentctl/attest_service_test.go:383#TestAttestExpiredObservationLeavesAssignmentAvailable",
           "symbol": "TestAttestExpiredObservationLeavesAssignmentAvailable",
-          "location": "tools/agentctl/attest_service_test.go:357"
+          "location": "tools/agentctl/attest_service_test.go:383"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:374#TestAttestServiceReadinessThroughProxy",
+          "object": "tools/agentctl/attest_service_test.go:400#TestAttestServiceReadinessThroughProxy",
           "symbol": "TestAttestServiceReadinessThroughProxy",
-          "location": "tools/agentctl/attest_service_test.go:374"
+          "location": "tools/agentctl/attest_service_test.go:400"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:447#TestAttestServiceRejectsAnotherSocketUID",
+          "object": "tools/agentctl/attest_service_test.go:473#TestAttestServiceRejectsAnotherSocketUID",
           "symbol": "TestAttestServiceRejectsAnotherSocketUID",
-          "location": "tools/agentctl/attest_service_test.go:447"
+          "location": "tools/agentctl/attest_service_test.go:473"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:479#TestAttestRuntimeDistinguishesSSHSetupFailures",
+          "object": "tools/agentctl/attest_service_test.go:505#TestAttestRuntimeDistinguishesSSHSetupFailures",
           "symbol": "TestAttestRuntimeDistinguishesSSHSetupFailures",
-          "location": "tools/agentctl/attest_service_test.go:479"
+          "location": "tools/agentctl/attest_service_test.go:505"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:493#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
+          "object": "tools/agentctl/attest_service_test.go:519#TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
           "symbol": "TestAttestServiceReplacesStaleSocketAndKeepsActiveListener",
-          "location": "tools/agentctl/attest_service_test.go:493"
-        },
-        {
-          "object": "tools/agentctl/attest_service_test.go:519#TestAttestRuntimeTreeSizeLimit",
-          "symbol": "TestAttestRuntimeTreeSizeLimit",
           "location": "tools/agentctl/attest_service_test.go:519"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:529#TestAttestServiceChecksProtectedBareMirrorFiles",
+          "object": "tools/agentctl/attest_service_test.go:545#TestAttestRuntimeTreeSizeLimit",
+          "symbol": "TestAttestRuntimeTreeSizeLimit",
+          "location": "tools/agentctl/attest_service_test.go:545"
+        },
+        {
+          "object": "tools/agentctl/attest_service_test.go:555#TestAttestServiceChecksProtectedBareMirrorFiles",
           "symbol": "TestAttestServiceChecksProtectedBareMirrorFiles",
-          "location": "tools/agentctl/attest_service_test.go:529"
+          "location": "tools/agentctl/attest_service_test.go:555"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:550#initRuntimeMirror",
+          "object": "tools/agentctl/attest_service_test.go:576#initRuntimeMirror",
           "symbol": "initRuntimeMirror",
-          "location": "tools/agentctl/attest_service_test.go:550"
+          "location": "tools/agentctl/attest_service_test.go:576"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:564#TestAttestSetupKeepsExistingAdministratorFile",
+          "object": "tools/agentctl/attest_service_test.go:590#TestAttestSetupKeepsExistingAdministratorFile",
           "symbol": "TestAttestSetupKeepsExistingAdministratorFile",
-          "location": "tools/agentctl/attest_service_test.go:564"
+          "location": "tools/agentctl/attest_service_test.go:590"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:584#TestAttestObservePreservesTemporaryDirectoryFailure",
+          "object": "tools/agentctl/attest_service_test.go:621#TestAttestObservePreservesTemporaryDirectoryFailure",
           "symbol": "TestAttestObservePreservesTemporaryDirectoryFailure",
-          "location": "tools/agentctl/attest_service_test.go:584"
+          "location": "tools/agentctl/attest_service_test.go:621"
         },
         {
-          "object": "tools/agentctl/attest_service_test.go:614#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
+          "object": "tools/agentctl/attest_service_test.go:651#TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
           "symbol": "TestRuntimeRunFilesystemErrorPreservesCauseWithoutPath",
-          "location": "tools/agentctl/attest_service_test.go:614"
+          "location": "tools/agentctl/attest_service_test.go:651"
         },
         {
           "object": "tools/agentctl/attest_setup.go:36#setupLocalRuntime",
@@ -52046,7 +52248,7 @@
                 "text": "Проверены конкуренция за одно место, повтор и сохранение предела после перезапуска."
               },
               {
-                "location": "tools/agentctl/attest_service_test.go:298",
+                "location": "tools/agentctl/attest_service_test.go:324",
                 "text": "Стенд делает путь журнала обычным файлом и проверяет диагноз чтения."
               }
             ],
@@ -52164,7 +52366,7 @@
             ],
             "control": [
               {
-                "location": "tools/agentctl/attest_service_test.go:374",
+                "location": "tools/agentctl/attest_service_test.go:400",
                 "text": "Проба через прокси подтверждает штатный результат и отказы репозитория."
               }
             ],
@@ -55886,6 +56088,7 @@
         },
         {
           "path": "internal/reviewaudit/naming_state_transition_test.go",
+          "objects": [],
           "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
         },
         {
@@ -57675,7 +57878,7 @@
         },
         {
           "object": "Точная причина отказа до первого действия",
-          "location": "tools/agentctl/attest_service_test.go:320",
+          "location": "tools/agentctl/attest_service_test.go:346",
           "result": "checked",
           "observation": "На fa1231eaf тесты указали восемь несовпадений сообщений о полях. Тест просроченного запроса показал занятую запись журнала и ошибку источника. На 64b9d881d тесты служб и весь пакет reviewaudit прошли; штатная свежая обкатка зачла четыре шага."
         },
@@ -57757,7 +57960,7 @@
         },
         {
           "object": "Проверка стыка клиента и наблюдателя",
-          "location": "tools/agentctl/attest_service_test.go:374",
+          "location": "tools/agentctl/attest_service_test.go:400",
           "result": "checked",
           "observation": "Тест поднимает Unix-сокет, реальный Git-источник и подписанта, затем вызывает штатный прокси. Проверяет привязку успешного ответа, отказ источника и исчерпание журнала."
         },
@@ -57811,19 +58014,19 @@
         },
         {
           "object": "Реальная подпись запускается в Go",
-          "location": "tools/agentctl/attest_service_test.go:374",
+          "location": "tools/agentctl/attest_service_test.go:400",
           "result": "checked",
           "observation": "Проверка прокси открывает Unix-сокет, использует реальный Git и подпись. Она входит в штатный прогон Go и сценарий обкатки с явным списком целей. Эта команда обозначена как Go-тесты, отдельный запуск юнитов Python её не выбирает.",
           "facts": {
             "test": [
               {
-                "location": "tools/agentctl/attest_service_test.go:374",
+                "location": "tools/agentctl/attest_service_test.go:400",
                 "text": "TestAttestServiceReadinessThroughProxy проводит проверку через Unix-сокет."
               }
             ],
             "dependency": [
               {
-                "location": "tools/agentctl/attest_service_test.go:383",
+                "location": "tools/agentctl/attest_service_test.go:409",
                 "text": "Штатный Git-источник и отдельный подписант обслуживают запрос по реальному сокету."
               }
             ],
@@ -59013,7 +59216,7 @@
       "evidence": [
         {
           "object": "Git, сокеты, журнал и системные пути в Go",
-          "location": "tools/agentctl/attest_service_test.go:550",
+          "location": "tools/agentctl/attest_service_test.go:576",
           "observation": "Гит-зеркало из t.TempDir, checkout на :60 через t.TempDir, ключ и журнал на :160 и :260 через t.TempDir. Тест профиля internal/reviewaudit/runtime_install_test.go:54-55 получает временный checkout и имитацию /etc отдельными параметрами.",
           "result": "checked"
         },

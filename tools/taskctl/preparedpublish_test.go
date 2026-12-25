@@ -671,3 +671,13 @@ func TestPreparedAnswerOriginalDraftReportsReceiptError(t *testing.T) {
 		t.Fatalf("receipt error %v lost: %v", cause, err)
 	}
 }
+
+func TestRecoverPreparedAnswerDistinguishesPublicationFailure(t *testing.T) {
+	root, _, _, answer, _ := applyPublicationFixture(t, "исходник")
+	request := draftproposal.ConfirmRequest{Snapshots: answer.Snapshots, Decisions: answer.Decisions}
+	initial := gitOut(t, root, "rev-parse", "HEAD")
+	_, found, err := recoverPreparedAnswer(root, "XR-001", request, CommitOpts{Msg: "docs(tasks): XR-008 чужой адрес"})
+	if !found || err == nil || !strings.Contains(err.Error(), "адрес вопроса") || gitOut(t, root, "rev-parse", "HEAD") != initial {
+		t.Fatalf("a known receipt must not fall back to applying an answer: %v %v", found, err)
+	}
+}

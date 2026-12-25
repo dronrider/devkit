@@ -204,29 +204,8 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 	if err := opts.validate(); err != nil {
 		return "", err
 	}
-	// Every successful receipt recovery follows the same publication path,
-	// including a confirmation that completes concurrently with this answer.
-	repeat := func() (string, bool, error) {
-		out, err := preparedChatRepeated(root, req)
-		if err != nil {
-			return "", false, err
-		}
-		if opts.Msg == "" {
-			return out, true, nil
-		}
-		if !slices.ContainsFunc(req.Snapshots, func(s draftproposal.Snapshot) bool { return s.Source == anchor }) {
-			return "", true, fmt.Errorf("адрес вопроса не входит в разбор")
-		}
-		data, err := json.Marshal(req)
-		if err != nil {
-			return "", true, err
-		}
-		opts.requireRepeated = true
-		out, err = cmdDraftPreparedConfirm(root, data, opts)
-		return out, true, err
-	}
 	if opts.Msg != "" {
-		if out, found, repeatErr := repeat(); found {
+		if out, found, repeatErr := recoverPreparedAnswer(root, anchor, req, opts); found {
 			return out, repeatErr
 		} else if opts.originalDraftPath != "" {
 			return "", fmt.Errorf("проверка квитанции для --original-draft: %w", repeatErr)
@@ -237,22 +216,22 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 	if ok {
 		shown := shownPrepared(ask)
 		if ask.Task != anchor || shown == nil || shown.Anchor != anchor {
-			out, _, err := repeat()
+			out, _, err := recoverPreparedAnswer(root, anchor, req, opts)
 			return out, err
 		}
 		if err := chat.CheckPreparedAnswer(*shown, root, req); err != nil {
-			if repeated, found, retryErr := repeat(); found {
+			if repeated, found, retryErr := recoverPreparedAnswer(root, anchor, req, opts); found {
 				return repeated, retryErr
 			}
 			return "", err
 		}
 		// A generic Ask may contain a forged task. Verify the displayed fields
 		// against the saved source without replacing the displayed snapshot.
-		if repeated, found, err := repeat(); found {
+		if repeated, found, err := recoverPreparedAnswer(root, anchor, req, opts); found {
 			return repeated, err
 		}
 		if err := checkPreparedChatShown(root, *shown); err != nil {
-			if repeated, found, retryErr := repeat(); found {
+			if repeated, found, retryErr := recoverPreparedAnswer(root, anchor, req, opts); found {
 				return repeated, retryErr
 			}
 			return "", err
@@ -267,8 +246,30 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 		}
 		return dropAnswerAsk(root, anchor, ask, out)
 	}
-	out, _, err := repeat()
+	out, _, err := recoverPreparedAnswer(root, anchor, req, opts)
 	return out, err
+}
+
+// Every successful receipt recovery follows the same publication path,
+// including a confirmation that completes concurrently with this answer.
+func recoverPreparedAnswer(root, anchor string, req draftproposal.ConfirmRequest, opts CommitOpts) (string, bool, error) {
+	out, err := preparedChatRepeated(root, req)
+	if err != nil {
+		return "", false, err
+	}
+	if opts.Msg == "" {
+		return out, true, nil
+	}
+	if !slices.ContainsFunc(req.Snapshots, func(s draftproposal.Snapshot) bool { return s.Source == anchor }) {
+		return "", true, fmt.Errorf("адрес вопроса не входит в разбор")
+	}
+	data, err := json.Marshal(req)
+	if err != nil {
+		return "", true, err
+	}
+	opts.requireRepeated = true
+	out, err = cmdDraftPreparedConfirm(root, data, opts)
+	return out, true, err
 }
 
 type preparedChatAnswerResult struct {

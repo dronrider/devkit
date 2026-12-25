@@ -270,7 +270,7 @@ def visit(body, imports, sites, values=None, consumer=None):
                 if consumer is not None and len(stmt.handlers) == 1 and len(stmt.body) == 1:
                     protected = stmt.body[0]
                     handler = stmt.handlers[0]
-                    if isinstance(protected, ast.Return) and consumer(protected.value, handler):
+                    if isinstance(protected, ast.Return) and consumer(protected, handler):
                         visit(handler.body, imports, sites, values, consumer)
                 if not completes or not visit(stmt.orelse, imports, sites, values, consumer):
                     return False
@@ -409,7 +409,54 @@ def unchanged_parameters(function):
     return {arg.arg for arg in params if not any(binds(node, arg.arg)
             for node in ast.walk(function) if not isinstance(node, ast.arg))}
 
-def enters_handler(module, caller, call, handler):
+def simple_exception_argument(node, bound):
+    # Unsupported expressions can raise before the exception is constructed.
+    return isinstance(node, ast.Constant) or (
+        isinstance(node, ast.JoinedStr) and all(
+            isinstance(part, ast.Constant) or (
+                isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Name)
+                and part.value.id in bound and part.conversion == -1 and part.format_spec is None)
+            for part in node.values))
+
+def local_names_before(function, site):
+    args = function.args
+    initial = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+
+    def bound_after(body, bound):
+        for stmt in body:
+            if isinstance(stmt, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                return None
+            if isinstance(stmt, ast.Assign):
+                bound = bound | {target.id for target in stmt.targets if isinstance(target, ast.Name)}
+            elif isinstance(stmt, ast.If):
+                outcomes = [bound_after(branch, bound) for branch in (stmt.body, stmt.orelse)]
+                surviving = [outcome for outcome in outcomes if outcome is not None]
+                if not surviving:
+                    return None
+                bound = set.intersection(*surviving)
+            else:
+                bound = {name for name in bound if not any(binds(node, name) for node in scope_nodes((stmt,)))}
+        return bound
+
+    def before(body, bound):
+        for stmt in body:
+            if stmt is site:
+                return bound
+            if stmt.lineno <= site.lineno <= stmt.end_lineno:
+                if isinstance(stmt, (ast.If, ast.For, ast.While, ast.Try)):
+                    for branch in (stmt.body, stmt.orelse):
+                        if any(child.lineno <= site.lineno <= child.end_lineno for child in branch):
+                            return before(branch, bound)
+                return set()
+            bound = bound_after((stmt,), bound)
+            if bound is None:
+                return set()
+        return set()
+
+    return before(function.body, initial)
+
+def enters_handler(module, caller, protected, handler):
+    call = protected.value
     if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
         return False
     name = call.func.id
@@ -418,8 +465,12 @@ def enters_handler(module, caller, call, handler):
     if (function is None or function is caller or not stable_name(module, name, function)
             or not stable_name(caller, name) or has_global_write(module, name)):
         return False
+    bound = local_names_before(caller, protected)
+    if not all(isinstance(arg, ast.Constant)
+               or isinstance(arg, ast.Name) and arg.id in bound for arg in call.args):
+        return False
     parameters = function.args
-    if (call.keywords or any(isinstance(arg, ast.Starred) for arg in call.args)
+    if (call.keywords
             or parameters.vararg or parameters.kwarg or parameters.kwonlyargs
             or len(call.args) != len(parameters.posonlyargs) + len(parameters.args)):
         return False
@@ -434,9 +485,14 @@ def enters_handler(module, caller, call, handler):
     reachable = {}
     visit(function.body, (), reachable, fixed_arguments(function, call, unchanged_parameters(function)))
     for stmt in outgoing_raise_sites(function.body):
-        if stmt not in reachable or stmt.exc is None:
+        if stmt not in reachable or stmt.exc is None or stmt.cause is not None:
             continue
-        node = stmt.exc.func if isinstance(stmt.exc, ast.Call) else stmt.exc
+        node = stmt.exc
+        if isinstance(node, ast.Call):
+            bound = local_names_before(function, stmt)
+            if node.keywords or not all(simple_exception_argument(arg, bound) for arg in node.args):
+                continue
+            node = node.func
         raised = exception_type(module, function, node)
         if raised is not None and issubclass(raised, caught):
             return True
@@ -481,7 +537,10 @@ def check(request):
         return "flow.caller: укажите устойчивое объявление функции Python и её потребителя"
 
     sites = {}
-    visit(body, (), sites, consumer=(lambda call, handler: enters_handler(use_module, caller, call, handler)) if caller else None)
+    handler_entry = None
+    if caller is not None:
+        handler_entry = lambda protected, handler: enters_handler(use_module, caller, protected, handler)
+    visit(body, (), sites, consumer=handler_entry)
     wanted_use = shape(expression(request["use"]))
     value = request["value"]
     read_count = 0

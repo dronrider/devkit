@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -861,6 +862,9 @@ func (g *queryGoSource) nameBoundResultReachesUse(fn queryFunc, call *ast.CallEx
 	for i, target := range assign.Lhs {
 		// Another target may alias value (for example, *(&value)).
 		name := nameIdentifier(target)
+		if name == "" && i != index && g.independentResultField(fn, assign, index, target, use) {
+			continue
+		}
 		if name == "" || i != index && name == value {
 			return false
 		}
@@ -892,6 +896,50 @@ func (g *queryGoSource) nameBoundResultReachesUse(fn queryFunc, call *ast.CallEx
 		return nameValueUnchangedWithin(block, assign, use, value)
 	}
 	return nameAssignmentThroughBranch(parents, assign, useBlock, use, value)
+}
+
+// A direct field of a separate struct value cannot alias an unescaped local.
+// Keep pointers, promoted fields and indirect assignments outside this proof.
+func (g *queryGoSource) independentResultField(fn queryFunc, assign *ast.AssignStmt, index int, target ast.Expr, use ast.Node) bool {
+	field, ok := target.(*ast.SelectorExpr)
+	if !ok || assign.Tok != token.ASSIGN || len(assign.Rhs) != 1 {
+		return false
+	}
+	base, ok := field.X.(*ast.Ident)
+	local, plain := assign.Lhs[index].(*ast.Ident)
+	if !ok || !plain || local.Obj == nil || base.Obj == nil || base.Obj == local.Obj {
+		return false
+	}
+	decl, ok := local.Obj.Decl.(ast.Node)
+	if !ok || !nameStateContains(fn.node.Body, decl) || decl.End() >= assign.Pos() {
+		return false
+	}
+	typed, err := g.nameStateSource(fn)
+	if err != nil || typed.TypeOf(base) == nil {
+		return false
+	}
+	sel := typed.Selections[field]
+	if _, ok := typed.TypeOf(base).Underlying().(*types.Struct); !ok || sel == nil || sel.Kind() != types.FieldVal || sel.Indirect() || len(sel.Index()) != 1 {
+		return false
+	}
+	for n := range ast.Preorder(fn.node.Body) {
+		if n.Pos() >= use.End() {
+			continue
+		}
+		switch x := n.(type) {
+		case *ast.UnaryExpr:
+			if x.Op == token.AND && nameUsesObject(ast.Unparen(x.X), local.Obj) {
+				return false
+			}
+		case *ast.FuncLit:
+			for child := range ast.Preorder(x.Body) {
+				if id, ok := child.(*ast.Ident); ok && id.Obj == local.Obj {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 func nameValueUnchanged(block ast.Node, from, to ast.Node, value string) bool {

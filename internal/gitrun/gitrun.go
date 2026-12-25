@@ -218,7 +218,7 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 		return readOutput(), hangErr(root, args, limit)
 	case <-ctx.Done():
 		kill()
-		return readOutput(), fmt.Errorf("git %s оборван: %v", args[0], ctx.Err())
+		return readOutput(), fmt.Errorf("git %s оборван: %w", args[0], ctx.Err())
 	}
 }
 

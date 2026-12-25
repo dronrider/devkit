@@ -2,6 +2,7 @@ package gitrun
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -232,7 +233,7 @@ func TestKillsProcessGroup(t *testing.T) {
 
 	select {
 	case err := <-done:
-		if err == nil || !strings.Contains(err.Error(), "оборван") {
+		if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "оборван") {
 			t.Fatalf("обрыв по контексту не назван: %v", err)
 		}
 	case <-time.After(30 * time.Second):
@@ -315,7 +316,7 @@ func TestRunRawEnvContextSkipsCancelledCommand(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := RunRawEnvContext(ctx, dir, []string{"init"}, nil, time.Second); err == nil || !strings.Contains(err.Error(), "до запуска") {
+	if _, err := RunRawEnvContext(ctx, dir, []string{"init"}, nil, time.Second); !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "до запуска") {
 		t.Fatalf("cancelled git init: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {

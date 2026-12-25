@@ -437,42 +437,46 @@ func TestCommitRepeatedAnswerInterruptWorker(t *testing.T) {
 }
 
 func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
-	root := setup(t)
-	gitSetup(t, root)
-	marker := filepath.Join(root, ".git", "probe-ready")
-	writeHook(t, root, "pre-commit", "#!/bin/sh\ntouch .git/probe-ready\nsleep 30\n")
-	cmd := exec.Command(os.Args[0], "-test.run=^TestCommitRepeatedAnswerInterruptWorker$")
-	cmd.Env = append(os.Environ(), "DK1843_PROBE_ROOT="+root)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
+	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+		t.Run(sig.String(), func(t *testing.T) {
+			root := setup(t)
+			gitSetup(t, root)
+			marker := filepath.Join(root, ".git", "probe-ready")
+			writeHook(t, root, "pre-commit", "#!/bin/sh\ntouch .git/probe-ready\nsleep 30\n")
+			cmd := exec.Command(os.Args[0], "-test.run=^TestCommitRepeatedAnswerInterruptWorker$")
+			cmd.Env = append(os.Environ(), "DK1843_PROBE_ROOT="+root)
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if cmd.ProcessState == nil {
+					_ = cmd.Process.Kill()
+					_ = cmd.Wait()
+				}
+			}()
+			deadline := time.Now().Add(15 * time.Second)
+			for time.Now().Before(deadline) {
+				if _, err := os.Stat(marker); err == nil {
+					break
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			if _, err := os.Stat(marker); err != nil {
+				t.Fatal("hook did not start", err)
+			}
+			if err := syscall.Kill(cmd.Process.Pid, sig); err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Wait(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(root, ".git", "index.lock")); !os.IsNotExist(err) {
+				t.Fatalf("lock remains: %v", err)
+			}
+			gitOut(t, root, "add", "docs/TASKS.md")
+		})
 	}
-	defer func() {
-		if cmd.ProcessState == nil {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
-		}
-	}()
-	deadline := time.Now().Add(15 * time.Second)
-	for time.Now().Before(deadline) {
-		if _, err := os.Stat(marker); err == nil {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if _, err := os.Stat(marker); err != nil {
-		t.Fatal("hook did not start", err)
-	}
-	if err := syscall.Kill(cmd.Process.Pid, syscall.SIGINT); err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Wait(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(root, ".git", "index.lock")); !os.IsNotExist(err) {
-		t.Fatalf("lock remains: %v", err)
-	}
-	gitOut(t, root, "add", "docs/TASKS.md")
 }
 
 func TestCommitRepeatedAnswerCleanupFailure(t *testing.T) {
@@ -496,7 +500,7 @@ func TestCommitRepeatedAnswerCleanupFailure(t *testing.T) {
 }
 
 func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
-	for _, mode := range []string{"timeout", "log", "cancel", "unavailable"} {
+	for _, mode := range []string{"timeout", "log", "cancel", "unavailable", "log-timeout"} {
 		t.Run(mode, func(t *testing.T) {
 			root, remote, _, answer, input := applyPublicationFixture(t, "исходник")
 			before := gitOut(t, root, "rev-parse", "HEAD")
@@ -517,6 +521,10 @@ func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 				bindir := t.TempDir()
 				marker := filepath.Join(bindir, "failed")
 				script := "#!/bin/sh\nif [ \"$1\" = -C ] && [ \"$3\" = log ] && [ ! -e '" + marker + "' ]; then touch '" + marker + "'; echo transient-log-failure >&2; exit 1; fi\nexec '" + gitPath + "' \"$@\"\n"
+				if mode == "log-timeout" {
+					script = strings.Replace(script, "echo transient-log-failure >&2; exit 1;", "sleep 3;", 1)
+					t.Setenv("DEVKIT_GIT_TIMEOUT", "1s")
+				}
 				if mode == "cancel" {
 					script = strings.Replace(script, "echo transient-log-failure >&2; exit 1;", "kill -INT \"$PPID\";", 1)
 				}
@@ -540,7 +548,7 @@ func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 				}
 				return
 			}
-			if err == nil || !strings.Contains(err.Error(), "индекс обновлён") || strings.Contains(err.Error(), "Руками:") {
+			if err == nil || !strings.Contains(err.Error(), "индекс обновлён") || (strings.Contains(err.Error(), "Руками:") && (mode != "log-timeout" || !strings.Contains(err.Error(), " log -1 ") || strings.Contains(err.Error(), " commit -m "))) {
 				t.Fatalf("unexpected first error: %v", err)
 			}
 			head := gitOut(t, root, "rev-parse", "HEAD")

@@ -35631,6 +35631,2152 @@
           "result": "not_applicable",
           "location": "internal/reviewaudit/naming_effect_test.go:424",
           "observation": "Исходники и синтаксические деревья расположены во вновь создаваемых локальных картах. Парсер получает строки. Файлы проекта, входные структуры и состояние вызывающего не изменяются."
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:226#checkNameEntryFromSource",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Проверка записи читает строку, на которую ссылается свидетельство. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Entry"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка записи читает строку, на которую ссылается свидетельство. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка записи читает строку, на которую ссылается свидетельство. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Entry",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка записи читает строку, на которую ссылается свидетельство. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Entry",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming.go:298",
+                "declaration": "internal/reviewaudit/naming.go:1151",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "d.WriteAt"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming.go:1159",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "fromBase"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming.go:533#checkNameObject",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Проверка объекта читает исходную строку фактического значения. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Object"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка объекта читает исходную строку фактического значения. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка объекта читает исходную строку фактического значения. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Object",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка объекта читает исходную строку фактического значения. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Object",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming.go:549",
+                "declaration": "internal/reviewaudit/naming.go:1151",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "pair.ActualAt"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming.go:1159",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "fromBase"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_binding.go:92#queryGoSource.checkNameParameter",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Разбор параметра загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Parameter"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Разбор параметра загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Разбор параметра загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Parameter",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Разбор параметра загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Parameter",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_binding.go:100",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_contract.go:15#checkNameObjectNoResult",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Проверка типа результата загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Object",
+              "No",
+              "Result"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка типа результата загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка типа результата загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Object",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка типа результата загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "No",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка типа результата загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Result",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка типа результата загружает исходник объявления. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Result",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_contract.go:18",
+                "declaration": "internal/reviewaudit/naming_binding.go:16",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "declaration"
+                  },
+                  {
+                    "parameter": "symbol",
+                    "argument": "symbol"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_binding.go:17",
+                "declaration": "internal/reviewaudit/queries_go.go:90",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "ref"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:95",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_contract.go:37#checkNameObjectNoWrites",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Проверка неприменимости записи сначала определяет, является ли объект параметром. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Object",
+              "No",
+              "Writes"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка неприменимости записи сначала определяет, является ли объект параметром. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка неприменимости записи сначала определяет, является ли объект параметром. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Object",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка неприменимости записи сначала определяет, является ли объект параметром. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "No",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка неприменимости записи сначала определяет, является ли объект параметром. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Writes",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка неприменимости записи сначала определяет, является ли объект параметром. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Writes",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_contract.go:40",
+                "declaration": "internal/reviewaudit/naming_binding.go:92",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "declaration"
+                  },
+                  {
+                    "parameter": "symbol",
+                    "argument": "symbol"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_binding.go:100",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_proof.go:37#checkNameObjectProof",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Проверка доказательства разбирает объявление цели. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Object",
+              "Proof"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка доказательства разбирает объявление цели. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка доказательства разбирает объявление цели. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Object",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка доказательства разбирает объявление цели. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Proof",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка доказательства разбирает объявление цели. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Proof",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_proof.go:53",
+                "declaration": "internal/reviewaudit/queries_go.go:90",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "declaration"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:95",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:12#queryGoSource.nameHardLinkAt",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Поиск os.Link начинается с объявления функции, указанного в свидетельстве. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Hard",
+              "Link",
+              "At"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Поиск os.Link начинается с объявления функции, указанного в свидетельстве. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Hard",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Поиск os.Link начинается с объявления функции, указанного в свидетельстве. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Link",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Поиск os.Link начинается с объявления функции, указанного в свидетельстве. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "At",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Поиск os.Link начинается с объявления функции, указанного в свидетельстве. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "At",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write.go:13",
+                "declaration": "internal/reviewaudit/naming_binding.go:16",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "declaration"
+                  },
+                  {
+                    "parameter": "symbol",
+                    "argument": "symbol"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_binding.go:17",
+                "declaration": "internal/reviewaudit/queries_go.go:90",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "ref"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:95",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write.go:35#checkNameFileWrite",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Проверка файловой операции загружает исходник объявления функции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "File",
+              "Write"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка файловой операции загружает исходник объявления функции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка файловой операции загружает исходник объявления функции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "File",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка файловой операции загружает исходник объявления функции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Write",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка файловой операции загружает исходник объявления функции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Write",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write.go:42",
+                "declaration": "internal/reviewaudit/naming_binding.go:16",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "declaration"
+                  },
+                  {
+                    "parameter": "symbol",
+                    "argument": "nameObjectSymbol(e.Object)"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_binding.go:17",
+                "declaration": "internal/reviewaudit/queries_go.go:90",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "ref"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:95",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_payload.go:43#newDurableTypeImports",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Загрузчик источников пробует прочитать go.work. Для текущего снимка он передаёт существующий источник g.source. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Durable",
+              "Type",
+              "Imports"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "Durable",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Загрузчик источников пробует прочитать go.work. Для текущего снимка он передаёт существующий источник g.source. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Type",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Загрузчик источников пробует прочитать go.work. Для текущего снимка он передаёт существующий источник g.source. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Imports",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Загрузчик источников пробует прочитать go.work. Для текущего снимка он передаёт существующий источник g.source. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Imports",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write_json_payload.go:59",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "\"go.work\""
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "fn.base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:462#nameWriteScope.checkCall",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_applicability_write.go:533",
+          "observation": "Для разрешённого именованного вызова регистрируется комбинация тела, входов и получателя. Повторная проверка той же комбинации читает метку и пропускает обход.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Call"
+            ],
+            "actual": "checked",
+            "actual_at": "internal/reviewaudit/naming_applicability_write.go:533",
+            "proof": {
+              "expression": "s.checked[key]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_applicability_write.go:533",
+                    "quote": "s.checked[key] = true",
+                    "value": "s.checked[key]",
+                    "text": "Для разрешённого именованного вызова регистрируется комбинация тела, входов и получателя. Повторная проверка той же комбинации читает метку и пропускает обход."
+                  }
+                },
+                {
+                  "word": "Call",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_applicability_write.go:533",
+                    "quote": "s.checked[key] = true",
+                    "value": "s.checked[key]",
+                    "text": "Для разрешённого именованного вызова регистрируется комбинация тела, входов и получателя. Повторная проверка той же комбинации читает метку и пропускает обход."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming_applicability_write.go:533",
+                    "target": "s.checked[key]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming_applicability_write.go:527",
+                  "at": "internal/reviewaudit/naming_applicability_write.go:530",
+                  "expression": "s.checked[key]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Call",
+            "target": "s.checked[key]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming_applicability_write.go:533",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_applicability_write.go:479",
+                "declaration": "internal/reviewaudit/naming_applicability_write.go:527",
+                "bindings": [
+                  {
+                    "parameter": "callable",
+                    "argument": "callable"
+                  },
+                  {
+                    "parameter": "args",
+                    "argument": "args"
+                  },
+                  {
+                    "parameter": "spread",
+                    "argument": "spread"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_payload.go:198#durableJSONFields",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_write_json_payload.go:172",
+          "observation": "Проверка экспортируемого поля передаёт карту активных типов. При рекурсивном входе уже отмеченный тип отклоняется, а defer снимает отметку при выходе.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "durable",
+              "JSON",
+              "Fields"
+            ],
+            "actual": "active",
+            "actual_at": "internal/reviewaudit/naming_write_json_payload.go:172",
+            "proof": {
+              "expression": "active[typ]",
+              "words": [
+                {
+                  "word": "durable",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_json_payload.go:172",
+                    "quote": "active[typ] = true",
+                    "value": "active[typ]",
+                    "text": "Проверка экспортируемого поля передаёт карту активных типов. При рекурсивном входе уже отмеченный тип отклоняется, а defer снимает отметку при выходе."
+                  }
+                },
+                {
+                  "word": "JSON",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_json_payload.go:172",
+                    "quote": "active[typ] = true",
+                    "value": "active[typ]",
+                    "text": "Проверка экспортируемого поля передаёт карту активных типов. При рекурсивном входе уже отмеченный тип отклоняется, а defer снимает отметку при выходе."
+                  }
+                },
+                {
+                  "word": "Fields",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_write_json_payload.go:172",
+                    "quote": "active[typ] = true",
+                    "value": "active[typ]",
+                    "text": "Проверка экспортируемого поля передаёт карту активных типов. При рекурсивном входе уже отмеченный тип отклоняется, а defer снимает отметку при выходе."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming_write_json_payload.go:172",
+                    "target": "active[typ]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming_write_json_payload.go:167",
+                  "at": "internal/reviewaudit/naming_write_json_payload.go:169",
+                  "expression": "active[typ]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Fields",
+            "target": "active[typ]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming_write_json_payload.go:172",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write_json_payload.go:217",
+                "declaration": "internal/reviewaudit/naming_write_json_payload.go:167",
+                "bindings": [
+                  {
+                    "parameter": "typ",
+                    "argument": "field.Type()"
+                  },
+                  {
+                    "parameter": "timePackage",
+                    "argument": "timePackage"
+                  },
+                  {
+                    "parameter": "active",
+                    "argument": "active"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_handler.go:17#queryGoSource.checkNameAssignmentHandler",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Перед проверкой регистрации обработчика анализатор загружает тот же пакет. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Assignment",
+              "Handler"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Перед проверкой регистрации обработчика анализатор загружает тот же пакет. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Перед проверкой регистрации обработчика анализатор загружает тот же пакет. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Assignment",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Перед проверкой регистрации обработчика анализатор загружает тот же пакет. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Handler",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Перед проверкой регистрации обработчика анализатор загружает тот же пакет. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Handler",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_assignment_handler.go:18",
+                "declaration": "internal/reviewaudit/naming_state_write.go:45",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "fn"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_state_write.go:46",
+                "declaration": "internal/reviewaudit/queries_go.go:55",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "fn"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:56",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "fn.file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "fn.base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_template_source.go:53#queryGoSource.durableJSONTemplate",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Шаблон долговечной записи JSON типизирует объявление проверяемой операции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "durable",
+              "JSON",
+              "Template"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "durable",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Шаблон долговечной записи JSON типизирует объявление проверяемой операции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "JSON",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Шаблон долговечной записи JSON типизирует объявление проверяемой операции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Template",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Шаблон долговечной записи JSON типизирует объявление проверяемой операции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Template",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_template_source.go:58",
+                "declaration": "internal/reviewaudit/naming_state_write.go:45",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "entry"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_state_write.go:46",
+                "declaration": "internal/reviewaudit/queries_go.go:55",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "fn"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:56",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "fn.file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "fn.base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_template_source.go:147#queryGoSource.assignmentTemplate",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Шаблон присваивания типизирует объявления пакета и затем ищет потребителя поля. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "assignment",
+              "Template"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "assignment",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Шаблон присваивания типизирует объявления пакета и затем ищет потребителя поля. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Template",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Шаблон присваивания типизирует объявления пакета и затем ищет потребителя поля. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Template",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_template_source.go:148",
+                "declaration": "internal/reviewaudit/naming_state_write.go:45",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "fn"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_state_write.go:46",
+                "declaration": "internal/reviewaudit/queries_go.go:55",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "fn"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:56",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "fn.file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "fn.base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_durable.go:13#queryGoSource.checkNameDurableJSON",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Проверка долговечной записи JSON типизирует функцию записи, чтобы подтвердить её построитель пути. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Durable",
+              "JSON"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка долговечной записи JSON типизирует функцию записи, чтобы подтвердить её построитель пути. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка долговечной записи JSON типизирует функцию записи, чтобы подтвердить её построитель пути. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Durable",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка долговечной записи JSON типизирует функцию записи, чтобы подтвердить её построитель пути. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "JSON",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Проверка долговечной записи JSON типизирует функцию записи, чтобы подтвердить её построитель пути. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "JSON",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write_json_durable.go:28",
+                "declaration": "internal/reviewaudit/naming_state_write.go:45",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "entry"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_state_write.go:46",
+                "declaration": "internal/reviewaudit/queries_go.go:55",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "fn"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:56",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "fn.file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "fn.base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:461#queryGoSource.nameFreshAssignmentInstance",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Обёртка проверки свежего экземпляра загружает пакет для разрешения объектов типов. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Fresh",
+              "Assignment",
+              "Instance"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Обёртка проверки свежего экземпляра загружает пакет для разрешения объектов типов. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Fresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Обёртка проверки свежего экземпляра загружает пакет для разрешения объектов типов. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Assignment",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Обёртка проверки свежего экземпляра загружает пакет для разрешения объектов типов. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Instance",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Обёртка проверки свежего экземпляра загружает пакет для разрешения объектов типов. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Instance",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_effect.go:462",
+                "declaration": "internal/reviewaudit/naming_state_write.go:45",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "fn"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_state_write.go:46",
+                "declaration": "internal/reviewaudit/queries_go.go:55",
+                "bindings": [
+                  {
+                    "parameter": "fn",
+                    "argument": "fn"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:56",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "fn.file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "fn.base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_payload.go:16#nameStateSource.nameDurablePayload",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "Если имеющихся типов недостаточно, проверка JSON-записи ищет go.work через тот же источник и загружает реальные импорты. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Durable",
+              "Payload"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Если имеющихся типов недостаточно, проверка JSON-записи ищет go.work через тот же источник и загружает реальные импорты. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Durable",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Если имеющихся типов недостаточно, проверка JSON-записи ищет go.work через тот же источник и загружает реальные импорты. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Payload",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "Если имеющихся типов недостаточно, проверка JSON-записи ищет go.work через тот же источник и загружает реальные импорты. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Payload",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write_json_payload.go:22",
+                "declaration": "internal/reviewaudit/naming_write_json_payload.go:43",
+                "bindings": [
+                  {
+                    "parameter": "g",
+                    "argument": "s.queryGoSource"
+                  },
+                  {
+                    "parameter": "fn",
+                    "argument": "fn"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_write_json_payload.go:59",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "\"go.work\""
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "fn.base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_write_json_payload.go:117#durableTypeImports.packageFiles",
+          "check": "writes",
+          "location": "internal/reviewaudit/queries_go.go:50",
+          "observation": "Загрузчик вызывает parseFile у переданного разбора исходников. Разобранный файл помещается в общий кэш и используется при следующем запросе с тем же путём и снимком.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "package",
+              "Files"
+            ],
+            "actual": "files",
+            "actual_at": "internal/reviewaudit/queries_go.go:50",
+            "proof": {
+              "expression": "g.files[key]",
+              "words": [
+                {
+                  "word": "package",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/queries_go.go:50",
+                    "quote": "g.files[key] = tree",
+                    "value": "g.files[key]",
+                    "text": "Загрузчик вызывает parseFile у переданного разбора исходников. Разобранный файл помещается в общий кэш и используется при следующем запросе с тем же путём и снимком."
+                  }
+                },
+                {
+                  "word": "Files",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/queries_go.go:50",
+                    "quote": "g.files[key] = tree",
+                    "value": "g.files[key]",
+                    "text": "Загрузчик вызывает parseFile у переданного разбора исходников. Разобранный файл помещается в общий кэш и используется при следующем запросе с тем же путём и снимком."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/queries_go.go:50",
+                    "target": "g.files[key]",
+                    "value": "tree"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/queries_go.go:35",
+                  "at": "internal/reviewaudit/queries_go.go:40",
+                  "expression": "g.files[key]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Files",
+            "target": "g.files[key]",
+            "value": "tree",
+            "write_at": "internal/reviewaudit/queries_go.go:50",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_write_json_payload.go:128",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "l.base"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:164#queryGoSource.checkNameAssignment",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming.go:1189",
+          "observation": "При подтверждении типа правой части проверка загружает указанное объявление вызываемой функции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "check",
+              "Name",
+              "Assignment"
+            ],
+            "actual": "names",
+            "actual_at": "internal/reviewaudit/naming.go:1189",
+            "proof": {
+              "expression": "s.names[name]",
+              "words": [
+                {
+                  "word": "check",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "При подтверждении типа правой части проверка загружает указанное объявление вызываемой функции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "При подтверждении типа правой части проверка загружает указанное объявление вызываемой функции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                },
+                {
+                  "word": "Assignment",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming.go:1189",
+                    "quote": "s.names[name] = true",
+                    "value": "s.names[name]",
+                    "text": "При подтверждении типа правой части проверка загружает указанное объявление вызываемой функции. При первом чтении текущего снимка список Git заполняет карту s.names. Проверка пути использует ту же карту."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/naming.go:1189",
+                    "target": "s.names[name]",
+                    "value": "true"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/naming.go:1175",
+                  "at": "internal/reviewaudit/naming.go:1192",
+                  "expression": "s.names[path]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Assignment",
+            "target": "s.names[name]",
+            "value": "true",
+            "write_at": "internal/reviewaudit/naming.go:1189",
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_effect.go:279",
+                "declaration": "internal/reviewaudit/queries_go.go:90",
+                "bindings": [
+                  {
+                    "parameter": "ref",
+                    "argument": "a.TypeAt"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:95",
+                "declaration": "internal/reviewaudit/queries_go.go:35",
+                "bindings": [
+                  {
+                    "parameter": "file",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "base",
+                    "argument": "base"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/queries_go.go:42",
+                "declaration": "internal/reviewaudit/naming.go:1175",
+                "bindings": [
+                  {
+                    "parameter": "path",
+                    "argument": "file"
+                  },
+                  {
+                    "parameter": "fromBase",
+                    "argument": "base"
+                  }
+                ]
+              }
+            ]
+          }
         }
       ],
       "files": [

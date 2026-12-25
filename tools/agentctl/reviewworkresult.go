@@ -199,7 +199,7 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 			if err := writeReviewJSON(path, r); err != nil {
 				return err
 			}
-			why := "неизвестные зависимости: " + strings.Join(r.UnknownDependencies, ", ") + ". Частичный ответ: " + path
+			why := unknownDependencyReason + strings.Join(r.UnknownDependencies, ", ") + collectedReplyMention + path
 			state.reopen(job, why)
 			goal, _ := state.Plan.goal(job.Review.Goal)
 			for _, check := range goal.Checks {

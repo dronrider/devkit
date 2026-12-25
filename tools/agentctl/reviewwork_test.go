@@ -897,6 +897,14 @@ func TestReviewWorkKeepsUnknownDependencyAfterFormalRetry(t *testing.T) {
 	if _, err := s.accept(first, "editor", ""); err != nil {
 		t.Fatal(err)
 	}
+	legacy, err := s.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy.FollowUps = nil
+	if err := writeReviewJSON(s.statePath(), legacy); err != nil {
+		t.Fatal(err)
+	}
 	retry := startReviewJob(t, s, "contract", "second", "")
 	replyReviewJob(t, s, retry, reviewReply{
 		Results: []reviewFinding{reviewResult(retry, 0, "pass"), reviewResult(retry, 1, "pass")},
@@ -975,5 +983,35 @@ func TestReviewWorkDoesNotAssignAmbiguousLegacyShortRule(t *testing.T) {
 	}
 	if _, err := s.assign("test", "editor", "new", ""); err == nil || !strings.Contains(err.Error(), "неоднозначное правило TEST-001") {
 		t.Fatalf("выдано поручение с неоднозначным именем: %v", err)
+	}
+}
+
+func TestReviewWorkMissingLegacyDependencyReplyRequiresNewRound(t *testing.T) {
+	s, _, _ := reviewWorkFixture(t)
+	job := startReviewJob(t, s, "contract", "helper", "")
+	const condition = "Нужно найти обработчик отказа."
+	replyReviewJob(t, s, job, reviewReply{UnknownDependencies: []string{condition}})
+	if _, err := s.accept(job, "editor", ""); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := s.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy.FollowUps = nil
+	if err := writeReviewJSON(s.statePath(), legacy); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(s.dir, job.Review.Attempt+".collected.json")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.resume("editor"); err == nil || !strings.Contains(err.Error(), condition) ||
+		!strings.Contains(err.Error(), "review-work init") {
+		t.Fatalf("неизвестная зависимость пропала вместе с архивом: %v", err)
+	}
+	if _, err := s.assign("contract", "editor", "second", ""); err == nil ||
+		!strings.Contains(err.Error(), "не удалось восстановить связь") {
+		t.Fatalf("разрешено продолжить без источника старого условия: %v", err)
 	}
 }

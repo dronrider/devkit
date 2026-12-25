@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,6 +21,8 @@ import (
 
 const reviewWorkDir = reviewaudit.DelegationDir
 const reviewAssignmentEnv = "DEVKIT_REVIEW_ASSIGNMENT"
+const unknownDependencyReason = "неизвестные зависимости: "
+const collectedReplyMention = ". Частичный ответ: "
 
 var reviewLabel = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 
@@ -238,7 +241,59 @@ func (s reviewStore) load() (reviewWorkState, error) {
 	if state.Version != 1 || state.Task != s.id {
 		return state, fmt.Errorf("неверная версия или задача в %s", s.statePath())
 	}
-	return state, nil
+	err = s.restoreUnknownDependencies(&state)
+	return state, err
+}
+
+func (s reviewStore) restoreUnknownDependencies(state *reviewWorkState) error {
+	for _, key := range slices.Sorted(maps.Keys(state.Open)) {
+		reason := state.Open[key]
+		if !strings.HasPrefix(reason, unknownDependencyReason) {
+			continue
+		}
+		split := strings.LastIndex(reason, collectedReplyMention)
+		if split < 0 {
+			continue
+		}
+		replyPath := reason[split+len(collectedReplyMention):]
+		attempt, ok := strings.CutSuffix(filepath.Base(replyPath), ".collected.json")
+		if !ok || !reviewLabel.MatchString(attempt) || replyPath != filepath.Join(s.dir, attempt+".collected.json") {
+			return legacyDependencyRecovery(state.Task, strings.TrimPrefix(reason[:split], unknownDependencyReason))
+		}
+		followUp := state.FollowUps[attempt]
+		if slices.ContainsFunc(followUp.Items, func(item reviewaudit.DelegationFollowUpItem) bool {
+			return item.Kind == "dependency"
+		}) {
+			continue
+		}
+		var reply reviewReply
+		var job reviewAssignment
+		if readReviewJSON(replyPath, &reply) != nil || readReviewJSON(s.jobPath(attempt), &job) != nil ||
+			reply.Attempt != attempt || len(reply.UnknownDependencies) == 0 || job.Version != 1 ||
+			job.Review.Attempt != attempt || job.Review.Task != state.Task || job.Review.Worktree != s.tree ||
+			job.Review.Scope.HeadSHA == "" {
+			return legacyDependencyRecovery(state.Task, strings.TrimPrefix(reason[:split], unknownDependencyReason))
+		}
+		if _, ok := state.Plan.goal(job.Review.Goal); !ok || slices.ContainsFunc(reply.UnknownDependencies, func(dependency string) bool {
+			return strings.TrimSpace(dependency) == ""
+		}) {
+			return legacyDependencyRecovery(state.Task, strings.TrimPrefix(reason[:split], unknownDependencyReason))
+		}
+		followUp.Attempt, followUp.Goal, followUp.HeadSHA = attempt, job.Review.Goal, job.Review.Scope.HeadSHA
+		followUp.Assignment, followUp.Reply = s.jobPath(attempt), replyPath
+		if state.FollowUps == nil {
+			state.FollowUps = make(map[string]reviewFollowUp)
+		}
+		for _, dependency := range reply.UnknownDependencies {
+			followUp.Items = append(followUp.Items, reviewaudit.DelegationFollowUpItem{Kind: "dependency", Text: dependency})
+		}
+		state.FollowUps[attempt] = followUp
+	}
+	return nil
+}
+
+func legacyDependencyRecovery(task, condition string) error {
+	return fmt.Errorf("не удалось восстановить связь старого ответа с условием %q; в новом дереве задачи создайте аудит, запишите условие открытым вопросом и начните новый круг через review-work init %s", condition, task)
 }
 
 func (s reviewStore) scope(base string) (reviewaudit.DelegationScope, error) {

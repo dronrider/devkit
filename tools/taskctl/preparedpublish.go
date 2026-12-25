@@ -395,15 +395,17 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	_, commitErr := gitrun.RunRawEnvContext(ctx, root, []string{"commit", "-m", message}, env, limit)
 	// Even an interrupted commit or a failed query can have advanced the ref.
 	// Inspect the pinned branch independently, before releasing the index lock.
-	head, logErr := gitRun(root, "log", "-1", "--format=%H %T %P", ref, "--")
+	// Reconcile even after cancellation, with a separate deadline for each local read.
+	head, logErr := gitrun.RunRaw(root, []string{"log", "-1", "--format=%H %T %P", ref, "--"}, limit)
 	fields := strings.Fields(head)
 	if logErr != nil {
-		id, idErr := gitRun(root, "rev-parse", ref)
+		id, idErr := gitrun.RunRaw(root, []string{"rev-parse", ref}, limit)
+		id = strings.TrimSpace(id)
 		if idErr != nil {
 			return "", fmt.Errorf("состояние %s после попытки коммита неизвестно, проверьте ветку и индекс до повтора: %w", ref, errors.Join(commitErr, logErr, idErr))
 		}
-		actualTree, treeErr := gitRun(root, "rev-parse", id+"^{tree}")
-		parents, parentErr := gitRun(root, "rev-list", "--parents", "-1", id)
+		actualTree, treeErr := gitrun.RunRaw(root, []string{"rev-parse", id + "^{tree}"}, limit)
+		parents, parentErr := gitrun.RunRaw(root, []string{"rev-list", "--parents", "-1", id}, limit)
 		if treeErr != nil || parentErr != nil {
 			return "", fmt.Errorf("не удалось сверить коммит %s с индексом, проверьте ветку до повтора: %w", id, errors.Join(commitErr, logErr, treeErr, parentErr))
 		}

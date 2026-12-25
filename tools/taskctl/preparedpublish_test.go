@@ -543,9 +543,9 @@ func TestCommitRepeatedAnswerCleanupFailure(t *testing.T) {
 func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 	for _, mode := range []string{"timeout", "log", "cancel", "unavailable", "log-timeout"} {
 		t.Run(mode, func(t *testing.T) {
-			if mode == "cancel" && os.Getenv("DK1843_LOG_WORKER") != "1" {
-				cmd := exec.Command(os.Args[0], "-test.v", "-test.run=^TestPreparedAnswerPostCommitRecovery$/^cancel$")
-				cmd.Env = append(os.Environ(), "DK1843_LOG_WORKER=1")
+			if mode == "cancel" && (len(os.Args) != 5 || os.Args[3] != "--" || os.Args[4] != fmt.Sprintf("dk1843-worker-%d", os.Getppid())) {
+				worker := fmt.Sprintf("dk1843-worker-%d", os.Getpid())
+				cmd := exec.Command(os.Args[0], "-test.v", "-test.run=^TestPreparedAnswerPostCommitRecovery$/^cancel$", "--", worker)
 				if out, err := cmd.CombinedOutput(); err != nil || !bytes.Contains(out, []byte("--- PASS: TestPreparedAnswerPostCommitRecovery/cancel ")) {
 					t.Fatalf("cancellation worker: %v %s", err, out)
 				}

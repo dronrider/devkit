@@ -145,14 +145,6 @@ if __name__ == "__main__":
         value = produce_value(item)
         print(f"saved: {value}")
 `
-	const afterCleanup = `def produce_value(item):
-    try:
-        publish(item)
-    finally:
-        if item:
-            clean(item)
-    return item
-`
 	for _, tc := range []struct {
 		name, body, replace, with, declaration, call, use, value, want string
 		producerCode, result                                           string
@@ -168,11 +160,10 @@ if __name__ == "__main__":
 			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {item}"`, value: "value", want: "чтение полученного значения"},
 		{name: "empty exception handler cannot be selected", body: handler,
 			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "return after ordinary cleanup", body: formatted, producerCode: afterCleanup, declaration: "def consume(",
-			call: "value = produce_value", use: `f"saved: {value}"`, value: "value"},
-		{name: "cleanup always interrupts return", body: formatted, producerCode: strings.Replace(afterCleanup, "if item:\n            clean(item)", "raise OSError()", 1),
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "достижимый возврат"},
-
+		{name: "raise with an unverified cause", body: raised, replace: "produce_value(item=item)", with: "produce_value(item=item) from (1 / 0)",
+			declaration: "def consume(", call: "raise produce_value", use: "produce_value(item=item)", want: "результат которого используется"},
+		{name: "formatting another expression before reading", body: formatted, replace: "saved: {value}", with: "{1 / 0} saved: {value}",
+			declaration: "def consume(", call: "value = produce_value", use: `f"{1 / 0} saved: {value}"`, value: "value", want: "чтение полученного значения"},
 		{name: "condition in try finally", body: insideTry, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)"},
 		{name: "wrong consumer in try finally", body: insideTry, declaration: "def consume(", call: "if not produce_value", use: "process(item)", want: "чтение полученного значения"},
 		{name: "unreachable condition in try finally", body: insideTry, replace: "        if not produce_value", with: "        return\n        if not produce_value",

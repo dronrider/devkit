@@ -194,7 +194,11 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 	wait := func(err error) (string, error) {
 		out := readOutput()
 		if err != nil {
-			return out, fmt.Errorf("git %s: %v (%s)", args[0], err, strings.TrimSpace(out+diagnostics.String()))
+			detail := out
+			if raw {
+				detail = strings.TrimSpace(diagnostics.String())
+			}
+			return out, fmt.Errorf("git %s: %w (%s)", args[0], err, detail)
 		}
 		return out, nil
 	}

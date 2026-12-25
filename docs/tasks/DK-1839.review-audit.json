@@ -19,8 +19,8 @@
     ]
   },
   "base_sha": "ce0d631d7c49c88c41535e15657b25ce09dd58f7",
-  "code_hash": "5c027699eb7f1be29d43511c43292faba11cfdad1db50025f7c2e2f46e0d273a",
-  "head_sha": "7a53f77257fa17cd46a465713258e0319de04648",
+  "code_hash": "5ca78d9f144854e92f6647421fcfddc902bbe6c88e2f1046d1b4352f7132e84e",
+  "head_sha": "ef9533ac2d78a8b35205e48bea20ced03d442a4f",
   "id": "DK-1839",
   "rules": [
     {
@@ -37777,6 +37777,114 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/attest.go:29#runtimeAttestationError.Is",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/attest.go:30",
+          "observation": "Метод сообщает совпадение кода стадии. Тест читает этот результат для настоящей и чужой стадии отдельно от чтения исходной причины.",
+          "object_comparison": {
+            "expected": [
+              "Is"
+            ],
+            "actual": "err.stage == target",
+            "actual_at": "internal/reviewaudit/attest.go:30",
+            "proof": {
+              "expression": "err.stage == target",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "Is",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/attest.go:30",
+                    "quote": "err.stage == target",
+                    "value": "err.stage == target",
+                    "text": "Метод возвращает точное равенство запрошенной и сохранённой стадий."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Is",
+            "returned": "err.stage == target",
+            "return_at": "internal/reviewaudit/attest.go:30",
+            "consumer": "TestRuntimeAttestationErrorMatchesStage",
+            "consumer_at": "internal/reviewaudit/attest_test.go:607",
+            "flow": {
+              "caller": "internal/reviewaudit/attest_test.go:604",
+              "call_at": "internal/reviewaudit/attest_test.go:607",
+              "use_expression": "!failure.Is(ErrRuntimeSigning)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:604#TestRuntimeAttestationErrorMatchesStage",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/attest_test.go:604",
+          "symbol": "TestRuntimeAttestationErrorMatchesStage",
+          "observation": "Тест проверяет совпадение стадии ошибки наблюдения, отказ на чужой стадии и распознавание ошибки через обёртку.",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "fact": "Неверный исход завершает тест через t.Fatal.",
+              "location": "internal/reviewaudit/attest_test.go:608",
+              "result": "checked"
+            },
+            {
+              "word": "Runtime",
+              "meaning": "наблюдение",
+              "fact": "Создана ошибка выполнения наблюдения.",
+              "location": "internal/reviewaudit/attest_test.go:606",
+              "result": "checked"
+            },
+            {
+              "word": "Attestation",
+              "meaning": "подтверждение наблюдения",
+              "fact": "Код относится к подписи наблюдения.",
+              "location": "internal/reviewaudit/attest_test.go:607",
+              "result": "checked"
+            },
+            {
+              "word": "Error",
+              "meaning": "ошибка",
+              "fact": "Исходная причина сохраняется в объекте ошибки.",
+              "location": "internal/reviewaudit/attest_test.go:606",
+              "result": "checked"
+            },
+            {
+              "word": "Matches",
+              "meaning": "соответствует",
+              "fact": "Тест сравнивает стадию через Is.",
+              "location": "internal/reviewaudit/attest_test.go:607",
+              "result": "checked"
+            },
+            {
+              "word": "Stage",
+              "meaning": "стадия",
+              "fact": "Различает стадии подписи и сохранения.",
+              "location": "internal/reviewaudit/attest_test.go:610",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:604#TestRuntimeAttestationErrorMatchesStage",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/attest_test.go:604",
+          "observation": "Тест принимает testing.T и не возвращает значение."
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:604#TestRuntimeAttestationErrorMatchesStage",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/attest_test.go:604",
+          "observation": "Тест создаёт ошибки в памяти и читает их методы. Он не меняет входные данные и не пишет файлы; t.Fatal сообщает об ошибке теста."
         }
       ],
       "files": [
@@ -37837,7 +37945,8 @@
             "internal/reviewaudit/attest_test.go:100#TestAgentctlAttestRecordsIndependentObservation",
             "internal/reviewaudit/attest_test.go:105#runRuntimeFixtureCLI",
             "internal/reviewaudit/attest_test.go:242#checkRuntimeFixtureRecovery",
-            "internal/reviewaudit/attest_test.go:481#runtimeAttestationFixture"
+            "internal/reviewaudit/attest_test.go:481#runtimeAttestationFixture",
+            "internal/reviewaudit/attest_test.go:604#TestRuntimeAttestationErrorMatchesStage"
           ]
         },
         {
@@ -38456,6 +38565,7 @@
         "internal/reviewaudit/attest_test.go:105#runRuntimeFixtureCLI",
         "internal/reviewaudit/attest_test.go:242#checkRuntimeFixtureRecovery",
         "internal/reviewaudit/attest_test.go:481#runtimeAttestationFixture",
+        "internal/reviewaudit/attest_test.go:604#TestRuntimeAttestationErrorMatchesStage",
         "internal/reviewaudit/audit.go:161#CreateWithRequest",
         "internal/reviewaudit/audit.go:246#archiveAuditReport",
         "internal/reviewaudit/audit.go:860#checkRuleVerdict",
@@ -38868,6 +38978,11 @@
           "object": "internal/reviewaudit/attest_test.go:481#runtimeAttestationFixture",
           "symbol": "runtimeAttestationFixture",
           "location": "internal/reviewaudit/attest_test.go:481"
+        },
+        {
+          "object": "internal/reviewaudit/attest_test.go:604#TestRuntimeAttestationErrorMatchesStage",
+          "symbol": "TestRuntimeAttestationErrorMatchesStage",
+          "location": "internal/reviewaudit/attest_test.go:604"
         },
         {
           "object": "internal/reviewaudit/audit.go:161#CreateWithRequest",

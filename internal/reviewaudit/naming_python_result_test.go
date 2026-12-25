@@ -130,12 +130,47 @@ def produce_value():
 if __name__ == "__main__":
     sys.exit(produce_value())
 `
+	const raised = `def consume(item):
+    if item:
+        raise produce_value(item=item)
+`
+	const formatted = `def consume(item):
+    try:
+        return other(item)
+    except ValueError:
+        try:
+            value = produce_value(item)
+            print(f"saved: {value}")
+        except OSError:
+            raise
+`
+	const afterCleanup = `def produce_value(item):
+    try:
+        publish(item)
+    finally:
+        if item:
+            clean(item)
+    return item
+`
 	for _, tc := range []struct {
 		name, body, replace, with, declaration, call, use, value, want string
 		producerCode, result                                           string
 		crossFile                                                      bool
 	}{
 		{name: "direct condition", body: condition, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)"},
+
+		{name: "exception consumed by raise", body: raised, declaration: "def consume(", call: "raise produce_value", use: "produce_value(item=item)"},
+		{name: "exception producer is unreachable", body: raised, replace: "if item:", with: "if False:",
+			declaration: "def consume(", call: "raise produce_value", use: "produce_value(item=item)", want: "результат которого используется"},
+		{name: "formatted result in exception handler", body: formatted, declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value"},
+		{name: "formatted result belongs to another value", body: formatted, replace: "{value}", with: "{item}",
+			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {item}"`, value: "value", want: "чтение полученного значения"},
+		{name: "nonthrowing return cannot enter handler", body: formatted, replace: "return other(item)", with: "return None",
+			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
+		{name: "return after ordinary cleanup", body: formatted, producerCode: afterCleanup, declaration: "def consume(",
+			call: "value = produce_value", use: `f"saved: {value}"`, value: "value"},
+		{name: "cleanup always interrupts return", body: formatted, producerCode: strings.Replace(afterCleanup, "if item:\n            clean(item)", "raise OSError()", 1),
+			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "достижимый возврат"},
 
 		{name: "condition in try finally", body: insideTry, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)"},
 		{name: "wrong consumer in try finally", body: insideTry, declaration: "def consume(", call: "if not produce_value", use: "process(item)", want: "чтение полученного значения"},

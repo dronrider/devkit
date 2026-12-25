@@ -248,16 +248,32 @@ def visit(body, imports, sites, values=None, consumer=False):
                 return False
         elif isinstance(stmt, ast.Try):
             if stmt.finalbody:
-                # A use in the try body is evaluated before cleanup. Cleanup can
-                # replace a return or stop execution before the next statement.
-                if consumer and not stmt.handlers and not stmt.orelse:
-                    protected = {}
-                    visit(stmt.body, imports, protected, values, consumer)
+                if stmt.handlers or stmt.orelse:
+                    return False
+                # Cleanup can replace a pending return. For the successor,
+                # require ordinary completion of the protected code and
+                # exclude cleanup that can transfer control.
+                protected = {}
+                completes = visit(stmt.body, imports, protected, values, consumer)
+                if consumer:
                     sites.update((site, context) for site, context in protected.items()
                                  if not isinstance(site, ast.Return))
-                return False
-            if not visit(stmt.body, imports, sites, values, consumer) or not visit(stmt.orelse, imports, sites, values, consumer):
-                return False
+                if (not completes
+                        or any(isinstance(site, (ast.Return, ast.Raise, ast.Break, ast.Continue))
+                               for site in scope_nodes(stmt.finalbody))
+                        or not visit(stmt.finalbody, imports, {}, values)):
+                    return False
+            else:
+                completes = visit(stmt.body, imports, sites, values, consumer)
+                # A direct call in a protected return can raise before the
+                # return takes effect. A sole handler has no earlier handler
+                # that could catch the failure first.
+                if consumer and len(stmt.handlers) == 1 and len(stmt.body) == 1:
+                    protected = stmt.body[0]
+                    if isinstance(protected, ast.Return) and isinstance(protected.value, ast.Call):
+                        visit(stmt.handlers[0].body, imports, sites, values, consumer)
+                if not completes or not visit(stmt.orelse, imports, sites, values, consumer):
+                    return False
         elif isinstance(stmt, ast.For):
             if not iterable_empty(stmt.iter):
                 visit(stmt.body, imports, sites, values, consumer)
@@ -301,7 +317,8 @@ def evaluated(node):
     elif isinstance(node, ast.Call):
         children = [node.func, *node.args, *(kw.value for kw in node.keywords)]
     elif isinstance(node, (ast.UnaryOp, ast.Attribute, ast.BinOp, ast.Subscript, ast.Slice,
-                           ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred)):
+                           ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred,
+                           ast.JoinedStr, ast.FormattedValue)):
         children = [child for child in ast.iter_child_nodes(node) if isinstance(child, ast.expr)]
     else:
         return
@@ -315,6 +332,8 @@ def consumes(stmt, bound_result=""):
         return [(stmt.test, False)]
     if isinstance(stmt, ast.For):
         return [(stmt.iter, False)]
+    if isinstance(stmt, ast.Raise) and stmt.exc is not None:
+        return [(stmt.exc, False)]
     if isinstance(stmt, (ast.Return, ast.AugAssign)) and stmt.value is not None:
         return [(stmt.value, False)]
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):

@@ -44,6 +44,55 @@ func TestNameAssignmentRequiresVerifiedNestedFieldRead(t *testing.T) {
 	}
 }
 
+func TestNameAssignmentReadsAdjacentNestedField(t *testing.T) {
+	for _, tc := range []struct {
+		name, tag, before, between, receiver, want string
+	}{
+		{name: "same field", tag: "kind", receiver: "first"},
+		{name: "different receiver", tag: "kind", receiver: "second", want: "читает text"},
+		{name: "unreachable case", tag: `"other"`, receiver: "first", want: "читает text"},
+		{name: "unreachable write", tag: "kind", before: "return \"\"", receiver: "first", want: "читает text"},
+		{name: "intervening write", tag: "kind", between: `second.final.text = "replaced"`, receiver: "first", want: "читает text"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			read := tc.receiver + ".final.text"
+			source, at := nameCurrentProofFixture(t, `package sample
+type item struct{ text string }
+type entry struct{ final item }
+func fill(first, second *entry, kind string, enabled bool) string {
+	switch `+tc.tag+` {
+	case "names":
+		if enabled {
+			`+tc.before+`
+			first.final.text = "saved"
+			`+tc.between+`
+			observed := `+read+`
+			return observed
+		}
+	}
+	return ""
+}
+`)
+			g := newQueryGoSource(source)
+			declaration := at("func fill")
+			fn, err := g.declaration(declaration)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeAt := at("first.final.text =")
+			proof := &NameObjectProof{Expression: "first.final.text", Assignment: &NameAssignmentWrite{
+				Writes: []NameAssignmentSite{{At: writeAt, Target: "first.final.text", Value: `"saved"`}},
+				Use:    NameCodeUse{Declaration: declaration, At: at("observed :="), Expression: read},
+			}}
+			e := Evidence{
+				ObjectComparison: &NameObjectComparison{Actual: "text", ActualAt: writeAt, Proof: proof},
+				WriteEvidence:    &WriteEvidence{WriteAt: writeAt},
+			}
+			assertTargetCheck(t, g.checkNameAssignment(e, fn, fn), tc.want)
+		})
+	}
+}
+
 func transitionProofFixture(t *testing.T, writer, observer string) (*queryGoSource, func(string) string, func(string) string) {
 	t.Helper()
 	source, writeAt := nameCurrentProofFixture(t, writer)

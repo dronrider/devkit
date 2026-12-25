@@ -301,10 +301,13 @@ func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) err
 					return ok && g.nameCacheFieldUse(entry, fn, consumer, writeStmt, written, field, assigned, pair.ActualAt, a.NextCallReturnAt, e.WriteEvidence.Calls)
 				}
 				if written, ok := assignedNode.(*ast.SelectorExpr); ok {
-					return nameIdentifier(written.X) != "" &&
+					if nameIdentifier(written.X) != "" &&
 						(nameBoundFieldUse(fn, consumer, written, field) ||
 							g.nameNestedLocalFieldRead(fn, consumer, written, field) ||
-							g.nameFieldCallUse(entry, fn, consumer, written, field, e.WriteEvidence.Calls))
+							g.nameFieldCallUse(entry, fn, consumer, written, field, e.WriteEvidence.Calls)) {
+						return true
+					}
+					return g.nameAdjacentFieldRead(fn, consumer, writeStmt, written, field)
 				}
 				return pair.ActualAt == e.WriteEvidence.WriteAt
 			}
@@ -334,6 +337,31 @@ func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) err
 		proofLines[pair.ActualAt] = true
 	}
 	return checkNameWriteWordLinks(p.Words, nameWriteLines(e, proofLines))
+}
+
+func (g *queryGoSource) nameAdjacentFieldRead(writer, reader queryFunc, write *ast.AssignStmt, field, read *ast.SelectorExpr) bool {
+	if writer.node.Body != reader.node.Body || write.Tok != token.ASSIGN ||
+		len(write.Lhs) != 1 || len(write.Rhs) != 1 || write.End() >= read.Pos() {
+		return false
+	}
+	source, err := g.nameStateSource(writer)
+	if err != nil || !source.sameStorage(field, read) {
+		return false
+	}
+	binding, ok := source.enclosingStatement(reader, read).(*ast.AssignStmt)
+	if !ok || binding.Tok != token.DEFINE || len(binding.Lhs) != 1 || len(binding.Rhs) != 1 ||
+		ast.Unparen(binding.Rhs[0]) != read ||
+		!nameStateNextStatement(writer.node.Body, write, binding) ||
+		!source.booleanSiteReachable(writer, write, source.boolean) ||
+		!source.booleanSiteReachable(reader, binding, source.boolean) {
+		return false
+	}
+	for node := range ast.Preorder(writer.node.Body) {
+		if branch, ok := node.(*ast.BranchStmt); ok && branch.Tok == token.GOTO {
+			return false
+		}
+	}
+	return true
 }
 
 // nameBoundFieldUse ties a field read to the written instance.

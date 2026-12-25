@@ -177,7 +177,7 @@ env = ["SECRET_TOKEN=`+marker+`"]
 		t.Fatal(err)
 	}
 	var out, errw bytes.Buffer
-	code, err := cmdRun(root, "T-001", roleExec, "", root, &out, &errw)
+	code, err := cmdRun(root, "T-001", roleExec, "", root, "", &out, &errw)
 	if err != nil || code != 0 {
 		t.Fatalf("запуск: код %d, ошибка %v", code, err)
 	}

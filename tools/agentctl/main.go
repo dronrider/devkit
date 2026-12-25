@@ -42,6 +42,8 @@ const usageText = `agentctl: выбор исполнителя под задач
                           DEVKIT_HARNESS харнеса назначения и ограничитель
                           вложенности DEVKIT_RUN_DEPTH=1; --workdir это дерево
                           задачи (по умолчанию корень проекта)
+      [--assignment <файл>]  узкое поручение помощника ревью, выданное review-work
+  review-work <команда>   распределение проверок, см. tools/agentctl/README.md
   stage <ID> [<вид>]      этап работы над задачей: без вида печатает живой этап
         [--note <текст>]  и накопленный пакет, с видом отмечает начало нового.
         [--by <модель>]   Руками ставится проверка и три ожидания («ждёт
@@ -325,8 +327,9 @@ func main() {
 		role := fs.String("role", roleExec, "роль исполнителя: exec или review")
 		goal := fs.String("goal", "", "файл цели, из него берётся потолок уровня")
 		workdir := fs.String("workdir", "", "рабочая директория задачи, по умолчанию корень проекта")
+		assignment := fs.String("assignment", "", "файл поручения помощнику ревью")
 		pos := frame.ParseArgs(fs, args[1:])
-		needArgs(pos, 1, 1, "run <ID> [--role exec|review] [--goal <файл>] [--workdir <dir>]")
+		needArgs(pos, 1, 1, "run <ID> [--role exec|review] [--goal <файл>] [--workdir <dir>] [--assignment <файл>]")
 		root, rerr := findRoot(*dir)
 		if rerr != nil {
 			fail(rerr)
@@ -334,12 +337,14 @@ func main() {
 		// Вывод подпроцесса идёт наружу по ходу дела, а не собирается в строку:
 		// делегированная сессия живёт минутами, и молчащий терминал до её конца
 		// неотличим от повисшего.
-		code, rerr := cmdRun(root, pos[0], *role, *goal, *workdir, os.Stdout, os.Stderr)
+		code, rerr := cmdRun(root, pos[0], *role, *goal, *workdir, *assignment, os.Stdout, os.Stderr)
 		if rerr != nil {
 			fail(rerr)
 		}
 		logRun(code)
 		os.Exit(code)
+	case "review-work":
+		msg, err = cmdReviewWork(args[1:], gdir)
 	case "stage":
 		fs := flag.NewFlagSet("stage", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

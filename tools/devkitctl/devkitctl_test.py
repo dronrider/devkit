@@ -834,6 +834,8 @@ class DeployTest(SandboxCase):
                          "new не гитигнорнул .devkit/goal-*")
         self.assertEqual(git(proj, "check-ignore", "-q", ".devkit/chat/")[0], 0,
                          "new не гитигнорнул .devkit/chat/")
+        self.assertEqual(git(proj, "check-ignore", "-q", ".devkit/tmp-review-work/MP-001/state.json")[0], 0,
+                         "new не гитигнорнул состояние поручений ревью")
         # Журнал итогов прогона test по компонентам (DK-1125): без записи в
         # .gitignore случайный "git add ." в дереве задачи ловит его и роняет
         # следующий checkout внутри shipctl merge.
@@ -846,7 +848,7 @@ class DeployTest(SandboxCase):
         gi = proj / ".gitignore"
         kept = [ln for ln in gi.read_text(encoding="utf-8").splitlines()
                 if ln.strip() not in (".devkit/cmdout/", ".devkit/ship.lock*", ".devkit/goal-*",
-                                      ".devkit/chat/", ".devkit/test-runs.log")]
+                                      ".devkit/chat/", ".devkit/tmp-review-work/", ".devkit/test-runs.log")]
         gi.write_text("\n".join(kept) + "\n", encoding="utf-8")
         rc, out = self.box.doctor(proj)
         self.assertEqual(rc, 1, "doctor не вернул 1 при отсутствующих машинных гитигнор-записях")
@@ -858,6 +860,8 @@ class DeployTest(SandboxCase):
                        "doctor не нашёл отсутствующий гитигнор рабочего состояния цели")
         self.assertIn_(".devkit/chat/ не гитигнорнут", out,
                        "doctor не нашёл отсутствующий гитигнор входов разговора")
+        self.assertIn_(".devkit/tmp-review-work/ не гитигнорнут", out,
+                       "doctor не нашёл отсутствующий гитигнор поручений ревью")
         self.assertIn_(".devkit/test-runs.log не гитигнорнут", out,
                        "doctor не нашёл отсутствующий гитигнор журнала итогов теста")
         # doctor --fix дописывает все записи со своим комментарием.
@@ -870,6 +874,8 @@ class DeployTest(SandboxCase):
                        "doctor --fix не дописал рабочее состояние цели")
         self.assertIn_("починено: .gitignore: добавлен .devkit/chat/", out,
                        "doctor --fix не дописал входы разговора")
+        self.assertIn_("починено: .gitignore: добавлен .devkit/tmp-review-work/", out,
+                       "doctor --fix не дописал гитигнор поручений ревью")
         self.assertIn_("починено: .gitignore: добавлен .devkit/test-runs.log", out,
                        "doctor --fix не дописал журнал итогов теста")
         self.assertEqual(git(proj, "check-ignore", "-q", ".devkit/cmdout/")[0], 0,

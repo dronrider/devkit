@@ -181,7 +181,7 @@ func runOut(t *testing.T, root, id, role, workdir string) (int, string) {
 		}
 	}
 	var out, errw bytes.Buffer
-	code, err := cmdRun(root, id, role, "", workdir, &out, &errw)
+	code, err := cmdRun(root, id, role, "", workdir, "", &out, &errw)
 	if err != nil {
 		t.Fatalf("run %s: %v", id, err)
 	}
@@ -270,7 +270,7 @@ func TestRunRefusesBusyTask(t *testing.T) {
 		}
 	}
 	var out, errw bytes.Buffer
-	code, err := cmdRun(root, "T-001", roleExec, "", work, &out, &errw)
+	code, err := cmdRun(root, "T-001", roleExec, "", work, "", &out, &errw)
 	if err != nil {
 		t.Fatalf("run T-001: %v", err)
 	}
@@ -517,7 +517,7 @@ func TestRunDepthGuard(t *testing.T) {
 	root := writeBoard(t)
 	t.Setenv(runDepthEnv, "1")
 	var out, errw bytes.Buffer
-	if _, err := cmdRun(root, "T-001", roleExec, "", "", &out, &errw); err == nil {
+	if _, err := cmdRun(root, "T-001", roleExec, "", "", "", &out, &errw); err == nil {
 		t.Fatalf("жду отказ на взведённом ограничителе, вывод: %s%s", out.String(), errw.String())
 	} else if !strings.Contains(err.Error(), "вложенное делегирование запрещено") {
 		t.Fatalf("причина отказа: %v", err)
@@ -651,7 +651,7 @@ func TestRunBadWorkdir(t *testing.T) {
 	writeMachine(t, kit, "enabled = [\"echocli\"]\ndefault = \"echocli\"\n\n[echocli]\nmini = \"cheap\"\nbase = \"cheap\"\npro = \"strong\"\nmax = \"strong\"\n")
 	root := writeBoard(t)
 	var out, errw bytes.Buffer
-	_, err := cmdRun(root, "T-001", roleExec, "", filepath.Join(root, "нет-такого"), &out, &errw)
+	_, err := cmdRun(root, "T-001", roleExec, "", filepath.Join(root, "нет-такого"), "", &out, &errw)
 	if err == nil || !strings.Contains(err.Error(), "рабочей директории") {
 		t.Fatalf("жду отказ про рабочую директорию, вышло: %v", err)
 	}
@@ -740,7 +740,7 @@ func TestRunBlocksProtectedRecordBeforeClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errout bytes.Buffer
-	if _, err := cmdRun(root, "T-001", roleExec, "", work, &out, &errout); err == nil || !strings.Contains(err.Error(), "ждёт локальную модель") {
+	if _, err := cmdRun(root, "T-001", roleExec, "", work, "", &out, &errout); err == nil || !strings.Contains(err.Error(), "ждёт локальную модель") {
 		t.Fatalf("guard: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(work, "prompt.txt")); !os.IsNotExist(err) {
@@ -762,7 +762,7 @@ func TestRunBlocksMissingWorktreeMaterial(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errout bytes.Buffer
-	if _, err := cmdRun(root, "T-001", roleExec, "", work, &out, &errout); err == nil || !strings.Contains(err.Error(), "отсутствует") {
+	if _, err := cmdRun(root, "T-001", roleExec, "", work, "", &out, &errout); err == nil || !strings.Contains(err.Error(), "отсутствует") {
 		t.Fatalf("guard: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(work, "prompt.txt")); !os.IsNotExist(err) {
@@ -788,7 +788,7 @@ func TestRunHoldsCloudLockUntilClientExits(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		var out, errout bytes.Buffer
-		_, err := cmdRun(root, "T-001", roleExec, "", root, &out, &errout)
+		_, err := cmdRun(root, "T-001", roleExec, "", root, "", &out, &errout)
 		done <- err
 	}()
 	t.Cleanup(func() { os.WriteFile(stop, []byte("stop"), 0600) })

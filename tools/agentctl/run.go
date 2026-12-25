@@ -36,6 +36,7 @@ import (
 const (
 	harnessEnv  = "DEVKIT_HARNESS"
 	runDepthEnv = "DEVKIT_RUN_DEPTH"
+	runRoleEnv  = "DEVKIT_RUN_ROLE"
 	// Вид сессии клиента: печатный режим и сессии SDK клиент метит сам, живому
 	// окну достаётся cli или claude-vscode. Тем же признаком считает вид рубеж
 	// синхронности (hooks/check-background.py), и второго определения
@@ -299,9 +300,47 @@ func runChild(cmd *exec.Cmd, errw io.Writer, what string, started func(int)) (in
 // конвейер проверяет по отчёту. При выдаче инструкции на запуск субагента
 // код равен 0. Занятость задачи и отсутствие исполнителя дают код 3.
 // При ошибке самого run команда завершается с кодом 1.
-func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, error) {
-	if err := runDepthRefusal(os.Getenv(runDepthEnv), id); err != nil {
-		return 0, err
+func cmdRun(root, id, role, goal, workdir, assignmentPath string, out, errw io.Writer) (int, error) {
+	if os.Getenv(reviewAssignmentEnv) != "" {
+		return 0, fmt.Errorf("помощник ревью не поднимает других исполнителей")
+	}
+	var helper reviewStore
+	var assignment reviewAssignment
+	helperMode := assignmentPath != ""
+	if helperMode {
+		if role != roleReview {
+			return 0, fmt.Errorf("--assignment требует --role review")
+		}
+		var err error
+		helper, assignment, err = openReviewAssignment(assignmentPath)
+		if err != nil {
+			return 0, err
+		}
+		if helper.id != id {
+			return 0, fmt.Errorf("поручение относится к задаче %s, запрошена %s", helper.id, id)
+		}
+		if workdir == "" {
+			workdir = helper.tree
+		}
+		resolved, err := filepath.EvalSymlinks(workdir)
+		if err != nil {
+			return 0, err
+		}
+		resolved, err = filepath.Abs(resolved)
+		if err != nil {
+			return 0, err
+		}
+		if resolved != helper.tree {
+			return 0, fmt.Errorf("поручение относится к дереву %s, запрошено %s", helper.tree, workdir)
+		}
+	}
+	depth := os.Getenv(runDepthEnv)
+	nestedReviewHelper := helperMode && depth == "1" &&
+		os.Getenv(runRoleEnv) == roleReview && os.Getenv(taskEnv) == id
+	if !nestedReviewHelper {
+		if err := runDepthRefusal(depth, id); err != nil {
+			return 0, err
+		}
 	}
 	// The source itself can still be delegated for analysis. A different task
 	// can be delegated from a groomer only after its add receipt is saved.
@@ -342,15 +381,20 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 	if err != nil {
 		return 0, err
 	}
-	hold, err := taskhead.HoldForDelegate(home, id, os.Getenv(taskhead.LockFromEnv))
-	if err != nil {
-		if busy, ok := err.(*taskhead.BusyError); ok {
-			fmt.Fprintf(errw, "%s: %s; второй исполнитель в то же дерево не поднимается, продолжает голова задачи\n", id, busy.Error())
-			return taskhead.CodeBusy, nil
+	var hold *taskhead.DelegateHold
+	if !helperMode {
+		hold, err = taskhead.HoldForDelegate(home, id, os.Getenv(taskhead.LockFromEnv))
+		if err != nil {
+			if busy, ok := err.(*taskhead.BusyError); ok {
+				fmt.Fprintf(errw, "%s: %s; второй исполнитель в то же дерево не поднимается, продолжает голова задачи\n", id, busy.Error())
+				return taskhead.CodeBusy, nil
+			}
+			return 0, err
 		}
-		return 0, err
+		defer hold.Release()
+	} else {
+		root = helper.board
 	}
-	defer hold.Release()
 	p, err := pickVerdict(root, id, role, goal)
 	if err != nil {
 		return 0, err
@@ -378,8 +422,16 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 	case "native":
 		if !hc.Models.away(v.Tier) {
 			fmt.Fprintf(out, "делегирование: native (харнес %s, профиль %s)\n", who, prof.Path)
-			fmt.Fprintf(out, "спавнить субагента: модель %s, определение %s-%s, рабочая директория %s, постановка docs/tasks/%s.md\n",
-				v.Model, role, v.Effort, workdir, id)
+			if helperMode {
+				if _, err := helper.prepare(assignment, false); err != nil {
+					return 0, err
+				}
+				fmt.Fprintf(out, "спавнить помощника: модель %s, глубина %s, рабочая директория %s; вход из agentctl review-work prompt %q\n",
+					v.Model, v.Effort, workdir, helper.jobPath(assignment.Review.Attempt))
+			} else {
+				fmt.Fprintf(out, "спавнить субагента: модель %s, определение %s-%s, рабочая директория %s, постановка docs/tasks/%s.md\n",
+					v.Model, role, v.Effort, workdir, id)
+			}
 			return 0, nil
 		}
 		// Спавн внутри сессии уехавшей ступени не годится: дёрнуть его снаружи
@@ -402,7 +454,14 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 	default:
 		return 0, fmt.Errorf("профиль %s: [delegate] mode = %s, run такого режима не знает", prof.Path, subtoml.Quote(mode))
 	}
-	prompt, err := agentPrompt(filepath.Dir(hc.L.Dir), role, v.Effort, id, workdir)
+	var prompt string
+	delegateRole := role
+	if helperMode {
+		delegateRole = "review-assistant"
+		prompt, err = reviewHelperPrompt(assignment)
+	} else {
+		prompt, err = agentPrompt(filepath.Dir(hc.L.Dir), role, v.Effort, id, workdir)
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -426,7 +485,7 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 		case path == "":
 			fmt.Fprintf(errw, "ход работы в ленте не покажется: транскрипта раздавшего разговора не нашлось (%s=%s), и класть боковой журнал некуда\n", parentSessionEnv, quoteEmpty(parent))
 		default:
-			side, err = openSideLog(path, harnessHome(hc.L, who), child, role+"-"+v.Effort, sideAbout(id, role, who))
+			side, err = openSideLog(path, harnessHome(hc.L, who), child, delegateRole+"-"+v.Effort, sideAbout(id, role, who))
 			if err != nil {
 				fmt.Fprintf(errw, "ход работы в ленте не покажется: боковой журнал не завёлся (%v)\n", err)
 			}
@@ -466,7 +525,10 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 	// сессия делегировать дальше не вправе, иначе выйдет воронка сессий. Рядом
 	// едет имя раздавшего разговора: своего реестра у делегата нет, и чью
 	// работу он делает, сказать может только тот, кто его поднял.
-	cmd.Env = append(harnessEnviron(os.Environ(), pairs, who), runDepthEnv+"=1")
+	cmd.Env = append(harnessEnviron(os.Environ(), pairs, who), runDepthEnv+"=1", runRoleEnv+"="+delegateRole)
+	if helperMode {
+		cmd.Env = append(cmd.Env, reviewAssignmentEnv+"="+helper.jobPath(assignment.Review.Attempt))
+	}
 	// Заказ поднявшего сессию у делегата свой. Задача это та, которую ему
 	// отдали, а tmux-сессии у подпроцесса нет вовсе, и унаследованные значения
 	// записали бы его в реестр машины чужой работой.
@@ -480,9 +542,34 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 		cmd.Env = append(cmd.Env, parentEnv+"="+sid)
 	}
 	if checkCodex {
-		if err := codexDelegateCheck(cmd, id, role, home); err != nil {
+		if err := codexDelegateCheck(cmd, id, delegateRole, home); err != nil {
 			return 0, err
 		}
+	}
+	cmd.Stdout, cmd.Stderr = out, errw
+	if side != nil {
+		stop := make(chan struct{})
+		go side.follow(stop)
+		defer func() {
+			close(stop)
+			side.finish(timeNow())
+		}()
+	}
+	if helperMode {
+		if _, err := helper.prepare(assignment, true); err != nil {
+			return 0, err
+		}
+		code, childErr := runChild(cmd, errw, "команду объявляет [delegate] command профиля "+prof.Path, nil)
+		reason := fmt.Sprintf("подпроцесс завершился, код %d", code)
+		if childErr != nil {
+			reason = childErr.Error()
+		}
+		finishErr := helper.finish(assignment, reason)
+		if finishErr == nil {
+			fmt.Fprintf(out, "Поручение %s: %s. Состояние: agentctl review-work resume %s --owner %s\n",
+				assignment.Review.Attempt, reason, id, assignment.Assignment.Owner)
+		}
+		return code, errors.Join(childErr, finishErr)
 	}
 	// Подпроцесс это работа, которую поднимает сам run, и этап под неё
 	// открывает он же: хука спавна на этой дороге нет. Без файла задачи этап
@@ -512,15 +599,6 @@ func cmdRun(root, id, role, goal, workdir string, out, errw io.Writer) (int, err
 			return 0, fmt.Errorf("передача %s не записана: %w", work, err)
 		}
 		fmt.Fprintf(out, "передача %s сохранена для задачи %s, этап %s, круг %d\n", work, id, kind, h.Round)
-	}
-	cmd.Stdout, cmd.Stderr = out, errw
-	if side != nil {
-		stop := make(chan struct{})
-		go side.follow(stop)
-		defer func() {
-			close(stop)
-			side.finish(timeNow())
-		}()
 	}
 	var started func(int)
 	if work != "" && kind == stage.Review {
@@ -686,10 +764,18 @@ func checkDelegateWrites(root, id, role string) error {
 	if err := draftmeta.GuardRecord(root, id); err != nil {
 		return fmt.Errorf("taskctl guard %s: %w", id, err)
 	}
-	if role == "review" {
+	switch role {
+	case "review":
 		if err := checkDelegateReview(root, id); err != nil {
 			return fmt.Errorf("taskctl review %s: %w", id, err)
 		}
+	case "review-assistant":
+		dir := filepath.Join(root, reviewWorkDir, id)
+		f, err := os.CreateTemp(dir, ".delegate-probe-*")
+		if err != nil {
+			return fmt.Errorf("предполёт записи ответа помощника в %s: %w", dir, err)
+		}
+		return errors.Join(f.Close(), os.Remove(f.Name()))
 	}
 	return nil
 }

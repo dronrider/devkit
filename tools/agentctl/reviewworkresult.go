@@ -1,0 +1,253 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/dronrider/devkit/internal/reviewaudit"
+)
+
+func (s reviewStore) finish(job reviewAssignment, reason string) error {
+	return s.locked(func() error {
+		state, err := s.load()
+		if err != nil {
+			return err
+		}
+		if _, ok := state.Active[job.Review.Goal]; !ok {
+			return nil
+		}
+		a, err := state.active(job)
+		if err != nil {
+			return err
+		}
+		if !a.Started {
+			return fmt.Errorf("поручение ещё не запущено")
+		}
+		if _, err := os.Stat(s.replyPath(job.Review.Attempt)); err == nil {
+			a.Exited = reason
+			state.Active[job.Review.Goal] = a
+		} else if os.IsNotExist(err) {
+			state.reopen(job, reason+": файл ответа не получен")
+		} else {
+			return err
+		}
+		return writeReviewJSON(s.statePath(), state)
+	})
+}
+
+func (s *reviewWorkState) reopen(job reviewAssignment, reason string) {
+	delete(s.Active, job.Review.Goal)
+	for _, check := range job.Review.Checks {
+		key := check.Key()
+		if job.Review.Recheck != "" {
+			delete(s.Accepted, key)
+			s.invalidateDependants(job.Review.Goal, "открыта перепроверка зависимости: "+job.Review.Goal)
+		}
+		s.Open[key] = reason
+	}
+}
+
+func (s reviewStore) cancel(job reviewAssignment, owner, reason string) error {
+	if strings.TrimSpace(reason) == "" {
+		return fmt.Errorf("укажите причину отмены --reason")
+	}
+	return s.locked(func() error {
+		state, err := s.load()
+		if err != nil {
+			return err
+		}
+		if err := state.requireOwner(owner); err != nil {
+			return err
+		}
+		if _, err := state.active(job); err != nil {
+			return err
+		}
+		state.reopen(job, reason)
+		return writeReviewJSON(s.statePath(), state)
+	})
+}
+
+func (r *reviewReply) validate(job reviewAssignment) error {
+	if r.Attempt != job.Review.Attempt {
+		return fmt.Errorf("ответ относится к другому поручению")
+	}
+	seen := map[string]bool{}
+	for _, result := range r.Results {
+		if !slices.Contains(job.Review.Checks, result.reviewCheck) || seen[result.Key()] {
+			return fmt.Errorf("подпроверка %v не входит в поручение или повторяется", result.reviewCheck)
+		}
+		seen[result.Key()] = true
+		switch result.Outcome {
+		case "pass", "defect", "not-applicable":
+		default:
+			return fmt.Errorf("неизвестный исход %q для %v", result.Outcome, result.reviewCheck)
+		}
+		if len(result.Evidence) == 0 {
+			return fmt.Errorf("нет доказательства по подпроверке %v", result.reviewCheck)
+		}
+		if err := validateAssignmentInputs(result.Evidence); err != nil {
+			return err
+		}
+		for _, evidence := range result.Evidence {
+			if strings.TrimSpace(evidence.Observation) == "" {
+				return fmt.Errorf("нет наблюдения по подпроверке %v", result.reviewCheck)
+			}
+		}
+	}
+	if len(r.Results) < len(job.Review.Checks) && strings.TrimSpace(r.Remaining) == "" && len(r.UnknownDependencies) == 0 {
+		return fmt.Errorf("укажите остаток для незавершённых подпроверок")
+	}
+	return nil
+}
+
+func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string, error) {
+	var message string
+	err := s.locked(func() error {
+		state, err := s.load()
+		if err != nil {
+			return err
+		}
+		if err := state.requireOwner(owner); err != nil {
+			return err
+		}
+		a, err := state.active(job)
+		if err != nil {
+			return err
+		}
+		if !a.Started {
+			return fmt.Errorf("поручение ещё не запущено")
+		}
+		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
+			return err
+		}
+		var r reviewReply
+		path := s.replyPath(job.Review.Attempt)
+		if err := readReviewJSON(path, &r); err != nil {
+			return err
+		}
+		if err := r.validate(job); err != nil {
+			return err
+		}
+		path = filepath.Join(s.dir, job.Review.Attempt+".collected.json")
+		if len(r.UnknownDependencies) != 0 {
+			if err := writeReviewJSON(path, r); err != nil {
+				return err
+			}
+			why := "неизвестные зависимости: " + strings.Join(r.UnknownDependencies, ", ") + ". Частичный ответ: " + path
+			state.reopen(job, why)
+			goal, _ := state.Plan.goal(job.Review.Goal)
+			for _, check := range goal.Checks {
+				delete(state.Accepted, check.Key())
+				state.Open[check.Key()] = why
+			}
+			state.invalidateDependants(goal.ID, why)
+			message = why + "; цель открыта, частичный ответ сохранён: " + path
+			return writeReviewJSON(s.statePath(), state)
+		}
+		results := make(map[string]acceptedCheck, len(r.Results))
+		for _, result := range r.Results {
+			results[result.Key()] = acceptedCheck{reviewFinding: result, Source: path, Worker: job.Assignment.Assignee}
+		}
+		accepted, conflicts := 0, 0
+		for _, check := range job.Review.Checks {
+			key := check.Key()
+			e, ok := results[key]
+			if !ok {
+				delete(state.Accepted, key)
+				state.Open[key] = r.Remaining
+				continue
+			}
+			if prev, exists := state.Accepted[key]; exists && prev.Outcome != e.Outcome {
+				state.Conflicts[key] = []acceptedCheck{prev, e}
+				delete(state.Accepted, key)
+				state.Open[key] = "выводы независимых проверок расходятся"
+				conflicts++
+				continue
+			}
+			if len(state.Conflicts[key]) > 0 && strings.TrimSpace(reason) == "" {
+				return fmt.Errorf("укажите через --reason, как разрешено противоречие по %v", check)
+			}
+			e.Resolution = reason
+			state.Accepted[key] = e
+			delete(state.Open, key)
+			delete(state.Conflicts, key)
+			accepted++
+		}
+		goal, _ := state.Plan.goal(job.Review.Goal)
+		if !state.done(goal) {
+			state.invalidateDependants(goal.ID, "открыта зависимость: "+goal.ID)
+		}
+		delete(state.Active, goal.ID)
+		if err := writeReviewJSON(path, r); err != nil {
+			return err
+		}
+		message = fmt.Sprintf("Цель %s: принято %d, осталось %d, новых противоречий %d. Ответ: %s",
+			goal.ID, accepted, len(job.Review.Checks)-accepted, conflicts, path)
+		return writeReviewJSON(s.statePath(), state)
+	})
+	return message, err
+}
+
+type reviewProgress struct {
+	Scope reviewaudit.DelegationScope `json:"scope"`
+	Owner string                      `json:"owner"`
+	Goals []reviewGoalProgress        `json:"goals"`
+}
+
+type reviewGoalProgress struct {
+	ID           string                `json:"id"`
+	Question     string                `json:"question"`
+	Dependencies []string              `json:"dependencies,omitempty"`
+	Contracts    []assignmentInput     `json:"contracts,omitempty"`
+	Open         []reviewCheckProgress `json:"open"`
+	Accepted     []acceptedCheck       `json:"accepted"`
+	Assignment   string                `json:"assignment,omitempty"`
+	Event        string                `json:"event,omitempty"`
+}
+
+type reviewCheckProgress struct {
+	reviewCheck
+	Reason   string          `json:"reason"`
+	Conflict []acceptedCheck `json:"conflict,omitempty"`
+}
+
+func (s reviewStore) resume(owner string) (reviewProgress, error) {
+	var out reviewProgress
+	err := s.locked(func() error {
+		state, err := s.load()
+		if err != nil {
+			return err
+		}
+		if err := state.requireOwner(owner); err != nil {
+			return err
+		}
+		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
+			return err
+		}
+		out.Scope, out.Owner = state.Scope, state.Plan.Owner
+		for _, goal := range state.Plan.Goals {
+			current := reviewGoalProgress{ID: goal.ID, Question: goal.Question, Dependencies: goal.Depends, Contracts: goal.Contracts}
+			if a, ok := state.Active[goal.ID]; ok {
+				current.Assignment = s.jobPath(a.Job.Review.Attempt)
+				current.Event = a.Exited
+			}
+			for _, c := range goal.Checks {
+				if e, ok := state.Accepted[c.Key()]; ok {
+					current.Accepted = append(current.Accepted, e)
+					continue
+				}
+				reason := state.Open[c.Key()]
+				if reason == "" {
+					reason = "свидетельство ещё не принято"
+				}
+				current.Open = append(current.Open, reviewCheckProgress{c, reason, state.Conflicts[c.Key()]})
+			}
+			out.Goals = append(out.Goals, current)
+		}
+		return nil
+	})
+	return out, err
+}

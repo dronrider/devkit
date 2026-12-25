@@ -10,9 +10,12 @@ import (
 // Парсер тот же, что в shipctl: нарочно терпимый и только читающий,
 // инварианты доски держит taskctl lint. agentctl нужны тип, цена и
 // разбивка ранга.
-var sectPrefixes = []string{"## In progress", "## Check", "## Backlog", "## Blocked"}
+const rowInProgress = "## In progress"
+const rowCheck = "## Check"
 
-type row struct{ ID, Title, Type, Rank, Cost string }
+var sectPrefixes = []string{rowInProgress, rowCheck, "## Backlog", "## Blocked"}
+
+type row struct{ ID, Title, Type, Rank, Cost, Section string }
 
 // findRoot перед подъёмом смотрит редирект корп-контура: в корп-клоне доска
 // лежит в боковой директории, и её называет ключ devkit.local (corp.go).
@@ -42,19 +45,20 @@ func loadRows(root string) ([]row, error) {
 		return nil, err
 	}
 	var rows []row
-	in, table := false, 0
+	section, table := "", 0
 	for _, ln := range strings.Split(string(data), "\n") {
 		if strings.HasPrefix(ln, "## ") {
-			in, table = false, 0
+			section, table = "", 0
 			for _, p := range sectPrefixes {
 				if strings.HasPrefix(ln, p) {
-					in = true
+					section = p
+					break
 				}
 			}
 			continue
 		}
 		t := strings.TrimSpace(ln)
-		if !in || !strings.HasPrefix(t, "|") {
+		if section == "" || !strings.HasPrefix(t, "|") {
 			continue
 		}
 		table++
@@ -66,11 +70,12 @@ func loadRows(root string) ([]row, error) {
 			continue
 		}
 		r := row{
-			ID:    strings.TrimSpace(cells[0]),
-			Title: strings.TrimSpace(cells[1]),
-			Type:  strings.TrimSpace(cells[2]),
-			Rank:  strings.TrimSpace(cells[4]),
-			Cost:  "-",
+			ID:      strings.TrimSpace(cells[0]),
+			Title:   strings.TrimSpace(cells[1]),
+			Type:    strings.TrimSpace(cells[2]),
+			Rank:    strings.TrimSpace(cells[4]),
+			Cost:    "-",
+			Section: section,
 		}
 		// Колонка «Цена» есть только в семиколоночных досках, в старом
 		// формате шестая ячейка это ссылка.

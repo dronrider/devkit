@@ -248,37 +248,11 @@ func archiveAudit(path string, previous []byte) (string, error) {
 }
 
 func snapshot(root, path, id, base, standards, request string) (Report, error) {
-	r := Report{Version: 1, ID: id}
-	top, e := git(root, "rev-parse", "--show-toplevel")
-	if e != nil {
-		return r, fmt.Errorf("отчёт требует git-дерево кода: %w", e)
+	tree, r, err := newAuditScope(root, path, id, base, standards, request)
+	if err == nil {
+		err = collectTargets(tree, path, r.BaseSHA, "", r.Rules)
 	}
-	root = strings.TrimSpace(top)
-	b, e := git(root, "rev-parse", "--verify", base+"^{commit}")
-	if e != nil {
-		return r, fmt.Errorf("база ревью не найдена: %w", e)
-	}
-	r.BaseSHA = strings.TrimSpace(b)
-	h, e := git(root, "rev-parse", "HEAD")
-	if e != nil {
-		return r, e
-	}
-	r.HeadSHA = strings.TrimSpace(h)
-	if _, e = git(root, "merge-base", "--is-ancestor", r.BaseSHA, r.HeadSHA); e != nil {
-		return r, fmt.Errorf("база ревью не предок HEAD; укажите актуальную базу всей правки")
-	}
-	r.Sources, r.Rules, e = inventory(root, standards)
-	if e != nil {
-		return r, e
-	}
-	if e = r.loadTask(path, request); e != nil {
-		return r, e
-	}
-	r.CodeHash, e = codeSnapshot(root, path, "")
-	if e == nil {
-		e = collectTargets(root, path, r.BaseSHA, "", r.Rules)
-	}
-	return r, e
+	return r, err
 }
 
 func taskPath(report string) string {
@@ -711,7 +685,10 @@ func validateRecordedSnapshot(root, path, id string, r, now Report) error {
 	if e := validateSnapshot(root, path, path, r, now, id); e != nil {
 		return e
 	}
-	return validateReviewedWorktree(root, path, now.HeadSHA)
+	if err := validateReviewedWorktree(root, path, now.HeadSHA); err != nil {
+		return err
+	}
+	return CheckDelegatedReview(root, id, scopeOf(now))
 }
 
 func validateReviewedWorktree(root, path, sha string) error {

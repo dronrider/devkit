@@ -1,0 +1,547 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"syscall"
+
+	"github.com/dronrider/devkit/internal/draftmeta"
+	"github.com/dronrider/devkit/internal/gitrun"
+	"github.com/dronrider/devkit/internal/reviewaudit"
+)
+
+const reviewWorkDir = reviewaudit.DelegationDir
+const reviewAssignmentEnv = "DEVKIT_REVIEW_ASSIGNMENT"
+
+var reviewLabel = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+
+type reviewCheck = reviewaudit.DelegationCheck
+
+type reviewGoal struct {
+	ID           string            `json:"id"`
+	Question     string            `json:"question"`
+	Read         []string          `json:"read"`
+	Depends      []string          `json:"depends,omitempty"`
+	Contracts    []assignmentInput `json:"contracts,omitempty"`
+	Verification []string          `json:"verification"`
+	ReturnIf     []string          `json:"return_if"`
+	Checks       []reviewCheck     `json:"checks"`
+}
+
+type reviewWorkPlan struct {
+	Owner  string            `json:"owner"`
+	Author string            `json:"author"`
+	Facts  []assignmentInput `json:"facts,omitempty"`
+	Goals  []reviewGoal      `json:"goals"`
+}
+
+type reviewAssignment struct {
+	Version    int                   `json:"version"`
+	Assignment workAssignment        `json:"assignment"`
+	Review     reviewAssignmentScope `json:"review"`
+}
+
+type reviewAssignmentScope struct {
+	Task     string                      `json:"task"`
+	Worktree string                      `json:"worktree"`
+	Author   string                      `json:"author"`
+	Attempt  string                      `json:"attempt"`
+	Goal     string                      `json:"goal"`
+	Scope    reviewaudit.DelegationScope `json:"scope"`
+	Checks   []reviewCheck               `json:"checks"`
+	Recheck  string                      `json:"recheck,omitempty"`
+}
+
+type reviewFinding struct {
+	reviewCheck
+	Outcome  string            `json:"outcome"`
+	Evidence []assignmentInput `json:"evidence"`
+}
+
+type reviewReply struct {
+	Attempt             string          `json:"attempt"`
+	Results             []reviewFinding `json:"results"`
+	Remaining           string          `json:"remaining,omitempty"`
+	UnknownDependencies []string        `json:"unknown_dependencies,omitempty"`
+}
+
+type acceptedCheck struct {
+	reviewFinding
+	Source     string `json:"source"`
+	Worker     string `json:"worker"`
+	Resolution string `json:"resolution,omitempty"`
+}
+
+type activeReview struct {
+	Job     reviewAssignment `json:"job"`
+	Started bool             `json:"started"`
+	Exited  string           `json:"exited,omitempty"`
+}
+
+type reviewWorkState struct {
+	Version   int                         `json:"version"`
+	Task      string                      `json:"task"`
+	Scope     reviewaudit.DelegationScope `json:"scope"`
+	BaseRef   string                      `json:"base_ref"`
+	Plan      reviewWorkPlan              `json:"plan"`
+	Active    map[string]activeReview     `json:"active"`
+	Accepted  map[string]acceptedCheck    `json:"accepted"`
+	Open      map[string]string           `json:"open"`
+	Conflicts map[string][]acceptedCheck  `json:"conflicts"`
+}
+
+type reviewStore struct {
+	board, tree, id, dir, audit string
+}
+
+func openReviewStore(start, id string) (reviewStore, error) {
+	if !reviewLabel.MatchString(id) {
+		return reviewStore{}, fmt.Errorf("недопустимый ID задачи %q", id)
+	}
+	top, err := gitrun.Run(start, []string{"rev-parse", "--show-toplevel"}, gitrun.DefaultTimeout)
+	if err != nil {
+		return reviewStore{}, err
+	}
+	tree, err := filepath.EvalSymlinks(strings.TrimSpace(top))
+	if err != nil {
+		return reviewStore{}, err
+	}
+	board, err := findRoot(tree)
+	if err != nil {
+		return reviewStore{}, err
+	}
+	if err := draftmeta.GuardRecord(board, id); err != nil {
+		return reviewStore{}, err
+	}
+	rows, err := loadRows(board)
+	if err != nil {
+		return reviewStore{}, err
+	}
+	row := rowOf(rows, id)
+	if row == nil {
+		return reviewStore{}, fmt.Errorf("задача %s отсутствует на действующей доске", id)
+	}
+	if row.Section != rowInProgress && row.Section != rowCheck {
+		return reviewStore{}, fmt.Errorf("задача %s вне In progress и Check", id)
+	}
+	dir := filepath.Join(tree, reviewWorkDir, id)
+	audit, err := reviewaudit.Path(board, id, true)
+	return reviewStore{board: board, tree: tree, id: id, dir: dir, audit: audit}, err
+}
+
+func (s reviewStore) locked(fn func() error) error {
+	if _, err := gitrun.Run(s.tree, []string{"check-ignore", "--quiet", "--", s.statePath()}, gitrun.DefaultTimeout); err != nil {
+		return fmt.Errorf("каталог %s должен быть исключён из git; используйте devkitctl doctor --fix", reviewWorkDir)
+	}
+	if err := os.MkdirAll(s.dir, 0700); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(filepath.Join(s.dir, "state.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	for {
+		err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX)
+		if !errors.Is(err, syscall.EINTR) {
+			break
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return fn()
+}
+
+func readReviewJSON(path string, dst any) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	d := json.NewDecoder(f)
+	d.DisallowUnknownFields()
+	if err := d.Decode(dst); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if err := d.Decode(new(any)); err != io.EOF {
+		return fmt.Errorf("после JSON есть лишние данные: %s", path)
+	}
+	return nil
+}
+
+func writeReviewJSON(path string, src any) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".pending-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	writer := json.NewEncoder(f)
+	writer.SetIndent("", "  ")
+	err = errors.Join(writer.Encode(src), f.Close())
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+func (s reviewStore) statePath() string { return filepath.Join(s.dir, "state.json") }
+func (s reviewStore) jobPath(attempt string) string {
+	return filepath.Join(s.dir, attempt+".assignment.json")
+}
+func (s reviewStore) replyPath(attempt string) string {
+	return filepath.Join(s.dir, attempt+".result.json")
+}
+
+func (s reviewStore) load() (reviewWorkState, error) {
+	var state reviewWorkState
+	err := readReviewJSON(s.statePath(), &state)
+	if err != nil {
+		return state, err
+	}
+	if state.Version != 1 || state.Task != s.id {
+		return state, fmt.Errorf("неверная версия или задача в %s", s.statePath())
+	}
+	return state, nil
+}
+
+func (s reviewStore) scope(base string) (reviewaudit.DelegationScope, error) {
+	return reviewaudit.AssignmentScope(s.tree, s.audit, s.id, base)
+}
+
+func (s reviewStore) checkScope(expected reviewaudit.DelegationScope, base string) error {
+	current, err := s.scope(base)
+	if err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(current, expected) {
+		return fmt.Errorf("ревизия, постановка или источники ревью изменились; обновите распределение через review-work refresh")
+	}
+	return nil
+}
+
+func (p reviewWorkPlan) goal(id string) (reviewGoal, bool) {
+	for _, goal := range p.Goals {
+		if goal.ID == id {
+			return goal, true
+		}
+	}
+	return reviewGoal{}, false
+}
+
+func (p reviewWorkPlan) validate() error {
+	if !reviewLabel.MatchString(p.Owner) || !reviewLabel.MatchString(p.Author) || strings.EqualFold(p.Owner, p.Author) {
+		return fmt.Errorf("плану нужны разные имена владельца ревью и автора правки")
+	}
+	if len(p.Goals) == 0 {
+		return fmt.Errorf("в плане нет целей")
+	}
+	if err := validateAssignmentInputs(p.Facts); err != nil {
+		return err
+	}
+	checks := map[string]string{}
+	goals := map[string]reviewGoal{}
+	for _, g := range p.Goals {
+		if !reviewLabel.MatchString(g.ID) || strings.TrimSpace(g.Question) == "" ||
+			len(g.Read) == 0 || len(g.Verification) == 0 || len(g.ReturnIf) == 0 || len(g.Checks) == 0 {
+			return fmt.Errorf("цели %q нужны вопрос, граница чтения, проверка, условия возврата и подпроверки", g.ID)
+		}
+		if _, exists := goals[g.ID]; exists {
+			return fmt.Errorf("цель %s повторяется", g.ID)
+		}
+		goals[g.ID] = g
+		if err := validateAssignmentInputs(g.Contracts); err != nil {
+			return fmt.Errorf("цель %s: %w", g.ID, err)
+		}
+		for _, check := range g.Checks {
+			if strings.TrimSpace(check.Rule) == "" || strings.ContainsRune(check.Rule+check.Object+check.Check, 0) {
+				return fmt.Errorf("цели %s нужна ссылка на правило каждой подпроверки", g.ID)
+			}
+			if prev, exists := checks[check.Key()]; exists {
+				return fmt.Errorf("подпроверка %v есть и в %s, и в %s", check, prev, g.ID)
+			}
+			checks[check.Key()] = g.ID
+		}
+	}
+	seen := map[string]bool{}
+	var visit func(string, map[string]bool) error
+	visit = func(id string, path map[string]bool) error {
+		g, ok := goals[id]
+		if !ok || path[id] {
+			return fmt.Errorf("неизвестная или циклическая зависимость %s", id)
+		}
+		if seen[id] {
+			return nil
+		}
+		path[id] = true
+		defer delete(path, id)
+		for _, dep := range g.Depends {
+			if err := visit(dep, path); err != nil {
+				return err
+			}
+		}
+		seen[id] = true
+		return nil
+	}
+	for _, g := range p.Goals {
+		if err := visit(g.ID, map[string]bool{}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateAssignmentInputs(inputs []assignmentInput) error {
+	for _, in := range inputs {
+		if strings.TrimSpace(in.Source) == "" || strings.TrimSpace(in.Version) == "" {
+			return fmt.Errorf("каждому источнику нужна ссылка и версия")
+		}
+	}
+	return nil
+}
+
+func (s reviewWorkState) requireOwner(owner string) error {
+	if owner == "" || s.Plan.Owner != owner {
+		return fmt.Errorf("операцию выполняет ответственный за ревью %s (--owner)", s.Plan.Owner)
+	}
+	return nil
+}
+
+func (s *reviewWorkState) done(goal reviewGoal) bool {
+	for _, check := range goal.Checks {
+		if _, exists := s.Accepted[check.Key()]; !exists {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *reviewWorkState) invalidateDependants(id, reason string) {
+	invalidated := map[string]bool{id: true}
+	queue := []string{id}
+	for len(queue) > 0 {
+		changed := queue[0]
+		queue = queue[1:]
+		for _, g := range s.Plan.Goals {
+			if invalidated[g.ID] || !slices.Contains(g.Depends, changed) {
+				continue
+			}
+			invalidated[g.ID] = true
+			queue = append(queue, g.ID)
+			delete(s.Active, g.ID)
+			for _, check := range g.Checks {
+				delete(s.Accepted, check.Key())
+				s.Open[check.Key()] = reason
+			}
+		}
+	}
+}
+
+func (s reviewStore) init(p reviewWorkPlan, base, owner string) error {
+	if base == "" {
+		return fmt.Errorf("укажите --base <база всей правки>")
+	}
+	if err := p.validate(); err != nil {
+		return err
+	}
+	return s.locked(func() error {
+		if _, err := os.Stat(s.statePath()); !errors.Is(err, os.ErrNotExist) {
+			if err == nil {
+				return fmt.Errorf("распределение %s уже создано", s.id)
+			}
+			return err
+		}
+		state := reviewWorkState{
+			Version: 1, Task: s.id, Plan: p, BaseRef: base, Active: map[string]activeReview{},
+			Accepted: map[string]acceptedCheck{}, Open: map[string]string{}, Conflicts: map[string][]acceptedCheck{},
+		}
+		if err := state.requireOwner(owner); err != nil {
+			return err
+		}
+		scope, err := s.scope(base)
+		if err != nil {
+			return err
+		}
+		state.Scope = scope
+		return writeReviewJSON(s.statePath(), state)
+	})
+}
+
+func (s reviewStore) assign(goalID, owner, worker, recheck string) (string, error) {
+	var path string
+	err := s.locked(func() error {
+		state, err := s.load()
+		if err != nil {
+			return err
+		}
+		if err := state.requireOwner(owner); err != nil {
+			return err
+		}
+		if !reviewLabel.MatchString(worker) || strings.EqualFold(worker, state.Plan.Author) {
+			return fmt.Errorf("назовите помощника, независимого от автора правки")
+		}
+		if _, active := state.Active[goalID]; active {
+			return fmt.Errorf("цель %s уже назначена", goalID)
+		}
+		goal, ok := state.Plan.goal(goalID)
+		if !ok {
+			return fmt.Errorf("цель %s отсутствует в плане", goalID)
+		}
+		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
+			return err
+		}
+		dependencies := slices.Clone(goal.Contracts)
+		for _, id := range goal.Depends {
+			dep, _ := state.Plan.goal(id)
+			if !state.done(dep) || state.Active[id].Job.Review.Recheck != "" {
+				return fmt.Errorf("ожидается результат зависимости %s", id)
+			}
+			for _, check := range dep.Checks {
+				e := state.Accepted[check.Key()]
+				dependencies = append(dependencies, assignmentInput{
+					Source: e.Source, Version: state.Scope.HeadSHA, Observation: dep.Question,
+				})
+			}
+		}
+		var pending []reviewCheck
+		var remaining, accepted []string
+		for _, check := range goal.Checks {
+			e, done := state.Accepted[check.Key()]
+			if done && recheck == "" {
+				accepted = append(accepted, e.Source)
+				continue
+			}
+			if !done && recheck != "" {
+				continue
+			}
+			for _, conflict := range state.Conflicts[check.Key()] {
+				accepted = append(accepted, conflict.Source)
+			}
+			if done && recheck != "" && strings.EqualFold(worker, e.Worker) {
+				return fmt.Errorf("для независимой перепроверки %s нужен другой помощник", goalID)
+			}
+			pending = append(pending, check)
+			if why := state.Open[check.Key()]; why != "" {
+				remaining = append(remaining, fmt.Sprintf("%v: %s", check, why))
+			}
+		}
+		if len(pending) == 0 {
+			return fmt.Errorf("нет подходящих подпроверок в цели %s; открытые назначаются без --recheck, принятые с причиной", goalID)
+		}
+		attempt, err := newSessionID()
+		if err != nil {
+			return err
+		}
+		inputs := append([]assignmentInput{
+			{Source: filepath.Join(s.board, "docs", "tasks", s.id+".md"), Version: state.Scope.TaskHash},
+			{Source: s.tree, Version: state.Scope.HeadSHA},
+		}, state.Plan.Facts...)
+		for _, source := range state.Scope.Sources {
+			if source.Status == "present" {
+				inputs = append(inputs, assignmentInput{Source: source.Path, Version: source.Hash})
+			}
+		}
+		job := reviewAssignment{
+			Version: 1,
+			Assignment: workAssignment{
+				Objective: goal.Question, Owner: owner, Assignee: worker, Inputs: inputs, Read: goal.Read,
+				Write: []string{s.replyPath(attempt)}, Dependencies: dependencies,
+				Verification: goal.Verification, Evidence: slices.Compact(accepted), Remaining: remaining, ReturnIf: goal.ReturnIf,
+			},
+			Review: reviewAssignmentScope{Task: s.id, Worktree: s.tree, Author: state.Plan.Author, Attempt: attempt,
+				Goal: goalID, Scope: state.Scope, Checks: pending, Recheck: recheck},
+		}
+		path = s.jobPath(attempt)
+		if err := writeReviewJSON(path, job); err != nil {
+			return err
+		}
+		state.Active[goalID] = activeReview{Job: job}
+		return writeReviewJSON(s.statePath(), state)
+	})
+	return path, err
+}
+
+func openReviewAssignment(path string) (reviewStore, reviewAssignment, error) {
+	var job reviewAssignment
+	if err := readReviewJSON(path, &job); err != nil {
+		return reviewStore{}, job, err
+	}
+	if job.Version != 1 || !reviewLabel.MatchString(job.Review.Attempt) {
+		return reviewStore{}, job, fmt.Errorf("неверная версия или идентификатор поручения")
+	}
+	s, err := openReviewStore(job.Review.Worktree, job.Review.Task)
+	if err != nil {
+		return s, job, err
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return s, job, err
+	}
+	if abs != s.jobPath(job.Review.Attempt) {
+		return s, job, fmt.Errorf("поручение должно читаться по адресу выдачи %s", s.jobPath(job.Review.Attempt))
+	}
+	return s, job, nil
+}
+
+func (s reviewWorkState) active(job reviewAssignment) (activeReview, error) {
+	a, ok := s.Active[job.Review.Goal]
+	if !ok || !reflect.DeepEqual(a.Job, job) {
+		return a, fmt.Errorf("поручение %s отсутствует в числе текущих назначений", job.Review.Attempt)
+	}
+	return a, nil
+}
+
+func (s reviewStore) prepare(job reviewAssignment, start bool) (string, error) {
+	var prompt string
+	err := s.locked(func() error {
+		state, err := s.load()
+		if err != nil {
+			return err
+		}
+		a, err := state.active(job)
+		if err != nil {
+			return err
+		}
+		if a.Started {
+			return fmt.Errorf("поручение %s уже запущено", job.Review.Attempt)
+		}
+		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
+			return err
+		}
+		prompt, err = reviewHelperPrompt(job)
+		if err != nil || !start {
+			return err
+		}
+		a.Started = true
+		state.Active[job.Review.Goal] = a
+		return writeReviewJSON(s.statePath(), state)
+	})
+	return prompt, err
+}
+
+func reviewHelperPrompt(job reviewAssignment) (string, error) {
+	body, err := json.Marshal(job)
+	return reviewAssignmentPrompt + "\n" + string(body), err
+}
+
+const reviewAssignmentPrompt = `Выполни поручение помощника ревью. Назначенные подпроверки перечислены в review.checks.
+Сверь общий факт с источником, если от него зависит вывод. Заключение автора не является свидетельством.
+Открой смежный код, правила и постановку по необходимости. Для общих правил common: указывает на чекаут devkit,
+для project: используй дерево из review.worktree.
+Проверяй достаточную глубину. Если сведений мало, расширь чтение и сообщи о зависимости, проверка которой осталась открыта.
+При доступной записи пиши только в файл из assignment.write. При запуске без записи верни тот же JSON в финальном ответе:
+ответственный сохранит его по этому пути перед приёмом.
+Поля ответа: attempt (review.attempt), results, remaining, unknown_dependencies.
+В results на каждую проверенную цель укажи rule, object и check из review.checks, outcome (pass, defect, not-applicable)
+и evidence. У каждого элемента evidence нужны source (файл с местом, вывод проверки или другая ссылка),
+version и observation (фактическое наблюдение и его связь с выводом).
+Незавершённые проверки пропусти в results и объясни в remaining. Неизвестные зависимости перечисли в unknown_dependencies.
+О блокирующей находке сразу сообщи ответственному и сохрани проверенные результаты. Итог ревью и общий отчёт ведёт ответственный.`

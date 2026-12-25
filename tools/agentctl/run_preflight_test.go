@@ -77,7 +77,7 @@ esac
 			writeProfile(t, kit, "echocli", fmt.Sprintf("[delegate]\nmode = \"cli\"\npreflight = \"codex-workspace\"\ncommand = [%q, \"-c\", \"sandbox_mode=\\\"workspace-write\\\"\", %s\"exec\", \"{prompt}\"]\n\n[hooks]\n\n[quota]\n", client, options))
 			writeMachine(t, kit, "enabled = [\"echocli\"]\ndefault = \"echocli\"\n\n[echocli]\nmini = \"cheap\"\nbase = \"cheap\"\npro = \"strong\"\nmax = \"strong\"\n")
 			var output bytes.Buffer
-			code, err := cmdRun(root, "T-001", tc.role, "", work, &output, &output)
+			code, err := cmdRun(root, "T-001", tc.role, "", work, "", &output, &output)
 			_, modelErr := os.Stat(filepath.Join(work, "model-ran"))
 			if refusal == "timeout" {
 				if _, probeErr := os.Stat(filepath.Join(work, "probe-waiting")); probeErr != nil {
@@ -87,7 +87,7 @@ esac
 					t.Fatalf("timeout: err=%v model=%v", err, modelErr)
 				}
 				t.Setenv("REFUSAL", "")
-				code, err = cmdRun(root, "T-001", tc.role, "", work, &output, &output)
+				code, err = cmdRun(root, "T-001", tc.role, "", work, "", &output, &output)
 				if _, modelErr := os.Stat(filepath.Join(work, "model-ran")); err != nil || code != 0 || modelErr != nil {
 					t.Fatalf("retry after timeout: code=%d err=%v model=%v", code, err, modelErr)
 				}

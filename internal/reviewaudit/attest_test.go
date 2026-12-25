@@ -600,3 +600,18 @@ func signRuntimePayload(t *testing.T, key string, payload []byte) string {
 	}
 	return string(readRuntimeAudit(t, path+".sig"))
 }
+
+func TestRuntimeAttestationErrorMatchesStage(t *testing.T) {
+	cause := errors.New("не удалось получить результат")
+	failure := runtimeAttestationError{stage: ErrRuntimeSigning, cause: cause}
+	if !failure.Is(ErrRuntimeSigning) {
+		t.Fatal("ошибка должна соответствовать стадии подписи")
+	}
+	if failure.Is(ErrRuntimeReceiptSave) {
+		t.Fatal("ошибка подписи не должна соответствовать стадии сохранения")
+	}
+	wrapped := fmt.Errorf("сбой наблюдения: %w", failure)
+	if !errors.Is(wrapped, ErrRuntimeSigning) || !errors.Is(wrapped, cause) {
+		t.Fatal("исходная причина и стадия должны распознаваться через обёртку")
+	}
+}

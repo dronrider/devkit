@@ -6,14 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/drafttx"
@@ -394,7 +392,7 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 		return "", err
 	}
 	owned = mergedLock
-	commitErr := runPublicationCommit(ctx, root, message, env, limit)
+	_, commitErr := gitrun.RunRawEnvContext(ctx, root, []string{"commit", "-m", message}, env, limit)
 	// Even an interrupted commit or a failed query can have advanced the ref.
 	// Inspect the pinned branch independently, before releasing the index lock.
 	head, logErr := gitRun(root, "log", "-1", "--format=%H %T %P", ref, "--")
@@ -429,41 +427,4 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 		return "", fmt.Errorf("коммит %s создан, индекс обновлён, повторите публикацию: %w", fields[0], errors.Join(commitErr, logErr, ctx.Err()))
 	}
 	return fields[0], nil
-}
-
-// A signal cancels the whole Git process group, including hooks, while our
-// caller retains control long enough to reconcile the ref and its index lock.
-func runPublicationCommit(ctx context.Context, root, message string, env []string, limit time.Duration) error {
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("коммит прерван: %w", err)
-	}
-	args := []string{"commit", "-m", message}
-	cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
-	cmd.Env = append(gitrun.Env(args), env...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.WaitDelay = time.Second
-	var output bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &output, &output
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("git commit: %w", err)
-	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	timer := time.NewTimer(limit)
-	defer timer.Stop()
-	select {
-	case err := <-done:
-		if err != nil {
-			return fmt.Errorf("git commit: %w (%s)", err, strings.TrimSpace(output.String()))
-		}
-		return nil
-	case <-ctx.Done():
-		syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		<-done
-		return fmt.Errorf("коммит прерван: %w", ctx.Err())
-	case <-timer.C:
-		syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		<-done
-		return fmt.Errorf("коммит прерван по истечении %s", limit)
-	}
 }

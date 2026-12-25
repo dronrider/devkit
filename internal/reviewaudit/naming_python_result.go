@@ -101,8 +101,10 @@ func checkNamePythonResult(e Evidence, declaration string, source *evidenceSourc
 
 const pythonResultAST = `
 import ast
+import builtins
 import json
 import operator
+import subprocess
 import sys
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -230,7 +232,7 @@ def iterable_empty(node):
     value = literal(node)
     return isinstance(value, (str, bytes, list, tuple, set, dict)) and not value
 
-def visit(body, imports, sites, values=None, consumer=False):
+def visit(body, imports, sites, values=None, consumer=None):
     # Imports from a branch stay in that branch. The scanner assumes that a
     # call, a nonconstant condition, or iteration may run normally.
     for index, stmt in enumerate(body):
@@ -265,13 +267,11 @@ def visit(body, imports, sites, values=None, consumer=False):
                     return False
             else:
                 completes = visit(stmt.body, imports, sites, values, consumer)
-                # A direct call in a protected return can raise before the
-                # return takes effect. A sole handler has no earlier handler
-                # that could catch the failure first.
-                if consumer and len(stmt.handlers) == 1 and len(stmt.body) == 1:
+                if consumer is not None and len(stmt.handlers) == 1 and len(stmt.body) == 1:
                     protected = stmt.body[0]
-                    if isinstance(protected, ast.Return) and isinstance(protected.value, ast.Call):
-                        visit(stmt.handlers[0].body, imports, sites, values, consumer)
+                    handler = stmt.handlers[0]
+                    if isinstance(protected, ast.Return) and consumer(protected.value, handler):
+                        visit(handler.body, imports, sites, values, consumer)
                 if not completes or not visit(stmt.orelse, imports, sites, values, consumer):
                     return False
         elif isinstance(stmt, ast.For):
@@ -383,6 +383,65 @@ def fixed_arguments(function, call, unchanged):
     bound.update((kw.arg, kw.value) for kw in call.keywords if kw.arg not in posonly)
     return {name: value.value for name, value in bound.items() if name in unchanged and isinstance(value, ast.Constant)}
 
+def exception_type(module, scope, node):
+    if isinstance(node, ast.Name):
+        if not stable_name(module, node.id) or not stable_name(scope, node.id) or has_global_write(module, node.id):
+            return None
+        candidate = getattr(builtins, node.id, None)
+    elif (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+          and node.value.id in import_names("subprocess", module, scope, (), scope.lineno)):
+        candidate = getattr(subprocess, node.attr, None)
+    else:
+        return None
+    return candidate if isinstance(candidate, type) and issubclass(candidate, BaseException) else None
+
+def outgoing_raise_sites(body):
+    # A nested handler or a context manager can consume a raised exception.
+    for stmt in body:
+        if isinstance(stmt, ast.Raise):
+            yield stmt
+        elif isinstance(stmt, (ast.If, ast.For, ast.While)):
+            yield from outgoing_raise_sites(stmt.body)
+            yield from outgoing_raise_sites(stmt.orelse)
+
+def unchanged_parameters(function):
+    params = (*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs)
+    return {arg.arg for arg in params if not any(binds(node, arg.arg)
+            for node in ast.walk(function) if not isinstance(node, ast.arg))}
+
+def enters_handler(module, caller, call, handler):
+    if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+        return False
+    name = call.func.id
+    function = next((node for node in module.body if isinstance(node, ast.FunctionDef)
+                     and node.name == name and not node.decorator_list), None)
+    if (function is None or function is caller or not stable_name(module, name, function)
+            or not stable_name(caller, name) or has_global_write(module, name)):
+        return False
+    parameters = function.args
+    if (call.keywords or any(isinstance(arg, ast.Starred) for arg in call.args)
+            or parameters.vararg or parameters.kwarg or parameters.kwonlyargs
+            or len(call.args) != len(parameters.posonlyargs) + len(parameters.args)):
+        return False
+    if any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in scope_nodes(function.body)):
+        return False
+    caught = (BaseException,)
+    if handler.type is not None:
+        names = handler.type.elts if isinstance(handler.type, ast.Tuple) else (handler.type,)
+        caught = tuple(exception_type(module, caller, node) for node in names)
+        if not caught or None in caught:
+            return False
+    reachable = {}
+    visit(function.body, (), reachable, fixed_arguments(function, call, unchanged_parameters(function)))
+    for stmt in outgoing_raise_sites(function.body):
+        if stmt not in reachable or stmt.exc is None:
+            continue
+        node = stmt.exc.func if isinstance(stmt.exc, ast.Call) else stmt.exc
+        raised = exception_type(module, function, node)
+        if raised is not None and issubclass(raised, caught):
+            return True
+    return False
+
 def check(request):
     module = ast.parse(request["source"])
     symbol = request["symbol"]
@@ -422,16 +481,14 @@ def check(request):
         return "flow.caller: укажите устойчивое объявление функции Python и её потребителя"
 
     sites = {}
-    visit(body, (), sites, consumer=True)
+    visit(body, (), sites, consumer=(lambda call, handler: enters_handler(use_module, caller, call, handler)) if caller else None)
     wanted_use = shape(expression(request["use"]))
     value = request["value"]
     read_count = 0
     call_seen = False
     use_seen = False
     call_returns = {}
-    params = {arg.arg for arg in (*producer.args.posonlyargs, *producer.args.args, *producer.args.kwonlyargs)}
-    unchanged = {name for name in params if not any(binds(node, name) for node in ast.walk(producer)
-                                                   if not isinstance(node, ast.arg))}
+    unchanged = unchanged_parameters(producer)
     for stmt, (imports, following) in sites.items():
         if not stmt.lineno <= request["call_line"] <= stmt.end_lineno:
             continue

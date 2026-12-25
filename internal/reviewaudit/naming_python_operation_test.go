@@ -32,6 +32,11 @@ class Case(unittest.TestCase):
 		{"another constructor", "Path(work)", "OtherPath(work)", "внутри временного каталога"},
 		{"unsafe path", `"bundle.json"`, `"../bundle.json"`, "внутри временного каталога"},
 		{"replaced stdlib module", "import os", "import not_os as os", "не подтверждён импорт os"},
+		{"stdlib alias changed in another scope", "bundle.lstat().st_mode))",
+			"bundle.lstat().st_mode))\n\ndef change_fifo():\n    import os as filesystem\n    filesystem.mkfifo = None",
+			"изменяется объект импортированного модуля os"},
+		{"environment through an alias", "bundle.lstat().st_mode))",
+			"bundle.lstat().st_mode))\n\ndef change_environment():\n    import os as filesystem\n    filesystem.environ['DEVKIT_TEST'] = '1'", ""},
 		{"replaced test lifecycle", "\n\nclass Case(unittest.TestCase):", "\nclass Case(unittest.TestCase):\n    def setUp(self): pass", "заменён механизм запуска теста"},
 		{"generator", "bundle.lstat().st_mode))", "bundle.lstat().st_mode))\n            yield bundle", "обычный вход unittest"},
 	} {

@@ -6,6 +6,7 @@ import builtins
 import copy
 import json
 import sys
+from functools import cache
 
 # Serialization protocols are matched only in the functions on the verified path.
 # The three entry points below check their branches, argument links and order.
@@ -378,6 +379,19 @@ def stable_builtins(module, functions):
         require(stable(module, name, None), "подменено встроенное имя %s" % name)
 
 
+@cache
+def import_references(module):
+    parents = {child: parent for parent in ast.walk(module) for child in ast.iter_child_nodes(parent)}
+    loads = [(node, parent) for node, parent in parents.items()
+             if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)]
+    aliases = {}
+    for statement in parents:
+        if isinstance(statement, ast.Import):
+            for item in statement.names:
+                aliases.setdefault(item.name, set()).add(item.asname or item.name)
+    return parents, loads, aliases
+
+
 def import_origin(module, name, package, exported=None, environment_items=False):
     if exported is None:
         matches = [(stmt, item) for stmt in module.body if isinstance(stmt, ast.Import)
@@ -388,12 +402,10 @@ def import_origin(module, name, package, exported=None, environment_items=False)
                    for item in stmt.names if item.name == exported and (item.asname or item.name) == name]
     require(len(matches) == 1 and stable(module, name, matches[0][1]),
             "не подтверждён импорт %s" % package)
-    aliases = {item.asname or item.name for stmt in ast.walk(module) if isinstance(stmt, ast.Import)
-               for item in stmt.names if item.name == package}
-    aliases.add(name)
-    parents = {child: parent for parent in ast.walk(module) for child in ast.iter_child_nodes(parent)}
-    for node, parent in parents.items():
-        if not isinstance(node, ast.Name) or node.id not in aliases or not isinstance(node.ctx, ast.Load):
+    parents, loads, aliases = import_references(module)
+    names = {name} | aliases.get(package, set())
+    for node, parent in loads:
+        if node.id not in names:
             continue
         if exported is None:
             require(isinstance(parent, ast.Attribute) and not parent.attr.startswith("__"),

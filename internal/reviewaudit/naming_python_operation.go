@@ -42,8 +42,8 @@ def verify_path_operation(req, module):
     declaration = (req["symbol"], req["declaration"])
     owner, test = fixture_one(((cls, fn) for cls in module.body if isinstance(cls, ast.ClassDef)
                               for fn in cls.body if isinstance(fn, ast.FunctionDef) and fn.name.startswith("test_")
-                              and any(getattr(stmt, "lineno", 0) == req["write_line"] for stmt in ast.walk(fn))
-                              and declaration in ((fn.name, fn.lineno), (cls.name, cls.lineno))), "не найден тест записи")
+                              and declaration in ((fn.name, fn.lineno), (cls.name, cls.lineno))
+                              and any(getattr(stmt, "lineno", 0) == req["write_line"] for stmt in ast.walk(fn))), "не найден тест записи")
     require(not owner.keywords and not owner.decorator_list and len(owner.bases) == 1 and
             shape(owner.bases[0]) == shape(expression("unittest.TestCase")) and
             sum(isinstance(n, ast.ClassDef) and n.name == owner.name for n in module.body) == 1 and

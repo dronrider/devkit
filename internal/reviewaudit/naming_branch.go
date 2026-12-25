@@ -32,7 +32,15 @@ func (g *queryGoSource) checkNameBranchWrite(e Evidence, fn queryFunc) error {
 	if err = path.checkCallPath(call, parents); err != nil {
 		return err
 	}
+	if len(call.Args) == 0 || nameIdentifier(call.Args[0]) == "" {
+		return fmt.Errorf("proof.expression: передайте каталог переменной без вызовов")
+	}
 	args := g.nameGitArgs(fn, call, "Run")
+	if len(args) > 0 && nameIdentifier(call.Args[2]) == "" {
+		if literal, ok := call.Args[2].(*ast.BasicLit); !ok || literal.Kind != token.INT {
+			return fmt.Errorf("proof.expression: таймаут не должен вычисляться вызовом")
+		}
+	}
 	if _, ok := call.Fun.(*ast.Ident); ok && len(call.Args) > 1 {
 		args = call.Args[1:]
 	}
@@ -49,10 +57,11 @@ func (g *queryGoSource) checkNameBranchWrite(e Evidence, fn queryFunc) error {
 	if name == "" || strings.HasPrefix(name, "-") || strings.ContainsAny(name, " /:\\*\t\r\n") || !sameNameExpression(remote, effect.Remote) {
 		return fmt.Errorf("proof.effect.remote: укажите точное имя репозитория")
 	}
-	var id *ast.Ident
+	var id, source *ast.Ident
 	if push {
 		revision, ref := nameGitRefspec(spec)
-		source, ok := revision.(*ast.Ident)
+		var ok bool
+		source, ok = revision.(*ast.Ident)
 		id, _ = ref.(*ast.Ident)
 		if !ok || id == nil || source.Obj == id.Obj || !path.stableBranchParameter(source, call) || !sameNameExpression(source, w.Value) || !sameNameExpression(id, w.Target) {
 			return fmt.Errorf("write_evidence: неверная ревизия или ветка push")
@@ -69,7 +78,7 @@ func (g *queryGoSource) checkNameBranchWrite(e Evidence, fn queryFunc) error {
 		return fmt.Errorf("proof.effect: ссылка должна иметь неизменное определение")
 	}
 	branch, ok := sum.Y.(*ast.Ident)
-	if !ok || !path.stableBranchParameter(branch, call) {
+	if !ok || source != nil && source.Obj == branch.Obj || !path.stableBranchParameter(branch, call) {
 		return fmt.Errorf("proof.effect: имя ветки изменилось или не определено")
 	}
 	head := `"refs/heads/" + ` + branch.Name

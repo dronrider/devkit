@@ -918,6 +918,10 @@ func (g *queryGoSource) independentResultField(fn queryFunc, assign *ast.AssignS
 	if err != nil || typed.TypeOf(base) == nil {
 		return false
 	}
+	// A named type may implicitly take the address through a pointer method.
+	if basic, ok := typed.TypeOf(local).(*types.Basic); !ok || basic.Info()&(types.IsBoolean|types.IsNumeric|types.IsString) == 0 {
+		return false
+	}
 	sel := typed.Selections[field]
 	if _, ok := typed.TypeOf(base).Underlying().(*types.Struct); !ok || sel == nil || sel.Kind() != types.FieldVal || sel.Indirect() || len(sel.Index()) != 1 {
 		return false

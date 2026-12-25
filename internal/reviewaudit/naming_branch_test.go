@@ -21,7 +21,7 @@ func publish(root, branch, revision string) error {
 		{"git_branch_fetch", `spec := "refs/heads/" + branch + ":refs/remotes/origin/" + branch`, `run(root, "fetch", "--no-tags", "origin", spec)`, `"refs/remotes/origin/" + branch`, `"refs/heads/" + branch`, "spec"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
-			for _, bad := range []string{"", "direct", "wrapper", "import", "dead", "namespace", "remote", "changed", "command", "target", "source", "extra", "alias", "operation", "shadow", "guard", "mode", "tracking", "suffix", "forced", "extra metadata", "revision"} {
+			for _, bad := range []string{"", "direct", "wrapper", "import", "dead", "namespace", "remote", "changed", "command", "target", "source", "extra", "alias", "operation", "shadow", "guard", "mode", "tracking", "suffix", "forced", "extra metadata", "revision", "argument write", "same parameter", "timeout write"} {
 				code := wrapper + tc.init + "\nif _, err := " + tc.command + "; err != nil { return err }\nreturn nil\n}"
 				command := tc.command
 				word := "publish"
@@ -31,6 +31,19 @@ func publish(root, branch, revision string) error {
 				case "direct":
 					command = "gitrun.Run(root, []string{" + strings.TrimSuffix(strings.TrimPrefix(command, "run(root, "), ")") + "}, 0)"
 					code = strings.Replace(code, tc.command, command, 1)
+				case "argument write", "timeout write":
+					command = strings.Replace(command, "run(root,", "run(change(&"+tc.actual+"),", 1)
+					if bad == "timeout write" {
+						command = "gitrun.Run(root, []string{" + strings.TrimSuffix(strings.TrimPrefix(tc.command, "run(root, "), ")") + "}, change(&" + tc.actual + "))"
+					}
+					code = strings.Replace(code, tc.command, command, 1) + "\nfunc change(p *string)string{ *p=\"refs/tags/tag\";return \".\" }"
+				case "same parameter":
+					if tc.kind != "git_branch_push" {
+						continue
+					}
+					command = strings.Replace(command, "revision +", "branch +", 1)
+					code = strings.Replace(code, tc.command, command, 1)
+					w.Value = "branch"
 				case "tracking":
 					if tc.kind != "git_branch_fetch" {
 						continue
@@ -114,6 +127,7 @@ func TestBoundResultWithSiblingField(t *testing.T) {
 		{"plan.Files, revision, revision", "", "", false},
 		{"plan.Files, revision, *(&revision)", "", "", false},
 		{"plan.Files, revision, err", "", "revision++", false},
+		{"plan.Files, revision, err", "", "revision.reset()", false},
 		{"ptr.Files, revision, err", "", "", false},
 	} {
 		code := `package sample
@@ -125,6 +139,12 @@ func caller(){
  ptr:=&plan
  var revision, err, other int
  ` + tc.before + "\nif other == 0 {\n" + tc.lhs + " = read()\n}\n" + tc.after + "\nuse(revision)\n}"
+		if tc.after == "revision.reset()" {
+			code = strings.Replace(code, "type Plan", "type rev int\nfunc(r *rev) reset(){ *r=0 }\ntype Plan", 1)
+			code = strings.Replace(code, "(int,int,int)", "(int,rev,int)", 1)
+			code = strings.Replace(code, "var revision, err, other int", "var revision rev\nvar err, other int", 1)
+			code = strings.Replace(code, "func use(int)", "func use(rev)", 1)
+		}
 		src, at := nameCurrentProofFixture(t, code)
 		g := newQueryGoSource(src)
 		fn, err := g.declaration(at("func caller"))

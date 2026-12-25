@@ -216,7 +216,7 @@ PY
     cd "$tree"
     export DEVKIT_HOME="$tree/.review-input"
     time -p "$codex_cli" -a never exec -m gpt-6.2-sol \
-      -c 'approval_policy="never"' -c 'model_reasoning_effort="high"' -c 'default_permissions="blind"' \
+      -c 'model_reasoning_effort="high"' -c 'default_permissions="blind"' \
       -c 'web_search="disabled"' -c 'allow_login_shell=false' -c "$config" -c "$network" \
       --disable apps --disable plugins --disable remote_plugin --disable memories \
       --ignore-user-config --json -o "$log/final.md" - < .review-input/prompt

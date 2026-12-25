@@ -1,5 +1,6 @@
 """Verify the per-response accounting used by the DK-1841 control."""
 
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -29,13 +30,16 @@ class UsageTest(unittest.TestCase):
             },
         }
 
-    def run_usage(self, *records):
+    def run_usage(self, *records, threads=("t1",)):
         self.log.write_text(
             "".join(json.dumps(record) + "\n" for record in records),
             encoding="utf-8",
         )
+        command = [sys.executable, str(Path(__file__).with_name("usage.py"))]
+        for thread in threads:
+            command.extend(("--thread", thread))
         return subprocess.run(
-            [sys.executable, str(Path(__file__).with_name("usage.py")), str(self.log)],
+            [*command, str(self.log)],
             capture_output=True, text=True, check=False,
         )
 
@@ -52,11 +56,34 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(summary["cost_times_ten"], 960)
 
     def test_rejects_a_conflicting_copy_of_a_response(self):
-        conflict = json.loads(json.dumps(self.record))
+        conflict = deepcopy(self.record)
         conflict["payload"]["usage"]["cached_input_tokens"] = 59
         result = self.run_usage(self.record, conflict)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("r1", result.stderr)
+
+    def test_rejects_the_same_response_in_another_expected_thread(self):
+        conflict = deepcopy(self.record)
+        conflict["payload"]["thread_id"] = "t2"
+        result = self.run_usage(self.record, conflict, threads=("t1", "t2"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("r1", result.stderr)
+
+    def test_checks_both_expected_threads(self):
+        second = deepcopy(self.record)
+        second["payload"].update(response_id="r2", thread_id="t2")
+        result = self.run_usage(self.record, second, threads=("t1", "t2"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(summary["responses_by_thread"], {"t1": 1, "t2": 1})
+
+        result = self.run_usage(self.record, threads=("t1", "t2"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("отсутствуют t2", result.stderr)
+
+        result = self.run_usage(self.record, second)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("лишние t2", result.stderr)
 
     def test_refuses_a_rollout_without_response_ids(self):
         result = self.run_usage({"type": "turn.completed", "usage": {"input_tokens": 110}})

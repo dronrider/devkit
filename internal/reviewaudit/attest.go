@@ -112,10 +112,9 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 		return runtimeScope{}, fmt.Errorf("в отчёте нет правила STYLE-001")
 	}
 	rule := report.Rules[index]
-	scope := runtimeScope{root: root, path: path, head: snapshot.HeadSHA, report: report, snapshot: snapshot, targets: []RuntimeTarget{},
-		declarations: make(map[string]string)}
+	declarations := make(map[string]string, len(rule.Targets))
 	for _, target := range rule.Targets {
-		scope.declarations[target.Object] = target.Location
+		declarations[target.Object] = target.Location
 	}
 	objects := make(map[string]bool, len(rule.Objects))
 	for _, object := range rule.Objects {
@@ -136,8 +135,8 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 			return runtimeScope{}, fmt.Errorf("STYLE-001: лишняя или повторная запись %q / %q", entry.Object, entry.Check)
 		}
 		seen[key] = true
-		if entry.Check == "meaning" && scope.declarations[entry.Object] == "" {
-			scope.declarations[entry.Object] = entry.Location
+		if entry.Check == "meaning" && declarations[entry.Object] == "" {
+			declarations[entry.Object] = entry.Location
 			symbols[entry.Object] = entry.Symbol
 		}
 	}
@@ -147,27 +146,29 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 	}
 	defer files.Close()
 	source := evidenceSource{root: root, reportPath: path, taskID: id, base: snapshot.BaseSHA, files: files, cache: make(map[string][]string)}
+	targets := []RuntimeTarget{}
 	for _, entry := range rule.Evidence {
 		target := RuntimeTarget{Object: entry.Object, Check: entry.Check}
-		if issue := runtimeAnalyzerIssue(entry, scope.declarations[entry.Object], symbols[entry.Object], &source); issue != nil {
+		if issue := runtimeAnalyzerIssue(entry, declarations[entry.Object], symbols[entry.Object], &source); issue != nil {
 			target.Observation, target.Location = issue.code, issue.at
-			scope.targets = append(scope.targets, target)
+			targets = append(targets, target)
 		} else if entry.Result == "pending" && (entry.Check == "writes" || entry.Check == "result") {
-			scope.targets = append(scope.targets, target)
+			targets = append(targets, target)
 		}
 	}
-	for _, target := range scope.targets {
-		if scope.declarations[target.Object] == "" {
+	for _, target := range targets {
+		if declarations[target.Object] == "" {
 			return runtimeScope{}, fmt.Errorf("STYLE-001: для %q укажите объявление в meaning", target.Object)
 		}
 	}
-	slices.SortFunc(scope.targets, func(a, b RuntimeTarget) int {
+	slices.SortFunc(targets, func(a, b RuntimeTarget) int {
 		if a.Object != b.Object {
 			return strings.Compare(a.Object, b.Object)
 		}
 		return strings.Compare(a.Check, b.Check)
 	})
-	return scope, nil
+	return runtimeScope{root: root, path: path, head: snapshot.HeadSHA, report: report, snapshot: snapshot,
+		targets: targets, declarations: declarations}, nil
 }
 
 func runtimeAnalyzerIssue(entry Evidence, declaration, symbol string, source *evidenceSource) *nameAnalyzerIssue {

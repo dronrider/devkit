@@ -67,7 +67,7 @@ func (s *nameStateSource) isDurableJSONPathBuilder(call *ast.CallExpr, words []s
 		}
 		filename, ok := nameLiteralString(join.Args[1])
 		return ok && s.object(join.Args[0]) == root && nameDurableFilename(filename, words, checkName) &&
-			s.namePointerBuiltin(builder, err, "nil")
+			s.object(err) == types.Universe.Lookup("nil")
 	}
 	return len(body) == 4 && s.isDurableJSONGitPathBuilder(builder, root, func(argument ast.Expr) bool {
 		filename, ok := nameLiteralString(argument)
@@ -117,7 +117,7 @@ func (s *nameStateSource) isDurableJSONGitPathBuilder(builder queryFunc, root ty
 		return false
 	}
 	wrapper := s.localFunction(git.Fun)
-	if !s.nameDurableGitWrapper(wrapper) || !s.nameDurablePathError(builder, body[1], resolveErr) {
+	if !s.nameDurableGitWrapper(wrapper) || !s.nameDurablePathError(body[1], resolveErr) {
 		return false
 	}
 
@@ -142,7 +142,7 @@ func (s *nameStateSource) isDurableJSONGitPathBuilder(builder queryFunc, root ty
 	value, err := nameDurableReturn(body[3])
 	return s.nameDurableCall(builder, join, "path/filepath", "Join", 2) && s.object(join.Args[0]) == root &&
 		nameUsesObject(join.Args[1], destination) && nameUsesObject(value, destination) &&
-		s.namePointerBuiltin(builder, err, "nil")
+		s.object(err) == types.Universe.Lookup("nil")
 }
 
 func (s *nameStateSource) nameDurableGitWrapper(fn queryFunc) bool {
@@ -158,19 +158,19 @@ func (s *nameStateSource) nameDurableGitWrapper(fn queryFunc) bool {
 	timeout, limit, timeoutErr := nameDurableBinding(body[0])
 	run, _ := nameFileReturn(body[2]).(*ast.CallExpr)
 	return s.nameDurableCall(fn, timeout, gitrun, "Timeout", 0) && timeoutErr != nil &&
-		s.nameDurablePathError(fn, body[1], timeoutErr) && s.nameDurableCall(fn, run, gitrun, "Run", 3) &&
+		s.nameDurablePathError(body[1], timeoutErr) && s.nameDurableCall(fn, run, gitrun, "Run", 3) &&
 		nameUsesObject(run.Args[0], params[0].Names[0].Obj) && nameUsesObject(run.Args[1], params[1].Names[0].Obj) &&
 		nameUsesObject(run.Args[2], limit)
 }
 
-func (g *queryGoSource) nameDurablePathError(fn queryFunc, stmt ast.Stmt, err *ast.Object) bool {
+func (s *nameStateSource) nameDurablePathError(stmt ast.Stmt, err *ast.Object) bool {
 	branch, ok := stmt.(*ast.IfStmt)
 	if !ok || branch.Init != nil || branch.Else != nil || len(branch.Body.List) != 1 {
 		return false
 	}
 	cond, ok := ast.Unparen(branch.Cond).(*ast.BinaryExpr)
 	if !ok || cond.Op != token.NEQ ||
-		!nameUsesObject(cond.X, err) || !g.namePointerBuiltin(fn, cond.Y, "nil") {
+		!nameUsesObject(cond.X, err) || s.object(cond.Y) != types.Universe.Lookup("nil") {
 		return false
 	}
 	value, returnedErr := nameDurableReturn(branch.Body.List[0])

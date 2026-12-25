@@ -27,24 +27,29 @@ func TestRuntimeObservationTargetsOnlyReadsAudit(t *testing.T) {
 	defer files.Close()
 	source := &evidenceSource{root: root, files: files, cache: make(map[string][]string)}
 	g := newQueryGoSource(source)
-	const file = "internal/reviewaudit/observation_failure.go"
-	const name = "RuntimeObservationTargets"
-	tree, err := g.parseFile(file, false)
-	if err != nil {
-		t.Fatal(err)
+	for _, test := range []struct{ file, symbol string }{
+		{"internal/reviewaudit/observation_failure.go", "RuntimeObservationTargets"},
+		{"internal/reviewaudit/attest.go", "runtimeScopeForReport"},
+	} {
+		t.Run(test.symbol, func(t *testing.T) {
+			tree, err := g.parseFile(test.file, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, declaration := range tree.Decls {
+				fn, ok := declaration.(*ast.FuncDecl)
+				if !ok || fn.Name.Name != test.symbol {
+					continue
+				}
+				at := fmt.Sprintf("%s:%d", test.file, g.fset.Position(fn.Pos()).Line)
+				entry := Evidence{Object: at + "#" + test.symbol, Check: "writes", Result: "not_applicable", Location: at,
+					Observation: "Выбор заявки читает отчёт и не выполняет команды проверки подписи."}
+				assertTargetCheck(t, checkNameEntryFromSource(entry, at, identifierWords(test.symbol), source), "")
+				return
+			}
+			t.Fatalf("в %s нет объявления %s", test.file, test.symbol)
+		})
 	}
-	for _, declaration := range tree.Decls {
-		fn, ok := declaration.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != name {
-			continue
-		}
-		at := fmt.Sprintf("%s:%d", file, g.fset.Position(fn.Pos()).Line)
-		entry := Evidence{Object: at + "#" + name, Check: "writes", Result: "not_applicable", Location: at,
-			Observation: "Выбор заявки читает отчёт и не выполняет команды проверки подписи."}
-		assertTargetCheck(t, checkNameEntry(entry, at, identifierWords(name), source), "")
-		return
-	}
-	t.Fatalf("в %s нет объявления %s", file, name)
 }
 
 func TestAttestRuntimeRecordsBothVersions(t *testing.T) {

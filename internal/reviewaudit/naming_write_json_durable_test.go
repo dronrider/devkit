@@ -128,6 +128,7 @@ func saveAttempt(root string, a deployAttempt) error {
 		{"unexported_channel", "ID string", "ID string\nnever chan int", ""},
 		{"included_string_slice", "ID string", "ID string\nTasks []string", ""},
 		{"wrong_path_helper_root", "filepath.Join(root, \"ship-attempt.json\")", "filepath.Join(os.TempDir(), \"ship-attempt.json\")", "исходного корня"},
+		{"shadowed_path_nil", directPath, "\tvar nil = os.ErrNotExist\n" + directPath, "исходного корня"},
 		{"wrong_path_helper_file", "ship-attempt.json", "unrelated.json", "исходного корня"},
 		{"path_helper_traversal", "ship-attempt.json", "../ship-attempt.json", "исходного корня"},
 		{"renamed_before_sync", syncFile + closeFile + renameFile, renameFile + syncFile + closeFile, "того же временного файла"},

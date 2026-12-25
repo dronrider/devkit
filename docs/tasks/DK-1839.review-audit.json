@@ -2675,7 +2675,7 @@
             "classification": [
               {
                 "location": "tools/taskctl/reviewresume.go:253",
-                "quote": "fmt.Fprintf(\u0026order, \"\\nДиагностика audit-check:\\n%s\\nСохрани актуальные доказательства. Если снимок устарел, обнови его через review audit --refresh и перенеси доказательства после сверки с новым кодом. Перед clean выполни полный audit-check.\", auditErr)",
+                "quote": "fmt.Fprintf(&order, \"\\nДиагностика audit-check:\\n%s\\nСохрани актуальные доказательства. Если снимок устарел, обнови его через review audit --refresh и перенеси доказательства после сверки с новым кодом. Перед clean выполни полный audit-check.\", auditErr)",
                 "text": "Граница передаёт причину текущей операции.",
                 "verdict": "forwarded"
               }
@@ -3624,10 +3624,10 @@
               "Wait",
               "Current"
             ],
-            "actual": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
+            "actual": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
             "actual_at": "internal/reviewaudit/resume.go:99",
             "proof": {
-              "expression": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
+              "expression": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
               "type": "bool",
               "words": [
                 {
@@ -3665,7 +3665,7 @@
           },
           "result_evidence": {
             "word": "Current",
-            "returned": "err == nil \u0026\u0026 report.ID == id \u0026\u0026 reportDigest == auditReportDigest(report)",
+            "returned": "err == nil && report.ID == id && reportDigest == auditReportDigest(report)",
             "return_at": "internal/reviewaudit/resume.go:99",
             "consumer": "taskAuditWait",
             "consumer_at": "tools/dashboard/task_audit_wait.go:27",
@@ -4149,7 +4149,7 @@
             "flow": {
               "caller": "tools/taskctl/reviewresume.go:158",
               "call_at": "tools/taskctl/reviewresume.go:199",
-              "use_expression": "\u0026taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, ReportDigest: audit.WaitReportDigest, Status: reviewaudit.ObservationFailureStatus(*p),}"
+              "use_expression": "&taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, ReportDigest: audit.WaitReportDigest, Status: reviewaudit.ObservationFailureStatus(*p),}"
             }
           }
         },
@@ -4929,7 +4929,7 @@
               "caller": "internal/reviewaudit/naming_write_json_payload.go:16",
               "call_at": "internal/reviewaudit/naming_write_json_payload.go:28",
               "value": "config",
-              "use_expression": "config.Check(loader.rootModule.name, s.fset, files, \u0026info)"
+              "use_expression": "config.Check(loader.rootModule.name, s.fset, files, &info)"
             }
           }
         },
@@ -9039,10 +9039,10 @@
               "Without",
               "References"
             ],
-            "actual": "value.Kind() != types.Invalid \u0026\u0026 value.Kind() != types.UnsafePointer",
+            "actual": "value.Kind() != types.Invalid && value.Kind() != types.UnsafePointer",
             "actual_at": "internal/reviewaudit/naming_applicability_write.go:543",
             "proof": {
-              "expression": "value.Kind() != types.Invalid \u0026\u0026 value.Kind() != types.UnsafePointer",
+              "expression": "value.Kind() != types.Invalid && value.Kind() != types.UnsafePointer",
               "type": "bool",
               "words": [
                 {
@@ -9100,7 +9100,7 @@
           },
           "result_evidence": {
             "word": "References",
-            "returned": "value.Kind() != types.Invalid \u0026\u0026 value.Kind() != types.UnsafePointer",
+            "returned": "value.Kind() != types.Invalid && value.Kind() != types.UnsafePointer",
             "return_at": "internal/reviewaudit/naming_applicability_write.go:543",
             "consumer": "externalValue",
             "consumer_at": "internal/reviewaudit/naming_applicability_write.go:595",
@@ -9109,7 +9109,7 @@
               "call_at": "internal/reviewaudit/naming_applicability_write.go:596",
               "value": "",
               "consumer": "",
-              "use_expression": "id \u0026\u0026 variable != nil \u0026\u0026 !namePackageVariable(variable) \u0026\u0026 nameWriteValueWithoutReferences(variable.Type())"
+              "use_expression": "id && variable != nil && !namePackageVariable(variable) && nameWriteValueWithoutReferences(variable.Type())"
             }
           }
         },
@@ -9187,10 +9187,10 @@
               "Package",
               "Variable"
             ],
-            "actual": "variable != nil \u0026\u0026 variable.Pkg() != nil \u0026\u0026 variable.Parent() == variable.Pkg().Scope()",
+            "actual": "variable != nil && variable.Pkg() != nil && variable.Parent() == variable.Pkg().Scope()",
             "actual_at": "internal/reviewaudit/naming_applicability_write.go:577",
             "proof": {
-              "expression": "variable != nil \u0026\u0026 variable.Pkg() != nil \u0026\u0026 variable.Parent() == variable.Pkg().Scope()",
+              "expression": "variable != nil && variable.Pkg() != nil && variable.Parent() == variable.Pkg().Scope()",
               "type": "bool",
               "words": [
                 {
@@ -9228,7 +9228,7 @@
           },
           "result_evidence": {
             "word": "Variable",
-            "returned": "variable != nil \u0026\u0026 variable.Pkg() != nil \u0026\u0026 variable.Parent() == variable.Pkg().Scope()",
+            "returned": "variable != nil && variable.Pkg() != nil && variable.Parent() == variable.Pkg().Scope()",
             "return_at": "internal/reviewaudit/naming_applicability_write.go:577",
             "consumer": "externalValue",
             "consumer_at": "internal/reviewaudit/naming_applicability_write.go:595",
@@ -9237,7 +9237,7 @@
               "call_at": "internal/reviewaudit/naming_applicability_write.go:596",
               "value": "",
               "consumer": "",
-              "use_expression": "id \u0026\u0026 variable != nil \u0026\u0026 !namePackageVariable(variable) \u0026\u0026 nameWriteValueWithoutReferences(variable.Type())"
+              "use_expression": "id && variable != nil && !namePackageVariable(variable) && nameWriteValueWithoutReferences(variable.Type())"
             }
           }
         },
@@ -9685,10 +9685,10 @@
               "Write",
               "External"
             ],
-            "actual": "namePackageVariable(variable) || variable != nil \u0026\u0026 bindings.input[variable] \u0026\u0026 !nameWriteFresh(bindings, variable, parents)",
+            "actual": "namePackageVariable(variable) || variable != nil && bindings.input[variable] && !nameWriteFresh(bindings, variable, parents)",
             "actual_at": "internal/reviewaudit/naming_applicability_write.go:581",
             "proof": {
-              "expression": "namePackageVariable(variable) || variable != nil \u0026\u0026 bindings.input[variable] \u0026\u0026 !nameWriteFresh(bindings, variable, parents)",
+              "expression": "namePackageVariable(variable) || variable != nil && bindings.input[variable] && !nameWriteFresh(bindings, variable, parents)",
               "type": "bool",
               "words": [
                 {
@@ -9726,7 +9726,7 @@
           },
           "result_evidence": {
             "word": "External",
-            "returned": "namePackageVariable(variable) || variable != nil \u0026\u0026 bindings.input[variable] \u0026\u0026 !nameWriteFresh(bindings, variable, parents)",
+            "returned": "namePackageVariable(variable) || variable != nil && bindings.input[variable] && !nameWriteFresh(bindings, variable, parents)",
             "return_at": "internal/reviewaudit/naming_applicability_write.go:581",
             "consumer": "check",
             "consumer_at": "internal/reviewaudit/naming_applicability_write.go:210",
@@ -9735,7 +9735,7 @@
               "call_at": "internal/reviewaudit/naming_applicability_write.go:210",
               "value": "",
               "consumer": "",
-              "use_expression": "namePackageVariable(variable) || writesThroughPointer \u0026\u0026 nameWriteExternal(bindings, variable, parents)"
+              "use_expression": "namePackageVariable(variable) || writesThroughPointer && nameWriteExternal(bindings, variable, parents)"
             }
           }
         },
@@ -9952,7 +9952,7 @@
             "facts": [
               {
                 "location": "internal/reviewaudit/naming_applicability_write.go:245",
-                "quote": "fresh := !nameWriteJumpBypasses(jumps, assignment) \u0026\u0026 nameWriteDirectStatement(assignment, parents)",
+                "quote": "fresh := !nameWriteJumpBypasses(jumps, assignment) && nameWriteDirectStatement(assignment, parents)",
                 "text": "Обход собирает переходы с началом и адресатом. Замыкание visit передаёт список в nameWriteJumpBypasses, где он влияет на признание свежей привязки."
               }
             ]
@@ -10415,21 +10415,21 @@
               "word": "The",
               "meaning": "The в проверяемом сценарии",
               "location": "internal/reviewaudit/naming_assignment_handler_test.go:44",
-              "fact": "Контроль подставляет новый \u0026server{} вместо экземпляра конструктора, проверка отклоняет его.",
+              "fact": "Контроль подставляет новый &server{} вместо экземпляра конструктора, проверка отклоняет его.",
               "result": "checked"
             },
             {
               "word": "Constructed",
               "meaning": "Constructed в проверяемом сценарии",
               "location": "internal/reviewaudit/naming_assignment_handler_test.go:44",
-              "fact": "Контроль подставляет новый \u0026server{} вместо экземпляра конструктора, проверка отклоняет его.",
+              "fact": "Контроль подставляет новый &server{} вместо экземпляра конструктора, проверка отклоняет его.",
               "result": "checked"
             },
             {
               "word": "Instance",
               "meaning": "Instance в проверяемом сценарии",
               "location": "internal/reviewaudit/naming_assignment_handler_test.go:44",
-              "fact": "Контроль подставляет новый \u0026server{} вместо экземпляра конструктора, проверка отклоняет его.",
+              "fact": "Контроль подставляет новый &server{} вместо экземпляра конструктора, проверка отклоняет его.",
               "result": "checked"
             }
           ]
@@ -10797,28 +10797,28 @@
               "word": "Rejects",
               "meaning": "Rejects в проверяемом сценарии",
               "location": "internal/reviewaudit/naming_assignment_new_test.go:116",
-              "fact": "Ставится false \u0026\u0026 перед чтением поля, валидатор должен отклонить.",
+              "fact": "Ставится false && перед чтением поля, валидатор должен отклонить.",
               "result": "checked"
             },
             {
               "word": "An",
               "meaning": "An в проверяемом сценарии",
               "location": "internal/reviewaudit/naming_assignment_new_test.go:116",
-              "fact": "Ставится false \u0026\u0026 перед чтением поля, валидатор должен отклонить.",
+              "fact": "Ставится false && перед чтением поля, валидатор должен отклонить.",
               "result": "checked"
             },
             {
               "word": "Unreachable",
               "meaning": "Unreachable в проверяемом сценарии",
               "location": "internal/reviewaudit/naming_assignment_new_test.go:116",
-              "fact": "Ставится false \u0026\u0026 перед чтением поля, валидатор должен отклонить.",
+              "fact": "Ставится false && перед чтением поля, валидатор должен отклонить.",
               "result": "checked"
             },
             {
               "word": "Read",
               "meaning": "Read в проверяемом сценарии",
               "location": "internal/reviewaudit/naming_assignment_new_test.go:116",
-              "fact": "Ставится false \u0026\u0026 перед чтением поля, валидатор должен отклонить.",
+              "fact": "Ставится false && перед чтением поля, валидатор должен отклонить.",
               "result": "checked"
             }
           ]
@@ -14031,7 +14031,7 @@
             "actual": "ContainsFunc",
             "actual_at": "internal/reviewaudit/naming_applicability_write.go:357",
             "proof": {
-              "expression": "slices.ContainsFunc(jumps, func(jump nameWriteJump) bool { return jump.from \u003c assignment.Pos() \u0026\u0026 jump.to \u003e= assignment.End() })",
+              "expression": "slices.ContainsFunc(jumps, func(jump nameWriteJump) bool { return jump.from < assignment.Pos() && jump.to >= assignment.End() })",
               "type": "bool",
               "words": [
                 {
@@ -14079,7 +14079,7 @@
           },
           "result_evidence": {
             "word": "Bypasses",
-            "returned": "ContainsFunc по переходам с предикатом jump.from \u003c assignment.Pos() \u0026\u0026 jump.to \u003e= assignment.End()",
+            "returned": "ContainsFunc по переходам с предикатом jump.from < assignment.Pos() && jump.to >= assignment.End()",
             "return_at": "internal/reviewaudit/naming_applicability_write.go:357",
             "consumer": "Обход помечает привязку свежей, если переход её не обходит и оператор входит в блок напрямую.",
             "consumer_at": "internal/reviewaudit/naming_applicability_write.go:245",
@@ -14087,7 +14087,7 @@
               "caller": "internal/reviewaudit/naming_applicability_write.go:234",
               "call_at": "internal/reviewaudit/naming_applicability_write.go:245",
               "value": "",
-              "use_expression": "!nameWriteJumpBypasses(jumps, assignment) \u0026\u0026 nameWriteDirectStatement(assignment, parents)"
+              "use_expression": "!nameWriteJumpBypasses(jumps, assignment) && nameWriteDirectStatement(assignment, parents)"
             }
           }
         },
@@ -14163,7 +14163,7 @@
               "caller": "internal/reviewaudit/naming_applicability_write.go:234",
               "call_at": "internal/reviewaudit/naming_applicability_write.go:245",
               "value": "",
-              "use_expression": "!nameWriteJumpBypasses(jumps, assignment) \u0026\u0026 nameWriteDirectStatement(assignment, parents)"
+              "use_expression": "!nameWriteJumpBypasses(jumps, assignment) && nameWriteDirectStatement(assignment, parents)"
             }
           }
         },
@@ -14271,7 +14271,7 @@
               "caller": "internal/reviewaudit/naming_applicability_write.go:462",
               "call_at": "internal/reviewaudit/naming_applicability_write.go:464",
               "value": "",
-              "use_expression": "len(parents) \u003e 0 \u0026\u0026 nameDelayedCall(parents[len(parents)-1])"
+              "use_expression": "len(parents) > 0 && nameDelayedCall(parents[len(parents)-1])"
             }
           }
         },
@@ -14899,7 +14899,7 @@
                   "role": "source",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write_json_payload.go:129",
-                    "quote": "if err != nil || pkg != \"\" \u0026\u0026 tree.Name.Name != pkg {",
+                    "quote": "if err != nil || pkg != \"\" && tree.Name.Name != pkg {",
                     "value": "tree.Name.Name",
                     "text": "При несовпадающих объявлениях пакета срез не возвращается."
                   }
@@ -14927,7 +14927,7 @@
               "caller": "internal/reviewaudit/naming_write_json_payload.go:16",
               "call_at": "internal/reviewaudit/naming_write_json_payload.go:23",
               "value": "files",
-              "use_expression": "config.Check(loader.rootModule.name, s.fset, files, \u0026info)"
+              "use_expression": "config.Check(loader.rootModule.name, s.fset, files, &info)"
             }
           }
         },
@@ -14992,7 +14992,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write_json_payload.go:44",
-                    "quote": "loader := \u0026durableTypeImports{source: g, base: fn.base, rootModule: g.nameSnapshotModule(fn),",
+                    "quote": "loader := &durableTypeImports{source: g, base: fn.base, rootModule: g.nameSnapshotModule(fn),",
                     "value": "durableTypeImports",
                     "text": "Загрузчик создан для анализа исходников durable JSON."
                   }
@@ -15012,7 +15012,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write_json_payload.go:44",
-                    "quote": "loader := \u0026durableTypeImports{source: g, base: fn.base, rootModule: g.nameSnapshotModule(fn),",
+                    "quote": "loader := &durableTypeImports{source: g, base: fn.base, rootModule: g.nameSnapshotModule(fn),",
                     "value": "durableTypeImports",
                     "text": "Возвращается загрузчик данных об импортируемых пакетах."
                   }
@@ -15143,7 +15143,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/attest.go:152",
-                    "quote": "runtimeAnalyzerIssue(entry, scope.declarations[entry.Object], symbols[entry.Object], \u0026source)",
+                    "quote": "runtimeAnalyzerIssue(entry, scope.declarations[entry.Object], symbols[entry.Object], &source)",
                     "value": "scope.declarations",
                     "text": "Подбирает назначения наблюдения, сверяя данные записей."
                   }
@@ -15459,7 +15459,7 @@
           "object": "internal/reviewaudit/naming_runtime_publication.go:107#namePublicationRun.hasReadAtDestination",
           "check": "result",
           "location": "internal/reviewaudit/naming_runtime_publication.go:108",
-          "observation": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
+          "observation": "run.Attempted && validPublicationPath(run.TemporaryPath) && validPublicationPath(run.DestinationPath) && run.TemporaryPath != run.DestinationPath && run.ReadPath == run.DestinationPath && validPublicationDigest(run.InputSHA256) && validPublicationDigest(run.ReadSHA256)",
           "result": "checked",
           "object_comparison": {
             "expected": [
@@ -15468,10 +15468,10 @@
               "At",
               "Destination"
             ],
-            "actual": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
+            "actual": "run.Attempted && validPublicationPath(run.TemporaryPath) && validPublicationPath(run.DestinationPath) && run.TemporaryPath != run.DestinationPath && run.ReadPath == run.DestinationPath && validPublicationDigest(run.InputSHA256) && validPublicationDigest(run.ReadSHA256)",
             "actual_at": "internal/reviewaudit/naming_runtime_publication.go:108",
             "proof": {
-              "expression": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
+              "expression": "run.Attempted && validPublicationPath(run.TemporaryPath) && validPublicationPath(run.DestinationPath) && run.TemporaryPath != run.DestinationPath && run.ReadPath == run.DestinationPath && validPublicationDigest(run.InputSHA256) && validPublicationDigest(run.ReadSHA256)",
               "type": "bool",
               "words": [
                 {
@@ -15519,7 +15519,7 @@
           },
           "result_evidence": {
             "word": "Read",
-            "returned": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
+            "returned": "run.Attempted && validPublicationPath(run.TemporaryPath) && validPublicationPath(run.DestinationPath) && run.TemporaryPath != run.DestinationPath && run.ReadPath == run.DestinationPath && validPublicationDigest(run.InputSHA256) && validPublicationDigest(run.ReadSHA256)",
             "return_at": "internal/reviewaudit/naming_runtime_publication.go:108",
             "consumer": "checkEvidence",
             "consumer_at": "internal/reviewaudit/naming_runtime_publication.go:94",
@@ -15646,7 +15646,7 @@
               "caller": "internal/reviewaudit/observation_failure.go:42",
               "call_at": "internal/reviewaudit/observation_failure.go:103",
               "value": "",
-              "use_expression": "applyObservationFailures(\u0026progress, observationFailures(home, scope.root, id, snapshot, progress.ObservationNeeds, failures))"
+              "use_expression": "applyObservationFailures(&progress, observationFailures(home, scope.root, id, snapshot, progress.ObservationNeeds, failures))"
             }
           }
         },
@@ -15700,7 +15700,7 @@
               "caller": "internal/reviewaudit/progress.go:12",
               "call_at": "internal/reviewaudit/progress.go:21",
               "value": "",
-              "use_expression": "applyObservationFailures(\u0026checked.state, loadObservationFailures(home, root, id, stamp, checked.state.ObservationNeeds))"
+              "use_expression": "applyObservationFailures(&checked.state, loadObservationFailures(home, root, id, stamp, checked.state.ObservationNeeds))"
             }
           }
         },
@@ -17074,10 +17074,10 @@
               "Handler",
               "Mux"
             ],
-            "actual": "ok \u0026\u0026 len(call.Args) == 0 \u0026\u0026 s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
+            "actual": "ok && len(call.Args) == 0 && s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
             "actual_at": "internal/reviewaudit/naming_assignment_handler.go:108",
             "proof": {
-              "expression": "ok \u0026\u0026 len(call.Args) == 0 \u0026\u0026 s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
+              "expression": "ok && len(call.Args) == 0 && s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
               "type": "bool",
               "words": [
                 {
@@ -17085,7 +17085,7 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/reviewaudit/naming_assignment_handler.go:108",
-                    "quote": "return ok \u0026\u0026 len(call.Args) == 0 \u0026\u0026 s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
+                    "quote": "return ok && len(call.Args) == 0 && s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
                     "value": "len(call.Args) == 0",
                     "text": "Совпадение с вызовом конструктора требует отсутствия аргументов."
                   }
@@ -17105,7 +17105,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/naming_assignment_handler.go:108",
-                    "quote": "return ok \u0026\u0026 len(call.Args) == 0 \u0026\u0026 s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
+                    "quote": "return ok && len(call.Args) == 0 && s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
                     "value": "s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
                     "text": "Флаг связывает инициализацию с конструктором стандартного mux."
                   }
@@ -17115,7 +17115,7 @@
           },
           "result_evidence": {
             "word": "Mux",
-            "returned": "ok \u0026\u0026 len(call.Args) == 0 \u0026\u0026 s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
+            "returned": "ok && len(call.Args) == 0 && s.namePackageSelector(fn, call.Fun, \"net/http\", \"NewServeMux\")",
             "return_at": "internal/reviewaudit/naming_assignment_handler.go:108",
             "consumer": "checkNameAssignmentHandler",
             "consumer_at": "internal/reviewaudit/naming_assignment_handler.go:57",
@@ -17177,10 +17177,10 @@
               "HTTP",
               "Parameter"
             ],
-            "actual": "ok \u0026\u0026 s.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+            "actual": "ok && s.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
             "actual_at": "internal/reviewaudit/naming_assignment_handler.go:207",
             "proof": {
-              "expression": "ok \u0026\u0026 s.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+              "expression": "ok && s.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
               "type": "bool",
               "words": [
                 {
@@ -17198,7 +17198,7 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/reviewaudit/naming_assignment_handler.go:207",
-                    "quote": "return ok \u0026\u0026 s.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+                    "quote": "return ok && s.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
                     "value": "s.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
                     "text": "Слот запроса должен содержать указатель на http.Request."
                   }
@@ -17218,7 +17218,7 @@
           },
           "result_evidence": {
             "word": "Parameter",
-            "returned": "ok \u0026\u0026 s.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
+            "returned": "ok && s.namePackageSelector(fn, pointer.X, \"net/http\", \"Request\")",
             "return_at": "internal/reviewaudit/naming_assignment_handler.go:207",
             "consumer": "assignmentHandlerServe",
             "consumer_at": "internal/reviewaudit/naming_assignment_handler.go:188",
@@ -17478,7 +17478,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:521",
-                    "quote": "if id, ok := child.(*ast.Ident); ok \u0026\u0026 id.Obj == binding {",
+                    "quote": "if id, ok := child.(*ast.Ident); ok && id.Obj == binding {",
                     "value": "id.Obj",
                     "text": "Сопоставление имени проводится по связи идентификатора с декларацией."
                   }
@@ -17488,7 +17488,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:521",
-                    "quote": "if id, ok := child.(*ast.Ident); ok \u0026\u0026 id.Obj == binding {",
+                    "quote": "if id, ok := child.(*ast.Ident); ok && id.Obj == binding {",
                     "value": "id.Obj == binding",
                     "text": "Для проверки присваивания нужно определить вхождение того же объекта."
                   }
@@ -17498,7 +17498,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:521",
-                    "quote": "if id, ok := child.(*ast.Ident); ok \u0026\u0026 id.Obj == binding {",
+                    "quote": "if id, ok := child.(*ast.Ident); ok && id.Obj == binding {",
                     "value": "binding",
                     "text": "Идентичность сравнивается с переданной привязкой."
                   }
@@ -17609,7 +17609,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:531",
-                    "quote": "if stmt.Pos() \u003c= from.Pos() || stmt.Pos() \u003e= to.Pos() {",
+                    "quote": "if stmt.Pos() <= from.Pos() || stmt.Pos() >= to.Pos() {",
                     "value": "stmt.Pos()",
                     "text": "Проверяется интервал между заданными операторами анализа присваивания."
                   }
@@ -17865,7 +17865,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:542",
-                    "quote": "if at == \"\" \u0026\u0026 !requireUnique {",
+                    "quote": "if at == \"\" && !requireUnique {",
                     "value": "at",
                     "text": "Место сравнивается с указанной в доказательстве ссылкой, если она задана."
                   }
@@ -17875,7 +17875,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:542",
-                    "quote": "if at == \"\" \u0026\u0026 !requireUnique {",
+                    "quote": "if at == \"\" && !requireUnique {",
                     "value": "requireUnique",
                     "text": "Неявный режим совместимости не требует единственный вызов."
                   }
@@ -17885,8 +17885,8 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:542",
-                    "quote": "if at == \"\" \u0026\u0026 !requireUnique {",
-                    "value": "at == \"\" \u0026\u0026 !requireUnique",
+                    "quote": "if at == \"\" && !requireUnique {",
+                    "value": "at == \"\" && !requireUnique",
                     "text": "Проверка экземпляра может использовать неявный выбор вызова."
                   }
                 },
@@ -18229,10 +18229,10 @@
               "Durable",
               "Source"
             ],
-            "actual": "err == nil \u0026\u0026 match",
+            "actual": "err == nil && match",
             "actual_at": "internal/reviewaudit/naming_write_json_payload.go:146",
             "proof": {
-              "expression": "err == nil \u0026\u0026 match",
+              "expression": "err == nil && match",
               "type": "bool",
               "words": [
                 {
@@ -18270,7 +18270,7 @@
           },
           "result_evidence": {
             "word": "Source",
-            "returned": "err == nil \u0026\u0026 match",
+            "returned": "err == nil && match",
             "return_at": "internal/reviewaudit/naming_write_json_payload.go:146",
             "consumer": "packageFiles",
             "consumer_at": "internal/reviewaudit/naming_write_json_payload.go:125",
@@ -18420,10 +18420,10 @@
               "durable",
               "Record"
             ],
-            "actual": "visible \u0026\u0026 scalar",
+            "actual": "visible && scalar",
             "actual_at": "internal/reviewaudit/naming_write_json_payload.go:159",
             "proof": {
-              "expression": "visible \u0026\u0026 scalar",
+              "expression": "visible && scalar",
               "type": "bool",
               "words": [
                 {
@@ -18451,7 +18451,7 @@
           },
           "result_evidence": {
             "word": "Record",
-            "returned": "visible \u0026\u0026 scalar",
+            "returned": "visible && scalar",
             "return_at": "internal/reviewaudit/naming_write_json_payload.go:159",
             "consumer": "nameDurablePayload",
             "consumer_at": "internal/reviewaudit/naming_write_json_payload.go:17",
@@ -18586,7 +18586,7 @@
               "caller": "internal/reviewaudit/naming_write_json_payload.go:149",
               "call_at": "internal/reviewaudit/naming_write_json_payload.go:158",
               "value": "scalar",
-              "use_expression": "visible \u0026\u0026 scalar"
+              "use_expression": "visible && scalar"
             }
           }
         },
@@ -18892,10 +18892,10 @@
               "Observation",
               "Hint"
             ],
-            "actual": "err == nil \u0026\u0026 version == runtimePublicationVersion",
+            "actual": "err == nil && version == runtimePublicationVersion",
             "actual_at": "internal/reviewaudit/refresh_runtime.go:119",
             "proof": {
-              "expression": "err == nil \u0026\u0026 version == runtimePublicationVersion",
+              "expression": "err == nil && version == runtimePublicationVersion",
               "type": "bool",
               "words": [
                 {
@@ -18923,8 +18923,8 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/reviewaudit/refresh_runtime.go:119",
-                    "quote": "err == nil \u0026\u0026 version == runtimePublicationVersion",
-                    "value": "err == nil \u0026\u0026 version == runtimePublicationVersion",
+                    "quote": "err == nil && version == runtimePublicationVersion",
+                    "value": "err == nil && version == runtimePublicationVersion",
                     "text": "Совпадение версии есть условие положительной предварительной проверки."
                   }
                 }
@@ -18933,7 +18933,7 @@
           },
           "result_evidence": {
             "word": "Hint",
-            "returned": "err == nil \u0026\u0026 version == runtimePublicationVersion",
+            "returned": "err == nil && version == runtimePublicationVersion",
             "return_at": "internal/reviewaudit/refresh_runtime.go:119",
             "consumer": "reopenPublicationChecks",
             "consumer_at": "internal/reviewaudit/refresh_runtime.go:51",
@@ -18956,10 +18956,10 @@
               "Publication",
               "Site"
             ],
-            "actual": "!strings.HasPrefix(at, \"base@\") \u0026\u0026 g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, \u0026WriteEvidence{WriteAt: \"base@\" + at})",
+            "actual": "!strings.HasPrefix(at, \"base@\") && g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, &WriteEvidence{WriteAt: \"base@\" + at})",
             "actual_at": "internal/reviewaudit/refresh_runtime.go:134",
             "proof": {
-              "expression": "!strings.HasPrefix(at, \"base@\") \u0026\u0026 g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, \u0026WriteEvidence{WriteAt: \"base@\" + at})",
+              "expression": "!strings.HasPrefix(at, \"base@\") && g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, &WriteEvidence{WriteAt: \"base@\" + at})",
               "type": "bool",
               "words": [
                 {
@@ -18977,8 +18977,8 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/refresh_runtime.go:134",
-                    "quote": "g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, \u0026WriteEvidence{WriteAt: \"base@\" + at})",
-                    "value": "g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, \u0026WriteEvidence{WriteAt: \"base@\" + at})",
+                    "quote": "g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, &WriteEvidence{WriteAt: \"base@\" + at})",
+                    "value": "g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, &WriteEvidence{WriteAt: \"base@\" + at})",
                     "text": "Сверяется вызов файловой публикации."
                   }
                 },
@@ -18997,7 +18997,7 @@
           },
           "result_evidence": {
             "word": "Site",
-            "returned": "!strings.HasPrefix(at, \"base@\") \u0026\u0026 g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, \u0026WriteEvidence{WriteAt: \"base@\" + at})",
+            "returned": "!strings.HasPrefix(at, \"base@\") && g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, &WriteEvidence{WriteAt: \"base@\" + at})",
             "return_at": "internal/reviewaudit/refresh_runtime.go:134",
             "consumer": "reopenPublicationChecks",
             "consumer_at": "internal/reviewaudit/refresh_runtime.go:51",
@@ -19133,7 +19133,7 @@
             "flow": {
               "caller": "internal/reviewaudit/refresh_static.go:99",
               "call_at": "internal/reviewaudit/refresh_static.go:124",
-              "use_expression": "nameOfPackage == \"\" || pkg != \"\" \u0026\u0026 pkg != nameOfPackage",
+              "use_expression": "nameOfPackage == \"\" || pkg != \"\" && pkg != nameOfPackage",
               "value": "nameOfPackage"
             }
           }
@@ -19153,7 +19153,7 @@
             "actual": "Rules",
             "actual_at": "internal/reviewaudit/refresh_static.go:155",
             "proof": {
-              "expression": "\u0026report.Rules[i]",
+              "expression": "&report.Rules[i]",
               "type": "*Rule",
               "words": [
                 {
@@ -19161,8 +19161,8 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/refresh_static.go:155",
-                    "quote": "\u0026report.Rules[i]",
-                    "value": "\u0026report.Rules[i]",
+                    "quote": "&report.Rules[i]",
+                    "value": "&report.Rules[i]",
                     "text": "Возвращённое правило используется при обновлении статического снимка."
                   }
                 },
@@ -19181,8 +19181,8 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/refresh_static.go:155",
-                    "quote": "\u0026report.Rules[i]",
-                    "value": "\u0026report.Rules[i]",
+                    "quote": "&report.Rules[i]",
+                    "value": "&report.Rules[i]",
                     "text": "Выдаётся указатель на выбранный элемент отчёта."
                   }
                 }
@@ -19191,7 +19191,7 @@
           },
           "result_evidence": {
             "word": "Rule",
-            "returned": "\u0026report.Rules[i]",
+            "returned": "&report.Rules[i]",
             "return_at": "internal/reviewaudit/refresh_static.go:155",
             "consumer": "captureStaticReview",
             "consumer_at": "internal/reviewaudit/refresh_static.go:55",
@@ -19246,8 +19246,8 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/resume.go:154",
-                    "quote": "io.ReadAll(io.LimitReader(file, 1\u003c\u003c20))",
-                    "value": "io.ReadAll(io.LimitReader(file, 1\u003c\u003c20))",
+                    "quote": "io.ReadAll(io.LimitReader(file, 1<<20))",
+                    "value": "io.ReadAll(io.LimitReader(file, 1<<20))",
                     "text": "Возвращаются прочитанные байты обычного файла."
                   }
                 }
@@ -19548,7 +19548,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/naming_applicability_write.go:450",
-                    "quote": "if name, ok := value.Fun.(*ast.Ident); ok \u0026\u0026 (name.Name == \"new\" || name.Name == \"make\") {",
+                    "quote": "if name, ok := value.Fun.(*ast.Ident); ok && (name.Name == \"new\" || name.Name == \"make\") {",
                     "value": "value.Fun",
                     "text": "Классификация относится к переданному выражению значения."
                   }
@@ -19566,7 +19566,7 @@
               "caller": "internal/reviewaudit/naming_applicability_write.go:379",
               "call_at": "internal/reviewaudit/naming_applicability_write.go:410",
               "value": "",
-              "use_expression": "trackFresh \u0026\u0026 !incoming \u0026\u0026 s.freshValue(bindings, value, parents)"
+              "use_expression": "trackFresh && !incoming && s.freshValue(bindings, value, parents)"
             }
           }
         },
@@ -19592,7 +19592,7 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/reviewaudit/naming_applicability_write.go:596",
-                    "quote": "!namePackageVariable(variable) \u0026\u0026 nameWriteValueWithoutReferences(variable.Type()) {",
+                    "quote": "!namePackageVariable(variable) && nameWriteValueWithoutReferences(variable.Type()) {",
                     "value": "nameWriteValueWithoutReferences(variable.Type())",
                     "text": "Адрес локального значения без ссылок не ведёт во внешнее хранилище."
                   }
@@ -19602,7 +19602,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/naming_applicability_write.go:595",
-                    "quote": "if _, id := target.(*ast.Ident); id \u0026\u0026 variable != nil \u0026\u0026",
+                    "quote": "if _, id := target.(*ast.Ident); id && variable != nil &&",
                     "value": "target.(*ast.Ident)",
                     "text": "Рассматривается локальное значение, от которого взят адрес."
                   }
@@ -19636,10 +19636,10 @@
               "Write",
               "Fresh"
             ],
-            "actual": "block != nil \u0026\u0026 slices.Contains(parents, ast.Node(block)) \u0026\u0026 !slices.ContainsFunc(parents, nameDelayedCall)",
+            "actual": "block != nil && slices.Contains(parents, ast.Node(block)) && !slices.ContainsFunc(parents, nameDelayedCall)",
             "actual_at": "internal/reviewaudit/naming_applicability_write.go:615",
             "proof": {
-              "expression": "block != nil \u0026\u0026 slices.Contains(parents, ast.Node(block)) \u0026\u0026 !slices.ContainsFunc(parents, nameDelayedCall)",
+              "expression": "block != nil && slices.Contains(parents, ast.Node(block)) && !slices.ContainsFunc(parents, nameDelayedCall)",
               "type": "bool",
               "words": [
                 {
@@ -19667,7 +19667,7 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/reviewaudit/naming_applicability_write.go:615",
-                    "quote": "return block != nil \u0026\u0026 slices.Contains(parents, ast.Node(block)) \u0026\u0026 !slices.ContainsFunc(parents, nameDelayedCall)",
+                    "quote": "return block != nil && slices.Contains(parents, ast.Node(block)) && !slices.ContainsFunc(parents, nameDelayedCall)",
                     "value": "slices.Contains(parents, ast.Node(block))",
                     "text": "Свежесть сохраняется внутри блока привязки вне отложенного вызова."
                   }
@@ -19677,7 +19677,7 @@
           },
           "result_evidence": {
             "word": "Fresh",
-            "returned": "block != nil \u0026\u0026 slices.Contains(parents, ast.Node(block)) \u0026\u0026 !slices.ContainsFunc(parents, nameDelayedCall)",
+            "returned": "block != nil && slices.Contains(parents, ast.Node(block)) && !slices.ContainsFunc(parents, nameDelayedCall)",
             "return_at": "internal/reviewaudit/naming_applicability_write.go:615",
             "consumer": "anonymous",
             "consumer_at": "internal/reviewaudit/naming_applicability_write.go:210",
@@ -19685,7 +19685,7 @@
               "caller": "internal/reviewaudit/naming_applicability_write.go:580",
               "call_at": "internal/reviewaudit/naming_applicability_write.go:581",
               "value": "",
-              "use_expression": "namePackageVariable(variable) || writesThroughPointer \u0026\u0026 nameWriteExternal(bindings, variable, parents)",
+              "use_expression": "namePackageVariable(variable) || writesThroughPointer && nameWriteExternal(bindings, variable, parents)",
               "forward": [
                 {
                   "return_at": "internal/reviewaudit/naming_applicability_write.go:581",
@@ -19718,7 +19718,7 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/reviewaudit/naming_applicability_write.go:623",
-                    "quote": "if selection := s.source.Selections[operand]; selection != nil \u0026\u0026 selection.Indirect() {",
+                    "quote": "if selection := s.source.Selections[operand]; selection != nil && selection.Indirect() {",
                     "value": "selection.Indirect()",
                     "text": "Выбор поля выполняется косвенно, через указатель."
                   }
@@ -19728,7 +19728,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/naming_applicability_write.go:623",
-                    "quote": "if selection := s.source.Selections[operand]; selection != nil \u0026\u0026 selection.Indirect() {",
+                    "quote": "if selection := s.source.Selections[operand]; selection != nil && selection.Indirect() {",
                     "value": "selection",
                     "text": "Способ доступа к данным определяется по связи выбора поля с типом."
                   }
@@ -19911,7 +19911,7 @@
               "caller": "internal/reviewaudit/naming_assignment_handler.go:17",
               "call_at": "internal/reviewaudit/naming_assignment_handler.go:68",
               "value": "",
-              "use_expression": "result == nil || result.Pos() \u003c= register.End() || read == nil || !scope.assignmentHandlerStorage(fn, owner, field, mux.Sel.Name, write, result)"
+              "use_expression": "result == nil || result.Pos() <= register.End() || read == nil || !scope.assignmentHandlerStorage(fn, owner, field, mux.Sel.Name, write, result)"
             }
           }
         },
@@ -20205,7 +20205,7 @@
             "actual": "NameAssignmentHandler",
             "actual_at": "internal/reviewaudit/naming_template_source.go:266",
             "proof": {
-              "expression": "\u0026NameAssignmentHandler{RegisterAt: g.templateAt(fn, register), Middleware: middleware, ServeHTTP: g.templateAt(methods[serve], methods[serve].node)}",
+              "expression": "&NameAssignmentHandler{RegisterAt: g.templateAt(fn, register), Middleware: middleware, ServeHTTP: g.templateAt(methods[serve], methods[serve].node)}",
               "type": "*NameAssignmentHandler",
               "words": [
                 {
@@ -20213,7 +20213,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_template_source.go:266",
-                    "quote": "return \u0026NameAssignmentHandler{RegisterAt: g.templateAt(fn, register), Middleware: middleware,",
+                    "quote": "return &NameAssignmentHandler{RegisterAt: g.templateAt(fn, register), Middleware: middleware,",
                     "value": "g.templateAt(fn, register)",
                     "text": "Якорь регистрации входит в шаблон доказательства."
                   }
@@ -20777,7 +20777,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write_json_durable_source.go:53",
-                    "quote": "checkName \u0026\u0026 !sameObjectName(identifierWords(builder.node.Name.Name), append(words, \"Path\")) {",
+                    "quote": "checkName && !sameObjectName(identifierWords(builder.node.Name.Name), append(words, \"Path\")) {",
                     "value": "identifierWords(builder.node.Name.Name)",
                     "text": "При сверке имени ожидаются слова соответствующего JSON-объекта и Path."
                   }
@@ -20787,7 +20787,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write_json_durable_source.go:53",
-                    "quote": "checkName \u0026\u0026 !sameObjectName(identifierWords(builder.node.Name.Name), append(words, \"Path\")) {",
+                    "quote": "checkName && !sameObjectName(identifierWords(builder.node.Name.Name), append(words, \"Path\")) {",
                     "value": "append(words, \"Path\")",
                     "text": "По назначению ожидается помощник, работающий с путём."
                   }
@@ -21115,7 +21115,7 @@
               "caller": "internal/reviewaudit/naming_write_json_durable_source.go:78",
               "call_at": "internal/reviewaudit/naming_write_json_durable_source.go:89",
               "value": "",
-              "use_expression": "s.isDurableJSONGitPathBuilder(builder, root, func(argument ast.Expr) bool { if s.object(argument) == name { return true }; joined, ok := ast.Unparen(argument).(*ast.BinaryExpr); if !ok || joined.Op != token.ADD || s.object(joined.Y) != name { return false }; prefix, ok := s.nameDurableStringConstant(joined.X); relative := prefix + filename; return ok \u0026\u0026 path.Base(relative) == filename \u0026\u0026 nameDurableFilename(relative, words, checkName) })"
+              "use_expression": "s.isDurableJSONGitPathBuilder(builder, root, func(argument ast.Expr) bool { if s.object(argument) == name { return true }; joined, ok := ast.Unparen(argument).(*ast.BinaryExpr); if !ok || joined.Op != token.ADD || s.object(joined.Y) != name { return false }; prefix, ok := s.nameDurableStringConstant(joined.X); relative := prefix + filename; return ok && path.Base(relative) == filename && nameDurableFilename(relative, words, checkName) })"
             }
           }
         },
@@ -21706,7 +21706,7 @@
             "actual": "DeleteFunc",
             "actual_at": "tools/agentctl/attest.go:316",
             "proof": {
-              "expression": "slices.DeleteFunc(slices.Clone(targets), func(target reviewaudit.RuntimeTarget) bool { return target.Observation == \"\" || len(objects) != 0 \u0026\u0026 !slices.Contains(objects, target.Object) })",
+              "expression": "slices.DeleteFunc(slices.Clone(targets), func(target reviewaudit.RuntimeTarget) bool { return target.Observation == \"\" || len(objects) != 0 && !slices.Contains(objects, target.Object) })",
               "type": "[]reviewaudit.RuntimeTarget",
               "words": [
                 {
@@ -21855,7 +21855,7 @@
               "caller": "tools/dashboard/task_audit_wait.go:11",
               "call_at": "tools/dashboard/task_audit_wait.go:18",
               "value": "status",
-              "use_expression": "\u0026status"
+              "use_expression": "&status"
             }
           }
         },
@@ -22122,7 +22122,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write_json_payload.go:179",
-                    "quote": "if timePackage != nil \u0026\u0026 node.Obj().Pkg() == timePackage \u0026\u0026 node.Obj().Name() == \"Time\" {",
+                    "quote": "if timePackage != nil && node.Obj().Pkg() == timePackage && node.Obj().Name() == \"Time\" {",
                     "value": "node.Obj().Pkg() == timePackage",
                     "text": "Снимает неопределённость только для настоящего стандартного time.Time."
                   }
@@ -22132,7 +22132,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write_json_payload.go:179",
-                    "quote": "if timePackage != nil \u0026\u0026 node.Obj().Pkg() == timePackage \u0026\u0026 node.Obj().Name() == \"Time\" {",
+                    "quote": "if timePackage != nil && node.Obj().Pkg() == timePackage && node.Obj().Name() == \"Time\" {",
                     "value": "node.Obj().Name() == \"Time\"",
                     "text": "Разрешён известный стандартный формат JSON time.Time."
                   }
@@ -22142,7 +22142,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write_json_payload.go:179",
-                    "quote": "if timePackage != nil \u0026\u0026 node.Obj().Pkg() == timePackage \u0026\u0026 node.Obj().Name() == \"Time\" {",
+                    "quote": "if timePackage != nil && node.Obj().Pkg() == timePackage && node.Obj().Name() == \"Time\" {",
                     "value": "node.Obj()",
                     "text": "Классифицируется тип поля."
                   }
@@ -22307,10 +22307,10 @@
               "Assignment",
               "Instance"
             ],
-            "actual": "statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026 !slices.ContainsFunc(write.Rhs, func(expr ast.Expr) bool { return nameAssignmentBindingIn(expr, binding) })",
+            "actual": "statement != nil && !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) && !slices.ContainsFunc(write.Rhs, func(expr ast.Expr) bool { return nameAssignmentBindingIn(expr, binding) })",
             "actual_at": "internal/reviewaudit/naming_effect.go:515",
             "proof": {
-              "expression": "statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026 !slices.ContainsFunc(write.Rhs, func(expr ast.Expr) bool { return nameAssignmentBindingIn(expr, binding) })",
+              "expression": "statement != nil && !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) && !slices.ContainsFunc(write.Rhs, func(expr ast.Expr) bool { return nameAssignmentBindingIn(expr, binding) })",
               "type": "bool",
               "words": [
                 {
@@ -22328,7 +22328,7 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:515",
-                    "quote": "return statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026",
+                    "quote": "return statement != nil && !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) &&",
                     "value": "nameAssignmentBindingUsed(fn.node.Body, statement, write, binding)",
                     "text": "Свежесть требует отсутствия промежуточного употребления."
                   }
@@ -22338,7 +22338,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:515",
-                    "quote": "return statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026",
+                    "quote": "return statement != nil && !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) &&",
                     "value": "write",
                     "text": "Ограничивает отрезок до оператора записи."
                   }
@@ -22348,7 +22348,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/naming_effect.go:515",
-                    "quote": "return statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026",
+                    "quote": "return statement != nil && !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) &&",
                     "value": "binding",
                     "text": "Рассматривается связанный объект экземпляра."
                   }
@@ -22358,7 +22358,7 @@
           },
           "result_evidence": {
             "word": "Instance",
-            "returned": "statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026 !slices.ContainsFunc(write.Rhs, func(expr ast.Expr) bool { return nameAssignmentBindingIn(expr, binding) })",
+            "returned": "statement != nil && !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) && !slices.ContainsFunc(write.Rhs, func(expr ast.Expr) bool { return nameAssignmentBindingIn(expr, binding) })",
             "return_at": "internal/reviewaudit/naming_effect.go:515",
             "consumer": "checkNameAssignmentHandler",
             "consumer_at": "internal/reviewaudit/naming_assignment_handler.go:23",
@@ -22385,7 +22385,7 @@
             "actual": "Evidence",
             "actual_at": "internal/reviewaudit/naming_template_source.go:137",
             "proof": {
-              "expression": "Evidence{Object: object, Check: \"writes\", Result: \"checked\", Location: writeAt, Observation: \"Исходная запись сериализуется в JSON и сохраняется по построенному пути с проверкой ошибок и синхронизацией.\", ObjectComparison: \u0026NameObjectComparison{Expected: expected, Actual: input.Name, ActualAt: encodeAt, Proof: proof}, WriteEvidence: \u0026WriteEvidence{Word: \u0026word, Target: path, Value: data.Name, WriteAt: writeAt, Calls: calls, File: \u0026NameFileWrite{Path: path, Role: \"content\", PayloadAt: g.templateAt(entry, payload.Decl.(*ast.Field)), EncodeAt: encodeAt, TemporaryAt: g.templateAt(writer, temporary)}}}",
+              "expression": "Evidence{Object: object, Check: \"writes\", Result: \"checked\", Location: writeAt, Observation: \"Исходная запись сериализуется в JSON и сохраняется по построенному пути с проверкой ошибок и синхронизацией.\", ObjectComparison: &NameObjectComparison{Expected: expected, Actual: input.Name, ActualAt: encodeAt, Proof: proof}, WriteEvidence: &WriteEvidence{Word: &word, Target: path, Value: data.Name, WriteAt: writeAt, Calls: calls, File: &NameFileWrite{Path: path, Role: \"content\", PayloadAt: g.templateAt(entry, payload.Decl.(*ast.Field)), EncodeAt: encodeAt, TemporaryAt: g.templateAt(writer, temporary)}}}",
               "type": "Evidence",
               "words": [
                 {
@@ -22431,7 +22431,7 @@
               "caller": "internal/reviewaudit/naming_template_source.go:12",
               "call_at": "internal/reviewaudit/naming_template_source.go:40",
               "value": "candidate",
-              "use_expression": "checkNameEntryFromSource(candidate, declaration, words, \u0026source)"
+              "use_expression": "checkNameEntryFromSource(candidate, declaration, words, &source)"
             }
           }
         },
@@ -22485,7 +22485,7 @@
               "caller": "internal/reviewaudit/naming_template_source.go:12",
               "call_at": "internal/reviewaudit/naming_template_source.go:46",
               "value": "",
-              "use_expression": "g.assignmentTemplate(fn, entry.Object, words, kind, \u0026source)"
+              "use_expression": "g.assignmentTemplate(fn, entry.Object, words, kind, &source)"
             }
           }
         },
@@ -25215,7 +25215,7 @@
                   },
                   {
                     "parameter": "write",
-                    "argument": "\u0026WriteEvidence{WriteAt: \"base@\" + at}"
+                    "argument": "&WriteEvidence{WriteAt: \"base@\" + at}"
                   }
                 ]
               },
@@ -25637,7 +25637,7 @@
                   },
                   {
                     "parameter": "source",
-                    "argument": "\u0026source"
+                    "argument": "&source"
                   }
                 ]
               },
@@ -26146,7 +26146,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write.go:26",
-                    "quote": "if call, ok := node.(*ast.CallExpr); ok \u0026\u0026 g.fset.Position(call.Pos()).Line == line \u0026\u0026",
+                    "quote": "if call, ok := node.(*ast.CallExpr); ok && g.fset.Position(call.Pos()).Line == line &&",
                     "value": "line",
                     "text": "Вызов сверяется с местом в доказательстве имени."
                   }
@@ -26176,7 +26176,7 @@
                   "role": "condition",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write.go:26",
-                    "quote": "if call, ok := node.(*ast.CallExpr); ok \u0026\u0026 g.fset.Position(call.Pos()).Line == line \u0026\u0026",
+                    "quote": "if call, ok := node.(*ast.CallExpr); ok && g.fset.Position(call.Pos()).Line == line &&",
                     "value": "g.fset.Position(call.Pos()).Line == line",
                     "text": "Классификация относится к заданной строке."
                   }
@@ -26194,7 +26194,7 @@
               "caller": "internal/reviewaudit/refresh_runtime.go:122",
               "call_at": "internal/reviewaudit/refresh_runtime.go:134",
               "value": "",
-              "use_expression": "!strings.HasPrefix(at, \"base@\") \u0026\u0026 g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, \u0026WriteEvidence{WriteAt: \"base@\" + at})"
+              "use_expression": "!strings.HasPrefix(at, \"base@\") && g.nameHardLinkAt(\"base@\"+target.Location, target.Symbol, &WriteEvidence{WriteAt: \"base@\" + at})"
             }
           }
         },
@@ -26252,7 +26252,7 @@
             "actual": "nameAnalyzerIssue",
             "actual_at": "internal/reviewaudit/naming_write.go:204",
             "proof": {
-              "expression": "\u0026nameAnalyzerIssue{code: runtimeHardLinkObservation, at: at, message: \"Статическая проверка назначения os.Link не устанавливает эффект публикации.\", next: \"Нужно независимое наблюдение: прочитать конечный файл после удаления временного имени и проверить отказ на занятом пути с сохранением прежних байтов.\"}",
+              "expression": "&nameAnalyzerIssue{code: runtimeHardLinkObservation, at: at, message: \"Статическая проверка назначения os.Link не устанавливает эффект публикации.\", next: \"Нужно независимое наблюдение: прочитать конечный файл после удаления временного имени и проверить отказ на занятом пути с сохранением прежних байтов.\"}",
               "type": "*nameAnalyzerIssue",
               "words": [
                 {
@@ -26260,7 +26260,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write.go:204",
-                    "quote": "return \u0026nameAnalyzerIssue{",
+                    "quote": "return &nameAnalyzerIssue{",
                     "value": "nameAnalyzerIssue",
                     "text": "Исходный тип относится к проверке имени."
                   }
@@ -26280,7 +26280,7 @@
                   "role": "source",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write.go:204",
-                    "quote": "return \u0026nameAnalyzerIssue{",
+                    "quote": "return &nameAnalyzerIssue{",
                     "value": "nameAnalyzerIssue",
                     "text": "Диагностика относится к статическому анализатору."
                   }
@@ -26290,7 +26290,7 @@
                   "role": "object",
                   "fact": {
                     "location": "internal/reviewaudit/naming_write.go:204",
-                    "quote": "return \u0026nameAnalyzerIssue{",
+                    "quote": "return &nameAnalyzerIssue{",
                     "value": "nameAnalyzerIssue",
                     "text": "Структура возвращается со строкой операции и следующим действием."
                   }
@@ -28205,7 +28205,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/coverage.go:459",
-                    "quote": "issues = append(issues, \u0026objectResultsIssue{rule: rule.ID, actual: rule.Result, expected: result})",
+                    "quote": "issues = append(issues, &objectResultsIssue{rule: rule.ID, actual: rule.Result, expected: result})",
                     "value": "result",
                     "text": "При несовпадении правила с доказательствами добавляется ошибка."
                   }
@@ -28246,7 +28246,7 @@
             "actual": "staticReviewSnapshot",
             "actual_at": "internal/reviewaudit/refresh_static.go:93",
             "proof": {
-              "expression": "\u0026staticReviewSnapshot{Checker: checker, Config: digest(string(config)), Head: report.HeadSHA, Code: report.CodeHash, Packages: packages}",
+              "expression": "&staticReviewSnapshot{Checker: checker, Config: digest(string(config)), Head: report.HeadSHA, Code: report.CodeHash, Packages: packages}",
               "type": "*staticReviewSnapshot",
               "words": [
                 {
@@ -28284,7 +28284,7 @@
           },
           "result_evidence": {
             "word": "Review",
-            "returned": "\u0026staticReviewSnapshot{Checker: checker, Config: digest(string(config)), Head: report.HeadSHA, Code: report.CodeHash, Packages: packages}",
+            "returned": "&staticReviewSnapshot{Checker: checker, Config: digest(string(config)), Head: report.HeadSHA, Code: report.CodeHash, Packages: packages}",
             "return_at": "internal/reviewaudit/refresh_static.go:93",
             "consumer_at": "internal/reviewaudit/audit.go:207",
             "consumer": "CreateWithRequest присваивает результат полю r.StaticReview, архивируемому и записываемому в JSON отчёта."
@@ -28482,7 +28482,7 @@
             "actual": "AuditWait",
             "actual_at": "tools/taskctl/reviewresume.go:275",
             "proof": {
-              "expression": "\u0026taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, ReportDigest: audit.WaitReportDigest, Status: taskstate.AuditWaitStatus{Rule: strings.TrimPrefix(need.Rule, \"common-style:\"), Object: target.Object, Check: target.Check, Reason: need.Message, Next: fmt.Sprintf(\"После восстановления наблюдателя выполните agentctl attest %s --required.\", id), Closed: p.Closed, TargetsTotal: p.TargetsTotal, AnalyzerLimitedChecks: p.AnalyzerLimitedChecks}}",
+              "expression": "&taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, ReportDigest: audit.WaitReportDigest, Status: taskstate.AuditWaitStatus{Rule: strings.TrimPrefix(need.Rule, \"common-style:\"), Object: target.Object, Check: target.Check, Reason: need.Message, Next: fmt.Sprintf(\"После восстановления наблюдателя выполните agentctl attest %s --required.\", id), Closed: p.Closed, TargetsTotal: p.TargetsTotal, AnalyzerLimitedChecks: p.AnalyzerLimitedChecks}}",
               "type": "*taskstate.AuditWait",
               "words": [
                 {
@@ -28510,7 +28510,7 @@
           },
           "result_evidence": {
             "word": "Wait",
-            "returned": "\u0026taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, ReportDigest: audit.WaitReportDigest, Status: taskstate.AuditWaitStatus{Rule: strings.TrimPrefix(need.Rule, \"common-style:\"), Object: target.Object, Check: target.Check, Reason: need.Message, Next: fmt.Sprintf(\"После восстановления наблюдателя выполните agentctl attest %s --required.\", id), Closed: p.Closed, TargetsTotal: p.TargetsTotal, AnalyzerLimitedChecks: p.AnalyzerLimitedChecks}}",
+            "returned": "&taskstate.AuditWait{Tree: tree, Head: p.HeadSHA, ReportDigest: audit.WaitReportDigest, Status: taskstate.AuditWaitStatus{Rule: strings.TrimPrefix(need.Rule, \"common-style:\"), Object: target.Object, Check: target.Check, Reason: need.Message, Next: fmt.Sprintf(\"После восстановления наблюдателя выполните agentctl attest %s --required.\", id), Closed: p.Closed, TargetsTotal: p.TargetsTotal, AnalyzerLimitedChecks: p.AnalyzerLimitedChecks}}",
             "return_at": "tools/taskctl/reviewresume.go:275",
             "consumer_at": "tools/taskctl/reviewresume.go:216",
             "consumer": "resumeAudit сохраняет AuditWait в attempts, затем reviewResumeForOwner сохраняет state."
@@ -28764,7 +28764,7 @@
             "flow": {
               "caller": "internal/reviewaudit/resume.go:161",
               "call_at": "internal/reviewaudit/resume.go:167",
-              "use_expression": "!errors.As(issue.err, \u0026limit) || limit.at == \"\" || !onlyNameAnalyzerBlockers(issue.key.check, issue.err)"
+              "use_expression": "!errors.As(issue.err, &limit) || limit.at == \"\" || !onlyNameAnalyzerBlockers(issue.key.check, issue.err)"
             }
           }
         },
@@ -28802,7 +28802,7 @@
                   "role": "context",
                   "fact": {
                     "location": "internal/reviewaudit/record.go:184",
-                    "quote": "result.Progress = \u0026checked.state",
+                    "quote": "result.Progress = &checked.state",
                     "value": "checked.state",
                     "text": "Состояние включает подпроверки имён."
                   }
@@ -33325,7 +33325,7 @@
                   },
                   {
                     "parameter": "source",
-                    "argument": "\u0026source"
+                    "argument": "&source"
                   }
                 ]
               },
@@ -33494,7 +33494,7 @@
                   },
                   {
                     "parameter": "source",
-                    "argument": "\u0026source"
+                    "argument": "&source"
                   }
                 ]
               },
@@ -33704,7 +33704,7 @@
                   },
                   {
                     "parameter": "source",
-                    "argument": "\u0026source"
+                    "argument": "&source"
                   }
                 ]
               },
@@ -33875,7 +33875,7 @@
             "facts": [
               {
                 "location": "internal/reviewaudit/naming_applicability_write.go:206",
-                "quote": "if variable == nil || !called \u0026\u0026 bindings.isLocalVariadicSlot(variable, target) {",
+                "quote": "if variable == nil || !called && bindings.isLocalVariadicSlot(variable, target) {",
                 "text": "Предикат подтверждает прямой индекс именованного вариадического среза с локальным основанием. checkTargets использует его, чтобы присваивание слоту не считалось изменением памяти вызывающего."
               }
             ]
@@ -33974,7 +33974,7 @@
             "facts": [
               {
                 "location": "internal/reviewaudit/progress.go:188",
-                "quote": "fmt.Fprintf(\u0026out, \"  %s / %s -\u003e %s %s\\n\", oneLine(goal), blocker.Check, blocker.Message, blocker.Next)",
+                "quote": "fmt.Fprintf(&out, \"  %s / %s -> %s %s\\n\", oneLine(goal), blocker.Check, blocker.Message, blocker.Next)",
                 "text": "Первый возвращаемый ключ цели относится к ограничению анализатора вне уже показанного файла. String печатает этот ключ вместе с причиной только при found."
               }
             ]
@@ -34347,7 +34347,7 @@
             "actual": "Status",
             "actual_at": "tools/dashboard/task_audit_wait.go:31",
             "proof": {
-              "expression": "\u0026wait.Status",
+              "expression": "&wait.Status",
               "type": "*taskstate.AuditWaitStatus",
               "words": [
                 {
@@ -34355,8 +34355,8 @@
                   "role": "context",
                   "fact": {
                     "location": "tools/dashboard/task_audit_wait.go:31",
-                    "quote": "return \u0026wait.Status",
-                    "value": "\u0026wait.Status",
+                    "quote": "return &wait.Status",
+                    "value": "&wait.Status",
                     "text": "Возвращает статус текущего ожидания. Обработчик присваивает его AuditWait строки и включает строку в JSON, откуда карточка читает причину."
                   }
                 },
@@ -34365,8 +34365,8 @@
                   "role": "context",
                   "fact": {
                     "location": "tools/dashboard/task_audit_wait.go:31",
-                    "quote": "return \u0026wait.Status",
-                    "value": "\u0026wait.Status",
+                    "quote": "return &wait.Status",
+                    "value": "&wait.Status",
                     "text": "Возвращает статус текущего ожидания. Обработчик присваивает его AuditWait строки и включает строку в JSON, откуда карточка читает причину."
                   }
                 },
@@ -34375,8 +34375,8 @@
                   "role": "object",
                   "fact": {
                     "location": "tools/dashboard/task_audit_wait.go:31",
-                    "quote": "return \u0026wait.Status",
-                    "value": "\u0026wait.Status",
+                    "quote": "return &wait.Status",
+                    "value": "&wait.Status",
                     "text": "Возвращает статус текущего ожидания. Обработчик присваивает его AuditWait строки и включает строку в JSON, откуда карточка читает причину."
                   }
                 }
@@ -34385,7 +34385,7 @@
           },
           "result_evidence": {
             "word": "Wait",
-            "returned": "\u0026wait.Status",
+            "returned": "&wait.Status",
             "return_at": "tools/dashboard/task_audit_wait.go:31",
             "consumer": "Возвращает статус текущего ожидания. Обработчик присваивает его AuditWait строки и включает строку в JSON, откуда карточка читает причину.",
             "consumer_at": "tools/dashboard/tasks.go:895",
@@ -34688,7 +34688,7 @@
             "actual": "Evidence",
             "actual_at": "internal/reviewaudit/naming_assignment_new_test.go:28",
             "proof": {
-              "expression": "Evidence{\n\t\tCheck: \"writes\", Result: \"checked\", Object: at(\"func New\") + \"#New\", Location: writeAt,\n\t\tObservation: \"Конструктор записывает значение, потребитель читает его из результата.\",\n\t\tObjectComparison: \u0026NameObjectComparison{\n\t\t\tExpected: []string{}, NoExpectationReason: \"Имя New не называет поле записи.\",\n\t\t\tActual: \"value\", ActualAt: writeAt,\n\t\t\tProof: \u0026NameObjectProof{Expression: \"store.value\", Words: []NameProofWord{},\n\t\t\t\tAssignment: \u0026NameAssignmentWrite{\n\t\t\t\t\tWrites: []NameAssignmentSite{{At: writeAt, Target: \"store.value\", Value: \"value\"}},\n\t\t\t\t\tUse:    NameCodeUse{Declaration: at(\"func consume\"), At: at(\"return \" + read), Expression: read},\n\t\t\t\t}},\n\t\t},\n\t\tWriteEvidence: \u0026WriteEvidence{Word: \u0026word, Target: \"store.value\", Value: \"value\", WriteAt: writeAt},\n\t}",
+              "expression": "Evidence{\n\t\tCheck: \"writes\", Result: \"checked\", Object: at(\"func New\") + \"#New\", Location: writeAt,\n\t\tObservation: \"Конструктор записывает значение, потребитель читает его из результата.\",\n\t\tObjectComparison: &NameObjectComparison{\n\t\t\tExpected: []string{}, NoExpectationReason: \"Имя New не называет поле записи.\",\n\t\t\tActual: \"value\", ActualAt: writeAt,\n\t\t\tProof: &NameObjectProof{Expression: \"store.value\", Words: []NameProofWord{},\n\t\t\t\tAssignment: &NameAssignmentWrite{\n\t\t\t\t\tWrites: []NameAssignmentSite{{At: writeAt, Target: \"store.value\", Value: \"value\"}},\n\t\t\t\t\tUse:    NameCodeUse{Declaration: at(\"func consume\"), At: at(\"return \" + read), Expression: read},\n\t\t\t\t}},\n\t\t},\n\t\tWriteEvidence: &WriteEvidence{Word: &word, Target: \"store.value\", Value: \"value\", WriteAt: writeAt},\n\t}",
               "type": "Evidence",
               "words": [
                 {
@@ -34726,7 +34726,7 @@
           },
           "result_evidence": {
             "word": "Entry",
-            "returned": "Evidence{\n\t\tCheck: \"writes\", Result: \"checked\", Object: at(\"func New\") + \"#New\", Location: writeAt,\n\t\tObservation: \"Конструктор записывает значение, потребитель читает его из результата.\",\n\t\tObjectComparison: \u0026NameObjectComparison{\n\t\t\tExpected: []string{}, NoExpectationReason: \"Имя New не называет поле записи.\",\n\t\t\tActual: \"value\", ActualAt: writeAt,\n\t\t\tProof: \u0026NameObjectProof{Expression: \"store.value\", Words: []NameProofWord{},\n\t\t\t\tAssignment: \u0026NameAssignmentWrite{\n\t\t\t\t\tWrites: []NameAssignmentSite{{At: writeAt, Target: \"store.value\", Value: \"value\"}},\n\t\t\t\t\tUse:    NameCodeUse{Declaration: at(\"func consume\"), At: at(\"return \" + read), Expression: read},\n\t\t\t\t}},\n\t\t},\n\t\tWriteEvidence: \u0026WriteEvidence{Word: \u0026word, Target: \"store.value\", Value: \"value\", WriteAt: writeAt},\n\t}",
+            "returned": "Evidence{\n\t\tCheck: \"writes\", Result: \"checked\", Object: at(\"func New\") + \"#New\", Location: writeAt,\n\t\tObservation: \"Конструктор записывает значение, потребитель читает его из результата.\",\n\t\tObjectComparison: &NameObjectComparison{\n\t\t\tExpected: []string{}, NoExpectationReason: \"Имя New не называет поле записи.\",\n\t\t\tActual: \"value\", ActualAt: writeAt,\n\t\t\tProof: &NameObjectProof{Expression: \"store.value\", Words: []NameProofWord{},\n\t\t\t\tAssignment: &NameAssignmentWrite{\n\t\t\t\t\tWrites: []NameAssignmentSite{{At: writeAt, Target: \"store.value\", Value: \"value\"}},\n\t\t\t\t\tUse:    NameCodeUse{Declaration: at(\"func consume\"), At: at(\"return \" + read), Expression: read},\n\t\t\t\t}},\n\t\t},\n\t\tWriteEvidence: &WriteEvidence{Word: &word, Target: \"store.value\", Value: \"value\", WriteAt: writeAt},\n\t}",
             "return_at": "internal/reviewaudit/naming_assignment_new_test.go:28",
             "consumer": "Воспроизводимое Evidence содержит факт записи нового экземпляра и чтение у потребителя. Тест передаёт полученную структуру в checkNameEntry и проверяет значение на исходнике конструктора.",
             "consumer_at": "internal/reviewaudit/naming_assignment_new_test.go:47",
@@ -37023,7 +37023,8 @@
       "id": "common-style:STYLE-002",
       "result": "checked",
       "source": "common-style",
-      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты."
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
+      "reason": "Назначение помощников и фактические эффекты сверены по изменениям привязок, независимому наблюдению и форматированию статуса. Исправлена мутация входной тестовой записи и описана повторная проверка подписи при обновлении карточки."
     },
     {
       "applicability": "applicable",
@@ -37382,7 +37383,8 @@
       "id": "common-style:STYLE-005",
       "result": "checked",
       "source": "common-style",
-      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста."
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста.",
+      "reason": "Сверены области видимости изменённых имён. Поля межпакетного состояния теперь различают дайджест отчёта и отпечаток политики. Короткие локальные имена проверены в пределах их функции или блока."
     },
     {
       "applicability": "applicable",
@@ -40131,7 +40133,8 @@
       "id": "common-style:STYLE-007",
       "result": "checked",
       "source": "common-style",
-      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации."
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации.",
+      "reason": "Прослежены потребители всех изменённых результатов, включая подготовку долговечного JSON, обновление и архивацию отчёта, состояние ожидания и тестовые фикстуры. Отдельные результаты используются или следуют стандартному контракту Go."
     },
     {
       "applicability": "applicable",
@@ -41004,7 +41007,7 @@
             "claim": [
               {
                 "location": "internal/reviewaudit/naming_applicability_write.go:416",
-                "text": "При c, c.hits = \u0026cache{}, 1 сначала идёт проверка целей записи, а изменения, вычисленные из RHS, применяются отдельным проходом после сбора всех значений.",
+                "text": "При c, c.hits = &cache{}, 1 сначала идёт проверка целей записи, а изменения, вычисленные из RHS, применяются отдельным проходом после сбора всех значений.",
                 "quote": "Go evaluates the locations of the left-hand operands and the right-hand values before any rebinding takes effect.",
                 "value": "range changes",
                 "verdict": "checked"
@@ -41236,7 +41239,7 @@
                 "location": "internal/reviewaudit/naming_template_source.go:41",
                 "text": "Для durable_json кандидат принимается только после checkNameEntry. Ветка присваивания также проверяет составленное доказательство перед возвратом.",
                 "quote": "nameTemplateFromSource fills a candidate only if the regular validator accepts it.",
-                "value": "checkNameEntryFromSource(candidate, declaration, words, \u0026source)",
+                "value": "checkNameEntryFromSource(candidate, declaration, words, &source)",
                 "verdict": "checked"
               },
               {
@@ -41291,7 +41294,7 @@
                 "location": "internal/reviewaudit/naming_write_json_durable.go:20",
                 "text": "Вход может быть одной прямой последовательностью или оболочкой из трёх инструкций с одним возвратом вызова. Дальнейшая проверка выбирает шаги по позициям, включая одну JSON-сериализацию и отдельный выход по её ошибке.",
                 "quote": "Фиксированный порядок шагов позволяет проследить значения без анализа произвольных ветвлений и повторных присваиваний.",
-                "value": "!direct \u0026\u0026 !forwarded",
+                "value": "!direct && !forwarded",
                 "verdict": "checked"
               }
             ],
@@ -41384,7 +41387,7 @@
                 "location": "internal/reviewaudit/record.go:184",
                 "text": "Progress вычисляется по всему текущему STYLE-001. Записи с распознанным ограничением сохраняются открытыми, а отсутствующие или отклонённые строки вне партии остаются в том же прогрессе.",
                 "quote": "Rows requiring independent observation remain open in Progress alongside missing or rejected evidence outside the submission.",
-                "value": "result.Progress = \u0026checked.state",
+                "value": "result.Progress = &checked.state",
                 "verdict": "checked"
               }
             ],
@@ -41587,7 +41590,7 @@
                 "location": "internal/reviewaudit/template.go:56",
                 "text": "Для проверок, требующих факты, используется штатная структура Evidence с теми же ролями, что потребует читатель аудита.",
                 "quote": "EvidenceTemplates returns examples that use the same types as the audit reader.",
-                "value": "fillFactTemplate(id, \u0026entry, entryKind)",
+                "value": "fillFactTemplate(id, &entry, entryKind)",
                 "verdict": "checked"
               },
               {
@@ -41989,7 +41992,7 @@
                 "location": "tools/agentctl/main.go:592",
                 "text": "Четыре позиции для другого условия дают отказ с лишним аргументом. Для hour оставшиеся части склеиваются на строке 595 до разбора срока.",
                 "quote": "Четвёртое слово бывает только у часа: дату и время человек пишет через пробел и без кавычек.",
-                "value": "len(pos) == 4 \u0026\u0026 pos[1] != waitHour",
+                "value": "len(pos) == 4 && pos[1] != waitHour",
                 "verdict": "checked"
               }
             ],
@@ -42099,7 +42102,7 @@
                 "location": "tools/dashboard/tasks.go:828",
                 "text": "На непосредственной исторической базе до исправления 374b8dd10 любой отказ dep list приводил к 502 перед веткой закрытия. В базе DK-1839 этот старый дефект уже исправлен.",
                 "quote": "Прежде такой рассинхрон бинарей отдавал 502 (ревью).",
-                "value": "err != nil \u0026\u0026 row.Closed == \"\"",
+                "value": "err != nil && row.Closed == \"\"",
                 "verdict": "checked"
               }
             ],
@@ -42202,7 +42205,7 @@
                 "location": "tools/dashboard/tasks.go:892",
                 "text": "Хендлер получает w через waitLookup и выдаёт его в JSON строки. Клиент использует row.waiting для условия и вопроса в чипе, панель сохраняет то же поле в st.wait.",
                 "quote": "Ожидание человека едет и сюда: врезка панели чата берёт вопрос и срок с той же строки, что и чип на карточке, а не вторым разбором признака.",
-                "value": "row.Waiting = \u0026w",
+                "value": "row.Waiting = &w",
                 "verdict": "checked"
               }
             ],
@@ -42374,7 +42377,7 @@
                 "location": "tools/dashboard/static/app.js:1348",
                 "text": "Ветка закрытого этапа с отсутствующей головой использует тот же слот под степпером и то же действие. При наличии AuditWait политика этого места отдаёт приоритет статусу наблюдения.",
                 "quote": "Подсказка под степпером у обоих одна.",
-                "value": "stageClosed(row) \u0026\u0026 row.stage_head",
+                "value": "stageClosed(row) && row.stage_head",
                 "verdict": "checked"
               }
             ],
@@ -42398,7 +42401,7 @@
                 "location": "tools/dashboard/task_audit_wait.go:31",
                 "text": "Из служебной записи wait берётся только публичная часть Status.",
                 "quote": "AuditWaitStatus is the part of the wait state shown on the task screen.",
-                "value": "\u0026wait.Status",
+                "value": "&wait.Status",
                 "verdict": "checked"
               }
             ],
@@ -42453,7 +42456,7 @@
                 "location": "internal/reviewaudit/naming_runtime_publication.go:181",
                 "text": "Исходник из Git помещён в frozen.cache и разбирается как body; слова сверяются по этому же cache.",
                 "quote": "Parse and check the words against the same immutable blob.",
-                "value": "\u0026frozen",
+                "value": "&frozen",
                 "verdict": "checked"
               }
             ],
@@ -42903,7 +42906,7 @@
                 "location": "internal/reviewaudit/observation_failure.go:63",
                 "text": "Новый отказ записывается только для открытого назначения с тем же снимком и политикой.",
                 "quote": "RecordObservationFailure updates local diagnostics for an open assignment.",
-                "value": "code != \"\" \u0026\u0026 !current",
+                "value": "code != \"\" && !current",
                 "verdict": "checked"
               },
               {
@@ -44768,7 +44771,7 @@
       "reason": "Исправления подтверждены красными и зелёными прогонами на различающих входах.",
       "result": "checked",
       "source": "common-tests",
-      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- \u003cкоманда теста\u003e` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
     },
     {
       "applicability": "applicable",
@@ -45762,7 +45765,7 @@
               {
                 "location": "internal/reviewaudit/refresh_test.go:214",
                 "text": "Утверждение к проверяемому исходу.",
-                "quote": "if clean := findTargetRule(t, \u0026cleanReport, namingRule); !reflect.DeepEqual(clean.Evidence, rule.Evidence) {"
+                "quote": "if clean := findTargetRule(t, &cleanReport, namingRule); !reflect.DeepEqual(clean.Evidence, rule.Evidence) {"
               }
             ],
             "boundary": [
@@ -45791,7 +45794,7 @@
               {
                 "location": "internal/reviewaudit/refresh_test.go:214",
                 "text": "Единственное утверждение этого контрпримера.",
-                "quote": "if clean := findTargetRule(t, \u0026cleanReport, namingRule); !reflect.DeepEqual(clean.Evidence, rule.Evidence) {",
+                "quote": "if clean := findTargetRule(t, &cleanReport, namingRule); !reflect.DeepEqual(clean.Evidence, rule.Evidence) {",
                 "related": "internal/reviewaudit/refresh_test.go:173"
               }
             ],
@@ -46241,7 +46244,7 @@
       "reason": "Новая проекция включается в существующий ответ карточки.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -\u003e runProc (`tools/dashboard/tasks.go`)."
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`)."
     },
     {
       "applicability": "not_applicable",
@@ -46390,7 +46393,7 @@
       "reason": "Перенос нового домена не требуется, расширен существующий статус задач.",
       "result": "checked",
       "source": "project-architecture",
-      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/\u003cдомен\u003e/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах."
     },
     {
       "applicability": "not_applicable",
@@ -46524,7 +46527,7 @@
       "reason": "Тесты размещены у соответствующих модулей.",
       "result": "checked",
       "source": "project-style",
-      "text": "- Тест лежит рядом с модулем. Имя `\u003cмодуль\u003e_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет."
     },
     {
       "applicability": "applicable",

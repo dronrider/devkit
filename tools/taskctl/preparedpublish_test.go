@@ -16,7 +16,7 @@ import (
 	"github.com/dronrider/devkit/internal/drafttx"
 )
 
-func applyPublicationFixture(t *testing.T, title string) (string, string, preparedView, preparedChatAnswer, []byte) {
+func concurrentPublicationFixture(t *testing.T, title string) (string, string, preparedView, preparedChatAnswer, []byte) {
 	t.Helper()
 	root := setup(t)
 	gitSetup(t, root)
@@ -73,7 +73,13 @@ func applyPublicationFixture(t *testing.T, title string) (string, string, prepar
 	if _, err = cmdPreparedChatAsk(root, source, nil, askDeps{Main: root}, func(string) string { return "" }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = cmdPreparedChatAnswer(root, source, input, CommitOpts{}); err != nil {
+	return root, remote, view, a, input
+}
+
+func applyPublicationFixture(t *testing.T, title string) (string, string, preparedView, preparedChatAnswer, []byte) {
+	t.Helper()
+	root, remote, view, a, input := concurrentPublicationFixture(t, title)
+	if _, err := cmdPreparedChatAnswer(root, a.Snapshots[0].Source, input, CommitOpts{}); err != nil {
 		t.Fatal(err)
 	}
 	return root, remote, view, a, input
@@ -441,7 +447,12 @@ func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); _ = cmd.Wait() }()
+	defer func() {
+		if cmd.ProcessState == nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		}
+	}()
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		if _, err := os.Stat(marker); err == nil {
@@ -482,7 +493,7 @@ func TestCommitRepeatedAnswerCleanupFailure(t *testing.T) {
 }
 
 func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
-	for _, mode := range []string{"timeout", "log"} {
+	for _, mode := range []string{"timeout", "log", "cancel", "unavailable"} {
 		t.Run(mode, func(t *testing.T) {
 			root, remote, _, answer, input := applyPublicationFixture(t, "исходник")
 			before := gitOut(t, root, "rev-parse", "HEAD")
@@ -491,6 +502,7 @@ func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			gitOut(t, root, "add", "unrelated.txt")
+			originalPath := os.Getenv("PATH")
 			if mode == "timeout" {
 				writeHook(t, root, "post-commit", "#!/bin/sh\nsleep 3\n")
 				t.Setenv("DEVKIT_GIT_TIMEOUT", "1s")
@@ -502,6 +514,12 @@ func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 				bindir := t.TempDir()
 				marker := filepath.Join(bindir, "failed")
 				script := "#!/bin/sh\nif [ \"$1\" = -C ] && [ \"$3\" = log ] && [ ! -e '" + marker + "' ]; then touch '" + marker + "'; echo transient-log-failure >&2; exit 1; fi\nexec '" + gitPath + "' \"$@\"\n"
+				if mode == "cancel" {
+					script = strings.Replace(script, "echo transient-log-failure >&2; exit 1;", "kill -INT \"$PPID\";", 1)
+				}
+				if mode == "unavailable" {
+					script = strings.Replace(script, "exec '", "if test -e '"+marker+"' && test \"$3\" = rev-parse; then echo unavailable >&2; exit 1; fi\nexec '", 1)
+				}
 				if err := os.WriteFile(filepath.Join(bindir, "git"), []byte(script), 0755); err != nil {
 					t.Fatal(err)
 				}
@@ -509,6 +527,16 @@ func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 			}
 			opts := CommitOpts{Msg: "docs(tasks): XR-008 retry", Push: true}
 			_, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts)
+			t.Setenv("PATH", originalPath)
+			if gitOut(t, remote, "rev-parse", "main") != before {
+				t.Fatal("unexpected push after interrupted commit")
+			}
+			if mode == "unavailable" {
+				if err == nil || !strings.Contains(err.Error(), "неизвестно") || !strings.Contains(err.Error(), "transient-log-failure") || !strings.Contains(err.Error(), "unavailable") {
+					t.Fatalf("missing verification failure: %v", err)
+				}
+				return
+			}
 			if err == nil || !strings.Contains(err.Error(), "индекс обновлён") || strings.Contains(err.Error(), "Руками:") {
 				t.Fatalf("unexpected first error: %v", err)
 			}
@@ -549,66 +577,6 @@ func TestCommitRepeatedAnswerDoesNotRemoveReplacedLock(t *testing.T) {
 	if err != nil || string(got) != "foreign" {
 		t.Fatalf("foreign lock lost: %q %v", got, err)
 	}
-}
-
-func concurrentPublicationFixture(t *testing.T, title string) (string, string, preparedView, preparedChatAnswer, []byte) {
-	t.Helper()
-	root := setup(t)
-	gitSetup(t, root)
-	kit, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("DEVKIT_HOME", kit)
-	remote := t.TempDir()
-	gitOut(t, remote, "init", "--bare", "-b", "main")
-	gitOut(t, root, "remote", "add", "origin", remote)
-	gitOut(t, root, "push", "-u", "origin", "main")
-	if _, err = cmdDraft(root, title, "mid", CommitOpts{}); err != nil {
-		t.Fatal(err)
-	}
-	const source = "XR-008"
-	raw, err := cmdDraftPrepared(root, source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var view preparedView
-	if err = json.Unmarshal([]byte(raw), &view); err != nil {
-		t.Fatal(err)
-	}
-	card := draftproposal.Proposal{ID: "first", Revision: 1, Outcome: "add", Title: "Первая", Text: fixtureTaskBody, BoardType: "task", Rank: "0+1+1+0+1", Size: "M", Accept: "agent"}
-	second := card
-	second.ID, second.Title, second.After = "second", "Вторая", []string{"first"}
-	payload, err := json.Marshal(map[string]any{"complete": true, "proposals": []draftproposal.Proposal{card, second}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err = cmdDraftPreparedSave(root, source, view.Snapshot, payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = json.Unmarshal([]byte(raw), &view); err != nil {
-		t.Fatal(err)
-	}
-	a := preparedChatAnswer{Tree: root, Snapshots: []draftproposal.Snapshot{{Source: source, Digest: view.Basis, Revision: view.State.PackRevision}}}
-	for _, p := range view.State.Proposals {
-		a.Decisions = append(a.Decisions, draftproposal.Decision{Source: source, Proposal: p.ID, Revision: 1, Action: "accept"})
-	}
-	request, err := json.Marshal(draftproposal.ConfirmRequest{Snapshots: a.Snapshots, Decisions: a.Decisions})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = cmdDraftPreparedConfirm(root, request, CommitOpts{requireRepeated: true}); err == nil || !strings.Contains(err.Error(), "разбор изменился до публикации") {
-		t.Fatalf("expected retry to reject an unapplied decision: %v", err)
-	}
-	input, err := json.Marshal(a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = cmdPreparedChatAsk(root, source, nil, askDeps{Main: root}, func(string) string { return "" }); err != nil {
-		t.Fatal(err)
-	}
-	return root, remote, view, a, input
 }
 
 func TestPreparedAnswerConcurrentConfirmationPublishes(t *testing.T) {
@@ -680,7 +648,7 @@ func TestPreparedAnswerOriginalDraftReportsReceiptError(t *testing.T) {
 		t.Fatal("expected receipt error")
 	}
 	_, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, CommitOpts{Msg: "retry", originalDraftPath: "original.md"})
-	if err == nil || !strings.Contains(err.Error(), cause.Error()) {
+	if err == nil || !strings.Contains(err.Error(), cause.Error()) || strings.Contains(err.Error(), "допустим только при повторе") {
 		t.Fatalf("receipt error %v lost: %v", cause, err)
 	}
 }

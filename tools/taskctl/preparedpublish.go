@@ -341,7 +341,7 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if err != nil {
 		return "", err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	path := index + ".lock"
 	lock, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
@@ -351,8 +351,7 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	installed := false
 	owned, err := lock.Stat()
 	if err != nil {
-		lock.Close()
-		return "", err
+		return "", fmt.Errorf("не удалось определить владельца блокировки %s, файл сохранён для проверки: %w", path, errors.Join(err, lock.Close()))
 	}
 	defer func() {
 		if installed {
@@ -402,28 +401,32 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	fields := strings.Fields(head)
 	if logErr != nil {
 		id, idErr := gitRun(root, "rev-parse", ref)
-		actualTree, treeErr := gitRun(root, "rev-parse", ref+"^{tree}")
-		parent, parentErr := gitRun(root, "rev-parse", ref+"^")
-		if idErr == nil && treeErr == nil && parentErr == nil {
-			fields = []string{id, actualTree, parent}
+		if idErr != nil {
+			return "", fmt.Errorf("состояние %s после попытки коммита неизвестно, проверьте ветку и индекс до повтора: %w", ref, errors.Join(commitErr, logErr, idErr))
 		}
+		actualTree, treeErr := gitRun(root, "rev-parse", id+"^{tree}")
+		parents, parentErr := gitRun(root, "rev-list", "--parents", "-1", id)
+		if treeErr != nil || parentErr != nil {
+			return "", fmt.Errorf("не удалось сверить коммит %s с индексом, проверьте ветку до повтора: %w", id, errors.Join(commitErr, logErr, treeErr, parentErr))
+		}
+		fields = strings.Fields(id + " " + actualTree + " " + strings.TrimPrefix(parents, id+" "))
 	}
 	if len(fields) != 3 || fields[1] != strings.TrimSpace(tree) || fields[2] != base {
-		if commitErr != nil {
-			return "", commitErr
+		if len(fields) > 0 && fields[0] == base && commitErr != nil {
+			return "", errors.Join(commitErr, logErr)
 		}
-		return "", fmt.Errorf("состав или основание коммита изменились при публикации: %v", logErr)
+		return "", errors.Join(fmt.Errorf("состав или основание коммита изменились при публикации, проверьте ветку и индекс"), commitErr, logErr)
 	}
 	currentLock, err := os.Lstat(path)
 	if err != nil || !os.SameFile(owned, currentLock) {
-		return "", fmt.Errorf("коммит %s создан, блокировка индекса изменилась", fields[0])
+		return "", errors.Join(fmt.Errorf("коммит %s создан, блокировка индекса изменилась, проверьте индекс перед повтором", fields[0]), err, commitErr, logErr)
 	}
 	if err := os.Rename(path, index); err != nil {
-		return "", fmt.Errorf("коммит %s создан, индекс не обновлён: %w", fields[0], err)
+		return "", fmt.Errorf("коммит %s создан, индекс не обновлён. После устранения ошибки проверьте HEAD и git diff --cached. Если HEAD равен %s и индекс не менялся, восстановите его через git read-tree -i -m %s %s перед повтором публикации: %w", fields[0], fields[0], base, fields[0], errors.Join(err, commitErr, logErr))
 	}
 	installed = true
-	if commitErr != nil || logErr != nil {
-		return "", fmt.Errorf("коммит %s создан, индекс обновлён; повторите публикацию: %w", fields[0], errors.Join(commitErr, logErr))
+	if commitErr != nil || logErr != nil || ctx.Err() != nil {
+		return "", fmt.Errorf("коммит %s создан, индекс обновлён, повторите публикацию: %w", fields[0], errors.Join(commitErr, logErr, ctx.Err()))
 	}
 	return fields[0], nil
 }

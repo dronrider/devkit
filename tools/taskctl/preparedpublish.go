@@ -82,7 +82,7 @@ func prepareConfirmationPublicationRetry(root string, req draftproposal.ConfirmR
 	if err := restorePublicationBase(ctx, root, staged.root, base, targets); err != nil {
 		return nil, "", err
 	}
-	expected, err := projectConfirmation(staged.root, root, req)
+	expected, err := projectConfirmation(staged.root, root, req, false)
 	if err != nil {
 		return nil, "", fmt.Errorf("повторная публикация: %w", err)
 	}

@@ -126,7 +126,7 @@ func RunRawEnv(root string, args, env []string, limit time.Duration) (string, er
 	return RunRawEnvContext(context.Background(), root, args, env, limit)
 }
 
-// RunRawEnvContext runs Git with per-command environment entries. Cancellation
+// RunRawEnvContext returns raw stdout separately from errors with stderr. It sets env for the command. Cancellation
 // stops the process group and waits for Git, but cannot undo a completed write.
 func RunRawEnvContext(ctx context.Context, root string, args, env []string, limit time.Duration) (string, error) {
 	if err := ctx.Err(); err != nil {
@@ -141,7 +141,8 @@ func RunInput(root string, args []string, input io.Reader, limit time.Duration) 
 	return RunInputContext(context.Background(), root, args, input, limit)
 }
 
-// RunInputContext cancels Git while it processes a prepared input stream.
+// RunInputContext returns raw stdout separately from errors with stderr.
+// Cancellation stops Git. The input reader must return without waiting for Git.
 func RunInputContext(ctx context.Context, root string, args []string, input io.Reader, limit time.Duration) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", fmt.Errorf("Git отменён до запуска: %w", err)

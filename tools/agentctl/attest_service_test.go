@@ -579,10 +579,14 @@ func initRuntimeMirror(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("/usr/bin/git", "init", "-q", "--bare", "--template=", path)
+	cmd := exec.Command("/usr/bin/git", "init", "-q", "--bare", "--template=", "--", path)
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v\n%s", err, output)
+	}
+	head, err := os.ReadFile(filepath.Join(path, "HEAD"))
+	if err != nil || !strings.HasPrefix(string(head), "ref: refs/heads/") {
+		t.Fatalf("git init не подготовил HEAD bare-зеркала: %v, %q", err, head)
 	}
 	return path
 }

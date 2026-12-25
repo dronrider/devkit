@@ -29,9 +29,9 @@ func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
 	} else if pair.ActualAt != w.WriteAt {
 		return fmt.Errorf("proof.effect: actual_at и write_at должны указывать на один вызов")
 	}
-	needsUse := p.Effect.Kind == "atomic_bool" || p.Effect.Kind == "unix_socket_write"
+	needsUse := p.Effect.Kind == "atomic_bool" || p.Effect.Kind == "unix_socket_write" || p.Effect.Kind == "git_bare_init"
 	if (p.Effect.Use != nil) != needsUse {
-		return fmt.Errorf("proof.effect.use: укажите чтение для atomic_bool или unix_socket_write")
+		return fmt.Errorf("proof.effect.use: укажите чтение, если его требует форма доказательства")
 	}
 	if (p.Effect.Group != nil) != (p.Effect.Kind == "signal_group") {
 		return fmt.Errorf("proof.effect.group: укажите замыкание и вызовы для signal_group")
@@ -68,6 +68,8 @@ func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
 		return g.checkNameProcessStdin(e, fn, call)
 	case "flock":
 		return g.checkNameFlock(e, fn, call)
+	case "git_bare_init":
+		return g.checkNameBareGitInit(e, fn, call)
 	default:
 		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, signal_group, flock, atomic_bool, unix_socket_write, json_stream, process_stdin, git_fast_forward, http_json, http_html, http_redirect, http_sse, stdin_jsonl или git_tag")
 	}

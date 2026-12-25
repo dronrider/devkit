@@ -356,7 +356,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "git_fast_forward", "atomic_bool", "unix_socket_write", "json_stream", "signal_group", "process_stdin", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "git_fast_forward", "git_bare_init", "atomic_bool", "unix_socket_write", "json_stream", "signal_group", "process_stdin", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
@@ -383,6 +383,13 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 					p.Effect = &NameSystemWrite{Kind: kind, FastForward: &NameFastForward{Root: "root", BeforeRef: `"HEAD"`}}
 					entry.ObjectComparison.Actual = "HEAD"
 					entry.WriteEvidence.Target = "HEAD"
+				case "git_bare_init":
+					p.Expression = `exec.Command("/usr/bin/git", "init", "-q", "--bare", "--template=", "--", path)`
+					p.Effect = &NameSystemWrite{Kind: kind, OpenAt: "файл:строка CombinedOutput", Path: "path",
+						Use: &NameCodeUse{Expression: `os.ReadFile(filepath.Join(path, "HEAD"))`}}
+					entry.ObjectComparison.Actual = "path"
+					entry.WriteEvidence.Target = "path"
+					entry.WriteEvidence.Value = `"--bare"`
 				case "signal_group":
 					p.Expression = "syscall.Kill(-group, syscall.SIGKILL)"
 					p.Effect = &NameSystemWrite{Kind: kind, Group: &NameSignalGroup{Calls: []string{"файл:строка вызова замыкания"}}}

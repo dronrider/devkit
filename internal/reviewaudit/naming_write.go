@@ -64,7 +64,9 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 			return false
 		}
 		switch call.Sel.Name {
-		case "Remove", "RemoveAll", "Rename", "Link", "Mkdir", "MkdirTemp", "OpenFile", "Chown":
+		case "RemoveAll":
+			return pair.Proof != nil || g.namePackageSelector(fn, call, "os", "RemoveAll")
+		case "Remove", "Rename", "Link", "Mkdir", "MkdirTemp", "OpenFile", "Chown":
 			return g.namePackageSelector(fn, call, "os", call.Sel.Name)
 		case "Write", "WriteString":
 			return true
@@ -77,6 +79,9 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 	})
 	if err != nil {
 		return err
+	}
+	if calledName(write.Fun) == "RemoveAll" && !g.namePackageSelector(fn, write.Fun, "os", "RemoveAll") {
+		return g.checkNameRootRemoval(e, original, write)
 	}
 	var path, payload ast.Expr
 	var open *ast.CallExpr

@@ -476,6 +476,9 @@ func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
 }
 
 func TestCommitRepeatedAnswerCleanupFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root может снимать блокировки в каталоге без права на запись")
+	}
 	root := setup(t)
 	gitSetup(t, root)
 	gitdir := filepath.Join(root, ".git")
@@ -580,7 +583,7 @@ func TestCommitRepeatedAnswerDoesNotRemoveReplacedLock(t *testing.T) {
 }
 
 func TestPreparedAnswerConcurrentConfirmationPublishes(t *testing.T) {
-	root, remote, _, answer, input := concurrentPublicationFixture(t, "исходник")
+	root, remote, view, answer, input := concurrentPublicationFixture(t, "исходник")
 	initial := gitOut(t, root, "rev-parse", "HEAD")
 	realGit, err := exec.LookPath("git")
 	if err != nil {
@@ -630,6 +633,14 @@ func TestPreparedAnswerConcurrentConfirmationPublishes(t *testing.T) {
 		head := gitOut(t, root, "rev-parse", "HEAD")
 		if head == initial || gitOut(t, remote, "rev-parse", "main") != head {
 			t.Fatal("concurrent confirmation was not published")
+		}
+		first, second := view.Assigned["first"], view.Assigned["second"]
+		for _, id := range []string{first, second} {
+			gitOut(t, remote, "cat-file", "-e", "main:"+taskFilePath("", id))
+		}
+		board := gitOut(t, remote, "show", "main:"+boardPath(""))
+		if !strings.Contains(board, "| "+first+" |") || !strings.Contains(board, "| "+second+" | Вторая [после "+first+"]") {
+			t.Fatalf("missing dependency %s after %s in origin", second, first)
 		}
 	case <-time.After(15 * time.Second):
 		t.Fatal("answer did not return")

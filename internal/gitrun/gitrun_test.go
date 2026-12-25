@@ -306,7 +306,19 @@ func TestRunRawEnvPreservesPartialOutputOnTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := RunRawEnv(dir, []string{"commit"}, []string{"DEVKIT_GITRUN_RAW_TEST=raw"}, 2*time.Second)
-	if err == nil || !strings.Contains(err.Error(), "не кончился") || out != "  raw \n" {
+	if err == nil || !strings.Contains(err.Error(), "не кончился") || strings.Contains(err.Error(), "Руками:") || !strings.Contains(err.Error(), "HEAD") || out != "  raw \n" {
 		t.Fatalf("вывод при таймауте = %q, ошибка = %v", out, err)
+	}
+}
+
+func TestRunRawEnvContextSkipsCancelledCommand(t *testing.T) {
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := RunRawEnvContext(ctx, dir, []string{"init"}, nil, time.Second); err == nil || !strings.Contains(err.Error(), "до запуска") {
+		t.Fatalf("cancelled git init: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
+		t.Fatalf("git init ran: %v", err)
 	}
 }

@@ -123,7 +123,16 @@ func RunRaw(root string, args []string, limit time.Duration) (string, error) {
 
 // RunRawEnv applies process-local environment entries to a raw Git call.
 func RunRawEnv(root string, args, env []string, limit time.Duration) (string, error) {
-	return runContext(context.Background(), root, args, limit, true, nil, env...)
+	return RunRawEnvContext(context.Background(), root, args, env, limit)
+}
+
+// RunRawEnvContext runs Git with per-command environment entries. Cancellation
+// stops the process group and waits for Git, but cannot undo a completed write.
+func RunRawEnvContext(ctx context.Context, root string, args, env []string, limit time.Duration) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("Git отменён до запуска: %w", err)
+	}
+	return runContext(ctx, root, args, limit, true, nil, env...)
 }
 
 // RunInput выполняет локальную Git-команду с входом и тем же пределом,
@@ -216,6 +225,9 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 // hangErr объясняет обрыв. Отказ по пределу видит человек, у которого только
 // что встал конвейер, и ему нужны причина и ход руками, а не слово timeout.
 func hangErr(root string, args []string, limit time.Duration) error {
+	if args[0] == "commit" {
+		return fmt.Errorf("git commit не кончился за %s. Перед повтором проверьте HEAD и индекс", limit)
+	}
 	where := ""
 	if root != "" {
 		where = " -C " + root

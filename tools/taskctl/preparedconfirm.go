@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -30,8 +31,7 @@ func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (con
 }
 
 // Словарь в снимке привязан к пути проекта даже при проверке на копии.
-func projectConfirmation(root, project string, request draftproposal.ConfirmRequest) (confirmationPlan, error) {
-	var out confirmationPlan
+func projectConfirmation(root, project string, request draftproposal.ConfirmRequest) (out confirmationPlan, finalErr error) {
 	if len(request.Decisions) == 0 {
 		return out, fmt.Errorf("не выбрана ни одна задача")
 	}
@@ -187,7 +187,11 @@ func projectConfirmation(root, project string, request draftproposal.ConfirmRequ
 	if err != nil {
 		return out, err
 	}
-	defer staged.Close()
+	defer func() {
+		if err := staged.Close(); err != nil {
+			finalErr = errors.Join(finalErr, fmt.Errorf("не удалось удалить временную копию доски: %w", err))
+		}
+	}()
 	set, err := draftTypeSet(project)
 	if err != nil {
 		return out, err
@@ -384,10 +388,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		closeErr = lock.Close()
 	}
 	if err != nil {
-		return "", err
-	}
-	if closeErr != nil {
-		return "", fmt.Errorf("применено, замок не освобождён: %w", closeErr)
+		return "", confirmationLockError(err, closeErr)
 	}
 	if publication != "" {
 		defer func() {
@@ -399,6 +400,9 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 				}
 			}
 		}()
+	}
+	if closeErr != nil {
+		return "", fmt.Errorf("после обработки разбора не удалось закрыть замок: %w", closeErr)
 	}
 	result := confirmationResult{Key: plan.Key, Results: plan.Results, Repeated: plan.Repeated}
 	if pendingRevision != "" {
@@ -495,4 +499,13 @@ func confirmationCloudLocks(root, serviceDir string, request draftproposal.Confi
 		locks = append(locks, l)
 	}
 	return locks, names, nil
+}
+
+var errConfirmationLockClose = errors.New("не удалось закрыть замок разбора")
+
+func confirmationLockError(operation, closeErr error) error {
+	if closeErr == nil {
+		return operation
+	}
+	return errors.Join(operation, fmt.Errorf("%w: %w", errConfirmationLockClose, closeErr))
 }

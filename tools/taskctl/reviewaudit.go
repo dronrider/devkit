@@ -121,3 +121,43 @@ func cmdReviewAudit(root, start, id, base, coverage, request string, refresh, ch
 	}
 	return "Отчёт ревью: " + out + "; заполните архитектурную оценку и результаты по правилам", nil
 }
+
+func guardReviewAssignment(assignment, command string) error {
+	if assignment == "" {
+		return nil
+	}
+	switch command {
+	case "show", "stats", "audit-check", "audit-progress", "audit-template":
+		return nil
+	default:
+		return fmt.Errorf("помощник передаёт результат по своему поручению; review %s доступно ответственному ревьюверу", command)
+	}
+}
+
+func cmdReviewAuditIncremental(root, start, id, base, request string, asJSON bool) (string, error) {
+	path, err := reviewAuditPath(root, id)
+	if err != nil {
+		return "", err
+	}
+	result, err := reviewaudit.RefreshIncrementally(reviewCodeDir(root, start), path, id, base, request)
+	if err != nil {
+		return "", err
+	}
+	if asJSON {
+		output, err := json.MarshalIndent(result, "", "  ")
+		return string(output), err
+	}
+	var output strings.Builder
+	fmt.Fprintf(&output, "Отчёт %s\nПрежний отчёт %s\nПеренесено %d, открыто %d", result.AuditPath, result.PreviousPath, len(result.Retained), len(result.Open))
+	for _, goal := range result.Open {
+		fmt.Fprintf(&output, "\n%s", goal.Rule)
+		if goal.Object != "" {
+			fmt.Fprintf(&output, " / %s", goal.Object)
+		}
+		if goal.Check != "" {
+			fmt.Fprintf(&output, " / %s", goal.Check)
+		}
+		fmt.Fprintf(&output, " -> %s", goal.Reason)
+	}
+	return output.String(), nil
+}

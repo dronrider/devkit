@@ -297,6 +297,7 @@ const usageText = `taskctl: механика канбан-доски docs/TASKS.
 
 Ревью задачи (раздел «Ревью» в docs/tasks/<ID>.md):
   review audit <ID> --base REF [--refresh] [--request FILE]  создать отчёт покрытия правил;
+  review audit <ID> --refresh --incremental [--base REF] [--json]  сверить перенос свидетельств
   review audit-template <RULE> [--check NAME] [--object NAME] [--result STATUS] [--kind NAME]  вывести заготовки evidence
                                               refresh сохраняет прежний JSON
                                               и сбрасывает выводы
@@ -1196,6 +1197,9 @@ func main() {
 		if len(args) < 2 {
 			fail(fmt.Errorf("жду: review audit|audit-check|audit-progress|audit-record|audit-repair|audit-template|verdict|level|add|clean|resolve|show|stats|draft|approve|drop|publish|poll|approve-mr ..."))
 		}
+		if err := guardReviewAssignment(os.Getenv("DEVKIT_REVIEW_ASSIGNMENT"), args[1]); err != nil {
+			fail(err)
+		}
 		switch args[1] {
 		case "resume":
 			needArgs(args[2:], 1, 1, "review resume <ID>")
@@ -1282,13 +1286,22 @@ func main() {
 			dir := fs.String("C", gdir, "стартовая директория")
 			base := fs.String("base", "", "база всей проверяемой правки")
 			refresh := fs.Bool("refresh", false, "сохранить старый отчёт и сбросить выводы для нового снимка")
+			incremental := fs.Bool("incremental", false, "перенести свидетельства с подтверждёнными зависимостями")
+			asJSON := fs.Bool("json", false, "выдать результат переноса в JSON")
 			coverage := fs.String("coverage", "", "сверить покрытие и ссылки на файл итогового отчёта при любом вердикте")
 			request := fs.String("request", "", "файл постановки для ревью вне доски")
 			pos := frame.ParseArgs(fs, args[2:])
-			needArgs(pos, 1, 1, "review audit <ID> --base <REF> [--request FILE] | review audit <ID> --refresh | review audit-check <ID> [--request FILE]")
+			needArgs(pos, 1, 1, "review audit <ID> --base <REF> [--request FILE] | review audit <ID> --refresh [--incremental [--base REF] [--json]] | review audit-check <ID> [--request FILE]")
 			r := noteRoot(*dir)
 			if r == "" {
 				r = root(*dir)
+			}
+			if *incremental || *asJSON {
+				if !*incremental || !*refresh || args[1] != "audit" || *coverage != "" {
+					fail(fmt.Errorf("--incremental [--json] применяется с review audit --refresh"))
+				}
+				msg, err = cmdReviewAuditIncremental(r, *dir, pos[0], *base, *request, *asJSON)
+				break
 			}
 			msg, err = cmdReviewAudit(r, *dir, pos[0], *base, *coverage, *request, *refresh, args[1] == "audit-check")
 		case "add":

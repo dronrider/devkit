@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -37,6 +38,7 @@ type Evidence struct {
 	MissingFile  *MissingFileEvidence    `json:"missing_file,omitempty"`
 	Kind         string                  `json:"kind,omitempty"`
 	Facts        map[string][]ReviewFact `json:"facts,omitempty"`
+	Dependencies []string                `json:"dependencies,omitempty"`
 
 	Symbol             string                `json:"symbol,omitempty"`
 	WordChecks         []WordCheck           `json:"word_checks,omitempty"`
@@ -191,16 +193,7 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 	if e != nil {
 		return "", e
 	}
-	r.Architecture.Result = "pending"
-	r.Architecture.Evidence = []string{}
-	for i := range r.Rules {
-		r.Rules[i].Applicability = "pending"
-		r.Rules[i].Result = "pending"
-		r.Rules[i].Evidence = []Evidence{}
-		for _, target := range r.Rules[i].Targets {
-			r.Rules[i].Objects = append(r.Rules[i].Objects, target.Object)
-		}
-	}
+	resetConclusions(&r)
 	data, e := json.MarshalIndent(r, "", "  ")
 	if e != nil {
 		return "", e
@@ -208,21 +201,13 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 	data = append(data, '\n')
 	backup := ""
 	if exists {
-		f, e := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".previous-")
+		previous, err := os.ReadFile(path)
+		if err != nil {
+			return "", err
+		}
+		backup, e = archiveAudit(path, previous)
 		if e != nil {
 			return "", e
-		}
-		backup = f.Name()
-		previous, e := os.ReadFile(path)
-		if e == nil {
-			_, e = f.Write(previous)
-		}
-		ce := f.Close()
-		if e != nil {
-			return "", e
-		}
-		if ce != nil {
-			return "", ce
 		}
 	}
 	if e = replaceAuditFile(path, data, 0600); e != nil {
@@ -233,6 +218,33 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 		msg += "; прежний отчёт: " + backup
 	}
 	return msg, nil
+}
+
+func resetConclusions(r *Report) {
+	r.Architecture = Architecture{Result: "pending", Evidence: []string{}}
+	r.Rules = slices.Clone(r.Rules)
+	for i := range r.Rules {
+		r.Rules[i].Applicability = "pending"
+		r.Rules[i].Result = "pending"
+		r.Rules[i].Evidence = []Evidence{}
+		r.Rules[i].Files = slices.Clone(r.Rules[i].Files)
+		for _, target := range r.Rules[i].Targets {
+			r.Rules[i].Objects = append(r.Rules[i].Objects, target.Object)
+		}
+	}
+}
+
+func archiveAudit(path string, previous []byte) (string, error) {
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".previous-")
+	if err != nil {
+		return "", err
+	}
+	_, writeErr := file.Write(previous)
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		os.Remove(file.Name())
+		return "", err
+	}
+	return file.Name(), nil
 }
 
 func snapshot(root, path, id, base, standards, request string) (Report, error) {

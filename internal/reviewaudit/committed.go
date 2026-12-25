@@ -32,23 +32,12 @@ func ValidateAt(root, path, id, sha string) error {
 	if standards == "" {
 		return fmt.Errorf("не найден чекаут общих правил devkit; подключите .devkit/devkit или задайте DEVKIT_HOME")
 	}
-	tmp, e := os.MkdirTemp("", "devkit-review-audit-")
+	tree, cleanup, e := auditCheckout(root, resolved)
 	if e != nil {
 		return e
 	}
-	defer os.RemoveAll(tmp)
-	tree := filepath.Join(tmp, "tree")
-	if _, e = git(root, "-c", "core.hooksPath="+os.DevNull, "clone", "--quiet", "--shared", "--no-checkout", "--", root, tree); e != nil {
-		return e
-	}
-	if _, e = git(tree, "-c", "core.hooksPath="+os.DevNull, "checkout", "--quiet", "--detach", strings.TrimSpace(resolved)); e != nil {
-		return e
-	}
-	metadata := path
-	rel, e := filepath.Rel(canonicalPath(root), canonicalPath(path))
-	if e == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		metadata = filepath.Join(tree, rel)
-	}
+	defer cleanup()
+	metadata := auditPathAtCheckout(root, tree, path)
 	r, e = runtimeReportAtCommit(root, tree, path, id, r)
 	if e != nil {
 		return e
@@ -67,6 +56,24 @@ func ValidateAt(root, path, id, sha string) error {
 		return e
 	}
 	return validateSnapshot(tree, metadata, path, r, now, id)
+}
+
+func auditCheckout(root, sha string) (string, func(), error) {
+	tmp, err := os.MkdirTemp("", "devkit-review-audit-")
+	if err != nil {
+		return "", nil, err
+	}
+	cleanup := func() { os.RemoveAll(tmp) }
+	tree := filepath.Join(tmp, "tree")
+	if _, err := git(root, "-c", "core.hooksPath="+os.DevNull, "clone", "--quiet", "--shared", "--no-checkout", "--", root, tree); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	if _, err := git(tree, "-c", "core.hooksPath="+os.DevNull, "checkout", "--quiet", "--detach", sha); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	return tree, cleanup, nil
 }
 
 func containsRuntimeProof(report Report) bool {

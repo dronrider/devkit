@@ -643,3 +643,27 @@ func TestReviewCleanNewRoundRechecksChangedRulesAndTask(t *testing.T) {
 		})
 	}
 }
+
+func TestReviewAssignmentCannotEditSharedAuditOrVerdict(t *testing.T) {
+	root := setup(t)
+	t.Setenv("DEVKIT_REVIEW_ASSIGNMENT", filepath.Join(t.TempDir(), "assignment.json"))
+	for _, args := range [][]string{
+		{"audit", "XR-001", "--refresh"},
+		{"audit", "XR-001", "--refresh", "--incremental"},
+		{"audit-repair", "XR-001", "--targets"},
+		{"audit-record", "XR-001", "--batch", "--input", "evidence.json"},
+		{"add", "XR-001", "Shared finding"},
+		{"resolve", "XR-001", "1", "fixed"},
+		{"level", "XR-001", "1"},
+		{"clean", "XR-001", "Checked"},
+		{"verdict", "XR-001"},
+	} {
+		out, err := runCLI(t, append([]string{"-C", root, "review"}, args...)...)
+		if err == nil || !strings.Contains(out, "доступно ответственному ревьюверу") {
+			t.Fatalf("review %v: %s / %v", args, out, err)
+		}
+	}
+	if out, err := runCLI(t, "-C", root, "review", "audit-template", "ARCH-016", "--object", "export.go:9"); err != nil {
+		t.Fatalf("чтение заготовки недоступно помощнику: %s / %v", out, err)
+	}
+}

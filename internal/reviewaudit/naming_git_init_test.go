@@ -9,7 +9,7 @@ func TestNameBareGitInit(t *testing.T) {
 	const command = `exec.Command("/usr/bin/git", "init", "-q", "--bare", "--template=", "--", path)`
 	const read = `os.ReadFile(filepath.Join(path, "HEAD"))`
 	const fixture = `package sample
-import ("os"; "os/exec"; "path/filepath"; "strings"; "testing")
+import ("os"; "os/exec"; "path/filepath"; "runtime"; "strings"; "testing")
 func initMirror(t *testing.T, other string) string {
 	t.Helper()
 	path, err := filepath.EvalSymlinks(t.TempDir())
@@ -68,6 +68,42 @@ func initMirror(t *testing.T, other string) string {
 				WriteEvidence:    &WriteEvidence{WriteAt: writeAt, Target: "path", Value: `"--bare"`},
 			}
 			assertTargetCheck(t, g.checkNameSystemWrite(e, fn), tc.want)
+			if tc.name != "bare mirror" {
+				return
+			}
+			for _, caller := range []struct{ name, before, parameter, argument, left, want string }{
+				{name: "uses_fixture"},
+				{name: "unreachable_fixture", before: "return", want: "нужен достижимый вызов"},
+				{name: "skips_fixture", before: `t.Skip("disabled")`, want: "нужен достижимый вызов"},
+				{name: "parenthesized_skip", before: `(t.Skip)("disabled")`, want: "нужен достижимый вызов"},
+				{name: "skip_through_alias", before: `test := t; test.Skip("disabled")`, want: "нужен достижимый вызов"},
+				{name: "shadowed_fixture", before: `initMirror := func(*testing.T, string) string { return "" }`, want: "нужен достижимый вызов"},
+				{name: "shadowed_by_parameter", parameter: ", initMirror func(*testing.T, string) string", want: "нужен достижимый вызов"},
+				{name: "skip_in_argument", argument: `(func() *testing.T { t.Skip("disabled"); return t })()`, want: "нужен достижимый вызов"},
+				{name: "skip_in_destination", parameter: ", slots []string", left: `slots[(func() int { t.Skip("disabled"); return 0 })()] = `, want: "нужен достижимый вызов"},
+				{name: "exits_test_goroutine", before: "runtime.Goexit()", want: "нужен достижимый вызов"},
+				{name: "exits_process", before: "os.Exit(0)", want: "нужен достижимый вызов"},
+			} {
+				t.Run(caller.name, func(t *testing.T) {
+					argument := caller.argument
+					if argument == "" {
+						argument = "t"
+					}
+					call := "initMirror(" + argument + `, "")`
+					wrapped := code + "\nfunc exercise(t *testing.T" + caller.parameter + ") {\n" + caller.before + "\n" + caller.left + call + "\n}\n"
+					source, at := nameCurrentProofFixture(t, wrapped)
+					g := newQueryGoSource(source)
+					wrapper, err := g.declaration(at("func exercise"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					e.WriteEvidence.Calls = []NameWriteCall{{
+						At: at(call), Declaration: at("func initMirror"),
+						Bindings: []NameCallBinding{{Parameter: "t", Argument: argument}, {Parameter: "other", Argument: `""`}},
+					}}
+					assertTargetCheck(t, g.checkNameWriteProof(e, wrapper), caller.want)
+				})
+			}
 		})
 	}
 }

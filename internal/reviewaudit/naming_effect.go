@@ -46,8 +46,16 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 	fastForward := p.Effect != nil && p.Effect.Kind == "git_fast_forward"
 	var err error
 	if !gitTag && !fastForward {
-		requireReachable := p.Effect != nil && (p.Effect.Kind == "unix_socket_write" || p.Effect.Kind == "process_stdin")
-		fn, err = g.nameFollowWriteCalls(fn, e.WriteEvidence.Calls, requireReachable)
+		position := nameWriteCallAnywhere
+		if p.Effect != nil {
+			switch p.Effect.Kind {
+			case "unix_socket_write", "process_stdin":
+				position = nameWriteCallReachable
+			case "git_bare_init":
+				position = nameWriteCallFirst
+			}
+		}
+		fn, err = g.nameFollowWriteCalls(fn, e.WriteEvidence.Calls, position)
 		if err != nil {
 			return err
 		}

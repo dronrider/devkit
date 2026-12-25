@@ -22,11 +22,19 @@ type NameCallBinding struct {
 	Argument  string `json:"argument"`
 }
 
+type nameWriteCallPosition int
+
+const (
+	nameWriteCallAnywhere nameWriteCallPosition = iota
+	nameWriteCallReachable
+	nameWriteCallFirst
+)
+
 func (g *queryGoSource) nameWriteFunction(fn queryFunc, calls []NameWriteCall) (queryFunc, error) {
-	return g.nameFollowWriteCalls(fn, calls, false)
+	return g.nameFollowWriteCalls(fn, calls, nameWriteCallAnywhere)
 }
 
-func (g *queryGoSource) nameFollowWriteCalls(fn queryFunc, calls []NameWriteCall, requireReachable bool) (queryFunc, error) {
+func (g *queryGoSource) nameFollowWriteCalls(fn queryFunc, calls []NameWriteCall, position nameWriteCallPosition) (queryFunc, error) {
 	for i, hop := range calls {
 		next, err := g.declaration(hop.Declaration)
 		if err != nil {
@@ -39,8 +47,25 @@ func (g *queryGoSource) nameFollowWriteCalls(fn queryFunc, calls []NameWriteCall
 		if err != nil {
 			return fn, fmt.Errorf("write_evidence.calls[%d]: %w", i, err)
 		}
-		if requireReachable && !g.nameOperationReachable(fn, call) {
+		if position == nameWriteCallReachable && !g.nameOperationReachable(fn, call) {
 			return fn, fmt.Errorf("write_evidence.calls[%d]: нужен достижимый вызов", i)
+		}
+		if position == nameWriteCallFirst {
+			direct := false
+			switch stmt := fn.node.Body.List[0].(type) {
+			case *ast.AssignStmt:
+				direct = stmt.Tok == token.DEFINE && len(stmt.Lhs) == 1 && nameIdentifier(stmt.Lhs[0]) != "" &&
+					len(stmt.Rhs) == 1 && ast.Unparen(stmt.Rhs[0]) == call
+			case *ast.ExprStmt:
+				direct = ast.Unparen(stmt.X) == call
+			}
+			uncheckedArgument := slices.ContainsFunc(call.Args, func(arg ast.Expr) bool {
+				_, literal := ast.Unparen(arg).(*ast.BasicLit)
+				return !literal && nameFileParameter(fn, arg) == nil
+			})
+			if !direct || uncheckedArgument || fn.file != next.file || !g.nameLocalFileCall(fn, next, call) {
+				return fn, fmt.Errorf("write_evidence.calls[%d]: нужен достижимый вызов объявленной фикстуры первым оператором", i)
+			}
 		}
 		if err := g.receiver(fn, next, call, hop.ReceiverAt); err != nil {
 			return fn, err

@@ -33,18 +33,41 @@ func TestInstallManagedRuntimeProfileNamesInvalidBundleFields(t *testing.T) {
 			} else {
 				profile.Socket = "/run/devkit/review.sock"
 			}
+			const origin = "https://example.invalid/team"
 			data, err := json.Marshal(runtimeProfileBundle{
-				Origin: "https://example.invalid/team", PublicKey: tc.publicKey, KnownHosts: tc.knownHosts, Profile: profile,
+				Origin: origin, PublicKey: tc.publicKey, KnownHosts: tc.knownHosts, Profile: profile,
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			system := t.TempDir()
-			if _, err := installRuntimeProfile(system, uint32(os.Getuid()), data); err == nil || !strings.HasPrefix(err.Error(), tc.field+":") {
-				t.Fatalf("диагностика для %s: %v", tc.field, err)
+			reject := func() {
+				t.Helper()
+				if _, err := installRuntimeProfile(system, uint32(os.Getuid()), data); err == nil || !strings.HasPrefix(err.Error(), tc.field+":") {
+					t.Fatalf("диагностика для %s: %v", tc.field, err)
+				}
 			}
+			reject()
 			if entries, err := os.ReadDir(system); err != nil || len(entries) != 0 {
 				t.Fatalf("отказ изменил системный каталог: %v, %v", entries, err)
+			}
+			dir := filepath.Join(system, managedTrustDir)
+			if err := os.MkdirAll(dir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			name := RuntimeProjectID(origin) + ".allowed_signers"
+			trust := filepath.Join(dir, name)
+			approved := "reviewer namespaces=\"devkit-style-001\" " + key + "\n"
+			if err := os.WriteFile(trust, []byte(approved), 0644); err != nil {
+				t.Fatal(err)
+			}
+			reject()
+			current, err := os.ReadFile(trust)
+			if err != nil || string(current) != approved {
+				t.Fatalf("отказ изменил действующий список доверия: %v", err)
+			}
+			if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 || entries[0].Name() != name {
+				t.Fatalf("отказ изменил файлы профиля: %v, %v", entries, err)
 			}
 		})
 	}

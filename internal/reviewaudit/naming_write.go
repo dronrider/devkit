@@ -126,7 +126,7 @@ func checkNameFileWrite(e Evidence, declaration string, source *evidenceSource) 
 		if !g.nameOperationReachable(fn, write) {
 			return fmt.Errorf("write_evidence.file: нужен достижимый вызов %s", operation)
 		}
-		if _, err := g.nameFollowWriteCalls(original, w.Calls, true); err != nil {
+		if _, err := g.nameFollowWriteCalls(original, w.Calls, nameWriteCallReachable); err != nil {
 			return err
 		}
 		if operation == "MkdirTemp" {

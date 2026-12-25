@@ -23,13 +23,9 @@ type confirmationPlan struct {
 	Repeated bool
 }
 
-// prepareConfirmation builds all images before a caller performs live writes.
+// projectConfirmation builds all images before a caller performs live writes.
 // Hold the shared lock for validation and installation. After an external check,
 // guardOutsideLock reacquires it and verifies the inputs before installation.
-func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (confirmationPlan, error) {
-	return projectConfirmation(root, root, request, false)
-}
-
 // Словарь в снимке привязан к пути проекта даже при проверке на копии.
 func projectConfirmation(root, project string, request draftproposal.ConfirmRequest, requireRepeated bool) (out confirmationPlan, finalErr error) {
 	if len(request.Decisions) == 0 {

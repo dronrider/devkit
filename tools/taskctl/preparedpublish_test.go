@@ -816,3 +816,7 @@ func TestPreparedAnswerRejectsMissingReceiptBeforeStaging(t *testing.T) {
 		t.Fatalf("expected rejection before staging: %v", err)
 	}
 }
+
+func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (confirmationPlan, error) {
+	return projectConfirmation(root, root, request, false)
+}

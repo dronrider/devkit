@@ -31,9 +31,10 @@ func (s *nameStateSource) checkNameStateField(e Evidence, writer, reader queryFu
 	}
 	use, ok := read.(*ast.SelectorExpr)
 	argument := s.argument(writer, call, writeRoot)
-	if address, ok := argument.(*ast.UnaryExpr); ok && address.Op == token.AND {
-		if local, ok := ast.Unparen(address.X).(*ast.Ident); ok {
-			argument = local
+	if address, ok := ast.Unparen(argument).(*ast.UnaryExpr); a.State.GuardAt == "" && ok && address.Op == token.AND {
+		local, _ := s.object(address.X).(*types.Var)
+		if local != nil && local.Pkg() != nil && local.Parent() != nil && local.Parent() != local.Pkg().Scope() {
+			argument = address.X
 		}
 	}
 	invoke := s.enclosingStatement(reader, call)
@@ -45,10 +46,23 @@ func (s *nameStateSource) checkNameStateField(e Evidence, writer, reader queryFu
 	return nil
 }
 
-// An omitted guard is valid only when a normal invocation cannot skip the write.
-func (s *nameStateSource) straightLineFieldWriter(fn queryFunc) bool {
+// Direct assignments to one receiver rule out writes through another alias.
+func (s *nameStateSource) straightLineFieldWriter(fn queryFunc, write *ast.AssignStmt) bool {
+	field, ok := ast.Unparen(write.Lhs[0]).(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
 	for _, stmt := range fn.node.Body.List {
-		if _, ok := stmt.(*ast.AssignStmt); !ok {
+		assign, ok := stmt.(*ast.AssignStmt)
+		if !ok || assign.Tok != token.ASSIGN || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
+			return false
+		}
+		target, ok := ast.Unparen(assign.Lhs[0]).(*ast.SelectorExpr)
+		if !ok || !s.sameStorage(field.X, target.X) {
+			return false
+		}
+		selection := s.selection(target)
+		if selection == nil || selection.Kind() != types.FieldVal || len(selection.Index()) != 1 {
 			return false
 		}
 	}

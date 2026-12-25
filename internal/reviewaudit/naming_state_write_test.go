@@ -272,11 +272,13 @@ func (s *registry) cleanup(key string, expected *client) {
 }
 
 func TestNameStateWriteFollowsAddressOfLocalField(t *testing.T) {
-	runStateWrite(t, `package sample
+	const code = `package sample
 type report struct {
  failures []string
  count int
 }
+var alias *report
+var progress report
 func apply(progress *report, failures []string) {
  progress.failures = failures
  progress.count = len(failures)
@@ -285,24 +287,40 @@ func inspect(failures []string) bool {
  progress := report{}
  other := report{}
  _ = other
+ alias = &progress
  apply(&progress, failures)
  return len(progress.failures) == 0
 }
-`, map[string][2]string{
+`
+	check := func(g *queryGoSource, at func(string) string, guard string) error {
+		writer, _ := g.declaration(at("func apply"))
+		caller := at("func inspect")
+		e := stateWriteEvidence(at("progress.failures = failures"), "failures", at("failures []string"), "progress.failures", "failures",
+			NameCodeUse{caller, at("len(progress.failures)"), "progress.failures"},
+			&NameStateWrite{Kind: "field", GuardAt: guard, Calls: []NameStateCall{{caller, at("apply(&")}}})
+		return g.checkNameWriteProof(e, writer)
+	}
+	runStateWrite(t, code, map[string][2]string{
 		"accepted":                        {},
 		"other-receiver":                  {"apply(&progress", "apply(&other"},
 		"read-before-write":               {"apply(&progress, failures)\n return len(progress.failures) == 0", "prior := len(progress.failures)\n apply(&progress, failures)\n return prior == 0"},
 		"conditional-write-without-guard": {"progress.failures = failures", "if len(failures) > 0 { progress.failures = failures }"},
 		"early-return-without-guard":      {"progress.failures = failures", "if len(failures) > 0 { return }\n progress.failures = failures"},
+		"aliased-field-replaced":          {"progress.count = len(failures)", "progress.count = len(failures)\n alias.failures = nil"},
+		"address-of-global":               {"progress := report{}", "_ = progress"},
 		"field-replaced-after-write":      {"progress.count = len(failures)", "progress.failures = nil"},
 		"receiver-used-after-write":       {"progress.count = len(failures)", "progress = nil\n progress.count = len(failures)"},
 		"shadowed-builtin-after-write":    {"progress.count = len(failures)", "len := func([]string) int { return 42 }\n progress.count = len(failures)"},
 	}, func(g *queryGoSource, at func(string) string) error {
-		writer, _ := g.declaration(at("func apply"))
-		caller := at("func inspect")
-		e := stateWriteEvidence(at("progress.failures = failures"), "failures", at("failures []string"), "progress.failures", "failures",
-			NameCodeUse{caller, at("len(progress.failures)"), "progress.failures"},
-			&NameStateWrite{Kind: "field", Calls: []NameStateCall{{caller, at("apply(&")}}})
-		return g.checkNameWriteProof(e, writer)
+		return check(g, at, "")
+	})
+
+	t.Run("guarded-write-through-alias", func(t *testing.T) {
+		guarded := strings.Replace(code, "progress.failures = failures", "if len(failures) == 0 { return }\n progress.failures = failures", 1)
+		guarded = strings.Replace(guarded, "progress.count = len(failures)", "alias.failures = nil", 1)
+		source, at := nameCurrentProofFixture(t, guarded)
+		if err := check(newQueryGoSource(source), at, at("if len(failures)")); err == nil {
+			t.Fatal("принята запись через адрес локальной переменной с неподтверждённой подменой поля")
+		}
 	})
 }

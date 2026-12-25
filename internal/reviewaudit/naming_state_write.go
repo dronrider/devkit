@@ -111,7 +111,7 @@ func (g *queryGoSource) checkNameStateWrite(e Evidence, entry, writer queryFunc)
 		if !s.guarded(writer, stmt, guard) {
 			return fmt.Errorf("proof.assignment.state.guard_at: укажите условие, при отказе в котором запись пропускается")
 		}
-	} else if kind != "field" || !s.straightLineFieldWriter(writer) {
+	} else if kind != "field" || !s.straightLineFieldWriter(writer, stmt) {
 		return fmt.Errorf("proof.assignment.state.guard_at: укажите условие или прямую последовательность присваиваний полям")
 	}
 	target, value := ast.Unparen(stmt.Lhs[0]), ast.Unparen(stmt.Rhs[0])

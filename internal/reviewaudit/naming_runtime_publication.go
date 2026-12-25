@@ -105,7 +105,9 @@ func (run nameRuntimePublicationRecord) checkEvidence(e Evidence, task, declarat
 }
 
 func (run namePublicationRun) hasReadAtDestination() bool {
-	return run.Attempted && validPublicationPath(run.TemporaryPath) && validPublicationPath(run.DestinationPath) &&
+	return run.Attempted &&
+		validPublicationPath(run.TemporaryPath) &&
+		validPublicationPath(run.DestinationPath) &&
 		run.TemporaryPath != run.DestinationPath && run.ReadPath == run.DestinationPath &&
 		validPublicationDigest(run.InputSHA256) && validPublicationDigest(run.ReadSHA256)
 }

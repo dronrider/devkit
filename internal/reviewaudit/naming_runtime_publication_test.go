@@ -175,6 +175,11 @@ func TestRuntimePublicationUsesObservedFileAndOccupiedControl(t *testing.T) {
 		want string
 	}{
 		{"wrong destination read", func(r *nameRuntimePublicationRecord) { r.Published.ReadPath = "another" }, "после удаления"},
+		{"invalid temporary path", func(r *nameRuntimePublicationRecord) { r.Published.TemporaryPath = "../temp" }, "после удаления"},
+		{"invalid destination path", func(r *nameRuntimePublicationRecord) {
+			r.Published.DestinationPath = "../final"
+			r.Published.ReadPath = r.Published.DestinationPath
+		}, "после удаления"},
 		{"wrong argument", func(r *nameRuntimePublicationRecord) { r.Source = "path" }, "исходным и конечным"},
 		{"wrong bytes", func(r *nameRuntimePublicationRecord) { r.Published.ReadSHA256 = r.Occupied.PriorSHA256 }, "исходные байты"},
 		{"temporary remains", func(r *nameRuntimePublicationRecord) { r.Published.TemporaryGoneAtRead = false }, "после удаления"},

@@ -171,6 +171,8 @@ if __name__ == "__main__":
 		{name: "formatted result read", body: formatted, declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value"},
 		{name: "formatted result belongs to another value", body: formatted, replace: "{value}", with: "{item}",
 			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {item}"`, value: "value", want: "чтение полученного значения"},
+		{name: "custom conversion requires separate proof", body: formatted, replace: "saved: {value}", with: "saved: {value!r}",
+			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value!r}"`, value: "value", want: "чтение полученного значения"},
 		{name: "empty exception handler cannot be selected", body: handler,
 			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
 		{name: "raise with an unverified cause", body: raised, replace: "produce_value(item=item)", with: "produce_value(item=item) from (1 / 0)",

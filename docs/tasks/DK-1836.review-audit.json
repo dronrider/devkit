@@ -55,8 +55,8 @@
     ]
   },
   "base_sha": "7a540264b835acb76507372697d8f64b9c572f04",
-  "code_hash": "838d63015f2a501a4727a19e1461fb5347e18a588b5c6f433f53d7e6725fd6bf",
-  "head_sha": "da8d996f3c9b733246f4b0eb8be323aaf9786cce",
+  "code_hash": "df40b5456671d0b3cd13f32a928e630a168e80e64a58efc6860249d72563e281",
+  "head_sha": "7b5660b6b2da879db82b76c5b30ea00ff9e442b3",
   "id": "DK-1836",
   "rules": [
     {
@@ -2413,6 +2413,10 @@
         },
         {
           "path": "internal/reviewaudit/naming_signal_group_test.go",
+          "reason": "Файл добавляет проверку статических выражений или тестовую фикстуру наблюдения. SQL-запросов и вызовов драйвера нет."
+        },
+        {
+          "path": "internal/reviewaudit/naming_state_transition_test.go",
           "reason": "Файл добавляет проверку статических выражений или тестовую фикстуру наблюдения. SQL-запросов и вызовов драйвера нет."
         },
         {
@@ -14050,18 +14054,8 @@
           "object": "internal/reviewaudit/runtime_go_probe.go:237#runtimeGoSource.observeWrite",
           "location": "internal/reviewaudit/runtime_go_probe.go:237",
           "check": "writes",
-          "result": "pending",
-          "observation": "Запись state[writeObject] = value выполняется внутри run только в положительном варианте. Через ObserveManagedGo видны изменившаяся строка и контроль со значением initial и числом записей 0. Требуется отдельное подтверждение привязки потребителя к тому же элементу локальной карты при формальном разборе записи.",
-          "heading": "### Открытые проверки",
-          "kind": "contract",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/reviewaudit/runtime_go_probe.go:289",
-                "text": "Как связать наблюдаемое чтение с тем же элементом карты state[writeObject] внутри локального run, включая отдельно подтверждённую идентичность элемента для основного и контрольного пути?"
-              }
-            ]
-          }
+          "result": "not_applicable",
+          "observation": "Наблюдатель читает AST и исходное значение p.globals. Основной и контрольный сценарии создают отдельные локальные карты state. Присваивание меняет только элемент такой карты. Наблюдение возвращается в Evidence."
         },
         {
           "object": "internal/reviewaudit/runtime_go_probe.go:337#runtimeGoSource.observeResult",
@@ -45759,17 +45753,71 @@
           "object": "internal/reviewaudit/template.go:217#fillEvidenceTemplate",
           "location": "internal/reviewaudit/template.go:217",
           "check": "writes",
-          "result": "pending",
-          "observation": "Заполняет переданную заготовку Evidence полями соответствия и зависимыми полями. Затем заполняет внутреннее Proof уже созданного объекта.",
-          "kind": "contract",
-          "heading": "### Открытые проверки",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/reviewaudit/template.go:357",
-                "text": "Как доказать присваивание поля ObjectComparison в ветке switch и чтение того же объекта для заполнения Proof?"
+          "result": "checked",
+          "observation": "В ветке шаблона проверка записывает новый NameObjectProof в поле entry.ObjectComparison.Proof и следующей строкой читает то же поле в p. Ветка по kind использует p для заполнения доказательства.",
+          "object_comparison": {
+            "expected": [
+              "fill",
+              "Evidence",
+              "Template"
+            ],
+            "actual": "Proof",
+            "actual_at": "internal/reviewaudit/template.go:360",
+            "proof": {
+              "expression": "entry.ObjectComparison.Proof",
+              "words": [
+                {
+                  "word": "fill",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/template.go:360",
+                    "quote": "entry.ObjectComparison.Proof = \u0026NameObjectProof{Words: []NameProofWord{{Word: \"слово из expected\", Role: \"object\", Fact: ReviewFact{Value: \"выражение из цитаты\"}}}}",
+                    "value": "entry.ObjectComparison.Proof",
+                    "text": "В ветке шаблона проверка записывает новый NameObjectProof в поле entry.ObjectComparison.Proof и следующей строкой читает то же поле в p. Ветка по kind использует p для заполнения доказательства."
+                  }
+                },
+                {
+                  "word": "Evidence",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/template.go:360",
+                    "quote": "entry.ObjectComparison.Proof = \u0026NameObjectProof{Words: []NameProofWord{{Word: \"слово из expected\", Role: \"object\", Fact: ReviewFact{Value: \"выражение из цитаты\"}}}}",
+                    "value": "entry.ObjectComparison.Proof",
+                    "text": "В ветке шаблона проверка записывает новый NameObjectProof в поле entry.ObjectComparison.Proof и следующей строкой читает то же поле в p. Ветка по kind использует p для заполнения доказательства."
+                  }
+                },
+                {
+                  "word": "Template",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/template.go:360",
+                    "quote": "entry.ObjectComparison.Proof = \u0026NameObjectProof{Words: []NameProofWord{{Word: \"слово из expected\", Role: \"object\", Fact: ReviewFact{Value: \"выражение из цитаты\"}}}}",
+                    "value": "entry.ObjectComparison.Proof",
+                    "text": "В ветке шаблона проверка записывает новый NameObjectProof в поле entry.ObjectComparison.Proof и следующей строкой читает то же поле в p. Ветка по kind использует p для заполнения доказательства."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/reviewaudit/template.go:360",
+                    "target": "entry.ObjectComparison.Proof",
+                    "value": "\u0026NameObjectProof{Words: []NameProofWord{{Word: \"слово из expected\", Role: \"object\", Fact: ReviewFact{Value: \"выражение из цитаты\"}}}}"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/reviewaudit/template.go:217",
+                  "at": "internal/reviewaudit/template.go:361",
+                  "expression": "entry.ObjectComparison.Proof"
+                }
               }
-            ]
+            }
+          },
+          "write_evidence": {
+            "word": "Template",
+            "target": "entry.ObjectComparison.Proof",
+            "value": "\u0026NameObjectProof{Words: []NameProofWord{{Word: \"слово из expected\", Role: \"object\", Fact: ReviewFact{Value: \"выражение из цитаты\"}}}}",
+            "write_at": "internal/reviewaudit/template.go:360"
           }
         },
         {
@@ -48126,6 +48174,397 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:170#queryGoSource.checkNameAssignment",
+          "location": "internal/reviewaudit/naming_effect.go:170",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет доказательство присваивания. Сопоставляет левую и правую части, тип при его наличии и чтение записанного значения в потребителе.",
+          "symbol": "checkNameAssignment",
+          "word_checks": [
+            {
+              "word": "check",
+              "location": "internal/reviewaudit/naming_effect.go:170",
+              "meaning": "Проверяет доказательство присваивания. Сопоставляет левую и правую части, тип при его наличии и чтение записанного значения в потребителе.",
+              "fact": "Проверяет доказательство присваивания. Сопоставляет левую и правую части, тип при его наличии и чтение записанного значения в потребителе.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_effect.go:170",
+              "meaning": "Проверяет доказательство присваивания. Сопоставляет левую и правую части, тип при его наличии и чтение записанного значения в потребителе.",
+              "fact": "Проверяет доказательство присваивания. Сопоставляет левую и правую части, тип при его наличии и чтение записанного значения в потребителе.",
+              "result": "checked"
+            },
+            {
+              "word": "Assignment",
+              "location": "internal/reviewaudit/naming_effect.go:170",
+              "meaning": "Проверяет доказательство присваивания. Сопоставляет левую и правую части, тип при его наличии и чтение записанного значения в потребителе.",
+              "fact": "Проверяет доказательство присваивания. Сопоставляет левую и правую части, тип при его наличии и чтение записанного значения в потребителе.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:170#queryGoSource.checkNameAssignment",
+          "location": "internal/reviewaudit/naming_effect.go:170",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Функция возвращает только техническую ошибку валидации."
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:170#queryGoSource.checkNameAssignment",
+          "location": "internal/reviewaudit/naming_effect.go:170",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Валидатор читает исходники и запись аудита. Промежуточные данные хранятся в локальных переменных."
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:342#queryGoSource.nameAdjacentFieldRead",
+          "location": "internal/reviewaudit/naming_effect.go:342",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+          "symbol": "nameAdjacentFieldRead",
+          "word_checks": [
+            {
+              "word": "name",
+              "location": "internal/reviewaudit/naming_effect.go:354",
+              "meaning": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+              "fact": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+              "result": "checked"
+            },
+            {
+              "word": "Adjacent",
+              "location": "internal/reviewaudit/naming_effect.go:354",
+              "meaning": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+              "fact": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+              "result": "checked"
+            },
+            {
+              "word": "Field",
+              "location": "internal/reviewaudit/naming_effect.go:354",
+              "meaning": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+              "fact": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+              "result": "checked"
+            },
+            {
+              "word": "Read",
+              "location": "internal/reviewaudit/naming_effect.go:354",
+              "meaning": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+              "fact": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:342#queryGoSource.nameAdjacentFieldRead",
+          "location": "internal/reviewaudit/naming_effect.go:342",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Проверка читает синтаксическое дерево и вычисляет локальные признаки."
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:342#queryGoSource.nameAdjacentFieldRead",
+          "location": "internal/reviewaudit/naming_effect.go:342",
+          "check": "result",
+          "result": "checked",
+          "observation": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения.",
+          "object_comparison": {
+            "expected": [
+              "name",
+              "Adjacent",
+              "Field",
+              "Read"
+            ],
+            "actual": "true",
+            "actual_at": "internal/reviewaudit/naming_effect.go:364",
+            "proof": {
+              "expression": "true",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_effect.go:364",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения."
+                  }
+                },
+                {
+                  "word": "Adjacent",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_effect.go:364",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения."
+                  }
+                },
+                {
+                  "word": "Field",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_effect.go:364",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения."
+                  }
+                },
+                {
+                  "word": "Read",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_effect.go:364",
+                    "quote": "return true",
+                    "value": "true",
+                    "text": "Проверяет, что соседнее объявление читает то же типизированное поле. Обе операции должны быть достижимыми. Флаг используется при проверке чтения."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Read",
+            "returned": "true",
+            "return_at": "internal/reviewaudit/naming_effect.go:364",
+            "consumer_at": "internal/reviewaudit/naming_effect.go:310",
+            "consumer": "Результат определяет, считается ли выражение чтением записанного поля.",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_effect.go:288",
+              "call_at": "internal/reviewaudit/naming_effect.go:310",
+              "use_expression": "g.nameAdjacentFieldRead(fn, consumer, writeStmt, written, field)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_transition_test.go:47#TestNameAssignmentReadsAdjacentNestedField",
+          "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+          "symbol": "TestNameAssignmentReadsAdjacentNestedField",
+          "word_checks": [
+            {
+              "word": "Test",
+              "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+              "meaning": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "fact": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+              "meaning": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "fact": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "result": "checked"
+            },
+            {
+              "word": "Assignment",
+              "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+              "meaning": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "fact": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "result": "checked"
+            },
+            {
+              "word": "Reads",
+              "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+              "meaning": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "fact": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "result": "checked"
+            },
+            {
+              "word": "Adjacent",
+              "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+              "meaning": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "fact": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "result": "checked"
+            },
+            {
+              "word": "Nested",
+              "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+              "meaning": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "fact": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "result": "checked"
+            },
+            {
+              "word": "Field",
+              "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+              "meaning": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "fact": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_transition_test.go:47#TestNameAssignmentReadsAdjacentNestedField",
+          "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Тест сообщает результат через testing.T и не возвращает значение."
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_transition_test.go:47#TestNameAssignmentReadsAdjacentNestedField",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_state_transition_test.go:47",
+          "result": "checked",
+          "observation": "Тест сопоставляет присваивание с чтением того же вложенного поля в следующем объявлении. Контроли меняют объект или достижимость и добавляют промежуточную запись. Временный sample.go передаётся тому же валидатору.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Name",
+              "Assignment",
+              "Reads",
+              "Adjacent",
+              "Nested",
+              "Field"
+            ],
+            "actual": "p",
+            "actual_at": "internal/reviewaudit/audit_test.go:21",
+            "proof": {
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Assignment",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Reads",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Adjacent",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Nested",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                },
+                {
+                  "word": "Field",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "os.WriteFile(p, []byte(s), 0644)",
+                    "value": "[]byte(s)",
+                    "text": "Запись временной исходной фикстуры подготавливает названный сценарий теста; подробности проверяемого результата прослежены в observation."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Field",
+            "target": "p",
+            "value": "[]byte(s)",
+            "write_at": "internal/reviewaudit/audit_test.go:21",
+            "file": {
+              "path": "p",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_state_transition_test.go:59",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:17",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "`package sample\ntype item struct{ text string }\ntype entry struct{ final item }\nfunc fill(first, second *entry, kind string, enabled bool) string {\n\tswitch `+tc.tag+` {\n\tcase \"names\":\n\t\tif enabled {\n\t\t\t`+tc.before+`\n\t\t\tfirst.final.text = \"saved\"\n\t\t\t`+tc.between+`\n\t\t\tobserved := `+read+`\n\t\t\treturn observed\n\t\t}\n\t}\n\treturn \"\"\n}\n`"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:19",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:24",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "root",
+                    "argument": "t.TempDir()"
+                  },
+                  {
+                    "parameter": "report",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "code"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:26",
+                "declaration": "internal/reviewaudit/audit_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "filepath.Join(root, \"sample.go\")"
+                  },
+                  {
+                    "parameter": "s",
+                    "argument": "code"
+                  }
+                ]
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -48263,6 +48702,8 @@
         {
           "path": "internal/reviewaudit/naming_effect.go",
           "objects": [
+            "internal/reviewaudit/naming_effect.go:170#queryGoSource.checkNameAssignment",
+            "internal/reviewaudit/naming_effect.go:342#queryGoSource.nameAdjacentFieldRead",
             "internal/reviewaudit/naming_effect.go:42#queryGoSource.checkNameWriteProof"
           ]
         },
@@ -48429,6 +48870,12 @@
           "path": "internal/reviewaudit/naming_signal_group_test.go",
           "objects": [
             "internal/reviewaudit/naming_signal_group_test.go:8#TestNameSignalGroupThroughLocalClosure"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_state_transition_test.go",
+          "objects": [
+            "internal/reviewaudit/naming_state_transition_test.go:47#TestNameAssignmentReadsAdjacentNestedField"
           ]
         },
         {
@@ -49147,6 +49594,8 @@
         "internal/reviewaudit/naming_chain.go:266#nameInputStringCase",
         "internal/reviewaudit/naming_chain.go:29#queryGoSource.nameFollowWriteCalls",
         "internal/reviewaudit/naming_contract.go:14#checkNameObjectNoWrites",
+        "internal/reviewaudit/naming_effect.go:170#queryGoSource.checkNameAssignment",
+        "internal/reviewaudit/naming_effect.go:342#queryGoSource.nameAdjacentFieldRead",
         "internal/reviewaudit/naming_effect.go:42#queryGoSource.checkNameWriteProof",
         "internal/reviewaudit/naming_expected_test.go:99#TestNameExpectationUsesTargetInsteadOfEditedMeaning",
         "internal/reviewaudit/naming_flock.go:11#queryGoSource.checkNameFlock",
@@ -49193,6 +49642,7 @@
         "internal/reviewaudit/naming_signal_group.go:198#queryGoSource.nameSignalStartGuard",
         "internal/reviewaudit/naming_signal_group.go:71#nameStateSource.checkNameSignalCalls",
         "internal/reviewaudit/naming_signal_group_test.go:8#TestNameSignalGroupThroughLocalClosure",
+        "internal/reviewaudit/naming_state_transition_test.go:47#TestNameAssignmentReadsAdjacentNestedField",
         "internal/reviewaudit/naming_system_write.go:22#queryGoSource.checkNameSystemWrite",
         "internal/reviewaudit/naming_unix_socket.go:61#queryGoSource.nameUnixSocketStaysOpen",
         "internal/reviewaudit/naming_unix_socket.go:9#queryGoSource.checkNameUnixSocketWrite",
@@ -49784,6 +50234,16 @@
           "location": "internal/reviewaudit/naming_effect.go:42"
         },
         {
+          "object": "internal/reviewaudit/naming_effect.go:170#queryGoSource.checkNameAssignment",
+          "symbol": "checkNameAssignment",
+          "location": "internal/reviewaudit/naming_effect.go:170"
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:342#queryGoSource.nameAdjacentFieldRead",
+          "symbol": "nameAdjacentFieldRead",
+          "location": "internal/reviewaudit/naming_effect.go:342"
+        },
+        {
           "object": "internal/reviewaudit/naming_expected_test.go:99#TestNameExpectationUsesTargetInsteadOfEditedMeaning",
           "symbol": "TestNameExpectationUsesTargetInsteadOfEditedMeaning",
           "location": "internal/reviewaudit/naming_expected_test.go:99"
@@ -49997,6 +50457,11 @@
           "object": "internal/reviewaudit/naming_signal_group_test.go:8#TestNameSignalGroupThroughLocalClosure",
           "symbol": "TestNameSignalGroupThroughLocalClosure",
           "location": "internal/reviewaudit/naming_signal_group_test.go:8"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_transition_test.go:47#TestNameAssignmentReadsAdjacentNestedField",
+          "symbol": "TestNameAssignmentReadsAdjacentNestedField",
+          "location": "internal/reviewaudit/naming_state_transition_test.go:47"
         },
         {
           "object": "internal/reviewaudit/naming_system_write.go:22#queryGoSource.checkNameSystemWrite",
@@ -55339,14 +55804,17 @@
         },
         {
           "path": "internal/reviewaudit/naming_path_pointer.go",
+          "objects": [],
           "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
         },
         {
           "path": "internal/reviewaudit/naming_path_pointer_test.go",
+          "objects": [],
           "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
         },
         {
           "path": "internal/reviewaudit/naming_pointer_field.go",
+          "objects": [],
           "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
         },
         {
@@ -55414,6 +55882,10 @@
         {
           "path": "internal/reviewaudit/naming_signal_group_test.go",
           "objects": [],
+          "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
+        },
+        {
+          "path": "internal/reviewaudit/naming_state_transition_test.go",
           "reason": "Добавленные строки кода и фикстуры не содержат комментариев, требующих отдельной проверки."
         },
         {

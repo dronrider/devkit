@@ -1,0 +1,2747 @@
+{
+  "version": 1,
+  "id": "DK-1841",
+  "base_sha": "dd2ef0022b8fb0b7da1109dadcc9b34269cbeca3",
+  "head_sha": "8092d6c7a86cd565a36a0a0410eb1196a5c80e79",
+  "code_hash": "ef4578b72adc845e6fdf9e176281f0459dac0af03338f3e877d8c1eeb67c3100",
+  "task_hash": "508d76ea970f9a148215f9c4b4aa6a0e0f0ad0bfa6107e57a30cd9dc38492c5a",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "35a2763960b79ec0c4a1751fc8e457dca4aa2b328720ee58453e35e0e23fedf2"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "architecture": {
+    "goal": "Сохранить независимый полный вывод ревью при разделении проверок и переносе действительных свидетельств.",
+    "decision": "`agentctl review-work` хранит план и попытки в дереве задачи и выдаёт отдельные файлы ответов. `internal/reviewaudit` проверяет снимок и переносит свидетельства. `taskctl` и `shipctl` читают аудит в своих воротах.",
+    "boundaries": "Ведущий принимает доказательства. Помощник работает по одной цели. Полный аудит и итог выпуска должны соответствовать принятому распределению и проверяемым снимкам.",
+    "alternative": "Сохранить действующий порядок одного ревьювера для неделимой работы. Для распределения связывать принятый результат и итог с полным аудитом, адресом источника и проверяемой версией.",
+    "justification": "Отдельные попытки и общий валидатор полезны для продолжения после отмены и смены кода. Сейчас переходы между поручениями, полным аудитом и коммитными воротами допускают расходящиеся решения.",
+    "result": "violated",
+    "reason": "Принятый дефект не удерживает clean. Приём не сверяет версию свидетельства и не замечает содержательный конфликт при одинаковом исходе. Коммитный валидатор не учитывает открытое распределение. Явно указанную смежную карточку пропускает инвалидация. В учёте выявлен пропуск конфликта принадлежности ответа.",
+    "heading": "### Ворота пропускают принятый дефект и открытое распределение",
+    "evidence": [
+      "task:24. Общая форма содержит версии входов, границы чтения и записи, проверки, свидетельства, зависимости, остаток и причины возврата (tools/agentctl/reviewwork.go:443..460). Совместимость с DK-1444 остаётся на проверке.",
+      "task:25. План запрещает повтор `rule/object/check` (tools/agentctl/reviewwork.go:240..272). Файлы ответов различаются по попытке (tools/agentctl/reviewwork.go:439..467). Прямой и CLI-входы идут через разные пути запуска (tools/agentctl/reviewworkcli.go:82..94, tools/agentctl/run.go:422..435,457..463).",
+      "task:26. `agentctl run` выбирает модель через `pickVerdict` (tools/agentctl/run.go:398..416). Проверка независимости и полномочий прямого запуска остаётся открытой. Обязательные коммитные ворота изучены отдельно.",
+      "task:27. Закрытие попытки после потери ответа и отклонение позднего ответа покрыты `TestReviewWorkParallelPartialResumeAndLostReply` и `TestReviewWorkStaleResultAndValidatedTransfer`. Пробы нашли приём устаревшего источника в новой попытке и пропуск содержательного конфликта.",
+      "task:28. В `resume` передаются снимок, зависимости, договоры, принятые и открытые результаты (tools/agentctl/reviewworkresult.go:194..248). Сквозной прогон длинного ревью и смены помощника в DK-1843 остаётся открытым.",
+      "task:29. Валидатор сравнивает деревья HEAD и базы, перезапускает полный аудит после изменения постановки или правил и сверяет ссылки (internal/reviewaudit/incremental.go:148..200, internal/reviewaudit/incremental_refs.go:25..58,76..114). Проверка связи перенесённого свидетельства с принятым результатом остаётся открытой.",
+      "task:30. CLI ждёт выхода дочернего процесса. Ответы и открытые части сохраняются в состояние. Проверка передачи событий и отказов в прямом запуске остаётся открытой.",
+      "task:31, task:32. Парный контроль DK-1843 ведёт диспетчер. Качество, полный набор испытаний и снижение расходов остаются открытыми.",
+      "Проверки на 8092d6c7a. `GOWORK=off go test ./reviewaudit -run Incremental -count=1` (internal), `GOWORK=off go test . -run 'ReviewWork|ReviewAssignment' -count=1` (tools/agentctl) и `GOWORK=off go test . -run 'ReviewAudit|ReviewAssignment' -count=1` (tools/taskctl) зелёные. Три теста учёта `test_usage.py` зелёные. `git diff --check dd2ef0022..8092d6c7a` зелёный.",
+      "task:29. TestReviewProbeAuditExcludesChangedDeclaredDependency подтверждает перенос старого наблюдения после изменения явно указанной смежной карточки. TestReviewProbeOpenDistributionSkipsCommitGate подтверждает расхождение Validate и ValidateAt на одном коммите.",
+      "task:31, task:32. blind.sh run запускает одну модель и сохраняет один final. Сценарий эксперимента ожидает двух участников на сторону. Для зачёта нужны отдельно зафиксированные команды обоих помощников, профили, сырые события и передача результата ведущему. Диспетчер подтвердил два потока и штатный native-вызов помощника в A1. Полный парный набор продолжается.",
+      "task:32. Проба usage.py на одном response_id в двух разных thread_id вернула код 0, responses=1, threads_with_usage=2. Состав независимых участников требует сверки с первичными логами. bash -n docs/tasks/DK-1841/blind.sh прошёл."
+    ]
+  },
+  "rules": [
+    {
+      "id": "common-architecture:ARCH-001",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-002",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-003",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-004",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-005",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-006",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы.",
+      "applicability": "applicable",
+      "result": "violated",
+      "reason": "Ворота отделены от исхода принятой проверки.",
+      "evidence": [
+        {
+          "object": "Принятый дефект без разрешения",
+          "location": "internal/reviewaudit/assignment_scope.go:134",
+          "observation": "Штатный accept сохраняет defect как accepted. CheckDelegatedReview проверяет лишь существование accepted и отсутствие записи конфликта. Локальная проба TestReviewProbeAcceptedDefectAllowsGate подтвердила пропуск. taskctl review clean использует этот валидатор и видит только замечания, уже внесённые в карточку (tools/taskctl/review.go:471,499).",
+          "result": "violated",
+          "heading": "### Ворота пропускают принятый дефект и открытое распределение"
+        },
+        {
+          "object": "Выпуск выпускаемого коммита",
+          "location": "internal/reviewaudit/committed.go:58",
+          "observation": "Коммитный ValidateAt в shipctl (tools/shipctl/push.go:316) заканчивается validateSnapshot. Рабочий validateRecordedSnapshot отдельно вызывает CheckDelegatedReview (internal/reviewaudit/audit.go:691), поэтому коммитный валидатор не видит активное распределение. Проба TestReviewProbeOpenDistributionSkipsCommitGate получила отказ по активной цели в Validate и nil в ValidateAt на том же снимке.",
+          "result": "violated",
+          "heading": "### Ворота пропускают принятый дефект и открытое распределение"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-007",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-008",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание.",
+      "applicability": "applicable",
+      "result": "violated",
+      "reason": "При перепроверке меняется источник доказательства зависимой цели, а её прежний результат остаётся принятым. Перенос пропускает изменение явно указанной смежной карточки.",
+      "evidence": [
+        {
+          "object": "Контракт зависимости при независимой перепроверке",
+          "location": "tools/agentctl/reviewworkresult.go:163",
+          "observation": "При одинаковом outcome accept перезаписывает предыдущее доказательство. Успешная проба TestReviewProbeStaleEvidenceAndSameOutcomeConflict передала два взаимоисключающих утверждения при pass для одной строки. Конфликт пуст, зависимый результат остаётся принятым.",
+          "result": "violated",
+          "heading": "### Приём засчитывает устаревшие и противоречивые свидетельства"
+        },
+        {
+          "object": "Явно объявленная зависимость в смежной карточке",
+          "location": "internal/reviewaudit/incremental.go:179",
+          "observation": "TestReviewProbeAuditExcludesChangedDeclaredDependency изменил обещание публикации в docs/tasks/XR-2.md, указанном в Evidence.Dependencies. Перенос вернул прежнее наблюдение как Retained. Исключение всех карточек (internal/reviewaudit/audit.go:313, incremental_refs.go:48) приводит к тому, что sameScope пропускает сверку зависимости в incremental.go:348.",
+          "result": "violated",
+          "heading": "### Перенос пропускает изменение явной зависимости"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-009",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-010",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает.",
+      "applicability": "applicable",
+      "result": "pending",
+      "reason": "Требуются факты об отказе и повторе между записью обновлённого аудита и записью состояния распределения.",
+      "evidence": [
+        {
+          "object": "Совместная запись переноса",
+          "location": "tools/agentctl/reviewworkrefresh.go:92",
+          "observation": "Сначала обновляется общий аудит, затем отдельно записывается состояние распределения. Требуется проверить восстановление после прерывания между шагами.",
+          "result": "pending",
+          "heading": "### Открытые проверки"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-011",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе.",
+      "applicability": "applicable",
+      "result": "violated",
+      "reason": "Текущий номер попытки не удостоверяет приложенное свидетельство.",
+      "evidence": [
+        {
+          "object": "Версия локального доказательства",
+          "location": "tools/agentctl/reviewworkresult.go:91",
+          "observation": "После сверки общей ревизии `accept` принимает локальную ссылку и произвольную непустую версию `Evidence`. Проба TestReviewProbeStaleEvidenceAndSameOutcomeConflict передала `code.go:3` с SHA базы, где этой строки нет. Свидетельство принято на текущей попытке.",
+          "result": "violated",
+          "heading": "### Приём засчитывает устаревшие и противоречивые свидетельства"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-012",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её.",
+      "applicability": "applicable",
+      "result": "violated",
+      "reason": "Результат учёта выглядит полным при конфликте принадлежности ответа.",
+      "evidence": [
+        {
+          "object": "Уникальность ответа в учёте участников",
+          "location": "docs/tasks/DK-1841/usage.py:41",
+          "observation": "Для одного response_id в двух разных thread_id с равными счётчиками программа завершилась кодом 0 и напечатала responses=1, threads_with_usage=2. По protocol.md:43 конфликт и пропущенный участник закрывают допуск. Для исправления нужна проверка владельца ответа и сверка ожидаемого состава.",
+          "result": "violated",
+          "heading": "### Учёт принимает конфликт принадлежности ответа"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-013",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-014",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-015",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-016",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-017",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-018",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "files": [
+        {
+          "path": "docs/tasks/DK-1841/blind.sh"
+        },
+        {
+          "path": "docs/tasks/DK-1841/snapshots.tsv"
+        },
+        {
+          "path": "docs/tasks/DK-1841/test_usage.py"
+        },
+        {
+          "path": "docs/tasks/DK-1841/usage.py"
+        },
+        {
+          "path": "internal/reviewaudit/assignment_scope.go"
+        },
+        {
+          "path": "internal/reviewaudit/assignment_scope_test.go"
+        },
+        {
+          "path": "internal/reviewaudit/audit.go"
+        },
+        {
+          "path": "internal/reviewaudit/committed.go"
+        },
+        {
+          "path": "internal/reviewaudit/incremental.go"
+        },
+        {
+          "path": "internal/reviewaudit/incremental_locals.go"
+        },
+        {
+          "path": "internal/reviewaudit/incremental_refs.go"
+        },
+        {
+          "path": "internal/reviewaudit/incremental_test.go"
+        },
+        {
+          "path": "kit/agents/review-high.md"
+        },
+        {
+          "path": "kit/agents/review-low.md"
+        },
+        {
+          "path": "kit/agents/review-medium.md"
+        },
+        {
+          "path": "kit/agents/review-xhigh.md"
+        },
+        {
+          "path": "kit/skills/review/SKILL.md"
+        },
+        {
+          "path": "tools/agentctl/README.md"
+        },
+        {
+          "path": "tools/agentctl/assignment.go"
+        },
+        {
+          "path": "tools/agentctl/board.go"
+        },
+        {
+          "path": "tools/agentctl/env_test.go"
+        },
+        {
+          "path": "tools/agentctl/groomguard_test.go"
+        },
+        {
+          "path": "tools/agentctl/main.go"
+        },
+        {
+          "path": "tools/agentctl/reviewwork.go"
+        },
+        {
+          "path": "tools/agentctl/reviewwork_test.go"
+        },
+        {
+          "path": "tools/agentctl/reviewworkcli.go"
+        },
+        {
+          "path": "tools/agentctl/reviewworkrefresh.go"
+        },
+        {
+          "path": "tools/agentctl/reviewworkresult.go"
+        },
+        {
+          "path": "tools/agentctl/run.go"
+        },
+        {
+          "path": "tools/agentctl/run_preflight_test.go"
+        },
+        {
+          "path": "tools/agentctl/run_test.go"
+        },
+        {
+          "path": "tools/devkitctl/devkitctl.py"
+        },
+        {
+          "path": "tools/devkitctl/devkitctl_test.py"
+        },
+        {
+          "path": "tools/taskctl/README.md"
+        },
+        {
+          "path": "tools/taskctl/main.go"
+        },
+        {
+          "path": "tools/taskctl/reviewaudit.go"
+        },
+        {
+          "path": "tools/taskctl/reviewaudit_test.go"
+        },
+        {
+          "path": "tools/taskctl/reviewresume.go"
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-019",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-020",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-021",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-022",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-023",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-024",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-025",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-026",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-027",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-028",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-001",
+      "source": "common-style",
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "files": [
+        {
+          "path": "docs/tasks/DK-1841/blind.sh"
+        },
+        {
+          "path": "docs/tasks/DK-1841/snapshots.tsv"
+        },
+        {
+          "path": "docs/tasks/DK-1841/test_usage.py"
+        },
+        {
+          "path": "docs/tasks/DK-1841/usage.py"
+        },
+        {
+          "path": "internal/reviewaudit/assignment_scope.go",
+          "objects": [
+            "internal/reviewaudit/assignment_scope.go:21#AssignmentScope",
+            "internal/reviewaudit/assignment_scope.go:29#scopeOf",
+            "internal/reviewaudit/assignment_scope.go:33#newAuditScope",
+            "internal/reviewaudit/assignment_scope.go:72#DelegationCheck.Key",
+            "internal/reviewaudit/assignment_scope.go:76#CheckDelegatedReview"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/assignment_scope_test.go",
+          "objects": [
+            "internal/reviewaudit/assignment_scope_test.go:11#TestAuditDoesNotAdmitUnfinishedDelegatedReview"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/audit.go",
+          "objects": [
+            "internal/reviewaudit/audit.go:160#CreateWithRequest",
+            "internal/reviewaudit/audit.go:223#resetConclusions",
+            "internal/reviewaudit/audit.go:237#archiveAudit",
+            "internal/reviewaudit/audit.go:250#snapshot",
+            "internal/reviewaudit/audit.go:684#validateRecordedSnapshot"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/committed.go",
+          "objects": [
+            "internal/reviewaudit/committed.go:16#ValidateAt",
+            "internal/reviewaudit/committed.go:61#auditCheckout"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/incremental.go",
+          "objects": [
+            "internal/reviewaudit/incremental.go:38#RefreshIncrementally",
+            "internal/reviewaudit/incremental.go:106#checkIncrementalInputs",
+            "internal/reviewaudit/incremental.go:132#verifyIncrementalHead",
+            "internal/reviewaudit/incremental.go:148#retainAudit",
+            "internal/reviewaudit/incremental.go:230#historicalSnapshot",
+            "internal/reviewaudit/incremental.go:256#indexAuditRules",
+            "internal/reviewaudit/incremental.go:269#incrementalIssues.entry",
+            "internal/reviewaudit/incremental.go:273#auditEvidenceChecks",
+            "internal/reviewaudit/incremental.go:321#retainRuleEntries",
+            "internal/reviewaudit/incremental.go:369#preserveManualNameGoals",
+            "internal/reviewaudit/incremental.go:387#addTransferredObject",
+            "internal/reviewaudit/incremental.go:403#pruneRejectedEntries",
+            "internal/reviewaudit/incremental.go:421#listOpenAudit",
+            "internal/reviewaudit/incremental.go:435#listOpenChecks",
+            "internal/reviewaudit/incremental.go:462#auditPathAtCheckout"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/incremental_locals.go",
+          "objects": [
+            "internal/reviewaudit/incremental_locals.go:14#reviewTreeDelta.addLocalGoals",
+            "internal/reviewaudit/incremental_locals.go:29#regularTreeFile",
+            "internal/reviewaudit/incremental_locals.go:33#reviewTreeDelta.addFileLocalGoals",
+            "internal/reviewaudit/incremental_locals.go:74#goLocalGoals"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/incremental_refs.go",
+          "objects": [
+            "internal/reviewaudit/incremental_refs.go:25#compareReviewTrees",
+            "internal/reviewaudit/incremental_refs.go:61#changedTreeEntries",
+            "internal/reviewaudit/incremental_refs.go:76#reviewTreeDelta.transfer",
+            "internal/reviewaudit/incremental_refs.go:117#reviewTreeDelta.matchTarget",
+            "internal/reviewaudit/incremental_refs.go:155#reviewTreeDelta.checkDependency",
+            "internal/reviewaudit/incremental_refs.go:199#reviewTreeDelta.transferReferences",
+            "internal/reviewaudit/incremental_refs.go:231#reviewTreeDelta.transferReference",
+            "internal/reviewaudit/incremental_refs.go:286#reviewLineMap.line",
+            "internal/reviewaudit/incremental_refs.go:293#reviewTreeDelta.lineMap",
+            "internal/reviewaudit/incremental_refs.go:307#reviewTreeDelta.readLineMap"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/incremental_test.go",
+          "objects": [
+            "internal/reviewaudit/incremental_test.go:11#incrementalFixture",
+            "internal/reviewaudit/incremental_test.go:63#TestIncrementalPreservesCheckedEvidenceAndRelocatesReferences",
+            "internal/reviewaudit/incremental_test.go:109#TestIncrementalReopensDependencyOnHeadOrRebasedBase",
+            "internal/reviewaudit/incremental_test.go:148#TestIncrementalRequiresFullReviewAfterTaskOrRuleChange",
+            "internal/reviewaudit/incremental_test.go:172#TestIncrementalRejectsInvalidOldEvidenceAndDirtyNewSnapshot",
+            "internal/reviewaudit/incremental_test.go:195#TestIncrementalKeepsCompleteVerdictOnMetadataCommit",
+            "internal/reviewaudit/incremental_test.go:212#assertIncrementalGoal",
+            "internal/reviewaudit/incremental_test.go:228#TestIncrementalDK1843History"
+          ]
+        },
+        {
+          "path": "kit/agents/review-high.md"
+        },
+        {
+          "path": "kit/agents/review-low.md"
+        },
+        {
+          "path": "kit/agents/review-medium.md"
+        },
+        {
+          "path": "kit/agents/review-xhigh.md"
+        },
+        {
+          "path": "kit/skills/review/SKILL.md"
+        },
+        {
+          "path": "tools/agentctl/README.md"
+        },
+        {
+          "path": "tools/agentctl/assignment.go"
+        },
+        {
+          "path": "tools/agentctl/board.go",
+          "objects": [
+            "tools/agentctl/board.go:42#loadRows"
+          ]
+        },
+        {
+          "path": "tools/agentctl/env_test.go",
+          "objects": [
+            "tools/agentctl/env_test.go:125#TestEnvValuesNotPrinted"
+          ]
+        },
+        {
+          "path": "tools/agentctl/groomguard_test.go",
+          "objects": [
+            "tools/agentctl/groomguard_test.go:11#TestAgentRunRefusesUnconfirmedGroomResult"
+          ]
+        },
+        {
+          "path": "tools/agentctl/main.go",
+          "objects": [
+            "tools/agentctl/main.go:258#main"
+          ]
+        },
+        {
+          "path": "tools/agentctl/reviewwork.go",
+          "objects": [
+            "tools/agentctl/reviewwork.go:105#openReviewStore",
+            "tools/agentctl/reviewwork.go:140#reviewStore.locked",
+            "tools/agentctl/reviewwork.go:164#readReviewJSON",
+            "tools/agentctl/reviewwork.go:181#writeReviewJSON",
+            "tools/agentctl/reviewwork.go:196#reviewStore.statePath",
+            "tools/agentctl/reviewwork.go:197#reviewStore.jobPath",
+            "tools/agentctl/reviewwork.go:200#reviewStore.replyPath",
+            "tools/agentctl/reviewwork.go:204#reviewStore.load",
+            "tools/agentctl/reviewwork.go:216#reviewStore.scope",
+            "tools/agentctl/reviewwork.go:220#reviewStore.checkScope",
+            "tools/agentctl/reviewwork.go:231#reviewWorkPlan.goal",
+            "tools/agentctl/reviewwork.go:240#reviewWorkPlan.validate",
+            "tools/agentctl/reviewwork.go:302#validateAssignmentInputs",
+            "tools/agentctl/reviewwork.go:311#reviewWorkState.requireOwner",
+            "tools/agentctl/reviewwork.go:318#reviewWorkState.done",
+            "tools/agentctl/reviewwork.go:327#reviewWorkState.invalidateDependants",
+            "tools/agentctl/reviewwork.go:348#reviewStore.init",
+            "tools/agentctl/reviewwork.go:378#reviewStore.assign",
+            "tools/agentctl/reviewwork.go:472#openReviewAssignment",
+            "tools/agentctl/reviewwork.go:494#reviewWorkState.active",
+            "tools/agentctl/reviewwork.go:502#reviewStore.prepare",
+            "tools/agentctl/reviewwork.go:530#reviewHelperPrompt"
+          ]
+        },
+        {
+          "path": "tools/agentctl/reviewwork_test.go",
+          "objects": [
+            "tools/agentctl/reviewwork_test.go:21#reviewGit",
+            "tools/agentctl/reviewwork_test.go:31#reviewWorkFixture",
+            "tools/agentctl/reviewwork_test.go:75#loadJob",
+            "tools/agentctl/reviewwork_test.go:87#startReviewJob",
+            "tools/agentctl/reviewwork_test.go:100#replyReviewJob",
+            "tools/agentctl/reviewwork_test.go:108#reviewResult",
+            "tools/agentctl/reviewwork_test.go:113#TestReviewWorkParallelPartialResumeAndLostReply",
+            "tools/agentctl/reviewwork_test.go:176#TestReviewWorkConflictAndUnknownDependencyReopen",
+            "tools/agentctl/reviewwork_test.go:221#TestReviewWorkStaleResultAndValidatedTransfer",
+            "tools/agentctl/reviewwork_test.go:293#TestRunReviewAssignmentUsesNarrowPromptAndExitEvent",
+            "tools/agentctl/reviewwork_test.go:331#TestReviewWorkGatesCleanUntilEveryGoalIsAccepted",
+            "tools/agentctl/reviewwork_test.go:382#TestReviewWorkRefusesToUseUnignoredDirectory",
+            "tools/agentctl/reviewwork_test.go:390#TestReviewWorkRequiresTaskInProgressOrCheck"
+          ]
+        },
+        {
+          "path": "tools/agentctl/reviewworkcli.go",
+          "objects": [
+            "tools/agentctl/reviewworkcli.go:13#cmdReviewWork",
+            "tools/agentctl/reviewworkcli.go:77#reviewWorkAssignmentCommand"
+          ]
+        },
+        {
+          "path": "tools/agentctl/reviewworkrefresh.go",
+          "objects": [
+            "tools/agentctl/reviewworkrefresh.go:17#transferCheck",
+            "tools/agentctl/reviewworkrefresh.go:21#reviewStore.transfer",
+            "tools/agentctl/reviewworkrefresh.go:55#reviewStore.refresh",
+            "tools/agentctl/reviewworkrefresh.go:107#applyReviewTransfer",
+            "tools/agentctl/reviewworkrefresh.go:152#reviewTransferReason",
+            "tools/agentctl/reviewworkrefresh.go:174#validReviewWorkJSON"
+          ]
+        },
+        {
+          "path": "tools/agentctl/reviewworkresult.go",
+          "objects": [
+            "tools/agentctl/reviewworkresult.go:13#reviewStore.finish",
+            "tools/agentctl/reviewworkresult.go:41#reviewWorkState.reopen",
+            "tools/agentctl/reviewworkresult.go:53#reviewStore.cancel",
+            "tools/agentctl/reviewworkresult.go:73#reviewReply.validate",
+            "tools/agentctl/reviewworkresult.go:106#reviewStore.accept",
+            "tools/agentctl/reviewworkresult.go:217#reviewStore.resume"
+          ]
+        },
+        {
+          "path": "tools/agentctl/run.go",
+          "objects": [
+            "tools/agentctl/run.go:303#cmdRun",
+            "tools/agentctl/run.go:739#checkDelegateWrites"
+          ]
+        },
+        {
+          "path": "tools/agentctl/run_preflight_test.go",
+          "objects": [
+            "tools/agentctl/run_preflight_test.go:14#TestRunPreflightBeforeModel"
+          ]
+        },
+        {
+          "path": "tools/agentctl/run_test.go",
+          "objects": [
+            "tools/agentctl/run_test.go:167#runOut",
+            "tools/agentctl/run_test.go:252#TestRunRefusesBusyTask",
+            "tools/agentctl/run_test.go:513#TestRunDepthGuard",
+            "tools/agentctl/run_test.go:648#TestRunBadWorkdir",
+            "tools/agentctl/run_test.go:729#TestRunBlocksProtectedRecordBeforeClient",
+            "tools/agentctl/run_test.go:751#TestRunBlocksMissingWorktreeMaterial",
+            "tools/agentctl/run_test.go:773#TestRunHoldsCloudLockUntilClientExits"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/devkitctl.py"
+        },
+        {
+          "path": "tools/devkitctl/devkitctl_test.py"
+        },
+        {
+          "path": "tools/taskctl/README.md"
+        },
+        {
+          "path": "tools/taskctl/main.go",
+          "objects": [
+            "tools/taskctl/main.go:529#main"
+          ]
+        },
+        {
+          "path": "tools/taskctl/reviewaudit.go",
+          "objects": [
+            "tools/taskctl/reviewaudit.go:125#guardReviewAssignment",
+            "tools/taskctl/reviewaudit.go:137#cmdReviewAuditIncremental"
+          ]
+        },
+        {
+          "path": "tools/taskctl/reviewaudit_test.go",
+          "objects": [
+            "tools/taskctl/reviewaudit_test.go:647#TestReviewAssignmentCannotEditSharedAuditOrVerdict"
+          ]
+        },
+        {
+          "path": "tools/taskctl/reviewresume.go",
+          "objects": [
+            "tools/taskctl/reviewresume.go:152#resumeAudit"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "object": "internal/reviewaudit/assignment_scope.go:21#AssignmentScope",
+          "symbol": "AssignmentScope",
+          "location": "internal/reviewaudit/assignment_scope.go:21"
+        },
+        {
+          "object": "internal/reviewaudit/assignment_scope.go:29#scopeOf",
+          "symbol": "scopeOf",
+          "location": "internal/reviewaudit/assignment_scope.go:29"
+        },
+        {
+          "object": "internal/reviewaudit/assignment_scope.go:33#newAuditScope",
+          "symbol": "newAuditScope",
+          "location": "internal/reviewaudit/assignment_scope.go:33"
+        },
+        {
+          "object": "internal/reviewaudit/assignment_scope.go:72#DelegationCheck.Key",
+          "symbol": "Key",
+          "location": "internal/reviewaudit/assignment_scope.go:72"
+        },
+        {
+          "object": "internal/reviewaudit/assignment_scope.go:76#CheckDelegatedReview",
+          "symbol": "CheckDelegatedReview",
+          "location": "internal/reviewaudit/assignment_scope.go:76"
+        },
+        {
+          "object": "internal/reviewaudit/assignment_scope_test.go:11#TestAuditDoesNotAdmitUnfinishedDelegatedReview",
+          "symbol": "TestAuditDoesNotAdmitUnfinishedDelegatedReview",
+          "location": "internal/reviewaudit/assignment_scope_test.go:11"
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:160#CreateWithRequest",
+          "symbol": "CreateWithRequest",
+          "location": "internal/reviewaudit/audit.go:160"
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:223#resetConclusions",
+          "symbol": "resetConclusions",
+          "location": "internal/reviewaudit/audit.go:223"
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:237#archiveAudit",
+          "symbol": "archiveAudit",
+          "location": "internal/reviewaudit/audit.go:237"
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:250#snapshot",
+          "symbol": "snapshot",
+          "location": "internal/reviewaudit/audit.go:250"
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:684#validateRecordedSnapshot",
+          "symbol": "validateRecordedSnapshot",
+          "location": "internal/reviewaudit/audit.go:684"
+        },
+        {
+          "object": "internal/reviewaudit/committed.go:16#ValidateAt",
+          "symbol": "ValidateAt",
+          "location": "internal/reviewaudit/committed.go:16"
+        },
+        {
+          "object": "internal/reviewaudit/committed.go:61#auditCheckout",
+          "symbol": "auditCheckout",
+          "location": "internal/reviewaudit/committed.go:61"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:38#RefreshIncrementally",
+          "symbol": "RefreshIncrementally",
+          "location": "internal/reviewaudit/incremental.go:38"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:106#checkIncrementalInputs",
+          "symbol": "checkIncrementalInputs",
+          "location": "internal/reviewaudit/incremental.go:106"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:132#verifyIncrementalHead",
+          "symbol": "verifyIncrementalHead",
+          "location": "internal/reviewaudit/incremental.go:132"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:148#retainAudit",
+          "symbol": "retainAudit",
+          "location": "internal/reviewaudit/incremental.go:148"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:230#historicalSnapshot",
+          "symbol": "historicalSnapshot",
+          "location": "internal/reviewaudit/incremental.go:230"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:256#indexAuditRules",
+          "symbol": "indexAuditRules",
+          "location": "internal/reviewaudit/incremental.go:256"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:269#incrementalIssues.entry",
+          "symbol": "entry",
+          "location": "internal/reviewaudit/incremental.go:269"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:273#auditEvidenceChecks",
+          "symbol": "auditEvidenceChecks",
+          "location": "internal/reviewaudit/incremental.go:273"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:321#retainRuleEntries",
+          "symbol": "retainRuleEntries",
+          "location": "internal/reviewaudit/incremental.go:321"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:369#preserveManualNameGoals",
+          "symbol": "preserveManualNameGoals",
+          "location": "internal/reviewaudit/incremental.go:369"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:387#addTransferredObject",
+          "symbol": "addTransferredObject",
+          "location": "internal/reviewaudit/incremental.go:387"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:403#pruneRejectedEntries",
+          "symbol": "pruneRejectedEntries",
+          "location": "internal/reviewaudit/incremental.go:403"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:421#listOpenAudit",
+          "symbol": "listOpenAudit",
+          "location": "internal/reviewaudit/incremental.go:421"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:435#listOpenChecks",
+          "symbol": "listOpenChecks",
+          "location": "internal/reviewaudit/incremental.go:435"
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:462#auditPathAtCheckout",
+          "symbol": "auditPathAtCheckout",
+          "location": "internal/reviewaudit/incremental.go:462"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_locals.go:14#reviewTreeDelta.addLocalGoals",
+          "symbol": "addLocalGoals",
+          "location": "internal/reviewaudit/incremental_locals.go:14"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_locals.go:29#regularTreeFile",
+          "symbol": "regularTreeFile",
+          "location": "internal/reviewaudit/incremental_locals.go:29"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_locals.go:33#reviewTreeDelta.addFileLocalGoals",
+          "symbol": "addFileLocalGoals",
+          "location": "internal/reviewaudit/incremental_locals.go:33"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_locals.go:74#goLocalGoals",
+          "symbol": "goLocalGoals",
+          "location": "internal/reviewaudit/incremental_locals.go:74"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:25#compareReviewTrees",
+          "symbol": "compareReviewTrees",
+          "location": "internal/reviewaudit/incremental_refs.go:25"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:61#changedTreeEntries",
+          "symbol": "changedTreeEntries",
+          "location": "internal/reviewaudit/incremental_refs.go:61"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:76#reviewTreeDelta.transfer",
+          "symbol": "transfer",
+          "location": "internal/reviewaudit/incremental_refs.go:76"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:117#reviewTreeDelta.matchTarget",
+          "symbol": "matchTarget",
+          "location": "internal/reviewaudit/incremental_refs.go:117"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:155#reviewTreeDelta.checkDependency",
+          "symbol": "checkDependency",
+          "location": "internal/reviewaudit/incremental_refs.go:155"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:199#reviewTreeDelta.transferReferences",
+          "symbol": "transferReferences",
+          "location": "internal/reviewaudit/incremental_refs.go:199"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:231#reviewTreeDelta.transferReference",
+          "symbol": "transferReference",
+          "location": "internal/reviewaudit/incremental_refs.go:231"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:286#reviewLineMap.line",
+          "symbol": "line",
+          "location": "internal/reviewaudit/incremental_refs.go:286"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:293#reviewTreeDelta.lineMap",
+          "symbol": "lineMap",
+          "location": "internal/reviewaudit/incremental_refs.go:293"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:307#reviewTreeDelta.readLineMap",
+          "symbol": "readLineMap",
+          "location": "internal/reviewaudit/incremental_refs.go:307"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_test.go:11#incrementalFixture",
+          "symbol": "incrementalFixture",
+          "location": "internal/reviewaudit/incremental_test.go:11"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_test.go:63#TestIncrementalPreservesCheckedEvidenceAndRelocatesReferences",
+          "symbol": "TestIncrementalPreservesCheckedEvidenceAndRelocatesReferences",
+          "location": "internal/reviewaudit/incremental_test.go:63"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_test.go:109#TestIncrementalReopensDependencyOnHeadOrRebasedBase",
+          "symbol": "TestIncrementalReopensDependencyOnHeadOrRebasedBase",
+          "location": "internal/reviewaudit/incremental_test.go:109"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_test.go:148#TestIncrementalRequiresFullReviewAfterTaskOrRuleChange",
+          "symbol": "TestIncrementalRequiresFullReviewAfterTaskOrRuleChange",
+          "location": "internal/reviewaudit/incremental_test.go:148"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_test.go:172#TestIncrementalRejectsInvalidOldEvidenceAndDirtyNewSnapshot",
+          "symbol": "TestIncrementalRejectsInvalidOldEvidenceAndDirtyNewSnapshot",
+          "location": "internal/reviewaudit/incremental_test.go:172"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_test.go:195#TestIncrementalKeepsCompleteVerdictOnMetadataCommit",
+          "symbol": "TestIncrementalKeepsCompleteVerdictOnMetadataCommit",
+          "location": "internal/reviewaudit/incremental_test.go:195"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_test.go:212#assertIncrementalGoal",
+          "symbol": "assertIncrementalGoal",
+          "location": "internal/reviewaudit/incremental_test.go:212"
+        },
+        {
+          "object": "internal/reviewaudit/incremental_test.go:228#TestIncrementalDK1843History",
+          "symbol": "TestIncrementalDK1843History",
+          "location": "internal/reviewaudit/incremental_test.go:228"
+        },
+        {
+          "object": "tools/agentctl/board.go:42#loadRows",
+          "symbol": "loadRows",
+          "location": "tools/agentctl/board.go:42"
+        },
+        {
+          "object": "tools/agentctl/env_test.go:125#TestEnvValuesNotPrinted",
+          "symbol": "TestEnvValuesNotPrinted",
+          "location": "tools/agentctl/env_test.go:125"
+        },
+        {
+          "object": "tools/agentctl/groomguard_test.go:11#TestAgentRunRefusesUnconfirmedGroomResult",
+          "symbol": "TestAgentRunRefusesUnconfirmedGroomResult",
+          "location": "tools/agentctl/groomguard_test.go:11"
+        },
+        {
+          "object": "tools/agentctl/main.go:258#main",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:258"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:105#openReviewStore",
+          "symbol": "openReviewStore",
+          "location": "tools/agentctl/reviewwork.go:105"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:140#reviewStore.locked",
+          "symbol": "locked",
+          "location": "tools/agentctl/reviewwork.go:140"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:164#readReviewJSON",
+          "symbol": "readReviewJSON",
+          "location": "tools/agentctl/reviewwork.go:164"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:181#writeReviewJSON",
+          "symbol": "writeReviewJSON",
+          "location": "tools/agentctl/reviewwork.go:181"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:196#reviewStore.statePath",
+          "symbol": "statePath",
+          "location": "tools/agentctl/reviewwork.go:196"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:197#reviewStore.jobPath",
+          "symbol": "jobPath",
+          "location": "tools/agentctl/reviewwork.go:197"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:200#reviewStore.replyPath",
+          "symbol": "replyPath",
+          "location": "tools/agentctl/reviewwork.go:200"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:204#reviewStore.load",
+          "symbol": "load",
+          "location": "tools/agentctl/reviewwork.go:204"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:216#reviewStore.scope",
+          "symbol": "scope",
+          "location": "tools/agentctl/reviewwork.go:216"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:220#reviewStore.checkScope",
+          "symbol": "checkScope",
+          "location": "tools/agentctl/reviewwork.go:220"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:231#reviewWorkPlan.goal",
+          "symbol": "goal",
+          "location": "tools/agentctl/reviewwork.go:231"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:240#reviewWorkPlan.validate",
+          "symbol": "validate",
+          "location": "tools/agentctl/reviewwork.go:240"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:302#validateAssignmentInputs",
+          "symbol": "validateAssignmentInputs",
+          "location": "tools/agentctl/reviewwork.go:302"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:311#reviewWorkState.requireOwner",
+          "symbol": "requireOwner",
+          "location": "tools/agentctl/reviewwork.go:311"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:318#reviewWorkState.done",
+          "symbol": "done",
+          "location": "tools/agentctl/reviewwork.go:318"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:327#reviewWorkState.invalidateDependants",
+          "symbol": "invalidateDependants",
+          "location": "tools/agentctl/reviewwork.go:327"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:348#reviewStore.init",
+          "symbol": "init",
+          "location": "tools/agentctl/reviewwork.go:348"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:378#reviewStore.assign",
+          "symbol": "assign",
+          "location": "tools/agentctl/reviewwork.go:378"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:472#openReviewAssignment",
+          "symbol": "openReviewAssignment",
+          "location": "tools/agentctl/reviewwork.go:472"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:494#reviewWorkState.active",
+          "symbol": "active",
+          "location": "tools/agentctl/reviewwork.go:494"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:502#reviewStore.prepare",
+          "symbol": "prepare",
+          "location": "tools/agentctl/reviewwork.go:502"
+        },
+        {
+          "object": "tools/agentctl/reviewwork.go:530#reviewHelperPrompt",
+          "symbol": "reviewHelperPrompt",
+          "location": "tools/agentctl/reviewwork.go:530"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:21#reviewGit",
+          "symbol": "reviewGit",
+          "location": "tools/agentctl/reviewwork_test.go:21"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:31#reviewWorkFixture",
+          "symbol": "reviewWorkFixture",
+          "location": "tools/agentctl/reviewwork_test.go:31"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:75#loadJob",
+          "symbol": "loadJob",
+          "location": "tools/agentctl/reviewwork_test.go:75"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:87#startReviewJob",
+          "symbol": "startReviewJob",
+          "location": "tools/agentctl/reviewwork_test.go:87"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:100#replyReviewJob",
+          "symbol": "replyReviewJob",
+          "location": "tools/agentctl/reviewwork_test.go:100"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:108#reviewResult",
+          "symbol": "reviewResult",
+          "location": "tools/agentctl/reviewwork_test.go:108"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:113#TestReviewWorkParallelPartialResumeAndLostReply",
+          "symbol": "TestReviewWorkParallelPartialResumeAndLostReply",
+          "location": "tools/agentctl/reviewwork_test.go:113"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:176#TestReviewWorkConflictAndUnknownDependencyReopen",
+          "symbol": "TestReviewWorkConflictAndUnknownDependencyReopen",
+          "location": "tools/agentctl/reviewwork_test.go:176"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:221#TestReviewWorkStaleResultAndValidatedTransfer",
+          "symbol": "TestReviewWorkStaleResultAndValidatedTransfer",
+          "location": "tools/agentctl/reviewwork_test.go:221"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:293#TestRunReviewAssignmentUsesNarrowPromptAndExitEvent",
+          "symbol": "TestRunReviewAssignmentUsesNarrowPromptAndExitEvent",
+          "location": "tools/agentctl/reviewwork_test.go:293"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:331#TestReviewWorkGatesCleanUntilEveryGoalIsAccepted",
+          "symbol": "TestReviewWorkGatesCleanUntilEveryGoalIsAccepted",
+          "location": "tools/agentctl/reviewwork_test.go:331"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:382#TestReviewWorkRefusesToUseUnignoredDirectory",
+          "symbol": "TestReviewWorkRefusesToUseUnignoredDirectory",
+          "location": "tools/agentctl/reviewwork_test.go:382"
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:390#TestReviewWorkRequiresTaskInProgressOrCheck",
+          "symbol": "TestReviewWorkRequiresTaskInProgressOrCheck",
+          "location": "tools/agentctl/reviewwork_test.go:390"
+        },
+        {
+          "object": "tools/agentctl/reviewworkcli.go:13#cmdReviewWork",
+          "symbol": "cmdReviewWork",
+          "location": "tools/agentctl/reviewworkcli.go:13"
+        },
+        {
+          "object": "tools/agentctl/reviewworkcli.go:77#reviewWorkAssignmentCommand",
+          "symbol": "reviewWorkAssignmentCommand",
+          "location": "tools/agentctl/reviewworkcli.go:77"
+        },
+        {
+          "object": "tools/agentctl/reviewworkrefresh.go:17#transferCheck",
+          "symbol": "transferCheck",
+          "location": "tools/agentctl/reviewworkrefresh.go:17"
+        },
+        {
+          "object": "tools/agentctl/reviewworkrefresh.go:21#reviewStore.transfer",
+          "symbol": "transfer",
+          "location": "tools/agentctl/reviewworkrefresh.go:21"
+        },
+        {
+          "object": "tools/agentctl/reviewworkrefresh.go:55#reviewStore.refresh",
+          "symbol": "refresh",
+          "location": "tools/agentctl/reviewworkrefresh.go:55"
+        },
+        {
+          "object": "tools/agentctl/reviewworkrefresh.go:107#applyReviewTransfer",
+          "symbol": "applyReviewTransfer",
+          "location": "tools/agentctl/reviewworkrefresh.go:107"
+        },
+        {
+          "object": "tools/agentctl/reviewworkrefresh.go:152#reviewTransferReason",
+          "symbol": "reviewTransferReason",
+          "location": "tools/agentctl/reviewworkrefresh.go:152"
+        },
+        {
+          "object": "tools/agentctl/reviewworkrefresh.go:174#validReviewWorkJSON",
+          "symbol": "validReviewWorkJSON",
+          "location": "tools/agentctl/reviewworkrefresh.go:174"
+        },
+        {
+          "object": "tools/agentctl/reviewworkresult.go:13#reviewStore.finish",
+          "symbol": "finish",
+          "location": "tools/agentctl/reviewworkresult.go:13"
+        },
+        {
+          "object": "tools/agentctl/reviewworkresult.go:41#reviewWorkState.reopen",
+          "symbol": "reopen",
+          "location": "tools/agentctl/reviewworkresult.go:41"
+        },
+        {
+          "object": "tools/agentctl/reviewworkresult.go:53#reviewStore.cancel",
+          "symbol": "cancel",
+          "location": "tools/agentctl/reviewworkresult.go:53"
+        },
+        {
+          "object": "tools/agentctl/reviewworkresult.go:73#reviewReply.validate",
+          "symbol": "validate",
+          "location": "tools/agentctl/reviewworkresult.go:73"
+        },
+        {
+          "object": "tools/agentctl/reviewworkresult.go:106#reviewStore.accept",
+          "symbol": "accept",
+          "location": "tools/agentctl/reviewworkresult.go:106"
+        },
+        {
+          "object": "tools/agentctl/reviewworkresult.go:217#reviewStore.resume",
+          "symbol": "resume",
+          "location": "tools/agentctl/reviewworkresult.go:217"
+        },
+        {
+          "object": "tools/agentctl/run.go:303#cmdRun",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:303"
+        },
+        {
+          "object": "tools/agentctl/run.go:739#checkDelegateWrites",
+          "symbol": "checkDelegateWrites",
+          "location": "tools/agentctl/run.go:739"
+        },
+        {
+          "object": "tools/agentctl/run_preflight_test.go:14#TestRunPreflightBeforeModel",
+          "symbol": "TestRunPreflightBeforeModel",
+          "location": "tools/agentctl/run_preflight_test.go:14"
+        },
+        {
+          "object": "tools/agentctl/run_test.go:167#runOut",
+          "symbol": "runOut",
+          "location": "tools/agentctl/run_test.go:167"
+        },
+        {
+          "object": "tools/agentctl/run_test.go:252#TestRunRefusesBusyTask",
+          "symbol": "TestRunRefusesBusyTask",
+          "location": "tools/agentctl/run_test.go:252"
+        },
+        {
+          "object": "tools/agentctl/run_test.go:513#TestRunDepthGuard",
+          "symbol": "TestRunDepthGuard",
+          "location": "tools/agentctl/run_test.go:513"
+        },
+        {
+          "object": "tools/agentctl/run_test.go:648#TestRunBadWorkdir",
+          "symbol": "TestRunBadWorkdir",
+          "location": "tools/agentctl/run_test.go:648"
+        },
+        {
+          "object": "tools/agentctl/run_test.go:729#TestRunBlocksProtectedRecordBeforeClient",
+          "symbol": "TestRunBlocksProtectedRecordBeforeClient",
+          "location": "tools/agentctl/run_test.go:729"
+        },
+        {
+          "object": "tools/agentctl/run_test.go:751#TestRunBlocksMissingWorktreeMaterial",
+          "symbol": "TestRunBlocksMissingWorktreeMaterial",
+          "location": "tools/agentctl/run_test.go:751"
+        },
+        {
+          "object": "tools/agentctl/run_test.go:773#TestRunHoldsCloudLockUntilClientExits",
+          "symbol": "TestRunHoldsCloudLockUntilClientExits",
+          "location": "tools/agentctl/run_test.go:773"
+        },
+        {
+          "object": "tools/taskctl/main.go:529#main",
+          "symbol": "main",
+          "location": "tools/taskctl/main.go:529"
+        },
+        {
+          "object": "tools/taskctl/reviewaudit.go:125#guardReviewAssignment",
+          "symbol": "guardReviewAssignment",
+          "location": "tools/taskctl/reviewaudit.go:125"
+        },
+        {
+          "object": "tools/taskctl/reviewaudit.go:137#cmdReviewAuditIncremental",
+          "symbol": "cmdReviewAuditIncremental",
+          "location": "tools/taskctl/reviewaudit.go:137"
+        },
+        {
+          "object": "tools/taskctl/reviewaudit_test.go:647#TestReviewAssignmentCannotEditSharedAuditOrVerdict",
+          "symbol": "TestReviewAssignmentCannotEditSharedAuditOrVerdict",
+          "location": "tools/taskctl/reviewaudit_test.go:647"
+        },
+        {
+          "object": "tools/taskctl/reviewresume.go:152#resumeAudit",
+          "symbol": "resumeAudit",
+          "location": "tools/taskctl/reviewresume.go:152"
+        }
+      ],
+      "objects": [
+        "internal/reviewaudit/assignment_scope.go:21#AssignmentScope",
+        "internal/reviewaudit/assignment_scope.go:29#scopeOf",
+        "internal/reviewaudit/assignment_scope.go:33#newAuditScope",
+        "internal/reviewaudit/assignment_scope.go:72#DelegationCheck.Key",
+        "internal/reviewaudit/assignment_scope.go:76#CheckDelegatedReview",
+        "internal/reviewaudit/assignment_scope_test.go:11#TestAuditDoesNotAdmitUnfinishedDelegatedReview",
+        "internal/reviewaudit/audit.go:160#CreateWithRequest",
+        "internal/reviewaudit/audit.go:223#resetConclusions",
+        "internal/reviewaudit/audit.go:237#archiveAudit",
+        "internal/reviewaudit/audit.go:250#snapshot",
+        "internal/reviewaudit/audit.go:684#validateRecordedSnapshot",
+        "internal/reviewaudit/committed.go:16#ValidateAt",
+        "internal/reviewaudit/committed.go:61#auditCheckout",
+        "internal/reviewaudit/incremental.go:38#RefreshIncrementally",
+        "internal/reviewaudit/incremental.go:106#checkIncrementalInputs",
+        "internal/reviewaudit/incremental.go:132#verifyIncrementalHead",
+        "internal/reviewaudit/incremental.go:148#retainAudit",
+        "internal/reviewaudit/incremental.go:230#historicalSnapshot",
+        "internal/reviewaudit/incremental.go:256#indexAuditRules",
+        "internal/reviewaudit/incremental.go:269#incrementalIssues.entry",
+        "internal/reviewaudit/incremental.go:273#auditEvidenceChecks",
+        "internal/reviewaudit/incremental.go:321#retainRuleEntries",
+        "internal/reviewaudit/incremental.go:369#preserveManualNameGoals",
+        "internal/reviewaudit/incremental.go:387#addTransferredObject",
+        "internal/reviewaudit/incremental.go:403#pruneRejectedEntries",
+        "internal/reviewaudit/incremental.go:421#listOpenAudit",
+        "internal/reviewaudit/incremental.go:435#listOpenChecks",
+        "internal/reviewaudit/incremental.go:462#auditPathAtCheckout",
+        "internal/reviewaudit/incremental_locals.go:14#reviewTreeDelta.addLocalGoals",
+        "internal/reviewaudit/incremental_locals.go:29#regularTreeFile",
+        "internal/reviewaudit/incremental_locals.go:33#reviewTreeDelta.addFileLocalGoals",
+        "internal/reviewaudit/incremental_locals.go:74#goLocalGoals",
+        "internal/reviewaudit/incremental_refs.go:25#compareReviewTrees",
+        "internal/reviewaudit/incremental_refs.go:61#changedTreeEntries",
+        "internal/reviewaudit/incremental_refs.go:76#reviewTreeDelta.transfer",
+        "internal/reviewaudit/incremental_refs.go:117#reviewTreeDelta.matchTarget",
+        "internal/reviewaudit/incremental_refs.go:155#reviewTreeDelta.checkDependency",
+        "internal/reviewaudit/incremental_refs.go:199#reviewTreeDelta.transferReferences",
+        "internal/reviewaudit/incremental_refs.go:231#reviewTreeDelta.transferReference",
+        "internal/reviewaudit/incremental_refs.go:286#reviewLineMap.line",
+        "internal/reviewaudit/incremental_refs.go:293#reviewTreeDelta.lineMap",
+        "internal/reviewaudit/incremental_refs.go:307#reviewTreeDelta.readLineMap",
+        "internal/reviewaudit/incremental_test.go:11#incrementalFixture",
+        "internal/reviewaudit/incremental_test.go:63#TestIncrementalPreservesCheckedEvidenceAndRelocatesReferences",
+        "internal/reviewaudit/incremental_test.go:109#TestIncrementalReopensDependencyOnHeadOrRebasedBase",
+        "internal/reviewaudit/incremental_test.go:148#TestIncrementalRequiresFullReviewAfterTaskOrRuleChange",
+        "internal/reviewaudit/incremental_test.go:172#TestIncrementalRejectsInvalidOldEvidenceAndDirtyNewSnapshot",
+        "internal/reviewaudit/incremental_test.go:195#TestIncrementalKeepsCompleteVerdictOnMetadataCommit",
+        "internal/reviewaudit/incremental_test.go:212#assertIncrementalGoal",
+        "internal/reviewaudit/incremental_test.go:228#TestIncrementalDK1843History",
+        "tools/agentctl/board.go:42#loadRows",
+        "tools/agentctl/env_test.go:125#TestEnvValuesNotPrinted",
+        "tools/agentctl/groomguard_test.go:11#TestAgentRunRefusesUnconfirmedGroomResult",
+        "tools/agentctl/main.go:258#main",
+        "tools/agentctl/reviewwork.go:105#openReviewStore",
+        "tools/agentctl/reviewwork.go:140#reviewStore.locked",
+        "tools/agentctl/reviewwork.go:164#readReviewJSON",
+        "tools/agentctl/reviewwork.go:181#writeReviewJSON",
+        "tools/agentctl/reviewwork.go:196#reviewStore.statePath",
+        "tools/agentctl/reviewwork.go:197#reviewStore.jobPath",
+        "tools/agentctl/reviewwork.go:200#reviewStore.replyPath",
+        "tools/agentctl/reviewwork.go:204#reviewStore.load",
+        "tools/agentctl/reviewwork.go:216#reviewStore.scope",
+        "tools/agentctl/reviewwork.go:220#reviewStore.checkScope",
+        "tools/agentctl/reviewwork.go:231#reviewWorkPlan.goal",
+        "tools/agentctl/reviewwork.go:240#reviewWorkPlan.validate",
+        "tools/agentctl/reviewwork.go:302#validateAssignmentInputs",
+        "tools/agentctl/reviewwork.go:311#reviewWorkState.requireOwner",
+        "tools/agentctl/reviewwork.go:318#reviewWorkState.done",
+        "tools/agentctl/reviewwork.go:327#reviewWorkState.invalidateDependants",
+        "tools/agentctl/reviewwork.go:348#reviewStore.init",
+        "tools/agentctl/reviewwork.go:378#reviewStore.assign",
+        "tools/agentctl/reviewwork.go:472#openReviewAssignment",
+        "tools/agentctl/reviewwork.go:494#reviewWorkState.active",
+        "tools/agentctl/reviewwork.go:502#reviewStore.prepare",
+        "tools/agentctl/reviewwork.go:530#reviewHelperPrompt",
+        "tools/agentctl/reviewwork_test.go:21#reviewGit",
+        "tools/agentctl/reviewwork_test.go:31#reviewWorkFixture",
+        "tools/agentctl/reviewwork_test.go:75#loadJob",
+        "tools/agentctl/reviewwork_test.go:87#startReviewJob",
+        "tools/agentctl/reviewwork_test.go:100#replyReviewJob",
+        "tools/agentctl/reviewwork_test.go:108#reviewResult",
+        "tools/agentctl/reviewwork_test.go:113#TestReviewWorkParallelPartialResumeAndLostReply",
+        "tools/agentctl/reviewwork_test.go:176#TestReviewWorkConflictAndUnknownDependencyReopen",
+        "tools/agentctl/reviewwork_test.go:221#TestReviewWorkStaleResultAndValidatedTransfer",
+        "tools/agentctl/reviewwork_test.go:293#TestRunReviewAssignmentUsesNarrowPromptAndExitEvent",
+        "tools/agentctl/reviewwork_test.go:331#TestReviewWorkGatesCleanUntilEveryGoalIsAccepted",
+        "tools/agentctl/reviewwork_test.go:382#TestReviewWorkRefusesToUseUnignoredDirectory",
+        "tools/agentctl/reviewwork_test.go:390#TestReviewWorkRequiresTaskInProgressOrCheck",
+        "tools/agentctl/reviewworkcli.go:13#cmdReviewWork",
+        "tools/agentctl/reviewworkcli.go:77#reviewWorkAssignmentCommand",
+        "tools/agentctl/reviewworkrefresh.go:17#transferCheck",
+        "tools/agentctl/reviewworkrefresh.go:21#reviewStore.transfer",
+        "tools/agentctl/reviewworkrefresh.go:55#reviewStore.refresh",
+        "tools/agentctl/reviewworkrefresh.go:107#applyReviewTransfer",
+        "tools/agentctl/reviewworkrefresh.go:152#reviewTransferReason",
+        "tools/agentctl/reviewworkrefresh.go:174#validReviewWorkJSON",
+        "tools/agentctl/reviewworkresult.go:13#reviewStore.finish",
+        "tools/agentctl/reviewworkresult.go:41#reviewWorkState.reopen",
+        "tools/agentctl/reviewworkresult.go:53#reviewStore.cancel",
+        "tools/agentctl/reviewworkresult.go:73#reviewReply.validate",
+        "tools/agentctl/reviewworkresult.go:106#reviewStore.accept",
+        "tools/agentctl/reviewworkresult.go:217#reviewStore.resume",
+        "tools/agentctl/run.go:303#cmdRun",
+        "tools/agentctl/run.go:739#checkDelegateWrites",
+        "tools/agentctl/run_preflight_test.go:14#TestRunPreflightBeforeModel",
+        "tools/agentctl/run_test.go:167#runOut",
+        "tools/agentctl/run_test.go:252#TestRunRefusesBusyTask",
+        "tools/agentctl/run_test.go:513#TestRunDepthGuard",
+        "tools/agentctl/run_test.go:648#TestRunBadWorkdir",
+        "tools/agentctl/run_test.go:729#TestRunBlocksProtectedRecordBeforeClient",
+        "tools/agentctl/run_test.go:751#TestRunBlocksMissingWorktreeMaterial",
+        "tools/agentctl/run_test.go:773#TestRunHoldsCloudLockUntilClientExits",
+        "tools/taskctl/main.go:529#main",
+        "tools/taskctl/reviewaudit.go:125#guardReviewAssignment",
+        "tools/taskctl/reviewaudit.go:137#cmdReviewAuditIncremental",
+        "tools/taskctl/reviewaudit_test.go:647#TestReviewAssignmentCannotEditSharedAuditOrVerdict",
+        "tools/taskctl/reviewresume.go:152#resumeAudit"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-002",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-003",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-004",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-005",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-006",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-007",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-008",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-009",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-010",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-011",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-012",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-013",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-014",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-015",
+      "source": "common-style",
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "files": [
+        {
+          "path": "docs/tasks/DK-1841/blind.sh"
+        },
+        {
+          "path": "docs/tasks/DK-1841/snapshots.tsv"
+        },
+        {
+          "path": "docs/tasks/DK-1841/test_usage.py"
+        },
+        {
+          "path": "docs/tasks/DK-1841/usage.py"
+        },
+        {
+          "path": "internal/reviewaudit/assignment_scope.go",
+          "objects": [
+            "internal/reviewaudit/assignment_scope.go:12",
+            "internal/reviewaudit/assignment_scope.go:74"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/assignment_scope_test.go"
+        },
+        {
+          "path": "internal/reviewaudit/audit.go"
+        },
+        {
+          "path": "internal/reviewaudit/committed.go",
+          "objects": [
+            "internal/reviewaudit/committed.go:14"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/incremental.go",
+          "objects": [
+            "internal/reviewaudit/incremental.go:217"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/incremental_locals.go"
+        },
+        {
+          "path": "internal/reviewaudit/incremental_refs.go",
+          "objects": [
+            "internal/reviewaudit/incremental_refs.go:161",
+            "internal/reviewaudit/incremental_refs.go:324"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/incremental_test.go"
+        },
+        {
+          "path": "kit/agents/review-high.md"
+        },
+        {
+          "path": "kit/agents/review-low.md"
+        },
+        {
+          "path": "kit/agents/review-medium.md"
+        },
+        {
+          "path": "kit/agents/review-xhigh.md"
+        },
+        {
+          "path": "kit/skills/review/SKILL.md"
+        },
+        {
+          "path": "tools/agentctl/README.md"
+        },
+        {
+          "path": "tools/agentctl/assignment.go",
+          "objects": [
+            "tools/agentctl/assignment.go:3"
+          ]
+        },
+        {
+          "path": "tools/agentctl/board.go",
+          "objects": [
+            "tools/agentctl/board.go:65",
+            "tools/agentctl/board.go:80"
+          ]
+        },
+        {
+          "path": "tools/agentctl/env_test.go",
+          "objects": [
+            "tools/agentctl/env_test.go:122",
+            "tools/agentctl/env_test.go:193",
+            "tools/agentctl/env_test.go:213"
+          ]
+        },
+        {
+          "path": "tools/agentctl/groomguard_test.go"
+        },
+        {
+          "path": "tools/agentctl/main.go",
+          "objects": [
+            "tools/agentctl/main.go:262",
+            "tools/agentctl/main.go:337",
+            "tools/agentctl/main.go:390",
+            "tools/agentctl/main.go:410",
+            "tools/agentctl/main.go:438",
+            "tools/agentctl/main.go:457",
+            "tools/agentctl/main.go:516",
+            "tools/agentctl/main.go:531",
+            "tools/agentctl/main.go:541",
+            "tools/agentctl/main.go:577"
+          ]
+        },
+        {
+          "path": "tools/agentctl/reviewwork.go"
+        },
+        {
+          "path": "tools/agentctl/reviewwork_test.go",
+          "objects": [
+            "tools/agentctl/reviewwork_test.go:235"
+          ]
+        },
+        {
+          "path": "tools/agentctl/reviewworkcli.go"
+        },
+        {
+          "path": "tools/agentctl/reviewworkrefresh.go"
+        },
+        {
+          "path": "tools/agentctl/reviewworkresult.go"
+        },
+        {
+          "path": "tools/agentctl/run.go",
+          "objects": [
+            "tools/agentctl/run.go:298",
+            "tools/agentctl/run.go:345",
+            "tools/agentctl/run.go:376",
+            "tools/agentctl/run.go:437",
+            "tools/agentctl/run.go:471",
+            "tools/agentctl/run.go:505",
+            "tools/agentctl/run.go:524",
+            "tools/agentctl/run.go:532",
+            "tools/agentctl/run.go:536",
+            "tools/agentctl/run.go:574"
+          ]
+        },
+        {
+          "path": "tools/agentctl/run_preflight_test.go"
+        },
+        {
+          "path": "tools/agentctl/run_test.go",
+          "objects": [
+            "tools/agentctl/run_test.go:166",
+            "tools/agentctl/run_test.go:249",
+            "tools/agentctl/run_test.go:511",
+            "tools/agentctl/run_test.go:646"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/devkitctl.py"
+        },
+        {
+          "path": "tools/devkitctl/devkitctl_test.py"
+        },
+        {
+          "path": "tools/taskctl/README.md"
+        },
+        {
+          "path": "tools/taskctl/main.go",
+          "objects": [
+            "tools/taskctl/main.go:580",
+            "tools/taskctl/main.go:788",
+            "tools/taskctl/main.go:1156",
+            "tools/taskctl/main.go:1188",
+            "tools/taskctl/main.go:1314",
+            "tools/taskctl/main.go:1579"
+          ]
+        },
+        {
+          "path": "tools/taskctl/reviewaudit.go"
+        },
+        {
+          "path": "tools/taskctl/reviewaudit_test.go"
+        },
+        {
+          "path": "tools/taskctl/reviewresume.go"
+        }
+      ],
+      "targets": [
+        {
+          "object": "internal/reviewaudit/assignment_scope.go:12",
+          "symbol": "",
+          "location": "internal/reviewaudit/assignment_scope.go:12",
+          "comment_fragments": [
+            "DelegationScope identifies the inputs that must stay fixed while a review assignment is open."
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/assignment_scope.go:74",
+          "symbol": "CheckDelegatedReview",
+          "location": "internal/reviewaudit/assignment_scope.go:74",
+          "comment_fragments": [
+            "CheckDelegatedReview admits a delegated review only once its coordinator has assembled the checks on the same scope as the audit."
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/committed.go:14",
+          "symbol": "ValidateAt",
+          "location": "internal/reviewaudit/committed.go:14",
+          "comment_fragments": [
+            "ValidateAt assesses the commit being shipped without treating unrelated local work as part of that commit.",
+            "It does not modify the caller's tree or index."
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/incremental.go:217",
+          "symbol": "retainAudit",
+          "location": "internal/reviewaudit/incremental.go:217",
+          "comment_fragments": [
+            "Only an unchanged scope can preserve the conclusion that there are no additional targets."
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:161",
+          "symbol": "reviewTreeDelta.checkDependency",
+          "location": "internal/reviewaudit/incremental_refs.go:161",
+          "comment_fragments": [
+            "Consult both sides of a rebase even when HEAD and the task patch match."
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/incremental_refs.go:324",
+          "symbol": "reviewTreeDelta.readLineMap",
+          "location": "internal/reviewaudit/incremental_refs.go:324",
+          "comment_fragments": [
+            "A prefix offset leaves the contents and internal line relationships intact."
+          ]
+        },
+        {
+          "object": "tools/agentctl/assignment.go:3",
+          "symbol": "",
+          "location": "tools/agentctl/assignment.go:3",
+          "comment_fragments": [
+            "workAssignment describes the handoff independently of the work being delegated.",
+            "Role-specific inputs and the durable identity of an attempt sit beside it."
+          ]
+        },
+        {
+          "object": "tools/agentctl/board.go:65",
+          "symbol": "loadRows",
+          "location": "tools/agentctl/board.go:65",
+          "comment_fragments": [
+            "шапка таблицы и разделитель"
+          ]
+        },
+        {
+          "object": "tools/agentctl/board.go:80",
+          "symbol": "loadRows",
+          "location": "tools/agentctl/board.go:80",
+          "comment_fragments": [
+            "Колонка «Цена» есть только в семиколоночных досках, в старом формате шестая ячейка это ссылка."
+          ]
+        },
+        {
+          "object": "tools/agentctl/env_test.go:122",
+          "symbol": "TestEnvValuesNotPrinted",
+          "location": "tools/agentctl/env_test.go:122",
+          "comment_fragments": [
+            "TestEnvValuesNotPrinted: значения env не печатает ни одна команда, печатаются только имена.",
+            "Массив общий, завтра туда положат токен, а вывод команд уезжает в логи и в контекст агента.",
+            "Проверяется на подставном значении-маркере."
+          ]
+        },
+        {
+          "object": "tools/agentctl/env_test.go:193",
+          "symbol": "TestEnvValuesNotPrinted",
+          "location": "tools/agentctl/env_test.go:193",
+          "comment_fragments": [
+            "Машинный вид той же команды уезжает по HTTP в дашборд, и значение, просочившееся в JSON, попало бы в браузер вместе с ним."
+          ]
+        },
+        {
+          "object": "tools/agentctl/env_test.go:213",
+          "symbol": "TestEnvValuesNotPrinted",
+          "location": "tools/agentctl/env_test.go:213",
+          "comment_fragments": [
+            "Каталог, наоборот, печатается: это путь, по которому лежит машинное хозяйство харнеса, и не назвать его значит оставить без ответа вопрос, куда смотреть."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:262",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:262",
+          "comment_fragments": [
+            "Порог свежести снимка настраивается машинным файлом, и подтягивается он до разбора команды: порог держат и съём, и корректор вердикта, а кривое значение валит команду с причиной, не съезжая молча на умолчание."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:337",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:337",
+          "comment_fragments": [
+            "Вывод подпроцесса идёт наружу по ходу дела, а не собирается в строку: делегированная сессия живёт минутами, и молчащий терминал до её конца неотличим от повисшего."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:390",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:390",
+          "comment_fragments": [
+            "Гейт стоит в начале каждого витка, и он же отмечает цель в реестре сторожка: отметка идёт до счёта, потому что вставший цикл надо заметить и тогда, когда сам гейт кончился ошибкой."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:410",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:410",
+          "comment_fragments": [
+            "Сверка идёт на постановке, до запуска цикла, поэтому в реестре сторожка цель она не отмечает: заведённая цель не работает."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:438",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:438",
+          "comment_fragments": [
+            "Стоп-маркер уезжает в запись реестра: держатель хода в чате отпускает сессию только по нему (DK-971)."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:457",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:457",
+          "comment_fragments": [
+            "Корень с доской команде не нужен: снимок лежит на уровне машины, а не проекта.",
+            "Профиль харнеса при этом нужен: он говорит, чем снимать, какие бакеты бывают и в какой файл директории они ложатся.",
+            "Флаг --harness читает и снимает чужую подписку из любой сессии: вторая подписка активной бывает только внутри собственного подпроцесса, и без флага её остаток снаружи недосягаем."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:516",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:516",
+          "comment_fragments": [
+            "Пара флагов бессмысленна вместе: машинный вид не резолвит активный харнес вовсе, и перебивать в нём нечего."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:531",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:531",
+          "comment_fragments": [
+            "Вывод команды идёт наружу по ходу дела, а не собирается в строку: под exec живут сессии агентов, и молчащий терминал до их конца неотличим от повисшего."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:541",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:541",
+          "comment_fragments": [
+            "Корень с доской команде не нужен: план лежит на уровне машины, как и снимок квоты.",
+            "Дом берётся у процесса, и без него команде некуда писать вовсе."
+          ]
+        },
+        {
+          "object": "tools/agentctl/main.go:577",
+          "symbol": "main",
+          "location": "tools/agentctl/main.go:577",
+          "comment_fragments": [
+            "Четвёртое слово бывает только у часа: дату и время человек пишет через пробел и без кавычек."
+          ]
+        },
+        {
+          "object": "tools/agentctl/reviewwork_test.go:235",
+          "symbol": "TestReviewWorkStaleResultAndValidatedTransfer",
+          "location": "tools/agentctl/reviewwork_test.go:235",
+          "comment_fragments": [
+            "Install a taskctl fixture that emits the shared receipt contract while internal/reviewaudit tests exercise the actual validator."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:298",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:298",
+          "comment_fragments": [
+            "cmdRun печатает вердикт и передаёт задачу харнесу из строки via.",
+            "При запуске через команду профиля возвращает код подпроцесса.",
+            "Полноту ревью конвейер проверяет по отчёту.",
+            "При выдаче инструкции на запуск субагента код равен 0.",
+            "Занятость задачи и отсутствие исполнителя дают код 3.",
+            "При ошибке самого run команда завершается с кодом 1."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:345",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:345",
+          "comment_fragments": [
+            "The source itself can still be delegated for analysis.",
+            "A different task can be delegated from a groomer only after its add receipt is saved."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:376",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:376",
+          "comment_fragments": [
+            "Внешний исполнитель занимает задачу замком головы (DK-1692): пока он работает с деревом, тик и дашборд получают отказ занятости, а не второго исполнителя рядом.",
+            "Run из живой головы замок не трогает: токен владельца при нём, и задача уже занята своей головой."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:437",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:437",
+          "comment_fragments": [
+            "Спавн внутри сессии уехавшей ступени не годится: дёрнуть его снаружи нечем.",
+            "Дорога у неё вторая, команда профиля, и профиль вправе назвать обе сразу.",
+            "Не назвал команды, значит наружу инструмент не выходит и делегировать в него правда нечем."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:471",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:471",
+          "comment_fragments": [
+            "Ход работы делегата виден в ленте раздавшего разговора, когда клиент назначения принимает имя сессии снаружи: по этому имени run находит транскрипт подпроцесса и кладёт его боковым журналом туда, где лента ищет работы субагентов.",
+            "Молчать про несобранный журнал нельзя: снаружи он неотличим от работы, которая просто ещё не написала ни строчки."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:505",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:505",
+          "comment_fragments": [
+            "Пары из env харнеса назначения: ими подпроцесс получает свой каталог конфигурации (CLAUDE_CONFIG_DIR у второй подписки), а через него base URL и токен.",
+            "Имена печатаются, значения нет: в env кладут и токены, а вывод run уезжает в логи и в контекст диспетчера."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:524",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:524",
+          "comment_fragments": [
+            "Ограничитель вложенности идёт после общей сборки окружения: делегированная сессия делегировать дальше не вправе, иначе выйдет воронка сессий.",
+            "Рядом едет имя раздавшего разговора: своего реестра у делегата нет, и чью работу он делает, сказать может только тот, кто его поднял."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:532",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:532",
+          "comment_fragments": [
+            "Заказ поднявшего сессию у делегата свой.",
+            "Задача это та, которую ему отдали, а tmux-сессии у подпроцесса нет вовсе, и унаследованные значения записали бы его в реестр машины чужой работой."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:536",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:536",
+          "comment_fragments": [
+            "Владелец замка задачи для делегата: свой pid, когда run держит замок сам, и владельца головы, когда run идёт внутри неё."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run.go:574",
+          "symbol": "cmdRun",
+          "location": "tools/agentctl/run.go:574",
+          "comment_fragments": [
+            "Подпроцесс это работа, которую поднимает сам run, и этап под неё открывает он же: хука спавна на этой дороге нет.",
+            "Без файла задачи этап не открыть, и об этом говорится вслух, а делегирование идёт."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run_test.go:166",
+          "symbol": "runOut",
+          "location": "tools/agentctl/run_test.go:166",
+          "comment_fragments": [
+            "runOut гоняет cmdRun и отдаёт код возврата вместе со всем, что напечатано."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run_test.go:249",
+          "symbol": "TestRunRefusesBusyTask",
+          "location": "tools/agentctl/run_test.go:249",
+          "comment_fragments": [
+            "TestRunRefusesBusyTask: замок задачи уже занят живой головой, и внешний исполнитель отказывается кодом занятости, называя владельца.",
+            "Второй исполнитель в то же дерево не поднимается (DK-1692)."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run_test.go:511",
+          "symbol": "TestRunDepthGuard",
+          "location": "tools/agentctl/run_test.go:511",
+          "comment_fragments": [
+            "TestRunDepthGuard: ограничитель вложенности.",
+            "Взведённая переменная это отказ до всякой работы, иначе делегирование развернулось бы в воронку сессий."
+          ]
+        },
+        {
+          "object": "tools/agentctl/run_test.go:646",
+          "symbol": "TestRunBadWorkdir",
+          "location": "tools/agentctl/run_test.go:646",
+          "comment_fragments": [
+            "TestRunBadWorkdir: несуществующее дерево задачи это отказ до вердикта, а не подпроцесс, поднятый неизвестно где."
+          ]
+        },
+        {
+          "object": "tools/taskctl/main.go:580",
+          "symbol": "main",
+          "location": "tools/taskctl/main.go:580",
+          "comment_fragments": [
+            "Подкоманда узнаётся точным совпадением первого позиционного аргумента; так defer не превращается в текст нового черновика."
+          ]
+        },
+        {
+          "object": "tools/taskctl/main.go:788",
+          "symbol": "main",
+          "location": "tools/taskctl/main.go:788",
+          "comment_fragments": [
+            "Страж стоит до счёта аргументов: у «draft add \"текст\"» лишний аргумент есть, но сказать про него надо не «лишний», а что подкоманды add у draft нет."
+          ]
+        },
+        {
+          "object": "tools/taskctl/main.go:1156",
+          "symbol": "main",
+          "location": "tools/taskctl/main.go:1156",
+          "comment_fragments": [
+            "При CodeBusy причина идёт в stderr.",
+            "Тик откладывает подъём и обрабатывает этот случай по коду выхода."
+          ]
+        },
+        {
+          "object": "tools/taskctl/main.go:1188",
+          "symbol": "main",
+          "location": "tools/taskctl/main.go:1188",
+          "comment_fragments": [
+            "Строка, оставшаяся стоять, это код 1: тик по нему не считает её разбуженной и повторит следующим заходом."
+          ]
+        },
+        {
+          "object": "tools/taskctl/main.go:1314",
+          "symbol": "main",
+          "location": "tools/taskctl/main.go:1314",
+          "comment_fragments": [
+            "Без позиционного текста замечание читается со stdin (DK-452): bash разворачивает обратные кавычки внутри двойных кавычек, а heredoc с кавычками у маркера передаёт такой текст дословно."
+          ]
+        },
+        {
+          "object": "tools/taskctl/main.go:1579",
+          "symbol": "main",
+          "location": "tools/taskctl/main.go:1579",
+          "comment_fragments": [
+            "Подкоманда срезается по сырой строке, флаги разбирает своя ветка: общий разбор не знает --kind и --role, а переносить их наверх значило бы раздуть шапку команды ради одной подкоманды."
+          ]
+        }
+      ],
+      "objects": [
+        "internal/reviewaudit/assignment_scope.go:12",
+        "internal/reviewaudit/assignment_scope.go:74",
+        "internal/reviewaudit/committed.go:14",
+        "internal/reviewaudit/incremental.go:217",
+        "internal/reviewaudit/incremental_refs.go:161",
+        "internal/reviewaudit/incremental_refs.go:324",
+        "tools/agentctl/assignment.go:3",
+        "tools/agentctl/board.go:65",
+        "tools/agentctl/board.go:80",
+        "tools/agentctl/env_test.go:122",
+        "tools/agentctl/env_test.go:193",
+        "tools/agentctl/env_test.go:213",
+        "tools/agentctl/main.go:262",
+        "tools/agentctl/main.go:337",
+        "tools/agentctl/main.go:390",
+        "tools/agentctl/main.go:410",
+        "tools/agentctl/main.go:438",
+        "tools/agentctl/main.go:457",
+        "tools/agentctl/main.go:516",
+        "tools/agentctl/main.go:531",
+        "tools/agentctl/main.go:541",
+        "tools/agentctl/main.go:577",
+        "tools/agentctl/reviewwork_test.go:235",
+        "tools/agentctl/run.go:298",
+        "tools/agentctl/run.go:345",
+        "tools/agentctl/run.go:376",
+        "tools/agentctl/run.go:437",
+        "tools/agentctl/run.go:471",
+        "tools/agentctl/run.go:505",
+        "tools/agentctl/run.go:524",
+        "tools/agentctl/run.go:532",
+        "tools/agentctl/run.go:536",
+        "tools/agentctl/run.go:574",
+        "tools/agentctl/run_test.go:166",
+        "tools/agentctl/run_test.go:249",
+        "tools/agentctl/run_test.go:511",
+        "tools/agentctl/run_test.go:646",
+        "tools/taskctl/main.go:580",
+        "tools/taskctl/main.go:788",
+        "tools/taskctl/main.go:1156",
+        "tools/taskctl/main.go:1188",
+        "tools/taskctl/main.go:1314",
+        "tools/taskctl/main.go:1579"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-016",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-001",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-002",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-003",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-004",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-005",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-006",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-007",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-008",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-009",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-927d754447cbe51a",
+      "source": "project-architecture",
+      "text": "## Границы",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md).",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3795ec1243732caa",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112).",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736).",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-feefa59680bc01df",
+      "source": "project-architecture",
+      "text": "## Инварианты",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`).",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-746f66466c253955",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484).",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-cb2e71352723d930",
+      "source": "project-architecture",
+      "text": "- Финальный ответ обычного чата Codex передаёт дашборду текст для ленты\n  и исход хода через `turn/start.outputSchema`. Только подтверждённое\n  ожидание операции сохраняет билет. Ход и поколение билета сверяются\n  с историей исходной нити при восстановлении или повторной доставке.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e1cbb364be7ea5ec",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. Через 30 минут без\n  событий работы дашборд сверяет состояние нити через `thread/read`.\n  Активный статус даёт ещё одно окно до 60 минут от последнего события\n  работы. Подтверждение уточнения не сдвигает этот срок. Обе сверки\n  принимают подтверждённый исход хода. Если ход активен и при второй\n  сверке, дашборд записывает причину в ленту и завершает процесс Codex.\n  Затем он передаёт оболочке код 75. После выхода оболочки штатное\n  восстановление может продолжить работу в прежней нити. Квитанции\n  принятых уточнений остаются в очереди доставки. Дашборд использует этот\n  носитель для профиля `protocol=codex`. Остальные запуски идут через `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-9c814a6998496b37",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-414cfee6ece27659",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2896dde8774e1968",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-94b25098e47c91a3",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВ сохранённом времени старта `Z` и `+00:00` означают UTC. Оба варианта\nчитаются на системном Python 3.9.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления).",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-8bfebc193cc45790",
+      "source": "project-style",
+      "text": "# Стиль devkit",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2f21840e1463a01e",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-9c4dd47968139c01",
+      "source": "project-style",
+      "text": "## Ошибки и отказы",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-88e50c4f780c246c",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2212761035e243fb",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-41b95475184c2aef",
+      "source": "project-style",
+      "text": "## Раскладка тестов",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-519646d7d9f951be",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-9573ef33db114342",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-b03ef741121d44a0",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-a969903cd6ddc137",
+      "source": "project-style",
+      "text": "## Имена",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-c785ad31965daade",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-b3298c360a523f07",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "",
+      "evidence": []
+    }
+  ]
+}

@@ -19,8 +19,8 @@
     ]
   },
   "base_sha": "ce0d631d7c49c88c41535e15657b25ce09dd58f7",
-  "code_hash": "fef80c6efe81de818b6cc2487f1cce07b1141c318e976b8142abbb12c5da0361",
-  "head_sha": "2ff2a72319fe6c1005e58ad50e05a88ecd3e6c71",
+  "code_hash": "bf669255304d38f9e8526146c580a3a119510a5a750ab3b4e9aed530e8a96f48",
+  "head_sha": "bb8ffc9e362c4c4e3588bdb4770897f520180a4a",
   "id": "DK-1839",
   "rules": [
     {
@@ -2995,6 +2995,14 @@
         {
           "path": "internal/reviewaudit/naming_proof.go",
           "reason": "Путь выполняет разбор Go, чтение Git, отчёта или правил. Проверка SQL как формы доказательства не выполняет операции драйвера."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_result.go",
+          "reason": "Анализатор работает с AST локального Python и временными тестовыми исходниками. Драйвер БД и выборка отсутствуют."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_result_test.go",
+          "reason": "Анализатор работает с AST локального Python и временными тестовыми исходниками. Драйвер БД и выборка отсутствуют."
         },
         {
           "path": "internal/reviewaudit/naming_runtime.go",
@@ -9754,13 +9762,13 @@
           "location": "kit/skills/review/audit_progress.py:83",
           "result": "pending",
           "kind": "contract",
-          "observation": "Функция возвращает вычисленный путь, который вызывающий печатает в f-строке. Валидатор отклоняет proof на строке возврата после try/finally. Чтение в f-строке также не входит в поддерживаемую форму.",
+          "observation": "Сборка bb8ffc9e3 подтвердила через audit-record связь destination на kit/skills/review/audit_progress.py:83 с выражением f\"Частичный итог сохранён: {saved}\" на kit/skills/review/audit_progress.py:21. Установленная сборка завершает эту проверку отказом анализатора. Запись ждёт выпущенной версии с исправлением.",
           "heading": "### Открытые подпроверки имён",
           "facts": {
             "question": [
               {
                 "location": "kit/skills/review/audit_progress.py:83",
-                "text": "Как предъявить проверяемое чтение возвращённого пути в f-строке на kit/skills/review/audit_progress.py:21?"
+                "text": "Подтверждает ли выпущенный валидатор сохранённую связь выражения возврата и потребителя после установки исправления?"
               }
             ]
           }
@@ -9788,13 +9796,13 @@
           "location": "kit/skills/review/audit_progress.py:228",
           "result": "pending",
           "kind": "contract",
-          "observation": "RuntimeError сразу передаётся оператору raise. Валидатор результата Python не разбирает оператор raise как потребителя.",
+          "observation": "Сборка bb8ffc9e3 подтвердила через audit-record связь RuntimeError(reason + \"\\n\" + json.dumps(diagnostic, ensure_ascii=False, indent=2)) на kit/skills/review/audit_progress.py:228 с выражением stalled_files_error(progress, files) на kit/skills/review/audit_progress.py:139. Установленная сборка завершает эту проверку отказом анализатора. Запись ждёт выпущенной версии с исправлением.",
           "heading": "### Открытые подпроверки имён",
           "facts": {
             "question": [
               {
                 "location": "kit/skills/review/audit_progress.py:228",
-                "text": "Какая проверяемая форма свяжет RuntimeError с оператором raise в kit/skills/review/audit_progress.py:139?"
+                "text": "Подтверждает ли выпущенный валидатор сохранённую связь выражения возврата и потребителя после установки исправления?"
               }
             ]
           }
@@ -35032,6 +35040,161 @@
           "result": "not_applicable",
           "location": "internal/reviewaudit/refresh_static.go:53",
           "observation": "Читает исходники и настройки и возвращает новый снимок. Карты и состояние построения локальны."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_result_test.go:98#TestNamePythonResultFlow",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_python_result_test.go:98",
+          "symbol": "TestNamePythonResultFlow",
+          "observation": "Регрессии проверяют связь выражения возврата Python с фактическим потребителем в положительных и отрицательных случаях.",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "тест",
+              "fact": "Таблица приводит разные сценарии к проверке ожидаемого ответа.",
+              "location": "internal/reviewaudit/naming_python_result_test.go:292",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "имя",
+              "fact": "Штатная проверка рассматривает имя produce_value.",
+              "location": "internal/reviewaudit/naming_python_result_test.go:292",
+              "result": "checked"
+            },
+            {
+              "word": "Python",
+              "meaning": "Python",
+              "fact": "Исходник Python записывается в producer.py.",
+              "location": "internal/reviewaudit/naming_python_result_test.go:242",
+              "result": "checked"
+            },
+            {
+              "word": "Result",
+              "meaning": "результат",
+              "fact": "Доказательство передаёт ожидаемый результат функции.",
+              "location": "internal/reviewaudit/naming_python_result_test.go:292",
+              "result": "checked"
+            },
+            {
+              "word": "Flow",
+              "meaning": "поток",
+              "fact": "Наблюдаемое использование привязано к координате вызова и месту чтения.",
+              "location": "internal/reviewaudit/naming_python_result_test.go:292",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_result_test.go:98#TestNamePythonResultFlow",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_python_result_test.go:98",
+          "observation": "Тест принимает testing.T и завершает работу утверждениями. Декларация не задаёт возвращаемого результата."
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_result_test.go:98#TestNamePythonResultFlow",
+          "check": "writes",
+          "result": "checked",
+          "location": "internal/reviewaudit/audit_test.go:21",
+          "observation": "Записывает producer.py во временное дерево. В доказательстве берутся координаты этого файла и проверяются штатным разбором источника.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Name",
+              "Python",
+              "Result",
+              "Flow"
+            ],
+            "actual": "p",
+            "actual_at": "internal/reviewaudit/audit_test.go:21",
+            "proof": {
+              "expression": "p",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Записывает producer.py во временное дерево. В доказательстве берутся координаты этого файла и проверяются штатным разбором источника."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Записывает producer.py во временное дерево. В доказательстве берутся координаты этого файла и проверяются штатным разбором источника."
+                  }
+                },
+                {
+                  "word": "Python",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Записывает producer.py во временное дерево. В доказательстве берутся координаты этого файла и проверяются штатным разбором источника."
+                  }
+                },
+                {
+                  "word": "Result",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Записывает producer.py во временное дерево. В доказательстве берутся координаты этого файла и проверяются штатным разбором источника."
+                  }
+                },
+                {
+                  "word": "Flow",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/audit_test.go:21",
+                    "quote": "if e := os.WriteFile(p, []byte(s), 0644); e != nil {",
+                    "value": "p",
+                    "text": "Записывает producer.py во временное дерево. В доказательстве берутся координаты этого файла и проверяются штатным разбором источника."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Flow",
+            "target": "p",
+            "value": "[]byte(s)",
+            "write_at": "internal/reviewaudit/audit_test.go:21",
+            "file": {
+              "path": "p",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_python_result_test.go:242",
+                "declaration": "internal/reviewaudit/audit_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "filepath.Join(root, producerFile)"
+                  },
+                  {
+                    "parameter": "s",
+                    "argument": "producerCode"
+                  }
+                ]
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -35261,6 +35424,16 @@
           "path": "internal/reviewaudit/naming_proof.go",
           "objects": [
             "internal/reviewaudit/naming_proof.go:37#checkNameObjectProof"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_result.go",
+          "reason": "Доработана логика внутри существующих visit, evaluated и consumes во встроенном Python. Новых интерфейсов и имён Go здесь нет."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_result_test.go",
+          "objects": [
+            "internal/reviewaudit/naming_python_result_test.go:98#TestNamePythonResultFlow"
           ]
         },
         {
@@ -36021,7 +36194,8 @@
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:25#value",
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:30#el",
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:31#box",
-        "tools/dashboard/testdata/task_audit_wait_browser.mjs:37#title"
+        "tools/dashboard/testdata/task_audit_wait_browser.mjs:37#title",
+        "internal/reviewaudit/naming_python_result_test.go:98#TestNamePythonResultFlow"
       ],
       "reason": "Валидатор принял доступные доказательства в пакетах. Открытые цели требуют дальнейшей проверки.",
       "result": "pending",
@@ -36521,6 +36695,11 @@
           "object": "internal/reviewaudit/naming_proof.go:37#checkNameObjectProof",
           "symbol": "checkNameObjectProof",
           "location": "internal/reviewaudit/naming_proof.go:37"
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_result_test.go:98#TestNamePythonResultFlow",
+          "symbol": "TestNamePythonResultFlow",
+          "location": "internal/reviewaudit/naming_python_result_test.go:98"
         },
         {
           "object": "internal/reviewaudit/naming_runtime.go:67#checkNameRuntimeWrite",
@@ -43673,6 +43852,14 @@
         {
           "path": "internal/reviewaudit/naming_proof.go",
           "reason": "Добавлена форма assignment и сравнение вариантов, комментариев к ним нет."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_result.go",
+          "reason": "Комментарии встроенного анализатора поясняют перенос управления при finally и причину проверки единственной ветви except. Отрицательные сценарии проверяют обе границы."
+        },
+        {
+          "path": "internal/reviewaudit/naming_python_result_test.go",
+          "reason": "Тесты добавляют именованные случаи обработки результата. Комментарии к изменённым случаям отсутствуют."
         },
         {
           "path": "internal/reviewaudit/naming_runtime.go",

@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -718,5 +720,87 @@ func TestRecoverPreparedAnswerDistinguishesPublicationFailure(t *testing.T) {
 	_, found, err := recoverPreparedAnswer(root, "XR-001", request, CommitOpts{Msg: "docs(tasks): XR-008 чужой адрес"})
 	if !found || err == nil || !strings.Contains(err.Error(), "адрес вопроса") || gitOut(t, root, "rev-parse", "HEAD") != initial {
 		t.Fatalf("a known receipt must not fall back to applying an answer: %v %v", found, err)
+	}
+}
+
+func TestCommitRepeatedAnswerTemporaryCleanupFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root может удалять файлы без права на запись")
+	}
+	for _, phase := range []string{"pre-commit", "post-commit"} {
+		t.Run(phase, func(t *testing.T) {
+			root := setup(t)
+			gitSetup(t, root)
+			scratch := t.TempDir()
+			t.Setenv("TMPDIR", scratch)
+			defer os.Chmod(scratch, 0700)
+			writeHook(t, root, phase, fmt.Sprintf("#!/bin/sh\nchmod u-w %q || exit 2\necho probe-error >&2\nexit 1\n", scratch))
+			board, err := drafttx.Read(boardPath(root))
+			if err != nil {
+				t.Fatal(err)
+			}
+			board.Data = append(board.Data, []byte("\nprobe\n")...)
+			revision, err := commitRepeatedAnswer(root, "probe", "main", []drafttx.Change{{Path: boardPath(""), After: board}})
+			if err == nil || !strings.Contains(err.Error(), "не удалось удалить временный индекс") || !strings.Contains(err.Error(), scratch) {
+				t.Fatalf("missing cleanup error: %v", err)
+			}
+			if phase == "pre-commit" && !strings.Contains(err.Error(), "probe-error") {
+				t.Fatalf("lost commit error: %v", err)
+			}
+			if phase == "post-commit" && (revision == "" || !strings.Contains(err.Error(), revision)) {
+				t.Fatalf("missing committed revision: %q %v", revision, err)
+			}
+		})
+	}
+}
+
+func TestPreparedAnswerStageInterrupted(t *testing.T) {
+	if root := os.Getenv("DK1843_STAGE_ROOT"); root != "" {
+		_, err := cmdPreparedChatAnswer(root, os.Getenv("DK1843_SOURCE"), []byte(os.Getenv("DK1843_INPUT")), CommitOpts{Msg: "probe"})
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected cancellation: %v", err)
+		}
+		return
+	}
+	root, _, _, answer, input := applyPublicationFixture(t, "исходник")
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	scratch, bin := t.TempDir(), t.TempDir()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := fmt.Sprintf(`#!/bin/sh
+if [ "$3" = status ] && [ "$4" = --porcelain ] && [ "$5" = --untracked-files=all ]; then
+    kill -TERM "$PPID"
+    exit 1
+fi
+exec %q "$@"
+`, realGit)
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestPreparedAnswerStageInterrupted$")
+	cmd.Env = append(os.Environ(), "DK1843_STAGE_ROOT="+root, "DK1843_SOURCE="+answer.Snapshots[0].Source, "DK1843_INPUT="+string(input), "TMPDIR="+scratch, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("stage interrupted: %v %s", err, out)
+	}
+	if dirs, err := filepath.Glob(filepath.Join(scratch, "devkit-draft-stage-*")); err != nil || len(dirs) > 0 {
+		t.Fatalf("stage remains: %v %v", dirs, err)
+	}
+	if gitOut(t, root, "rev-parse", "HEAD") != head {
+		t.Fatal("committed after cancellation")
+	}
+}
+
+func TestConfirmationLockError(t *testing.T) {
+	operation, closeErr := errors.New("prepare"), errors.New("unlock")
+	for _, prior := range []error{nil, operation} {
+		if got := confirmationLockError(prior, nil); got != prior {
+			t.Fatalf("operation changed: %v", got)
+		}
+		got := confirmationLockError(prior, closeErr)
+		if !errors.Is(got, errConfirmationLockClose) || !errors.Is(got, closeErr) || (prior != nil && !errors.Is(got, prior)) || !strings.Contains(got.Error(), "замок разбора") {
+			t.Fatalf("lost cause: %v", got)
+		}
 	}
 }

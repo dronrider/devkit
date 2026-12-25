@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -255,7 +256,7 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 func recoverPreparedAnswer(root, anchor string, req draftproposal.ConfirmRequest, opts CommitOpts) (string, bool, error) {
 	out, err := preparedChatRepeated(root, req)
 	if err != nil {
-		return "", false, err
+		return "", errors.Is(err, errConfirmationLockClose), err
 	}
 	if opts.Msg == "" {
 		return out, true, nil
@@ -410,7 +411,7 @@ func cmdPreparedChatReplay(root, anchor string, input []byte) (string, error) {
 }
 
 // A missing Ask permits receipt recovery only; it never invokes the writer.
-func preparedChatRepeated(root string, req draftproposal.ConfirmRequest) (string, error) {
+func preparedChatRepeated(root string, req draftproposal.ConfirmRequest) (result string, finalErr error) {
 	if len(req.Decisions) == 0 || len(req.Snapshots) == 0 {
 		return "", fmt.Errorf("показанный вопрос не найден")
 	}
@@ -451,7 +452,7 @@ func preparedChatRepeated(root string, req draftproposal.ConfirmRequest) (string
 	if err != nil {
 		return "", err
 	}
-	defer lock.Close()
+	defer func() { finalErr = confirmationLockError(finalErr, lock.Close()) }()
 	var results []draftproposal.Receipt
 	for _, d := range req.Decisions {
 		_, state, err := readPrepared(root, d.Source)

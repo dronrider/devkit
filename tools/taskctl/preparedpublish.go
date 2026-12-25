@@ -20,34 +20,49 @@ import (
 
 // Квитанция доказывает принятие решения. Состав коммита проверяем отдельно.
 // На копии доски повторяем расчёт от версии Git и сверяем результат с диском.
-func prepareConfirmationPublicationRetry(root string, req draftproposal.ConfirmRequest, done confirmationPlan, opts CommitOpts, branch string) ([]drafttx.Change, string, error) {
+func prepareConfirmationPublicationRetry(root string, req draftproposal.ConfirmRequest, done confirmationPlan, opts CommitOpts, branch string) (changes []drafttx.Change, pendingRevision string, finalErr error) {
 	if err := boardGuard(root, "draft prepared answer"); err != nil {
 		return nil, "", err
 	}
 	if opts.originalDraftPath != "" && len(req.Snapshots) != 1 {
 		return nil, "", fmt.Errorf("нужен один исходник для --original-draft")
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	defer func() {
+		if err := ctx.Err(); err != nil && !errors.Is(finalErr, err) {
+			finalErr = errors.Join(finalErr, fmt.Errorf("подготовка повторной публикации прервана: %w", err))
+		}
+	}()
 	staged, err := newStagingBoard(root)
 	if err != nil {
 		return nil, "", err
 	}
-	defer staged.Close()
+	defer func() {
+		if err := staged.Close(); err != nil {
+			finalErr = errors.Join(finalErr, fmt.Errorf("не удалось удалить временную копию доски: %w", err))
+		}
+	}()
 	paths, targets, err := preparePublicationInputs(staged, req, done.Key, done.Results, opts.originalDraftPath)
 	if err != nil {
 		return nil, "", err
 	}
-	status, err := gitRun(root, append([]string{"status", "--porcelain", "--untracked-files=all", "--"}, paths...)...)
+	status, err := readPublicationGit(ctx, root, append([]string{"status", "--porcelain", "--untracked-files=all", "--"}, paths...)...)
 	if err != nil {
 		return nil, "", err
 	}
 	committed := status == ""
 	base := "HEAD"
 	if opts.Push {
-		if branch == "" || branch != headBranch(root) {
+		current, err := readPublicationGit(ctx, root, "symbolic-ref", "-q", "--short", "HEAD")
+		if err != nil {
+			return nil, "", err
+		}
+		if branch == "" || branch != current {
 			return nil, "", fmt.Errorf("для публикации нужна локальная ветка")
 		}
 		tracking := "refs/remotes/origin/" + branch
-		pending, err := gitRun(root, "rev-list", "--count", tracking+"..HEAD")
+		pending, err := readPublicationGit(ctx, root, "rev-list", "--count", tracking+"..HEAD")
 		if err != nil {
 			return nil, "", fmt.Errorf("не удалось сверить origin/%s: %w", branch, err)
 		}
@@ -64,7 +79,7 @@ func prepareConfirmationPublicationRetry(root string, req draftproposal.ConfirmR
 		}
 		base = "HEAD^"
 	}
-	if err := restorePublicationBase(root, staged.root, base, targets); err != nil {
+	if err := restorePublicationBase(ctx, root, staged.root, base, targets); err != nil {
 		return nil, "", err
 	}
 	expected, err := projectConfirmation(staged.root, root, req)
@@ -77,7 +92,6 @@ func prepareConfirmationPublicationRetry(root string, req draftproposal.ConfirmR
 	if !reflect.DeepEqual(expected.Results, done.Results) {
 		return nil, "", fmt.Errorf("квитанции отличаются от подтверждения")
 	}
-	var changes []drafttx.Change
 	for _, change := range expected.Changes {
 		if !slices.Contains(paths, change.Path) || !bytes.Equal(change.After.Data, staged.before[change.Path].Data) || change.After.Exists != staged.before[change.Path].Exists || change.After.Mode != staged.before[change.Path].Mode {
 			return nil, "", fmt.Errorf("файл %s отличается от результата подтверждения", change.Path)
@@ -89,7 +103,7 @@ func prepareConfirmationPublicationRetry(root string, req draftproposal.ConfirmR
 		changes = append(changes, drafttx.Change{Path: rel, After: staged.before[rel]})
 	}
 	if committed {
-		names, err := gitRun(root, "diff", "--name-only", "HEAD^", "HEAD")
+		names, err := readPublicationGit(ctx, root, "diff", "--name-only", "HEAD^", "HEAD")
 		if err != nil {
 			return nil, "", err
 		}
@@ -98,16 +112,16 @@ func prepareConfirmationPublicationRetry(root string, req draftproposal.ConfirmR
 				return nil, "", fmt.Errorf("посторонний файл в коммите: %s", name)
 			}
 		}
-		revision, err := gitRun(root, "rev-parse", "refs/heads/"+branch)
+		revision, err := readPublicationGit(ctx, root, "rev-parse", "refs/heads/"+branch)
 		return nil, revision, err
 	}
-	if err := checkPublicationIndex(root, changes); err != nil {
+	if err := checkPublicationIndex(ctx, root, changes); err != nil {
 		return nil, "", err
 	}
 	return changes, "", nil
 }
 
-func checkPublicationIndex(root string, changes []drafttx.Change) error {
+func checkPublicationIndex(ctx context.Context, root string, changes []drafttx.Change) error {
 	for _, c := range changes {
 		current, err := drafttx.Read(filepath.Join(root, c.Path))
 		if err != nil {
@@ -116,12 +130,12 @@ func checkPublicationIndex(root string, changes []drafttx.Change) error {
 		if !reflect.DeepEqual(current, c.After) {
 			return fmt.Errorf("файл %s изменился до публикации", c.Path)
 		}
-		index, err := gitRun(root, "diff", "--cached", "--name-only", "--", c.Path)
+		index, err := readPublicationGit(ctx, root, "diff", "--cached", "--name-only", "--", c.Path)
 		if err != nil {
 			return err
 		}
 		if index != "" {
-			diff, err := gitRun(root, "diff", "--name-only", "--", c.Path)
+			diff, err := readPublicationGit(ctx, root, "diff", "--name-only", "--", c.Path)
 			if err != nil {
 				return err
 			}
@@ -176,13 +190,13 @@ func preparePublicationInputs(staged *stagingBoard, req draftproposal.ConfirmReq
 	return paths, targets, nil
 }
 
-func restorePublicationBase(root, dir, base string, targets []string) error {
+func restorePublicationBase(ctx context.Context, root, dir, base string, targets []string) error {
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return err
 	}
 	for _, rel := range targets {
-		tracked, err := gitRun(root, "ls-tree", "--name-only", base, "--", rel)
+		tracked, err := readPublicationGit(ctx, root, "ls-tree", "--name-only", base, "--", rel)
 		if err != nil {
 			return err
 		}
@@ -193,7 +207,7 @@ func restorePublicationBase(root, dir, base string, targets []string) error {
 			}
 			continue
 		}
-		content, err := gitrun.RunRaw(root, []string{"show", base + ":" + rel}, limit)
+		content, err := gitrun.RunRawEnvContext(ctx, root, []string{"show", base + ":" + rel}, nil, limit)
 		if err != nil {
 			return err
 		}
@@ -201,7 +215,7 @@ func restorePublicationBase(root, dir, base string, targets []string) error {
 			return err
 		}
 	}
-	board, err := gitrun.RunRaw(root, []string{"show", base + ":" + boardPath("")}, limit)
+	board, err := gitrun.RunRawEnvContext(ctx, root, []string{"show", base + ":" + boardPath("")}, nil, limit)
 	if err != nil {
 		return err
 	}
@@ -275,6 +289,9 @@ func refreshRetryBranch(root, branch string, request draftproposal.ConfirmReques
 		return nil
 	}
 	if _, err := preparedChatRepeated(root, request); err != nil {
+		if errors.Is(err, errConfirmationLockClose) {
+			return err
+		}
 		return nil
 	}
 	refspec := "refs/heads/" + branch + ":refs/remotes/origin/" + branch
@@ -297,7 +314,15 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(dir)
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			cleanupErr := fmt.Errorf("не удалось удалить временный индекс %s: %w", dir, err)
+			if revision != "" {
+				cleanupErr = fmt.Errorf("коммит %s создан, повторите публикацию после очистки: %w", revision, cleanupErr)
+			}
+			finalErr = errors.Join(finalErr, cleanupErr)
+		}
+	}()
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dir, "index")}
 	ref := "HEAD"
 	if destination != "" {
@@ -451,4 +476,13 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 		return "", fmt.Errorf("коммит %s создан, индекс обновлён, повторите публикацию: %w", fields[0], errors.Join(commitErr, logErr, ctx.Err()))
 	}
 	return fields[0], nil
+}
+
+func readPublicationGit(ctx context.Context, root string, args ...string) (string, error) {
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return "", err
+	}
+	out, err := gitrun.RunRawEnvContext(ctx, root, args, nil, limit)
+	return strings.TrimSpace(out), err
 }

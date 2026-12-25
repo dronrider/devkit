@@ -5,6 +5,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/publication"
+	"github.com/dronrider/devkit/internal/tasklink"
 )
 
 type questionBoundary struct {
@@ -46,6 +47,13 @@ func (r *run) publicationReply(root, task string, ev *Event, res Response) (Resp
 	if reply.Binding != r.Binding || reply.Source != r.Owner || reply.QuestionID != ev.QuestionID ||
 		reply.MessageID != ev.MessageID || reply.Text != ev.Text {
 		return ignored("Реплика уже записана с другим источником или текстом."), nil
+	}
+	link, err := tasklink.Lookup(root, task)
+	if err != nil {
+		return Response{}, err
+	}
+	if link != nil {
+		root = link.Work()
 	}
 	if err := publication.Reply(root, reply.QuestionID, reply.MessageID, answer); err != nil {
 		if errors.Is(err, publication.ErrExplicitDecision) {

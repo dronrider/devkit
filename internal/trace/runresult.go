@@ -133,6 +133,10 @@ func StoreRunResult(root, word, before string, result RunResult) error {
 
 // StoreScopedRunResult records a run for one stage of one revision.
 func StoreScopedRunResult(root, word, scope, before string, result RunResult) error {
+	return StoreScopedRunResultAt(root, root, word, scope, before, result)
+}
+
+func StoreScopedRunResultAt(store, root, word, scope, before string, result RunResult) error {
 	if before == "" || (word != WordTests && word != WordRegcheck) || (result != RunPassed && result != RunFailed) {
 		return fmt.Errorf("неверный результат прогона")
 	}
@@ -143,7 +147,7 @@ func StoreScopedRunResult(root, word, scope, before string, result RunResult) er
 	if before != after {
 		return fmt.Errorf("дерево изменилось во время прогона")
 	}
-	path, err := runResultPath(root, word+"\x00"+scope, before)
+	path, err := runResultPath(store, word+"\x00"+scope, before)
 	if err != nil {
 		return err
 	}

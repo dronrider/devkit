@@ -6,6 +6,9 @@ import "github.com/dronrider/devkit/internal/plannext"
 // multiple Stop calls per turn, including two with the same assistant text.
 func (r *run) codexStop(d plannext.Decision) Response {
 	res := r.view(d)
+	if r.Launch != "" && d.State == plannext.Stopped && d.Reason.Code == "explicit_stop" {
+		return res
+	}
 	switch res.Outcome {
 	case "question", "done", "stopped":
 		if d.State == plannext.Question || d.State == plannext.Done || d.State == plannext.Stopped {

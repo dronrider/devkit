@@ -10,6 +10,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/tasklink"
 	"github.com/dronrider/devkit/internal/trace"
 )
 
@@ -58,6 +59,13 @@ func (s *task) track() string {
 }
 
 func factPath(root, id string) (string, error) {
+	link, err := tasklink.Lookup(root, id)
+	if err != nil {
+		return "", err
+	}
+	if link != nil {
+		return filepath.Join(link.Dir(), "facts.json"), nil
+	}
 	common, err := drafttx.ServiceDir(root)
 	if err != nil {
 		return "", err
@@ -92,6 +100,11 @@ func update(root, id string, apply func(*task) error) error {
 		return err
 	}
 	root = plans.BoardRoot(root)
+	release, err := tasklink.Writer(root, id)
+	if err != nil {
+		return err
+	}
+	defer release()
 	path, err := factPath(root, id)
 	if err != nil {
 		return err

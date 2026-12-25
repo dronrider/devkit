@@ -16,12 +16,14 @@ import (
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/tasklink"
 	"github.com/dronrider/devkit/internal/taskstate"
 	"github.com/dronrider/devkit/internal/trace"
 	"github.com/dronrider/devkit/internal/uigate"
 )
 
 type task struct {
+	authority, scope                   string
 	root, project, id, section, accept string
 	ctx                                trace.Ctx
 	snapshot                           *plans.Snapshot
@@ -68,7 +70,17 @@ func load(root, id string) (*task, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &task{root: root, id: id, project: digest(root)}
+	s := &task{root: root, authority: root, id: id, project: digest(root)}
+	link, err := tasklink.Lookup(root, id)
+	if err != nil {
+		return nil, err
+	}
+	if link != nil {
+		s.authority = link.Chat.Root
+		s.root, root = link.Work(), link.Work()
+		s.project = digest(s.authority)
+		s.scope = link.Token
+	}
 	if err := s.readBoard(); err != nil {
 		return nil, err
 	}
@@ -160,7 +172,7 @@ func (s *task) readBoard() error {
 func (s *task) readControls() {
 	home := stage.Home()
 	if home != "" {
-		state, err := taskstate.Read(home, s.root, s.id)
+		state, err := taskstate.Read(home, s.authority, s.id)
 		if err != nil {
 			s.stop("run_unavailable", err)
 			return
@@ -172,7 +184,7 @@ func (s *task) readControls() {
 		}
 	}
 	s.hold = s.facts.Hold
-	path := chat.AskPath(s.root, chat.TaskName(s.id))
+	path := chat.AskPath(s.authority, chat.TaskName(s.id))
 	if ask, ok := chat.ReadAsk(path); ok {
 		if ask.Live(time.Now()) {
 			var text []string
@@ -188,7 +200,7 @@ func (s *task) readControls() {
 				}
 				text = append(text, strings.Join(lines, "\n"))
 			}
-			s.ask = &Request{Kind: "question", Ref: digest(s.project, s.id, ask.Questions), Text: strings.Join(text, "\n\n")}
+			s.ask = &Request{Kind: "question", Ref: s.questionID(ask), Text: strings.Join(text, "\n\n")}
 		}
 	} else if _, err := os.Stat(path); !os.IsNotExist(err) {
 		s.stop("question_unavailable", fmt.Errorf("запись вопроса %s не прочитана", s.id))
@@ -329,4 +341,35 @@ func git(root string, args ...string) (string, error) {
 		return "", fmt.Errorf("git %s: %w", args[0], err)
 	}
 	return strings.TrimSuffix(string(out), "\n"), nil
+}
+
+func (s *task) questionID(ask chat.Ask) string {
+	if s.scope != "" {
+		// The persisted instance in the envelope survives handback and
+		// distinguishes a new ask with identical wording, options and session.
+		return digest(s.project, s.id, s.scope, ask.Text())
+	}
+	return digest(s.project, s.id, ask.Questions)
+}
+
+// AnswerLinked removes only the question that was displayed in the original
+// thread. The reply itself is saved by continuation before this call.
+func AnswerLinked(root, id, question, session string) error {
+	s, err := load(root, id)
+	if err != nil {
+		return err
+	}
+	path := chat.AskPath(s.authority, chat.TaskName(s.id))
+	q, ok := chat.ReadAsk(path)
+	if !ok || s.scope == "" || q.Session != session || q.Task != id || s.questionID(q) != question {
+		return fmt.Errorf("вопрос изменился. Сверьте показанный вопрос в исходном чате %s", id)
+	}
+	removed, err := chat.DropAskIf(s.authority, chat.TaskName(id), q)
+	if err != nil {
+		return err
+	}
+	if !removed {
+		return fmt.Errorf("новый вопрос %s требует отдельного ответа", id)
+	}
+	return nil
 }

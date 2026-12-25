@@ -100,7 +100,7 @@ func (s *task) operation(step plans.Stage) (outcome, bool) {
 	if !ok || op.Track != s.track() {
 		return outcome{}, false
 	}
-	if !operationTrace(step.Trace) && op.Tree != s.subject {
+	if (!operationTrace(step.Trace) || s.scope != "" && op.State != Question && op.State != Stopped && op.State != Waiting) && op.Tree != s.subject {
 		return outcome{}, false
 	}
 	if op.State == Done || op.State == "skipped" {
@@ -213,7 +213,7 @@ func (s *task) testEvidence(step plans.Stage) outcome {
 		return transition(Waiting, "task_tree_required", "Нет рабочего дерева проверяемой задачи.", "Подключить дерево задачи и прогнать проверки там.")
 	}
 	scope := s.testScope(step)
-	run, err := trace.ReadScopedRunResult(s.ctx.LogRoot, step.Trace, scope, s.subject)
+	run, err := trace.ReadScopedRunResult(s.authority, step.Trace, scope, s.subject)
 	if err != nil {
 		return transition(Stopped, "run_result_invalid", err.Error(), "Повторить прогон и сверить запись результата.")
 	}

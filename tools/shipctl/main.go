@@ -13,6 +13,8 @@ const usageText = `shipctl: слияние и откат задач по пра�
 
   status                          очередь выката по секциям доски, поезд,
                                   worktree задач и вердикт, можно ли сливать
+  start <ID> --from <проект чата>   продолжить из чата в отдельной копии
+  handback <ID> --from <клон>      вернуть запуск после переноса ветки
   start <ID> [--slug хвост]       взять задачу в работу в отдельном дереве:
         [--push]                  ветка по ID в git worktree рядом с проектом
                                   (../<проект>-<id>), задача из Backlog
@@ -236,6 +238,7 @@ func main() {
 	case "start":
 		fs := flag.NewFlagSet("start", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")
+		from := fs.String("from", "", "путь к проекту исходного чата")
 		p := StartParams{}
 		fs.StringVar(&p.Slug, "slug", "", "хвост имени ветки: <id>-<хвост>")
 		fs.BoolVar(&p.Push, "push", false, "запушить коммит доски после перевода в In progress")
@@ -243,6 +246,10 @@ func main() {
 		needArgs(pos, 1, 1, "start <ID> [--slug хвост] [--push]")
 		p.ID = pos[0]
 		project := root(*dir)
+		if *from != "" {
+			msg, err = startClone(project, *from, p)
+			break
+		}
 		msg, err = cmdStart(project, p)
 		if err == nil {
 			var confirmation string
@@ -255,6 +262,13 @@ func main() {
 			}
 			msg += confirmation
 		}
+	case "handback":
+		fs := flag.NewFlagSet("handback", flag.ExitOnError)
+		dir := fs.String("C", gdir, "исходный проект")
+		from := fs.String("from", "", "отдельная копия запуска")
+		pos := frame.ParseArgs(fs, args[1:])
+		needArgs(pos, 1, 1, "handback <ID> --from <клон>")
+		msg, err = handback(root(*dir), *from, pos[0])
 	case "code":
 		fs := flag.NewFlagSet("code", flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")

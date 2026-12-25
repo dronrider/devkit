@@ -74,6 +74,25 @@ func TestPreparedQuestionReadsLegacyProposalField(t *testing.T) {
 	}
 }
 
+func TestDropAskIfKeepsIdenticalNewInstance(t *testing.T) {
+	root := t.TempDir()
+	name := TaskName("XR-1")
+	first := Ask{Task: "XR-1", Instance: "one", Questions: []Question{{Text: "Выбрать версию?"}}}
+	next := first
+	next.Instance = "two"
+	for _, q := range []Ask{first, next} {
+		if err := WriteAsk(root, name, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if removed, err := DropAskIf(root, name, first); err != nil || removed {
+		t.Fatal("ответ на первый вопрос снял второй", err)
+	}
+	if got, ok := ReadAsk(AskPath(root, name)); !ok || got.Text() != next.Text() {
+		t.Fatal(got)
+	}
+}
+
 func TestDropAskIfKeepsReplacement(t *testing.T) {
 	root := t.TempDir()
 	first := Ask{Task: "XR-1", Questions: []Question{{Text: "первый"}}}

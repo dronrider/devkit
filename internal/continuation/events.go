@@ -103,7 +103,20 @@ func (e Engine) event(root, id string, ev *Event, d plannext.Decision, r *run) (
 		if res.ReasonCode == "publication_confirmation" && res.Question.Kind == "publication" {
 			return r.publicationReply(root, id, ev, res)
 		}
-		return res, writeReply(root, id, r.Binding, r.Owner, *ev)
+		if err := writeReply(root, id, r.Binding, r.Owner, *ev); err != nil {
+			return Response{}, err
+		}
+		if r.Launch != "" && res.Question.Kind == "question" && res.ReasonCode == "open_question" {
+			if err := plannext.AnswerLinked(root, id, ev.QuestionID, r.Owner.SessionID); err != nil {
+				return Response{}, err
+			}
+			next, err := plannext.Decide(root, id)
+			if err != nil {
+				return Response{}, err
+			}
+			return r.view(next), nil
+		}
+		return res, nil
 	}
 	return Response{}, fmt.Errorf("неподдерживаемое событие")
 }
@@ -166,6 +179,9 @@ func (r *run) delivered(d plannext.Decision, ev *Event) Response {
 	r.Delivery = &Delivery{AssignmentID: r.Dispatch.ID, Attempt: 2, State: "offered",
 		ClaimRequired: r.Delivery.ClaimRequired}
 	r.Dispatch.Attempt = 2
+	if d.WorkRoot != "" && d.Instruction != nil && d.StepKey != nil {
+		r.Dispatch.Instruction = instruction(d)
+	}
 	return r.dispatch(res)
 }
 

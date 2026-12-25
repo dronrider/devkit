@@ -100,7 +100,7 @@ func SealDelegation(root, path, id string, scope DelegationScope, round string, 
 			return err
 		}
 		r.Delegation.Completion = &DelegationCompletion{Hash: hash, Results: results}
-		return verifyDelegationCompletion(root, path, *r)
+		return verifyDelegationCompletion(root, path, *r, now)
 	})
 }
 
@@ -149,7 +149,7 @@ func delegationChecks(round string, goals []DelegationGoal) (map[string]string, 
 	return checks, nil
 }
 
-func verifyDelegationCompletion(root, path string, r Report) error {
+func verifyDelegationCompletion(root, path string, r, now Report) error {
 	d := r.Delegation
 	if d == nil {
 		return nil
@@ -168,6 +168,7 @@ func verifyDelegationCompletion(root, path string, r Report) error {
 	if hash != d.Completion.Hash {
 		return fmt.Errorf("аудит или результаты изменились после запечатывания распределения")
 	}
+	sources := delegationEvidenceSources{root: root, auditPath: path, recorded: scopeOf(r), current: scopeOf(now)}
 	for _, result := range d.Completion.Results {
 		key := result.Key()
 		if checks[key] == "" {
@@ -180,7 +181,7 @@ func verifyDelegationCompletion(root, path string, r Report) error {
 			return fmt.Errorf("у подпроверки %v нет доказательства", result.DelegationCheck)
 		}
 		for _, evidence := range result.Evidence {
-			if err := validateDelegationEvidence(root, path, scopeOf(r), evidence, &r, result.DelegationCheck); err != nil {
+			if err := sources.validate(evidence, &r, result.DelegationCheck); err != nil {
 				return err
 			}
 		}

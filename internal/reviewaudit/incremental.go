@@ -93,6 +93,9 @@ func RefreshIncrementally(root, path, id, base, request string) (IncrementalResu
 	if err := checkIncrementalInputs(root, path, previous, fresh); err != nil {
 		return result, err
 	}
+	if err := checkRecordedDependencies(root, path, updated, fresh); err != nil {
+		return result, err
+	}
 	result.PreviousPath, err = archiveAudit(path, previous)
 	if err != nil {
 		return result, err

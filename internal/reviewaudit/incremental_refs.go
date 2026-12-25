@@ -18,6 +18,7 @@ type reviewTreePair struct {
 type reviewTreeDelta struct {
 	root       string
 	head, base map[string]bool
+	dirty      map[string]bool
 	changes    map[bool]map[string]bool
 	pairs      map[bool]reviewTreePair
 	trees      map[string]map[string]string
@@ -25,13 +26,13 @@ type reviewTreeDelta struct {
 }
 
 func compareReviewTrees(root, path string, old, fresh Report) (*reviewTreeDelta, error) {
-	delta, err := readReviewTrees(root, old, fresh)
+	delta, err := readReviewTrees(root, path, old, fresh)
 	if err != nil {
 		return nil, err
 	}
 	delta.head = codeChanges(root, path, delta.changes[false])
 	delta.base = codeChanges(root, path, delta.changes[true])
-	return delta, nil
+	return delta, delta.addWorktreeChanges(path, fresh.HeadSHA)
 }
 
 func codeChanges(root, path string, changes map[string]bool) map[string]bool {
@@ -44,7 +45,7 @@ func codeChanges(root, path string, changes map[string]bool) map[string]bool {
 	return code
 }
 
-func readReviewTrees(root string, old, fresh Report) (*reviewTreeDelta, error) {
+func readReviewTrees(root, auditPath string, old, fresh Report) (*reviewTreeDelta, error) {
 	delta := &reviewTreeDelta{
 		root: root,
 		pairs: map[bool]reviewTreePair{
@@ -62,7 +63,7 @@ func readReviewTrees(root string, old, fresh Report) (*reviewTreeDelta, error) {
 		if err != nil || sha != rev {
 			return nil, fmt.Errorf("ожидается доступный полный SHA ревизии %q", rev)
 		}
-		body, err := gitRaw(root, "ls-tree", "-r", "-z", rev)
+		body, err := gitRaw(root, "--no-replace-objects", "ls-tree", "-r", "-z", rev)
 		if err != nil {
 			return nil, err
 		}
@@ -75,9 +76,18 @@ func readReviewTrees(root string, old, fresh Report) (*reviewTreeDelta, error) {
 		}
 		delta.trees[rev] = tree
 	}
-	delta.changes = map[bool]map[string]bool{
-		false: changedTreeEntries(delta.trees[old.HeadSHA], delta.trees[fresh.HeadSHA]),
-		true:  changedTreeEntries(delta.trees[old.BaseSHA], delta.trees[fresh.BaseSHA]),
+	delta.changes = make(map[bool]map[string]bool)
+	task := attachedTaskInTree(root, auditPath)
+	for fromBase, pair := range delta.pairs {
+		changes := changedTreeEntries(delta.trees[pair.from], delta.trees[pair.to])
+		if changes[task] {
+			fromMode, fromBody, fromErr := nameRuntimeBlob(root, pair.from, task)
+			toMode, toBody, toErr := nameRuntimeBlob(root, pair.to, task)
+			if fromErr == nil && toErr == nil && fromMode == toMode && taskContent(fromBody) == taskContent(toBody) {
+				delete(changes, task)
+			}
+		}
+		delta.changes[fromBase] = changes
 	}
 	return delta, nil
 }
@@ -174,7 +184,7 @@ func (d *reviewTreeDelta) matchTarget(prior, rule *Rule, ev, updated Evidence) e
 	return nil
 }
 
-func checkRecordedDependencies(root string, report, snapshot Report) error {
+func checkRecordedDependencies(root, auditPath string, report, snapshot Report) error {
 	var delta *reviewTreeDelta
 	var issues []error
 	for _, rule := range report.Rules {
@@ -184,7 +194,10 @@ func checkRecordedDependencies(root string, report, snapshot Report) error {
 			}
 			if delta == nil {
 				var err error
-				delta, err = readReviewTrees(root, report, snapshot)
+				delta, err = readReviewTrees(root, auditPath, report, snapshot)
+				if err == nil {
+					err = delta.addWorktreeChanges(auditPath, snapshot.HeadSHA)
+				}
 				if err != nil {
 					return fmt.Errorf("сверка зависимостей аудита: %w", err)
 				}
@@ -256,6 +269,11 @@ func (d *reviewTreeDelta) checkDependency(dep string, relocateLines bool) string
 	}
 	if !known {
 		return fmt.Sprintf("зависимость %s отсутствует в прежнем снимке", dep)
+	}
+	for changed := range d.dirty {
+		if changed == name || (dep != name && strings.HasPrefix(changed, dep)) {
+			return fmt.Sprintf("незакоммиченное изменение зависимости %s", dep)
+		}
 	}
 	return ""
 }

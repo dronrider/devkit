@@ -792,7 +792,7 @@ func validateSnapshot(root, path, auditPath string, r, now Report, id string) er
 	if invalid != nil {
 		return errors.Join(invalid, gaps)
 	}
-	issues := []error{gaps, checkRecordedDependencies(root, r, now)}
+	issues := []error{gaps, checkRecordedDependencies(root, path, r, now)}
 	if r.Architecture.Result != "checked" {
 		issues = append(issues, fmt.Errorf("архитектурная оценка не завершена или выявила нарушение"))
 	} else {

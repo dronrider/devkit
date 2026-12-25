@@ -3,15 +3,23 @@ package reviewaudit
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 func ValidateAssignmentEvidence(root, auditPath string, scope DelegationScope, evidence DelegationEvidence) error {
-	return validateDelegationEvidence(root, auditPath, scope, evidence, nil, DelegationCheck{})
+	sources := delegationEvidenceSources{root: root, auditPath: auditPath, recorded: scope, current: scope}
+	return sources.validate(evidence, nil, DelegationCheck{})
 }
 
-func validateDelegationEvidence(root, auditPath string, scope DelegationScope, e DelegationEvidence, r *Report, check DelegationCheck) error {
+type delegationEvidenceSources struct {
+	root, auditPath   string
+	recorded, current DelegationScope
+	dirty             map[string]bool
+}
+
+func (s *delegationEvidenceSources) validate(e DelegationEvidence, r *Report, check DelegationCheck) error {
 	if strings.TrimSpace(e.Observation) == "" {
 		return fmt.Errorf("нет наблюдения для источника %s", e.Source)
 	}
@@ -20,7 +28,7 @@ func validateDelegationEvidence(root, auditPath string, scope DelegationScope, e
 			if rule.ID != check.Rule || rule.Result != "checked" {
 				continue
 			}
-			if e.Version == scope.HeadSHA {
+			if e.Version == s.recorded.HeadSHA {
 				for _, ev := range rule.Evidence {
 					if ev.Object == check.Object && ev.Check == check.Check {
 						return nil
@@ -28,19 +36,18 @@ func validateDelegationEvidence(root, auditPath string, scope DelegationScope, e
 				}
 			}
 		}
-		return fmt.Errorf("в актуальном отчёте %s нет перенесённого доказательства %v", auditPath, check)
+		return fmt.Errorf("в актуальном отчёте %s нет перенесённого доказательства %v", s.auditPath, check)
 	}
-	for _, s := range scope.Sources {
-		if e.Source == s.Path && s.Status == "present" && e.Version == s.Hash {
+	for _, source := range s.recorded.Sources {
+		if e.Source == source.Path && source.Status == "present" && e.Version == source.Hash {
 			return nil
 		}
 	}
 
-	reference := e.Source
-	revision := scope.HeadSHA
-	if strings.HasPrefix(reference, "base:") {
-		reference = strings.TrimPrefix(reference, "base:")
-		revision = scope.BaseSHA
+	reference, fromBase := strings.CutPrefix(e.Source, "base:")
+	revision := s.recorded.HeadSHA
+	if fromBase {
+		revision = s.recorded.BaseSHA
 	}
 	if e.Version != revision {
 		return fmt.Errorf("версия доказательства %s не совпадает с %s", e.Source, revision)
@@ -57,7 +64,7 @@ func validateDelegationEvidence(root, auditPath string, scope DelegationScope, e
 	if err != nil || line < 1 {
 		return fmt.Errorf("недопустимый номер строки в доказательстве %s", e.Source)
 	}
-	blob, err := gitRaw(root, "--no-replace-objects", "cat-file", "blob", revision+":"+name)
+	mode, blob, err := nameRuntimeBlob(s.root, revision, name)
 	if err != nil {
 		return fmt.Errorf("файл доказательства %s недоступен на %s: %w", e.Source, revision, err)
 	}
@@ -65,5 +72,44 @@ func validateDelegationEvidence(root, auditPath string, scope DelegationScope, e
 	if blob == "" || line > lines {
 		return fmt.Errorf("строка из доказательства %s отсутствует на %s", e.Source, revision)
 	}
+	if fromBase {
+		return nil
+	}
+	return s.checkCurrentFile(e.Source, name, line, mode, blob)
+}
+
+func (s *delegationEvidenceSources) checkCurrentFile(ref, name string, line int, mode, original string) error {
+	ownTask := name == attachedTaskInTree(s.root, s.auditPath)
+	if s.recorded.HeadSHA != s.current.HeadSHA {
+		currentMode, current, err := nameRuntimeBlob(s.root, s.current.HeadSHA, name)
+		if err != nil || currentMode != mode || !sameDelegationFile(original, current, line, ownTask) {
+			return fmt.Errorf("источник доказательства %s изменился после поручения", ref)
+		}
+	}
+	if s.dirty == nil {
+		var err error
+		s.dirty, err = reviewWorkingChanges(s.root, s.current.HeadSHA)
+		if err != nil {
+			return fmt.Errorf("сверка источника доказательства %s: %w", ref, err)
+		}
+	}
+	if s.dirty[name] {
+		workingMode, working, err := readReviewWorkingFile(s.root, name)
+		if err != nil || workingMode != mode || !sameDelegationFile(original, working, line, ownTask) {
+			return fmt.Errorf("источник доказательства %s содержит незакоммиченное изменение", ref)
+		}
+	}
 	return nil
+}
+
+func sameDelegationFile(old, current string, line int, ownTask bool) bool {
+	if old == current {
+		return true
+	}
+	if !ownTask || taskContent(old) != taskContent(current) {
+		return false
+	}
+	// Appending service history preserves a citation only if its line still points to the same place.
+	oldLines, currentLines := strings.SplitN(old, "\n", line+1), strings.SplitN(current, "\n", line+1)
+	return len(currentLines) >= line && slices.Equal(oldLines[:line], currentLines[:line])
 }

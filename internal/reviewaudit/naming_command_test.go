@@ -20,7 +20,14 @@ func run(env []string) error {
 		name, old, new, use string
 		ok                  bool
 	}{
+		{"explicit field", "", "", "cmd.Env.Start()", true},
 		{"same", "", "", "cmd.Start()", true},
+		{"return", "if err:=cmd.Start(); err!=nil {return err}\n return cmd.Wait()", "return cmd.Start()", "cmd.Start()", true},
+		{"literal guard", "cmd :=", "if true{return nil}; cmd :=", "cmd.Start()", false},
+		{"constant guard", "cmd :=", "if 1==1{return nil}; cmd :=", "cmd.Start()", false},
+		{"panic", "cmd :=", "(panic)(\"stop\"); cmd :=", "cmd.Start()", false},
+		{"blocked", "cmd.Dir = \".\"", "var ch chan int; <-ch", "cmd.Start()", false},
+		{"field namesake", "cmd.Dir = \".\"", "Env:=exec.Command(\"git\")", "Env.Start()", false},
 		{"before creation", "cmd :=", "return nil\n cmd :=", "cmd.Start()", false},
 		{"metadata", "", "", "cmd.Start()", false},
 		{"another method", "cmd.Dir = \".\"", "cmd.ProcessState=nil", "cmd.Run()", false},
@@ -43,6 +50,16 @@ func run(env []string) error {
 			s := strings.Replace(code, tc.old, tc.new, 1)
 			if tc.use != "cmd.Start()" {
 				s = strings.Replace(s, "cmd.Start()", tc.use, 1)
+			}
+			if tc.name == "explicit field" {
+				s = `package sample
+import "os/exec"
+func run(env *exec.Cmd) error {
+ var cmd struct{Env *exec.Cmd}
+ cmd.Env = env
+ return cmd.Env.Start()
+}
+`
 			}
 			src, at := nameCurrentProofFixture(t, s)
 			loc := at("cmd.Env = env")

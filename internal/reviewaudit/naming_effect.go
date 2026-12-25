@@ -283,10 +283,13 @@ func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) err
 		if !ok || !sameNameExpression(x, a.Use.Expression) || nameIsAssignmentTarget(consumer, x) {
 			return false
 		}
-		if call, ok := x.(*ast.CallExpr); ok && pair.Actual == "Env" && !pointerCall && !nextCall && len(a.Writes) == 1 &&
-			a.Writes[0].Target == e.WriteEvidence.Target && a.Writes[0].Value == e.WriteEvidence.Value &&
-			consumer.node.Body == fn.node.Body && g.commandEnvironmentUse(entry, fn, writeStmt, call, e.WriteEvidence.Calls) {
-			return true
+		if call, ok := x.(*ast.CallExpr); ok && pair.Actual == "Env" && calledName(call.Fun) == "Start" && len(call.Args) == 0 {
+			// Leave explicit field reads to nameBoundFieldUse below.
+			if method, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && nameIdentifier(ast.Unparen(method.X)) != "" {
+				return !pointerCall && !nextCall && len(a.Writes) == 1 &&
+					a.Writes[0].Target == e.WriteEvidence.Target && a.Writes[0].Value == e.WriteEvidence.Value &&
+					consumer.node.Body == fn.node.Body && g.commandEnvironmentUse(entry, fn, writeStmt, call, e.WriteEvidence.Calls)
+			}
 		}
 		for node := range ast.Preorder(x) {
 			if field, ok := node.(*ast.SelectorExpr); ok && field.Sel.Name == pair.Actual {
@@ -805,13 +808,18 @@ func (g *queryGoSource) commandEnvironmentUse(entry, fn queryFunc, write *ast.As
 	if !ok || !g.namePackageSelector(fn, ctor.Fun, "os/exec", "Command") || len(ctor.Args) == 0 {
 		return false
 	}
+	typed, err := g.nameStateSource(fn)
+	if err != nil {
+		return false
+	}
 	for _, hop := range calls {
 		next, err := g.declaration(hop.Declaration)
 		if err != nil {
 			return false
 		}
 		call, parents, err := g.call(entry, hop.At, func(x ast.Expr) bool { return calledName(x) == next.node.Name.Name })
-		if err != nil || !g.nameLocalFileCall(entry, next, call) || (nameGitPath{g: g, fn: entry}).checkCallPath(call, parents) != nil {
+		caller, typeErr := g.nameStateSource(entry)
+		if err != nil || typeErr != nil || !g.nameLocalFileCall(entry, next, call) || (nameGitPath{g: g, fn: entry, typed: caller}).checkCallPath(call, parents) != nil {
 			return false
 		}
 		entry = next
@@ -823,6 +831,10 @@ func (g *queryGoSource) commandEnvironmentUse(entry, fn queryFunc, write *ast.As
 	switch stmt := site.(type) {
 	case *ast.AssignStmt:
 		if len(stmt.Rhs) != 1 || stmt.Rhs[0] != use {
+			return false
+		}
+	case *ast.ReturnStmt:
+		if len(stmt.Results) != 1 || stmt.Results[0] != use {
 			return false
 		}
 	case *ast.ExprStmt:
@@ -837,10 +849,26 @@ func (g *queryGoSource) commandEnvironmentUse(entry, fn queryFunc, write *ast.As
 	valid := true
 	ast.PreorderStack(fn.node.Body, nil, func(n ast.Node, parents []ast.Node) bool {
 		if n == use && valid {
-			valid = (nameGitPath{g: g, fn: fn}).checkCallPath(use, parents) == nil
+			valid = (nameGitPath{g: g, fn: fn, typed: typed}).checkCallPath(use, parents) == nil
 			return false
 		}
-		if !valid || n.Pos() <= decl.End() || n.Pos() >= use.Pos() {
+		if !valid || n.Pos() >= use.Pos() {
+			return valid
+		}
+		switch x := n.(type) {
+		case *ast.UnaryExpr:
+			if x.Op == token.ARROW {
+				valid = false
+			}
+		case *ast.CallExpr:
+			fun := ast.Unparen(x.Fun)
+			if nameIdentifier(fun) == "panic" || g.namePackageSelector(fn, fun, "os", "Exit") {
+				valid = false
+			}
+		case *ast.SelectStmt, *ast.SendStmt, *ast.ForStmt, *ast.RangeStmt, *ast.BranchStmt:
+			valid = false
+		}
+		if n.Pos() <= decl.End() {
 			return valid
 		}
 		if n == write {
@@ -857,12 +885,12 @@ func (g *queryGoSource) commandEnvironmentUse(entry, fn queryFunc, write *ast.As
 				assign, assigned := parents[len(parents)-2].(*ast.AssignStmt)
 				valid = fieldOK && sel.X == x && assigned && assign.Tok == token.ASSIGN && slices.Contains(assign.Lhs, ast.Expr(sel)) && (sel == field || sel.Sel.Name != "Env")
 			}
-		case *ast.BranchStmt, *ast.FuncLit, *ast.ForStmt, *ast.RangeStmt:
+		case *ast.FuncLit:
 			valid = false
 		case *ast.ReturnStmt:
-			valid = false
+			valid = x == site
 		case *ast.CallExpr:
-			if x.Pos() > write.End() || g.namePackageSelector(fn, x.Fun, "os", "Exit") || nameIdentifier(x.Fun) == "panic" {
+			if x.Pos() > write.End() {
 				valid = false
 			}
 		case *ast.AssignStmt:
@@ -874,7 +902,7 @@ func (g *queryGoSource) commandEnvironmentUse(entry, fn queryFunc, write *ast.As
 					}
 				}
 			}
-		case *ast.IncDecStmt, *ast.GoStmt, *ast.SendStmt:
+		case *ast.IncDecStmt, *ast.GoStmt:
 			valid = false
 		}
 		return valid

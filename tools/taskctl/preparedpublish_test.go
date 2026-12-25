@@ -543,6 +543,14 @@ func TestCommitRepeatedAnswerCleanupFailure(t *testing.T) {
 func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 	for _, mode := range []string{"timeout", "log", "cancel", "unavailable", "log-timeout"} {
 		t.Run(mode, func(t *testing.T) {
+			if mode == "cancel" && os.Getenv("DK1843_LOG_WORKER") != "1" {
+				cmd := exec.Command(os.Args[0], "-test.v", "-test.run=^TestPreparedAnswerPostCommitRecovery$/^cancel$")
+				cmd.Env = append(os.Environ(), "DK1843_LOG_WORKER=1")
+				if out, err := cmd.CombinedOutput(); err != nil || !bytes.Contains(out, []byte("--- PASS: TestPreparedAnswerPostCommitRecovery/cancel ")) {
+					t.Fatalf("cancellation worker: %v %s", err, out)
+				}
+				return
+			}
 			root, remote, _, answer, input := applyPublicationFixture(t, "исходник")
 			before := gitOut(t, root, "rev-parse", "HEAD")
 			other := filepath.Join(root, "unrelated.txt")
@@ -561,13 +569,13 @@ func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 				}
 				bindir := t.TempDir()
 				marker := filepath.Join(bindir, "failed")
-				script := "#!/bin/sh\nif [ \"$1\" = -C ] && [ \"$3\" = log ] && [ ! -e '" + marker + "' ]; then touch '" + marker + "'; echo transient-log-failure >&2; exit 1; fi\nexec '" + gitPath + "' \"$@\"\n"
+				script := "#!/bin/sh\nif [ \"$1\" = -C ] && [ \"$3\" = log ] && [ \"$4\" = -1 ] && [ \"$5\" = '--format=%H %T %P' ] && [ \"$6\" = refs/heads/main ] && [ ! -e '" + marker + "' ]; then touch '" + marker + "'; echo transient-log-failure >&2; exit 1; fi\nexec '" + gitPath + "' \"$@\"\n"
 				if mode == "log-timeout" {
 					script = strings.Replace(script, "echo transient-log-failure >&2; exit 1;", "while :; do sleep 1; done;", 1)
 					t.Setenv("DEVKIT_GIT_TIMEOUT", "1s")
 				}
 				if mode == "cancel" {
-					script = strings.Replace(script, "echo transient-log-failure >&2; exit 1;", "kill -INT \"$PPID\";", 1)
+					script = strings.Replace(script, "echo transient-log-failure >&2; exit 1;", fmt.Sprintf("kill -INT %d;", os.Getpid()), 1)
 				}
 				if mode == "unavailable" {
 					script = strings.Replace(script, "exec '", "if test -e '"+marker+"' && test \"$3\" = rev-parse; then echo unavailable >&2; exit 1; fi\nexec '", 1)
@@ -582,6 +590,9 @@ func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
 			t.Setenv("PATH", originalPath)
 			if gitOut(t, remote, "rev-parse", "main") != before {
 				t.Fatal("unexpected push after interrupted commit")
+			}
+			if mode == "cancel" && !errors.Is(err, context.Canceled) {
+				t.Fatalf("expected cancellation after commit: %v", err)
 			}
 			if mode == "unavailable" {
 				if err == nil || !strings.Contains(err.Error(), "неизвестно") || !strings.Contains(err.Error(), "transient-log-failure") || !strings.Contains(err.Error(), "unavailable") {

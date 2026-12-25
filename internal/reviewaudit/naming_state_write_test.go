@@ -270,3 +270,39 @@ func (s *registry) cleanup(key string, expected *client) {
 		return g.checkNameWriteProof(e, entry)
 	})
 }
+
+func TestNameStateWriteFollowsAddressOfLocalField(t *testing.T) {
+	runStateWrite(t, `package sample
+type report struct {
+ failures []string
+ count int
+}
+func apply(progress *report, failures []string) {
+ progress.failures = failures
+ progress.count = len(failures)
+}
+func inspect(failures []string) bool {
+ progress := report{}
+ other := report{}
+ _ = other
+ apply(&progress, failures)
+ return len(progress.failures) == 0
+}
+`, map[string][2]string{
+		"accepted":                        {},
+		"other-receiver":                  {"apply(&progress", "apply(&other"},
+		"read-before-write":               {"apply(&progress, failures)\n return len(progress.failures) == 0", "prior := len(progress.failures)\n apply(&progress, failures)\n return prior == 0"},
+		"conditional-write-without-guard": {"progress.failures = failures", "if len(failures) > 0 { progress.failures = failures }"},
+		"early-return-without-guard":      {"progress.failures = failures", "if len(failures) > 0 { return }\n progress.failures = failures"},
+		"field-replaced-after-write":      {"progress.count = len(failures)", "progress.failures = nil"},
+		"receiver-used-after-write":       {"progress.count = len(failures)", "progress = nil\n progress.count = len(failures)"},
+		"shadowed-builtin-after-write":    {"progress.count = len(failures)", "len := func([]string) int { return 42 }\n progress.count = len(failures)"},
+	}, func(g *queryGoSource, at func(string) string) error {
+		writer, _ := g.declaration(at("func apply"))
+		caller := at("func inspect")
+		e := stateWriteEvidence(at("progress.failures = failures"), "failures", at("failures []string"), "progress.failures", "failures",
+			NameCodeUse{caller, at("len(progress.failures)"), "progress.failures"},
+			&NameStateWrite{Kind: "field", Calls: []NameStateCall{{caller, at("apply(&")}}})
+		return g.checkNameWriteProof(e, writer)
+	})
+}

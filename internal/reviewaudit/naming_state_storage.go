@@ -31,6 +31,11 @@ func (s *nameStateSource) checkNameStateField(e Evidence, writer, reader queryFu
 	}
 	use, ok := read.(*ast.SelectorExpr)
 	argument := s.argument(writer, call, writeRoot)
+	if address, ok := argument.(*ast.UnaryExpr); ok && address.Op == token.AND {
+		if local, ok := ast.Unparen(address.X).(*ast.Ident); ok {
+			argument = local
+		}
+	}
 	invoke := s.enclosingStatement(reader, call)
 	observe := s.enclosingStatement(reader, read)
 	if !ok || argument == nil || !s.namesField(use, e.ObjectComparison.Actual, e.ObjectComparison.ActualAt) ||
@@ -38,6 +43,26 @@ func (s *nameStateSource) checkNameStateField(e Evidence, writer, reader queryFu
 		return fmt.Errorf("proof.assignment.state.use: покажите последующее чтение поля того же экземпляра")
 	}
 	return nil
+}
+
+// An omitted guard is valid only when a normal invocation cannot skip the write.
+func (s *nameStateSource) straightLineFieldWriter(fn queryFunc) bool {
+	for _, stmt := range fn.node.Body.List {
+		if _, ok := stmt.(*ast.AssignStmt); !ok {
+			return false
+		}
+	}
+	for node := range ast.Preorder(fn.node.Body) {
+		if call, ok := node.(*ast.CallExpr); ok && !s.fieldWriterBuiltin(call) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *nameStateSource) fieldWriterBuiltin(call *ast.CallExpr) bool {
+	callee := s.object(call.Fun)
+	return callee == types.Universe.Lookup("len") || callee == types.Universe.Lookup("make")
 }
 
 func (s *nameStateSource) enclosingStatement(fn queryFunc, target ast.Node) ast.Stmt {
@@ -249,7 +274,7 @@ func (s *nameStateSource) normalFieldCompletion(fn queryFunc, write *ast.AssignS
 		case *ast.CallExpr:
 			callee := s.object(n.Fun)
 			if callee == types.Universe.Lookup("panic") ||
-				n.Pos() >= write.End() && callee != types.Universe.Lookup("make") {
+				n.Pos() >= write.End() && !s.fieldWriterBuiltin(n) {
 				return false
 			}
 		case *ast.BranchStmt, *ast.GoStmt, *ast.DeferStmt:

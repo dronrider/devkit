@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"path/filepath"
 	"testing"
 )
 
@@ -408,23 +407,31 @@ func TestNameFreshAssignmentResolvesBuiltinInProductionPackage(t *testing.T) {
 		{name: "production-shadow", shadowFile: "shadow.go"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			source, at := nameCurrentProofFixture(t, `package sample
+			sources := map[string]string{"sample.go": `package sample
 type item struct { value string }
 func create() *item {
  result := new(item{})
  result.value = "fresh"
  return result
 }
-`)
+`}
 			if tc.shadowFile != "" {
-				write(t, filepath.Join(source.root, tc.shadowFile), `package sample
+				sources[tc.shadowFile] = `package sample
 var shared item
 func new(item) *item { return &shared }
-`)
-				source.names[tc.shadowFile] = true
+`
 			}
+			source := &evidenceSource{names: make(map[string]bool)}
 			g := newQueryGoSource(source)
-			fn, err := g.declaration(at("func create"))
+			for name, body := range sources {
+				tree, err := parser.ParseFile(g.fset, name, body, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				source.names[name] = true
+				g.files[name] = tree
+			}
+			fn, err := g.declaration("sample.go:3")
 			if err != nil {
 				t.Fatal(err)
 			}

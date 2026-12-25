@@ -100,14 +100,12 @@ func checkNamePythonResult(e Evidence, declaration string, source *evidenceSourc
 }
 
 // pythonResultAST verifies a result on the source snapshot.
-// After finally the successor is considered only after ordinary completion.
-// An exception handler requires a matching raise from a supported direct call.
+// A finally suite may replace a pending return, so a successor needs
+// ordinary completion of both the protected suite and its cleanup.
 const pythonResultAST = `
 import ast
-import builtins
 import json
 import operator
-import subprocess
 import sys
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -235,7 +233,7 @@ def iterable_empty(node):
     value = literal(node)
     return isinstance(value, (str, bytes, list, tuple, set, dict)) and not value
 
-def visit(body, imports, sites, values=None, consumer=None):
+def visit(body, imports, sites, values=None, consumer=False):
     # Imports from a branch stay in that branch. The scanner assumes that a
     # call, a nonconstant condition, or iteration may run normally.
     for index, stmt in enumerate(body):
@@ -265,15 +263,8 @@ def visit(body, imports, sites, values=None, consumer=None):
                                for site in scope_nodes(stmt.finalbody))
                         or not visit(stmt.finalbody, imports, {}, values)):
                     return False
-            else:
-                completes = visit(stmt.body, imports, sites, values, consumer)
-                if consumer is not None and len(stmt.handlers) == 1 and len(stmt.body) == 1:
-                    protected = stmt.body[0]
-                    handler = stmt.handlers[0]
-                    if isinstance(protected, ast.Return) and consumer(protected, handler):
-                        visit(handler.body, imports, sites, values, consumer)
-                if not completes or not visit(stmt.orelse, imports, sites, values, consumer):
-                    return False
+            elif not visit(stmt.body, imports, sites, values, consumer) or not visit(stmt.orelse, imports, sites, values, consumer):
+                return False
         elif isinstance(stmt, ast.For):
             if not iterable_empty(stmt.iter):
                 visit(stmt.body, imports, sites, values, consumer)
@@ -383,130 +374,6 @@ def fixed_arguments(function, call, unchanged):
     bound.update((kw.arg, kw.value) for kw in call.keywords if kw.arg not in posonly)
     return {name: value.value for name, value in bound.items() if name in unchanged and isinstance(value, ast.Constant)}
 
-def exception_type(module, scope, node):
-    if isinstance(node, ast.Name):
-        if not stable_name(module, node.id) or not stable_name(scope, node.id) or has_global_write(module, node.id):
-            return None
-        candidate = getattr(builtins, node.id, None)
-    elif (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-          and node.value.id in import_names("subprocess", module, scope, (), scope.lineno)):
-        candidate = getattr(subprocess, node.attr, None)
-    else:
-        return None
-    return candidate if isinstance(candidate, type) and issubclass(candidate, BaseException) else None
-
-def outgoing_raise_sites(body):
-    for stmt in body:
-        if isinstance(stmt, ast.Raise):
-            yield stmt
-        elif isinstance(stmt, (ast.If, ast.For, ast.While)):
-            yield from outgoing_raise_sites(stmt.body)
-            yield from outgoing_raise_sites(stmt.orelse)
-
-def unchanged_parameters(function):
-    params = (*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs)
-    return {arg.arg for arg in params if not any(binds(node, arg.arg)
-            for node in ast.walk(function) if not isinstance(node, ast.arg))}
-
-def simple_exception_argument(node, bound):
-    return isinstance(node, ast.Constant) or (
-        isinstance(node, ast.JoinedStr) and all(
-            isinstance(part, ast.Constant) or (
-                isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Name)
-                and part.value.id in bound and part.conversion == -1 and part.format_spec is None)
-            for part in node.values))
-
-def local_names_before(function, site):
-    args = function.args
-    initial = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
-
-    def bound_after(body, bound):
-        for stmt in body:
-            if isinstance(stmt, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
-                return None
-            if isinstance(stmt, ast.Assign):
-                bound = bound | {target.id for target in stmt.targets if isinstance(target, ast.Name)}
-            elif isinstance(stmt, ast.If):
-                outcomes = [bound_after(branch, bound) for branch in (stmt.body, stmt.orelse)]
-                surviving = [outcome for outcome in outcomes if outcome is not None]
-                if not surviving:
-                    return None
-                bound = set.intersection(*surviving)
-            else:
-                bound = {name for name in bound if not any(binds(node, name) for node in scope_nodes((stmt,)))}
-        return bound
-
-    def before(body, bound):
-        for stmt in body:
-            if stmt is site:
-                return bound
-            if stmt.lineno <= site.lineno <= stmt.end_lineno:
-                if isinstance(stmt, (ast.If, ast.For, ast.While, ast.Try)):
-                    for branch in (stmt.body, stmt.orelse):
-                        if any(child.lineno <= site.lineno <= child.end_lineno for child in branch):
-                            return before(branch, bound)
-                return set()
-            bound = bound_after((stmt,), bound)
-            if bound is None:
-                return set()
-        return set()
-
-    return before(function.body, initial)
-
-def direct_protected_return(caller, protected):
-    for stmt in caller.body:
-        if isinstance(stmt, ast.Try) and protected in stmt.body:
-            return True
-        if (not isinstance(stmt, ast.Assign)
-                or not all(isinstance(target, ast.Name) for target in stmt.targets)
-                or literal(stmt.value) is UNKNOWN):
-            return False
-    return False
-
-def enters_handler(module, caller, protected, handler):
-    call = protected.value
-    if (not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name)
-            or not direct_protected_return(caller, protected)):
-        return False
-    name = call.func.id
-    function = next((node for node in module.body if isinstance(node, ast.FunctionDef)
-                     and node.name == name and not node.decorator_list), None)
-    if (function is None or function is caller or not stable_name(module, name, function)
-            or not stable_name(caller, name) or has_global_write(module, name)):
-        return False
-    bound = local_names_before(caller, protected)
-    if not all(isinstance(arg, ast.Constant)
-               or isinstance(arg, ast.Name) and arg.id in bound for arg in call.args):
-        return False
-    parameters = function.args
-    if (call.keywords
-            or parameters.vararg or parameters.kwarg or parameters.kwonlyargs
-            or len(call.args) != len(parameters.posonlyargs) + len(parameters.args)):
-        return False
-    if any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in scope_nodes(function.body)):
-        return False
-    caught = (BaseException,)
-    if handler.type is not None:
-        names = handler.type.elts if isinstance(handler.type, ast.Tuple) else (handler.type,)
-        caught = tuple(exception_type(module, caller, node) for node in names)
-        if not caught or None in caught:
-            return False
-    reachable = {}
-    visit(function.body, (), reachable, fixed_arguments(function, call, unchanged_parameters(function)))
-    for stmt in outgoing_raise_sites(function.body):
-        if stmt not in reachable or stmt.exc is None or stmt.cause is not None:
-            continue
-        node = stmt.exc
-        if isinstance(node, ast.Call):
-            bound = local_names_before(function, stmt)
-            if node.keywords or not all(simple_exception_argument(arg, bound) for arg in node.args):
-                continue
-            node = node.func
-        raised = exception_type(module, function, node)
-        if raised in (RuntimeError, ValueError) and issubclass(raised, caught):
-            return True
-    return False
-
 def check(request):
     module = ast.parse(request["source"])
     symbol = request["symbol"]
@@ -546,17 +413,16 @@ def check(request):
         return "flow.caller: укажите устойчивое объявление функции Python и её потребителя"
 
     sites = {}
-    handler_entry = None
-    if caller is not None:
-        handler_entry = lambda protected, handler: enters_handler(use_module, caller, protected, handler)
-    visit(body, (), sites, consumer=handler_entry)
+    visit(body, (), sites, consumer=True)
     wanted_use = shape(expression(request["use"]))
     value = request["value"]
     read_count = 0
     call_seen = False
     use_seen = False
     call_returns = {}
-    unchanged = unchanged_parameters(producer)
+    params = {arg.arg for arg in (*producer.args.posonlyargs, *producer.args.args, *producer.args.kwonlyargs)}
+    unchanged = {name for name in params if not any(binds(node, name) for node in ast.walk(producer)
+                                                   if not isinstance(node, ast.arg))}
     for stmt, (imports, following) in sites.items():
         if not stmt.lineno <= request["call_line"] <= stmt.end_lineno:
             continue

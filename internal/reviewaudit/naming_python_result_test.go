@@ -134,20 +134,16 @@ if __name__ == "__main__":
     if item:
         raise produce_value(item=item)
 `
-	const formatted = `def other(item):
-    if item:
-        raise ValueError("invalid")
-    return item
-
-def consume(item):
+	const formatted = `def consume(item):
+    value = produce_value(item)
+    print(f"saved: {value}")
+`
+	const handler = `def consume(item):
     try:
         return other(item)
-    except ValueError:
-        try:
-            value = produce_value(item)
-            print(f"saved: {value}")
-        except OSError:
-            raise
+    except ():
+        value = produce_value(item)
+        print(f"saved: {value}")
 `
 	const afterCleanup = `def produce_value(item):
     try:
@@ -167,47 +163,10 @@ def consume(item):
 		{name: "exception consumed by raise", body: raised, declaration: "def consume(", call: "raise produce_value", use: "produce_value(item=item)"},
 		{name: "exception producer is unreachable", body: raised, replace: "if item:", with: "if False:",
 			declaration: "def consume(", call: "raise produce_value", use: "produce_value(item=item)", want: "результат которого используется"},
-		{name: "formatted result in exception handler", body: formatted, declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value"},
+		{name: "formatted result read", body: formatted, declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value"},
 		{name: "formatted result belongs to another value", body: formatted, replace: "{value}", with: "{item}",
 			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {item}"`, value: "value", want: "чтение полученного значения"},
-		{name: "nonthrowing return cannot enter handler", body: formatted, replace: "return other(item)", with: "return None",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "nonthrowing lambda cannot enter handler", body: formatted, replace: "return other(item)", with: "return (lambda: 1)()",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "empty exception tuple cannot catch", body: formatted, replace: "except ValueError:", with: "except ():",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "wrong exception type cannot enter handler", body: formatted, replace: "except ValueError:", with: "except OSError:",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "protected call argument excludes raise", body: formatted, replace: "return other(item)", with: "return other(False)",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "wrong call arity cannot reach callee exception", body: formatted, replace: "return other(item)", with: "return other()",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "inner handler consumes exception", body: formatted, replace: "    if item:\n        raise ValueError(\"invalid\")",
-			with:        "    try:\n        raise ValueError(\"invalid\")\n    except ValueError:\n        pass",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "inner finally consumes exception", body: formatted, replace: "    if item:\n        raise ValueError(\"invalid\")",
-			with:        "    try:\n        raise ValueError(\"invalid\")\n    finally:\n        return item",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "raise argument fails before exception construction", body: formatted, replace: `ValueError("invalid")`, with: "ValueError(1 / 0)",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "raise cause fails before exception construction", body: formatted, replace: `raise ValueError("invalid")`, with: "raise ValueError() from (1 / 0)",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "protected call argument fails before entering callee", body: formatted, replace: "return other(item)", with: "return other(1 / 0)",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "unbound protected call argument cannot enter callee", body: formatted, replace: "return other(item)", with: "return other(missing)",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "unbound field in exception message", body: formatted, replace: `ValueError("invalid")`, with: `ValueError(f"{missing}")`,
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "exception constructor requires more arguments",
-			body:    strings.ReplaceAll(formatted, "ValueError", "UnicodeDecodeError"),
-			replace: `raise UnicodeDecodeError("invalid")`, with: "raise UnicodeDecodeError()",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "bare exception still needs a supported constructor",
-			body:    strings.ReplaceAll(formatted, "ValueError", "UnicodeDecodeError"),
-			replace: `raise UnicodeDecodeError("invalid")`, with: "raise UnicodeDecodeError",
-			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
-		{name: "prior statement raises before protected block", body: formatted,
-			replace: "def consume(item):\n    try:", with: "def consume(item):\n    impossible = 1 / 0\n    try:",
+		{name: "empty exception handler cannot be selected", body: handler,
 			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
 		{name: "return after ordinary cleanup", body: formatted, producerCode: afterCleanup, declaration: "def consume(",
 			call: "value = produce_value", use: `f"saved: {value}"`, value: "value"},

@@ -229,7 +229,7 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 		if out, found, repeatErr := repeat(); found {
 			return out, repeatErr
 		} else if opts.originalDraftPath != "" {
-			return "", fmt.Errorf("--original-draft допустим только при повторе подтверждения: %w", repeatErr)
+			return "", fmt.Errorf("проверка квитанции для --original-draft: %w", repeatErr)
 		}
 	}
 

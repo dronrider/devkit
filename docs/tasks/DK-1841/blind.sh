@@ -162,7 +162,7 @@ PROMPT
 }
 
 sandbox_trial() {
-  local mode=$1 tree log config forbidden
+  local mode=$1 tree log config forbidden codex_launcher codex_cli
   local network='permissions.blind.network.enabled=false'
   shift
   tree=$(cd "$1" && pwd)
@@ -172,18 +172,33 @@ sandbox_trial() {
   for forbidden in "$@"; do
     [[ -f "$forbidden" && -r "$forbidden" ]] || { printf 'Недоступна контрольная проба %s\n' "$forbidden" >&2; exit 1; }
   done
-  config=$(python3 - "$tree" <<'PY'
+  codex_launcher=$(command -v codex)
+  codex_cli=$(realpath "$codex_launcher")
+  config=$(python3 - "$tree" "$codex_launcher" <<'PY'
 import json
+from pathlib import Path
 import sys
-directory = json.dumps(sys.argv[1])
-print(f'permissions.blind.filesystem={{":minimal"="read", ":slash_tmp"="none", ":tmpdir"="none", "/Library/Developer/CommandLineTools"="read", {directory}="read"}}')
+
+directory, launcher = map(Path, sys.argv[1:])
+roots = {
+    ":minimal": "read",
+    ":slash_tmp": "none",
+    ":tmpdir": "none",
+    "/Library/Developer/CommandLineTools": "read",
+}
+for entry in (directory, launcher, launcher.resolve()):
+    roots[str(entry)] = "read"
+entries = ", ".join(f'{json.dumps(path)}={json.dumps(mode)}' for path, mode in roots.items())
+print(f"permissions.blind.filesystem={{{entries}}}")
 PY
 )
   export GIT_CONFIG_GLOBAL=/dev/null
   export GIT_CONFIG_SYSTEM=/dev/null
   export PATH="/Library/Developer/CommandLineTools/usr/bin:$PATH"
-  codex sandbox -C "$tree" -P blind -c "$config" -c "$network" -- /bin/bash -c '
+  "$codex_cli" sandbox -C "$tree" -P blind -c "$config" -c "$network" -- /bin/bash -c '
     set -eu
+    "$1" --version >/dev/null
+    shift
     git rev-parse --verify HEAD >/dev/null
     test "$(git rev-list --count HEAD)" = 2
     test -z "$(git remote)"
@@ -195,13 +210,13 @@ PY
       if cat "$path" >/dev/null 2>&1; then exit 1; fi
     done
     if touch .review-input/write-probe 2>/dev/null; then exit 1; fi
-  ' blind "$@" > "$log/preflight.log" 2>&1
+  ' blind "$codex_cli" "$@" > "$log/preflight.log" 2>&1
   [[ "$mode" == run ]] || return 0
   (
     cd "$tree"
     export DEVKIT_HOME="$tree/.review-input"
-    time -p codex -a never exec -m gpt-6.2-sol \
-      -c 'model_reasoning_effort="high"' -c 'default_permissions="blind"' \
+    time -p "$codex_cli" -a never exec -m gpt-6.2-sol \
+      -c 'approval_policy="never"' -c 'model_reasoning_effort="high"' -c 'default_permissions="blind"' \
       -c 'web_search="disabled"' -c 'allow_login_shell=false' -c "$config" -c "$network" \
       --disable apps --disable plugins --disable remote_plugin --disable memories \
       --ignore-user-config --json -o "$log/final.md" - < .review-input/prompt

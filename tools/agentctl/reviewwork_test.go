@@ -592,14 +592,49 @@ func TestReviewWorkReportsFindingsAndGapsFromReadOnlyAnswer(t *testing.T) {
 	if err := resolve("editor", "1", "code.go:40", "Подтверждено объявление константы"); err == nil {
 		t.Fatal("несуществующий источник не подтверждает решение")
 	}
-	if err := resolve("editor", "1", "code.go:3", "Подтверждено объявление константы"); err != nil {
+	if err := resolve("editor", "1", "code.go:1", "ок"); err == nil ||
+		!strings.Contains(err.Error(), "evidence общего аудита") {
+		t.Fatalf("пункт закрыт по имеющейся строке без разбора в аудите: %v", err)
+	}
+	var audit reviewaudit.Report
+	if err := readReviewJSON(s.audit, &audit); err != nil {
+		t.Fatal(err)
+	}
+	const firstReason = "Подтверждено объявление константы"
+	const secondReason = "Объявление константы ограничивает значение"
+	recordResolution := func(number int, question, reason string) {
+		t.Helper()
+		for i, rule := range audit.Rules {
+			if rule.ID == "common-architecture:ARCH-001" {
+				audit.Rules[i].Applicability = "applicable"
+				audit.Rules[i].Evidence = append(rule.Evidence, reviewaudit.Evidence{
+					Object: question, Location: "code.go:3", Observation: reason, Result: "checked",
+					FollowUps: []reviewaudit.FollowUpReference{{Attempt: job.Review.Attempt, Item: number, Question: question}},
+				})
+				if err := writeReviewJSON(s.audit, audit); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+		}
+		t.Fatal("в аудите нет правила ARCH-001")
+	}
+	recordResolution(1, "Операция объявляет значение по умолчанию как константу.", firstReason)
+	if err := resolve("editor", "1", "code.go:3", "ок"); err == nil {
+		t.Fatal("записанный вывод заменён произвольной репликой")
+	}
+	if err := resolve("editor", "1", "code.go:3", firstReason); err != nil {
 		t.Fatal(err)
 	}
 	if err := reviewaudit.CheckDelegatedReview(s.tree, s.id, job.Review.Scope); err == nil ||
 		!strings.Contains(err.Error(), "пункт 2") {
 		t.Fatalf("закрытие находки скрыло открытый вопрос: %v", err)
 	}
-	if err := resolve("editor", "2", "code.go:3", "Объявление константы ограничивает значение"); err != nil {
+	if err := resolve("editor", "2", "code.go:3", firstReason); err == nil {
+		t.Fatal("свидетельство одного пункта закрыло другой пункт")
+	}
+	recordResolution(2, "Проверить, где вызывающий код ограничивает размер.", secondReason)
+	if err := resolve("editor", "2", "code.go:3", secondReason); err != nil {
 		t.Fatal(err)
 	}
 	if err := reviewaudit.CheckDelegatedReview(s.tree, s.id, job.Review.Scope); err != nil {
@@ -623,5 +658,140 @@ func TestReviewWorkKeepsRemainingAfterAllFormalResults(t *testing.T) {
 	if _, err := s.assign("page-size", "editor", "helper", ""); err == nil ||
 		!strings.Contains(err.Error(), "нет подходящих подпроверок") {
 		t.Fatalf("уже доказанная подпроверка назначена повторно: %v", err)
+	}
+}
+
+func TestReviewWorkRejectsDuplicateAliasesBeforeIssuingOrAccepting(t *testing.T) {
+	s, job, _ := singleReviewQuestion(t)
+	const duplicateGoal = "same-test"
+	state, err := s.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicate := state.Plan.Goals[0]
+	duplicate.ID = duplicateGoal
+	duplicate.Checks = []reviewCheck{{Rule: "common-tests:TEST-001"}}
+	state.Plan.Goals = append(state.Plan.Goals, duplicate)
+	if err := s.register(&state); err == nil || !strings.Contains(err.Error(), "повторяется") {
+		t.Fatalf("новый план разрешил раздать одно правило дважды: %v", err)
+	}
+
+	var report reviewaudit.Report
+	if err := readReviewJSON(s.audit, &report); err != nil {
+		t.Fatal(err)
+	}
+	report.Delegation.Goals = append(report.Delegation.Goals, reviewaudit.DelegationGoal{
+		ID: duplicateGoal, Checks: duplicate.Checks,
+	})
+	if err := writeReviewJSON(s.audit, report); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeReviewJSON(s.statePath(), state); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.assign(duplicateGoal, "editor", "second", ""); err == nil || !strings.Contains(err.Error(), "refresh с --plan") {
+		t.Fatalf("старый план повторно выдал действующее поручение: %v", err)
+	}
+	replyReviewJob(t, s, job, reviewReply{Results: []reviewFinding{reviewResult(job, 0, "pass")}})
+	if _, err := s.accept(job, "editor", ""); err == nil || !strings.Contains(err.Error(), "повторяется") {
+		t.Fatalf("старый противоречивый план принял ответ: %v", err)
+	}
+	if err := reviewaudit.CheckDelegatedReview(s.tree, s.id, job.Review.Scope); err == nil ||
+		!strings.Contains(err.Error(), "повторяется") {
+		t.Fatalf("ворота не распознали повтор в старом плане: %v", err)
+	}
+
+	receipt, err := reviewaudit.RefreshIncrementally(s.tree, s.audit, s.id, job.Review.Scope.BaseSHA, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(receipt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	script := "#!/bin/sh\ncat <<'RECEIPT'\n" + string(body) + "\nRECEIPT\n"
+	if err := os.WriteFile(filepath.Join(bin, "taskctl"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	corrected := state.Plan
+	corrected.Goals = corrected.Goals[:1]
+	if _, err := s.refresh("editor", job.Review.Scope.BaseSHA, &corrected); err != nil {
+		t.Fatalf("не удаётся снять повтор на прежнем SHA: %v", err)
+	}
+	if _, err := s.assign(job.Review.Goal, "editor", "second", ""); err != nil {
+		t.Fatalf("исправленный план на прежнем SHA не выдаёт поручение: %v", err)
+	}
+}
+
+func TestReviewWorkRefreshChecksOriginalFindingSource(t *testing.T) {
+	for _, changed := range []bool{true, false} {
+		name := map[bool]string{true: "changed input", false: "unrelated change"}[changed]
+		t.Run(name, func(t *testing.T) {
+			s, job, base := singleReviewQuestion(t)
+			writeFile(t, s.tree, "limits.go", "package sample\n\nconst limit = 10\n")
+			reviewGit(t, s.tree, "add", "limits.go")
+			reviewGit(t, s.tree, "commit", "-qm", "limits")
+			previous, err := s.scope(base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			question := "Проверить, что размер по умолчанию входит в диапазон."
+			reason := "Размер 1 допустим при пределе 10."
+			var audit reviewaudit.Report
+			if err := readReviewJSON(s.audit, &audit); err != nil {
+				t.Fatal(err)
+			}
+			for i, rule := range audit.Rules {
+				if rule.ID == "common-architecture:ARCH-001" {
+					audit.Rules[i].Applicability = "applicable"
+					audit.Rules[i].Evidence = []reviewaudit.Evidence{{
+						Object: "размер страницы", Location: "code.go:3", Observation: reason, Result: "checked",
+						FollowUps: []reviewaudit.FollowUpReference{{Attempt: job.Review.Attempt, Item: 1, Question: question}},
+					}}
+				}
+			}
+			if err := writeReviewJSON(s.audit, audit); err != nil {
+				t.Fatal(err)
+			}
+			item := reviewaudit.DelegationFollowUpItem{Kind: "finding", Text: question,
+				Evidence:   []reviewaudit.DelegationEvidence{{Source: "limits.go:3", Version: previous.HeadSHA, Observation: "Предел 10."}},
+				Resolution: []reviewaudit.DelegationEvidence{{Source: "code.go:3", Version: previous.HeadSHA, Observation: reason}},
+			}
+			if changed {
+				writeFile(t, s.tree, "limits.go", "package sample\n\nconst limit = 0\n")
+				reviewGit(t, s.tree, "commit", "-qam", "change limit")
+			} else {
+				writeFile(t, s.tree, "unrelated.go", "package sample\n")
+				reviewGit(t, s.tree, "add", "unrelated.go")
+				reviewGit(t, s.tree, "commit", "-qm", "unrelated file")
+			}
+			current, err := s.scope(base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			audit.HeadSHA, audit.CodeHash = current.HeadSHA, current.CodeHash
+			if err := writeReviewJSON(s.audit, audit); err != nil {
+				t.Fatal(err)
+			}
+			next := reviewWorkState{Scope: current, FollowUps: map[string]reviewFollowUp{
+				job.Review.Attempt: {DelegationFollowUp: reviewaudit.DelegationFollowUp{
+					Attempt: job.Review.Attempt, Goal: job.Review.Goal, HeadSHA: previous.HeadSHA,
+					Items: []reviewaudit.DelegationFollowUpItem{item},
+				}},
+			}}
+			s.refreshFollowUps(&next, previous)
+			found := next.FollowUps[job.Review.Attempt].Items[0]
+			if found.Text != question || !slices.Equal(found.Evidence, item.Evidence) {
+				t.Fatalf("пропала исходная находка: %+v", found)
+			}
+			if changed && len(found.Resolution) != 0 {
+				t.Fatalf("сохранилось опровергнутое решение: %+v", found)
+			}
+			if !changed && (len(found.Resolution) != 1 || found.Resolution[0].Version != current.HeadSHA) {
+				t.Fatalf("решение открыто при неизменных источниках: %+v", found)
+			}
+		})
 	}
 }

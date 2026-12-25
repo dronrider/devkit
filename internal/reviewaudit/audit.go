@@ -39,6 +39,7 @@ type Evidence struct {
 	Kind         string                  `json:"kind,omitempty"`
 	Facts        map[string][]ReviewFact `json:"facts,omitempty"`
 	Dependencies []string                `json:"dependencies,omitempty"`
+	FollowUps    []FollowUpReference     `json:"follow_ups,omitempty"`
 
 	Symbol             string                `json:"symbol,omitempty"`
 	WordChecks         []WordCheck           `json:"word_checks,omitempty"`

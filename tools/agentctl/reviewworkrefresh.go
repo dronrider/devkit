@@ -69,7 +69,12 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 		if err != nil {
 			return err
 		}
-		if state.Round != "" && reflect.DeepEqual(state.Scope, scope) {
+		aliases, err := reviewaudit.ReviewRuleAliases(s.tree)
+		if err != nil {
+			return err
+		}
+		if state.Round != "" && reflect.DeepEqual(state.Scope, scope) &&
+			(plan == nil || aliases.ValidateGoals(state.Round, state.Plan.delegationGoals()) == nil) {
 			return fmt.Errorf("ревизия и входы прежние; используйте review-work resume")
 		}
 		next := reviewWorkState{
@@ -90,6 +95,9 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 		if taskChanged && plan == nil {
 			return fmt.Errorf("постановка изменилась; для полного ревью укажите обновлённый --plan")
 		}
+		if err := aliases.ValidateGoals("plan", next.Plan.delegationGoals()); err != nil {
+			return err
+		}
 		receipt, err := s.transfer(state, next)
 		if err != nil {
 			return err
@@ -97,7 +105,7 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 		if err := s.checkScope(next.Scope, next.BaseRef); err != nil {
 			return err
 		}
-		applyReviewTransfer(state, &next, receipt)
+		applyReviewTransfer(state, &next, receipt, aliases)
 		s.refreshFollowUps(&next, state.Scope)
 		if err := s.register(&next); err != nil {
 			return err
@@ -112,41 +120,64 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 func (s reviewStore) refreshFollowUps(state *reviewWorkState, previous reviewaudit.DelegationScope) {
 	for _, followUp := range state.FollowUps {
 		for i, item := range followUp.Items {
+			if len(item.Resolution) == 0 {
+				continue
+			}
+			followUp.Items[i].Resolution = nil
+			if !reviewaudit.FollowUpInputsUnchanged(s.tree, previous, state.Scope, item.Evidence) {
+				continue
+			}
 			var proof []reviewaudit.DelegationEvidence
 			for _, e := range item.Resolution {
 				next, err := reviewaudit.TransferAssignmentEvidence(s.tree, s.audit, previous, state.Scope, e)
-				if err != nil || previous.TaskHash != state.Scope.TaskHash {
+				if err != nil {
 					proof = nil
 					break
 				}
 				proof = append(proof, next)
 			}
 			followUp.Items[i].Resolution = proof
+			if reviewaudit.CheckFollowUpResolution(s.audit, followUp.DelegationFollowUp, i+1) != nil {
+				followUp.Items[i].Resolution = nil
+			}
 		}
 	}
 }
 
-func applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt reviewaudit.IncrementalResult) {
+func applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt reviewaudit.IncrementalResult, aliases reviewaudit.DelegationRuleAliases) {
+	identity := func(check reviewCheck) string { return aliases.Normalize(check).Key() }
 	retained := make(map[string]reviewaudit.IncrementalGoal, len(receipt.Retained))
 	for _, item := range receipt.Retained {
-		retained[transferCheck(item).Key()] = item
+		retained[identity(transferCheck(item))] = item
 	}
 	open := make(map[string]string, len(receipt.Open))
 	for _, item := range receipt.Open {
-		open[transferCheck(item).Key()] = item.Reason
+		open[identity(transferCheck(item))] = item.Reason
+	}
+	oldKeys := make(map[string]string)
+	for _, goal := range old.Plan.Goals {
+		for _, check := range goal.Checks {
+			key := identity(check)
+			if _, duplicate := oldKeys[key]; duplicate {
+				oldKeys[key] = ""
+			} else {
+				oldKeys[key] = check.Key()
+			}
+		}
 	}
 	for _, goal := range next.Plan.Goals {
 		for _, check := range goal.Checks {
 			key := check.Key()
 			why := reviewTransferReason(old, *next, goal, check)
 			if why == "" {
-				item, ok := retained[key]
+				item, ok := retained[identity(check)]
 				from := check
 				if item.PreviousObject != "" {
 					from.Object = item.PreviousObject
 				}
-				e, accepted := old.Accepted[from.Key()]
-				if ok && accepted && e.Outcome != "defect" {
+				oldKey := oldKeys[identity(from)]
+				e, accepted := old.Accepted[oldKey]
+				if ok && accepted && e.Outcome != "defect" && len(old.Conflicts[oldKey]) == 0 {
 					e.reviewCheck = check
 					e.Source = receipt.AuditPath
 					e.Evidence = []assignmentInput{{
@@ -156,7 +187,7 @@ func applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt rev
 					next.Accepted[key] = e
 					continue
 				}
-				why = open[key]
+				why = open[identity(check)]
 				if why == "" {
 					why = "нет принятого доказательства с подтверждённым переносом"
 				}

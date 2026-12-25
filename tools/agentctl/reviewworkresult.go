@@ -136,6 +136,9 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
 			return err
 		}
+		if err := reviewaudit.CheckDelegationOpen(s.audit, s.id, state.Round); err != nil {
+			return err
+		}
 		var r reviewReply
 		path := s.replyPath(job.Review.Attempt)
 		if err := readReviewJSON(path, &r); err != nil {
@@ -257,7 +260,8 @@ func (s reviewStore) resolve(job reviewAssignment, owner string, number int, sou
 			return err
 		}
 		followUp := state.FollowUps[job.Review.Attempt]
-		if number > len(followUp.Items) || len(followUp.Items[number-1].Resolution) > 0 {
+		if number > len(followUp.Items) ||
+			(len(followUp.Items[number-1].Resolution) > 0 && reviewaudit.CheckFollowUpResolution(s.audit, followUp.DelegationFollowUp, number) == nil) {
 			return fmt.Errorf("у поручения %s нет открытого пункта %d", job.Review.Attempt, number)
 		}
 		var proof []reviewaudit.DelegationEvidence
@@ -279,6 +283,9 @@ func (s reviewStore) resolve(job reviewAssignment, owner string, number int, sou
 			proof = append(proof, e)
 		}
 		followUp.Items[number-1].Resolution = proof
+		if err := reviewaudit.CheckFollowUpResolution(s.audit, followUp.DelegationFollowUp, number); err != nil {
+			return err
+		}
 		state.FollowUps[job.Review.Attempt] = followUp
 		return writeReviewJSON(s.statePath(), state)
 	})

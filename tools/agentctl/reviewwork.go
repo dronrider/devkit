@@ -400,15 +400,19 @@ func (s reviewStore) register(state *reviewWorkState) error {
 	if err != nil {
 		return err
 	}
-	var goals []reviewaudit.DelegationGoal
-	for _, g := range state.Plan.Goals {
-		goals = append(goals, reviewaudit.DelegationGoal{ID: g.ID, Checks: g.Checks})
-	}
-	if err := reviewaudit.SetDelegation(s.audit, s.id, state.Scope, round, goals); err != nil {
+	if err := reviewaudit.SetDelegation(s.audit, s.id, state.Scope, round, state.Plan.delegationGoals()); err != nil {
 		return err
 	}
 	state.Round = round
 	return nil
+}
+
+func (p reviewWorkPlan) delegationGoals() []reviewaudit.DelegationGoal {
+	goals := make([]reviewaudit.DelegationGoal, 0, len(p.Goals))
+	for _, g := range p.Goals {
+		goals = append(goals, reviewaudit.DelegationGoal{ID: g.ID, Checks: g.Checks})
+	}
+	return goals
 }
 
 func (s reviewStore) assign(goalID, owner, worker, recheck string) (string, error) {
@@ -552,6 +556,9 @@ func (s reviewStore) prepare(job reviewAssignment, start bool) (string, error) {
 		}
 		if a.Started {
 			return fmt.Errorf("поручение %s уже запущено", job.Review.Attempt)
+		}
+		if err := reviewaudit.CheckDelegationOpen(s.audit, s.id, state.Round); err != nil {
+			return err
 		}
 		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
 			return err

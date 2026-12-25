@@ -198,11 +198,23 @@ func TestAuditIncludesResolutionOfEachFollowUpInCommit(t *testing.T) {
 			{Kind: "finding", Text: "Пакет объявлен в первой строке", Evidence: evidence, Resolution: evidence},
 			{Kind: "gap", Text: "Установить имя пакета в потребителе"},
 		}}
-	if err := SealDelegation(root, path, report.ID, scope, round, results, followUp); err == nil ||
-		!strings.Contains(err.Error(), "пункт 2") {
-		t.Fatalf("запечатана квитанция с одним из двух решений: %v", err)
-	}
 	followUp.Items[1].Resolution = evidence
+	if err := SealDelegation(root, path, report.ID, scope, round, results, followUp); err == nil ||
+		!strings.Contains(err.Error(), "evidence общего аудита") {
+		t.Fatalf("посторонней строки хватило для запечатывания: %v", err)
+	}
+	withLinks, err := readReport(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := findTargetRule(t, &withLinks, check.Rule)
+	for i, item := range followUp.Items {
+		rule.Evidence = append(rule.Evidence, Evidence{
+			Object: item.Text, Location: evidence[0].Source, Observation: evidence[0].Observation, Result: "checked",
+			FollowUps: []FollowUpReference{{Attempt: followUp.Attempt, Item: i + 1, Question: item.Text}},
+		})
+	}
+	save(t, path, withLinks)
 	if err := SealDelegation(root, path, report.ID, scope, round, results, followUp); err != nil {
 		t.Fatal(err)
 	}
@@ -230,5 +242,24 @@ func TestAuditIncludesResolutionOfEachFollowUpInCommit(t *testing.T) {
 	if err := verifyDelegationCompletion(checkout, clonedPath, sealed, report); err == nil ||
 		!strings.Contains(err.Error(), "изменились после запечатывания") {
 		t.Fatalf("смысл квитанции изменился без пересчёта хеша: %v", err)
+	}
+}
+
+func TestUnassignedAuditChecksKeepsPendingObjectInViolatedRule(t *testing.T) {
+	root, path := fixture(t)
+	report := completed(t, root, path)
+	rule := findTargetRule(t, &report, "common-architecture:ARCH-001")
+	rule.Result = "violated"
+	rule.Evidence = []Evidence{
+		{Object: "запись", Result: "violated", Location: "code.go:1", Observation: "Нарушено условие записи."},
+		{Object: "чтение", Result: "pending", Observation: "Не разобран отказ чтения."},
+	}
+	save(t, path, report)
+	remainder, err := UnassignedAuditChecks(path, []DelegationCheck{{Rule: "ARCH-001", Object: "запись"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(remainder.Checks) != 1 || remainder.Checks[0] != (DelegationCheck{Rule: rule.ID, Object: "чтение"}) {
+		t.Fatalf("открытая проверка чтения потерялась из-за дефекта записи: %+v", remainder.Checks)
 	}
 }

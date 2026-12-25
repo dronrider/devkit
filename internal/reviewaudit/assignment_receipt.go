@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -22,6 +23,12 @@ type DelegationCompletion struct {
 	Hash      string               `json:"hash"`
 	Results   []DelegationResult   `json:"results"`
 	FollowUps []DelegationFollowUp `json:"follow_ups,omitempty"`
+}
+
+type FollowUpReference struct {
+	Attempt  string `json:"attempt"`
+	Item     int    `json:"item"`
+	Question string `json:"question"`
 }
 
 type DelegationFollowUp struct {
@@ -67,10 +74,10 @@ func (r Report) delegationHash(results []DelegationResult, followUps ...Delegati
 }
 
 func SetDelegation(path, id string, scope DelegationScope, round string, goals []DelegationGoal) error {
-	if _, err := delegationChecks(round, goals); err != nil {
-		return err
-	}
 	return changeDelegation(path, id, scope, func(r *Report) error {
+		if _, err := delegationChecks(round, goals, delegationRuleIDs(r.Rules)); err != nil {
+			return err
+		}
 		if r.Delegation != nil && r.Delegation.Completion != nil {
 			return fmt.Errorf("распределение уже запечатано; для другого круга сначала обновите аудит")
 		}
@@ -90,7 +97,8 @@ func CheckDelegationOpen(path, id, round string) error {
 	if r.Delegation.Completion != nil {
 		return fmt.Errorf("распределение уже запечатано; для другого круга используйте review-work refresh")
 	}
-	return nil
+	_, err = delegationChecks(round, r.Delegation.Goals, delegationRuleIDs(r.Rules))
+	return err
 }
 
 func SealDelegation(root, path, id string, scope DelegationScope, round string, results []DelegationResult, followUps ...DelegationFollowUp) error {
@@ -143,7 +151,7 @@ func changeDelegation(path, id string, scope DelegationScope, change func(*Repor
 	return replaceAuditFile(path, append(body, '\n'), 0600)
 }
 
-func delegationChecks(round string, goals []DelegationGoal) (map[string]string, error) {
+func delegationChecks(round string, goals []DelegationGoal, aliases DelegationRuleAliases) (map[string]string, error) {
 	if !safeID.MatchString(round) || len(goals) == 0 {
 		return nil, fmt.Errorf("неверная отметка круга или пустой план распределения")
 	}
@@ -155,9 +163,12 @@ func delegationChecks(round string, goals []DelegationGoal) (map[string]string, 
 		}
 		ids[g.ID] = true
 		for _, check := range g.Checks {
-			key := check.Key()
-			if check.Rule == "" || strings.ContainsRune(check.Rule+check.Object+check.Check, 0) || checks[key] != "" {
+			key := aliases.Normalize(check).Key()
+			if check.Rule == "" || strings.ContainsRune(check.Rule+check.Object+check.Check, 0) {
 				return nil, fmt.Errorf("недопустимая подпроверка %v в цели %s", check, g.ID)
+			}
+			if prev := checks[key]; prev != "" {
+				return nil, fmt.Errorf("подпроверка %v повторяется в %s и %s; исправьте план и запустите review-work refresh с --plan", check, prev, g.ID)
 			}
 			checks[key] = g.ID
 		}
@@ -173,7 +184,8 @@ func verifyDelegationCompletion(root, path string, r, now Report) error {
 	if d.Completion == nil {
 		return fmt.Errorf("распределение ревью %s не запечатано; завершите цели и вызовите agentctl review-work seal %s", d.Round, r.ID)
 	}
-	checks, err := delegationChecks(d.Round, d.Goals)
+	aliases := delegationRuleIDs(r.Rules)
+	checks, err := delegationChecks(d.Round, d.Goals, aliases)
 	if err != nil {
 		return err
 	}
@@ -186,7 +198,8 @@ func verifyDelegationCompletion(root, path string, r, now Report) error {
 	}
 	sources := delegationEvidenceSources{root: root, auditPath: path, recorded: scopeOf(r), current: scopeOf(now)}
 	for _, result := range d.Completion.Results {
-		key := result.Key()
+		check := aliases.Normalize(result.DelegationCheck)
+		key := check.Key()
 		if checks[key] == "" {
 			return fmt.Errorf("лишняя или повторная завершённая подпроверка %v", result.DelegationCheck)
 		}
@@ -197,7 +210,7 @@ func verifyDelegationCompletion(root, path string, r, now Report) error {
 			return fmt.Errorf("у подпроверки %v нет доказательства", result.DelegationCheck)
 		}
 		for _, evidence := range result.Evidence {
-			if err := sources.validate(evidence, &r, result.DelegationCheck); err != nil {
+			if err := sources.validate(evidence, &r, check); err != nil {
 				return err
 			}
 		}
@@ -205,7 +218,7 @@ func verifyDelegationCompletion(root, path string, r, now Report) error {
 	}
 	for _, goal := range d.Goals {
 		for _, check := range goal.Checks {
-			if checks[check.Key()] != "" {
+			if checks[aliases.Normalize(check).Key()] != "" {
 				return fmt.Errorf("в запечатанном аудите не завершена подпроверка %v", check)
 			}
 		}
@@ -222,12 +235,51 @@ func verifyDelegationCompletion(root, path string, r, now Report) error {
 				(item.Kind == "finding" && len(item.Evidence) == 0) || len(item.Resolution) == 0 {
 				return fmt.Errorf("дополнительная проверка %s, пункт %d, не завершена", followUp.Attempt, i+1)
 			}
+			if err := checkFollowUpResolution(r, followUp, i+1); err != nil {
+				return err
+			}
 			for _, e := range item.Resolution {
 				if err := sources.validate(e, &r, DelegationCheck{}); err != nil {
 					return fmt.Errorf("решение по пункту %d поручения %s: %w", i+1, followUp.Attempt, err)
 				}
 			}
 		}
+	}
+	return nil
+}
+
+func CheckFollowUpResolution(path string, followUp DelegationFollowUp, number int) error {
+	r, err := readReport(path)
+	if err != nil {
+		return err
+	}
+	return checkFollowUpResolution(r, followUp, number)
+}
+
+func checkFollowUpResolution(r Report, followUp DelegationFollowUp, number int) error {
+	item := followUp.Items[number-1]
+	ref := FollowUpReference{Attempt: followUp.Attempt, Item: number, Question: item.Text}
+	if len(item.Resolution) == 0 {
+		return fmt.Errorf("по пункту %d поручения %s нет решения", number, followUp.Attempt)
+	}
+	matches := 0
+	for _, rule := range r.Rules {
+		for _, e := range rule.Evidence {
+			if !slices.Contains(e.FollowUps, ref) {
+				continue
+			}
+			if rule.Applicability != "applicable" || strings.TrimSpace(e.Object) == "" ||
+				(e.Result != "checked" && e.Result != "not_applicable" && e.Result != "violated") ||
+				e.Observation != item.Resolution[0].Observation ||
+				!slices.ContainsFunc(item.Resolution, func(proof DelegationEvidence) bool { return e.Location == proof.Source }) {
+				return fmt.Errorf("по пункту %d поручения %s свидетельство аудита не совпадает с решением и его источниками", number, followUp.Attempt)
+			}
+			matches++
+		}
+	}
+	if matches != 1 {
+		return fmt.Errorf("по пункту %d поручения %s нужна одна запись evidence общего аудита со ссылкой follow_ups, исходным вопросом и решением",
+			number, followUp.Attempt)
 	}
 	return nil
 }

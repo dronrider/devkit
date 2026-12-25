@@ -28,6 +28,28 @@ func TransferAssignmentEvidence(root, auditPath string, old, current DelegationS
 	return evidence, ValidateAssignmentEvidence(root, auditPath, current, evidence)
 }
 
+func FollowUpInputsUnchanged(root string, old, current DelegationScope, evidence []DelegationEvidence) bool {
+	if old.BaseSHA != current.BaseSHA || old.TaskHash != current.TaskHash || !slices.Equal(old.Sources, current.Sources) {
+		return false
+	}
+	for _, e := range evidence {
+		if strings.HasPrefix(e.Source, "base:") || slices.ContainsFunc(old.Sources, func(source Source) bool {
+			return source.Status == "present" && source.Path == e.Source
+		}) {
+			continue
+		}
+		sep := strings.LastIndexByte(e.Source, ':')
+		if sep < 1 {
+			return false
+		}
+		paths, err := gitRaw(root, "diff", "--name-only", "--no-renames", "-z", old.HeadSHA, current.HeadSHA, "--", ":(literal)"+e.Source[:sep])
+		if err != nil || paths != "" {
+			return false
+		}
+	}
+	return true
+}
+
 type delegationEvidenceSources struct {
 	root, auditPath   string
 	recorded, current DelegationScope

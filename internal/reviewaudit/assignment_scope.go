@@ -85,29 +85,25 @@ func UnassignedAuditChecks(path string, assigned []DelegationCheck) (DelegationR
 		return result, err
 	}
 	result.Architecture = report.Architecture.Result
-	ids := make(map[string]string, len(report.Rules))
-	for _, rule := range report.Rules {
-		_, short, ok := strings.Cut(rule.ID, ":")
-		if !ok {
-			continue
-		}
-		if _, exists := ids[short]; exists {
-			ids[short] = ""
-		} else {
-			ids[short] = rule.ID
-		}
-	}
-	delegated := make(map[string]bool, len(assigned))
+	ids := delegationRuleIDs(report.Rules)
+	seen := make(map[string]bool, len(assigned))
 	for _, check := range assigned {
-		if id := ids[check.Rule]; id != "" {
-			check.Rule = id
+		seen[ids.Normalize(check).Key()] = true
+	}
+	add := func(check DelegationCheck) {
+		if !seen[check.Key()] {
+			seen[check.Key()] = true
+			result.Checks = append(result.Checks, check)
 		}
-		delegated[check.Key()] = true
 	}
 	for _, rule := range report.Rules {
-		whole := DelegationCheck{Rule: rule.ID}
-		if (rule.Result == "" || rule.Result == "pending") && !delegated[whole.Key()] {
-			result.Checks = append(result.Checks, whole)
+		if rule.Result == "" || rule.Result == "pending" {
+			add(DelegationCheck{Rule: rule.ID})
+		}
+		for _, e := range rule.Evidence {
+			if e.Result == "pending" {
+				add(DelegationCheck{Rule: rule.ID, Object: e.Object, Check: e.Check})
+			}
 		}
 		if rule.Applicability == "not_applicable" {
 			continue
@@ -123,13 +119,51 @@ func UnassignedAuditChecks(path string, assigned []DelegationCheck) (DelegationR
 		for _, object := range rule.Objects {
 			for _, name := range checks {
 				check := DelegationCheck{Rule: rule.ID, Object: object, Check: name}
-				if !delegated[check.Key()] && !known[evidenceKey{object, name}] {
-					result.Checks = append(result.Checks, check)
+				if !known[evidenceKey{object, name}] {
+					add(check)
 				}
 			}
 		}
 	}
 	return result, nil
+}
+
+type DelegationRuleAliases map[string]string
+
+func ReviewRuleAliases(root string) (DelegationRuleAliases, error) {
+	_, rules, err := inventory(root, "")
+	if err != nil {
+		return nil, err
+	}
+	return delegationRuleIDs(rules), nil
+}
+
+func delegationRuleIDs(rules []Rule) DelegationRuleAliases {
+	ids := make(DelegationRuleAliases, len(rules))
+	for _, rule := range rules {
+		_, short, ok := strings.Cut(rule.ID, ":")
+		if !ok {
+			continue
+		}
+		if _, exists := ids[short]; exists {
+			ids[short] = ""
+		} else {
+			ids[short] = rule.ID
+		}
+	}
+	return ids
+}
+
+func (ids DelegationRuleAliases) Normalize(check DelegationCheck) DelegationCheck {
+	if canonical := ids[check.Rule]; canonical != "" {
+		check.Rule = canonical
+	}
+	return check
+}
+
+func (ids DelegationRuleAliases) ValidateGoals(round string, goals []DelegationGoal) error {
+	_, err := delegationChecks(round, goals, ids)
+	return err
 }
 
 type delegationLedger struct {
@@ -178,19 +212,25 @@ func CheckDelegatedReview(root, id string, current DelegationScope) error {
 	if err != nil {
 		return err
 	}
-	return state.ready(root, path, current)
+	r, err := readReport(path)
+	if err != nil {
+		return err
+	}
+	return state.ready(root, path, current, r)
 }
 
-func (s *delegationLedger) ready(root, path string, current DelegationScope) error {
+func (s *delegationLedger) ready(root, path string, current DelegationScope, r Report) error {
 	if err := checkDelegationScope(root, path, s.Task, s.Scope, current); err != nil {
+		return err
+	}
+	if _, err := delegationChecks(s.Round, s.Plan.Goals, delegationRuleIDs(r.Rules)); err != nil {
 		return err
 	}
 	for _, attempt := range slices.Sorted(maps.Keys(s.FollowUps)) {
 		followUp := s.FollowUps[attempt]
-		for i, item := range followUp.Items {
-			if len(item.Resolution) == 0 {
-				return fmt.Errorf("по цели %s остались находки или вопросы ведущего, пункт %d; используйте agentctl review-work resume %s",
-					followUp.Goal, i+1, s.Task)
+		for i := range followUp.Items {
+			if err := checkFollowUpResolution(r, followUp, i+1); err != nil {
+				return fmt.Errorf("по цели %s остались находки или вопросы ведущего, пункт %d: %w", followUp.Goal, i+1, err)
 			}
 		}
 	}
@@ -241,7 +281,7 @@ func checkDelegationGate(ledgerRoot, code, path string, r, now Report) error {
 		return err
 	}
 	if state != nil {
-		if err := state.ready(code, path, scopeOf(now)); err != nil {
+		if err := state.ready(code, path, scopeOf(now), r); err != nil {
 			return err
 		}
 		if r.Delegation == nil || r.Delegation.Round != state.Round || !reflect.DeepEqual(r.Delegation.Goals, state.Plan.Goals) {

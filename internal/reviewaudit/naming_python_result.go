@@ -99,9 +99,6 @@ func checkNamePythonResult(e Evidence, declaration string, source *evidenceSourc
 	return nil
 }
 
-// pythonResultAST verifies a result on the source snapshot.
-// A finally suite may replace a pending return, so a successor needs
-// ordinary completion of both the protected suite and its cleanup.
 const pythonResultAST = `
 import ast
 import json
@@ -251,19 +248,15 @@ def visit(body, imports, sites, values=None, consumer=False):
                 return False
         elif isinstance(stmt, ast.Try):
             if stmt.finalbody:
-                if stmt.handlers or stmt.orelse:
-                    return False
-                protected = {}
-                completes = visit(stmt.body, imports, protected, values, consumer)
-                if consumer:
+                # A use in the try body is evaluated before cleanup. Cleanup can
+                # replace a return or stop execution before the next statement.
+                if consumer and not stmt.handlers and not stmt.orelse:
+                    protected = {}
+                    visit(stmt.body, imports, protected, values, consumer)
                     sites.update((site, context) for site, context in protected.items()
                                  if not isinstance(site, ast.Return))
-                if (not completes
-                        or any(isinstance(site, (ast.Return, ast.Raise, ast.Break, ast.Continue))
-                               for site in scope_nodes(stmt.finalbody))
-                        or not visit(stmt.finalbody, imports, {}, values)):
-                    return False
-            elif not visit(stmt.body, imports, sites, values, consumer) or not visit(stmt.orelse, imports, sites, values, consumer):
+                return False
+            if not visit(stmt.body, imports, sites, values, consumer) or not visit(stmt.orelse, imports, sites, values, consumer):
                 return False
         elif isinstance(stmt, ast.For):
             if not iterable_empty(stmt.iter):
@@ -307,9 +300,14 @@ def evaluated(node):
         children = [node.left, node.comparators[0]]
     elif isinstance(node, ast.Call):
         children = [node.func, *node.args, *(kw.value for kw in node.keywords)]
+    elif isinstance(node, ast.JoinedStr):
+        fields = [part for part in node.values if isinstance(part, ast.FormattedValue)]
+        if (len(fields) != 1 or not isinstance(fields[0].value, ast.Name)
+                or fields[0].conversion != -1 or fields[0].format_spec is not None):
+            return
+        children = [fields[0].value]
     elif isinstance(node, (ast.UnaryOp, ast.Attribute, ast.BinOp, ast.Subscript, ast.Slice,
-                           ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred,
-                           ast.JoinedStr, ast.FormattedValue)):
+                           ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred)):
         children = [child for child in ast.iter_child_nodes(node) if isinstance(child, ast.expr)]
     else:
         return
@@ -323,8 +321,12 @@ def consumes(stmt, bound_result=""):
         return [(stmt.test, False)]
     if isinstance(stmt, ast.For):
         return [(stmt.iter, False)]
-    if isinstance(stmt, ast.Raise) and stmt.exc is not None:
-        return [(stmt.exc, False)]
+    if isinstance(stmt, ast.Raise) and stmt.cause is None and isinstance(stmt.exc, ast.Call):
+        call = stmt.exc
+        if (all(kw.arg is not None for kw in call.keywords)
+                and all(isinstance(arg, (ast.Name, ast.Constant))
+                        for arg in [*call.args, *(kw.value for kw in call.keywords)])):
+            return [(call, False)]
     if isinstance(stmt, (ast.Return, ast.AugAssign)) and stmt.value is not None:
         return [(stmt.value, False)]
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):

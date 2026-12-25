@@ -141,7 +141,11 @@ func ReviewRuleAliases(root string) (DelegationRuleAliases, error) {
 func delegationRuleIDs(rules []Rule) DelegationRuleAliases {
 	ids := make(DelegationRuleAliases, len(rules))
 	for _, rule := range rules {
-		_, short, ok := strings.Cut(rule.ID, ":")
+		source := rule.Source
+		if source == "" {
+			source, _, _ = strings.Cut(rule.ID, ":")
+		}
+		short, ok := strings.CutPrefix(rule.ID, source+":")
 		if !ok {
 			continue
 		}

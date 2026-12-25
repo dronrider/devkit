@@ -163,21 +163,22 @@ func TestDelegationRegistrationSurvivesAuditRefresh(t *testing.T) {
 func TestUnassignedAuditChecksKeepsAmbiguousShortRulesOpen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "audit.json")
 	report := Report{Version: 1, Rules: []Rule{
-		{ID: "common-architecture:ARCH-101", Result: "pending"},
-		{ID: "project-architecture:ARCH-101", Result: "pending"},
-		{ID: "common-tests:TEST-010", Result: "pending"},
+		{ID: "common-architecture:ARCH-101", Source: "common-architecture", Result: "pending"},
+		{ID: "project-extra:docs/contracts.md:ARCH-101", Source: "project-extra:docs/contracts.md", Result: "pending"},
+		{ID: "common-tests:TEST-010", Source: "common-tests", Result: "pending"},
+		{ID: "project-extra:docs/checks.md:TEST-020", Source: "project-extra:docs/checks.md", Result: "pending"},
 	}}
 	save(t, path, report)
 	remainder, err := UnassignedAuditChecks(path, []DelegationCheck{
-		{Rule: "ARCH-101"}, {Rule: "TEST-010"},
+		{Rule: "ARCH-101"}, {Rule: "TEST-010"}, {Rule: "TEST-020"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(remainder.Checks) != 2 ||
 		remainder.Checks[0].Rule != "common-architecture:ARCH-101" ||
-		remainder.Checks[1].Rule != "project-architecture:ARCH-101" {
-		t.Fatalf("короткий ключ ARCH-101 неоднозначен, а TEST-010 однозначен: %+v", remainder)
+		remainder.Checks[1].Rule != "project-extra:docs/contracts.md:ARCH-101" {
+		t.Fatalf("короткий ключ ARCH-101 неоднозначен, TEST-010 и TEST-020 однозначны: %+v", remainder)
 	}
 }
 

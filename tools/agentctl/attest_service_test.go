@@ -260,24 +260,46 @@ func TestAttestServiceRemovesInterruptedRunOnRestart(t *testing.T) {
 func TestAttestAssignmentLimitPersistsAcrossRestarts(t *testing.T) {
 	state := t.TempDir()
 	const existing = "10000000-1111-4111-8111-111111111111"
-	if err := testRuntimeAssignments(t, state, 2).claim(existing); err != nil {
+	initial := testRuntimeAssignments(t, state, 2)
+	if err := initial.claim(existing); err != nil {
 		t.Fatal(err)
 	}
 	assignments := testRuntimeAssignments(t, state, 2)
-	results := make(chan error, 2)
-	for _, id := range []string{"20000000-2222-4222-8222-222222222222", "30000000-3333-4333-8333-333333333333"} {
-		go func() { results <- assignments.claim(id) }()
+	type claimResult struct {
+		id  string
+		err error
 	}
-	accepted := 0
+	results := make(chan claimResult, 2)
+	const first = "20000000-2222-4222-8222-222222222222"
+	const second = "30000000-3333-4333-8333-333333333333"
+	for _, id := range []string{first, second} {
+		go func() { results <- claimResult{id: id, err: assignments.claim(id)} }()
+	}
+	var accepted string
 	for range 2 {
-		if err := <-results; err == nil {
-			accepted++
-		} else if !strings.Contains(err.Error(), "журнал назначений заполнен") {
-			t.Fatal(err)
+		result := <-results
+		if result.err == nil {
+			if accepted != "" {
+				t.Fatalf("на одно свободное место приняты %s и %s", accepted, result.id)
+			}
+			accepted = result.id
+		} else if !strings.Contains(result.err.Error(), "журнал назначений заполнен") {
+			t.Fatal(result.err)
 		}
 	}
-	if accepted != 1 {
-		t.Fatalf("принятых назначений на одно свободное место: %d", accepted)
+	if accepted == "" {
+		t.Fatal("на свободное место не принято ни одного назначения")
+	}
+	journal := filepath.Join(state, "assignments")
+	entries, err := os.ReadDir(journal)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("ожидались исходное назначение и один новый маркер: %v, %v", entries, err)
+	}
+	if entries[0].Name() != existing || entries[1].Name() != accepted {
+		t.Fatalf("журнал должен содержать маркеры %s и %s: %v", existing, accepted, entries)
+	}
+	if marker, err := entries[1].Info(); err != nil || !marker.Mode().IsRegular() || marker.Size() != 0 {
+		t.Fatalf("маркер принятого назначения должен быть пустым обычным файлом: %v, %v", marker, err)
 	}
 	const next = "40000000-4444-4444-8444-444444444444"
 	full := testRuntimeAssignments(t, state, 2)
@@ -287,8 +309,12 @@ func TestAttestAssignmentLimitPersistsAcrossRestarts(t *testing.T) {
 	if err := full.claim(existing); err == nil || !strings.Contains(err.Error(), "уже предъявляли") {
 		t.Fatalf("предел изменил отказ по прежнему назначению: %v", err)
 	}
-	if err := testRuntimeAssignments(t, state, 3).claim(next); err != nil {
+	expanded := testRuntimeAssignments(t, state, 3)
+	if err := expanded.claim(next); err != nil {
 		t.Fatalf("проверка лимита после его увеличения владельцем: %v", err)
+	}
+	if marker, err := os.Lstat(filepath.Join(journal, next)); err != nil || !marker.Mode().IsRegular() || marker.Size() != 0 {
+		t.Fatalf("увеличенный лимит должен допустить запись пустого маркера: %v, %v", marker, err)
 	}
 	if _, err := openRuntimeAssignments(state, maxRuntimeAssignmentLimit+1); err == nil {
 		t.Fatal("принят недопустимый лимит журнала")
@@ -567,10 +593,18 @@ func TestAttestSetupKeepsExistingAdministratorFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "local.service")
-	for _, contents := range []string{"approved", "approved"} {
-		if err := writeRuntimeSetupFile(path, []byte(contents)); err != nil {
-			t.Fatal(err)
-		}
+	if err := writeRuntimeSetupFile(path, []byte("approved")); err != nil {
+		t.Fatal(err)
+	}
+	initial, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeRuntimeSetupFile(path, []byte("approved")); err != nil {
+		t.Fatalf("повтор с теми же байтами: %v", err)
+	}
+	if retried, err := os.Lstat(path); err != nil || !os.SameFile(initial, retried) {
+		t.Fatalf("повтор установки заменил существующий файл: %v", err)
 	}
 	if err := writeRuntimeSetupFile(path, []byte("replacement")); err == nil {
 		t.Fatal("установка молча заменила действующую настройку")
@@ -578,6 +612,9 @@ func TestAttestSetupKeepsExistingAdministratorFile(t *testing.T) {
 	current, err := os.ReadFile(path)
 	if err != nil || string(current) != "approved" {
 		t.Fatalf("действующая настройка изменилась: %s, %v", current, err)
+	}
+	if after, err := os.Lstat(path); err != nil || !os.SameFile(initial, after) {
+		t.Fatalf("установка заменила существующий файл: %v", err)
 	}
 }
 

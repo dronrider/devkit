@@ -294,8 +294,8 @@ func TestRunRawPreservesBytesAndSeparatesDiagnostics(t *testing.T) {
 	if e := os.WriteFile(script, []byte(body+"exit 3\n"), 0700); e != nil {
 		t.Fatal(e)
 	}
-	_, e = RunRaw("", []string{"cat-file", "blob", "unused"}, time.Second)
-	if e == nil || !strings.Contains(e.Error(), "diagnostic") {
+	out, e = RunRaw("", []string{"cat-file", "blob", "unused"}, time.Second)
+	if out != " \tvalue\x00 \n" || e == nil || strings.Contains(e.Error(), "value") || !strings.Contains(e.Error(), "exit status 3") || !strings.Contains(e.Error(), "diagnostic") {
 		t.Fatalf("lost error context: %v", e)
 	}
 }

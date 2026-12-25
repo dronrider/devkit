@@ -450,3 +450,11 @@ func TestAttestRequiresIndependentObserver(t *testing.T) {
 		t.Fatalf("ожидали указание на настройку наблюдателя, получено %v %.300s", err, out)
 	}
 }
+
+func TestCodexHelp(t *testing.T) {
+	for _, want := range []string{"codex bind <ID> [--json]", "codex status <ID>", "codex resume <ID>"} {
+		if !strings.Contains(usageText, want) {
+			t.Fatalf("missing help for %s", want)
+		}
+	}
+}

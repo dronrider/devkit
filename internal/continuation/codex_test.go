@@ -81,6 +81,9 @@ func TestCodexRestoreReleasesOnlyLostInitialTurn(t *testing.T) {
 	if got.Outcome != "dispatch" || got.Binding == nil || *got.Binding == *binding {
 		t.Fatal(got)
 	}
+	if late := call(t, engine, root, codex, "bind", binding, nil); late.Outcome != "ignored" || late.Binding != nil {
+		t.Fatalf("stale run rebound: %+v", late)
+	}
 	if ack := call(t, engine, root, codex, "event", got.Binding, recover); ack.Delivery == nil {
 		t.Fatal(ack)
 	}
@@ -152,5 +155,22 @@ func TestCodexProfileDisabledWhileStopWaits(t *testing.T) {
 	}
 	if status := call(t, engine, root, codex, "status", nil, nil); status.Delivery != nil || status.Stage != "review" {
 		t.Fatal(status)
+	}
+}
+
+func TestCodexBound(t *testing.T) {
+	valid := &Binding{ProjectID: "project", RunID: "run"}
+	for _, c := range []struct {
+		outcome string
+		binding *Binding
+		want    bool
+	}{
+		{"bound", valid, true}, {"wait", valid, true}, {"question", valid, true},
+		{"bound", nil, false}, {"bound", &Binding{RunID: "run"}, false}, {"bound", &Binding{ProjectID: "project"}, false},
+		{"ignored", valid, false}, {"stopped", valid, false}, {"done", valid, false}, {"dispatch", valid, false}, {"", valid, false},
+	} {
+		if got := (Response{Outcome: c.outcome, Binding: c.binding}).CodexBound(); got != c.want {
+			t.Errorf("%s %+v: got %v", c.outcome, c.binding, got)
+		}
 	}
 }

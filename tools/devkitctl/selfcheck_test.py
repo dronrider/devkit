@@ -274,21 +274,19 @@ class RunDropsPipelineTail(unittest.TestCase):
         # окружения команды целиком, стенд заводит собственные записи.
         import os
         import sys
-        names = ("DEVKIT_CHAT_SESSION_ID", "DEVKIT_EFFORT", "DEVKIT_TASK", "DEVKIT_RUN_DEPTH",
-                 "DEVKIT_TASK_LOCK_FROM",
+        from unittest import mock
+
+        names = ("CODEX_THREAD_ID", "DEVKIT_CHAT_SESSION_ID", "DEVKIT_EFFORT",
+                 "DEVKIT_TASK",
+                 "DEVKIT_RUN_DEPTH", "DEVKIT_TASK_LOCK_FROM",
                  "DEVKIT_TASK_HEAD_SESSION", "DEVKIT_TASK_HEAD_SESSION_ARGS",
                  "DEVKIT_TASK_RUN_ID", "DEVKIT_TASK_RUN_MODEL",
                  "DEVKIT_RECOVERY_ATTEMPT")
-        for name in names:
-            os.environ[name] = "foreign"
-        try:
+        with mock.patch.dict(os.environ, dict.fromkeys(names, "foreign")):
             rc, out = selfcheck.run(
                 [sys.executable, "-c",
                  "import os; print(','.join(n for n in %r if n in os.environ))"
                  % (names,)])
-        finally:
-            for name in names:
-                del os.environ[name]
         self.assertEqual(rc, 0)
         self.assertEqual(out, "", "хвост конвейера доехал до команды стенда")
         self.assertEqual(sorted(names), sorted(selfcheck.PIPE_ENV_DROP),

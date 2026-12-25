@@ -17,6 +17,7 @@ import (
 // тулчейны вне дома и прочие переменные остались.
 func TestEnv(t *testing.T) {
 	home := "/fake/home"
+	t.Setenv("CODEX_THREAD_ID", "aaaaaaaa-1111-2222-3333-444444444444")
 	t.Setenv("CLAUDE_CODE_TEST_MARKER", "1")
 	t.Setenv("FRESHTREE_KEEP_ME", "yes")
 	t.Setenv("GOPATH", home+"/go")
@@ -30,6 +31,9 @@ func TestEnv(t *testing.T) {
 	}
 	if strings.Count(joined, "\nHOME=") != 1 {
 		t.Fatalf("HOME должен быть один:\n%s", joined)
+	}
+	if strings.Contains(joined, "\nCODEX_THREAD_ID=") {
+		t.Fatal("temporary board inherited the parent Codex thread")
 	}
 	if strings.Contains(joined, "CLAUDE_CODE_TEST_MARKER") {
 		t.Fatalf("переменная харнеса протекла:\n%s", joined)

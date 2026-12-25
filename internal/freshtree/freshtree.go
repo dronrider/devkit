@@ -84,7 +84,7 @@ func (r *Run) Cleanup() {
 }
 
 // Env собирает окружение прогона. Живой HOME сессии подменяется временным,
-// каталоги из-под него уходят из PATH, переменные харнеса CLAUDE* уносятся:
+// каталоги из-под него уходят из PATH, переменные CLAUDE* и CODEX_THREAD_ID уходят:
 // прогон обязан зеленеть на чужой машине, а не на прогретой раскладке дома
 // исполнителя. Тем же правилом уносится хвост конвейера DEVKIT_* (задача,
 // глубина прогона, замок): ручной merge и обкатка из живой сессии задачи
@@ -109,7 +109,7 @@ func Env(home, tmpHome, bin string) []string {
 	for _, kv := range os.Environ() {
 		name, val, _ := strings.Cut(kv, "=")
 		switch {
-		case name == "HOME" || strings.HasPrefix(name, "CLAUDE") ||
+		case name == "HOME" || strings.HasPrefix(name, "CLAUDE") || name == "CODEX_THREAD_ID" ||
 			strings.HasPrefix(name, "DEVKIT_") || homePointers[name]:
 			continue
 		case name == "PATH":

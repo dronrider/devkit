@@ -32,3 +32,28 @@ func (r *run) codexStop(d plannext.Decision) Response {
 	r.Active, r.Delivery, r.Dispatch, r.Turn = false, nil, nil, nil
 	return r.issue(d)
 }
+
+// CodexReceipt identifies the saved turn and the run acknowledged by codex bind.
+type CodexReceipt struct {
+	Task    string  `json:"task"`
+	Session string  `json:"session_id"`
+	Turn    string  `json:"turn"`
+	Binding Binding `json:"binding"`
+	Outcome string  `json:"outcome"`
+	Message string  `json:"message"`
+}
+
+func (receipt CodexReceipt) Confirmed() bool {
+	return receipt.Turn != "" && (Response{Outcome: receipt.Outcome, Binding: &receipt.Binding}).CodexBound()
+}
+
+func (res Response) CodexBound() bool {
+	if res.Binding == nil || res.Binding.ProjectID == "" || res.Binding.RunID == "" {
+		return false
+	}
+	switch res.Outcome {
+	case "bound", "wait", "question":
+		return true
+	}
+	return false
+}

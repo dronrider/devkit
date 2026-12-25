@@ -298,6 +298,9 @@ func (e Engine) apply(root, id string, q Request, d plannext.Decision, r *run, g
 		if physical := guard.State.Run; physical != nil && physical.AppChat != "" && q.Source.Mode == "standalone" && r.RunID == "" {
 			return ignored("Задача уже запущена через дашборд."), nil
 		}
+		if q.Binding != nil && *q.Binding != r.Binding {
+			return ignored("Привязка относится к прежнему запуску."), nil
+		}
 		if r.RunID != "" {
 			return r.view(d), nil
 		}

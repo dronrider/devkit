@@ -35455,6 +35455,13 @@
               "use_expression": "!main.hasReadAtDestination() || main.Outcome != \"published\" || !main.TemporaryGoneAtRead || main.PriorSHA256 != \"\" || main.ReadSHA256 != main.InputSHA256"
             }
           }
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:131#checkNameExternalWrites",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_applicability_write.go:147",
+          "observation": "Карта функций, множества проверенных веток и привязки создаются для вызова. Входные узлы AST, типы и таблицы исходного разбора читаются. Записи проверки относятся к новым картам области и переданным внутри неё привязкам."
         }
       ],
       "files": [

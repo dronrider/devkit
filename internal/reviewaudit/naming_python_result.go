@@ -99,6 +99,9 @@ func checkNamePythonResult(e Evidence, declaration string, source *evidenceSourc
 	return nil
 }
 
+// pythonResultAST verifies a result on the source snapshot.
+// After finally the successor is considered only after ordinary completion.
+// An exception handler requires a matching raise from a supported direct call.
 const pythonResultAST = `
 import ast
 import builtins
@@ -252,9 +255,6 @@ def visit(body, imports, sites, values=None, consumer=None):
             if stmt.finalbody:
                 if stmt.handlers or stmt.orelse:
                     return False
-                # Cleanup can replace a pending return. For the successor,
-                # require ordinary completion of the protected code and
-                # exclude cleanup that can transfer control.
                 protected = {}
                 completes = visit(stmt.body, imports, protected, values, consumer)
                 if consumer:
@@ -396,7 +396,6 @@ def exception_type(module, scope, node):
     return candidate if isinstance(candidate, type) and issubclass(candidate, BaseException) else None
 
 def outgoing_raise_sites(body):
-    # A nested handler or a context manager can consume a raised exception.
     for stmt in body:
         if isinstance(stmt, ast.Raise):
             yield stmt
@@ -410,7 +409,6 @@ def unchanged_parameters(function):
             for node in ast.walk(function) if not isinstance(node, ast.arg))}
 
 def simple_exception_argument(node, bound):
-    # Unsupported expressions can raise before the exception is constructed.
     return isinstance(node, ast.Constant) or (
         isinstance(node, ast.JoinedStr) and all(
             isinstance(part, ast.Constant) or (
@@ -455,9 +453,20 @@ def local_names_before(function, site):
 
     return before(function.body, initial)
 
+def direct_protected_return(caller, protected):
+    for stmt in caller.body:
+        if isinstance(stmt, ast.Try) and protected in stmt.body:
+            return True
+        if (not isinstance(stmt, ast.Assign)
+                or not all(isinstance(target, ast.Name) for target in stmt.targets)
+                or literal(stmt.value) is UNKNOWN):
+            return False
+    return False
+
 def enters_handler(module, caller, protected, handler):
     call = protected.value
-    if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+    if (not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name)
+            or not direct_protected_return(caller, protected)):
         return False
     name = call.func.id
     function = next((node for node in module.body if isinstance(node, ast.FunctionDef)
@@ -494,7 +503,7 @@ def enters_handler(module, caller, protected, handler):
                 continue
             node = node.func
         raised = exception_type(module, function, node)
-        if raised is not None and issubclass(raised, caught):
+        if raised in (RuntimeError, ValueError) and issubclass(raised, caught):
             return True
     return False
 

@@ -725,10 +725,19 @@ func TestReviewWorkRejectsDuplicateAliasesBeforeIssuingOrAccepting(t *testing.T)
 	}
 }
 
-func TestReviewWorkRefreshChecksOriginalFindingSource(t *testing.T) {
-	for _, changed := range []bool{true, false} {
-		name := map[bool]string{true: "changed input", false: "unrelated change"}[changed]
-		t.Run(name, func(t *testing.T) {
+func TestReviewWorkRefreshRequiresEquivalentFollowUpInputs(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind                                                           string
+		changedInput, contract, replan, noDependencies, metadataOnly, retain bool
+	}{
+		{name: "original finding source changed", kind: "finding", changedInput: true},
+		{name: "known inputs unchanged", kind: "finding", retain: true},
+		{name: "source of declared contract changed", kind: "gap", contract: true, changedInput: true},
+		{name: "plan contract changed", kind: "gap", contract: true, replan: true},
+		{name: "no dependency boundary for new code", kind: "gap", noDependencies: true},
+		{name: "same code without dependency declaration", kind: "gap", noDependencies: true, metadataOnly: true, retain: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			s, job, base := singleReviewQuestion(t)
 			writeFile(t, s.tree, "limits.go", "package sample\n\nconst limit = 10\n")
 			reviewGit(t, s.tree, "add", "limits.go")
@@ -737,32 +746,49 @@ func TestReviewWorkRefreshChecksOriginalFindingSource(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			old, err := s.load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			old.Scope = previous
+			if tc.contract {
+				old.Plan.Goals[0].Contracts = []assignmentInput{{
+					Source: "limits.go:3", Version: previous.HeadSHA, Observation: "Предел 10.",
+				}}
+			}
 			question := "Проверить, что размер по умолчанию входит в диапазон."
 			reason := "Размер 1 допустим при пределе 10."
 			var audit reviewaudit.Report
 			if err := readReviewJSON(s.audit, &audit); err != nil {
 				t.Fatal(err)
 			}
+			var dependencies []string
+			if !tc.noDependencies {
+				dependencies = []string{"code.go"}
+			}
 			for i, rule := range audit.Rules {
 				if rule.ID == "common-architecture:ARCH-001" {
 					audit.Rules[i].Applicability = "applicable"
 					audit.Rules[i].Evidence = []reviewaudit.Evidence{{
 						Object: "размер страницы", Location: "code.go:3", Observation: reason, Result: "checked",
-						FollowUps: []reviewaudit.FollowUpReference{{Attempt: job.Review.Attempt, Item: 1, Question: question}},
+						FollowUps:    []reviewaudit.FollowUpReference{{Attempt: job.Review.Attempt, Item: 1, Question: question}},
+						Dependencies: dependencies,
 					}}
 				}
 			}
-			if err := writeReviewJSON(s.audit, audit); err != nil {
-				t.Fatal(err)
-			}
-			item := reviewaudit.DelegationFollowUpItem{Kind: "finding", Text: question,
-				Evidence:   []reviewaudit.DelegationEvidence{{Source: "limits.go:3", Version: previous.HeadSHA, Observation: "Предел 10."}},
+			item := reviewaudit.DelegationFollowUpItem{Kind: tc.kind, Text: question, Dependencies: dependencies,
 				Resolution: []reviewaudit.DelegationEvidence{{Source: "code.go:3", Version: previous.HeadSHA, Observation: reason}},
 			}
-			if changed {
+			if tc.kind == "finding" {
+				item.Evidence = []reviewaudit.DelegationEvidence{{Source: "limits.go:3", Version: previous.HeadSHA, Observation: "Предел 10."}}
+			}
+			switch {
+			case tc.changedInput:
 				writeFile(t, s.tree, "limits.go", "package sample\n\nconst limit = 0\n")
 				reviewGit(t, s.tree, "commit", "-qam", "change limit")
-			} else {
+			case tc.metadataOnly:
+				reviewGit(t, s.tree, "commit", "--allow-empty", "-qm", "record unchanged code")
+			default:
 				writeFile(t, s.tree, "unrelated.go", "package sample\n")
 				reviewGit(t, s.tree, "add", "unrelated.go")
 				reviewGit(t, s.tree, "commit", "-qm", "unrelated file")
@@ -775,22 +801,29 @@ func TestReviewWorkRefreshChecksOriginalFindingSource(t *testing.T) {
 			if err := writeReviewJSON(s.audit, audit); err != nil {
 				t.Fatal(err)
 			}
-			next := reviewWorkState{Scope: current, FollowUps: map[string]reviewFollowUp{
+			plan := old.Plan
+			if tc.replan {
+				plan.Goals = slices.Clone(old.Plan.Goals)
+				plan.Goals[0].Contracts = []assignmentInput{{
+					Source: "limits.go:3", Version: current.HeadSHA, Observation: "Предел применяется после преобразования.",
+				}}
+			}
+			next := reviewWorkState{Scope: current, Plan: plan, FollowUps: map[string]reviewFollowUp{
 				job.Review.Attempt: {DelegationFollowUp: reviewaudit.DelegationFollowUp{
 					Attempt: job.Review.Attempt, Goal: job.Review.Goal, HeadSHA: previous.HeadSHA,
 					Items: []reviewaudit.DelegationFollowUpItem{item},
 				}},
 			}}
-			s.refreshFollowUps(&next, previous)
+			s.refreshFollowUps(&next, old)
 			found := next.FollowUps[job.Review.Attempt].Items[0]
 			if found.Text != question || !slices.Equal(found.Evidence, item.Evidence) {
-				t.Fatalf("пропала исходная находка: %+v", found)
+				t.Fatalf("пропал исходный пункт: %+v", found)
 			}
-			if changed && len(found.Resolution) != 0 {
-				t.Fatalf("сохранилось опровергнутое решение: %+v", found)
+			if !tc.retain && len(found.Resolution) != 0 {
+				t.Fatalf("решение перенесено без эквивалентных входов: %+v", found)
 			}
-			if !changed && (len(found.Resolution) != 1 || found.Resolution[0].Version != current.HeadSHA) {
-				t.Fatalf("решение открыто при неизменных источниках: %+v", found)
+			if tc.retain && (len(found.Resolution) != 1 || found.Resolution[0].Version != current.HeadSHA) {
+				t.Fatalf("решение открыто при неизменных входах: %+v", found)
 			}
 		})
 	}
@@ -850,5 +883,97 @@ func TestReviewWorkRetriesAnInvalidCitationWithoutLosingOriginalReply(t *testing
 	var collected reviewReply
 	if err := readReviewJSON(g.Accepted[0].Source, &collected); err != nil || collected.Assessment != reply.Assessment {
 		t.Fatalf("потерян ответ на общий вопрос: %+v %v", collected, err)
+	}
+}
+
+func TestReviewWorkKeepsUnknownDependencyAfterFormalRetry(t *testing.T) {
+	s, _, _ := reviewWorkFixture(t)
+	first := startReviewJob(t, s, "contract", "first", "")
+	const condition = "Уточнить, откуда подключается обработчик ошибки."
+	replyReviewJob(t, s, first, reviewReply{
+		Results:             []reviewFinding{reviewResult(first, 0, "pass"), reviewResult(first, 1, "pass")},
+		UnknownDependencies: []string{condition},
+	})
+	if _, err := s.accept(first, "editor", ""); err != nil {
+		t.Fatal(err)
+	}
+	retry := startReviewJob(t, s, "contract", "second", "")
+	replyReviewJob(t, s, retry, reviewReply{
+		Results: []reviewFinding{reviewResult(retry, 0, "pass"), reviewResult(retry, 1, "pass")},
+	})
+	if _, err := s.accept(retry, "editor", ""); err != nil {
+		t.Fatal(err)
+	}
+	progress, err := s.resume("editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(progress.Goals[0].Accepted) != 2 || len(progress.FollowUps) != 1 || len(progress.FollowUps[0].Items) != 1 ||
+		progress.FollowUps[0].Items[0].Text != condition || len(progress.FollowUps[0].Items[0].Resolution) != 0 {
+		t.Fatalf("формальный повтор потерял условие ответа и результаты: %+v", progress)
+	}
+	if _, err := s.assign("consumer", "editor", "third", ""); err == nil || !strings.Contains(err.Error(), "зависимости contract") {
+		t.Fatalf("потребитель назначен при открытой неизвестной зависимости: %v", err)
+	}
+	if err := reviewaudit.CheckDelegatedReview(s.tree, s.id, first.Review.Scope); err == nil ||
+		!strings.Contains(err.Error(), "остались находки или вопросы") {
+		t.Fatalf("неизвестная зависимость пропущена воротами: %v", err)
+	}
+
+	const reason = "Обработчик вызывается в подтверждённом модуле."
+	var audit reviewaudit.Report
+	if err := readReviewJSON(s.audit, &audit); err != nil {
+		t.Fatal(err)
+	}
+	for i, rule := range audit.Rules {
+		if rule.ID == "common-architecture:ARCH-001" {
+			audit.Rules[i].Applicability = "applicable"
+			audit.Rules[i].Evidence = []reviewaudit.Evidence{{
+				Object: "обработчик", Location: "code.go:3", Observation: reason, Result: "checked",
+				FollowUps:    []reviewaudit.FollowUpReference{{Attempt: first.Review.Attempt, Item: 1, Question: condition}},
+				Dependencies: []string{"code.go"},
+			}}
+		}
+	}
+	if err := writeReviewJSON(s.audit, audit); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.resolve(first, "editor", 1, []string{"code.go:3"}, reason); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.assign("consumer", "editor", "third", ""); err != nil {
+		t.Fatalf("проверенная зависимость продолжает удерживать поручение: %v", err)
+	}
+}
+
+func TestReviewWorkDoesNotAssignAmbiguousLegacyShortRule(t *testing.T) {
+	s, _, base := reviewWorkFixture(t)
+	writeFile(t, s.tree, "docs/STYLEGUIDE.md", "# Стиль\n\n- **TEST-001.** Местное правило.\n")
+	reviewGit(t, s.tree, "add", "docs/STYLEGUIDE.md")
+	reviewGit(t, s.tree, "commit", "-qm", "ambiguous rule")
+	state, err := s.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Scope, err = s.scope(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reviewaudit.Create(s.tree, s.audit, s.id, base, true); err != nil {
+		t.Fatal(err)
+	}
+	var audit reviewaudit.Report
+	if err := readReviewJSON(s.audit, &audit); err != nil {
+		t.Fatal(err)
+	}
+	audit.Delegation = &reviewaudit.DelegationRecord{Round: state.Round, Goals: state.Plan.delegationGoals()}
+	if err := writeReviewJSON(s.audit, audit); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeReviewJSON(s.statePath(), state); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.assign("test", "editor", "new", ""); err == nil || !strings.Contains(err.Error(), "неоднозначное правило TEST-001") {
+		t.Fatalf("выдано поручение с неоднозначным именем: %v", err)
 	}
 }

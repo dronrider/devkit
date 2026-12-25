@@ -39,10 +39,11 @@ type DelegationFollowUp struct {
 }
 
 type DelegationFollowUpItem struct {
-	Kind       string               `json:"kind"`
-	Text       string               `json:"text"`
-	Evidence   []DelegationEvidence `json:"evidence,omitempty"`
-	Resolution []DelegationEvidence `json:"resolution,omitempty"`
+	Kind         string               `json:"kind"`
+	Text         string               `json:"text"`
+	Evidence     []DelegationEvidence `json:"evidence,omitempty"`
+	Resolution   []DelegationEvidence `json:"resolution,omitempty"`
+	Dependencies []string             `json:"dependencies,omitempty"`
 }
 
 type DelegationEvidence struct {
@@ -164,6 +165,9 @@ func delegationChecks(round string, goals []DelegationGoal, aliases DelegationRu
 		}
 		ids[g.ID] = true
 		for _, check := range g.Checks {
+			if canonical, found := aliases[check.Rule]; found && canonical == "" {
+				return nil, fmt.Errorf("неоднозначное правило %s в цели %s; укажите полный ID и обновите план через review-work refresh с --plan", check.Rule, g.ID)
+			}
 			key := aliases.Normalize(check).Key()
 			if check.Rule == "" || strings.ContainsRune(check.Rule+check.Object+check.Check, 0) {
 				return nil, fmt.Errorf("недопустимая подпроверка %v в цели %s", check, g.ID)
@@ -232,7 +236,7 @@ func verifyDelegationCompletion(root, path, standardsStart string, r, now Report
 		}
 		seen[followUp.Attempt] = true
 		for i, item := range followUp.Items {
-			if strings.TrimSpace(item.Text) == "" || (item.Kind != "finding" && item.Kind != "gap") ||
+			if strings.TrimSpace(item.Text) == "" || (item.Kind != "finding" && item.Kind != "gap" && item.Kind != "dependency") ||
 				(item.Kind == "finding" && len(item.Evidence) == 0) || len(item.Resolution) == 0 {
 				return fmt.Errorf("дополнительная проверка %s, пункт %d, не завершена", followUp.Attempt, i+1)
 			}
@@ -264,12 +268,40 @@ func CheckFollowUpResolution(path string, followUp DelegationFollowUp, number in
 	return checkFollowUpResolution(r, followUp, number)
 }
 
+func RecordFollowUpResolution(path string, followUp *DelegationFollowUp, number int, proof []DelegationEvidence) error {
+	r, err := readReport(path)
+	if err != nil {
+		return err
+	}
+	item := followUp.Items[number-1]
+	item.Resolution = proof
+	evidence, err := followUpResolutionEvidence(r, followUp.Attempt, number, item)
+	if err != nil {
+		return err
+	}
+	item.Dependencies = evidence.Dependencies
+	followUp.Items[number-1] = item
+	return nil
+}
+
 func checkFollowUpResolution(r Report, followUp DelegationFollowUp, number int) error {
 	item := followUp.Items[number-1]
-	ref := FollowUpReference{Attempt: followUp.Attempt, Item: number, Question: item.Text}
-	if len(item.Resolution) == 0 {
-		return fmt.Errorf("по пункту %d поручения %s нет решения", number, followUp.Attempt)
+	evidence, err := followUpResolutionEvidence(r, followUp.Attempt, number, item)
+	if err != nil {
+		return err
 	}
+	if !slices.Equal(item.Dependencies, evidence.Dependencies) {
+		return fmt.Errorf("изменились зависимости свидетельства по пункту %d поручения %s", number, followUp.Attempt)
+	}
+	return nil
+}
+
+func followUpResolutionEvidence(r Report, attempt string, number int, item DelegationFollowUpItem) (Evidence, error) {
+	ref := FollowUpReference{Attempt: attempt, Item: number, Question: item.Text}
+	if len(item.Resolution) == 0 {
+		return Evidence{}, fmt.Errorf("по пункту %d поручения %s нет решения", number, attempt)
+	}
+	evidence := Evidence{}
 	matches := 0
 	for _, rule := range r.Rules {
 		for _, e := range rule.Evidence {
@@ -280,16 +312,17 @@ func checkFollowUpResolution(r Report, followUp DelegationFollowUp, number int) 
 				(e.Result != "checked" && e.Result != "not_applicable" && e.Result != "violated") ||
 				e.Observation != item.Resolution[0].Observation ||
 				!slices.ContainsFunc(item.Resolution, func(proof DelegationEvidence) bool { return e.Location == proof.Source }) {
-				return fmt.Errorf("по пункту %d поручения %s свидетельство аудита не совпадает с решением и его источниками", number, followUp.Attempt)
+				return Evidence{}, fmt.Errorf("по пункту %d поручения %s свидетельство аудита не совпадает с решением и его источниками", number, attempt)
 			}
+			evidence = e
 			matches++
 		}
 	}
 	if matches != 1 {
-		return fmt.Errorf("по пункту %d поручения %s нужна одна запись evidence общего аудита со ссылкой follow_ups, исходным вопросом и решением",
-			number, followUp.Attempt)
+		return Evidence{}, fmt.Errorf("по пункту %d поручения %s нужна одна запись evidence общего аудита со ссылкой follow_ups, исходным вопросом и решением",
+			number, attempt)
 	}
-	return nil
+	return evidence, nil
 }
 
 func pendingDelegation(r Report) *DelegationRecord {

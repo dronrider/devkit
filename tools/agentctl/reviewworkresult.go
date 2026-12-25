@@ -113,6 +113,11 @@ func (r *reviewReply) validate(s reviewStore, job reviewAssignment) error {
 			f.Evidence[i] = assignmentInput(e)
 		}
 	}
+	for _, dependency := range r.UnknownDependencies {
+		if strings.TrimSpace(dependency) == "" {
+			return fmt.Errorf("неизвестная зависимость требует описания")
+		}
+	}
 	for _, gap := range r.Gaps {
 		if strings.TrimSpace(gap) == "" {
 			return fmt.Errorf("открытый вопрос требует описания")
@@ -164,7 +169,7 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 		if len(r.Results) == len(job.Review.Checks) && strings.TrimSpace(r.Remaining) != "" {
 			gaps = append(slices.Clone(gaps), r.Remaining)
 		}
-		followUp := len(r.Findings) > 0 || len(gaps) > 0
+		followUp := len(r.Findings) > 0 || len(gaps) > 0 || len(r.UnknownDependencies) > 0
 		if followUp {
 			if state.FollowUps == nil {
 				state.FollowUps = make(map[string]reviewFollowUp)
@@ -184,6 +189,9 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 			}
 			for _, gap := range gaps {
 				item.Items = append(item.Items, reviewaudit.DelegationFollowUpItem{Kind: "gap", Text: gap})
+			}
+			for _, dependency := range r.UnknownDependencies {
+				item.Items = append(item.Items, reviewaudit.DelegationFollowUpItem{Kind: "dependency", Text: dependency})
 			}
 			state.FollowUps[job.Review.Attempt] = item
 		}
@@ -299,8 +307,7 @@ func (s reviewStore) resolve(job reviewAssignment, owner string, number int, sou
 			}
 			proof = append(proof, verified)
 		}
-		followUp.Items[number-1].Resolution = proof
-		if err := reviewaudit.CheckFollowUpResolution(s.audit, followUp.DelegationFollowUp, number); err != nil {
+		if err := reviewaudit.RecordFollowUpResolution(s.audit, &followUp.DelegationFollowUp, number, proof); err != nil {
 			return err
 		}
 		state.FollowUps[job.Review.Attempt] = followUp

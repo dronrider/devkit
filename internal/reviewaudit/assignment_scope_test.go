@@ -345,3 +345,72 @@ func TestDelegationRuleLineProofAndCommit(t *testing.T) {
 		t.Fatalf("коммитная проверка приняла сместившуюся строку: %v", err)
 	}
 }
+
+func TestDelegationRuleLineKeepsRelativePositionInTestsSection(t *testing.T) {
+	root, path := fixture(t)
+	file := filepath.Join(os.Getenv("DEVKIT_HOME"), "RULES.md")
+	body := "## Тесты обязательны\n\n- **TEST-001.** Чтение.\n  Проверка обязательна.\n\n- **TEST-002.** Запись.\n  Проверка обязательна.\n"
+	write(t, file, body)
+	old, err := AssignmentScope(root, path, "XR-1", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const ref = "common:RULES.md:7"
+	e, err := CaptureAssignmentEvidence(root, path, old, DelegationEvidence{
+		Source: ref, Version: AssignmentEvidenceVersion(old, ref), Observation: "Проверка записи обязательна.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, file, "# Введение\nЕщё один раздел.\n\n"+body)
+	current, err := AssignmentScope(root, path, "XR-1", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if AssignmentEvidenceVersion(current, ref) != e.Version {
+		t.Fatal("подготовка изменила хеш тестового раздела")
+	}
+	if _, err := TransferAssignmentEvidence(root, path, old, current, e); err == nil ||
+		!strings.Contains(err.Error(), "её положение") {
+		t.Fatalf("перенос связал строку с первым правилом вместо второго: %v", err)
+	}
+}
+
+func TestDelegationRejectsAmbiguousShortRuleAtRegistrationAndCommit(t *testing.T) {
+	root, path := fixture(t)
+	write(t, filepath.Join(root, "docs/STYLEGUIDE.md"), "# Стиль\n\n- **TEST-001.** Правило проекта.\n")
+	gitT(t, root, "add", "docs/STYLEGUIDE.md")
+	gitT(t, root, "commit", "-qm", "add another rule with the same tag")
+	report := completed(t, root, path)
+	scope := scopeOf(report)
+	const round = "ambiguous"
+	short := DelegationCheck{Rule: "TEST-001"}
+	full := DelegationCheck{Rule: "common-tests:TEST-001"}
+	goals := []DelegationGoal{{ID: "short", Checks: []DelegationCheck{short}}, {ID: "full", Checks: []DelegationCheck{full}}}
+	assertRefused := func(err error) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), "неоднозначное правило TEST-001") {
+			t.Fatalf("неоднозначный короткий ID прошёл: %v", err)
+		}
+	}
+	assertRefused(SetDelegation(path, report.ID, scope, round, goals))
+	report.Delegation = &DelegationRecord{Round: round, Goals: goals}
+	save(t, path, report)
+	assertRefused(CheckDelegationOpen(path, report.ID, round))
+	proof := []DelegationEvidence{{Source: "code.go:1", Version: scope.HeadSHA, Observation: "Проверено объявление пакета."}}
+	results := []DelegationResult{
+		{DelegationCheck: short, Outcome: "pass", Evidence: proof},
+		{DelegationCheck: full, Outcome: "pass", Evidence: proof},
+	}
+	assertRefused(SealDelegation(root, path, report.ID, scope, round, results))
+
+	hash, err := report.delegationHash(results)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report.Delegation.Completion = &DelegationCompletion{Hash: hash, Results: results}
+	save(t, path, report)
+	gitT(t, root, "add", path)
+	gitT(t, root, "commit", "-qm", "old audit with ambiguous short key")
+	assertRefused(ValidateAt(root, path, report.ID, "HEAD"))
+}

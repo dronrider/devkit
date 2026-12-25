@@ -344,6 +344,16 @@ func (s reviewWorkState) requireOwner(owner string) error {
 }
 
 func (s *reviewWorkState) done(goal reviewGoal) bool {
+	for _, followUp := range s.FollowUps {
+		if followUp.Goal != goal.ID {
+			continue
+		}
+		for _, item := range followUp.Items {
+			if item.Kind == "dependency" && len(item.Resolution) == 0 {
+				return false
+			}
+		}
+	}
 	for _, check := range goal.Checks {
 		e, exists := s.Accepted[check.Key()]
 		if !exists || e.Outcome == "defect" {

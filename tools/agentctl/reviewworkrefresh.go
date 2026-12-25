@@ -106,7 +106,12 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 			return err
 		}
 		s.applyReviewTransfer(state, &next, receipt, aliases)
-		s.refreshFollowUps(&next, state.Scope)
+		s.refreshFollowUps(&next, state)
+		for _, goal := range next.Plan.Goals {
+			if !next.done(goal) {
+				next.invalidateDependants(goal.ID, "заново проверяется зависимость: "+goal.ID)
+			}
+		}
 		if err := s.register(&next); err != nil {
 			return err
 		}
@@ -117,19 +122,21 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 	return message, err
 }
 
-func (s reviewStore) refreshFollowUps(state *reviewWorkState, previous reviewaudit.DelegationScope) {
+func (s reviewStore) refreshFollowUps(state *reviewWorkState, previous reviewWorkState) {
 	for _, followUp := range state.FollowUps {
+		planInputs, equivalent := followUpPlanInputs(previous.Plan, state.Plan, followUp.Goal)
 		for i, item := range followUp.Items {
 			if len(item.Resolution) == 0 {
 				continue
 			}
 			followUp.Items[i].Resolution = nil
-			if !reviewaudit.FollowUpInputsUnchanged(s.tree, previous, state.Scope, item.Evidence) {
+			inputs := append(slices.Clone(planInputs), item.Evidence...)
+			if !equivalent || !reviewaudit.FollowUpInputsUnchanged(s.tree, s.audit, previous.Scope, state.Scope, inputs, item.Dependencies) {
 				continue
 			}
 			var proof []reviewaudit.DelegationEvidence
 			for _, e := range item.Resolution {
-				next, err := reviewaudit.TransferAssignmentEvidence(s.tree, s.audit, previous, state.Scope, e)
+				next, err := reviewaudit.TransferAssignmentEvidence(s.tree, s.audit, previous.Scope, state.Scope, e)
 				if err != nil {
 					proof = nil
 					break
@@ -142,6 +149,35 @@ func (s reviewStore) refreshFollowUps(state *reviewWorkState, previous reviewaud
 			}
 		}
 	}
+}
+
+func followUpPlanInputs(previous, current reviewWorkPlan, leadGoal string) ([]reviewaudit.DelegationEvidence, bool) {
+	if !slices.Equal(previous.Facts, current.Facts) {
+		return nil, false
+	}
+	refs := slices.Clone(previous.Facts)
+	seen := make(map[string]bool)
+	pending := []string{leadGoal}
+	for len(pending) > 0 {
+		id := pending[0]
+		pending = pending[1:]
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		old, ok := previous.goal(id)
+		next, exists := current.goal(id)
+		if !ok || !exists || !reflect.DeepEqual(old, next) {
+			return nil, false
+		}
+		refs = append(refs, old.Contracts...)
+		pending = append(pending, old.Depends...)
+	}
+	evidence := make([]reviewaudit.DelegationEvidence, 0, len(refs))
+	for _, ref := range refs {
+		evidence = append(evidence, reviewaudit.DelegationEvidence(ref))
+	}
+	return evidence, true
 }
 
 func (s reviewStore) applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt reviewaudit.IncrementalResult, aliases reviewaudit.DelegationRuleAliases) {
@@ -207,11 +243,6 @@ func (s reviewStore) applyReviewTransfer(old reviewWorkState, next *reviewWorkSt
 				}
 			}
 			next.Open[key] = why
-		}
-	}
-	for _, goal := range next.Plan.Goals {
-		if !next.done(goal) {
-			next.invalidateDependants(goal.ID, "заново проверяется зависимость: "+goal.ID)
 		}
 	}
 }

@@ -39,31 +39,35 @@ func TransferAssignmentEvidence(root, auditPath string, old, current DelegationS
 	return evidence, sources.validate(evidence, nil, DelegationCheck{})
 }
 
-func FollowUpInputsUnchanged(root string, old, current DelegationScope, evidence []DelegationEvidence) bool {
-	if old.BaseSHA != current.BaseSHA || old.TaskHash != current.TaskHash || !slices.Equal(old.Sources, current.Sources) {
+func FollowUpInputsUnchanged(root, auditPath string, old, current DelegationScope, evidence []DelegationEvidence, dependencies []string) bool {
+	if old.BaseSHA != current.BaseSHA || old.TaskHash != current.TaskHash || !slices.Equal(old.Sources, current.Sources) ||
+		(old.CodeHash != current.CodeHash && len(dependencies) == 0) {
 		return false
 	}
+	paths := slices.Clone(dependencies)
+	sources := delegationEvidenceSources{root: root, standardsStart: root, recorded: old, current: current}
 	for _, e := range evidence {
-		if strings.HasPrefix(e.Source, "base:") {
-			continue
-		}
 		if isRuleReference(e.Source) {
-			sources := delegationEvidenceSources{root: root, standardsStart: root, recorded: old, current: current}
-			if sources.validate(e, nil, DelegationCheck{}) != nil {
+			if sources.validateRuleReference(&e, false) != nil {
 				return false
 			}
 			continue
 		}
-		sep := strings.LastIndexByte(e.Source, ':')
-		if sep < 1 {
-			return false
+		ref, _ := strings.CutPrefix(e.Source, "base:")
+		if sep := strings.LastIndexByte(ref, ':'); sep >= 0 {
+			if line, err := strconv.Atoi(ref[sep+1:]); err != nil || line < 1 {
+				return false
+			}
+			ref = ref[:sep]
 		}
-		paths, err := gitRaw(root, "diff", "--name-only", "--no-renames", "-z", old.HeadSHA, current.HeadSHA, "--", ":(literal)"+e.Source[:sep])
-		if err != nil || paths != "" {
-			return false
-		}
+		paths = append(paths, ref)
 	}
-	return true
+	if len(paths) == 0 || old.HeadSHA == current.HeadSHA {
+		return true
+	}
+	delta, err := readReviewTrees(root, auditPath, Report{HeadSHA: old.HeadSHA, BaseSHA: old.BaseSHA},
+		Report{HeadSHA: current.HeadSHA, BaseSHA: current.BaseSHA})
+	return err == nil && delta.checkDependencies(paths, false) == ""
 }
 
 type delegationEvidenceSources struct {
@@ -199,12 +203,16 @@ func (s *delegationEvidenceSources) validateRuleReference(e *DelegationEvidence,
 	if line <= start || line > end || (line == len(lines) && lines[line-1] == "") {
 		return fmt.Errorf("строка %d вне подтверждённого текста источника %s", line, source.Path)
 	}
-	hash := digest(lines[line-1])
+	lineText = lines[line-1]
+	if source.Name == "common-tests" {
+		lineText = strconv.Itoa(line-start) + "\x00" + lineText
+	}
+	hash := digest(lineText)
 	if capture && e.RuleLineHash == "" {
 		e.RuleLineHash = hash
 	}
 	if e.RuleLineHash != hash {
-		return fmt.Errorf("не подтверждён текст строки %s", e.Source)
+		return fmt.Errorf("не подтверждён текст строки или её положение: %s", e.Source)
 	}
 	return nil
 }

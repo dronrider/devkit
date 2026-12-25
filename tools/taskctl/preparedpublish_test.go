@@ -396,7 +396,7 @@ func TestPreparedAnswerBlocksConcurrentSwitch(t *testing.T) {
 
 func TestPreparedAnswerLocksIndexThroughSynchronization(t *testing.T) {
 	root, _, _, answer, input := applyPublicationFixture(t, "исходник")
-	writeHook(t, root, "post-index-change", "#!/bin/sh\ncase \"$GIT_INDEX_FILE\" in */index.lock) test -f .git/index.lock && touch synchronized;; esac\n")
+	writeHook(t, root, "post-index-change", "#!/bin/sh\ncase \"$GIT_INDEX_FILE\" in */merged) test -f .git/index.lock && touch synchronized;; esac\n")
 	opts := CommitOpts{Msg: "docs(tasks): XR-008 синхронизация индекса"}
 	if _, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts); err != nil {
 		t.Fatal(err)
@@ -442,9 +442,10 @@ func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		sig     syscall.Signal
-		prepare bool
+		prepare string
 	}{
-		{"interrupt", syscall.SIGINT, false}, {"terminate", syscall.SIGTERM, false}, {"prepare", syscall.SIGTERM, true},
+		{"interrupt", syscall.SIGINT, ""}, {"terminate", syscall.SIGTERM, ""},
+		{"prepare", syscall.SIGTERM, "hash-object"}, {"sync", syscall.SIGINT, "read-tree"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sig := tc.sig
@@ -457,21 +458,22 @@ func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			scratch := t.TempDir()
 			cmd.Env = append(cmd.Env, "TMPDIR="+scratch)
-			if tc.prepare {
+			if tc.prepare != "" {
 				realGit, err := exec.LookPath("git")
 				if err != nil {
 					t.Fatal(err)
 				}
 				bin := t.TempDir()
 				script := fmt.Sprintf(`#!/bin/sh
-if [ "$3" = hash-object ]; then
+if [ "$3" = %q ] && { [ "$3" = hash-object ] || [ "$4" = -i ]; }; then
+    if [ "$3" = read-tree ]; then %q "$@" || exit 1; fi
     touch %q
     sleep 8
     touch %q
     exit 1
 fi
 exec %q "$@"
-`, marker, marker+".continued", realGit)
+`, tc.prepare, realGit, marker, marker+".continued", realGit)
 				if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0755); err != nil {
 					t.Fatal(err)
 				}

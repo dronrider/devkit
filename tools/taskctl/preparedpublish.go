@@ -370,9 +370,11 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 			finalErr = errors.Join(finalErr, fmt.Errorf("не удалось снять блокировку индекса %s: %w", path, err))
 		}
 	}()
-	if err := lock.Close(); err != nil {
-		return "", err
-	}
+	defer func() {
+		if lock != nil {
+			finalErr = errors.Join(finalErr, lock.Close())
+		}
+	}()
 	if destination != "" {
 		branch, err := gitrun.RunRawEnvContext(ctx, root, []string{"symbolic-ref", "-q", "--short", "HEAD"}, nil, limit)
 		if err != nil {
@@ -386,20 +388,32 @@ func commitRepeatedAnswer(root, message, destination string, changes []drafttx.C
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, current, info.Mode().Perm()); err != nil {
+	// Git replaces its output via rename. Keep that operation in the private
+	// directory so a cancelled read-tree cannot replace the worktree lock.
+	merged := filepath.Join(dir, "merged")
+	if err := os.WriteFile(merged, current, 0600); err != nil {
 		return "", err
 	}
 	args := []string{"read-tree", "-i", "-m", base, strings.TrimSpace(tree)}
-	_, mergeErr := gitrun.RunRawEnv(root, args, []string{"GIT_INDEX_FILE=" + path}, limit)
-	// read-tree replaces the lock with its own result via rename.
-	if mergeErr != nil {
-		return "", mergeErr
+	if _, err := gitrun.RunRawEnvContext(ctx, root, args, []string{"GIT_INDEX_FILE=" + merged}, limit); err != nil {
+		return "", err
 	}
-	mergedLock, err := os.Lstat(path)
+	data, err := os.ReadFile(merged)
 	if err != nil {
 		return "", err
 	}
-	owned = mergedLock
+	if _, err := lock.Write(data); err != nil {
+		return "", err
+	}
+	err = lock.Close()
+	lock = nil
+	if err != nil {
+		return "", err
+	}
+	beforeCommit, err := os.Lstat(path)
+	if err != nil || !os.SameFile(owned, beforeCommit) {
+		return "", errors.Join(fmt.Errorf("блокировка индекса изменилась до коммита"), err)
+	}
 	_, commitErr := gitrun.RunRawEnvContext(ctx, root, []string{"commit", "-m", message}, env, limit)
 	// Even an interrupted commit or a failed query can have advanced the ref.
 	// Inspect the pinned branch independently, before releasing the index lock.

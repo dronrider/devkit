@@ -99,6 +99,10 @@ func checkNamePythonResult(e Evidence, declaration string, source *evidenceSourc
 	return nil
 }
 
+// pythonResultAST traces consumption of a result in parsed source.
+// A branch keeps its own imports and a comprehension is handled at its enclosing statement.
+// A call used as an expression statement discards its own result while consuming its arguments.
+// Calls are examined on a possible normal path through the surrounding statements.
 const pythonResultAST = `
 import ast
 import json
@@ -231,8 +235,6 @@ def iterable_empty(node):
     return isinstance(value, (str, bytes, list, tuple, set, dict)) and not value
 
 def visit(body, imports, sites, values=None, consumer=False):
-    # Imports from a branch stay in that branch. The scanner assumes that a
-    # call, a nonconstant condition, or iteration may run normally.
     for index, stmt in enumerate(body):
         following = body[index + 1] if index + 1 < len(body) else None
         sites[stmt] = (imports, following)
@@ -279,8 +281,6 @@ def visit(body, imports, sites, values=None, consumer=False):
     return True
 
 def evaluated(node):
-    # Trace expression structure where operands can actually be evaluated.
-    # A comprehension body is handled separately at its statement.
     yield node
     if isinstance(node, ast.BoolOp):
         for child in node.values:
@@ -315,8 +315,6 @@ def evaluated(node):
         yield from evaluated(child)
 
 def consumes(stmt, bound_result=""):
-    # The flag means that the outermost call consumes its arguments but
-    # its own result would be discarded as a statement.
     if isinstance(stmt, (ast.If, ast.While)):
         return [(stmt.test, False)]
     if isinstance(stmt, ast.For):

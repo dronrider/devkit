@@ -320,3 +320,16 @@ func TestRunRawEnvContextSkipsCancelledCommand(t *testing.T) {
 		t.Fatalf("git init ran: %v", err)
 	}
 }
+
+func TestRunInputContextSeparatesOutput(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\ncat\necho diagnostic >&2\nexit 3\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const data = " private\x00data \n"
+	out, err := RunInputContext(context.Background(), "", []string{"hash-object", "--stdin"}, strings.NewReader(data), time.Second)
+	if out != data || err == nil || !strings.Contains(err.Error(), "diagnostic") || strings.Contains(err.Error(), "private") {
+		t.Fatalf("raw output %q, error %v", out, err)
+	}
+}

@@ -804,3 +804,15 @@ func TestConfirmationLockError(t *testing.T) {
 		}
 	}
 }
+
+func TestPreparedAnswerRejectsMissingReceiptBeforeStaging(t *testing.T) {
+	root, _, _, answer, _ := concurrentPublicationFixture(t, "исходник")
+	request, err := json.Marshal(draftproposal.ConfirmRequest{Snapshots: answer.Snapshots, Decisions: answer.Decisions})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "absent"))
+	if _, err := cmdDraftPreparedConfirm(root, request, CommitOpts{requireRepeated: true}); err == nil || !strings.Contains(err.Error(), "разбор изменился до публикации") {
+		t.Fatalf("expected rejection before staging: %v", err)
+	}
+}

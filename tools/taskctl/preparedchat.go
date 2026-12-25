@@ -410,7 +410,7 @@ func cmdPreparedChatReplay(root, anchor string, input []byte) (string, error) {
 	return preparedChatRepeated(root, draftproposal.ConfirmRequest{Snapshots: a.Snapshots, Decisions: a.Decisions})
 }
 
-// A missing Ask permits receipt recovery only; it never invokes the writer.
+// This check only reads receipts. With -m, recoverPreparedAnswer handles publication separately.
 func preparedChatRepeated(root string, req draftproposal.ConfirmRequest) (result string, finalErr error) {
 	if len(req.Decisions) == 0 || len(req.Snapshots) == 0 {
 		return "", fmt.Errorf("показанный вопрос не найден")

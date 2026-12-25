@@ -2,6 +2,7 @@ package gitrun
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -207,11 +208,8 @@ func TestPushTimeoutOnCredentials(t *testing.T) {
 // Помощник учётки это потомок, и переживший обрыв помощник держал бы диалог
 // связки ключей открытым дальше.
 //
-// Обрыв тут идёт контекстом, а не пределом времени. Предел и старт помощника
-// иначе делили бы одно окно: SIGKILL успевал прилететь раньше, чем git доходил
-// до вызова помощника, и тест краснел на ровном месте примерно в одном прогоне
-// из шести. Порядок задан отметкой: сначала тест дожидается pid помощника,
-// потом рвёт разговор.
+// Тест ждёт PID живого помощника и только затем отменяет контекст.
+// Так проверка охватывает потомка Git независимо от скорости запуска.
 func TestKillsProcessGroup(t *testing.T) {
 	root := initRepo(t)
 	pidFile := sleepyHelper(t, root)
@@ -232,7 +230,7 @@ func TestKillsProcessGroup(t *testing.T) {
 
 	select {
 	case err := <-done:
-		if err == nil || !strings.Contains(err.Error(), "оборван") {
+		if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "оборван") {
 			t.Fatalf("обрыв по контексту не назван: %v", err)
 		}
 	case <-time.After(30 * time.Second):
@@ -293,8 +291,8 @@ func TestRunRawPreservesBytesAndSeparatesDiagnostics(t *testing.T) {
 	if e := os.WriteFile(script, []byte(body+"exit 3\n"), 0700); e != nil {
 		t.Fatal(e)
 	}
-	_, e = RunRaw("", []string{"cat-file", "blob", "unused"}, time.Second)
-	if e == nil || !strings.Contains(e.Error(), "diagnostic") {
+	out, e = RunRaw("", []string{"cat-file", "blob", "unused"}, time.Second)
+	if out != " \tvalue\x00 \n" || e == nil || strings.Contains(e.Error(), "value") || !strings.Contains(e.Error(), "exit status 3") || !strings.Contains(e.Error(), "diagnostic") {
 		t.Fatalf("lost error context: %v", e)
 	}
 }
@@ -306,7 +304,32 @@ func TestRunRawEnvPreservesPartialOutputOnTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := RunRawEnv(dir, []string{"commit"}, []string{"DEVKIT_GITRUN_RAW_TEST=raw"}, 2*time.Second)
-	if err == nil || !strings.Contains(err.Error(), "не кончился") || out != "  raw \n" {
+	if err == nil || !strings.Contains(err.Error(), "не кончился") || strings.Contains(err.Error(), "Руками:") || !strings.Contains(err.Error(), "HEAD") || out != "  raw \n" {
 		t.Fatalf("вывод при таймауте = %q, ошибка = %v", out, err)
+	}
+}
+
+func TestRunRawEnvContextSkipsCancelledCommand(t *testing.T) {
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := RunRawEnvContext(ctx, dir, []string{"init"}, nil, time.Second); !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "до запуска") {
+		t.Fatalf("cancelled git init: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
+		t.Fatalf("git init ran: %v", err)
+	}
+}
+
+func TestRunInputContextSeparatesOutput(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\ncat\necho diagnostic >&2\nexit 3\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const data = " private\x00data \n"
+	out, err := RunInputContext(context.Background(), "", []string{"hash-object", "--stdin"}, strings.NewReader(data), time.Second)
+	if out != data || err == nil || !strings.Contains(err.Error(), "diagnostic") || strings.Contains(err.Error(), "private") {
+		t.Fatalf("raw output %q, error %v", out, err)
 	}
 }

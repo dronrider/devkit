@@ -319,9 +319,11 @@ func allocIDChecked(root string, b *Board, a *Archive, drafts []Draft, check fun
 // CommitOpts это флаги -m/--push изменяющих команд: закоммитить (и запушить)
 // ровно те файлы, которые тронула операция, не задевая чужой индекс.
 type CommitOpts struct {
-	Msg       string
-	Push      bool
-	uiCapture *uiCaptureCommit
+	Msg               string
+	Push              bool
+	uiCapture         *uiCaptureCommit
+	originalDraftPath string
+	requireRepeated   bool
 }
 
 // validate зовётся до первой записи на диск, чтобы кривая пара флагов не

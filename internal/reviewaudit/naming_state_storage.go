@@ -31,6 +31,12 @@ func (s *nameStateSource) checkNameStateField(e Evidence, writer, reader queryFu
 	}
 	use, ok := read.(*ast.SelectorExpr)
 	argument := s.argument(writer, call, writeRoot)
+	if address, ok := ast.Unparen(argument).(*ast.UnaryExpr); a.State.GuardAt == "" && ok && address.Op == token.AND {
+		local, _ := s.object(address.X).(*types.Var)
+		if local != nil && local.Pkg() != nil && local.Parent() != nil && local.Parent() != local.Pkg().Scope() {
+			argument = address.X
+		}
+	}
 	invoke := s.enclosingStatement(reader, call)
 	observe := s.enclosingStatement(reader, read)
 	if !ok || argument == nil || !s.namesField(use, e.ObjectComparison.Actual, e.ObjectComparison.ActualAt) ||
@@ -38,6 +44,39 @@ func (s *nameStateSource) checkNameStateField(e Evidence, writer, reader queryFu
 		return fmt.Errorf("proof.assignment.state.use: покажите последующее чтение поля того же экземпляра")
 	}
 	return nil
+}
+
+// Direct assignments to one receiver rule out writes through another alias.
+func (s *nameStateSource) straightLineFieldWriter(fn queryFunc, write *ast.AssignStmt) bool {
+	field, ok := ast.Unparen(write.Lhs[0]).(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	for _, stmt := range fn.node.Body.List {
+		assign, ok := stmt.(*ast.AssignStmt)
+		if !ok || assign.Tok != token.ASSIGN || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
+			return false
+		}
+		target, ok := ast.Unparen(assign.Lhs[0]).(*ast.SelectorExpr)
+		if !ok || !s.sameStorage(field.X, target.X) {
+			return false
+		}
+		selection := s.selection(target)
+		if selection == nil || selection.Kind() != types.FieldVal || len(selection.Index()) != 1 {
+			return false
+		}
+	}
+	for node := range ast.Preorder(fn.node.Body) {
+		if call, ok := node.(*ast.CallExpr); ok && !s.fieldWriterBuiltin(call) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *nameStateSource) fieldWriterBuiltin(call *ast.CallExpr) bool {
+	callee := s.object(call.Fun)
+	return callee == types.Universe.Lookup("len") || callee == types.Universe.Lookup("make")
 }
 
 func (s *nameStateSource) enclosingStatement(fn queryFunc, target ast.Node) ast.Stmt {
@@ -249,7 +288,7 @@ func (s *nameStateSource) normalFieldCompletion(fn queryFunc, write *ast.AssignS
 		case *ast.CallExpr:
 			callee := s.object(n.Fun)
 			if callee == types.Universe.Lookup("panic") ||
-				n.Pos() >= write.End() && callee != types.Universe.Lookup("make") {
+				n.Pos() >= write.End() && !s.fieldWriterBuiltin(n) {
 				return false
 			}
 		case *ast.BranchStmt, *ast.GoStmt, *ast.DeferStmt:

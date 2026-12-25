@@ -47,8 +47,9 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 	p := e.ObjectComparison.Proof
 	original := fn
 	gitTag := p.Effect != nil && p.Effect.Kind == "git_tag"
+	gitBranch := p.Effect != nil && (p.Effect.Kind == "git_branch_push" || p.Effect.Kind == "git_branch_fetch")
 	var err error
-	if !gitTag {
+	if !gitTag && !gitBranch {
 		fn, err = g.nameWriteFunction(fn, e.WriteEvidence.Calls)
 		if err != nil {
 			return err
@@ -68,8 +69,8 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 		return errors.Join(conclusion, fmt.Errorf("writes: выберите proof.assignment, proof.api, proof.cli, proof.sql, proof.setting, proof.effect или proof.reference по фактической операции"))
 	}
 	if effect := p.Effect; effect != nil {
-		if (effect.Remote != "") != gitTag {
-			return errors.Join(conclusion, fmt.Errorf("proof.effect.remote: укажите удалённый репозиторий только для git_tag"))
+		if (effect.Remote != "") != (gitTag || gitBranch) {
+			return errors.Join(conclusion, fmt.Errorf("proof.effect.remote: укажите удалённый репозиторий только для git_tag, git_branch_push или git_branch_fetch"))
 		}
 		if (effect.Stdin != nil) != (effect.Kind == "stdin_jsonl") {
 			return errors.Join(conclusion, fmt.Errorf("proof.effect.stdin: укажите описание входа только для stdin_jsonl"))
@@ -85,6 +86,8 @@ func (g *queryGoSource) checkNameWriteProof(e Evidence, fn queryFunc) error {
 		}
 	}
 	switch {
+	case gitBranch:
+		err = g.checkNameBranchWrite(e, original)
 	case gitTag:
 		err = g.checkNameGitTagWrite(e, original)
 	case p.Assignment != nil:
@@ -309,6 +312,14 @@ func (g *queryGoSource) checkNameAssignment(e Evidence, entry, fn queryFunc) err
 		x, ok := n.(ast.Expr)
 		if !ok || !sameNameExpression(x, a.Use.Expression) || nameIsAssignmentTarget(consumer, x) {
 			return false
+		}
+		if call, ok := x.(*ast.CallExpr); ok && pair.Actual == "Env" && calledName(call.Fun) == "Start" && len(call.Args) == 0 {
+			// Leave explicit field reads to nameBoundFieldUse below.
+			if method, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && nameIdentifier(ast.Unparen(method.X)) != "" {
+				return !pointerCall && !nextCall && len(a.Writes) == 1 &&
+					a.Writes[0].Target == e.WriteEvidence.Target && a.Writes[0].Value == e.WriteEvidence.Value &&
+					consumer.node.Body == fn.node.Body && g.commandEnvironmentUse(entry, fn, writeStmt, call, e.WriteEvidence.Calls)
+			}
 		}
 		for node := range ast.Preorder(x) {
 			if field, ok := node.(*ast.SelectorExpr); ok && field.Sel.Name == pair.Actual {
@@ -934,4 +945,132 @@ func checkNameWriteWordLinks(words []NameProofWord, lines map[string]bool) error
 		}
 	}
 	return nil
+}
+
+// exec.Cmd.Start reads Cmd.Env inside os/exec. Accept only an unescaped local
+// command with a direct environment assignment followed by its own Start.
+func (g *queryGoSource) commandEnvironmentUse(entry, fn queryFunc, write *ast.AssignStmt, use *ast.CallExpr, calls []NameWriteCall) bool {
+	if write == nil || write.Tok != token.ASSIGN || len(write.Lhs) != 1 || len(use.Args) != 0 || write.End() >= use.Pos() || !slices.Contains(fn.node.Body.List, ast.Stmt(write)) {
+		return false
+	}
+	field, ok := write.Lhs[0].(*ast.SelectorExpr)
+	if !ok || field.Sel.Name != "Env" {
+		return false
+	}
+	id, ok := field.X.(*ast.Ident)
+	if !ok || id.Obj == nil {
+		return false
+	}
+	start, ok := use.Fun.(*ast.SelectorExpr)
+	if !ok || start.Sel.Name != "Start" || !nameUsesObject(start.X, id.Obj) {
+		return false
+	}
+	decl, ok := id.Obj.Decl.(*ast.AssignStmt)
+	if !ok || decl.Tok != token.DEFINE || len(decl.Lhs) != 1 || len(decl.Rhs) != 1 || decl.End() >= write.Pos() || !slices.Contains(fn.node.Body.List, ast.Stmt(decl)) {
+		return false
+	}
+	ctor, ok := decl.Rhs[0].(*ast.CallExpr)
+	if !ok || !g.namePackageSelector(fn, ctor.Fun, "os/exec", "Command") || len(ctor.Args) == 0 {
+		return false
+	}
+	typed, err := g.nameStateSource(fn)
+	if err != nil {
+		return false
+	}
+	for _, hop := range calls {
+		next, err := g.declaration(hop.Declaration)
+		if err != nil {
+			return false
+		}
+		call, parents, err := g.call(entry, hop.At, func(x ast.Expr) bool { return calledName(x) == next.node.Name.Name })
+		caller, typeErr := g.nameStateSource(entry)
+		if err != nil || typeErr != nil || !g.nameLocalFileCall(entry, next, call) || (nameGitPath{g: g, fn: entry, typed: caller}).checkCallPath(call, parents) != nil {
+			return false
+		}
+		entry = next
+	}
+	site := nameFieldStatement(fn.node.Body, use)
+	if branch, ok := site.(*ast.IfStmt); ok {
+		site = branch.Init
+	}
+	switch stmt := site.(type) {
+	case *ast.AssignStmt:
+		if len(stmt.Rhs) != 1 || stmt.Rhs[0] != use {
+			return false
+		}
+	case *ast.ReturnStmt:
+		if len(stmt.Results) != 1 || stmt.Results[0] != use {
+			return false
+		}
+	case *ast.ExprStmt:
+		if stmt.X != use {
+			return false
+		}
+	default:
+		return false
+	}
+	// Before Start the only permitted references to cmd are direct assignments
+	// to its fields. No indirect mutation of the environment may intervene.
+	valid := true
+	ast.PreorderStack(fn.node.Body, nil, func(n ast.Node, parents []ast.Node) bool {
+		if n == use && valid {
+			valid = (nameGitPath{g: g, fn: fn, typed: typed}).checkCallPath(use, parents) == nil
+			return false
+		}
+		if !valid || n.Pos() >= use.Pos() {
+			return valid
+		}
+		switch x := n.(type) {
+		case *ast.UnaryExpr:
+			if x.Op == token.ARROW {
+				valid = false
+			}
+		case *ast.CallExpr:
+			fun := ast.Unparen(x.Fun)
+			if nameIdentifier(fun) == "panic" || g.namePackageSelector(fn, fun, "os", "Exit") {
+				valid = false
+			}
+		case *ast.SelectStmt, *ast.SendStmt, *ast.ForStmt, *ast.RangeStmt, *ast.BranchStmt:
+			valid = false
+		}
+		if n.Pos() <= decl.End() {
+			return valid
+		}
+		if n == write {
+			return true
+		}
+		switch x := n.(type) {
+		case *ast.Ident:
+			if x.Obj == id.Obj {
+				if len(parents) < 2 {
+					valid = false
+					return false
+				}
+				sel, fieldOK := parents[len(parents)-1].(*ast.SelectorExpr)
+				assign, assigned := parents[len(parents)-2].(*ast.AssignStmt)
+				valid = fieldOK && sel.X == x && assigned && assign.Tok == token.ASSIGN && slices.Contains(assign.Lhs, ast.Expr(sel)) && (sel == field || sel.Sel.Name != "Env")
+			}
+		case *ast.FuncLit:
+			valid = false
+		case *ast.ReturnStmt:
+			valid = x == site
+		case *ast.CallExpr:
+			if x.Pos() > write.End() {
+				valid = false
+			}
+		case *ast.AssignStmt:
+			if x.Pos() > write.End() && x.End() < use.Pos() && x.Tok != token.DEFINE {
+				for _, lhs := range x.Lhs {
+					sel, ok := lhs.(*ast.SelectorExpr)
+					if !ok || !nameUsesObject(sel.X, id.Obj) {
+						valid = false
+					}
+				}
+			}
+		case *ast.IncDecStmt, *ast.GoStmt:
+			valid = false
+		}
+		return valid
+	})
+	return valid
 }

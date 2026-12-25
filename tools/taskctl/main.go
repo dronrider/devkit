@@ -645,6 +645,7 @@ func main() {
 				dir := fs.String("C", gdir, "стартовая директория")
 				replay := fs.Bool("repeat-only", false, "только восстановить сохранённые результаты")
 				var c CommitOpts
+				fs.StringVar(&c.originalDraftPath, "original-draft", "", "путь к файлу исходного текста до замены типографских знаков при повторной публикации")
 				commitFlags(fs, &c)
 				pos := frame.ParseArgs(fs, args[3:])
 				needArgs(pos, 1, 1, "draft prepared answer <ID> [--repeat-only] < JSON")
@@ -654,7 +655,9 @@ func main() {
 					err = fmt.Errorf("ответ слишком велик")
 				}
 				if err == nil {
-					if *replay {
+					if *replay && (c.originalDraftPath != "" || c.Msg != "" || c.Push) {
+						err = fmt.Errorf("--repeat-only несовместим с -m, --push и --original-draft")
+					} else if *replay {
 						msg, err = cmdPreparedChatReplay(root(*dir), pos[0], data)
 					} else {
 						msg, err = cmdPreparedChatAnswer(prepareDraftWriteRoot(*dir), pos[0], data, c)

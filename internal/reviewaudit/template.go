@@ -57,8 +57,23 @@ func EvidenceTemplates(dir, id, check, object, result, kind string) ([]Evidence,
 				return nil, err
 			}
 		}
-		if id == namingRule && name == "writes" && entryKind == "git_tag" && (result == "checked" || result == "violated") {
+		if id == namingRule && name == "writes" && (entryKind == "git_tag" || entryKind == "git_branch_push" || entryKind == "git_branch_fetch") && (result == "checked" || result == "violated") {
 			entry = gitTagEvidenceTemplate(entry)
+			if entryKind != "git_tag" {
+				pair, write := entry.ObjectComparison, entry.WriteEvidence
+				pair.Proof.Effect.Kind = entryKind
+				pair.Proof.Effect.Remote = `"origin"`
+				pair.ActualAt = "файл:строка вызова Git"
+				write.WriteAt = pair.ActualAt
+				if entryKind == "git_branch_push" {
+					pair.Actual, write.Value = "ref", "revision"
+					pair.Proof.Expression = `gitRun(root, "push", "origin", revision + ":" + ref)`
+				} else {
+					pair.Actual = "refspec"
+					write.Value, write.Target = `"refs/heads/" + branch`, `"refs/remotes/origin/" + branch`
+					pair.Proof.Expression = `gitRun(root, "fetch", "--no-tags", "origin", refspec)`
+				}
+			}
 		} else {
 			fillEvidenceTemplate(id, &entry, entryKind)
 		}

@@ -1,0 +1,3437 @@
+{
+  "version": 1,
+  "id": "DK-1847",
+  "base_sha": "cdce43d769d189ed9c67dead8b44ea8b065d4647",
+  "head_sha": "c25f0fd9d0fa37c3e4f4c9416d8342e960a7c859",
+  "code_hash": "2be1685da742db59c4a2aaf7f979ac0af892e97c710dd345293aa6a037a1cb80",
+  "task_hash": "7aec13a50fcaae3ebde59e42f3d58578ee30fef690cd7c8a6b1358e70de92307",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "35a2763960b79ec0c4a1751fc8e457dca4aa2b328720ee58453e35e0e23fedf2"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "architecture": {
+    "goal": "Принять достоверное доказательство записи в поле после передачи адреса локальной переменной и следующего чтения.",
+    "decision": "Расширить разбор state.kind=field ограниченным случаем прямых присваиваний и нормализовать адрес локальной переменной для сравнения экземпляра.",
+    "boundaries": "Разбор использует AST и go/types исходного пакета; вызывающий audit-record получает принятие либо ошибку, проверка не изменяет исходный код. Guarded-путь использует существующую проверку.",
+    "alternative": "Анализ всех возможных алиасов сложнее и не нужен для доказательства прямой формы, ограниченной присваиваниями полям одного указателя.",
+    "justification": "Ограничение прямой формой делает невозможной подмену через сторонний алиас в последовательности операторов; типовая информация связывает адрес и чтение.",
+    "result": "checked",
+    "evidence": [
+      "internal/reviewaudit/naming_state_write.go:109",
+      "internal/reviewaudit/naming_state_storage.go:34",
+      "internal/reviewaudit/naming_state_storage.go:50",
+      "internal/reviewaudit/naming_state_storage.go:239",
+      "docs/tasks/DK-1847.md:9"
+    ]
+  },
+  "rules": [
+    {
+      "id": "common-architecture:ARCH-001",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены затронутые границы и варианты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "Проверка формы writer находится рядом с анализом хранения поля и использует тот же объект nameStateSource.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "Проверка допустимых builtin используется двумя анализами того же процесса записи поля.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:114",
+          "location": "internal/reviewaudit/naming_state_write.go:114",
+          "observation": "Диспетчер доказательств вызывает проверку формы без переноса ответственности в CLI.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-002",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены затронутые границы и варианты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:114",
+          "location": "internal/reviewaudit/naming_state_write.go:114",
+          "observation": "Диспетчер вызывает внутренний метод того же пакета reviewaudit; публичный вход остаётся audit-record со структурой доказательства.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "Проверка использует публичные go/ast и go/types, не зависит от их внутренних деталей.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-003",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверки находятся рядом с существующим доказательством связи поля и экземпляра.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "Форма прямой записи проверяется в модуле доказательств по исходникам.",
+          "result": "checked",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:50",
+                "text": "Разбор тела функции записи.",
+                "quote": "func (s *nameStateSource) straightLineFieldWriter(fn queryFunc, write *ast.AssignStmt) bool {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:114",
+                "text": "Ветка для записи поля без условия вызывает проверку."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:64",
+                "text": "Нужны таблицы типов и привязки выбранного поля.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:61",
+                "text": "Ограничиваем форму неизменным получателем."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:50",
+                "text": "Проверка использует общий AST-снимок модуля аудита.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          },
+          "symbol": "straightLineFieldWriter"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "Разрешённые встроенные операции определяются общим просмотром привязок.",
+          "result": "checked",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:77",
+                "text": "Проверка встроенного вызова.",
+                "quote": "func (s *nameStateSource) fieldWriterBuiltin(call *ast.CallExpr) bool {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:70",
+                "text": "Прямая форма ограничивает правую часть присваивания."
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:291",
+                "text": "Проверка завершения разрешает штатные вычисления после записи."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:79",
+                "text": "Встроенные функции допускаются именно в анализе записи поля; операция зависит от таблицы типов и контекста доказательства.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:79",
+                "text": "len и make разделяются с одноимёнными привязками."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:77",
+                "text": "Оба вызова выбираются из контекста записи поля внутри reviewaudit.",
+                "value": "internal/reviewaudit"
+              }
+            ]
+          },
+          "symbol": "fieldWriterBuiltin"
+        }
+      ],
+      "objects": [
+        "internal/reviewaudit/naming_state_storage.go:50",
+        "internal/reviewaudit/naming_state_storage.go:77"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-004",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые слои, интерфейсы и зависимости не добавлены; diff меняет функции существующего reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-005",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Пять форм сопоставлены с согласованной постановкой и потребительскими пробами.",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": [
+        {
+          "object": "guard отсутствует",
+          "location": "internal/reviewaudit/record.go:63",
+          "observation": "Прямая field запись без ключа guard_at принята.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/reviewaudit/record.go:63",
+                "text": "Результат пакетной записи содержит булево поле saved.",
+                "quote": "Saved     bool                     `json:\"saved\"`",
+                "case": "guard отсутствует",
+                "forms": [
+                  "saved=true",
+                  "saved=false"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard отсутствует",
+          "location": "internal/reviewaudit/naming_state_write.go:114",
+          "observation": "Прямая field запись без ключа guard_at принята.",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:15",
+                "text": "Прямая field запись без ключа guard_at принята.",
+                "case": "guard отсутствует"
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:114",
+                "text": "Прямая field запись без ключа guard_at принята. Зафиксировано в guard-contract-result.json на одном пакете.",
+                "case": "guard отсутствует",
+                "forms": [
+                  "saved=true"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard отсутствует",
+          "location": "task:34",
+          "observation": "Прямая field запись без ключа guard_at принята.",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:34",
+                "text": "Прямая field запись без ключа guard_at принята.",
+                "quote": "- Для прямого присваивания в поле после передачи адреса локальной переменной `guard_at` может отсутствовать, быть пустой строкой или `null`. Все три формы означают отсутствие условия.",
+                "case": "guard отсутствует"
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard пустая строка",
+          "location": "internal/reviewaudit/record.go:63",
+          "observation": "Пустая строка рассматривается как отсутствие условия и прямая форма принята.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/reviewaudit/record.go:63",
+                "text": "Результат пакетной записи содержит булево поле saved.",
+                "quote": "Saved     bool                     `json:\"saved\"`",
+                "case": "guard пустая строка",
+                "forms": [
+                  "saved=true",
+                  "saved=false"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard пустая строка",
+          "location": "internal/reviewaudit/naming_state_write.go:110",
+          "observation": "Пустая строка рассматривается как отсутствие условия и прямая форма принята.",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:15",
+                "text": "Пустая строка рассматривается как отсутствие условия и прямая форма принята.",
+                "case": "guard пустая строка"
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:110",
+                "text": "Пустая строка рассматривается как отсутствие условия и прямая форма принята. Зафиксировано в guard-contract-result.json на одном пакете.",
+                "case": "guard пустая строка",
+                "forms": [
+                  "saved=true"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard пустая строка",
+          "location": "task:34",
+          "observation": "Пустая строка рассматривается как отсутствие условия и прямая форма принята.",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:34",
+                "text": "Пустая строка рассматривается как отсутствие условия и прямая форма принята.",
+                "quote": "- Для прямого присваивания в поле после передачи адреса локальной переменной `guard_at` может отсутствовать, быть пустой строкой или `null`. Все три формы означают отсутствие условия.",
+                "case": "guard пустая строка"
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard null",
+          "location": "internal/reviewaudit/record.go:63",
+          "observation": "JSON null рассматривается как отсутствие условия и прямая форма принята.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/reviewaudit/record.go:63",
+                "text": "Результат пакетной записи содержит булево поле saved.",
+                "quote": "Saved     bool                     `json:\"saved\"`",
+                "case": "guard null",
+                "forms": [
+                  "saved=true",
+                  "saved=false"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard null",
+          "location": "internal/reviewaudit/record.go:229",
+          "observation": "JSON null рассматривается как отсутствие условия и прямая форма принята.",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:15",
+                "text": "JSON null рассматривается как отсутствие условия и прямая форма принята.",
+                "case": "guard null"
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/reviewaudit/record.go:229",
+                "text": "JSON null рассматривается как отсутствие условия и прямая форма принята. Зафиксировано в guard-contract-result.json на одном пакете.",
+                "case": "guard null",
+                "forms": [
+                  "saved=true"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard null",
+          "location": "task:34",
+          "observation": "JSON null рассматривается как отсутствие условия и прямая форма принята.",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:34",
+                "text": "JSON null рассматривается как отсутствие условия и прямая форма принята.",
+                "quote": "- Для прямого присваивания в поле после передачи адреса локальной переменной `guard_at` может отсутствовать, быть пустой строкой или `null`. Все три формы означают отсутствие условия.",
+                "case": "guard null"
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard число",
+          "location": "internal/reviewaudit/record.go:63",
+          "observation": "JSON decoder отклоняет число вместо строки.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/reviewaudit/record.go:63",
+                "text": "Результат пакетной записи содержит булево поле saved.",
+                "quote": "Saved     bool                     `json:\"saved\"`",
+                "case": "guard число",
+                "forms": [
+                  "saved=true",
+                  "saved=false"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard число",
+          "location": "internal/reviewaudit/record.go:229",
+          "observation": "JSON decoder отклоняет число вместо строки.",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:15",
+                "text": "JSON decoder отклоняет число вместо строки.",
+                "case": "guard число"
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/reviewaudit/record.go:229",
+                "text": "JSON decoder отклоняет число вместо строки. Зафиксировано в guard-contract-result.json на одном пакете.",
+                "case": "guard число",
+                "forms": [
+                  "saved=false"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard число",
+          "location": "task:35",
+          "observation": "JSON decoder отклоняет число вместо строки.",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:35",
+                "text": "JSON decoder отклоняет число вместо строки.",
+                "quote": "- Для условной записи в `guard_at` указывается строка фактического условия в формате `файл:строка`. Число в JSON и ссылка на строку без условия отклоняются.",
+                "case": "guard число"
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard не условие",
+          "location": "internal/reviewaudit/record.go:63",
+          "observation": "Строка с координатой присваивания, а не if, отклоняется.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/reviewaudit/record.go:63",
+                "text": "Результат пакетной записи содержит булево поле saved.",
+                "quote": "Saved     bool                     `json:\"saved\"`",
+                "case": "guard не условие",
+                "forms": [
+                  "saved=true",
+                  "saved=false"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard не условие",
+          "location": "internal/reviewaudit/naming_state_write.go:112",
+          "observation": "Строка с координатой присваивания, а не if, отклоняется.",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:15",
+                "text": "Строка с координатой присваивания, а не if, отклоняется.",
+                "case": "guard не условие"
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:112",
+                "text": "Строка с координатой присваивания, а не if, отклоняется. Зафиксировано в guard-contract-result.json на одном пакете.",
+                "case": "guard не условие",
+                "forms": [
+                  "saved=false"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "guard не условие",
+          "location": "task:35",
+          "observation": "Строка с координатой присваивания, а не if, отклоняется.",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:35",
+                "text": "Строка с координатой присваивания, а не if, отклоняется.",
+                "quote": "- Для условной записи в `guard_at` указывается строка фактического условия в формате `файл:строка`. Число в JSON и ссылка на строку без условия отклоняются.",
+                "case": "guard не условие"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "guard отсутствует",
+        "guard пустая строка",
+        "guard null",
+        "guard число",
+        "guard не условие"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-006",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены затронутые границы и варианты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:114",
+          "location": "internal/reviewaudit/naming_state_write.go:114",
+          "observation": "Пустой guard проверяется в общем обработчике доказательств до направления на проверку field.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:61",
+          "location": "internal/reviewaudit/naming_state_storage.go:61",
+          "observation": "Форма ограничивает все присваивания одним получателем, а строка 70 не допускает иных вызовов.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:42",
+          "location": "internal/reviewaudit/naming_state_storage.go:42",
+          "observation": "Общий обработчик проверяет тождество чтения и аргумента и непосредственность следующего оператора.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-007",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены затронутые границы и варианты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:109",
+          "location": "internal/reviewaudit/naming_state_write.go:109",
+          "observation": "Для заданного guard сохраняется прежняя проверка guarded; новый путь применяется только при пустом guard.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:34",
+          "location": "internal/reviewaudit/naming_state_storage.go:34",
+          "observation": "Адрес локальной переменной раскрывается лишь при пустом guard; прежние указатели сравниваются как раньше.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:42",
+          "location": "internal/reviewaudit/naming_state_write_test.go:42",
+          "observation": "Независимый прогон TestNameStateWrite включает прежний тест указателя с guard и прошёл.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-008",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Копии и кеши рабочих данных не создаются: проверяется исходный AST; diff изменяет валидатор доказательства.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-009",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В изменённых функциях нет открытия ресурсов и фоновой работы: naming_state_storage.go:11,50,77.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-010",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Правка не вводит конкурентные изменения состояния: анализ AST синхронен и не изменяет исходник.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-011",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Структурное недоверенное доказательство проверяется при записи.",
+      "evidence": [
+        {
+          "object": "audit-record JSON",
+          "location": "internal/reviewaudit/record.go:227",
+          "observation": "Декодер проверяет типы и не принимает неизвестные поля; вход анализируется, но не исполняется.",
+          "result": "checked"
+        },
+        {
+          "object": "field evidence",
+          "location": "internal/reviewaudit/naming_state_storage.go:42",
+          "observation": "Объявление поля, экземпляр, позиция чтения и форма записи проверяются по AST и go/types до подтверждения.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-012",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверка выполняется до сохранения пакета.",
+      "evidence": [
+        {
+          "object": "batch audit-record",
+          "location": "internal/reviewaudit/record.go:76",
+          "observation": "Неудовлетворённые записи приводят к отказу пакета без сохранения; сохранённый признак выставляется после успешной проверки.",
+          "result": "checked"
+        },
+        {
+          "object": "field proof",
+          "location": "internal/reviewaudit/naming_state_write.go:130",
+          "observation": "Ошибка проверки поля немедленно возвращается, а связывание слов и подтверждение не выполняются.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-013",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В изменённых функциях нет внешних вызовов или повторов: naming_state_storage.go:11,50,77.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-014",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены отказы присваивания, guard, поля и слов; сообщения передаются в audit-record.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:106",
+          "location": "internal/reviewaudit/naming_state_write.go:106",
+          "observation": "Отказ поиска присваивания передаётся исходному проверяющему.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:106",
+                "text": "Разбор точной операции присваивания."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:108",
+                "text": "Предметная диагностика возвращается исходным err.",
+                "quote": "return err",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:106",
+                "text": "Причина возникает в assignment.",
+                "quote": "stmt, err := s.assignment(writer, a.Writes[0], p.Expression)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:108",
+                "text": "Функция не подтверждает доказательство.",
+                "value": "error"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:108",
+                "text": "Передаётся тот же err.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:108",
+                "text": "Обёртка не повторяет диагностический текст.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:120",
+          "location": "internal/reviewaudit/naming_state_write.go:120",
+          "observation": "Ошибка чтения поля того же экземпляра передаётся исходному вызывающему.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:120",
+                "text": "Ошибка чтения поля того же экземпляра передаётся исходному вызывающему."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:44",
+                "text": "Диагностика этой проверки передаётся без повторной классификации.",
+                "quote": "return fmt.Errorf(\"proof.assignment.state.use: покажите последующее чтение поля того же экземпляра\")",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:120",
+                "text": "Ошибка чтения поля того же экземпляра передаётся исходному вызывающему.",
+                "quote": "err = s.checkNameStateField(e, writer, consumer, stmt, target)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:131",
+                "text": "Вызов audit-record получает отказ в доказательстве.",
+                "value": "error"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:44",
+                "text": "Ошибка этого этапа сохраняется.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:131",
+                "text": "Первая диагностика передаётся вызывающему единожды.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:146",
+          "location": "internal/reviewaudit/naming_state_write.go:146",
+          "observation": "Отсутствие связанной с операцией цитаты возвращает ошибку proof.words.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Отсутствие связанной с операцией цитаты возвращает ошибку proof.words."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/naming_effect.go:779",
+                "text": "Диагностика этой проверки передаётся без повторной классификации.",
+                "quote": "return fmt.Errorf(\"proof.words %s: свяжите факт с подтверждённой операцией, контрактом или использованием\", word.Word)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Отсутствие связанной с операцией цитаты возвращает ошибку proof.words.",
+                "quote": "return checkNameWriteWordLinks(p.Words, nameWriteLines(e, lines))"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Вызов audit-record получает отказ в доказательстве.",
+                "value": "error"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/naming_effect.go:779",
+                "text": "Ошибка этого этапа сохраняется.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Первая диагностика передаётся вызывающему единожды.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:110",
+          "location": "internal/reviewaudit/naming_state_write.go:110",
+          "observation": "Заданное, но неподтверждённое условие приводит к отказу guard_at.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:110",
+                "text": "Заданное, но неподтверждённое условие приводит к отказу guard_at."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:112",
+                "text": "Отдельной классификации нет: проверка сразу возвращает диагностическую ошибку guard_at.",
+                "quote": "return fmt.Errorf(\"proof.assignment.state.guard_at: укажите условие, при отказе в котором запись пропускается\")",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:110",
+                "text": "Заданное, но неподтверждённое условие приводит к отказу guard_at.",
+                "quote": "if guard := a.State.GuardAt; guard != \"\" {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:112",
+                "text": "Вызов audit-record получает отказ в доказательстве.",
+                "value": "error"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:112",
+                "text": "Диагностика создаётся при обнаружении несоответствия и не содержит вложенной ошибки.",
+                "verdict": "absent"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:112",
+                "text": "Первая диагностика передаётся вызывающему единожды.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:114",
+          "location": "internal/reviewaudit/naming_state_write.go:114",
+          "observation": "Отсутствие guard у неподтверждённой формы приводит к отказу проверки.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:114",
+                "text": "Отсутствие guard у неподтверждённой формы приводит к отказу проверки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:115",
+                "text": "Отдельной классификации нет: проверка сразу возвращает диагностическую ошибку guard_at.",
+                "quote": "return fmt.Errorf(\"proof.assignment.state.guard_at: укажите условие или прямую последовательность присваиваний полям\")",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:114",
+                "text": "Отсутствие guard у неподтверждённой формы приводит к отказу проверки.",
+                "quote": "} else if kind != \"field\" || !s.straightLineFieldWriter(writer, stmt) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:115",
+                "text": "Вызов audit-record получает отказ в доказательстве.",
+                "value": "error"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:115",
+                "text": "Диагностика создаётся при обнаружении несоответствия и не содержит вложенной ошибки.",
+                "verdict": "absent"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:115",
+                "text": "Первая диагностика передаётся вызывающему единожды.",
+                "verdict": "once"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "internal/reviewaudit/naming_state_write.go:106",
+        "internal/reviewaudit/naming_state_write.go:120",
+        "internal/reviewaudit/naming_state_write.go:146",
+        "internal/reviewaudit/naming_state_write.go:110",
+        "internal/reviewaudit/naming_state_write.go:114"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-015",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В диффе нет запросов к БД: naming_state_storage.go:11,50,77.",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-016",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В диффе нет обращений к БД: naming_state_storage.go:11,50,77.",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-017",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В диффе нет транзакций или записей в БД: naming_state_storage.go:11,50,77.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-018",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В изменённых функциях нет обращений к драйверу БД: naming_state_storage.go:11,50,77.",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "files": [
+        {
+          "path": "internal/reviewaudit/naming_state_storage.go",
+          "reason": "В файле нет изменённого запроса к БД; анализируются AST и типы или описана форма доказательства."
+        },
+        {
+          "path": "internal/reviewaudit/naming_state_write.go",
+          "reason": "В файле нет изменённого запроса к БД; анализируются AST и типы или описана форма доказательства."
+        },
+        {
+          "path": "internal/reviewaudit/naming_state_write_test.go",
+          "reason": "В файле нет изменённого запроса к БД; анализируются AST и типы или описана форма доказательства."
+        },
+        {
+          "path": "tools/taskctl/README.md",
+          "reason": "В файле нет изменённого запроса к БД; анализируются AST и типы или описана форма доказательства."
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-019",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В diff нет SQL и доступа к БД: naming_state_storage.go:11,50,77.",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-020",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменяется действующий валидатор, не помеченный legacy или deprecated; потребитель audit-record назван в постановке.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-021",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменяется действующий валидатор, а не legacy или deprecated механизм.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-022",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Настройка не вводится и не изменяется: diff меняет проверку полей доказательства.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-023",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Опции настройки не вводятся и не изменяются: diff меняет проверку полей доказательства.",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-024",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Источники настройки и изменяемых бизнес-данных не добавляются: diff меняет проверку доказательства.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-025",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Настройки не добавляются и не изменяются: diff меняет проверку доказательства.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-026",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Источники или слои наследования настройки не вводятся: diff меняет проверку доказательства.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-027",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Значения настройки не вводятся и не изменяются: diff меняет проверку доказательства.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-028",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Настройка не добавляется и не изменяется: diff меняет проверку доказательства.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-001",
+      "source": "common-style",
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Шесть целей проверены по имени, результату и записи.",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "files": [
+        {
+          "path": "internal/reviewaudit/naming_state_storage.go",
+          "objects": [
+            "internal/reviewaudit/naming_state_storage.go:11#nameStateSource.checkNameStateField",
+            "internal/reviewaudit/naming_state_storage.go:50#nameStateSource.straightLineFieldWriter",
+            "internal/reviewaudit/naming_state_storage.go:77#nameStateSource.fieldWriterBuiltin",
+            "internal/reviewaudit/naming_state_storage.go:282#nameStateSource.normalFieldCompletion"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_state_write.go",
+          "objects": [
+            "internal/reviewaudit/naming_state_write.go:64#queryGoSource.checkNameStateWrite"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_state_write_test.go",
+          "objects": [
+            "internal/reviewaudit/naming_state_write_test.go:274#TestNameStateWriteReadsFieldAfterPassingLocalAddress"
+          ]
+        },
+        {
+          "path": "tools/taskctl/README.md",
+          "reason": "В документации изменено описание формы proof; объявления имён и функций не добавлены."
+        }
+      ],
+      "targets": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:11#nameStateSource.checkNameStateField",
+          "symbol": "checkNameStateField",
+          "location": "internal/reviewaudit/naming_state_storage.go:11"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50#nameStateSource.straightLineFieldWriter",
+          "symbol": "straightLineFieldWriter",
+          "location": "internal/reviewaudit/naming_state_storage.go:50"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77#nameStateSource.fieldWriterBuiltin",
+          "symbol": "fieldWriterBuiltin",
+          "location": "internal/reviewaudit/naming_state_storage.go:77"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:282#nameStateSource.normalFieldCompletion",
+          "symbol": "normalFieldCompletion",
+          "location": "internal/reviewaudit/naming_state_storage.go:282"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:64#queryGoSource.checkNameStateWrite",
+          "symbol": "checkNameStateWrite",
+          "location": "internal/reviewaudit/naming_state_write.go:64"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274#TestNameStateWriteReadsFieldAfterPassingLocalAddress",
+          "symbol": "TestNameStateWriteReadsFieldAfterPassingLocalAddress",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274"
+        }
+      ],
+      "objects": [
+        "internal/reviewaudit/naming_state_storage.go:11#nameStateSource.checkNameStateField",
+        "internal/reviewaudit/naming_state_storage.go:50#nameStateSource.straightLineFieldWriter",
+        "internal/reviewaudit/naming_state_storage.go:77#nameStateSource.fieldWriterBuiltin",
+        "internal/reviewaudit/naming_state_storage.go:282#nameStateSource.normalFieldCompletion",
+        "internal/reviewaudit/naming_state_write.go:64#queryGoSource.checkNameStateWrite",
+        "internal/reviewaudit/naming_state_write_test.go:274#TestNameStateWriteReadsFieldAfterPassingLocalAddress"
+      ],
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:11#nameStateSource.checkNameStateField",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_state_storage.go:11",
+          "symbol": "checkNameStateField",
+          "observation": "Сопоставляет запись поля с непосредственным чтением того же экземпляра.",
+          "word_checks": [
+            {
+              "word": "check",
+              "meaning": "сверка",
+              "fact": "Подтверждает объявление и связь поля.",
+              "location": "internal/reviewaudit/naming_state_storage.go:15",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "именная проверка",
+              "fact": "Правило проверяет заявленное в доказательстве поле.",
+              "location": "internal/reviewaudit/naming_state_storage.go:17",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "состояние",
+              "fact": "Сверяет вызов функции записи и потребителя.",
+              "location": "internal/reviewaudit/naming_state_storage.go:16",
+              "result": "checked"
+            },
+            {
+              "word": "Field",
+              "meaning": "поле",
+              "fact": "Проверяет чтение поля того же экземпляра на следующем операторе.",
+              "location": "internal/reviewaudit/naming_state_storage.go:43",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:11#nameStateSource.checkNameStateField",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_state_storage.go:11",
+          "observation": "Проверка читает структуры доказательств, AST и таблицы типов. Меняет только локальную переменную argument для сравнения."
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:11#nameStateSource.checkNameStateField",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_state_storage.go:11",
+          "observation": "Единственный результат имеет тип error и сообщает исход проверки."
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50#nameStateSource.straightLineFieldWriter",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "symbol": "straightLineFieldWriter",
+          "observation": "Проверяет запись по прямой последовательности присваиваний на одном указателе.",
+          "word_checks": [
+            {
+              "word": "straight",
+              "meaning": "без обходной ветви",
+              "fact": "Допускает только прямое присваивание.",
+              "location": "internal/reviewaudit/naming_state_storage.go:56",
+              "result": "checked"
+            },
+            {
+              "word": "Line",
+              "meaning": "последовательность",
+              "fact": "Проверяет все операторы тела в порядке следования.",
+              "location": "internal/reviewaudit/naming_state_storage.go:55",
+              "result": "checked"
+            },
+            {
+              "word": "Field",
+              "meaning": "непосредственное поле",
+              "fact": "Проверяет объект выбранного поля и длину цепочки.",
+              "location": "internal/reviewaudit/naming_state_storage.go:64",
+              "result": "checked"
+            },
+            {
+              "word": "Writer",
+              "meaning": "операция записи",
+              "fact": "Все записи должны получить тот же указатель, что проверяемое присваивание.",
+              "location": "internal/reviewaudit/naming_state_storage.go:61",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50#nameStateSource.straightLineFieldWriter",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "Сверяет AST и готовые типовые привязки. Проверяющая функция не исполняет присваивания из анализируемого тела."
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77#nameStateSource.fieldWriterBuiltin",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "symbol": "fieldWriterBuiltin",
+          "observation": "Различает два встроенных вызова, допустимых в проверяемой записи поля.",
+          "word_checks": [
+            {
+              "word": "field",
+              "meaning": "поле",
+              "fact": "Проверка используется анализатором сохранения записанного поля.",
+              "location": "internal/reviewaudit/naming_state_storage.go:77",
+              "result": "checked"
+            },
+            {
+              "word": "Writer",
+              "meaning": "функция записи",
+              "fact": "Получает объект вызова в теле записи.",
+              "location": "internal/reviewaudit/naming_state_storage.go:78",
+              "result": "checked"
+            },
+            {
+              "word": "Builtin",
+              "meaning": "встроенная функция",
+              "fact": "Принимает только объекты len и make из области предопределённых имён.",
+              "location": "internal/reviewaudit/naming_state_storage.go:79",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77#nameStateSource.fieldWriterBuiltin",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "Читает объект вызова в таблице типов и сравнивает две привязки."
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:282#nameStateSource.normalFieldCompletion",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_state_storage.go:282",
+          "symbol": "normalFieldCompletion",
+          "observation": "Проверяет обычное завершение функции после записи поля.",
+          "word_checks": [
+            {
+              "word": "normal",
+              "meaning": "штатный ход",
+              "fact": "Проверяет отсутствие panic в теле.",
+              "location": "internal/reviewaudit/naming_state_storage.go:290",
+              "result": "checked"
+            },
+            {
+              "word": "Field",
+              "meaning": "запись поля",
+              "fact": "Требует прямое присваивание в списке операторов тела.",
+              "location": "internal/reviewaudit/naming_state_storage.go:283",
+              "result": "checked"
+            },
+            {
+              "word": "Completion",
+              "meaning": "завершение",
+              "fact": "Отвергает переходы и отложенные операции, которые могут изменить результат записи.",
+              "location": "internal/reviewaudit/naming_state_storage.go:294",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:282#nameStateSource.normalFieldCompletion",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_state_storage.go:282",
+          "observation": "Обходит переданный AST и читает объекты вызовов. Указанный оператор служит входом и не исполняется."
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:64#queryGoSource.checkNameStateWrite",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "symbol": "checkNameStateWrite",
+          "observation": "Сверяет форму доказательства записи состояния и передаёт её подходящему статическому проверяющему.",
+          "word_checks": [
+            {
+              "word": "check",
+              "meaning": "сверка",
+              "fact": "Проверяет совместимость полей пакета.",
+              "location": "internal/reviewaudit/naming_state_write.go:69",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "правило имён",
+              "fact": "Сопоставляет заявленные идентификаторы target и value.",
+              "location": "internal/reviewaudit/naming_state_write.go:70",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "состояние",
+              "fact": "Выбирает указанную форму состояния.",
+              "location": "internal/reviewaudit/naming_state_write.go:73",
+              "result": "checked"
+            },
+            {
+              "word": "Write",
+              "meaning": "запись",
+              "fact": "Передаёт точное присваивание и потребителя проверке поля.",
+              "location": "internal/reviewaudit/naming_state_write.go:120",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:64#queryGoSource.checkNameStateWrite",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "observation": "Единственный результат имеет тип error и сообщает исход проверки."
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:64#queryGoSource.checkNameStateWrite",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "observation": "Проверяет свидетельство о записи и возвращает ошибку либо nil; не исполняет проверяемое присваивание и не записывает внешние данные.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274#TestNameStateWriteReadsFieldAfterPassingLocalAddress",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "symbol": "TestNameStateWriteReadsFieldAfterPassingLocalAddress",
+          "observation": "Тест доказательства записи состояния проверяет чтение поля после передачи адреса локальной переменной, включая отрицательные варианты.",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "регрессионная проверка",
+              "fact": "Проверяет положительный и отрицательные случаи.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:303",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "проверка имён",
+              "fact": "Вызывает проверку доказательства имени.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:301",
+              "result": "checked"
+            },
+            {
+              "word": "State",
+              "meaning": "состояние",
+              "fact": "Использует state kind field.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:300",
+              "result": "checked"
+            },
+            {
+              "word": "Write",
+              "meaning": "запись",
+              "fact": "Фикстура присваивает failures полю.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:283",
+              "result": "checked"
+            },
+            {
+              "word": "Reads",
+              "meaning": "читает",
+              "fact": "Следующий оператор читает поле.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:292",
+              "result": "checked"
+            },
+            {
+              "word": "Field",
+              "meaning": "поле",
+              "fact": "Читается поле progress.failures.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:292",
+              "result": "checked"
+            },
+            {
+              "word": "After",
+              "meaning": "после",
+              "fact": "Чтение идёт следующим оператором после вызова.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:292",
+              "result": "checked"
+            },
+            {
+              "word": "Passing",
+              "meaning": "передача",
+              "fact": "Фикстура передаёт аргумент в apply.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:291",
+              "result": "checked"
+            },
+            {
+              "word": "Local",
+              "meaning": "локальная переменная",
+              "fact": "Переменная progress объявлена в вызывающей функции.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:287",
+              "result": "checked"
+            },
+            {
+              "word": "Address",
+              "meaning": "адрес",
+              "fact": "В apply передаётся &progress.",
+              "location": "internal/reviewaudit/naming_state_write_test.go:291",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274#TestNameStateWriteReadsFieldAfterPassingLocalAddress",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Тест не возвращает значение; исход передаётся через testing.T."
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77#nameStateSource.fieldWriterBuiltin",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_state_storage.go:79",
+          "observation": "Результат проверяет указанное условие и используется в straightLineFieldWriter.",
+          "object_comparison": {
+            "expected": [
+              "field",
+              "Writer",
+              "Builtin"
+            ],
+            "actual": "callee == types.Universe.Lookup(\"len\") || callee == types.Universe.Lookup(\"make\")",
+            "actual_at": "internal/reviewaudit/naming_state_storage.go:79",
+            "proof": {
+              "expression": "callee == types.Universe.Lookup(\"len\") || callee == types.Universe.Lookup(\"make\")",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "field",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:78",
+                    "quote": "callee := s.object(call.Fun)",
+                    "value": "call.Fun",
+                    "text": "Проверяется вызов в функции, записывающей поле."
+                  }
+                },
+                {
+                  "word": "Writer",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:78",
+                    "quote": "callee := s.object(call.Fun)",
+                    "value": "call.Fun",
+                    "text": "Вызов принадлежит анализируемому телу записи."
+                  }
+                },
+                {
+                  "word": "Builtin",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:79",
+                    "quote": "return callee == types.Universe.Lookup(\"len\") || callee == types.Universe.Lookup(\"make\")",
+                    "value": "types.Universe.Lookup(\"len\")",
+                    "text": "Сравнение различает встроенный len и одноимённую подмену."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Builtin",
+            "returned": "callee == types.Universe.Lookup(\"len\") || callee == types.Universe.Lookup(\"make\")",
+            "return_at": "internal/reviewaudit/naming_state_storage.go:79",
+            "consumer": "straightLineFieldWriter",
+            "consumer_at": "internal/reviewaudit/naming_state_storage.go:70",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_state_storage.go:50",
+              "call_at": "internal/reviewaudit/naming_state_storage.go:70",
+              "value": "",
+              "use_expression": "ok && !s.fieldWriterBuiltin(call)"
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50#nameStateSource.straightLineFieldWriter",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_state_storage.go:62",
+          "observation": "Возвращает false, если целевая запись не поле, тело содержит что-либо кроме одиночных присваиваний непосредственным полям одного владельца или запрещённый вызов; иначе true. Вызывающий отклоняет доказательство на false.",
+          "object_comparison": {
+            "expected": [
+              "straight",
+              "Line",
+              "Field",
+              "Writer"
+            ],
+            "actual": "false",
+            "actual_at": "internal/reviewaudit/naming_state_storage.go:62",
+            "proof": {
+              "expression": "false",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "straight",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:61",
+                    "quote": "if !ok || !s.sameStorage(field.X, target.X) {",
+                    "value": "s.sameStorage(field.X, target.X)",
+                    "text": "Последовательность отклоняется при несовпадении владельца записи."
+                  }
+                },
+                {
+                  "word": "Line",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:61",
+                    "quote": "if !ok || !s.sameStorage(field.X, target.X) {",
+                    "value": "target.X",
+                    "text": "Проверяется очередное присваивание из списка операторов."
+                  }
+                },
+                {
+                  "word": "Field",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:61",
+                    "quote": "if !ok || !s.sameStorage(field.X, target.X) {",
+                    "value": "field.X",
+                    "text": "Сверяются владельцы полей исходной и очередной записи."
+                  }
+                },
+                {
+                  "word": "Writer",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:61",
+                    "quote": "if !ok || !s.sameStorage(field.X, target.X) {",
+                    "value": "s.sameStorage(field.X, target.X)",
+                    "text": "Запись через другой указатель отвергается."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Writer",
+            "returned": "false",
+            "return_at": "internal/reviewaudit/naming_state_storage.go:62",
+            "consumer": "checkNameStateWrite",
+            "consumer_at": "internal/reviewaudit/naming_state_write.go:114",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_state_write.go:64",
+              "call_at": "internal/reviewaudit/naming_state_write.go:114",
+              "value": "",
+              "use_expression": "kind != \"field\" || !s.straightLineFieldWriter(writer, stmt)"
+            },
+            "facts": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:51",
+                "text": "Целевая запись должна быть селектором поля.",
+                "quote": "field, ok := ast.Unparen(write.Lhs[0]).(*ast.SelectorExpr)"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:57",
+                "text": "Каждый оператор должен быть одиночным присваиванием.",
+                "quote": "if !ok || assign.Tok != token.ASSIGN || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:61",
+                "text": "Владелец каждого поля совпадает с исходным.",
+                "quote": "if !ok || !s.sameStorage(field.X, target.X) {"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:65",
+                "text": "Селектор обозначает непосредственное поле.",
+                "quote": "if selection == nil || selection.Kind() != types.FieldVal || len(selection.Index()) != 1 {"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:70",
+                "text": "Все вызовы ограничены разрешёнными builtin.",
+                "quote": "if call, ok := node.(*ast.CallExpr); ok && !s.fieldWriterBuiltin(call) {"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:74",
+                "text": "Если все проверки пройдены, возвращается true.",
+                "quote": "return true"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:282#nameStateSource.normalFieldCompletion",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_state_storage.go:284",
+          "observation": "Возвращает false для записи вне прямого списка тела, panic, запрещённого вызова после записи, ветвления, go/defer и цикла или select после записи; иначе true. Потребитель требует true вместе со стабильностью поля.",
+          "object_comparison": {
+            "expected": [
+              "normal",
+              "Field",
+              "Completion"
+            ],
+            "actual": "false",
+            "actual_at": "internal/reviewaudit/naming_state_storage.go:284",
+            "proof": {
+              "expression": "false",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "normal",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:283",
+                    "quote": "if !slices.Contains(fn.node.Body.List, ast.Stmt(write)) {",
+                    "value": "slices.Contains(fn.node.Body.List, ast.Stmt(write))",
+                    "text": "Прямое положение записи требуется для штатного завершения."
+                  }
+                },
+                {
+                  "word": "Field",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:283",
+                    "quote": "if !slices.Contains(fn.node.Body.List, ast.Stmt(write)) {",
+                    "value": "ast.Stmt(write)",
+                    "text": "Классифицируется положение заданной записи поля."
+                  }
+                },
+                {
+                  "word": "Completion",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_state_storage.go:283",
+                    "quote": "if !slices.Contains(fn.node.Body.List, ast.Stmt(write)) {",
+                    "value": "fn.node.Body.List",
+                    "text": "Нельзя подтвердить завершение после записи вне прямого списка."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Completion",
+            "returned": "false",
+            "return_at": "internal/reviewaudit/naming_state_storage.go:284",
+            "consumer": "fieldRetained",
+            "consumer_at": "internal/reviewaudit/naming_state_storage.go:239",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_state_storage.go:238",
+              "call_at": "internal/reviewaudit/naming_state_storage.go:239",
+              "value": "",
+              "use_expression": "!s.normalFieldCompletion(fn, write) || !s.stable(fn.node.Body, fn.node.Body.Pos(), fn.node.Body.End(), field.X) || !s.stable(fn.node.Body, write.End(), fn.node.Body.End(), field)"
+            },
+            "facts": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:283",
+                "text": "Запись обязана находиться в прямом списке тела.",
+                "quote": "if !slices.Contains(fn.node.Body.List, ast.Stmt(write)) {"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:290",
+                "text": "Panic всегда, а иные запрещённые вызовы после записи приводят к false.",
+                "quote": "if callee == types.Universe.Lookup(\"panic\") ||"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:294",
+                "text": "Branch, go и defer запрещены.",
+                "quote": "case *ast.BranchStmt, *ast.GoStmt, *ast.DeferStmt:"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:296",
+                "text": "Цикл, range или select после записи запрещены.",
+                "quote": "case *ast.ForStmt, *ast.RangeStmt, *ast.SelectStmt:"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:302",
+                "text": "При прохождении всех проверок возвращается true.",
+                "quote": "return true"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274#TestNameStateWriteReadsFieldAfterPassingLocalAddress",
+          "check": "writes",
+          "result": "checked",
+          "location": "internal/reviewaudit/audit_test.go:21",
+          "observation": "Пишет только исходник синтетической Go-фикстуры в каталог t.TempDir. Компиляция сведений о вызове и прочитанном поле читает этот sample.go через привязанный корень. Продуктовая запись в тесте представлена исходным текстом, который проверяет AST.",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Name",
+              "State",
+              "Write",
+              "Reads",
+              "Field",
+              "After",
+              "Passing",
+              "Local",
+              "Address"
+            ],
+            "actual": "p",
+            "actual_at": "internal/reviewaudit/audit_test.go:21",
+            "proof": {
+              "expression": "p",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                },
+                {
+                  "word": "Name",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                },
+                {
+                  "word": "State",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                },
+                {
+                  "word": "Write",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                },
+                {
+                  "word": "Reads",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                },
+                {
+                  "word": "Field",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                },
+                {
+                  "word": "After",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                },
+                {
+                  "word": "Passing",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                },
+                {
+                  "word": "Local",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                },
+                {
+                  "word": "Address",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_proof_test.go:26",
+                    "quote": "write(t, filepath.Join(root, \"sample.go\"), code)",
+                    "value": "code",
+                    "text": "Проверяемый сценарий передаётся как текст Go-фикстуры."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Write",
+            "target": "p",
+            "value": "[]byte(s)",
+            "write_at": "internal/reviewaudit/audit_test.go:21",
+            "file": {
+              "role": "destination",
+              "path": "p"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/naming_state_write_test.go:321",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:17",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "guarded"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:19",
+                "declaration": "internal/reviewaudit/naming_proof_test.go:24",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "root",
+                    "argument": "t.TempDir()"
+                  },
+                  {
+                    "parameter": "report",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "code",
+                    "argument": "code"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/naming_proof_test.go:26",
+                "declaration": "internal/reviewaudit/audit_test.go:16",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "p",
+                    "argument": "filepath.Join(root, \"sample.go\")"
+                  },
+                  {
+                    "parameter": "s",
+                    "argument": "code"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-002",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены затронутые операции.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:11",
+          "location": "internal/reviewaudit/naming_state_storage.go:11",
+          "observation": "checkNameStateField проверяет связь записи поля с чтением и возвращает ошибку либо nil; не выполняет запись из AST.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "straightLineFieldWriter проверяет форму writer, возвращая только bool и не изменяя AST.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "fieldWriterBuiltin возвращает признак разрешённого встроенного вызова, не выполняя его.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:282",
+          "location": "internal/reviewaudit/naming_state_storage.go:282",
+          "observation": "normalFieldCompletion возвращает признак разрешённой формы завершения, не запускает функцию.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:64",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "observation": "checkNameStateWrite проверяет форму доказательства и возвращает ошибку либо nil.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Тест проверяет чтение поля после передачи адреса локального значения.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-003",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сопоставлены затронутые объекты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "Field обозначает поле структуры; то же значение используется в checkNameStateField и evidence field.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:109",
+          "location": "internal/reviewaudit/naming_state_write.go:109",
+          "observation": "GuardAt обозначает координату условной защиты как в формате proof, так и в проверке.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "Builtin обозначает объекты встроенных функций Go, а не одноимённые локальные переменные.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-004",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые единицы измерения или системы отсчёта не вводятся: diff работает с AST и именами полей.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-005",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сопоставлены затронутые объекты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "fn, write, field и target ограничены одной функцией, идентификаторы различают роль в анализе.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "call и callee различают выражение и его объект привязки.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:64",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "observation": "e и p локальны в валидаторе, writer и consumer объясняют участвующие функции.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "code и guard локальны в тесте и не являются публичными данными.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-006",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены затронутые операции.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:11",
+          "location": "internal/reviewaudit/naming_state_storage.go:11",
+          "observation": "e задаёт имя поля, writer и reader функции, write и target задают присваивание: все влияют на проверку.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "fn задаёт проверяемое тело, write задаёт исходного владельца.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "call задаёт вызываемый объект для проверки len/make.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:282",
+          "location": "internal/reviewaudit/naming_state_storage.go:282",
+          "observation": "fn задаёт тело. По write проверяются позиция и прямой оператор до завершения.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:64",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "observation": "e задаёт proof, entry и writer определяют контекст и объявление.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "t запускает подтесты, фиксирует ошибки и создаёт временную фикстуру.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-007",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены затронутые операции.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:11",
+          "location": "internal/reviewaudit/naming_state_storage.go:11",
+          "observation": "checkNameStateWrite получает error на строке 120 и возвращает его на строках 130 и 131.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "bool используется условием checkNameStateWrite на строке 114.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "bool используется straightLineFieldWriter:70 и normalFieldCompletion:291.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:282",
+          "location": "internal/reviewaudit/naming_state_storage.go:282",
+          "observation": "bool используется fieldRetained:239.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:64",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "observation": "error используется верхним разбором доказательства.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Тест результата не возвращает и сообщает ошибки через testing.T.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-008",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Параметры, поля результата и вычисления не удаляются в изменённых операциях.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-009",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены затронутые операции.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:11",
+          "location": "internal/reviewaudit/naming_state_storage.go:11",
+          "observation": "Проверяет объявление поля и сохранность, затем вызов, чтение и идентичность; каждый отказ возвращает ошибку.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "Последовательно проверяет прямые присваивания одному получателю и допустимые вызовы; первый отказ возвращает false.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:77",
+          "location": "internal/reviewaudit/naming_state_storage.go:77",
+          "observation": "Проверяет объект вызова по двум разрешённым встроенным именам; побочных эффектов нет.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:282",
+          "location": "internal/reviewaudit/naming_state_storage.go:282",
+          "observation": "Проверяет расположение записи и опасные конструкции, первый отказ возвращает false.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:64",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "observation": "Проверяет форму доказательства, источник, присваивание, guard и поле, затем слова; при ошибке прекращает дальнейшие проверки.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Проверяет прямой и отрицательные сценарии на фикстуре через единый анализатор.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-010",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сопоставлены затронутые объекты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:114",
+          "location": "internal/reviewaudit/naming_state_write.go:114",
+          "observation": "Значение field указывает существующий вид proof. Пустая строка означает отсутствие guard.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:79",
+          "location": "internal/reviewaudit/naming_state_storage.go:79",
+          "observation": "Поиск в Universe использует точные имена встроенных функций Go len и make.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:65",
+          "location": "internal/reviewaudit/naming_state_storage.go:65",
+          "observation": "Число 1 задаёт длину пути выбора непосредственного поля, что связано с формой доказательства.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-011",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Отдельно прослежены прямая и guarded формы, отказ прекращает дальнейшие проверки.",
+      "evidence": [
+        {
+          "object": "Прямая форма поля без guard",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "observation": "Перед присваиванием проверены структура proof, контекст, разбор исходника и потребитель; без guard проверяется прямая форма, затем чтение и слова. Ошибка останавливает проверку.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:64",
+                "text": "Запись доказательства и декларации функций."
+              }
+            ],
+            "condition": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:114",
+                "text": "Пустой guard допускается только при kind field и прямой форме."
+              }
+            ],
+            "step": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:106",
+                "text": "Проверка указанной левой и правой части.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:110",
+                "text": "Выбор проверки условия или узкой прямой формы.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:120",
+                "text": "Сопоставление записи поля и чтения.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Сопоставление слов имени и доказанных строк.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:106",
+                "text": "Проверка указанной левой и правой части.",
+                "related": "internal/reviewaudit/naming_state_write.go:106",
+                "value": "присваивание",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:110",
+                "text": "Выбор проверки условия или узкой прямой формы.",
+                "related": "internal/reviewaudit/naming_state_write.go:110",
+                "value": "условие",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:120",
+                "text": "Сопоставление записи поля и чтения.",
+                "related": "internal/reviewaudit/naming_state_write.go:120",
+                "value": "потребитель",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Сопоставление слов имени и доказанных строк.",
+                "related": "internal/reviewaudit/naming_state_write.go:146",
+                "value": "слова",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Проверяет слова доказательства после подтверждения потока."
+              }
+            ],
+            "control": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:115",
+                "text": "Отклоняет неподтверждённую форму до проверки потребителя."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Итог проверки слов возвращает nil для корректного доказательства.",
+                "value": "nil"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:131",
+                "text": "Неподтверждённая форма возвращает соответствующий отказ.",
+                "value": "error"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Условная форма поля с guard",
+          "location": "internal/reviewaudit/naming_state_write.go:64",
+          "observation": "Те же начальные проверки затем проверяют заданное условие, после чего сопоставляются запись, чтение и слова; ошибка прекращает последующие шаги.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:64",
+                "text": "Запись доказательства и декларации функций."
+              }
+            ],
+            "condition": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:110",
+                "text": "При непустом guard условие проверяется guarded и не нормализуется адрес локального значения."
+              }
+            ],
+            "step": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:106",
+                "text": "Проверка указанной левой и правой части.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:110",
+                "text": "Выбор проверки условия или узкой прямой формы.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:120",
+                "text": "Сопоставление записи поля и чтения.",
+                "failure": true
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Сопоставление слов имени и доказанных строк.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:106",
+                "text": "Проверка указанной левой и правой части.",
+                "related": "internal/reviewaudit/naming_state_write.go:106",
+                "value": "присваивание",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:110",
+                "text": "Выбор проверки условия или узкой прямой формы.",
+                "related": "internal/reviewaudit/naming_state_write.go:110",
+                "value": "условие",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:120",
+                "text": "Сопоставление записи поля и чтения.",
+                "related": "internal/reviewaudit/naming_state_write.go:120",
+                "value": "потребитель",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Сопоставление слов имени и доказанных строк.",
+                "related": "internal/reviewaudit/naming_state_write.go:146",
+                "value": "слова",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Проверяет слова доказательства после подтверждения потока."
+              }
+            ],
+            "control": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:115",
+                "text": "Отклоняет неподтверждённую форму до проверки потребителя."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:146",
+                "text": "Итог проверки слов возвращает nil для корректного доказательства.",
+                "value": "nil"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:131",
+                "text": "Неподтверждённая форма возвращает соответствующий отказ.",
+                "value": "error"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "Прямая форма поля без guard",
+        "Условная форма поля с guard"
+      ]
+    },
+    {
+      "id": "common-style:STYLE-012",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сопоставлены затронутые объекты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:50",
+          "location": "internal/reviewaudit/naming_state_storage.go:50",
+          "observation": "Проверка использует типовые Go type assertions, прямые ранние возвраты и go/ast.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:109",
+          "location": "internal/reviewaudit/naming_state_write.go:109",
+          "observation": "Ветка использует обычное Go условие и fmt.Errorf для отказа.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Go тест использует t.Run и стандартную табличную проверку.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-013",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сопоставлены затронутые объекты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:112",
+          "location": "internal/reviewaudit/naming_state_write.go:112",
+          "observation": "Если guard неподтверждён, создаётся предметная ошибка с путём proof; причина это полученный отрицательный bool, вложенной ошибки нет.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:115",
+          "location": "internal/reviewaudit/naming_state_write.go:115",
+          "observation": "Если не подтверждена прямая форма без guard, возвращается диагностическая ошибка; нет скрытого успеха.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:44",
+          "location": "internal/reviewaudit/naming_state_storage.go:44",
+          "observation": "Если получатель или порядок чтения не подтверждены, возвращается ошибка proof.assignment.state.use.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-014",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сопоставлены затронутые объекты.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:112",
+          "location": "internal/reviewaudit/naming_state_write.go:112",
+          "observation": "Отказ называет guard_at и необходимое условие.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write.go:115",
+          "location": "internal/reviewaudit/naming_state_write.go:115",
+          "observation": "Отказ называет guard_at и варианты условия или прямой последовательности полей.",
+          "result": "checked"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:44",
+          "location": "internal/reviewaudit/naming_state_storage.go:44",
+          "observation": "Отказ называет use и необходимое последующее чтение того же экземпляра.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-015",
+      "source": "common-style",
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Комментарий объясняет границу допустимой прямой формы.",
+      "files": [
+        {
+          "path": "internal/reviewaudit/naming_state_storage.go",
+          "objects": [
+            "internal/reviewaudit/naming_state_storage.go:49"
+          ]
+        },
+        {
+          "path": "internal/reviewaudit/naming_state_write.go",
+          "reason": "Diff не добавляет и не изменяет комментарии к коду в этом файле."
+        },
+        {
+          "path": "internal/reviewaudit/naming_state_write_test.go",
+          "reason": "Diff не добавляет и не изменяет комментарии к коду в этом файле."
+        },
+        {
+          "path": "tools/taskctl/README.md",
+          "reason": "Diff не добавляет и не изменяет комментарии к коду в этом файле."
+        }
+      ],
+      "targets": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:49",
+          "symbol": "nameStateSource.straightLineFieldWriter",
+          "location": "internal/reviewaudit/naming_state_storage.go:49",
+          "comment_fragments": [
+            "Direct assignments to one receiver rule out writes through another alias."
+          ]
+        }
+      ],
+      "objects": [
+        "internal/reviewaudit/naming_state_storage.go:49"
+      ],
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_storage.go:49",
+          "location": "internal/reviewaudit/naming_state_storage.go:61",
+          "observation": "Объясняет ограничение, защищающее поле от записи через другой алиас; цикл проверяет непосредственные поля одного владельца.",
+          "result": "checked",
+          "comment_quote": "Direct assignments to one receiver rule out writes through another alias.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:61",
+                "text": "Комментарий объясняет, почему операция отвергает чужой владелец; ограничение проверено по коду.",
+                "quote": "Direct assignments to one receiver rule out writes through another alias.",
+                "value": "s.sameStorage(field.X, target.X)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/naming_state_storage.go:61",
+                "text": "Объясняет причину ограничения формы записи."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-016",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "README сопоставлен с фактическими формами JSON и прямой формой вызова.",
+      "evidence": [
+        {
+          "object": "tools/taskctl/README.md:2126",
+          "location": "tools/taskctl/README.md:2126",
+          "observation": "Пять потребительских проб установили эквивалентность отсутствия, пустой строки и null; число и неверный guard отклонены.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/taskctl/README.md:2126",
+                "text": "Документ задаёт эквивалентные формы отсутствующего guard.",
+                "quote": "В `guard_at` укажи строку условного перехода. Пропуск поля, пустая строка"
+              },
+              {
+                "location": "tools/taskctl/README.md:2127",
+                "text": "Null и отсутствие условия описаны вместе.",
+                "quote": "и `null` означают отсутствие условия. Из перечисленных форм отсутствие"
+              },
+              {
+                "location": "tools/taskctl/README.md:2128",
+                "text": "Исключение ограничено прямой формой field.",
+                "quote": "условия допустимо только для прямой записи `field`."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:110",
+                "text": "Пустая строка направляется в проверку прямой формы; числа отклоняет JSON decoder.",
+                "quote": "if guard := a.State.GuardAt; guard != \"\" {"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/taskctl/README.md:2130",
+          "location": "tools/taskctl/README.md:2130",
+          "observation": "Тело прямого writer и тождество адреса и чтения проверяются на указанных строках.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/taskctl/README.md:2130",
+                "text": "Документ ограничивает исключение прямой формой поля.",
+                "quote": "В форме `field` можно опустить `guard_at`, если функция последовательно"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/reviewaudit/naming_state_write.go:114",
+                "text": "Отсутствие guard допускается только для field и straightLineFieldWriter.",
+                "quote": "} else if kind != \"field\" || !s.straightLineFieldWriter(writer, stmt) {"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "tools/taskctl/README.md:2126",
+        "tools/taskctl/README.md:2130"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-001",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "field regression",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Регрессия положительного случая сопровождается отрицательными вариантами подмены, порядка и guard.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-002",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "field regression",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Авторский regcheck зафиксировал красный результат на cdce43d и зелёный на актуальном коде; итоговое имя теста обновлено.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-003",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Изменение расширяет допустимый вход проверяющего.",
+      "evidence": [
+        {
+          "object": "field proof",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Компонентная регрессия проверяет локальную форму с Go AST; фактический пакет DK-1839 дополнительно принят CLI audit-record на 07d8483d1 (actual-field-final.json).",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-004",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Уровень и отбор проверены для одной новой табличной регрессии и ручного CLI-прогона.",
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:274",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Табличная регрессия проверяет пакетный валидатор на синтетическом исходнике.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:274",
+                "text": "Новая проверка адреса локального значения."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:321",
+                "text": "Фикстура пишет исходник во временный каталог, затем код читает его и проверяет go/types; сеть и внешняя БД отсутствуют."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:303",
+                "text": "Компонентная проверка включает файловую фикстуру и анализатор, не изолирована как чистый unit."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:301",
+                "text": "Потребительский прогон audit-record для DK-1839 проверен отдельно по actual-field-final.json на 07d8483d1."
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "internal/reviewaudit/naming_state_write_test.go:274"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-005",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Оба утверждения рассмотрены с вариантами таблицы и уровнями проверки.",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": [
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:323",
+          "location": "internal/reviewaudit/naming_state_write_test.go:323",
+          "observation": "Условный сценарий отклоняет изменение поля через другой указатель.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:323",
+                "text": "Положительный вывод на подменённом входе завершает тест ошибкой.",
+                "quote": "t.Fatal(\"принята запись через адрес локальной переменной с неподтверждённой подменой поля\")"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:322",
+                "text": "Проверка передаёт условие записи в тот же валидатор."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:320",
+                "text": "Запись через алиас меняет наблюдаемое значение."
+              }
+            ]
+          },
+          "check": "strength"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:323",
+          "location": "internal/reviewaudit/naming_state_write_test.go:323",
+          "observation": "Проверка внутренней формы не повторяет запись пакета CLI.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:323",
+                "text": "Проверяется отбрасывание условного случая с подменой.",
+                "quote": "t.Fatal(\"принята запись через адрес локальной переменной с неподтверждённой подменой поля\")",
+                "related": "internal/reviewaudit/naming_state_write_test.go:274"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:274",
+                "text": "Внутренний пакет на синтетической фикстуре.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/taskctl/reviewaudit_test.go:1",
+                "text": "Проверены тесты CLI записи отчёта. Отличающийся случай guarded-алиаса проверяется внутренним валидатором.",
+                "value": "integration"
+              }
+            ]
+          },
+          "check": "overlap",
+          "kind": "single"
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:37",
+          "check": "strength",
+          "location": "internal/reviewaudit/naming_state_write_test.go:37",
+          "observation": "Общее утверждение сверяет, что единственный положительный случай принимается, а каждый изменённый вход отклонён; таблица отдельно меняет владельца, порядок, guard, значение и builtin.",
+          "result": "checked",
+          "facts": {
+            "assertion": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:37",
+                "quote": "t.Fatalf(\"проверка: %v\", err)",
+                "text": "Неожиданный исход вызывает отказ теста."
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:36",
+                "text": "Без мутации требуется nil, с мутацией требуется ошибка."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:305",
+                "text": "Чужой получатель должен дать отказ. Тем же способом проверены строки с 306 по 313."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_state_write_test.go:37",
+          "check": "overlap",
+          "kind": "single",
+          "location": "internal/reviewaudit/naming_state_write_test.go:37",
+          "observation": "Табличная проверка компонента и ручной приём настоящего пакета audit-record проверяют разные уровни: форма AST и прохождение CLI.",
+          "result": "checked",
+          "facts": {
+            "first": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:37",
+                "related": "internal/reviewaudit/naming_state_write_test.go:274",
+                "quote": "t.Fatalf(\"проверка: %v\", err)",
+                "text": "Проверка компонента на синтетическом коде.",
+                "via": "internal/reviewaudit/naming_state_write_test.go:23"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "internal/reviewaudit/naming_state_write_test.go:34",
+                "text": "Временный файл и анализатор находятся внутри теста.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "internal/reviewaudit/record.go:79",
+                "text": "Приём настоящего пакета через audit-record проверен отдельно; внешнего автоматизированного дубликата этих отрицательных входов не обнаружено.",
+                "value": "integration"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "internal/reviewaudit/naming_state_write_test.go:323",
+        "internal/reviewaudit/naming_state_write_test.go:37"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-006",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены три направленные мутации и исходный regcheck.",
+      "evidence": [
+        {
+          "object": "aliased-field-replaced",
+          "location": "internal/reviewaudit/naming_state_write_test.go:309",
+          "observation": "Лог dk1847-mut-aliased-field-replaced фиксирует красный случай после удаления ограничения на чужую запись.",
+          "result": "checked"
+        },
+        {
+          "object": "address-of-global",
+          "location": "internal/reviewaudit/naming_state_write_test.go:310",
+          "observation": "Лог dk1847-mut-address-of-global фиксирует красный случай после пропуска проверки локальности.",
+          "result": "checked"
+        },
+        {
+          "object": "guarded-write-through-alias",
+          "location": "internal/reviewaudit/naming_state_write_test.go:318",
+          "observation": "Лог dk1847-mut-guarded-write-through-alias фиксирует красный случай при разрешении адреса для guarded формы.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-007",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Проверяемая логика не зависит от времени, гонки или отмены: синтетический AST в naming_state_write_test.go:274.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-008",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Исключения слоёв от тестирования для этого изменения не заявлены.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-009",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "fixture filesystem",
+          "location": "internal/reviewaudit/naming_proof_test.go:19",
+          "observation": "Фикстура создаёт отдельный t.TempDir и открывает его как корень; живой ~/.devkit/runs не используется.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования к изменяемому сценарию нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования к изменяемому сценарию нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-927d754447cbe51a",
+      "source": "project-architecture",
+      "text": "## Границы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования к изменяемому сценарию нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые файлы и инструменты не добавлены; изменены существующие Go-файлы и README taskctl.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3795ec1243732caa",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-feefa59680bc01df",
+      "source": "project-architecture",
+      "text": "## Инварианты",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования к изменяемому сценарию нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменение не касается отображения сообщений и транскриптов дашборда; diff меняет reviewaudit и README taskctl.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-746f66466c253955",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменение не касается согласия на груминг или taskctl draft: затронут разбор proof в reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Подъём чатов и agentctl exec не изменены; diff ограничен reviewaudit и README taskctl.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-cb2e71352723d930",
+      "source": "project-architecture",
+      "text": "- Финальный ответ обычного чата Codex передаёт дашборду текст для ленты\n  и исход хода через `turn/start.outputSchema`. Только подтверждённое\n  ожидание операции сохраняет билет. Ход и поколение билета сверяются\n  с историей исходной нити при восстановлении или повторной доставке.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e1cbb364be7ea5ec",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. Через 30 минут без\n  событий работы дашборд сверяет состояние нити через `thread/read`.\n  Активный статус даёт ещё одно окно до 60 минут от последнего события\n  работы. Подтверждение уточнения не сдвигает этот срок. Обе сверки\n  принимают подтверждённый исход хода. Если ход активен и при второй\n  сверке, дашборд записывает причину в ленту и завершает процесс Codex.\n  Затем он передаёт оболочке код 75. После выхода оболочки штатное\n  восстановление может продолжить работу в прежней нити. Квитанции\n  принятых уточнений остаются в очереди доставки. Дашборд использует этот\n  носитель для профиля `protocol=codex`. Остальные запуски идут через `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-9c814a6998496b37",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования к изменяемому сценарию нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые файлы и каталоги в diff отсутствуют; изменены существующие.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-414cfee6ece27659",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2896dde8774e1968",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-94b25098e47c91a3",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВ сохранённом времени старта `Z` и `+00:00` означают UTC. Оба варианта\nчитаются на системном Python 3.9.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт касается дашборда, чатов или восстановления конвейера; diff затрагивает валидатор доказательств reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-8bfebc193cc45790",
+      "source": "project-style",
+      "text": "# Стиль devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2f21840e1463a01e",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-9c4dd47968139c01",
+      "source": "project-style",
+      "text": "## Ошибки и отказы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-88e50c4f780c246c",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Не изменяется CLI проверочной утилиты с построчным stdout; изменён внутренний валидатор proof.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2212761035e243fb",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Рубежи hook не меняются; изменён внутренний валидатор proof.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-41b95475184c2aef",
+      "source": "project-style",
+      "text": "## Раскладка тестов",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-519646d7d9f951be",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "regression placement",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Go-тест расположен рядом с проверяемым naming_state_write.go в internal/reviewaudit.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-9573ef33db114342",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "synthetic fixture",
+          "location": "internal/reviewaudit/naming_proof_test.go:19",
+          "observation": "Исходник sample.go пишется в t.TempDir, а не в боевое дерево.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверено по изменённому сценарию.",
+      "evidence": [
+        {
+          "object": "regression baseline",
+          "location": "internal/reviewaudit/naming_state_write_test.go:274",
+          "observation": "Автор зафиксировал красный regcheck на cdce43d и зелёный на текущем коде.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новое окружение стенда и TestMain не добавлены; синтетическая фикстура reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-b03ef741121d44a0",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Браузерный тест дашборда не добавлен и не меняется.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-a969903cd6ddc137",
+      "source": "project-style",
+      "text": "## Имена",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или пояснение к источникам, самостоятельного требования нет.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-c785ad31965daade",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новый инструмент, HTTP-хендлер или шаг обкатки не добавлен; изменения в существующем пакете reviewaudit.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-b3298c360a523f07",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены символы, описания и имена в затронутых файлах.",
+      "evidence": [
+        {
+          "object": "изменённые файлы",
+          "location": "tools/taskctl/README.md:2126",
+          "observation": "hooks/check-symbols.py прошёл по изменённым Go и Markdown; описание использует конкретные формы поля и избегает лишних технических оборотов.",
+          "result": "checked"
+        },
+        {
+          "object": "комментарий ограничения",
+          "location": "internal/reviewaudit/naming_state_storage.go:49",
+          "observation": "Комментарий объясняет ограничение текущей проверки и не содержит истории или плана; термин alias относится к Go исходникам.",
+          "result": "checked"
+        }
+      ]
+    }
+  ]
+}

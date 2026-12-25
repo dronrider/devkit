@@ -43,7 +43,7 @@ func (g *queryGoSource) checkNameSystemWrite(e Evidence, fn queryFunc) error {
 	case "flock":
 		return g.checkNameFlock(e, fn, call)
 	default:
-		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, flock, http_json, http_html, http_redirect, http_sse, stdin_jsonl или git_tag")
+		return fmt.Errorf("proof.effect.kind: укажите unsetenv, signal, flock, http_json, http_html, http_redirect, http_sse, stdin_jsonl, git_tag, git_branch_push или git_branch_fetch")
 	}
 	if objects := nameProofObjects(pair); e.Result == "checked" && len(objects) != 0 && !sameObjectName(objects, identifierWords(pair.Actual)) {
 		return fmt.Errorf("proof.effect: цель системного вызова не соответствует объекту в имени")

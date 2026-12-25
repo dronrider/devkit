@@ -107,8 +107,12 @@ func (g *queryGoSource) checkNameStateWrite(e Evidence, entry, writer queryFunc)
 	if err != nil {
 		return err
 	}
-	if !s.guarded(writer, stmt, a.State.GuardAt) {
-		return fmt.Errorf("proof.assignment.state.guard_at: укажите условие, при отказе в котором запись пропускается")
+	if guard := a.State.GuardAt; guard != "" {
+		if !s.guarded(writer, stmt, guard) {
+			return fmt.Errorf("proof.assignment.state.guard_at: укажите условие, при отказе в котором запись пропускается")
+		}
+	} else if kind != "field" || !s.straightLineFieldWriter(writer, stmt) {
+		return fmt.Errorf("proof.assignment.state.guard_at: укажите условие или прямую последовательность присваиваний полям")
 	}
 	target, value := ast.Unparen(stmt.Lhs[0]), ast.Unparen(stmt.Rhs[0])
 	switch kind {
@@ -126,7 +130,10 @@ func (g *queryGoSource) checkNameStateWrite(e Evidence, entry, writer queryFunc)
 	if err != nil {
 		return err
 	}
-	lines := map[string]bool{w.WriteAt: true, pair.ActualAt: true, a.Use.At: true, a.State.GuardAt: true}
+	lines := map[string]bool{w.WriteAt: true, pair.ActualAt: true, a.Use.At: true}
+	if a.State.GuardAt != "" {
+		lines[a.State.GuardAt] = true
+	}
 	for _, call := range a.State.Calls {
 		lines[call.At] = true
 	}

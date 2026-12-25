@@ -123,13 +123,31 @@ func RunRaw(root string, args []string, limit time.Duration) (string, error) {
 
 // RunRawEnv applies process-local environment entries to a raw Git call.
 func RunRawEnv(root string, args, env []string, limit time.Duration) (string, error) {
-	return runContext(context.Background(), root, args, limit, true, nil, env...)
+	return RunRawEnvContext(context.Background(), root, args, env, limit)
+}
+
+// RunRawEnvContext returns raw stdout separately from errors with stderr. It sets env for the command. Cancellation
+// stops the process group and waits for Git, but cannot undo a completed write.
+func RunRawEnvContext(ctx context.Context, root string, args, env []string, limit time.Duration) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("Git отменён до запуска: %w", err)
+	}
+	return runContext(ctx, root, args, limit, true, nil, env...)
 }
 
 // RunInput выполняет локальную Git-команду с входом и тем же пределом,
 // что у RunRaw. Вывод и диагностика остаются в отдельных потоках.
 func RunInput(root string, args []string, input io.Reader, limit time.Duration) (string, error) {
-	return runContext(context.Background(), root, args, limit, true, input)
+	return RunInputContext(context.Background(), root, args, input, limit)
+}
+
+// RunInputContext returns raw stdout separately from errors with stderr.
+// Cancellation stops Git. The input reader must return without waiting for Git.
+func RunInputContext(ctx context.Context, root string, args []string, input io.Reader, limit time.Duration) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("Git отменён до запуска: %w", err)
+	}
+	return runContext(ctx, root, args, limit, true, input)
 }
 
 func runContext(ctx context.Context, root string, args []string, limit time.Duration, raw bool, input io.Reader, extraEnv ...string) (string, error) {
@@ -185,7 +203,11 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 	wait := func(err error) (string, error) {
 		out := readOutput()
 		if err != nil {
-			return out, fmt.Errorf("git %s: %v (%s)", args[0], err, strings.TrimSpace(out+diagnostics.String()))
+			detail := out
+			if raw {
+				detail = strings.TrimSpace(diagnostics.String())
+			}
+			return out, fmt.Errorf("git %s: %w (%s)", args[0], err, detail)
 		}
 		return out, nil
 	}
@@ -209,13 +231,16 @@ func runContext(ctx context.Context, root string, args []string, limit time.Dura
 		return readOutput(), hangErr(root, args, limit)
 	case <-ctx.Done():
 		kill()
-		return readOutput(), fmt.Errorf("git %s оборван: %v", args[0], ctx.Err())
+		return readOutput(), fmt.Errorf("git %s оборван: %w", args[0], ctx.Err())
 	}
 }
 
 // hangErr объясняет обрыв. Отказ по пределу видит человек, у которого только
 // что встал конвейер, и ему нужны причина и ход руками, а не слово timeout.
 func hangErr(root string, args []string, limit time.Duration) error {
+	if args[0] == "commit" {
+		return fmt.Errorf("git commit не кончился за %s. Перед повтором проверьте HEAD и индекс", limit)
+	}
 	where := ""
 	if root != "" {
 		where = " -C " + root

@@ -19,8 +19,8 @@
     ]
   },
   "base_sha": "ce0d631d7c49c88c41535e15657b25ce09dd58f7",
-  "code_hash": "73789e0cc0364ec88ba406bc103ed0d1abd2376737fd57f85913276b555adab5",
-  "head_sha": "07d8483d1099d11c8c5a1226a24cbcb665cdecfc",
+  "code_hash": "5c027699eb7f1be29d43511c43292faba11cfdad1db50025f7c2e2f46e0d273a",
+  "head_sha": "7a53f77257fa17cd46a465713258e0319de04648",
   "id": "DK-1839",
   "rules": [
     {
@@ -17060,9 +17060,9 @@
           "result": "not_applicable"
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:519#nameAssignmentBindingIn",
+          "object": "internal/reviewaudit/naming_effect.go:518#nameAssignmentBindingIn",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_effect.go:519",
+          "location": "internal/reviewaudit/naming_effect.go:518",
           "observation": "Проверяет наличие того же связанного объекта ast.Object среди идентификаторов в данном AST-поддереве.",
           "result": "checked",
           "symbol": "nameAssignmentBindingIn",
@@ -17071,43 +17071,43 @@
               "word": "name",
               "meaning": "Домен проверки имён",
               "fact": "Помощник используется при анализе доказательства имени записи.",
-              "location": "internal/reviewaudit/naming_effect.go:519",
+              "location": "internal/reviewaudit/naming_effect.go:518",
               "result": "checked"
             },
             {
               "word": "Assignment",
               "meaning": "Присваивание",
               "fact": "Обход поддерева используется для контроля источника назначения и чтения.",
-              "location": "internal/reviewaudit/naming_effect.go:520",
+              "location": "internal/reviewaudit/naming_effect.go:519",
               "result": "checked"
             },
             {
               "word": "Binding",
               "meaning": "Связанный объект",
               "fact": "Сравниваются ast.Object, а не написания идентификаторов.",
-              "location": "internal/reviewaudit/naming_effect.go:521",
+              "location": "internal/reviewaudit/naming_effect.go:520",
               "result": "checked"
             },
             {
               "word": "In",
               "meaning": "Внутри",
               "fact": "Обход начинается с переданного узла и включает его потомков.",
-              "location": "internal/reviewaudit/naming_effect.go:520",
+              "location": "internal/reviewaudit/naming_effect.go:519",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:519#nameAssignmentBindingIn",
+          "object": "internal/reviewaudit/naming_effect.go:518#nameAssignmentBindingIn",
           "check": "writes",
-          "location": "internal/reviewaudit/naming_effect.go:519",
+          "location": "internal/reviewaudit/naming_effect.go:518",
           "observation": "На строках 520-525 читает AST и определение связанного объекта. Входные узлы не меняются.",
           "result": "not_applicable"
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:519#nameAssignmentBindingIn",
+          "object": "internal/reviewaudit/naming_effect.go:518#nameAssignmentBindingIn",
           "check": "result",
-          "location": "internal/reviewaudit/naming_effect.go:519",
+          "location": "internal/reviewaudit/naming_effect.go:518",
           "observation": "Возвращает true при наличии идентификатора того же объекта в поддереве и false без совпадения.",
           "result": "checked",
           "object_comparison": {
@@ -17118,7 +17118,7 @@
               "In"
             ],
             "actual": "true",
-            "actual_at": "internal/reviewaudit/naming_effect.go:522",
+            "actual_at": "internal/reviewaudit/naming_effect.go:521",
             "proof": {
               "expression": "true",
               "type": "bool",
@@ -17127,7 +17127,7 @@
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:521",
+                    "location": "internal/reviewaudit/naming_effect.go:520",
                     "quote": "if id, ok := child.(*ast.Ident); ok \u0026\u0026 id.Obj == binding {",
                     "value": "id.Obj",
                     "text": "Сопоставление имени проводится по связи идентификатора с декларацией."
@@ -17137,7 +17137,7 @@
                   "word": "Assignment",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:521",
+                    "location": "internal/reviewaudit/naming_effect.go:520",
                     "quote": "if id, ok := child.(*ast.Ident); ok \u0026\u0026 id.Obj == binding {",
                     "value": "id.Obj == binding",
                     "text": "Для проверки присваивания нужно определить вхождение того же объекта."
@@ -17147,7 +17147,7 @@
                   "word": "Binding",
                   "role": "object",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:521",
+                    "location": "internal/reviewaudit/naming_effect.go:520",
                     "quote": "if id, ok := child.(*ast.Ident); ok \u0026\u0026 id.Obj == binding {",
                     "value": "binding",
                     "text": "Идентичность сравнивается с переданной привязкой."
@@ -17157,7 +17157,7 @@
                   "word": "In",
                   "role": "condition",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:522",
+                    "location": "internal/reviewaudit/naming_effect.go:521",
                     "quote": "return true",
                     "value": "true",
                     "text": "Флаг выставляется, когда объект найден в переданном поддереве."
@@ -17169,21 +17169,21 @@
           "result_evidence": {
             "word": "In",
             "returned": "true при совпадении id.Obj == binding",
-            "return_at": "internal/reviewaudit/naming_effect.go:522",
+            "return_at": "internal/reviewaudit/naming_effect.go:521",
             "consumer": "nameAssignmentBindingUsed прекращает поиск при первом совпадении.",
-            "consumer_at": "internal/reviewaudit/naming_effect.go:534",
+            "consumer_at": "internal/reviewaudit/naming_effect.go:533",
             "flow": {
-              "caller": "internal/reviewaudit/naming_effect.go:529",
-              "call_at": "internal/reviewaudit/naming_effect.go:534",
+              "caller": "internal/reviewaudit/naming_effect.go:528",
+              "call_at": "internal/reviewaudit/naming_effect.go:533",
               "value": "",
               "use_expression": "nameAssignmentBindingIn(stmt, binding)"
             }
           }
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:529#nameAssignmentBindingUsed",
+          "object": "internal/reviewaudit/naming_effect.go:528#nameAssignmentBindingUsed",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_effect.go:529",
+          "location": "internal/reviewaudit/naming_effect.go:528",
           "observation": "Проверяет, встречается ли объект привязки среди операторов строго между переданными позициями. Потребители используют флаг при поиске промежуточного обращения к экземпляру.",
           "result": "checked",
           "symbol": "nameAssignmentBindingUsed",
@@ -17192,43 +17192,43 @@
               "word": "name",
               "meaning": "Домен проверки имён",
               "fact": "Помощник применяется в доказательстве записи по имени.",
-              "location": "internal/reviewaudit/naming_effect.go:529",
+              "location": "internal/reviewaudit/naming_effect.go:528",
               "result": "checked"
             },
             {
               "word": "Assignment",
               "meaning": "Присваивание",
               "fact": "Входные операторы задают проверяемый интервал между записью, чтением и инициализацией.",
-              "location": "internal/reviewaudit/naming_effect.go:531",
+              "location": "internal/reviewaudit/naming_effect.go:530",
               "result": "checked"
             },
             {
               "word": "Binding",
               "meaning": "Привязка",
               "fact": "Для каждого оператора ищется тот же ast.Object.",
-              "location": "internal/reviewaudit/naming_effect.go:534",
+              "location": "internal/reviewaudit/naming_effect.go:533",
               "result": "checked"
             },
             {
               "word": "Used",
               "meaning": "Употребление",
               "fact": "При найденном упоминании возвращается true.",
-              "location": "internal/reviewaudit/naming_effect.go:535",
+              "location": "internal/reviewaudit/naming_effect.go:534",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:529#nameAssignmentBindingUsed",
+          "object": "internal/reviewaudit/naming_effect.go:528#nameAssignmentBindingUsed",
           "check": "writes",
-          "location": "internal/reviewaudit/naming_effect.go:529",
+          "location": "internal/reviewaudit/naming_effect.go:528",
           "observation": "Читает список операторов и переданный объект. AST и связывание на строках 530-538 не изменяются.",
           "result": "not_applicable"
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:529#nameAssignmentBindingUsed",
+          "object": "internal/reviewaudit/naming_effect.go:528#nameAssignmentBindingUsed",
           "check": "result",
-          "location": "internal/reviewaudit/naming_effect.go:529",
+          "location": "internal/reviewaudit/naming_effect.go:528",
           "observation": "Возвращает признак промежуточного употребления привязки в заданном теле.",
           "result": "checked",
           "object_comparison": {
@@ -17239,7 +17239,7 @@
               "Used"
             ],
             "actual": "true",
-            "actual_at": "internal/reviewaudit/naming_effect.go:535",
+            "actual_at": "internal/reviewaudit/naming_effect.go:534",
             "proof": {
               "expression": "true",
               "type": "bool",
@@ -17248,7 +17248,7 @@
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:534",
+                    "location": "internal/reviewaudit/naming_effect.go:533",
                     "quote": "if nameAssignmentBindingIn(stmt, binding) {",
                     "value": "nameAssignmentBindingIn(stmt, binding)",
                     "text": "Анализ имени сопоставляет связанные AST-идентификаторы."
@@ -17258,7 +17258,7 @@
                   "word": "Assignment",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:531",
+                    "location": "internal/reviewaudit/naming_effect.go:530",
                     "quote": "if stmt.Pos() \u003c= from.Pos() || stmt.Pos() \u003e= to.Pos() {",
                     "value": "stmt.Pos()",
                     "text": "Проверяется интервал между заданными операторами анализа присваивания."
@@ -17268,7 +17268,7 @@
                   "word": "Binding",
                   "role": "object",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:534",
+                    "location": "internal/reviewaudit/naming_effect.go:533",
                     "quote": "if nameAssignmentBindingIn(stmt, binding) {",
                     "value": "binding",
                     "text": "Ищется переданный связанный объект."
@@ -17278,7 +17278,7 @@
                   "word": "Used",
                   "role": "condition",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:535",
+                    "location": "internal/reviewaudit/naming_effect.go:534",
                     "quote": "return true",
                     "value": "true",
                     "text": "Флаг выставляется после нахождения связи в теле оператора."
@@ -17290,7 +17290,7 @@
           "result_evidence": {
             "word": "Used",
             "returned": "true при нахождении той же привязки",
-            "return_at": "internal/reviewaudit/naming_effect.go:535",
+            "return_at": "internal/reviewaudit/naming_effect.go:534",
             "consumer": "nameBoundFieldUse отклоняет промежуточное употребление экземпляра.",
             "consumer_at": "internal/reviewaudit/naming_effect.go:431",
             "flow": {
@@ -17434,7 +17434,7 @@
               "word": "Assignment",
               "meaning": "Присваивание",
               "fact": "Проверяет промежуток между объявлением и текущим оператором записи.",
-              "location": "internal/reviewaudit/naming_effect.go:515",
+              "location": "internal/reviewaudit/naming_effect.go:514",
               "result": "checked"
             },
             {
@@ -17447,9 +17447,9 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:541#queryGoSource.nameAssignmentResultCall",
+          "object": "internal/reviewaudit/naming_effect.go:540#queryGoSource.nameAssignmentResultCall",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_effect.go:541",
+          "location": "internal/reviewaudit/naming_effect.go:540",
           "observation": "При требовании точного вызова проверяет, что в теле потребителя найдено ровно одно обращение к функции, вернувшей экземпляр с присвоенным полем.",
           "result": "checked",
           "symbol": "nameAssignmentResultCall",
@@ -17458,43 +17458,43 @@
               "word": "name",
               "meaning": "Домен проверки имён",
               "fact": "Сверяет ссылку места вызова в доказательстве.",
-              "location": "internal/reviewaudit/naming_effect.go:545",
+              "location": "internal/reviewaudit/naming_effect.go:544",
               "result": "checked"
             },
             {
               "word": "Assignment",
               "meaning": "Доказательство присваивания",
               "fact": "Пара writer и reader соответствует записывающему и читающему коду.",
-              "location": "internal/reviewaudit/naming_effect.go:541",
+              "location": "internal/reviewaudit/naming_effect.go:540",
               "result": "checked"
             },
             {
               "word": "Result",
               "meaning": "Результат",
               "fact": "Callee должен быть объявлением writer, возвращающего нужный экземпляр.",
-              "location": "internal/reviewaudit/naming_effect.go:555",
+              "location": "internal/reviewaudit/naming_effect.go:554",
               "result": "checked"
             },
             {
               "word": "Call",
               "meaning": "Вызов",
               "fact": "Когда требуется точность, допускается только один вызов в проверяемом месте.",
-              "location": "internal/reviewaudit/naming_effect.go:562",
+              "location": "internal/reviewaudit/naming_effect.go:561",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:541#queryGoSource.nameAssignmentResultCall",
+          "object": "internal/reviewaudit/naming_effect.go:540#queryGoSource.nameAssignmentResultCall",
           "check": "writes",
-          "location": "internal/reviewaudit/naming_effect.go:541",
+          "location": "internal/reviewaudit/naming_effect.go:540",
           "observation": "На строках 549-562 считает AST-вызовы, сами вызовы не выполняются. Изменяется только локальный счётчик count.",
           "result": "not_applicable"
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:541#queryGoSource.nameAssignmentResultCall",
+          "object": "internal/reviewaudit/naming_effect.go:540#queryGoSource.nameAssignmentResultCall",
           "check": "result",
-          "location": "internal/reviewaudit/naming_effect.go:541",
+          "location": "internal/reviewaudit/naming_effect.go:540",
           "observation": "Проверяет согласованность с местом и уникальность вызова, если они требуются.",
           "result": "checked",
           "object_comparison": {
@@ -17505,7 +17505,7 @@
               "Call"
             ],
             "actual": "true",
-            "actual_at": "internal/reviewaudit/naming_effect.go:543",
+            "actual_at": "internal/reviewaudit/naming_effect.go:542",
             "proof": {
               "expression": "true",
               "type": "bool",
@@ -17514,7 +17514,7 @@
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:542",
+                    "location": "internal/reviewaudit/naming_effect.go:541",
                     "quote": "if at == \"\" \u0026\u0026 !requireUnique {",
                     "value": "at",
                     "text": "Место сравнивается с указанной в доказательстве ссылкой, если она задана."
@@ -17524,7 +17524,7 @@
                   "word": "Assignment",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:542",
+                    "location": "internal/reviewaudit/naming_effect.go:541",
                     "quote": "if at == \"\" \u0026\u0026 !requireUnique {",
                     "value": "requireUnique",
                     "text": "Неявный режим совместимости не требует единственный вызов."
@@ -17534,7 +17534,7 @@
                   "word": "Result",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:542",
+                    "location": "internal/reviewaudit/naming_effect.go:541",
                     "quote": "if at == \"\" \u0026\u0026 !requireUnique {",
                     "value": "at == \"\" \u0026\u0026 !requireUnique",
                     "text": "Проверка экземпляра может использовать неявный выбор вызова."
@@ -17544,7 +17544,7 @@
                   "word": "Call",
                   "role": "condition",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:543",
+                    "location": "internal/reviewaudit/naming_effect.go:542",
                     "quote": "return true",
                     "value": "true",
                     "text": "При отсутствии требований к выбору существующий вызов принимается; иначе выполняется проверка места и счётчика."
@@ -17556,7 +17556,7 @@
           "result_evidence": {
             "word": "Call",
             "returned": "true для режима без явного выбора или count == 1 после сверки места",
-            "return_at": "internal/reviewaudit/naming_effect.go:543",
+            "return_at": "internal/reviewaudit/naming_effect.go:542",
             "consumer": "nameBoundFieldUse возвращает результат проверки уникальности.",
             "consumer_at": "internal/reviewaudit/naming_effect.go:458",
             "flow": {
@@ -21958,7 +21958,7 @@
               "Instance"
             ],
             "actual": "statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026 !slices.ContainsFunc(write.Rhs, func(expr ast.Expr) bool { return nameAssignmentBindingIn(expr, binding) })",
-            "actual_at": "internal/reviewaudit/naming_effect.go:515",
+            "actual_at": "internal/reviewaudit/naming_effect.go:514",
             "proof": {
               "expression": "statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026 !slices.ContainsFunc(write.Rhs, func(expr ast.Expr) bool { return nameAssignmentBindingIn(expr, binding) })",
               "type": "bool",
@@ -21967,7 +21967,7 @@
                   "word": "name",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:514",
+                    "location": "internal/reviewaudit/naming_effect.go:513",
                     "quote": "statement := nameFieldStatement(fn.node.Body, binding.Decl.(ast.Node))",
                     "value": "nameFieldStatement(fn.node.Body, binding.Decl.(ast.Node))",
                     "text": "AST объявления связывается с проверяемым исходником доказательства."
@@ -21977,7 +21977,7 @@
                   "word": "Fresh",
                   "role": "condition",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:515",
+                    "location": "internal/reviewaudit/naming_effect.go:514",
                     "quote": "return statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026",
                     "value": "nameAssignmentBindingUsed(fn.node.Body, statement, write, binding)",
                     "text": "Свежесть требует отсутствия промежуточного употребления."
@@ -21987,7 +21987,7 @@
                   "word": "Assignment",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:515",
+                    "location": "internal/reviewaudit/naming_effect.go:514",
                     "quote": "return statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026",
                     "value": "write",
                     "text": "Ограничивает отрезок до оператора записи."
@@ -21997,7 +21997,7 @@
                   "word": "Instance",
                   "role": "object",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_effect.go:515",
+                    "location": "internal/reviewaudit/naming_effect.go:514",
                     "quote": "return statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026",
                     "value": "binding",
                     "text": "Рассматривается связанный объект экземпляра."
@@ -22009,7 +22009,7 @@
           "result_evidence": {
             "word": "Instance",
             "returned": "statement != nil \u0026\u0026 !nameAssignmentBindingUsed(fn.node.Body, statement, write, binding) \u0026\u0026 !slices.ContainsFunc(write.Rhs, func(expr ast.Expr) bool { return nameAssignmentBindingIn(expr, binding) })",
-            "return_at": "internal/reviewaudit/naming_effect.go:515",
+            "return_at": "internal/reviewaudit/naming_effect.go:514",
             "consumer": "checkNameAssignmentHandler",
             "consumer_at": "internal/reviewaudit/naming_assignment_handler.go:23",
             "flow": {
@@ -35531,9 +35531,106 @@
         {
           "object": "internal/reviewaudit/naming_applicability_write.go:131#checkNameExternalWrites",
           "check": "writes",
+          "result": "pending",
+          "kind": "contract",
+          "location": "internal/reviewaudit/naming_applicability_write.go:142",
+          "observation": "Карта scope.funcs выделяется внутри вызова. Анализатор кандидата связывает её с переданным source из той же структуры. Нужна проверяемая граница владения.",
+          "heading": "### Открытые подпроверки имён",
+          "facts": {
+            "question": [
+              {
+                "location": "internal/reviewaudit/naming_applicability_write.go:142",
+                "text": "Как проверить изоляцию карты scope.funcs и подтвердить отсутствие изменения переданного source на всех путях анализа?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect_test.go:400#TestNameFreshAssignmentResolvesBuiltinInProductionPackage",
+          "check": "meaning",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_effect_test.go:400",
+          "symbol": "TestNameFreshAssignmentResolvesBuiltinInProductionPackage",
+          "observation": "Проверяет разрешение встроенного new для доказательства свежего присваивания по исходникам производственного пакета.",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "регрессия",
+              "fact": "Запускаются три именованных подслучая.",
+              "location": "internal/reviewaudit/naming_effect_test.go:409",
+              "result": "checked"
+            },
+            {
+              "word": "Name",
+              "meaning": "проверка имён",
+              "fact": "Проверяется штатное распознавание экземпляра.",
+              "location": "internal/reviewaudit/naming_effect_test.go:445",
+              "result": "checked"
+            },
+            {
+              "word": "Fresh",
+              "meaning": "свежесть",
+              "fact": "Встроенное выделение ожидается свежим.",
+              "location": "internal/reviewaudit/naming_effect_test.go:405",
+              "result": "checked"
+            },
+            {
+              "word": "Assignment",
+              "meaning": "присваивание",
+              "fact": "Проверяется оператор изменения поля.",
+              "location": "internal/reviewaudit/naming_effect_test.go:442",
+              "result": "checked"
+            },
+            {
+              "word": "Resolves",
+              "meaning": "разрешение",
+              "fact": "Для проверяемой функции собирается пакет типов.",
+              "location": "internal/reviewaudit/naming_effect_test.go:438",
+              "result": "checked"
+            },
+            {
+              "word": "Builtin",
+              "meaning": "встроенный объект",
+              "fact": "Исходный объект получается через new.",
+              "location": "internal/reviewaudit/naming_effect_test.go:413",
+              "result": "checked"
+            },
+            {
+              "word": "In",
+              "meaning": "область действия",
+              "fact": "Объявление-тень добавлено в выбранный файл.",
+              "location": "internal/reviewaudit/naming_effect_test.go:419",
+              "result": "checked"
+            },
+            {
+              "word": "Production",
+              "meaning": "производственная сборка",
+              "fact": "Тень только в тесте сохраняет встроенную привязку в обычном файле.",
+              "location": "internal/reviewaudit/naming_effect_test.go:406",
+              "result": "checked"
+            },
+            {
+              "word": "Package",
+              "meaning": "пакет",
+              "fact": "Тень из другого производственного файла того же пакета отменяет ожидание свежести.",
+              "location": "internal/reviewaudit/naming_effect_test.go:407",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect_test.go:400#TestNameFreshAssignmentResolvesBuiltinInProductionPackage",
+          "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/naming_applicability_write.go:147",
-          "observation": "Карта функций, множества проверенных веток и привязки создаются для вызова. Входные узлы AST, типы и таблицы исходного разбора читаются. Записи проверки относятся к новым картам области и переданным внутри неё привязкам."
+          "location": "internal/reviewaudit/naming_effect_test.go:400",
+          "observation": "Тест сообщает исход через testing.T и не объявляет возвращаемых значений."
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect_test.go:400#TestNameFreshAssignmentResolvesBuiltinInProductionPackage",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_effect_test.go:424",
+          "observation": "Исходники и синтаксические деревья расположены во вновь создаваемых локальных картах. Парсер получает строки. Файлы проекта, входные структуры и состояние вызывающего не изменяются."
         }
       ],
       "files": [
@@ -35740,15 +35837,16 @@
             "internal/reviewaudit/naming_effect.go:373#queryGoSource.nameBoundFieldUse",
             "internal/reviewaudit/naming_effect.go:461#queryGoSource.nameFreshAssignmentInstance",
             "internal/reviewaudit/naming_effect.go:469#nameStateSource.nameFreshAssignmentInstance",
-            "internal/reviewaudit/naming_effect.go:519#nameAssignmentBindingIn",
-            "internal/reviewaudit/naming_effect.go:529#nameAssignmentBindingUsed",
-            "internal/reviewaudit/naming_effect.go:541#queryGoSource.nameAssignmentResultCall"
+            "internal/reviewaudit/naming_effect.go:518#nameAssignmentBindingIn",
+            "internal/reviewaudit/naming_effect.go:528#nameAssignmentBindingUsed",
+            "internal/reviewaudit/naming_effect.go:540#queryGoSource.nameAssignmentResultCall"
           ]
         },
         {
           "path": "internal/reviewaudit/naming_effect_test.go",
           "objects": [
-            "internal/reviewaudit/naming_effect_test.go:239#TestNameBoundFieldUse"
+            "internal/reviewaudit/naming_effect_test.go:239#TestNameBoundFieldUse",
+            "internal/reviewaudit/naming_effect_test.go:400#TestNameFreshAssignmentResolvesBuiltinInProductionPackage"
           ]
         },
         {
@@ -36287,10 +36385,11 @@
         "internal/reviewaudit/naming_effect.go:373#queryGoSource.nameBoundFieldUse",
         "internal/reviewaudit/naming_effect.go:461#queryGoSource.nameFreshAssignmentInstance",
         "internal/reviewaudit/naming_effect.go:469#nameStateSource.nameFreshAssignmentInstance",
-        "internal/reviewaudit/naming_effect.go:519#nameAssignmentBindingIn",
-        "internal/reviewaudit/naming_effect.go:529#nameAssignmentBindingUsed",
-        "internal/reviewaudit/naming_effect.go:541#queryGoSource.nameAssignmentResultCall",
+        "internal/reviewaudit/naming_effect.go:518#nameAssignmentBindingIn",
+        "internal/reviewaudit/naming_effect.go:528#nameAssignmentBindingUsed",
+        "internal/reviewaudit/naming_effect.go:540#queryGoSource.nameAssignmentResultCall",
         "internal/reviewaudit/naming_effect_test.go:239#TestNameBoundFieldUse",
+        "internal/reviewaudit/naming_effect_test.go:400#TestNameFreshAssignmentResolvesBuiltinInProductionPackage",
         "internal/reviewaudit/naming_hardlink_test.go:11#TestNameHardLinkKeepsAuditOpenAndContinuesToNextFile",
         "internal/reviewaudit/naming_hardlink_test.go:160#TestNameHardLinkCannotBeMarkedNotApplicable",
         "internal/reviewaudit/naming_hardlink_test.go:189#TestNameHardLinkBatchCannotReplaceRuntimeObservation",
@@ -37000,24 +37099,29 @@
           "location": "internal/reviewaudit/naming_effect.go:469"
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:519#nameAssignmentBindingIn",
+          "object": "internal/reviewaudit/naming_effect.go:518#nameAssignmentBindingIn",
           "symbol": "nameAssignmentBindingIn",
-          "location": "internal/reviewaudit/naming_effect.go:519"
+          "location": "internal/reviewaudit/naming_effect.go:518"
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:529#nameAssignmentBindingUsed",
+          "object": "internal/reviewaudit/naming_effect.go:528#nameAssignmentBindingUsed",
           "symbol": "nameAssignmentBindingUsed",
-          "location": "internal/reviewaudit/naming_effect.go:529"
+          "location": "internal/reviewaudit/naming_effect.go:528"
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:541#queryGoSource.nameAssignmentResultCall",
+          "object": "internal/reviewaudit/naming_effect.go:540#queryGoSource.nameAssignmentResultCall",
           "symbol": "nameAssignmentResultCall",
-          "location": "internal/reviewaudit/naming_effect.go:541"
+          "location": "internal/reviewaudit/naming_effect.go:540"
         },
         {
           "object": "internal/reviewaudit/naming_effect_test.go:239#TestNameBoundFieldUse",
           "symbol": "TestNameBoundFieldUse",
           "location": "internal/reviewaudit/naming_effect_test.go:239"
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect_test.go:400#TestNameFreshAssignmentResolvesBuiltinInProductionPackage",
+          "symbol": "TestNameFreshAssignmentResolvesBuiltinInProductionPackage",
+          "location": "internal/reviewaudit/naming_effect_test.go:400"
         },
         {
           "object": "internal/reviewaudit/naming_hardlink_test.go:11#TestNameHardLinkKeepsAuditOpenAndContinuesToNextFile",
@@ -38892,40 +38996,34 @@
           "observation": "Привязки параметров читаются в теле. g - internal/reviewaudit/naming_effect.go:462, fn - internal/reviewaudit/naming_effect.go:462, field - internal/reviewaudit/naming_effect.go:466, binding - internal/reviewaudit/naming_effect.go:466, write - internal/reviewaudit/naming_effect.go:466."
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:469#nameFreshAssignmentInstance",
-          "location": "internal/reviewaudit/naming_effect.go:469",
-          "result": "checked",
-          "observation": "Привязки параметров читаются в теле. scope - internal/reviewaudit/naming_effect.go:470, fn - internal/reviewaudit/naming_effect.go:508, field - internal/reviewaudit/naming_effect.go:470, binding - internal/reviewaudit/naming_effect.go:476, write - internal/reviewaudit/naming_effect.go:515."
-        },
-        {
           "object": "internal/reviewaudit/naming_effect.go:493#локальная функция",
           "location": "internal/reviewaudit/naming_effect.go:493",
           "result": "checked",
           "observation": "Привязки параметров читаются в теле. expr - internal/reviewaudit/naming_effect.go:494."
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:516#локальная функция",
-          "location": "internal/reviewaudit/naming_effect.go:516",
+          "object": "internal/reviewaudit/naming_effect.go:515#локальная функция",
+          "location": "internal/reviewaudit/naming_effect.go:515",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. expr - internal/reviewaudit/naming_effect.go:516."
+          "observation": "Привязки параметров читаются в теле. expr - internal/reviewaudit/naming_effect.go:515."
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:519#nameAssignmentBindingIn",
-          "location": "internal/reviewaudit/naming_effect.go:519",
+          "object": "internal/reviewaudit/naming_effect.go:518#nameAssignmentBindingIn",
+          "location": "internal/reviewaudit/naming_effect.go:518",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. node - internal/reviewaudit/naming_effect.go:520, binding - internal/reviewaudit/naming_effect.go:521."
+          "observation": "Привязки параметров читаются в теле. node - internal/reviewaudit/naming_effect.go:519, binding - internal/reviewaudit/naming_effect.go:520."
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:529#nameAssignmentBindingUsed",
-          "location": "internal/reviewaudit/naming_effect.go:529",
+          "object": "internal/reviewaudit/naming_effect.go:528#nameAssignmentBindingUsed",
+          "location": "internal/reviewaudit/naming_effect.go:528",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. body - internal/reviewaudit/naming_effect.go:530, from - internal/reviewaudit/naming_effect.go:531, to - internal/reviewaudit/naming_effect.go:531, binding - internal/reviewaudit/naming_effect.go:534."
+          "observation": "Привязки параметров читаются в теле. body - internal/reviewaudit/naming_effect.go:529, from - internal/reviewaudit/naming_effect.go:530, to - internal/reviewaudit/naming_effect.go:530, binding - internal/reviewaudit/naming_effect.go:533."
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:541#nameAssignmentResultCall",
-          "location": "internal/reviewaudit/naming_effect.go:541",
+          "object": "internal/reviewaudit/naming_effect.go:540#nameAssignmentResultCall",
+          "location": "internal/reviewaudit/naming_effect.go:540",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. g - internal/reviewaudit/naming_effect.go:545, writer - internal/reviewaudit/naming_effect.go:555, reader - internal/reviewaudit/naming_effect.go:545, call - internal/reviewaudit/naming_effect.go:545, at - internal/reviewaudit/naming_effect.go:542, requireUnique - internal/reviewaudit/naming_effect.go:542."
+          "observation": "Привязки параметров читаются в теле. g - internal/reviewaudit/naming_effect.go:544, writer - internal/reviewaudit/naming_effect.go:554, reader - internal/reviewaudit/naming_effect.go:544, call - internal/reviewaudit/naming_effect.go:544, at - internal/reviewaudit/naming_effect.go:541, requireUnique - internal/reviewaudit/naming_effect.go:541."
         },
         {
           "object": "internal/reviewaudit/naming_effect_test.go:239#TestNameBoundFieldUse",
@@ -40360,6 +40458,12 @@
           "location": "internal/reviewaudit/naming_runtime_publication.go:107",
           "result": "checked",
           "observation": "Привязки параметров читаются в теле. run - internal/reviewaudit/naming_runtime_publication.go:108."
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:469#nameFreshAssignmentInstance",
+          "location": "internal/reviewaudit/naming_effect.go:469",
+          "result": "checked",
+          "observation": "Параметры участвуют в проверке. scope и field дают выбор поля на naming_effect.go:470, binding даёт объявление на naming_effect.go:476, fn и write ограничивают переиспользование экземпляра на naming_effect.go:514."
         }
       ],
       "id": "common-style:STYLE-006",
@@ -41955,15 +42059,15 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:528",
-          "location": "internal/reviewaudit/naming_effect.go:534",
+          "object": "internal/reviewaudit/naming_effect.go:527",
+          "location": "internal/reviewaudit/naming_effect.go:533",
           "observation": "Объясняет, почему промежуточное использование закрывает статическую проверку свежего объекта.",
           "result": "checked",
           "comment_quote": "An intervening use may alias the instance or hand it to a mutator.",
           "facts": {
             "claim": [
               {
-                "location": "internal/reviewaudit/naming_effect.go:534",
+                "location": "internal/reviewaudit/naming_effect.go:533",
                 "text": "Передача локального объекта в helper до записи считается возможным выносом ссылки. Обход находит ссылку того же объявления между созданием и записывающей инструкцией, а проверка свежего объекта на строке 515 отказывает.",
                 "quote": "An intervening use may alias the instance or hand it to a mutator.",
                 "value": "nameAssignmentBindingIn(stmt, binding)",
@@ -41972,7 +42076,7 @@
             ],
             "purpose": [
               {
-                "location": "internal/reviewaudit/naming_effect.go:534",
+                "location": "internal/reviewaudit/naming_effect.go:533",
                 "text": "Объясняет, почему промежуточное использование закрывает статическую проверку свежего объекта."
               }
             ]
@@ -44226,7 +44330,7 @@
           "path": "internal/reviewaudit/naming_effect.go",
           "objects": [
             "internal/reviewaudit/naming_effect.go:372",
-            "internal/reviewaudit/naming_effect.go:528"
+            "internal/reviewaudit/naming_effect.go:527"
           ]
         },
         {
@@ -44519,7 +44623,7 @@
         "internal/reviewaudit/naming_binding.go:102",
         "internal/reviewaudit/naming_contract.go:88",
         "internal/reviewaudit/naming_effect.go:372",
-        "internal/reviewaudit/naming_effect.go:528",
+        "internal/reviewaudit/naming_effect.go:527",
         "internal/reviewaudit/naming_python_result.go:102",
         "internal/reviewaudit/naming_runtime_publication.go:22",
         "internal/reviewaudit/naming_runtime_publication.go:25",
@@ -44802,9 +44906,9 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_effect.go:528",
+          "object": "internal/reviewaudit/naming_effect.go:527",
           "symbol": "nameAssignmentBindingUsed",
-          "location": "internal/reviewaudit/naming_effect.go:528",
+          "location": "internal/reviewaudit/naming_effect.go:527",
           "comment_fragments": [
             "An intervening use may alias the instance or hand it to a mutator."
           ]

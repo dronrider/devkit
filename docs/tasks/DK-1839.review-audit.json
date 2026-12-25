@@ -19,8 +19,8 @@
     ]
   },
   "base_sha": "ce0d631d7c49c88c41535e15657b25ce09dd58f7",
-  "code_hash": "bf669255304d38f9e8526146c580a3a119510a5a750ab3b4e9aed530e8a96f48",
-  "head_sha": "bb8ffc9e362c4c4e3588bdb4770897f520180a4a",
+  "code_hash": "af3b692ca13a8428f5350784a2560548c68204ff5a54d132816363a354549238",
+  "head_sha": "331b1ed848015e40d2407660249ab2b227ad3580",
   "id": "DK-1839",
   "rules": [
     {
@@ -1462,7 +1462,7 @@
         },
         {
           "object": "Причина в частичном итоге",
-          "location": "kit/skills/review/audit_progress.py:47",
+          "location": "kit/skills/review/audit_progress.py:51",
           "observation": "Итог печатает объект, причину и следующее действие из актуального прогресса. Тесты с собранным taskctl прошли.",
           "result": "checked"
         },
@@ -5416,7 +5416,7 @@
               "word": "Failures",
               "meaning": "Отказы",
               "fact": "Код и причина передаются в частичный итог для неуспешных наблюдений.",
-              "location": "kit/skills/review/audit_progress.py:48",
+              "location": "kit/skills/review/audit_progress.py:52",
               "result": "checked"
             }
           ]
@@ -5461,7 +5461,7 @@
               "word": "Checks",
               "meaning": "Подпроверки",
               "fact": "Вывод описывает количество именно подпроверок с отказом.",
-              "location": "kit/skills/review/audit_progress.py:47",
+              "location": "kit/skills/review/audit_progress.py:51",
               "result": "checked"
             }
           ]
@@ -6382,9 +6382,9 @@
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:27#save_partial",
+          "object": "kit/skills/review/audit_progress.py:31#save_partial",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:27",
+          "location": "kit/skills/review/audit_progress.py:31",
           "result": "checked",
           "observation": "При прерывании готовит частичный итог аудита, записывает Markdown и возвращает путь сохранённого итога.",
           "symbol": "save_partial",
@@ -6393,22 +6393,22 @@
               "word": "save",
               "meaning": "сохранить отчёт",
               "fact": "os.replace публикует подготовленный временный файл по destination.",
-              "location": "kit/skills/review/audit_progress.py:79",
+              "location": "kit/skills/review/audit_progress.py:88",
               "result": "checked"
             },
             {
               "word": "partial",
               "meaning": "частичный итог",
               "fact": "Markdown объявляет остановку и неподтверждённое coverage, а в строке 72 выбирается отдельный путь .partial при существующем итоге.",
-              "location": "kit/skills/review/audit_progress.py:37",
+              "location": "kit/skills/review/audit_progress.py:41",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:86#run_queue",
+          "object": "kit/skills/review/audit_progress.py:94#run_queue",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:86",
+          "location": "kit/skills/review/audit_progress.py:94",
           "result": "checked",
           "observation": "Выполняет очередь отработки аудита по данным audit-progress, обновляет переданный latest и отдаёт исполнителю конкретное поручение. Завершается при принятом coverage или исключении.",
           "symbol": "run_queue",
@@ -6417,29 +6417,29 @@
               "word": "run",
               "meaning": "исполнить работу",
               "fact": "subprocess.run передаёт исполнителю JSON-поручение.",
-              "location": "kit/skills/review/audit_progress.py:153",
+              "location": "kit/skills/review/audit_progress.py:161",
               "result": "checked"
             },
             {
               "word": "queue",
               "meaning": "очередь поручений",
               "fact": "Проверенный next_file даёт очередное поручение по файлу. Остальные фазы относятся к перечню и итоговой странице.",
-              "location": "kit/skills/review/audit_progress.py:126",
+              "location": "kit/skills/review/audit_progress.py:134",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:86#run_queue",
+          "object": "kit/skills/review/audit_progress.py:94#run_queue",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:163",
+          "location": "kit/skills/review/audit_progress.py:171",
           "result": "not_applicable",
           "observation": "Единственный нормальный выход после успешной сверки coverage выполняет пустой return. Прикладный результат передаётся через обновлённый latest и выполняемые поручения."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:187#repair_state",
+          "object": "kit/skills/review/audit_progress.py:195#repair_state",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:187",
+          "location": "kit/skills/review/audit_progress.py:195",
           "result": "checked",
           "observation": "Строит локальный словарь подпроверок, которые доступны для отработки, со стадиями 0, 1 и 2. Исключает подпроверки с единственным блокером анализатора.",
           "symbol": "repair_state",
@@ -6448,29 +6448,29 @@
               "word": "repair",
               "meaning": "подпроверки, доступные для исправления",
               "fact": "Подпроверка, требующая только независимого наблюдения, удаляется из словаря.",
-              "location": "kit/skills/review/audit_progress.py:195",
+              "location": "kit/skills/review/audit_progress.py:203",
               "result": "checked"
             },
             {
               "word": "state",
               "meaning": "стадия подпроверки",
               "fact": "После выявления противоречия выставляется стадия 2, пропуск обозначен 0, исходный отказ обозначен 1.",
-              "location": "kit/skills/review/audit_progress.py:198",
+              "location": "kit/skills/review/audit_progress.py:206",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:187#repair_state",
+          "object": "kit/skills/review/audit_progress.py:195#repair_state",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:188",
+          "location": "kit/skills/review/audit_progress.py:196",
           "result": "not_applicable",
           "observation": "Функция читает goal, создаёт новый словарь state и правит только его. Входной goal и внешние файлы сохраняются."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:187#repair_state",
+          "object": "kit/skills/review/audit_progress.py:195#repair_state",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:199",
+          "location": "kit/skills/review/audit_progress.py:207",
           "result": "checked",
           "observation": "Возвращает state, словарь со строковыми ключами и целыми значениями. Ключи охватывают пропуски и отказы, значение кодирует стадию, а отказ только анализатора пропущен. next_repair читает непустой словарь и передаёт его для сравнения продвижения.",
           "object_comparison": {
@@ -6479,7 +6479,7 @@
               "state"
             ],
             "actual": "state",
-            "actual_at": "kit/skills/review/audit_progress.py:199",
+            "actual_at": "kit/skills/review/audit_progress.py:207",
             "proof": {
               "expression": "state",
               "words": [
@@ -6487,7 +6487,7 @@
                   "word": "repair",
                   "role": "context",
                   "fact": {
-                    "location": "kit/skills/review/audit_progress.py:199",
+                    "location": "kit/skills/review/audit_progress.py:207",
                     "quote": "return state",
                     "value": "state",
                     "text": "В state остаются только доступные для отработки подпроверки: ограничение анализатора исключается в строках с 194 по 196."
@@ -6497,7 +6497,7 @@
                   "word": "state",
                   "role": "object",
                   "fact": {
-                    "location": "kit/skills/review/audit_progress.py:199",
+                    "location": "kit/skills/review/audit_progress.py:207",
                     "quote": "return state",
                     "value": "state",
                     "text": "Словарь хранит стадии 0, 1 и 2 по подпроверкам, как определено в строках с 188 по 198."
@@ -6509,12 +6509,12 @@
           "result_evidence": {
             "word": "state",
             "returned": "state (dict[str, int] с кодами стадии 0, 1, 2)",
-            "return_at": "kit/skills/review/audit_progress.py:199",
+            "return_at": "kit/skills/review/audit_progress.py:207",
             "consumer": "В next_repair значение checks отбрасывается при пустом словаре, иначе попадает в candidates.",
-            "consumer_at": "kit/skills/review/audit_progress.py:174",
+            "consumer_at": "kit/skills/review/audit_progress.py:182",
             "flow": {
-              "caller": "kit/skills/review/audit_progress.py:168",
-              "call_at": "kit/skills/review/audit_progress.py:173",
+              "caller": "kit/skills/review/audit_progress.py:176",
+              "call_at": "kit/skills/review/audit_progress.py:181",
               "value": "checks",
               "consumer": "",
               "use_expression": "checks"
@@ -6522,9 +6522,9 @@
           }
         },
         {
-          "object": "kit/skills/review/audit_progress.py:222#stalled_files_error",
+          "object": "kit/skills/review/audit_progress.py:230#stalled_files_error",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:222",
+          "location": "kit/skills/review/audit_progress.py:230",
           "result": "checked",
           "observation": "Формирует RuntimeError для остановившейся очереди. Открытые файлы входят в JSON диагностики, а независимое наблюдение отдельно отражается в причине при ограничении анализатора.",
           "symbol": "stalled_files_error",
@@ -6533,36 +6533,36 @@
               "word": "stalled",
               "meaning": "без продвижения",
               "fact": "Причина начинается с «нет прогресса по незакрытым файлам».",
-              "location": "kit/skills/review/audit_progress.py:225",
+              "location": "kit/skills/review/audit_progress.py:233",
               "result": "checked"
             },
             {
               "word": "files",
               "meaning": "область остановки, открытые файлы очереди",
               "fact": "Файлы из аргумента попадают в ключ open_files сформированной диагностики.",
-              "location": "kit/skills/review/audit_progress.py:223",
+              "location": "kit/skills/review/audit_progress.py:231",
               "result": "checked"
             },
             {
               "word": "error",
               "meaning": "возвращаемое исключение",
               "fact": "Возвращает экземпляр RuntimeError, который вызывающий выбрасывает через raise в строке 139.",
-              "location": "kit/skills/review/audit_progress.py:228",
+              "location": "kit/skills/review/audit_progress.py:236",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:222#stalled_files_error",
+          "object": "kit/skills/review/audit_progress.py:230#stalled_files_error",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:228",
+          "location": "kit/skills/review/audit_progress.py:236",
           "result": "not_applicable",
           "observation": "Строит локальный словарь и текст исключения. Преобразование json.dumps возвращает строку и не пишет внешние данные."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:27#latest",
+          "object": "kit/skills/review/audit_progress.py:31#latest",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:27",
+          "location": "kit/skills/review/audit_progress.py:31",
           "result": "checked",
           "observation": "Последний доступный снимок прогресса. При успешном чтении заменяется свежим JSON, при отказе локальная копия теряет верхнеуровневую диагностику отказов наблюдения.",
           "symbol": "latest",
@@ -6571,29 +6571,29 @@
               "word": "latest",
               "meaning": "Последний доступный снимок прогресса",
               "fact": "Последний доступный снимок прогресса. При успешном чтении заменяется свежим JSON, при отказе локальная копия теряет верхнеуровневую диагностику отказов наблюдения.",
-              "location": "kit/skills/review/audit_progress.py:69",
+              "location": "kit/skills/review/audit_progress.py:73",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:27#latest",
+          "object": "kit/skills/review/audit_progress.py:31#latest",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:27",
+          "location": "kit/skills/review/audit_progress.py:31",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:69."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:73."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:27#latest",
+          "object": "kit/skills/review/audit_progress.py:31#latest",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:27",
+          "location": "kit/skills/review/audit_progress.py:31",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:37#text",
+          "object": "kit/skills/review/audit_progress.py:41#text",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:37",
+          "location": "kit/skills/review/audit_progress.py:41",
           "result": "checked",
           "observation": "Фрагменты Markdown-итога. Соединяются переводами строки и пишутся во временный файл.",
           "symbol": "text",
@@ -6602,29 +6602,29 @@
               "word": "text",
               "meaning": "Фрагменты Markdown-итога",
               "fact": "Фрагменты Markdown-итога. Соединяются переводами строки и пишутся во временный файл.",
-              "location": "kit/skills/review/audit_progress.py:78",
+              "location": "kit/skills/review/audit_progress.py:87",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:37#text",
+          "object": "kit/skills/review/audit_progress.py:41#text",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:37",
+          "location": "kit/skills/review/audit_progress.py:41",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:78."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:87."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:37#text",
+          "object": "kit/skills/review/audit_progress.py:41#text",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:37",
+          "location": "kit/skills/review/audit_progress.py:41",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:48#failure",
+          "object": "kit/skills/review/audit_progress.py:52#failure",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:48",
+          "location": "kit/skills/review/audit_progress.py:52",
           "result": "checked",
           "observation": "Один отказ независимого наблюдения. Из записи берутся правило, объяснение и следующий шаг.",
           "symbol": "failure",
@@ -6633,29 +6633,29 @@
               "word": "failure",
               "meaning": "Один отказ независимого наблюдения",
               "fact": "Один отказ независимого наблюдения. Из записи берутся правило, объяснение и следующий шаг.",
-              "location": "kit/skills/review/audit_progress.py:50",
+              "location": "kit/skills/review/audit_progress.py:54",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:48#failure",
+          "object": "kit/skills/review/audit_progress.py:52#failure",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:48",
+          "location": "kit/skills/review/audit_progress.py:52",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:50."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:54."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:48#failure",
+          "object": "kit/skills/review/audit_progress.py:52#failure",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:48",
+          "location": "kit/skills/review/audit_progress.py:52",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:49#target",
+          "object": "kit/skills/review/audit_progress.py:53#target",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:49",
+          "location": "kit/skills/review/audit_progress.py:53",
           "result": "checked",
           "observation": "Одна затронутая отказом цель аудита. Используются ключ объекта и идентификатор подпроверки.",
           "symbol": "target",
@@ -6664,29 +6664,29 @@
               "word": "target",
               "meaning": "Одна затронутая отказом цель аудита",
               "fact": "Одна затронутая отказом цель аудита. Используются ключ объекта и идентификатор подпроверки.",
-              "location": "kit/skills/review/audit_progress.py:50",
+              "location": "kit/skills/review/audit_progress.py:54",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:49#target",
+          "object": "kit/skills/review/audit_progress.py:53#target",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:49",
+          "location": "kit/skills/review/audit_progress.py:53",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:50."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:54."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:49#target",
+          "object": "kit/skills/review/audit_progress.py:53#target",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:49",
+          "location": "kit/skills/review/audit_progress.py:53",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:104#files",
+          "object": "kit/skills/review/audit_progress.py:112#files",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:104",
+          "location": "kit/skills/review/audit_progress.py:112",
           "result": "checked",
           "observation": "Открытые файлы из снимка audit-progress. Цикл выбирает отработку с целью, доступной исполнителю.",
           "symbol": "files",
@@ -6695,29 +6695,29 @@
               "word": "files",
               "meaning": "Открытые файлы из снимка audit-progress",
               "fact": "Открытые файлы из снимка audit-progress. Цикл выбирает отработку с целью, доступной исполнителю.",
-              "location": "kit/skills/review/audit_progress.py:106",
+              "location": "kit/skills/review/audit_progress.py:114",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:104#files",
+          "object": "kit/skills/review/audit_progress.py:112#files",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:104",
+          "location": "kit/skills/review/audit_progress.py:112",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:106."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:114."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:104#files",
+          "object": "kit/skills/review/audit_progress.py:112#files",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:104",
+          "location": "kit/skills/review/audit_progress.py:112",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:105#next_file",
+          "object": "kit/skills/review/audit_progress.py:113#next_file",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:105",
+          "location": "kit/skills/review/audit_progress.py:113",
           "result": "checked",
           "observation": "Следующее файловое поручение. Содержит данные выбранного файла и доступные к отработке цели.",
           "symbol": "next_file",
@@ -6726,36 +6726,36 @@
               "word": "next",
               "meaning": "следующее поручение",
               "fact": "Отбирается первый ещё не посещённый файл с доступной работой.",
-              "location": "kit/skills/review/audit_progress.py:112",
+              "location": "kit/skills/review/audit_progress.py:120",
               "result": "checked"
             },
             {
               "word": "file",
               "meaning": "файловый объект очереди",
               "fact": "Путь файла задаёт предмет выдаваемой фазы file.",
-              "location": "kit/skills/review/audit_progress.py:128",
+              "location": "kit/skills/review/audit_progress.py:136",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:105#next_file",
+          "object": "kit/skills/review/audit_progress.py:113#next_file",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:105",
+          "location": "kit/skills/review/audit_progress.py:113",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:128."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:136."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:105#next_file",
+          "object": "kit/skills/review/audit_progress.py:113#next_file",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:105",
+          "location": "kit/skills/review/audit_progress.py:113",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:109#goals",
+          "object": "kit/skills/review/audit_progress.py:117#goals",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:109",
+          "location": "kit/skills/review/audit_progress.py:117",
           "result": "checked",
           "observation": "Цели файла, для которых repair_state оставляет хотя бы одну подпроверку. В поручение попадает именно отфильтрованный список.",
           "symbol": "goals",
@@ -6764,29 +6764,29 @@
               "word": "goals",
               "meaning": "Цели файла, для которых repair_state оставляет хотя бы одну подпроверку",
               "fact": "Цели файла, для которых repair_state оставляет хотя бы одну подпроверку. В поручение попадает именно отфильтрованный список.",
-              "location": "kit/skills/review/audit_progress.py:111",
+              "location": "kit/skills/review/audit_progress.py:119",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:109#goals",
+          "object": "kit/skills/review/audit_progress.py:117#goals",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:109",
+          "location": "kit/skills/review/audit_progress.py:117",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:111."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:119."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:109#goals",
+          "object": "kit/skills/review/audit_progress.py:117#goals",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:109",
+          "location": "kit/skills/review/audit_progress.py:117",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:109#goal",
+          "object": "kit/skills/review/audit_progress.py:117#goal",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:109",
+          "location": "kit/skills/review/audit_progress.py:117",
           "result": "checked",
           "observation": "Одна цель аудита из файла. Выражение оставляет её при непустом состоянии исправления.",
           "symbol": "goal",
@@ -6795,29 +6795,29 @@
               "word": "goal",
               "meaning": "Одна цель аудита из файла",
               "fact": "Одна цель аудита из файла. Выражение оставляет её при непустом состоянии исправления.",
-              "location": "kit/skills/review/audit_progress.py:109",
+              "location": "kit/skills/review/audit_progress.py:117",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:109#goal",
+          "object": "kit/skills/review/audit_progress.py:117#goal",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:109",
+          "location": "kit/skills/review/audit_progress.py:117",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:109."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:117."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:109#goal",
+          "object": "kit/skills/review/audit_progress.py:117#goal",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:109",
+          "location": "kit/skills/review/audit_progress.py:117",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:188#state",
+          "object": "kit/skills/review/audit_progress.py:196#state",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:188",
+          "location": "kit/skills/review/audit_progress.py:196",
           "result": "checked",
           "observation": "Стадии отрабатываемых подпроверок. Возвращается локальный словарь отметок прогресса.",
           "symbol": "state",
@@ -6826,29 +6826,29 @@
               "word": "state",
               "meaning": "Стадии отрабатываемых подпроверок",
               "fact": "Стадии отрабатываемых подпроверок. Возвращается локальный словарь отметок прогресса.",
-              "location": "kit/skills/review/audit_progress.py:199",
+              "location": "kit/skills/review/audit_progress.py:207",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:188#state",
+          "object": "kit/skills/review/audit_progress.py:196#state",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:188",
+          "location": "kit/skills/review/audit_progress.py:196",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:199."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:207."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:188#state",
+          "object": "kit/skills/review/audit_progress.py:196#state",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:188",
+          "location": "kit/skills/review/audit_progress.py:196",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:191#check",
+          "object": "kit/skills/review/audit_progress.py:199#check",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:191",
+          "location": "kit/skills/review/audit_progress.py:199",
           "result": "checked",
           "observation": "Ключ отклонённой подпроверки. При единственной стадии analyzer по нему исключается работа.",
           "symbol": "check",
@@ -6857,29 +6857,29 @@
               "word": "check",
               "meaning": "Ключ отклонённой подпроверки",
               "fact": "Ключ отклонённой подпроверки. При единственной стадии analyzer по нему исключается работа.",
-              "location": "kit/skills/review/audit_progress.py:196",
+              "location": "kit/skills/review/audit_progress.py:204",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:191#check",
+          "object": "kit/skills/review/audit_progress.py:199#check",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:191",
+          "location": "kit/skills/review/audit_progress.py:199",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:196."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:204."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:191#check",
+          "object": "kit/skills/review/audit_progress.py:199#check",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:191",
+          "location": "kit/skills/review/audit_progress.py:199",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:194#stages",
+          "object": "kit/skills/review/audit_progress.py:202#stages",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:194",
+          "location": "kit/skills/review/audit_progress.py:202",
           "result": "checked",
           "observation": "Множество стадий блокеров одной подпроверки. conclusion означает более позднюю стадию, а единственная analyzer исключает подпроверку.",
           "symbol": "stages",
@@ -6888,29 +6888,29 @@
               "word": "stages",
               "meaning": "Множество стадий блокеров одной подпроверки",
               "fact": "Множество стадий блокеров одной подпроверки. conclusion означает более позднюю стадию, а единственная analyzer исключает подпроверку.",
-              "location": "kit/skills/review/audit_progress.py:197",
+              "location": "kit/skills/review/audit_progress.py:205",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:194#stages",
+          "object": "kit/skills/review/audit_progress.py:202#stages",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:194",
+          "location": "kit/skills/review/audit_progress.py:202",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:197."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:205."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:194#stages",
+          "object": "kit/skills/review/audit_progress.py:202#stages",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:194",
+          "location": "kit/skills/review/audit_progress.py:202",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:194#b",
+          "object": "kit/skills/review/audit_progress.py:202#b",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:194",
+          "location": "kit/skills/review/audit_progress.py:202",
           "result": "checked",
           "observation": "Один блокер текущей цели. Читаются поля check и stage, имя употребляется в коротком выражении генератора.",
           "symbol": "b",
@@ -6919,29 +6919,29 @@
               "word": "b",
               "meaning": "Один блокер текущей цели",
               "fact": "Один блокер текущей цели. Читаются поля check и stage, имя употребляется в коротком выражении генератора.",
-              "location": "kit/skills/review/audit_progress.py:194",
+              "location": "kit/skills/review/audit_progress.py:202",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:194#b",
+          "object": "kit/skills/review/audit_progress.py:202#b",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:194",
+          "location": "kit/skills/review/audit_progress.py:202",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:194."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:202."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:194#b",
+          "object": "kit/skills/review/audit_progress.py:202#b",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:194",
+          "location": "kit/skills/review/audit_progress.py:202",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:223#diagnostic",
+          "object": "kit/skills/review/audit_progress.py:231#diagnostic",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:223",
+          "location": "kit/skills/review/audit_progress.py:231",
           "result": "checked",
           "observation": "Структурная диагностика необработанных файлов, общих замечаний и целей без файла. Сериализуется в диагностический текст исключения.",
           "symbol": "diagnostic",
@@ -6950,29 +6950,29 @@
               "word": "diagnostic",
               "meaning": "Структурная диагностика необработанных файлов, общих замечаний и целей без файла",
               "fact": "Структурная диагностика необработанных файлов, общих замечаний и целей без файла. Сериализуется в диагностический текст исключения.",
-              "location": "kit/skills/review/audit_progress.py:228",
+              "location": "kit/skills/review/audit_progress.py:236",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:223#diagnostic",
+          "object": "kit/skills/review/audit_progress.py:231#diagnostic",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:223",
+          "location": "kit/skills/review/audit_progress.py:231",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:228."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:236."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:223#diagnostic",
+          "object": "kit/skills/review/audit_progress.py:231#diagnostic",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:223",
+          "location": "kit/skills/review/audit_progress.py:231",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:225#reason",
+          "object": "kit/skills/review/audit_progress.py:233#reason",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress.py:225",
+          "location": "kit/skills/review/audit_progress.py:233",
           "result": "checked",
           "observation": "Текстовая причина остановки очереди. В особом случае дополняется требованием независимого наблюдения.",
           "symbol": "reason",
@@ -6981,22 +6981,22 @@
               "word": "reason",
               "meaning": "Текстовая причина остановки очереди",
               "fact": "Текстовая причина остановки очереди. В особом случае дополняется требованием независимого наблюдения.",
-              "location": "kit/skills/review/audit_progress.py:228",
+              "location": "kit/skills/review/audit_progress.py:236",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress.py:225#reason",
+          "object": "kit/skills/review/audit_progress.py:233#reason",
           "check": "result",
-          "location": "kit/skills/review/audit_progress.py:225",
+          "location": "kit/skills/review/audit_progress.py:233",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:228."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress.py:236."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:225#reason",
+          "object": "kit/skills/review/audit_progress.py:233#reason",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:225",
+          "location": "kit/skills/review/audit_progress.py:233",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
@@ -9740,43 +9740,27 @@
           }
         },
         {
-          "object": "kit/skills/review/audit_progress.py:27#save_partial",
+          "object": "kit/skills/review/audit_progress.py:31#save_partial",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:79",
           "result": "pending",
-          "kind": "contract",
-          "observation": "Markdown записывается во временный файл и публикуется через os.replace. Нужна проверка переноса записи на вычисленный путь.",
-          "heading": "### Открытые подпроверки имён",
+          "location": "kit/skills/review/audit_progress.py:77",
+          "observation": "Какая проверяемая форма свяжет вызов write_partial_summary, атомарную публикацию и чтение частичного итога?",
           "facts": {
             "question": [
               {
-                "location": "kit/skills/review/audit_progress.py:79",
-                "text": "Какая проверяемая форма связывает temporary, destination и фактическое чтение частичного итога?"
+                "location": "kit/skills/review/audit_progress.py:77",
+                "text": "Какая проверяемая форма свяжет вызов write_partial_summary, атомарную публикацию и чтение частичного итога?",
+                "value": "write_partial_summary"
               }
             ]
-          }
+          },
+          "kind": "flow",
+          "heading": "### Открытые подпроверки имён"
         },
         {
-          "object": "kit/skills/review/audit_progress.py:27#save_partial",
-          "check": "result",
-          "location": "kit/skills/review/audit_progress.py:83",
-          "result": "pending",
-          "kind": "contract",
-          "observation": "Сборка bb8ffc9e3 подтвердила через audit-record связь destination на kit/skills/review/audit_progress.py:83 с выражением f\"Частичный итог сохранён: {saved}\" на kit/skills/review/audit_progress.py:21. Установленная сборка завершает эту проверку отказом анализатора. Запись ждёт выпущенной версии с исправлением.",
-          "heading": "### Открытые подпроверки имён",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress.py:83",
-                "text": "Подтверждает ли выпущенный валидатор сохранённую связь выражения возврата и потребителя после установки исправления?"
-              }
-            ]
-          }
-        },
-        {
-          "object": "kit/skills/review/audit_progress.py:86#run_queue",
+          "object": "kit/skills/review/audit_progress.py:94#run_queue",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:103",
+          "location": "kit/skills/review/audit_progress.py:111",
           "result": "pending",
           "kind": "contract",
           "observation": "Функция обновляет переданный словарь последним снимком, а выполнение поручения делегирует внешней команде. Текущая форма доказательства не покрывает этот путь.",
@@ -9784,25 +9768,8 @@
           "facts": {
             "question": [
               {
-                "location": "kit/skills/review/audit_progress.py:103",
+                "location": "kit/skills/review/audit_progress.py:111",
                 "text": "Как подтвердить обновление latest и его чтение при сохранении частичного итога?"
-              }
-            ]
-          }
-        },
-        {
-          "object": "kit/skills/review/audit_progress.py:222#stalled_files_error",
-          "check": "result",
-          "location": "kit/skills/review/audit_progress.py:228",
-          "result": "pending",
-          "kind": "contract",
-          "observation": "Сборка bb8ffc9e3 подтвердила через audit-record связь RuntimeError(reason + \"\\n\" + json.dumps(diagnostic, ensure_ascii=False, indent=2)) на kit/skills/review/audit_progress.py:228 с выражением stalled_files_error(progress, files) на kit/skills/review/audit_progress.py:139. Установленная сборка завершает эту проверку отказом анализатора. Запись ждёт выпущенной версии с исправлением.",
-          "heading": "### Открытые подпроверки имён",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress.py:228",
-                "text": "Подтверждает ли выпущенный валидатор сохранённую связь выражения возврата и потребителя после установки исправления?"
               }
             ]
           }
@@ -35053,35 +35020,35 @@
               "word": "Test",
               "meaning": "тест",
               "fact": "Таблица приводит разные сценарии к проверке ожидаемого ответа.",
-              "location": "internal/reviewaudit/naming_python_result_test.go:292",
+              "location": "internal/reviewaudit/naming_python_result_test.go:299",
               "result": "checked"
             },
             {
               "word": "Name",
               "meaning": "имя",
               "fact": "Штатная проверка рассматривает имя produce_value.",
-              "location": "internal/reviewaudit/naming_python_result_test.go:292",
+              "location": "internal/reviewaudit/naming_python_result_test.go:299",
               "result": "checked"
             },
             {
               "word": "Python",
               "meaning": "Python",
               "fact": "Исходник Python записывается в producer.py.",
-              "location": "internal/reviewaudit/naming_python_result_test.go:242",
+              "location": "internal/reviewaudit/naming_python_result_test.go:249",
               "result": "checked"
             },
             {
               "word": "Result",
               "meaning": "результат",
               "fact": "Доказательство передаёт ожидаемый результат функции.",
-              "location": "internal/reviewaudit/naming_python_result_test.go:292",
+              "location": "internal/reviewaudit/naming_python_result_test.go:299",
               "result": "checked"
             },
             {
               "word": "Flow",
               "meaning": "поток",
               "fact": "Наблюдаемое использование привязано к координате вызова и месту чтения.",
-              "location": "internal/reviewaudit/naming_python_result_test.go:292",
+              "location": "internal/reviewaudit/naming_python_result_test.go:299",
               "result": "checked"
             }
           ]
@@ -35176,7 +35143,7 @@
             },
             "calls": [
               {
-                "at": "internal/reviewaudit/naming_python_result_test.go:242",
+                "at": "internal/reviewaudit/naming_python_result_test.go:249",
                 "declaration": "internal/reviewaudit/audit_test.go:16",
                 "bindings": [
                   {
@@ -35195,6 +35162,218 @@
               }
             ]
           }
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:26#publish_partial_summary",
+          "check": "meaning",
+          "result": "checked",
+          "location": "kit/skills/review/audit_progress.py:26",
+          "symbol": "publish_partial_summary",
+          "observation": "Сохраняет частичный итог и сообщает его путь в stderr.",
+          "word_checks": [
+            {
+              "word": "publish",
+              "meaning": "публикация результата",
+              "fact": "Путь сохранённого отчёта выводится в stderr.",
+              "location": "kit/skills/review/audit_progress.py:28",
+              "result": "checked"
+            },
+            {
+              "word": "partial",
+              "meaning": "частичный результат",
+              "fact": "Сохранение поручено функции, получающей последний снимок и исход остановки.",
+              "location": "kit/skills/review/audit_progress.py:27",
+              "result": "checked"
+            },
+            {
+              "word": "summary",
+              "meaning": "итог ревью",
+              "fact": "Для частичного результата формируется отдельный итог Markdown.",
+              "location": "kit/skills/review/audit_progress.py:45",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:26#publish_partial_summary",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "kit/skills/review/audit_progress.py:28",
+          "observation": "Функция выполняет эффект и завершает вызов без явного возвращаемого значения."
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:26#publish_partial_summary",
+          "check": "writes",
+          "result": "pending",
+          "location": "kit/skills/review/audit_progress.py:28",
+          "observation": "Какая проверяемая форма свяжет путь saved из делегированного сохранения с публикацией пути в stderr?",
+          "facts": {
+            "question": [
+              {
+                "location": "kit/skills/review/audit_progress.py:28",
+                "text": "Какая проверяемая форма свяжет путь saved из делегированного сохранения с публикацией пути в stderr?",
+                "value": "saved"
+              }
+            ]
+          },
+          "kind": "flow",
+          "heading": "### Открытые подпроверки имён"
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:81#write_partial_summary",
+          "check": "meaning",
+          "result": "checked",
+          "location": "kit/skills/review/audit_progress.py:81",
+          "symbol": "write_partial_summary",
+          "observation": "Пишет частичный итог во временный файл и переносит его на выбранный путь.",
+          "word_checks": [
+            {
+              "word": "write",
+              "meaning": "файловая запись",
+              "fact": "Текст записывается в файловый дескриптор временного файла.",
+              "location": "kit/skills/review/audit_progress.py:87",
+              "result": "checked"
+            },
+            {
+              "word": "partial",
+              "meaning": "частичный путь",
+              "fact": "Входной путь выбирается при существовании основного итога.",
+              "location": "kit/skills/review/audit_progress.py:76",
+              "result": "checked"
+            },
+            {
+              "word": "summary",
+              "meaning": "итог ревью",
+              "fact": "Записанный Markdown читается регрессионным тестом по пути частичного итога.",
+              "location": "kit/skills/review/audit_progress_test.py:154",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:81#write_partial_summary",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "kit/skills/review/audit_progress.py:88",
+          "observation": "Функция выполняет эффект и завершает вызов без явного возвращаемого значения."
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:81#write_partial_summary",
+          "check": "writes",
+          "result": "pending",
+          "location": "kit/skills/review/audit_progress.py:88",
+          "observation": "Какая проверяемая форма свяжет destination в os.replace и последующее чтение опубликованного Markdown?",
+          "facts": {
+            "question": [
+              {
+                "location": "kit/skills/review/audit_progress.py:88",
+                "text": "Какая проверяемая форма свяжет destination в os.replace и последующее чтение опубликованного Markdown?",
+                "value": "destination"
+              }
+            ]
+          },
+          "kind": "flow",
+          "heading": "### Открытые подпроверки имён"
+        },
+        {
+          "object": "internal/reviewaudit/naming_assignment_handler.go:283#handlerMuxUse",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_assignment_handler.go:285",
+          "observation": "Возврат false при недостатке родительских узлов. Вызов сохраняет предикат допустимого обращения к ServeMux в valid, тело обхода возвращает его после выбора ветви.",
+          "result_evidence": {
+            "word": "Use",
+            "returned": "false",
+            "return_at": "internal/reviewaudit/naming_assignment_handler.go:285",
+            "consumer": "Возврат false при недостатке родительских узлов. Вызов сохраняет предикат допустимого обращения к ServeMux в valid, тело обхода возвращает его после выбора ветви.",
+            "consumer_at": "internal/reviewaudit/naming_assignment_handler.go:269",
+            "facts": [
+              {
+                "location": "internal/reviewaudit/naming_assignment_handler.go:269",
+                "quote": "valid = handlerMuxUse(node, parents)",
+                "text": "Возврат false при недостатке родительских узлов. Вызов сохраняет предикат допустимого обращения к ServeMux в valid, тело обхода возвращает его после выбора ветви."
+              }
+            ]
+          },
+          "object_comparison": {
+            "expected": [
+              "handler",
+              "Mux",
+              "Use"
+            ],
+            "actual": "false",
+            "actual_at": "internal/reviewaudit/naming_assignment_handler.go:285",
+            "proof": {
+              "expression": "false",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "handler",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_assignment_handler.go:285",
+                    "quote": "return false",
+                    "value": "false",
+                    "text": "Возврат false при недостатке родительских узлов. Вызов сохраняет предикат допустимого обращения к ServeMux в valid, тело обхода возвращает его после выбора ветви."
+                  }
+                },
+                {
+                  "word": "Mux",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_assignment_handler.go:285",
+                    "quote": "return false",
+                    "value": "false",
+                    "text": "Возврат false при недостатке родительских узлов. Вызов сохраняет предикат допустимого обращения к ServeMux в valid, тело обхода возвращает его после выбора ветви."
+                  }
+                },
+                {
+                  "word": "Use",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_assignment_handler.go:285",
+                    "quote": "return false",
+                    "value": "false",
+                    "text": "Возврат false при недостатке родительских узлов. Вызов сохраняет предикат допустимого обращения к ServeMux в valid, тело обхода возвращает его после выбора ветви."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:31#save_partial",
+          "check": "result",
+          "result": "pending",
+          "location": "kit/skills/review/audit_progress.py:78",
+          "observation": "Подтвердит ли установленная после выката DK-1846 сборка связь return destination с f-строкой на этом снимке?",
+          "facts": {
+            "question": [
+              {
+                "location": "kit/skills/review/audit_progress.py:78",
+                "text": "Подтвердит ли установленная после выката DK-1846 сборка связь return destination с f-строкой на этом снимке?"
+              }
+            ]
+          },
+          "kind": "contract",
+          "heading": "### Открытые подпроверки имён"
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:230#stalled_files_error",
+          "check": "result",
+          "result": "pending",
+          "location": "kit/skills/review/audit_progress.py:236",
+          "observation": "Подтвердит ли установленная после выката DK-1846 сборка передачу RuntimeError оператору raise на этом снимке?",
+          "facts": {
+            "question": [
+              {
+                "location": "kit/skills/review/audit_progress.py:236",
+                "text": "Подтвердит ли установленная после выката DK-1846 сборка передачу RuntimeError оператору raise на этом снимке?"
+              }
+            ]
+          },
+          "kind": "contract",
+          "heading": "### Открытые подпроверки имён"
         }
       ],
       "files": [
@@ -35660,24 +35839,26 @@
         {
           "path": "kit/skills/review/audit_progress.py",
           "objects": [
-            "kit/skills/review/audit_progress.py:27#save_partial",
-            "kit/skills/review/audit_progress.py:86#run_queue",
-            "kit/skills/review/audit_progress.py:187#repair_state",
-            "kit/skills/review/audit_progress.py:222#stalled_files_error",
-            "kit/skills/review/audit_progress.py:27#latest",
-            "kit/skills/review/audit_progress.py:37#text",
-            "kit/skills/review/audit_progress.py:48#failure",
-            "kit/skills/review/audit_progress.py:49#target",
-            "kit/skills/review/audit_progress.py:104#files",
-            "kit/skills/review/audit_progress.py:105#next_file",
-            "kit/skills/review/audit_progress.py:109#goals",
-            "kit/skills/review/audit_progress.py:109#goal",
-            "kit/skills/review/audit_progress.py:188#state",
-            "kit/skills/review/audit_progress.py:191#check",
-            "kit/skills/review/audit_progress.py:194#stages",
-            "kit/skills/review/audit_progress.py:194#b",
-            "kit/skills/review/audit_progress.py:223#diagnostic",
-            "kit/skills/review/audit_progress.py:225#reason"
+            "kit/skills/review/audit_progress.py:31#save_partial",
+            "kit/skills/review/audit_progress.py:94#run_queue",
+            "kit/skills/review/audit_progress.py:195#repair_state",
+            "kit/skills/review/audit_progress.py:230#stalled_files_error",
+            "kit/skills/review/audit_progress.py:31#latest",
+            "kit/skills/review/audit_progress.py:41#text",
+            "kit/skills/review/audit_progress.py:52#failure",
+            "kit/skills/review/audit_progress.py:53#target",
+            "kit/skills/review/audit_progress.py:112#files",
+            "kit/skills/review/audit_progress.py:113#next_file",
+            "kit/skills/review/audit_progress.py:117#goals",
+            "kit/skills/review/audit_progress.py:117#goal",
+            "kit/skills/review/audit_progress.py:196#state",
+            "kit/skills/review/audit_progress.py:199#check",
+            "kit/skills/review/audit_progress.py:202#stages",
+            "kit/skills/review/audit_progress.py:202#b",
+            "kit/skills/review/audit_progress.py:231#diagnostic",
+            "kit/skills/review/audit_progress.py:233#reason",
+            "kit/skills/review/audit_progress.py:26#publish_partial_summary",
+            "kit/skills/review/audit_progress.py:81#write_partial_summary"
           ]
         },
         {
@@ -35954,6 +36135,7 @@
         "internal/reviewaudit/naming_hardlink_test.go:160#TestNameHardLinkCannotBeMarkedNotApplicable",
         "internal/reviewaudit/naming_hardlink_test.go:189#TestNameHardLinkBatchCannotReplaceRuntimeObservation",
         "internal/reviewaudit/naming_proof.go:37#checkNameObjectProof",
+        "internal/reviewaudit/naming_python_result_test.go:98#TestNamePythonResultFlow",
         "internal/reviewaudit/naming_runtime.go:67#checkNameRuntimeWrite",
         "internal/reviewaudit/naming_runtime_publication.go:55#runtimePayloadVersion",
         "internal/reviewaudit/naming_runtime_publication.go:63#readNameRuntimePublication",
@@ -36129,24 +36311,24 @@
         "internal/reviewaudit/progress.go:77#ObservationFailedChecks",
         "internal/taskstate/state.go:89#Code",
         "internal/taskstate/state.go:94#ObservationFailedChecks",
-        "kit/skills/review/audit_progress.py:27#save_partial",
-        "kit/skills/review/audit_progress.py:86#run_queue",
-        "kit/skills/review/audit_progress.py:187#repair_state",
-        "kit/skills/review/audit_progress.py:222#stalled_files_error",
-        "kit/skills/review/audit_progress.py:27#latest",
-        "kit/skills/review/audit_progress.py:37#text",
-        "kit/skills/review/audit_progress.py:48#failure",
-        "kit/skills/review/audit_progress.py:49#target",
-        "kit/skills/review/audit_progress.py:104#files",
-        "kit/skills/review/audit_progress.py:105#next_file",
-        "kit/skills/review/audit_progress.py:109#goals",
-        "kit/skills/review/audit_progress.py:109#goal",
-        "kit/skills/review/audit_progress.py:188#state",
-        "kit/skills/review/audit_progress.py:191#check",
-        "kit/skills/review/audit_progress.py:194#stages",
-        "kit/skills/review/audit_progress.py:194#b",
-        "kit/skills/review/audit_progress.py:223#diagnostic",
-        "kit/skills/review/audit_progress.py:225#reason",
+        "kit/skills/review/audit_progress.py:31#save_partial",
+        "kit/skills/review/audit_progress.py:94#run_queue",
+        "kit/skills/review/audit_progress.py:195#repair_state",
+        "kit/skills/review/audit_progress.py:230#stalled_files_error",
+        "kit/skills/review/audit_progress.py:31#latest",
+        "kit/skills/review/audit_progress.py:41#text",
+        "kit/skills/review/audit_progress.py:52#failure",
+        "kit/skills/review/audit_progress.py:53#target",
+        "kit/skills/review/audit_progress.py:112#files",
+        "kit/skills/review/audit_progress.py:113#next_file",
+        "kit/skills/review/audit_progress.py:117#goals",
+        "kit/skills/review/audit_progress.py:117#goal",
+        "kit/skills/review/audit_progress.py:196#state",
+        "kit/skills/review/audit_progress.py:199#check",
+        "kit/skills/review/audit_progress.py:202#stages",
+        "kit/skills/review/audit_progress.py:202#b",
+        "kit/skills/review/audit_progress.py:231#diagnostic",
+        "kit/skills/review/audit_progress.py:233#reason",
         "kit/skills/review/audit_progress_test.py:13#mock",
         "kit/skills/review/audit_progress_test.py:21#EXECUTOR",
         "kit/skills/review/audit_progress_test.py:133#test_partial_summary_includes_current_observation_failure",
@@ -36195,7 +36377,8 @@
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:30#el",
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:31#box",
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:37#title",
-        "internal/reviewaudit/naming_python_result_test.go:98#TestNamePythonResultFlow"
+        "kit/skills/review/audit_progress.py:26#publish_partial_summary",
+        "kit/skills/review/audit_progress.py:81#write_partial_summary"
       ],
       "reason": "Валидатор принял доступные доказательства в пакетах. Открытые цели требуют дальнейшей проверки.",
       "result": "pending",
@@ -39900,25 +40083,25 @@
         },
         {
           "object": "Промежуточный итог Python",
-          "location": "kit/skills/review/audit_progress.py:27",
+          "location": "kit/skills/review/audit_progress.py:31",
           "result": "checked",
           "observation": "taskctl, cwd, audit_id, request и summary определяют вызов прогресса. latest используется при отказе или заменяется свежим ответом. error входит в причину остановки."
         },
         {
           "object": "Очередь Python",
-          "location": "kit/skills/review/audit_progress.py:86",
+          "location": "kit/skills/review/audit_progress.py:94",
           "result": "checked",
           "observation": "taskctl, cwd, audit_id, request и summary определяют получение и сверку прогресса. executor запускается на строке 153, latest обновляется на строках 102-103 для потребителя save_partial."
         },
         {
           "object": "Состояние ремонта Python",
-          "location": "kit/skills/review/audit_progress.py:187",
+          "location": "kit/skills/review/audit_progress.py:195",
           "result": "checked",
           "observation": "goal поставляет списки пропущенных и отклонённых подпроверок и блокеры. Из сочетания формируется приоритет работы."
         },
         {
           "object": "Ошибка остановки Python",
-          "location": "kit/skills/review/audit_progress.py:222",
+          "location": "kit/skills/review/audit_progress.py:230",
           "result": "checked",
           "observation": "files сериализуется в диагностику, progress показывает issues, unassigned и необходимость независимого наблюдения."
         },
@@ -40048,7 +40231,7 @@
         },
         {
           "object": "NameProgress",
-          "location": "kit/skills/review/audit_progress.py:46",
+          "location": "kit/skills/review/audit_progress.py:50",
           "observation": "Счётчик и причины читаются частичным итогом и машинным потребителем. Прежние поля остаются определёнными для старых отчётов.",
           "result": "checked"
         },
@@ -41237,7 +41420,7 @@
         },
         {
           "object": "Частичный итог",
-          "location": "kit/skills/review/audit_progress.py:46",
+          "location": "kit/skills/review/audit_progress.py:50",
           "observation": "Используются существующие словари прогресса и сериализация JSON. Внешняя опция отсутствия поля обрабатывается стандартным fallback.",
           "result": "checked"
         }
@@ -43727,6 +43910,51 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_result.go:102",
+          "location": "internal/reviewaudit/naming_python_result.go:106",
+          "observation": "Комментарий задаёт пределы анализа использования результата и условного исполнения.",
+          "result": "checked",
+          "comment_quote": "pythonResultAST traces consumption of a result in parsed source.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/naming_python_result.go:92",
+                "text": "Аудит передаёт исходник и координаты AST-проверяющему. Вывод определяется проверкой выражения потребителя.",
+                "quote": "pythonResultAST traces consumption of a result in parsed source.",
+                "value": "pythonResultAST",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/naming_python_result.go:332",
+                "text": "Условия comprehension рассматриваются в consumes по его оператору. В visit импорт добавляется к локальному кортежу imports и остаётся в посещаемой ветви.",
+                "quote": "A branch keeps its own imports and a comprehension is handled at its enclosing statement.",
+                "value": "stmt.value",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/naming_python_result.go:331",
+                "text": "Для самостоятельного вызова второй элемент True запрещает считать результат самого внешнего вызова прочитанным. Поиск по его аргументам остаётся доступен.",
+                "quote": "A call used as an expression statement discards its own result while consuming its arguments.",
+                "value": "stmt.value",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/naming_python_result.go:487",
+                "text": "Синтаксическая проверка сначала собирает достижимые операторы. Условие с известным значением исключает мёртвую сторону, вызов рассматривается как потенциально нормально завершающийся.",
+                "quote": "Calls are examined on a possible normal path through the surrounding statements.",
+                "value": "sites",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/naming_python_result.go:102",
+                "text": "Фиксирует предположения, на которых держатся выводы о достижимости Python-потребителя."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -43855,7 +44083,9 @@
         },
         {
           "path": "internal/reviewaudit/naming_python_result.go",
-          "reason": "Комментарии встроенного анализатора поясняют перенос управления при finally и причину проверки единственной ветви except. Отрицательные сценарии проверяют обе границы."
+          "objects": [
+            "internal/reviewaudit/naming_python_result.go:102"
+          ]
         },
         {
           "path": "internal/reviewaudit/naming_python_result_test.go",
@@ -44130,6 +44360,7 @@
         "internal/reviewaudit/naming_contract.go:88",
         "internal/reviewaudit/naming_effect.go:372",
         "internal/reviewaudit/naming_effect.go:528",
+        "internal/reviewaudit/naming_python_result.go:102",
         "internal/reviewaudit/naming_runtime_publication.go:22",
         "internal/reviewaudit/naming_runtime_publication.go:25",
         "internal/reviewaudit/naming_runtime_publication.go:148",
@@ -44416,6 +44647,17 @@
           "location": "internal/reviewaudit/naming_effect.go:528",
           "comment_fragments": [
             "An intervening use may alias the instance or hand it to a mutator."
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_python_result.go:102",
+          "symbol": "",
+          "location": "internal/reviewaudit/naming_python_result.go:102",
+          "comment_fragments": [
+            "pythonResultAST traces consumption of a result in parsed source.",
+            "A branch keeps its own imports and a comprehension is handled at its enclosing statement.",
+            "A call used as an expression statement discards its own result while consuming its arguments.",
+            "Calls are examined on a possible normal path through the surrounding statements."
           ]
         },
         {

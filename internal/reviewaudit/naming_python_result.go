@@ -376,6 +376,16 @@ def fixed_arguments(function, call, unchanged):
     bound.update((kw.arg, kw.value) for kw in call.keywords if kw.arg not in posonly)
     return {name: value.value for name, value in bound.items() if name in unchanged and isinstance(value, ast.Constant)}
 
+def simple_binding_value(expression, bound):
+    if isinstance(expression, ast.Name):
+        return expression.id in bound
+    if isinstance(expression, ast.Constant):
+        return True
+    return (isinstance(expression, ast.Call)
+            and isinstance(expression.func, (ast.Name, ast.Attribute))
+            and all(isinstance(arg, (ast.Name, ast.Attribute, ast.Constant))
+                    for arg in [*expression.args, *(kw.value for kw in expression.keywords)]))
+
 def local_names_at(function, target):
     args = function.args
     parameters = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
@@ -391,7 +401,12 @@ def local_names_at(function, target):
                         return before(branch, bound)
                 return set()
             if isinstance(stmt, ast.Assign):
-                bound = bound | {expr.id for expr in stmt.targets if isinstance(expr, ast.Name)}
+                targets = {node.id for expr in stmt.targets for node in ast.walk(expr)
+                           if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)}
+                if len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name) and simple_binding_value(stmt.value, bound):
+                    bound = bound | targets
+                else:
+                    bound = bound - targets
             else:
                 bound = {name for name in bound if not any(binds(node, name) for node in scope_nodes((stmt,)))}
         return set()

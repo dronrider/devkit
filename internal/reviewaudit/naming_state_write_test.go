@@ -271,7 +271,7 @@ func (s *registry) cleanup(key string, expected *client) {
 	})
 }
 
-func TestNameStateWriteFollowsAddressOfLocalField(t *testing.T) {
+func TestNameStateWriteReadsFieldAfterPassingLocalAddress(t *testing.T) {
 	const code = `package sample
 type report struct {
  failures []string

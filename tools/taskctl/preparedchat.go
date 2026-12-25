@@ -250,7 +250,7 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 	return out, err
 }
 
-// Every successful receipt recovery follows the same publication path,
+// With -m, every recovered receipt follows the same publication path,
 // including a confirmation that completes concurrently with this answer.
 func recoverPreparedAnswer(root, anchor string, req draftproposal.ConfirmRequest, opts CommitOpts) (string, bool, error) {
 	out, err := preparedChatRepeated(root, req)

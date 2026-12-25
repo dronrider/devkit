@@ -95,8 +95,10 @@ func TestPreparedAnswerPublishesAppliedTasks(t *testing.T) {
 	gitOut(t, root, "add", "other")
 	opts := CommitOpts{Msg: "docs(tasks): XR-008 повтор", Push: true}
 	initial := gitOut(t, root, "rev-parse", "HEAD")
-	if _, err = cmdPreparedChatAnswer(root, source, input, CommitOpts{}); err != nil || gitOut(t, root, "rev-parse", "HEAD") != initial {
-		t.Fatalf("read-only: %v", err)
+	remoteBefore := gitOut(t, remote, "rev-parse", "main")
+	if receipt, err := cmdPreparedChatAnswer(root, source, input, CommitOpts{}); err != nil || !strings.Contains(receipt, `"repeated":true`) ||
+		gitOut(t, root, "rev-parse", "HEAD") != initial || gitOut(t, remote, "rev-parse", "main") != remoteBefore {
+		t.Fatalf("read-only replay: %s, %v", receipt, err)
 	}
 	for _, name := range []string{boardPath(root), taskFilePath(root, view.Assigned["first"]), draftPath(root, source), draftproposal.PreparedPath(root, source)} {
 		original, err := os.ReadFile(name)

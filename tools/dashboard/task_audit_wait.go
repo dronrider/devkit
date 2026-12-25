@@ -25,7 +25,7 @@ func (s *server) taskAuditWait(root, id string) *taskstate.AuditWaitStatus {
 	}
 	wait := state.Review.AuditWait
 	if head, ok := taskAuditTreeHead(root, wait.Tree); !ok || head != wait.Head || wait.Head == "" ||
-		!reviewaudit.ObservationWaitCurrent(wait.Tree, id, wait.Report) {
+		!reviewaudit.ObservationWaitCurrent(wait.Tree, id, wait.ReportDigest) {
 		return nil
 	}
 	return &wait.Status

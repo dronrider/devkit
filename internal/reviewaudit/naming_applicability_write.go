@@ -188,6 +188,8 @@ func (s *nameWriteScope) bindArguments(bindings nameWriteBindings, fields *ast.F
 	}
 }
 
+// check scans a block for external writes and updates bindings as assignments
+// and local closures change the provenance of its variables.
 func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameWriteBindings, ancestors []ast.Node) error {
 	if s.active[body] {
 		return nil
@@ -455,6 +457,8 @@ func (s *nameWriteScope) freshValue(bindings nameWriteBindings, expr ast.Expr, p
 	return false
 }
 
+// checkCall checks callees in the current bindings and queues deferred
+// closures for checking with their captured state.
 func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings nameWriteBindings, parents []ast.Node, delayed *[]nameWriteDelayedClosure) error {
 	argScope := parents
 	if len(parents) > 0 && nameDelayedCall(parents[len(parents)-1]) {

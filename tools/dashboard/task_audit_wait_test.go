@@ -53,7 +53,7 @@ func auditWaitFixture(t *testing.T, failed bool) (*testEnv, taskstate.AuditWait,
 		t.Fatal(err)
 	}
 	wait := taskstate.AuditWait{
-		Tree: tree, Head: head, Report: fmt.Sprintf("%x", sha256.Sum256(raw)),
+		Tree: tree, Head: head, ReportDigest: fmt.Sprintf("%x", sha256.Sum256(raw)),
 		Status: taskstate.AuditWaitStatus{
 			Rule: "STYLE-001", Object: "handler.go:17#publishResult", Check: "writes",
 			Reason: "Анализатору нужно независимое наблюдение публикации.",
@@ -89,7 +89,7 @@ func TestTaskAuditWaitDetail(t *testing.T) {
 		if resp.StatusCode != http.StatusOK || json.Unmarshal([]byte(raw), &detail) != nil {
 			t.Fatalf("экран задачи: %d %s", resp.StatusCode, raw)
 		}
-		if strings.Contains(raw, wait.Report) || strings.Contains(raw, wait.Tree) {
+		if strings.Contains(raw, wait.ReportDigest) || strings.Contains(raw, wait.Tree) {
 			t.Fatalf("экран задачи выдал служебное состояние: %s", raw)
 		}
 		return detail.Row.AuditWait

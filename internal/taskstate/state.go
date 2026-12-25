@@ -57,13 +57,13 @@ type ReviewRecovery struct {
 
 // ReviewObservationFailures contains the last unsuccessful attempts in one audit scope.
 type ReviewObservationFailures struct {
-	Tree   string                     `json:"tree"`
-	Head   string                     `json:"head"`
-	Report string                     `json:"report"`
-	Policy string                     `json:"policy"`
-	Scope  string                     `json:"scope"`
-	Items  []ReviewObservationFailure `json:"items"`
-	Status AuditWaitStatus            `json:"status"`
+	Tree         string                     `json:"tree"`
+	Head         string                     `json:"head"`
+	ReportDigest string                     `json:"report"`
+	PolicyStamp  string                     `json:"policy"`
+	Scope        string                     `json:"scope"`
+	Items        []ReviewObservationFailure `json:"items"`
+	Status       AuditWaitStatus            `json:"status"`
 }
 
 type ReviewObservationFailure struct {
@@ -74,10 +74,10 @@ type ReviewObservationFailure struct {
 
 // AuditWait ties the display to the snapshot that reached observer wait.
 type AuditWait struct {
-	Tree   string          `json:"tree"`
-	Head   string          `json:"head"`
-	Report string          `json:"report"`
-	Status AuditWaitStatus `json:"status"`
+	Tree         string          `json:"tree"`
+	Head         string          `json:"head"`
+	ReportDigest string          `json:"report"`
+	Status       AuditWaitStatus `json:"status"`
 }
 
 // AuditWaitStatus is the part of the wait state shown on the task screen.

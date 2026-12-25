@@ -281,7 +281,11 @@ func TestAgentctlAttestRecordsPublication(t *testing.T) {
 	if err != nil || len(targets) != 1 || targets[0].Observation != runtimeHardLinkObservation {
 		t.Fatalf("нет назначения публикации: %v, %v", targets, err)
 	}
+	original := encodeRuntimePacket(t, []Evidence{candidate})
 	entry, run := publicationFixturePacket(t, root, commit, candidate, cache)
+	if after := encodeRuntimePacket(t, []Evidence{candidate}); !bytes.Equal(original, after) {
+		t.Fatal("подготовка квитанции изменила исходную запись")
+	}
 	setPublicationPayload(t, entry, run)
 	runRuntimeFixtureCLI(t, root, path, publicationFixtureKey(t), commit, targets, []Evidence{entry}, false, "--required", "--object", entry.Object)
 	assertTargetCheck(t, Validate(root, path, "XR-1"), "")
@@ -358,8 +362,11 @@ func publicationFixturePacket(t *testing.T, root, commit string, entry Evidence,
 		Object: entry.Object, Declaration: "publication.go:3", At: entry.Location,
 		Call: "os.Link(temp, path)", Source: "temp", Destination: "path", Published: runs[0], Occupied: runs[1],
 		Expected: []string{"Path"}, Words: words}
-	entry.WriteEvidence.Value, entry.WriteEvidence.File = run.Source, nil
-	entry.ObjectComparison.Proof = &NameObjectProof{Expression: run.Call, Words: words, Runtime: &NameRuntimeProof{}}
+	write := *entry.WriteEvidence
+	write.Value, write.File = run.Source, nil
+	comparison := *entry.ObjectComparison
+	comparison.Proof = &NameObjectProof{Expression: run.Call, Words: words, Runtime: &NameRuntimeProof{}}
+	entry.WriteEvidence, entry.ObjectComparison = &write, &comparison
 	return entry, run
 }
 

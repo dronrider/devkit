@@ -66,11 +66,11 @@ func RecordObservationFailure(home, root, id, stamp string, target RuntimeTarget
 	policy := observerPolicyStamp(home)
 	snapshot := observationFailureScope(scope.snapshot)
 	failures := state.State.ObservationFailures
-	if failures == nil || failures.Tree != scope.root || failures.Scope != snapshot || failures.Policy != policy {
+	if failures == nil || failures.Tree != scope.root || failures.Scope != snapshot || failures.PolicyStamp != policy {
 		if code == "" {
 			return nil
 		}
-		failures = &taskstate.ReviewObservationFailures{Tree: scope.root, Head: scope.head, Scope: snapshot, Policy: policy}
+		failures = &taskstate.ReviewObservationFailures{Tree: scope.root, Head: scope.head, Scope: snapshot, PolicyStamp: policy}
 		state.State.ObservationFailures = failures
 	}
 	item := taskstate.ReviewObservationFailure{
@@ -80,7 +80,7 @@ func RecordObservationFailure(home, root, id, stamp string, target RuntimeTarget
 	index := slices.IndexFunc(failures.Items, func(saved taskstate.ReviewObservationFailure) bool {
 		return saved.Target == item.Target && saved.Observation == item.Observation
 	})
-	reportStamp := auditReportDigest(scope.report)
+	reportDigest := auditReportDigest(scope.report)
 	switch {
 	case code == "" && index >= 0:
 		failures.Items = slices.Delete(failures.Items, index, index+1)
@@ -88,7 +88,7 @@ func RecordObservationFailure(home, root, id, stamp string, target RuntimeTarget
 		failures.Items = append(failures.Items, item)
 	case code != "" && failures.Items[index] != item:
 		failures.Items[index] = item
-	case failures.Report == reportStamp:
+	case failures.ReportDigest == reportDigest:
 		return nil
 	}
 	if len(failures.Items) == 0 {
@@ -105,7 +105,7 @@ func RecordObservationFailure(home, root, id, stamp string, target RuntimeTarget
 		state.State.ObservationFailures = nil
 		return state.Save()
 	}
-	failures.Report = reportStamp
+	failures.ReportDigest = reportDigest
 	failures.Status = ObservationFailureStatus(progress)
 	return state.Save()
 }
@@ -144,7 +144,7 @@ func ObservationFailure(id string, target RuntimeTarget, code string) Observatio
 }
 
 func observationFailures(home, root, id, stamp string, needs []ObservationNeed, saved *taskstate.ReviewObservationFailures) []ObservationNeed {
-	if saved == nil || saved.Tree != canonicalPath(root) || saved.Scope != stamp || saved.Policy != observerPolicyStamp(home) {
+	if saved == nil || saved.Tree != canonicalPath(root) || saved.Scope != stamp || saved.PolicyStamp != observerPolicyStamp(home) {
 		return nil
 	}
 	var failures []ObservationNeed
@@ -176,9 +176,10 @@ func loadObservationFailures(home, root, id, stamp string, needs []ObservationNe
 }
 
 // ObservationFailureWait reuses the cached status while the report is unchanged.
-// After a report update, it checks the saved failures against current targets.
+// After a report update, it validates the evidence again before selecting current failures.
+// Checking signed evidence may create a temporary file and invoke ssh-keygen.
 func ObservationFailureWait(home, tree, id, head string, saved *taskstate.ReviewObservationFailures) (taskstate.AuditWaitStatus, bool) {
-	if saved == nil || saved.Tree != canonicalPath(tree) || saved.Head != head || saved.Policy != observerPolicyStamp(home) {
+	if saved == nil || saved.Tree != canonicalPath(tree) || saved.Head != head || saved.PolicyStamp != observerPolicyStamp(home) {
 		return taskstate.AuditWaitStatus{}, false
 	}
 	path, err := Path(saved.Tree, id, true)
@@ -189,7 +190,7 @@ func ObservationFailureWait(home, tree, id, head string, saved *taskstate.Review
 	if err != nil || report.ID != id {
 		return taskstate.AuditWaitStatus{}, false
 	}
-	if auditReportDigest(report) == saved.Report {
+	if auditReportDigest(report) == saved.ReportDigest {
 		var current Report
 		if err := current.loadTask(path, ""); err != nil || current.TaskHash != report.TaskHash {
 			return taskstate.AuditWaitStatus{}, false

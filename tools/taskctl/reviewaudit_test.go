@@ -437,7 +437,7 @@ func writePath(temp, path string) {
 			Closed: progress.Closed, TargetsTotal: progress.TargetsTotal, AnalyzerLimitedChecks: progress.AnalyzerLimitedChecks,
 		}
 		if wait == nil || wait.Status != want || wait.Head != progress.HeadSHA ||
-			!reviewaudit.ObservationWaitCurrent(root, id, wait.Report) {
+			!reviewaudit.ObservationWaitCurrent(root, id, wait.ReportDigest) {
 			t.Fatalf("состояние карточки = %+v, ожидалось %+v", wait, want)
 		}
 	}

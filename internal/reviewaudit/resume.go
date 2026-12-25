@@ -19,7 +19,7 @@ type ResumeAuditState struct {
 	ObservationFailures []ObservationNeed
 	OnlyObserver        bool
 	WaitProgress        *NameProgressState
-	WaitReport          string
+	WaitReportDigest    string
 }
 
 type ObservationNeed struct {
@@ -74,7 +74,7 @@ func ResumeCheck(root, path, id, levelSHA string) (ResumeAuditState, error) {
 		if err == nil && len(checked.state.ObservationNeeds) != 0 {
 			applyObservationFailures(&checked.state, state.ObservationFailures)
 			state.WaitProgress = &checked.state
-			state.WaitReport = auditReportDigest(report)
+			state.WaitReportDigest = auditReportDigest(report)
 		}
 	}
 	return state, diagnostic

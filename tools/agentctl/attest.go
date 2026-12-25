@@ -300,6 +300,8 @@ type runtimeObservationFailure struct {
 func (err runtimeObservationFailure) Error() string { return err.message }
 func (err runtimeObservationFailure) Unwrap() error { return err.cause }
 
+// recordObserverFailure returns the observation failure even when saving its
+// diagnostic succeeds. If saving fails, both causes are retained.
 func recordObserverFailure(home, root, stamp string, batch runtimeRequest, code string, cause error) error {
 	target := batch.Targets[0]
 	reason := reviewaudit.ObservationFailure(batch.Task, target, code)

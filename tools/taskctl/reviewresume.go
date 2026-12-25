@@ -101,7 +101,7 @@ func reviewResumeForOwner(root, start, id, home string, owner int) (string, erro
 	}
 	if saved, current := state.State.ObservationFailures, result.failureStatus; saved != nil && current != nil &&
 		saved.Tree == current.Tree && saved.Head == current.Head {
-		saved.Report, saved.Status = current.Report, current.Status
+		saved.ReportDigest, saved.Status = current.ReportDigest, current.Status
 	}
 	state.State.Review = nil
 	if attempts.Attempts > 0 || attempts.Observations != nil {
@@ -196,7 +196,7 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 	result := reviewResume{}
 	if p := audit.WaitProgress; p != nil && len(p.ObservationFailures) != 0 {
 		result.failureStatus = &taskstate.AuditWait{
-			Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport, Status: reviewaudit.ObservationFailureStatus(*p),
+			Tree: tree, Head: p.HeadSHA, ReportDigest: audit.WaitReportDigest, Status: reviewaudit.ObservationFailureStatus(*p),
 		}
 	}
 	var order strings.Builder
@@ -267,13 +267,13 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 
 func observationWait(tree, id string, audit reviewaudit.ResumeAuditState) *taskstate.AuditWait {
 	p := audit.WaitProgress
-	if p == nil || len(p.ObservationNeeds) == 0 || audit.WaitReport == "" {
+	if p == nil || len(p.ObservationNeeds) == 0 || audit.WaitReportDigest == "" {
 		return nil
 	}
 	need := p.ObservationNeeds[0]
 	target := need.Targets[0]
 	return &taskstate.AuditWait{
-		Tree: tree, Head: p.HeadSHA, Report: audit.WaitReport,
+		Tree: tree, Head: p.HeadSHA, ReportDigest: audit.WaitReportDigest,
 		Status: taskstate.AuditWaitStatus{
 			Rule:   strings.TrimPrefix(need.Rule, "common-style:"),
 			Object: target.Object, Check: target.Check, Reason: need.Message,

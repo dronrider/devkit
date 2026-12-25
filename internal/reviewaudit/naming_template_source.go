@@ -38,7 +38,7 @@ func nameTemplateFromSource(dir, kind string, entry Evidence) (Evidence, bool) {
 	words := identifierWords(symbol)
 	if kind == "durable_json" {
 		candidate, ok := g.durableJSONTemplate(fn, entry.Object, words)
-		return candidate, ok && checkNameEntry(candidate, declaration, words, &source) == nil
+		return candidate, ok && checkNameEntryFromSource(candidate, declaration, words, &source) == nil
 	}
 	if len(expectedNameWords(words)) != 0 {
 		return Evidence{}, false
@@ -214,7 +214,7 @@ func (g *queryGoSource) assignmentTemplate(fn queryFunc, object string, words []
 						Actual:              field.Sel.Name, ActualAt: writeAt, Proof: proof},
 					WriteEvidence: &WriteEvidence{Word: &word, Target: target, Value: value, WriteAt: writeAt},
 				}
-				if checkNameEntry(next, g.templateAt(fn, fn.node), words, source) == nil {
+				if checkNameEntryFromSource(next, g.templateAt(fn, fn.node), words, source) == nil {
 					if candidate.Object != "" && candidate.WriteEvidence.Target != target {
 						return Evidence{}, false
 					}

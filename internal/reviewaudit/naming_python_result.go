@@ -376,9 +376,37 @@ def fixed_arguments(function, call, unchanged):
     bound.update((kw.arg, kw.value) for kw in call.keywords if kw.arg not in posonly)
     return {name: value.value for name, value in bound.items() if name in unchanged and isinstance(value, ast.Constant)}
 
-def local_names_at(function, target):
+def simple_binding_value(expression, bound):
+    if isinstance(expression, ast.Name):
+        return expression.id in bound
+    if isinstance(expression, ast.Constant):
+        return True
+    if isinstance(expression, (ast.Attribute, ast.Starred)):
+        return simple_binding_value(expression.value, bound)
+    if isinstance(expression, (ast.List, ast.Tuple)):
+        return all(simple_binding_value(item, bound) for item in expression.elts)
+    if isinstance(expression, ast.IfExp):
+        return all(simple_binding_value(item, bound) for item in (expression.test, expression.body, expression.orelse))
+    if isinstance(expression, ast.Call):
+        return (isinstance(expression.func, (ast.Name, ast.Attribute))
+                and all(simple_binding_value(item, bound) for item in
+                        (expression.func, *expression.args, *(kw.value for kw in expression.keywords))))
+    return False
+
+def local_names_at(module, function, target):
     args = function.args
     parameters = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+    declarations = {}
+    for node in module.body:
+        if isinstance(node, ast.FunctionDef) and not node.decorator_list:
+            declarations[node.name] = node
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                declarations[alias.asname or alias.name.split(".")[0]] = alias
+    shared = {name for name, declaration in declarations.items()
+              if stable_name(module, name, declaration) and stable_name(function, name) and not has_global_write(module, name)}
+    builtin = {name for name in ("str",)
+               if stable_name(module, name) and stable_name(function, name) and not has_global_write(module, name)}
 
     def before(body, bound):
         for stmt in body:
@@ -391,14 +419,19 @@ def local_names_at(function, target):
                         return before(branch, bound)
                 return set()
             if isinstance(stmt, ast.Assign):
-                bound = bound | {expr.id for expr in stmt.targets if isinstance(expr, ast.Name)}
+                targets = {node.id for expr in stmt.targets for node in ast.walk(expr)
+                           if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)}
+                if len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name) and simple_binding_value(stmt.value, bound):
+                    bound = bound | targets
+                else:
+                    bound = bound - targets
             else:
                 bound = {name for name in bound if not any(binds(node, name) for node in scope_nodes((stmt,)))}
         return set()
 
-    return before(function.body, parameters)
+    return before(function.body, parameters | shared | builtin)
 
-def direct_raise_reads_result(producer, caller, statement, call):
+def direct_raise_reads_result(module, producer, caller, statement, call):
     if caller is None or statement.exc is not call:
         return False
     params = producer.args
@@ -410,7 +443,7 @@ def direct_raise_reads_result(producer, caller, statement, call):
             or len(keywords) != len(call.keywords)
             or keywords != {arg.arg for arg in positional[len(call.args):]}):
         return False
-    available = local_names_at(caller, statement)
+    available = local_names_at(module, caller, statement)
     args = [*call.args, *(kw.value for kw in call.keywords)]
     return all(isinstance(arg, ast.Constant) or isinstance(arg, ast.Name) and arg.id in available for arg in args)
 
@@ -479,7 +512,7 @@ def check(request):
                 matches = isinstance(target, ast.Name) and target.id == symbol
             if not matches:
                 return False
-            if isinstance(stmt, ast.Raise) and not direct_raise_reads_result(producer, caller, stmt, node):
+            if isinstance(stmt, ast.Raise) and not direct_raise_reads_result(use_module, producer, caller, stmt, node):
                 return False
             if node not in call_returns:
                 values = fixed_arguments(producer, node, unchanged)

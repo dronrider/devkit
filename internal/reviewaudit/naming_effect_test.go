@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"path/filepath"
 	"testing"
 )
 
@@ -393,6 +394,50 @@ func wait(`+params+`, confirm bool) bool {
 				WriteEvidence:    &WriteEvidence{WriteAt: writeAt},
 			}
 			assertTargetCheck(t, g.checkNameAssignment(e, fn, fn), tc.want)
+		})
+	}
+}
+
+func TestNameFreshAssignmentResolvesBuiltinInProductionPackage(t *testing.T) {
+	for _, tc := range []struct {
+		name, shadowFile string
+		fresh            bool
+	}{
+		{name: "builtin", fresh: true},
+		{name: "test-file-only-shadow", shadowFile: "shadow_test.go", fresh: true},
+		{name: "production-shadow", shadowFile: "shadow.go"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, at := nameCurrentProofFixture(t, `package sample
+type item struct { value string }
+func create() *item {
+ result := new(item{})
+ result.value = "fresh"
+ return result
+}
+`)
+			if tc.shadowFile != "" {
+				write(t, filepath.Join(source.root, tc.shadowFile), `package sample
+var shared item
+func new(item) *item { return &shared }
+`)
+				source.names[tc.shadowFile] = true
+			}
+			g := newQueryGoSource(source)
+			fn, err := g.declaration(at("func create"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			scope, err := g.nameStateSource(fn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assignment := fn.node.Body.List[1].(*ast.AssignStmt)
+			field := assignment.Lhs[0].(*ast.SelectorExpr)
+			binding := field.X.(*ast.Ident).Obj
+			if fresh := scope.nameFreshAssignmentInstance(fn, field, binding, assignment); fresh != tc.fresh {
+				t.Fatalf("свежий экземпляр = %t, ожидалось %t", fresh, tc.fresh)
+			}
 		})
 	}
 }

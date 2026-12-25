@@ -504,8 +504,7 @@ func (scope *nameStateSource) nameFreshAssignmentInstance(fn queryFunc, field *a
 	switch expr := init.(type) {
 	case *ast.CompositeLit:
 	case *ast.CallExpr:
-		id, ok := expr.Fun.(*ast.Ident)
-		if !ok || id.Obj != nil || id.Name != "new" || !scope.nameUniverseIdentifier(fn, "new") {
+		if scope.object(expr.Fun) != types.Universe.Lookup("new") {
 			return false
 		}
 	default:

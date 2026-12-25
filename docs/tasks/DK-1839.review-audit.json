@@ -35192,36 +35192,108 @@
         {
           "object": "kit/skills/review/audit_progress.py:31#save_partial",
           "check": "result",
-          "result": "pending",
+          "result": "checked",
           "location": "kit/skills/review/audit_progress.py:78",
-          "observation": "Подтвердит ли установленная после выката DK-1846 сборка связь return destination с f-строкой на этом снимке?",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress.py:78",
-                "text": "Подтвердит ли установленная после выката DK-1846 сборка связь return destination с f-строкой на этом снимке?"
-              }
-            ]
+          "observation": "Опубликованный путь возвращается и используется в сообщении о частичном итоге.",
+          "object_comparison": {
+            "expected": [
+              "partial"
+            ],
+            "actual": "destination",
+            "actual_at": "kit/skills/review/audit_progress.py:78",
+            "proof": {
+              "expression": "destination",
+              "words": [
+                {
+                  "word": "partial",
+                  "role": "object",
+                  "fact": {
+                    "location": "kit/skills/review/audit_progress.py:78",
+                    "quote": "return destination",
+                    "value": "destination",
+                    "text": "Опубликованный путь возвращается и используется в сообщении о частичном итоге."
+                  }
+                }
+              ]
+            }
           },
-          "kind": "contract",
-          "heading": "### Открытые подпроверки имён"
+          "result_evidence": {
+            "word": "partial",
+            "returned": "destination",
+            "return_at": "kit/skills/review/audit_progress.py:78",
+            "consumer": "Опубликованный путь возвращается и используется в сообщении о частичном итоге.",
+            "consumer_at": "kit/skills/review/audit_progress.py:28",
+            "flow": {
+              "caller": "kit/skills/review/audit_progress.py:26",
+              "call_at": "kit/skills/review/audit_progress.py:27",
+              "value": "saved",
+              "use_expression": "f\"Частичный итог сохранён: {saved}\""
+            }
+          }
         },
         {
           "object": "kit/skills/review/audit_progress.py:230#stalled_files_error",
           "check": "result",
-          "result": "pending",
+          "result": "checked",
           "location": "kit/skills/review/audit_progress.py:236",
-          "observation": "Подтвердит ли установленная после выката DK-1846 сборка передачу RuntimeError оператору raise на этом снимке?",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress.py:236",
-                "text": "Подтвердит ли установленная после выката DK-1846 сборка передачу RuntimeError оператору raise на этом снимке?"
-              }
-            ]
+          "observation": "Созданная ошибка с диагностикой незакрытых целей передаётся оператору raise.",
+          "object_comparison": {
+            "expected": [
+              "stalled",
+              "files",
+              "error"
+            ],
+            "actual": "RuntimeError",
+            "actual_at": "kit/skills/review/audit_progress.py:236",
+            "proof": {
+              "expression": "RuntimeError(reason + \"\\n\" + json.dumps(diagnostic, ensure_ascii=False, indent=2))",
+              "words": [
+                {
+                  "word": "stalled",
+                  "role": "context",
+                  "fact": {
+                    "location": "kit/skills/review/audit_progress.py:236",
+                    "quote": "return RuntimeError(reason + \"\\n\" + json.dumps(diagnostic, ensure_ascii=False, indent=2))",
+                    "value": "RuntimeError",
+                    "text": "Созданная ошибка с диагностикой незакрытых целей передаётся оператору raise."
+                  }
+                },
+                {
+                  "word": "files",
+                  "role": "context",
+                  "fact": {
+                    "location": "kit/skills/review/audit_progress.py:236",
+                    "quote": "return RuntimeError(reason + \"\\n\" + json.dumps(diagnostic, ensure_ascii=False, indent=2))",
+                    "value": "RuntimeError",
+                    "text": "Созданная ошибка с диагностикой незакрытых целей передаётся оператору raise."
+                  }
+                },
+                {
+                  "word": "error",
+                  "role": "object",
+                  "fact": {
+                    "location": "kit/skills/review/audit_progress.py:236",
+                    "quote": "return RuntimeError(reason + \"\\n\" + json.dumps(diagnostic, ensure_ascii=False, indent=2))",
+                    "value": "RuntimeError",
+                    "text": "Созданная ошибка с диагностикой незакрытых целей передаётся оператору raise."
+                  }
+                }
+              ]
+            }
           },
-          "kind": "contract",
-          "heading": "### Открытые подпроверки имён"
+          "result_evidence": {
+            "word": "error",
+            "returned": "RuntimeError(reason + \"\\n\" + json.dumps(diagnostic, ensure_ascii=False, indent=2))",
+            "return_at": "kit/skills/review/audit_progress.py:236",
+            "consumer": "Созданная ошибка с диагностикой незакрытых целей передаётся оператору raise.",
+            "consumer_at": "kit/skills/review/audit_progress.py:147",
+            "flow": {
+              "caller": "kit/skills/review/audit_progress.py:94",
+              "call_at": "kit/skills/review/audit_progress.py:147",
+              "value": "",
+              "use_expression": "stalled_files_error(progress, files)"
+            }
+          }
         },
         {
           "object": "internal/reviewaudit/naming_effect.go:469#nameStateSource.nameFreshAssignmentInstance",

@@ -3,11 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/drafttx"
@@ -409,5 +412,275 @@ func TestPreparedAnswerRepeatOnlyRejectsPublication(t *testing.T) {
 		if err == nil || !bytes.Contains(out, []byte("--repeat-only несовместим")) || gitOut(t, root, "rev-parse", "HEAD") != head {
 			t.Fatalf("expected incompatible flags %v: %s %v", flags, out, err)
 		}
+	}
+}
+
+func TestCommitRepeatedAnswerInterruptWorker(t *testing.T) {
+	root := os.Getenv("DK1843_PROBE_ROOT")
+	if root == "" {
+		return
+	}
+	board, err := drafttx.Read(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	board.Data = append(board.Data, []byte("\ninterrupt probe\n")...)
+	if _, err := commitRepeatedAnswer(root, "probe", "main", []drafttx.Change{{Path: boardPath(""), After: board}}); err == nil {
+		t.Fatal("expected interruption")
+	}
+}
+
+func TestCommitRepeatedAnswerInterruptReleasesLock(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	marker := filepath.Join(root, ".git", "probe-ready")
+	writeHook(t, root, "pre-commit", "#!/bin/sh\ntouch .git/probe-ready\nsleep 30\n")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCommitRepeatedAnswerInterruptWorker$")
+	cmd.Env = append(os.Environ(), "DK1843_PROBE_ROOT="+root)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); _ = cmd.Wait() }()
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(marker); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatal("hook did not start", err)
+	}
+	if err := syscall.Kill(cmd.Process.Pid, syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".git", "index.lock")); !os.IsNotExist(err) {
+		t.Fatalf("lock remains: %v", err)
+	}
+	gitOut(t, root, "add", "docs/TASKS.md")
+}
+
+func TestCommitRepeatedAnswerCleanupFailure(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	gitdir := filepath.Join(root, ".git")
+	defer os.Chmod(gitdir, 0755)
+	writeHook(t, root, "pre-commit", "#!/bin/sh\nchmod u-w .git\nexit 1\n")
+	board, err := drafttx.Read(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	board.Data = append(board.Data, []byte("\nprobe\n")...)
+	_, err = commitRepeatedAnswer(root, "probe", "main", []drafttx.Change{{Path: boardPath(""), After: board}})
+	if err == nil || !strings.Contains(err.Error(), "не удалось снять блокировку индекса") {
+		t.Fatalf("missing cleanup error: %v", err)
+	}
+}
+
+func TestPreparedAnswerPostCommitRecovery(t *testing.T) {
+	for _, mode := range []string{"timeout", "log"} {
+		t.Run(mode, func(t *testing.T) {
+			root, remote, _, answer, input := applyPublicationFixture(t, "исходник")
+			before := gitOut(t, root, "rev-parse", "HEAD")
+			other := filepath.Join(root, "unrelated.txt")
+			if err := os.WriteFile(other, []byte("unrelated\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			gitOut(t, root, "add", "unrelated.txt")
+			if mode == "timeout" {
+				writeHook(t, root, "post-commit", "#!/bin/sh\nsleep 3\n")
+				t.Setenv("DEVKIT_GIT_TIMEOUT", "1s")
+			} else {
+				gitPath, err := exec.LookPath("git")
+				if err != nil {
+					t.Fatal(err)
+				}
+				bindir := t.TempDir()
+				marker := filepath.Join(bindir, "failed")
+				script := "#!/bin/sh\nif [ \"$1\" = -C ] && [ \"$3\" = log ] && [ ! -e '" + marker + "' ]; then touch '" + marker + "'; echo transient-log-failure >&2; exit 1; fi\nexec '" + gitPath + "' \"$@\"\n"
+				if err := os.WriteFile(filepath.Join(bindir, "git"), []byte(script), 0755); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("PATH", bindir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			}
+			opts := CommitOpts{Msg: "docs(tasks): XR-008 retry", Push: true}
+			_, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts)
+			if err == nil || !strings.Contains(err.Error(), "индекс обновлён") || strings.Contains(err.Error(), "Руками:") {
+				t.Fatalf("unexpected first error: %v", err)
+			}
+			head := gitOut(t, root, "rev-parse", "HEAD")
+			if head == before {
+				t.Fatal("commit missing")
+			}
+			if got := gitOut(t, root, "diff", "--cached", "--name-only"); got != "unrelated.txt" {
+				t.Fatalf("index changed: %q", got)
+			}
+			if _, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, opts); err != nil {
+				t.Fatal(err)
+			}
+			if gitOut(t, root, "rev-parse", "HEAD") != head || gitOut(t, remote, "rev-parse", "main") != head {
+				t.Fatal("retry failed to push same commit")
+			}
+			if got := gitOut(t, root, "diff", "--cached", "--name-only"); got != "unrelated.txt" {
+				t.Fatalf("foreign index changed: %q", got)
+			}
+		})
+	}
+}
+
+func TestCommitRepeatedAnswerDoesNotRemoveReplacedLock(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	writeHook(t, root, "pre-commit", "#!/bin/sh\nrm .git/index.lock\nprintf foreign > .git/index.lock\nexit 1\n")
+	board, err := drafttx.Read(boardPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	board.Data = append(board.Data, []byte("\nprobe\n")...)
+	_, err = commitRepeatedAnswer(root, "probe", "main", []drafttx.Change{{Path: boardPath(""), After: board}})
+	if err == nil || !strings.Contains(err.Error(), "файл блокировки заменён") {
+		t.Fatalf("missing lock replacement error: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, ".git", "index.lock"))
+	if err != nil || string(got) != "foreign" {
+		t.Fatalf("foreign lock lost: %q %v", got, err)
+	}
+}
+
+func concurrentPublicationFixture(t *testing.T, title string) (string, string, preparedView, preparedChatAnswer, []byte) {
+	t.Helper()
+	root := setup(t)
+	gitSetup(t, root)
+	kit, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DEVKIT_HOME", kit)
+	remote := t.TempDir()
+	gitOut(t, remote, "init", "--bare", "-b", "main")
+	gitOut(t, root, "remote", "add", "origin", remote)
+	gitOut(t, root, "push", "-u", "origin", "main")
+	if _, err = cmdDraft(root, title, "mid", CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	const source = "XR-008"
+	raw, err := cmdDraftPrepared(root, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view preparedView
+	if err = json.Unmarshal([]byte(raw), &view); err != nil {
+		t.Fatal(err)
+	}
+	card := draftproposal.Proposal{ID: "first", Revision: 1, Outcome: "add", Title: "Первая", Text: fixtureTaskBody, BoardType: "task", Rank: "0+1+1+0+1", Size: "M", Accept: "agent"}
+	second := card
+	second.ID, second.Title, second.After = "second", "Вторая", []string{"first"}
+	payload, err := json.Marshal(map[string]any{"complete": true, "proposals": []draftproposal.Proposal{card, second}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err = cmdDraftPreparedSave(root, source, view.Snapshot, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal([]byte(raw), &view); err != nil {
+		t.Fatal(err)
+	}
+	a := preparedChatAnswer{Tree: root, Snapshots: []draftproposal.Snapshot{{Source: source, Digest: view.Basis, Revision: view.State.PackRevision}}}
+	for _, p := range view.State.Proposals {
+		a.Decisions = append(a.Decisions, draftproposal.Decision{Source: source, Proposal: p.ID, Revision: 1, Action: "accept"})
+	}
+	request, err := json.Marshal(draftproposal.ConfirmRequest{Snapshots: a.Snapshots, Decisions: a.Decisions})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdDraftPreparedConfirm(root, request, CommitOpts{requireRepeated: true}); err == nil || !strings.Contains(err.Error(), "разбор изменился до публикации") {
+		t.Fatalf("expected retry to reject an unapplied decision: %v", err)
+	}
+	input, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = cmdPreparedChatAsk(root, source, nil, askDeps{Main: root}, func(string) string { return "" }); err != nil {
+		t.Fatal(err)
+	}
+	return root, remote, view, a, input
+}
+
+func TestPreparedAnswerConcurrentConfirmationPublishes(t *testing.T) {
+	root, remote, _, answer, input := concurrentPublicationFixture(t, "исходник")
+	initial := gitOut(t, root, "rev-parse", "HEAD")
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	wait := filepath.Join(dir, "waiting")
+	release := filepath.Join(dir, "release")
+	guard := filepath.Join(dir, "guard")
+	script := fmt.Sprintf("#!/bin/sh\nif [ \"$3\" = rev-parse ] && [ \"$4\" = --path-format=absolute ] && [ \"$5\" = --git-common-dir ]; then\nif mkdir %q 2>/dev/null; then touch %q; while [ ! -e %q ]; do sleep 0.02; done; fi\nfi\nexec %q \"$@\"\n", guard, wait, release, realGit)
+	if err = os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	type output struct {
+		out string
+		err error
+	}
+	done := make(chan output, 1)
+	go func() {
+		out, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, CommitOpts{Msg: "docs(tasks): XR-008 concurrent", Push: true})
+		done <- output{out, err}
+	}()
+	defer os.WriteFile(release, []byte("release"), 0600)
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(wait); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if _, err := os.Stat(wait); err != nil {
+		t.Fatal("stage hook did not start", err)
+	}
+	request, _ := json.Marshal(draftproposal.ConfirmRequest{Snapshots: answer.Snapshots, Decisions: answer.Decisions})
+	if _, err := cmdDraftPreparedConfirm(root, request, CommitOpts{}); err != nil {
+		t.Fatal("concurrent apply", err)
+	}
+	if err = os.WriteFile(release, []byte("release"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-done:
+		if got.err != nil || !strings.Contains(got.out, `"repeated":true`) {
+			t.Fatalf("unexpected output %q %v", got.out, got.err)
+		}
+		head := gitOut(t, root, "rev-parse", "HEAD")
+		if head == initial || gitOut(t, remote, "rev-parse", "main") != head {
+			t.Fatal("concurrent confirmation was not published")
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("answer did not return")
+	}
+}
+
+func TestPreparedAnswerOriginalDraftReportsReceiptError(t *testing.T) {
+	root, _, _, answer, input := applyPublicationFixture(t, "исходник")
+	prepared := draftproposal.PreparedPath(root, answer.Snapshots[0].Source)
+	if err := os.WriteFile(prepared, []byte("\x00 invalid prepared\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	req := draftproposal.ConfirmRequest{Snapshots: answer.Snapshots, Decisions: answer.Decisions}
+	_, cause := preparedChatRepeated(root, req)
+	if cause == nil {
+		t.Fatal("expected receipt error")
+	}
+	_, err := cmdPreparedChatAnswer(root, answer.Snapshots[0].Source, input, CommitOpts{Msg: "retry", originalDraftPath: "original.md"})
+	if err == nil || !strings.Contains(err.Error(), cause.Error()) {
+		t.Fatalf("receipt error %v lost: %v", cause, err)
 	}
 }

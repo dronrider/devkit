@@ -80,6 +80,7 @@ func RefreshIncrementally(root, path, id, base, request string) (IncrementalResu
 	}
 	updated := fresh
 	resetConclusions(&updated)
+	updated.Delegation = pendingDelegation(old)
 	if err := verifyIncrementalHead(root, path, fresh); err != nil {
 		return result, err
 	}

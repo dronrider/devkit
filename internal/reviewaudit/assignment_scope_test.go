@@ -15,23 +15,18 @@ func TestAuditDoesNotAdmitUnfinishedDelegatedReview(t *testing.T) {
 		t.Fatalf("обычный проход: %v", err)
 	}
 	ignore := filepath.Join(root, ".git", "info", "exclude")
-	f, err := os.OpenFile(ignore, os.O_APPEND|os.O_WRONLY, 0600)
-	if err != nil {
+	if err := os.WriteFile(ignore, []byte(DelegationDir+"/\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.WriteString("\n" + DelegationDir + "/\n"); err != nil {
-		f.Close()
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
+	const round = "round-fixture"
 	check := DelegationCheck{Rule: "common-architecture:ARCH-001", Object: "операция"}
+	goals := []DelegationGoal{{ID: "architecture", Checks: []DelegationCheck{check}}}
+	if err := SetDelegation(path, report.ID, scopeOf(report), round, goals); err != nil {
+		t.Fatal(err)
+	}
 	state := map[string]any{
-		"version": 1, "task": report.ID, "scope": scopeOf(report),
-		"plan": map[string]any{"goals": []map[string]any{
-			{"id": "architecture", "checks": []DelegationCheck{check}},
-		}},
+		"version": 1, "task": report.ID, "round": round, "scope": scopeOf(report),
+		"plan": map[string]any{"goals": goals},
 	}
 	ledger := filepath.Join(root, DelegationDir, report.ID, "state.json")
 	saveState := func() {
@@ -46,9 +41,121 @@ func TestAuditDoesNotAdmitUnfinishedDelegatedReview(t *testing.T) {
 	if err := Validate(root, path, report.ID); err == nil || !strings.Contains(err.Error(), "ещё открыты цели architecture") {
 		t.Fatalf("полный аудит приняли при открытой цели: %v", err)
 	}
-	state["accepted"] = map[string]any{check.Key(): map[string]any{"outcome": "pass"}}
+	result := DelegationResult{DelegationCheck: check, Outcome: "defect",
+		Evidence: []DelegationEvidence{{"code.go:1", report.HeadSHA, "проверено объявление пакета"}}}
+	state["accepted"] = map[string]DelegationResult{check.Key(): result}
 	saveState()
+	if err := Validate(root, path, report.ID); err == nil || !strings.Contains(err.Error(), "дефект") {
+		t.Fatalf("полный аудит приняли при подтверждённом дефекте: %v", err)
+	}
+	result.Outcome = "pass"
+	state["accepted"] = map[string]DelegationResult{check.Key(): result}
+	saveState()
+	if err := Validate(root, path, report.ID); err == nil || !strings.Contains(err.Error(), "не запечатано") {
+		t.Fatalf("приняли незапечатанный аудит: %v", err)
+	}
+	if err := SealDelegation(root, path, report.ID, scopeOf(report), round, []DelegationResult{result}); err != nil {
+		t.Fatal(err)
+	}
 	if err := Validate(root, path, report.ID); err != nil {
 		t.Fatalf("полный аудит и принятая цель: %v", err)
+	}
+	if err := CheckDelegationOpen(path, report.ID, round); err == nil {
+		t.Fatal("запечатанное распределение осталось открытым")
+	}
+}
+
+func TestAuditCommitRequiresPortableDelegationProof(t *testing.T) {
+	root, path := fixture(t)
+	report := completed(t, root, path)
+	const round = "round-fixture"
+	check := DelegationCheck{Rule: "common-architecture:ARCH-001", Object: "операция"}
+	goals := []DelegationGoal{{ID: "architecture", Checks: []DelegationCheck{check}}}
+	if err := SetDelegation(path, report.ID, scopeOf(report), round, goals); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateAt(root, path, report.ID, "HEAD"); err == nil || !strings.Contains(err.Error(), "в выпускаемом коммите") {
+		t.Fatalf("приняли незакоммиченный аудит распределения: %v", err)
+	}
+	result := DelegationResult{DelegationCheck: check, Outcome: "pass",
+		Evidence: []DelegationEvidence{{"code.go:1", report.HeadSHA, "объявление пакета"}}}
+	if err := SealDelegation(root, path, report.ID, scopeOf(report), round, []DelegationResult{result}); err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := readReport(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := sealed
+	pending.Delegation = pendingDelegation(pending)
+	save(t, path, pending)
+	gitT(t, root, "add", path)
+	gitT(t, root, "commit", "-qm", "pending delegation")
+	checkout, cleanup, err := auditCheckout(root, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	clonedPath, _ := Path(checkout, report.ID, true)
+	if err := ValidateAt(checkout, clonedPath, report.ID, "HEAD"); err == nil || !strings.Contains(err.Error(), "не запечатано") {
+		t.Fatalf("коммит с открытой целью прошёл из отдельного чекаута: %v", err)
+	}
+	save(t, path, sealed)
+	gitT(t, root, "add", path)
+	gitT(t, root, "commit", "-qm", "sealed delegation")
+	checkout, cleanSealed, err := auditCheckout(root, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanSealed()
+	clonedPath, _ = Path(checkout, report.ID, true)
+	if err := ValidateAt(checkout, clonedPath, report.ID, "HEAD"); err != nil {
+		t.Fatalf("коммит с полным аудитом не прошёл из отдельного чекаута: %v", err)
+	}
+	alternate := filepath.Join(t.TempDir(), "alternate-audit.json")
+	save(t, alternate, report)
+	if err := ValidateAt(checkout, alternate, report.ID, "HEAD"); err == nil || !strings.Contains(err.Error(), "штатный файл") {
+		t.Fatalf("вместо коммитимого аудита приняли подставленный файл: %v", err)
+	}
+	sealed.Rules[0].Reason += " Поздняя правка."
+	save(t, path, sealed)
+	gitT(t, root, "add", path)
+	gitT(t, root, "commit", "-qm", "changed audit after seal")
+	if err := ValidateAt(root, path, report.ID, "HEAD"); err == nil || !strings.Contains(err.Error(), "изменились после запечатывания") {
+		t.Fatalf("запечатанное свидетельство переиспользовано для другого аудита: %v", err)
+	}
+}
+
+func TestDelegationRegistrationSurvivesAuditRefresh(t *testing.T) {
+	for _, incremental := range []bool{false, true} {
+		t.Run(map[bool]string{false: "ordinary", true: "incremental"}[incremental], func(t *testing.T) {
+			root, path := fixture(t)
+			report := completed(t, root, path)
+			check := DelegationCheck{Rule: "common-architecture:ARCH-001", Object: "операция"}
+			goals := []DelegationGoal{{ID: "architecture", Checks: []DelegationCheck{check}}}
+			const round = "round-fixture"
+			if err := SetDelegation(path, report.ID, scopeOf(report), round, goals); err != nil {
+				t.Fatal(err)
+			}
+			result := DelegationResult{DelegationCheck: check, Outcome: "pass",
+				Evidence: []DelegationEvidence{{"code.go:1", report.HeadSHA, "объявление пакета"}}}
+			if err := SealDelegation(root, path, report.ID, scopeOf(report), round, []DelegationResult{result}); err != nil {
+				t.Fatal(err)
+			}
+			if incremental {
+				if _, err := RefreshIncrementally(root, path, report.ID, report.BaseSHA, ""); err != nil {
+					t.Fatal(err)
+				}
+			} else if _, err := Create(root, path, report.ID, report.BaseSHA, true); err != nil {
+				t.Fatal(err)
+			}
+			updated, err := readReport(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if updated.Delegation == nil || updated.Delegation.Round != round || updated.Delegation.Completion != nil {
+				t.Fatalf("неверная отметка распределения после обновления: %+v", updated.Delegation)
+			}
+		})
 	}
 }

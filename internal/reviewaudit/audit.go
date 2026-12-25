@@ -84,16 +84,17 @@ type Architecture struct {
 	Heading       string   `json:"heading,omitempty"`
 }
 type Report struct {
-	Version      int          `json:"version"`
-	ID           string       `json:"id"`
-	BaseSHA      string       `json:"base_sha"`
-	HeadSHA      string       `json:"head_sha"`
-	CodeHash     string       `json:"code_hash"`
-	TaskHash     string       `json:"task_hash"`
-	RequestPath  string       `json:"request_path,omitempty"`
-	Sources      []Source     `json:"sources"`
-	Architecture Architecture `json:"architecture"`
-	Rules        []Rule       `json:"rules"`
+	Version      int               `json:"version"`
+	ID           string            `json:"id"`
+	BaseSHA      string            `json:"base_sha"`
+	HeadSHA      string            `json:"head_sha"`
+	CodeHash     string            `json:"code_hash"`
+	TaskHash     string            `json:"task_hash"`
+	RequestPath  string            `json:"request_path,omitempty"`
+	Sources      []Source          `json:"sources"`
+	Architecture Architecture      `json:"architecture"`
+	Rules        []Rule            `json:"rules"`
+	Delegation   *DelegationRecord `json:"delegation,omitempty"`
 	taskText     string
 }
 
@@ -194,6 +195,7 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 		return "", e
 	}
 	resetConclusions(&r)
+	r.Delegation = pendingDelegation(old)
 	data, e := json.MarshalIndent(r, "", "  ")
 	if e != nil {
 		return "", e
@@ -688,7 +690,7 @@ func validateRecordedSnapshot(root, path, id string, r, now Report) error {
 	if err := validateReviewedWorktree(root, path, now.HeadSHA); err != nil {
 		return err
 	}
-	return CheckDelegatedReview(root, id, scopeOf(now))
+	return checkDelegationGate(root, root, path, r, now)
 }
 
 func validateReviewedWorktree(root, path, sha string) error {
@@ -790,7 +792,7 @@ func validateSnapshot(root, path, auditPath string, r, now Report, id string) er
 	if invalid != nil {
 		return errors.Join(invalid, gaps)
 	}
-	issues := []error{gaps}
+	issues := []error{gaps, checkRecordedDependencies(root, r, now)}
 	if r.Architecture.Result != "checked" {
 		issues = append(issues, fmt.Errorf("архитектурная оценка не завершена или выявила нарушение"))
 	} else {

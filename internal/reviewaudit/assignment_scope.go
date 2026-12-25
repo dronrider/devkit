@@ -71,76 +71,117 @@ type DelegationCheck struct {
 
 func (c DelegationCheck) Key() string { return c.Rule + "\x00" + c.Object + "\x00" + c.Check }
 
-// CheckDelegatedReview admits a delegated review only once its coordinator has
-// assembled the checks on the same scope as the audit.
-func CheckDelegatedReview(root, id string, current DelegationScope) error {
+type delegationLedger struct {
+	Version   int                          `json:"version"`
+	Task      string                       `json:"task"`
+	Round     string                       `json:"round"`
+	Scope     DelegationScope              `json:"scope"`
+	Active    map[string]json.RawMessage   `json:"active"`
+	Accepted  map[string]*DelegationResult `json:"accepted"`
+	Conflicts map[string]json.RawMessage   `json:"conflicts"`
+	Plan      struct {
+		Goals []DelegationGoal `json:"goals"`
+	} `json:"plan"`
+}
+
+func loadDelegationLedger(root, id string) (*delegationLedger, error) {
 	if !safeID.MatchString(id) {
-		return nil
+		return nil, nil
 	}
 	path := filepath.Join(root, DelegationDir, id, "state.json")
 	body, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return nil
+		return nil, nil
 	}
+	if err != nil {
+		return nil, err
+	}
+	var state delegationLedger
+	if err := json.Unmarshal(body, &state); err != nil {
+		return nil, fmt.Errorf("прочитать распределение ревью %s: %w", path, err)
+	}
+	if state.Version != 1 || state.Task != id || len(state.Plan.Goals) == 0 {
+		return nil, fmt.Errorf("%s: неверная версия, ID или пустой план распределения ревью", path)
+	}
+	return &state, nil
+}
+
+// CheckDelegatedReview checks the local ledger before the coordinator seals it.
+func CheckDelegatedReview(root, id string, current DelegationScope) error {
+	state, err := loadDelegationLedger(root, id)
+	if err != nil || state == nil {
+		return err
+	}
+	path, err := Path(root, id, true)
 	if err != nil {
 		return err
 	}
-	var state struct {
-		Version   int                        `json:"version"`
-		Task      string                     `json:"task"`
-		Scope     DelegationScope            `json:"scope"`
-		Active    map[string]json.RawMessage `json:"active"`
-		Accepted  map[string]json.RawMessage `json:"accepted"`
-		Conflicts map[string]json.RawMessage `json:"conflicts"`
-		Plan      struct {
-			Goals []struct {
-				ID     string            `json:"id"`
-				Checks []DelegationCheck `json:"checks"`
-			} `json:"goals"`
-		} `json:"plan"`
-	}
-	if err := json.Unmarshal(body, &state); err != nil {
-		return fmt.Errorf("прочитать распределение ревью %s: %w", path, err)
-	}
-	if state.Version != 1 || state.Task != id || len(state.Plan.Goals) == 0 {
-		return fmt.Errorf("%s: неверная версия, ID или пустой план распределения ревью", path)
-	}
-	recorded := state.Scope
-	recorded.HeadSHA = current.HeadSHA
-	if !reflect.DeepEqual(recorded, current) {
-		return fmt.Errorf("распределение ревью относится к другим входам; используйте agentctl review-work refresh %s", id)
-	}
-	if state.Scope.HeadSHA != current.HeadSHA {
-		auditPath, err := Path(root, id, true)
-		if err != nil {
-			return err
-		}
-		if _, err := git(root, "merge-base", "--is-ancestor", state.Scope.HeadSHA, current.HeadSHA); err != nil {
-			return fmt.Errorf("ревизия распределения ревью сменилась; используйте agentctl review-work refresh %s", id)
-		}
-		if err := validateLevelCode(root, auditPath, state.Scope.HeadSHA, current.HeadSHA); err != nil {
-			return err
-		}
+	return state.ready(root, path, current)
+}
+
+func (s *delegationLedger) ready(root, path string, current DelegationScope) error {
+	if err := checkDelegationScope(root, path, s.Task, s.Scope, current); err != nil {
+		return err
 	}
 	var open []string
-	for _, goal := range state.Plan.Goals {
-		if _, active := state.Active[goal.ID]; active {
+	for _, goal := range s.Plan.Goals {
+		if _, active := s.Active[goal.ID]; active {
 			open = append(open, goal.ID)
 			continue
 		}
 		if len(goal.Checks) == 0 {
-			return fmt.Errorf("нет подпроверок для цели %s в %s", goal.ID, path)
+			return fmt.Errorf("нет подпроверок для цели %s", goal.ID)
 		}
 		for _, check := range goal.Checks {
-			accepted := state.Accepted[check.Key()]
-			if len(accepted) == 0 || string(accepted) == "null" || len(state.Conflicts[check.Key()]) != 0 {
+			result := s.Accepted[check.Key()]
+			if result != nil && result.Outcome == "defect" {
+				return fmt.Errorf("дефект по подпроверке %v остаётся открытым", check)
+			}
+			if result == nil || (result.Outcome != "pass" && result.Outcome != "not-applicable") || len(s.Conflicts[check.Key()]) != 0 {
 				open = append(open, goal.ID)
 				break
 			}
 		}
 	}
 	if len(open) != 0 {
-		return fmt.Errorf("в распределении ревью ещё открыты цели %s; используйте agentctl review-work resume %s", strings.Join(open, ", "), id)
+		return fmt.Errorf("в распределении ревью ещё открыты цели %s; используйте agentctl review-work resume %s", strings.Join(open, ", "), s.Task)
 	}
 	return nil
+}
+
+func checkDelegationScope(root, path, id string, recorded, current DelegationScope) error {
+	recordedHead := recorded.HeadSHA
+	recorded.HeadSHA = current.HeadSHA
+	if !reflect.DeepEqual(recorded, current) {
+		return fmt.Errorf("распределение ревью относится к другим входам; используйте agentctl review-work refresh %s", id)
+	}
+	if recordedHead != current.HeadSHA {
+		if _, err := git(root, "merge-base", "--is-ancestor", recordedHead, current.HeadSHA); err != nil {
+			return fmt.Errorf("ревизия распределения ревью сменилась; используйте agentctl review-work refresh %s", id)
+		}
+		return validateLevelCode(root, path, recordedHead, current.HeadSHA)
+	}
+	return nil
+}
+
+func checkDelegationGate(ledgerRoot, code, path string, r, now Report) error {
+	state, err := loadDelegationLedger(ledgerRoot, r.ID)
+	if err != nil {
+		return err
+	}
+	if state != nil {
+		if err := state.ready(code, path, scopeOf(now)); err != nil {
+			return err
+		}
+		if r.Delegation == nil || r.Delegation.Round != state.Round || !reflect.DeepEqual(r.Delegation.Goals, state.Plan.Goals) {
+			return fmt.Errorf("аудит не содержит отметку текущего круга распределения ревью")
+		}
+	}
+	if r.Delegation == nil {
+		return nil
+	}
+	if err := checkDelegationScope(code, path, r.ID, scopeOf(r), scopeOf(now)); err != nil {
+		return err
+	}
+	return verifyDelegationCompletion(code, path, r)
 }

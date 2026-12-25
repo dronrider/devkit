@@ -38,7 +38,7 @@ func ValidateAt(root, path, id, sha string) error {
 	}
 	defer cleanup()
 	metadata := auditPathAtCheckout(root, tree, path)
-	r, e = runtimeReportAtCommit(root, tree, path, id, r)
+	r, e = proofReportAtCommit(root, tree, path, id, r)
 	if e != nil {
 		return e
 	}
@@ -55,7 +55,10 @@ func ValidateAt(root, path, id, sha string) error {
 	if e != nil {
 		return e
 	}
-	return validateSnapshot(tree, metadata, path, r, now, id)
+	if err := validateSnapshot(tree, metadata, path, r, now, id); err != nil {
+		return err
+	}
+	return checkDelegationGate(root, tree, metadata, r, now)
 }
 
 func auditCheckout(root, sha string) (string, func(), error) {
@@ -84,25 +87,30 @@ func containsRuntimeProof(report Report) bool {
 	})
 }
 
-func runtimeReportAtCommit(root, tree, livePath, id string, live Report) (Report, error) {
+func proofReportAtCommit(root, tree, livePath, id string, live Report) (Report, error) {
 	expected, err := Path(root, id, true)
-	if err != nil || filepath.Base(livePath) != filepath.Base(expected) ||
-		canonicalPath(filepath.Dir(livePath)) != canonicalPath(filepath.Dir(expected)) {
-		if containsRuntimeProof(live) {
-			return Report{}, fmt.Errorf("proof.runtime: укажите штатный файл аудита задачи доски")
+	reviewProof := containsRuntimeProof(live) || live.Delegation != nil
+	canonicalError := fmt.Errorf("доказательство ревью требует штатный файл аудита задачи доски")
+	if err != nil {
+		if reviewProof {
+			return Report{}, canonicalError
 		}
 		return live, nil
+	}
+	canonical := filepath.Base(livePath) == filepath.Base(expected) &&
+		canonicalPath(filepath.Dir(livePath)) == canonicalPath(filepath.Dir(expected))
+	if reviewProof && !canonical {
+		return Report{}, canonicalError
 	}
 	relative, err := filepath.Rel(root, expected)
 	if err != nil {
 		return Report{}, err
 	}
-	hasRuntime := containsRuntimeProof(live)
 	name := filepath.ToSlash(relative)
 	entry, err := gitRaw(tree, "--no-replace-objects", "ls-tree", "--full-tree", "HEAD", "--", ":(literal)"+name)
 	if err != nil || (!strings.HasPrefix(entry, "100644 blob ") && !strings.HasPrefix(entry, "100755 blob ")) {
-		if hasRuntime {
-			return Report{}, fmt.Errorf("proof.runtime: файл аудита должен быть обычным файлом в выпускаемом коммите")
+		if reviewProof {
+			return Report{}, fmt.Errorf("доказательство ревью требует обычный файл аудита в выпускаемом коммите")
 		}
 		return live, nil
 	}
@@ -111,18 +119,24 @@ func runtimeReportAtCommit(root, tree, livePath, id string, live Report) (Report
 		return Report{}, err
 	}
 	committed, err := decodeReport(strings.NewReader(blob))
-	if !hasRuntime && !containsRuntimeProof(committed) {
+	if !reviewProof && !containsRuntimeProof(committed) && committed.Delegation == nil {
 		return live, nil
 	}
+	if !canonical {
+		return Report{}, canonicalError
+	}
 	if err != nil {
-		return Report{}, fmt.Errorf("proof.runtime: отчёт должен быть в выпускаемом коммите: %w", err)
+		return Report{}, fmt.Errorf("доказательство ревью требует отчёт в выпускаемом коммите: %w", err)
+	}
+	if live.Delegation != nil && committed.Delegation == nil {
+		return Report{}, fmt.Errorf("отметка распределения отсутствует в аудите выпускаемого коммита")
 	}
 	liveBytes, err := os.ReadFile(livePath)
 	if err != nil {
 		return Report{}, err
 	}
 	if !bytes.Equal(liveBytes, []byte(blob)) {
-		return Report{}, fmt.Errorf("proof.runtime: рабочий отчёт отличается от отчёта в выпускаемом коммите")
+		return Report{}, fmt.Errorf("рабочий отчёт отличается от отчёта в выпускаемом коммите")
 	}
 	return committed, nil
 }

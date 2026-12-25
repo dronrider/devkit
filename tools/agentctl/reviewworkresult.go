@@ -70,7 +70,7 @@ func (s reviewStore) cancel(job reviewAssignment, owner, reason string) error {
 	})
 }
 
-func (r *reviewReply) validate(job reviewAssignment) error {
+func (r *reviewReply) validate(s reviewStore, job reviewAssignment) error {
 	if r.Attempt != job.Review.Attempt {
 		return fmt.Errorf("ответ относится к другому поручению")
 	}
@@ -88,12 +88,9 @@ func (r *reviewReply) validate(job reviewAssignment) error {
 		if len(result.Evidence) == 0 {
 			return fmt.Errorf("нет доказательства по подпроверке %v", result.reviewCheck)
 		}
-		if err := validateAssignmentInputs(result.Evidence); err != nil {
-			return err
-		}
 		for _, evidence := range result.Evidence {
-			if strings.TrimSpace(evidence.Observation) == "" {
-				return fmt.Errorf("нет наблюдения по подпроверке %v", result.reviewCheck)
+			if err := reviewaudit.ValidateAssignmentEvidence(s.tree, s.audit, job.Review.Scope, reviewaudit.DelegationEvidence(evidence)); err != nil {
+				return fmt.Errorf("подпроверка %v: %w", result.reviewCheck, err)
 			}
 		}
 	}
@@ -128,7 +125,7 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 		if err := readReviewJSON(path, &r); err != nil {
 			return err
 		}
-		if err := r.validate(job); err != nil {
+		if err := r.validate(s, job); err != nil {
 			return err
 		}
 		path = filepath.Join(s.dir, job.Review.Attempt+".collected.json")
@@ -160,10 +157,14 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 				state.Open[key] = r.Remaining
 				continue
 			}
-			if prev, exists := state.Accepted[key]; exists && prev.Outcome != e.Outcome {
+			if prev, exists := state.Accepted[key]; exists {
+				if prev.Outcome == e.Outcome && slices.Equal(prev.Evidence, e.Evidence) {
+					accepted++
+					continue
+				}
 				state.Conflicts[key] = []acceptedCheck{prev, e}
 				delete(state.Accepted, key)
-				state.Open[key] = "выводы независимых проверок расходятся"
+				state.Open[key] = "выводы или доказательства независимых проверок расходятся"
 				conflicts++
 				continue
 			}
@@ -250,4 +251,34 @@ func (s reviewStore) resume(owner string) (reviewProgress, error) {
 		return nil
 	})
 	return out, err
+}
+
+func (s reviewStore) seal(owner string) error {
+	return s.locked(func() error {
+		state, err := s.load()
+		if err != nil {
+			return err
+		}
+		if err := state.requireOwner(owner); err != nil {
+			return err
+		}
+		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
+			return err
+		}
+		if err := reviewaudit.CheckDelegatedReview(s.tree, s.id, state.Scope); err != nil {
+			return err
+		}
+		var results []reviewaudit.DelegationResult
+		for _, goal := range state.Plan.Goals {
+			for _, check := range goal.Checks {
+				e := state.Accepted[check.Key()]
+				result := reviewaudit.DelegationResult{DelegationCheck: check, Outcome: e.Outcome, Resolution: e.Resolution}
+				for _, evidence := range e.Evidence {
+					result.Evidence = append(result.Evidence, reviewaudit.DelegationEvidence(evidence))
+				}
+				results = append(results, result)
+			}
+		}
+		return reviewaudit.SealDelegation(s.tree, s.audit, s.id, state.Scope, state.Round, results)
+	})
 }

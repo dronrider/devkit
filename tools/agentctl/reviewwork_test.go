@@ -66,6 +66,9 @@ func reviewWorkFixture(t *testing.T) (reviewStore, reviewWorkPlan, string) {
 		goal("consumer", []string{"contract"}, reviewCheck{Rule: "ARCH-001", Object: "consumer"}),
 		goal("test", nil, reviewCheck{Rule: "TEST-001", Object: "test"}),
 	}}
+	if _, err := reviewaudit.Create(s.tree, s.audit, s.id, base, false); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.init(p, base, p.Owner); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +203,7 @@ func TestReviewWorkConflictAndUnknownDependencyReopen(t *testing.T) {
 		t.Fatalf("конфликт потерян: %+v", progress.Goals[0])
 	}
 	recovery := startReviewJob(t, s, "contract", "fourth", "")
-	replyReviewJob(t, s, recovery, reviewReply{Results: []reviewFinding{reviewResult(recovery, 0, "defect")}})
+	replyReviewJob(t, s, recovery, reviewReply{Results: []reviewFinding{reviewResult(recovery, 0, "pass")}})
 	if _, err := s.accept(recovery, "editor", ""); err == nil {
 		t.Fatal("конфликт закрыт без обоснования")
 	}
@@ -234,8 +237,19 @@ func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 	}
 	// Install a taskctl fixture that emits the shared receipt contract while
 	// internal/reviewaudit tests exercise the actual validator.
-	writeFile(t, filepath.Dir(s.audit), filepath.Base(s.audit), "fixture audit\n")
 	next, err := s.scope(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var audit reviewaudit.Report
+	if err := readReviewJSON(s.audit, &audit); err != nil {
+		t.Fatal(err)
+	}
+	audit.HeadSHA, audit.CodeHash, audit.TaskHash = next.HeadSHA, next.CodeHash, next.TaskHash
+	if err := writeReviewJSON(s.audit, audit); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(s.audit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +275,7 @@ func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 	if _, err := s.refresh("editor", base, nil); err == nil {
 		t.Fatal("перенос по несверенной квитанции прошёл")
 	}
-	receipt.AuditSHA = fmt.Sprintf("%x", sha256.Sum256([]byte("fixture audit\n")))
+	receipt.AuditSHA = fmt.Sprintf("%x", sha256.Sum256(body))
 	putReceipt()
 	if _, err := s.refresh("editor", base, nil); err != nil {
 		t.Fatal(err)
@@ -275,12 +289,27 @@ func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 		t.Fatal("запоздалый ответ принят после смены ревизии")
 	}
 	writeFile(t, filepath.Join(s.tree, "docs/tasks"), "T-001.md", "# Задача\n\n## DoD\n\nДругое требование.\n")
-	if err := os.Remove(s.audit); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := s.refresh("editor", base, nil); err == nil {
 		t.Fatal("смена постановки прошла без нового плана")
 	}
+	next, err = s.scope(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := readReviewJSON(s.audit, &audit); err != nil {
+		t.Fatal(err)
+	}
+	audit.TaskHash = next.TaskHash
+	if err := writeReviewJSON(s.audit, audit); err != nil {
+		t.Fatal(err)
+	}
+	body, err = os.ReadFile(s.audit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt.HeadSHA, receipt.PreviousHeadSHA, receipt.TaskHash = next.HeadSHA, next.HeadSHA, next.TaskHash
+	receipt.AuditSHA = fmt.Sprintf("%x", sha256.Sum256(body))
+	putReceipt()
 	if _, err := s.refresh("editor", base, &p); err != nil {
 		t.Fatal(err)
 	}
@@ -392,5 +421,78 @@ func TestReviewWorkRequiresTaskInProgressOrCheck(t *testing.T) {
 	writeFile(t, filepath.Join(s.tree, "docs"), "TASKS.md", sampleBoard)
 	if _, err := openReviewStore(s.tree, s.id); err == nil || !strings.Contains(err.Error(), "вне In progress и Check") {
 		t.Fatalf("запуск для очереди без допуска: %v", err)
+	}
+}
+
+func TestReviewWorkRejectsStaleOrMissingEvidence(t *testing.T) {
+	s, _, base := reviewWorkFixture(t)
+	job := startReviewJob(t, s, "test", "helper", "")
+	for _, tc := range []struct{ source, version, reason string }{
+		{"code.go:3", base, "версия доказательства"},
+		{"base:code.go:3", base, "строка из доказательства"},
+		{"code.go:30", job.Review.Scope.HeadSHA, "строка из доказательства"},
+	} {
+		result := reviewResult(job, 0, "pass")
+		result.Evidence[0].Source, result.Evidence[0].Version = tc.source, tc.version
+		replyReviewJob(t, s, job, reviewReply{Results: []reviewFinding{result}})
+		if _, err := s.accept(job, "editor", ""); err == nil || !strings.Contains(err.Error(), tc.reason) {
+			t.Fatalf("%s: %v", tc.source, err)
+		}
+	}
+}
+
+func TestReviewWorkConflictingEvidenceReopensAcceptedDependent(t *testing.T) {
+	s, _, _ := reviewWorkFixture(t)
+	job := startReviewJob(t, s, "contract", "helper", "")
+	first := reviewResult(job, 0, "pass")
+	replyReviewJob(t, s, job, reviewReply{Results: []reviewFinding{first, reviewResult(job, 1, "pass")}})
+	if _, err := s.accept(job, "editor", ""); err != nil {
+		t.Fatal(err)
+	}
+	child := startReviewJob(t, s, "consumer", "first-dependent", "")
+	replyReviewJob(t, s, child, reviewReply{Results: []reviewFinding{reviewResult(child, 0, "pass")}})
+	if _, err := s.accept(child, "editor", ""); err != nil {
+		t.Fatal(err)
+	}
+	recheck := startReviewJob(t, s, "contract", "another-helper", "противоречие")
+	other := reviewResult(recheck, 0, "pass")
+	other.Evidence[0].Observation = "смежная проверка прочла другой контракт"
+	replyReviewJob(t, s, recheck, reviewReply{Results: []reviewFinding{other, reviewResult(recheck, 1, "pass")}})
+	if _, err := s.accept(recheck, "editor", ""); err != nil {
+		t.Fatal(err)
+	}
+	progress, err := s.resume("editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(progress.Goals[0].Open) != 1 || len(progress.Goals[0].Open[0].Conflict) != 2 ||
+		progress.Goals[0].Open[0].Conflict[0].Evidence[0] != first.Evidence[0] {
+		t.Fatalf("первое доказательство потеряно: %+v", progress.Goals[0])
+	}
+	if len(progress.Goals[1].Accepted) != 0 || len(progress.Goals[1].Open) != 1 {
+		t.Fatalf("зависимый результат не переоткрыт: %+v", progress.Goals[1])
+	}
+}
+
+func TestReviewWorkSealRefusesAcceptedDefect(t *testing.T) {
+	s, p, _ := reviewWorkFixture(t)
+	for _, goal := range p.Goals {
+		job := startReviewJob(t, s, goal.ID, "helper", "")
+		reply := reviewReply{}
+		for i := range job.Review.Checks {
+			outcome := "pass"
+			if goal.ID == "test" {
+				outcome = "defect"
+			}
+			reply.Results = append(reply.Results, reviewResult(job, i, outcome))
+		}
+		replyReviewJob(t, s, job, reply)
+		if _, err := s.accept(job, "editor", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := cmdReviewWork([]string{"seal", s.id, "--owner", "editor"}, s.tree); err == nil ||
+		!strings.Contains(err.Error(), "дефект") {
+		t.Fatalf("запечатывание пропустило дефект: %v", err)
 	}
 }

@@ -90,6 +90,7 @@ type reviewWorkState struct {
 	Version   int                         `json:"version"`
 	Task      string                      `json:"task"`
 	Scope     reviewaudit.DelegationScope `json:"scope"`
+	Round     string                      `json:"round"`
 	BaseRef   string                      `json:"base_ref"`
 	Plan      reviewWorkPlan              `json:"plan"`
 	Active    map[string]activeReview     `json:"active"`
@@ -317,7 +318,8 @@ func (s reviewWorkState) requireOwner(owner string) error {
 
 func (s *reviewWorkState) done(goal reviewGoal) bool {
 	for _, check := range goal.Checks {
-		if _, exists := s.Accepted[check.Key()]; !exists {
+		e, exists := s.Accepted[check.Key()]
+		if !exists || e.Outcome == "defect" {
 			return false
 		}
 	}
@@ -371,8 +373,27 @@ func (s reviewStore) init(p reviewWorkPlan, base, owner string) error {
 			return err
 		}
 		state.Scope = scope
+		if err := s.register(&state); err != nil {
+			return err
+		}
 		return writeReviewJSON(s.statePath(), state)
 	})
+}
+
+func (s reviewStore) register(state *reviewWorkState) error {
+	round, err := newSessionID()
+	if err != nil {
+		return err
+	}
+	var goals []reviewaudit.DelegationGoal
+	for _, g := range state.Plan.Goals {
+		goals = append(goals, reviewaudit.DelegationGoal{ID: g.ID, Checks: g.Checks})
+	}
+	if err := reviewaudit.SetDelegation(s.audit, s.id, state.Scope, round, goals); err != nil {
+		return err
+	}
+	state.Round = round
+	return nil
 }
 
 func (s reviewStore) assign(goalID, owner, worker, recheck string) (string, error) {
@@ -396,6 +417,9 @@ func (s reviewStore) assign(goalID, owner, worker, recheck string) (string, erro
 			return fmt.Errorf("цель %s отсутствует в плане", goalID)
 		}
 		if err := s.checkScope(state.Scope, state.BaseRef); err != nil {
+			return err
+		}
+		if err := reviewaudit.CheckDelegationOpen(s.audit, s.id, state.Round); err != nil {
 			return err
 		}
 		dependencies := slices.Clone(goal.Contracts)
@@ -541,7 +565,9 @@ const reviewAssignmentPrompt = `Выполни поручение помощни
 ответственный сохранит его по этому пути перед приёмом.
 Поля ответа: attempt (review.attempt), results, remaining, unknown_dependencies.
 В results на каждую проверенную цель укажи rule, object и check из review.checks, outcome (pass, defect, not-applicable)
-и evidence. У каждого элемента evidence нужны source (файл с местом, вывод проверки или другая ссылка),
-version и observation (фактическое наблюдение и его связь с выводом).
+и evidence. У каждого элемента evidence нужны source (путь:строка), version (полный SHA из review.scope.head_sha)
+и observation (фактическое наблюдение и его связь с выводом). Для ссылки на базу добавь префикс base:
+и используй review.scope.base_sha. Для правила можно указать точный source из assignment.inputs и его версию.
+Для проверки укажи участок теста по строке или ссылку на сохранённый в ревизии протокол и опиши наблюдаемый исход.
 Незавершённые проверки пропусти в results и объясни в remaining. Неизвестные зависимости перечисли в unknown_dependencies.
 О блокирующей находке сразу сообщи ответственному и сохрани проверенные результаты. Итог ревью и общий отчёт ведёт ответственный.`

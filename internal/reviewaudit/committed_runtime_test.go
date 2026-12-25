@@ -24,7 +24,7 @@ func TestRuntimeReportIntegrationUsesCommittedAudit(t *testing.T) {
 	}
 	gitT(t, root, "add", path)
 	gitT(t, root, "commit", "-qm", "add runtime report")
-	if _, err := runtimeReportAtCommit(root, root, path, "XR-1", live); err != nil {
+	if _, err := proofReportAtCommit(root, root, path, "XR-1", live); err != nil {
 		t.Fatalf("rejected the committed report: %v", err)
 	}
 	save(t, path, ordinary)
@@ -33,7 +33,7 @@ func TestRuntimeReportIntegrationUsesCommittedAudit(t *testing.T) {
 	}
 	other := filepath.Join(root, "another-audit.json")
 	save(t, other, live)
-	if _, err := runtimeReportAtCommit(root, root, other, "XR-1", live); err == nil {
+	if _, err := proofReportAtCommit(root, root, other, "XR-1", live); err == nil {
 		t.Fatal("accepted a receipt from a different report path")
 	}
 }

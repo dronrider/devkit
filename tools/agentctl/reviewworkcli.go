@@ -12,7 +12,7 @@ import (
 
 func cmdReviewWork(args []string, dir string) (string, error) {
 	if len(args) == 0 {
-		return "", fmt.Errorf("review-work init|assign|prompt|finish|accept|cancel|resume|refresh")
+		return "", fmt.Errorf("review-work init|assign|prompt|finish|accept|cancel|resume|refresh|seal")
 	}
 	command := args[0]
 	fs := flag.NewFlagSet("review-work "+command, flag.ExitOnError)
@@ -37,7 +37,7 @@ func cmdReviewWork(args []string, dir string) (string, error) {
 	switch command {
 	case "prompt", "finish", "accept", "cancel":
 		return reviewWorkAssignmentCommand(command, pos[0], *owner, *reason)
-	case "init", "assign", "resume", "refresh":
+	case "init", "assign", "resume", "refresh", "seal":
 	default:
 		return "", fmt.Errorf("неизвестная команда review-work %q", command)
 	}
@@ -61,6 +61,8 @@ func cmdReviewWork(args []string, dir string) (string, error) {
 		}
 		body, err := json.MarshalIndent(progress, "", "  ")
 		return string(body), err
+	case "seal":
+		return "Распределение ревью запечатано в " + s.audit, s.seal(*owner)
 	case "refresh":
 		var p *reviewWorkPlan
 		if *plan != "" {

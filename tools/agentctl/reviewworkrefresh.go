@@ -69,7 +69,7 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 		if err != nil {
 			return err
 		}
-		if reflect.DeepEqual(state.Scope, scope) {
+		if state.Round != "" && reflect.DeepEqual(state.Scope, scope) {
 			return fmt.Errorf("ревизия и входы прежние; используйте review-work resume")
 		}
 		next := reviewWorkState{
@@ -97,6 +97,9 @@ func (s reviewStore) refresh(owner, base string, plan *reviewWorkPlan) (string, 
 			return err
 		}
 		applyReviewTransfer(state, &next, receipt)
+		if err := s.register(&next); err != nil {
+			return err
+		}
 		message = fmt.Sprintf("Распределение %s обновлено. Перенесено %d, открыто %d.",
 			s.id, len(next.Accepted), len(next.Open))
 		return writeReviewJSON(s.statePath(), next)
@@ -124,11 +127,11 @@ func applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt rev
 					from.Object = item.PreviousObject
 				}
 				e, accepted := old.Accepted[from.Key()]
-				if ok && accepted {
+				if ok && accepted && e.Outcome != "defect" {
 					e.reviewCheck = check
 					e.Source = receipt.AuditPath
 					e.Evidence = []assignmentInput{{
-						Source: receipt.AuditPath, Version: next.Scope.HeadSHA,
+						Source: "audit", Version: next.Scope.HeadSHA,
 						Observation: "Действительность доказательства сверена при переносе аудита. " + item.Reason,
 					}}
 					next.Accepted[key] = e
